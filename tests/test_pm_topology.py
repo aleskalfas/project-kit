@@ -14,6 +14,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -620,6 +621,37 @@ def test_the_check_fails_a_change_that_deletes_a_seat(
     assert _codes(report.problems) == [tp.SEAT_DELETED]
     assert _load_script().say(report) == 1
     assert "error  seat 2 (worker-1)" in capsys.readouterr().out
+
+
+def test_the_limit_after_which_a_claim_lapses_is_the_topologys_with_a_default_of_a_day() -> None:
+    """DEC-059 point 9: the topology sets the limit, and its default outlasts a
+    session paused at a usage limit or overnight."""
+    assert tp.parse(_doc(PLANNER, WORKER)).claim_lapse == timedelta(hours=24)
+    assert timedelta(hours=16) <= tp.DEFAULT_CLAIM_LAPSE
+    set_limit = tp.parse(_doc(PLANNER, WORKER, settings={"claim_lapse_hours": 6}))
+    assert set_limit.claim_lapse == timedelta(hours=6) and set_limit.problems == ()
+    assert _schema_errors(_doc(PLANNER, WORKER, settings={"claim_lapse_hours": 6})) == []
+
+
+@pytest.mark.parametrize("hours", [0, -3, 1.5, "24", True, None])
+def test_the_check_reports_a_limit_it_cannot_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], hours: Any
+) -> None:
+    """A limit that is no whole number of hours, at least one, is a shape the
+    schema refuses and the check reports, and the reading falls back to the
+    default, marked as one this code cannot read in full (DEC-061 point 9)."""
+    doc = _doc(PLANNER, WORKER, settings={"claim_lapse_hours": hours})
+    assert _schema_errors(doc), hours
+    topology = tp.parse(doc)
+    assert topology.claim_lapse == tp.DEFAULT_CLAIM_LAPSE
+    assert any("`settings.claim_lapse_hours`" in item for item in topology.not_understood)
+    root = _capability(tmp_path)
+    _write(root, doc)
+    git = _git({(TIP, REL): _dump(_doc(PLANNER, WORKER))})
+    report = tp.check_change(root, run=_backbone(), git=git)
+    assert _codes(report.problems) == [tp.SHAPE]
+    assert _load_script().say(report) == 1
+    assert "`settings.claim_lapse_hours`" in capsys.readouterr().out
 
 
 def test_the_check_compares_with_the_base_named_for_the_run(tmp_path: Path) -> None:

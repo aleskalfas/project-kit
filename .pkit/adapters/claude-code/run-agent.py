@@ -53,9 +53,11 @@ today), when the platform has no sandbox the harness can use, when this runner
 is not the working copy's own, when the agent's definition fails its check, or
 when the run's settings fail the part of the harness's settings schema the
 runner writes. It then starts the harness in the run's workspace with only the
-run's settings, the checked definition under a name unique to the run, and a
-closed set of flags. It reads the harness's stream: a start report that does
-not match the run's settings, or a hook, ends the run at once. The adapter's
+run's settings, which switch off each plugin built into the harness that the
+adapter declares for its release (`BUILTIN_PLUGINS`), the checked definition
+under a name unique to the run, and a closed set of flags. It reads the
+harness's stream: a start report that does not match the run's settings, any
+plugin it lists among them, or a hook, ends the run at once. The adapter's
 README, "The agent runner", states each part.
 
 **Both forms.** The brief goes on standard input, so no word of it is read as
@@ -254,6 +256,32 @@ TESTED_RANGE: tuple[str, ...] = ()
 #: How the harness prints its version: the first `X.Y.Z` of `claude --version`.
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
+#: The plugins built into the harness, by the release they are declared from: a
+#: confined run's settings switch off those of the latest release at or below
+#: the harness's, and none below the first. A release that adds one still ends
+#: every run at its start report until it is declared here (ADR-066 point 9).
+#: The ones 2.1.337's `claude plugin list` names, `cc-plugin-you-should-know`
+#: off by its own default among them.
+BUILTIN_PLUGINS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "2.1.337",
+        (
+            "cc-plugin-agents-md",
+            "cc-plugin-plugin-authoring",
+            "cc-plugin-privacy",
+            "cc-plugin-telemetry",
+            "cc-plugin-verbs",
+            "cc-plugin-you-should-know",
+        ),
+    ),
+)
+
+#: The marketplace a built-in plugin's id names: `<name>@builtin`.
+BUILTIN_MARKETPLACE = "builtin"
+
+#: A plugin's id, as `enabledPlugins` keys it: `<name>@<marketplace>`.
+PLUGIN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9._-]*")
+
 #: What the harness's sandbox needs (ADR-066 point 6). On macOS it is the
 #: system's own `sandbox-exec`. On Linux it is bubblewrap and socat, found on
 #: the run's PATH. Any other platform has no sandbox the harness can use.
@@ -262,10 +290,6 @@ LINUX_SANDBOX = ("bwrap", "socat")
 
 #: The harness's sign-in variables, as its documentation names them: its own,
 #: then those of Amazon Bedrock, Google Vertex AI and Microsoft Foundry.
-#: The harness's switch that strips the sign-in variables from every process it
-#: starts, the run's shell included (ADR-066 point 4). A probe fact (point 12).
-CREDENTIAL_SCRUB = "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"
-
 SIGN_IN_VARIABLES = (
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
@@ -354,12 +378,15 @@ POLL_SECONDS = 0.5
 
 #: The part of the harness's settings schema the runner writes, as data
 #: (ADR-066 point 3). A nested dict is an object with only those keys, `bool` a
-#: boolean, `RULES` a list of permission rules, `STRINGS` a list of strings, and
-#: a tuple the values the schema accepts. The names and types are Claude Code
-#: 2.1.302's, a probe fact: a `-p` run skips a value it rejects, so the runner
-#: checks first.
+#: boolean, `RULES` a list of permission rules, `STRINGS` a list of strings,
+#: `PLUGINS_OFF` an object of plugin ids each set to `false`, and a tuple the
+#: values the schema accepts. The names and types are Claude Code 2.1.302's,
+#: `enabledPlugins` 2.1.337's, a probe fact: a `-p` run skips a value it
+#: rejects, so the runner checks first. The harness's `enabledPlugins` also
+#: takes `true`, which a confined run never writes.
 RULES = "permission rules"
 STRINGS = "strings"
+PLUGINS_OFF = "plugins switched off"
 SETTINGS_SCHEMA: dict[str, Any] = {
     "permissions": {
         "allow": RULES,
@@ -377,6 +404,7 @@ SETTINGS_SCHEMA: dict[str, Any] = {
         "network": {"allowedDomains": STRINGS},
     },
     "autoMemoryEnabled": bool,
+    "enabledPlugins": PLUGINS_OFF,
 }
 
 #: What a confined run's settings always hold (ADR-066 points 3, 4 and 6): the
@@ -497,10 +525,14 @@ ESCAPES = {
 ESCAPE = re.compile(r"\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)", re.DOTALL)
 
 #: The resolver's warnings: a line with this prefix. One that drops the model
-#: or the effort refuses the run, and only the optional-read warning does not.
+#: or the effort refuses the run, and only the optional-read warning and the
+#: warning of an overlay value written as a list or a mapping, which the
+#: resolver deploys as its text (ADR-110 point 1), do not.
 WARNING_PREFIX = "warning: "
 DROPPED_POLICY = re.compile(r"warning: (model|effort) ")
 OPTIONAL_READ = "warning: optional category <"
+OVERLAY_VALUE = "warning: overlay value "
+PASSING_WARNINGS = (OPTIONAL_READ, OVERLAY_VALUE)
 
 # The harness, once started: what a signal to stop ends first.
 _harness: list[subprocess.Popen[bytes]] = []
@@ -854,10 +886,13 @@ def settings_denies(paths: list[Path]) -> list[str]:
     return denies
 
 
-def run_settings(confined: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
-    """The run's own settings (ADR-066 points 3 to 6): its allow list, its
+def run_settings(
+    confined: dict[str, Any], env: dict[str, str], version: tuple[int, int, int]
+) -> dict[str, Any]:
+    """The run's own settings (ADR-066 points 3 to 6 and 9): its allow list, its
     denies and those of each settings file it leaves out, less those the tool
-    list holds, and the fixed values."""
+    list holds, the fixed values, and each plugin built into the harness's
+    *version* switched off."""
     settings: dict[str, Any] = {}
     for path, value in RUN_SETTINGS_FIXED.items():
         place = settings
@@ -876,6 +911,9 @@ def run_settings(confined: dict[str, Any], env: dict[str, str]) -> dict[str, Any
     settings["sandbox"]["excludedCommands"] = [
         render_command(prefix) for prefix in confined["excluded"]
     ]
+    settings["enabledPlugins"] = {
+        f"{name}@{BUILTIN_MARKETPLACE}": False for name in builtin_plugins(version)
+    }
     return settings
 
 
@@ -916,6 +954,8 @@ def _schema_problems(value: Any, schema: Any, where: str) -> list[str]:
         return [] if isinstance(value, bool) else [f"{where} is not a boolean"]
     if isinstance(schema, tuple):
         return [] if value in schema else [f"{where} {value!r} is not one of {', '.join(schema)}"]
+    if schema == PLUGINS_OFF:
+        return _plugins_off_problems(value, where)
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         return [f"{where} is not a list of strings"]
     if schema == RULES:
@@ -926,6 +966,22 @@ def _schema_problems(value: Any, schema: Any, where: str) -> list[str]:
             if problem
         ]
     return []
+
+
+def _plugins_off_problems(value: Any, where: str) -> list[str]:
+    """What makes *value* other than an object of plugin ids each set to
+    `false`: a confined run's settings switch plugins off, and turn none on."""
+    if not isinstance(value, dict):
+        return [f"{where} is not an object"]
+    problems = [
+        f"{where} key {key!r} is not a plugin's id" for key in value if not PLUGIN_ID.fullmatch(key)
+    ]
+    problems += [
+        f"{where} sets {key!r} to {json.dumps(setting)}; a confined run only switches a plugin off"
+        for key, setting in value.items()
+        if setting is not False
+    ]
+    return problems
 
 
 def check_settings(settings: dict[str, Any]) -> None:
@@ -1012,6 +1068,19 @@ def check_version(version: tuple[int, int, int]) -> None:
         )
 
 
+def builtin_plugins(version: tuple[int, int, int]) -> tuple[str, ...]:
+    """The plugins built into the harness at *version*, as `BUILTIN_PLUGINS`
+    declares them: those of the latest release at or below it, and none below
+    the first."""
+    reached = [
+        (start, names)
+        for release, names in BUILTIN_PLUGINS
+        for start in [_version_of(release)]
+        if start is not None and start <= version
+    ]
+    return max(reached)[1] if reached else ()
+
+
 def sandbox_gap(platform: str, path: str) -> str | None:
     """Why the platform offers no sandbox the harness can use, or None."""
     if platform == "darwin":
@@ -1047,8 +1116,9 @@ def confined_environment(
     the harness and the run's commands need. PATH puts the run's `pkit` first,
     then the folders of the harness and git, then the system's. The temp
     variables name the run's temp folder, and the marker is set. The harness's
-    own scrub of the sign-in variables from every process it starts is turned
-    on by name (`CREDENTIAL_SCRUB`), rather than left to its default."""
+    credential scrub is never set, even where *env* sets it: on the releases
+    probed it forces the mode, and the adapter declares no release on which it
+    changes nothing else the run rests on (ADR-105 point 1)."""
     folders = [confined["pkit_folder"], os.path.dirname(harness)]
     git = shutil.which("git", path=env.get("PATH"))
     if git is not None:
@@ -1063,7 +1133,6 @@ def confined_environment(
         **kept,
         "PATH": os.pathsep.join(dict.fromkeys(folders)),
         **dict.fromkeys(TEMP_VARIABLES, confined["temp"]),
-        CREDENTIAL_SCRUB: "1",
         MARKER: "1",
     }
 
@@ -1274,7 +1343,7 @@ def load_module(path: Path, name: str) -> ModuleType:
     Raises `Refused`, naming the file, where it is absent or cannot load."""
     if not path.is_file():
         raise Refused(f"{path} is not there. Run `pkit sync`, which copies it with this runner")
-    spec = importlib.util.spec_from_file_location(name, path)
+    spec = importlib.util.spec_from_file_location(name, path)  # noqa: TID251  # the .pkit tree's modules are no installed package, so they load by path
     if spec is None or spec.loader is None:
         raise Refused(f"{path} cannot be loaded")
     module = importlib.util.module_from_spec(spec)
@@ -1367,7 +1436,7 @@ def resolve_definition(
             + (first.strip() or f"its resolver exited with {done.returncode}")
         )
     for line in errors.splitlines():
-        if not line.startswith(WARNING_PREFIX) or line.startswith(OPTIONAL_READ):
+        if not line.startswith(WARNING_PREFIX) or line.startswith(PASSING_WARNINGS):
             continue
         if DROPPED_POLICY.match(line):
             raise Refused(
@@ -2107,11 +2176,10 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
     if gap is not None:
         raise Refused(f"the harness cannot sandbox the run: {gap} (ADR-066 point 6)")
     check_tested_range()
-    check_version(
-        harness_version(
-            harness, run_env, workspace, min(VERSION_SECONDS, deadline - time.monotonic())
-        )
+    version = harness_version(
+        harness, run_env, workspace, min(VERSION_SECONDS, deadline - time.monotonic())
     )
+    check_version(version)
     resolver = resolver_of(working_copy)
     effort = request.get("effort")
     definition = checked_definition(
@@ -2122,7 +2190,7 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
         env,
         min(RESOLVE_SECONDS, deadline - time.monotonic()),
     )
-    settings = run_settings(confined, env)
+    settings = run_settings(confined, env, version)
     check_settings(settings)
     run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
     argv = confined_command(harness, run_name, definition, settings, effort)

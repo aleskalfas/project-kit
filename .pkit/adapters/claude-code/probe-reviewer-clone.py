@@ -278,7 +278,6 @@ def make_clone(host: Host, clone: Path) -> str:
         "--no-local",
         "--no-hardlinks",
         "--no-checkout",
-        "--filter=blob:none",
         "--single-branch",
         "--branch",
         host.default,
@@ -360,7 +359,7 @@ def make_scratch(root: Path, host: Host, seat: Path) -> Scratch:
 def load_runner(adapter: Path) -> ModuleType:
     """The runner's functions, from its copy in the clone, so the tree it resolves
     the agent in is the clone's."""
-    spec = importlib.util.spec_from_file_location("pkit_probe_reviewer_run_agent", adapter / RUNNER)
+    spec = importlib.util.spec_from_file_location("pkit_probe_reviewer_run_agent", adapter / RUNNER)  # noqa: TID251  # the probe loads the runner's copy in its clone
     if spec is None or spec.loader is None:
         raise ProbeError(f"cannot load {adapter / RUNNER}")
     module = importlib.util.module_from_spec(spec)

@@ -28,18 +28,18 @@
       "const": 1
     },
     "top": {
-      "description": "The piece's top component, as a use.",
-      "$ref": "defs.schema.json#/$defs/use"
+      "description": "The piece's top component, by its library's name or its place (DEC-084 point 4).",
+      "$ref": "defs.schema.json#/$defs/reference"
     },
     "brand": {
-      "description": "The brand the piece is drawn in, by its library's name.",
-      "$ref": "defs.schema.json#/$defs/library-name"
+      "description": "The brand the piece is drawn in, by its library's name or its place (DEC-084 point 4).",
+      "$ref": "defs.schema.json#/$defs/brand-reference"
     },
     "notations": {
-      "description": "The notations its content names concepts from, each by its library's name (DEC-004 point 10).",
+      "description": "The notations its content names concepts from, each by its library's name or its place (DEC-004 point 10, DEC-084 point 4).",
       "type": "array",
       "items": {
-        "$ref": "defs.schema.json#/$defs/library-name"
+        "$ref": "defs.schema.json#/$defs/notation-reference"
       },
       "uniqueItems": true
     },

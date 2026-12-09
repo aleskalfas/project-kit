@@ -1,0 +1,65 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# The skill on the page of one skill, step by step: its name over its numbered steps, in
+# two columns read one after the other, the first five and then the last five, since ten
+# steps of the body's type stand taller than the slide holds in one column. Under them,
+# across the width, the component the content places there: the command the marked step
+# runs, as a terminal prints it.
+status: experimental
+about: >-
+  A list of numbered steps under a head in the starter's head type: the first steps in a column on
+  the left and the rest in a column on the right, each drawn by the piece's step, the two
+  columns the starter's gap apart; and under them, across the width, the component the
+  content places there.
+
+fields:
+  type: object
+  required: [head, first, then]
+  properties:
+    head:
+      type: string
+      description: The skill, and what it makes.
+      x-pkit-prose: true
+    first:
+      type: array
+      minItems: 1
+      description: The first steps, in their order, each with the fields of the step.
+      items: {type: object}
+    then:
+      type: array
+      minItems: 1
+      description: The steps after them, in their order, each with the fields of the step.
+      items: {type: object}
+    under:
+      type: object
+      description: What stands under the steps, across the width, as the component the content places.
+
+values:
+  column: "=(:width - @starter.gap) / 2"
+
+parts:
+  head:
+    text: {content: head, style: starter.type.head, fill: text-primary}
+    width: "=:width"
+  first:
+    repeat: first
+    draw: piece/step
+    y: "=head.bottom + @space.1"
+    width: "=column"
+    column: {gap: "=@space.1 - @space.1", align-items: stretch}
+  then:
+    repeat: then
+    draw: piece/step
+    x: "=column + @starter.gap"
+    y: "=head.bottom + @space.1"
+    width: "=column"
+    column: {gap: "=@space.1 - @space.1", align-items: stretch}
+  under:
+    when: under
+    slot: under
+    y: "=max(first.bottom, then.bottom) + @starter.gap"
+    width: "=:width"
+
+preferred:
+  height: "=max(first.bottom, then.bottom, under.bottom)"

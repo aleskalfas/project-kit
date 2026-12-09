@@ -8,7 +8,9 @@ pkit:
     anchors:
       path:
         - src/project_kit/scratchpads.py
-      record: [COR-012, COR-043]
+      record:
+        - COR-012
+        - COR-043
       artefact: [ACT-developer]
 ---
 

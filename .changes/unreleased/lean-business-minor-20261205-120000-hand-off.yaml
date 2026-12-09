@@ -1,0 +1,25 @@
+component: lean-business
+kind: minor
+custom:
+  category: Added
+body: >
+  Hand a variant to the work that builds it, as a versioned specification
+  in a folder (#3806, DEC-007). `pkit lean hand-off <variant>` writes a
+  readable `.md` file, a `.json` file for commands and a self-contained
+  `.html` page that prints, each named `<idea>--<variant>--v<NNN>`, into
+  `handoff/<idea>--<variant>/` at the repository's root, or the folder
+  `--to` names inside the repository, on your word. Each hand-off is the
+  next version, recorded beside the variant's canvas in a new
+  `hand-offs/` folder bound to `lean-business:hand-off`; the folder keeps
+  the latest version only, and each specification lists what changed
+  since the version before. It holds the goal, the canvas with its links,
+  the desk verdicts, the ranked assumptions with what tested them, the
+  experiments and decisions, the research with its sources in full, the
+  check's findings and what is still unproven, nothing read against
+  today, and withholds a draft's bar and estimates while an estimate
+  waits. `pkit lean status` names each variant's latest hand-off and says
+  when what would be handed over now differs from it, and its `--json`
+  gains `hand_offs` on each variant. The command refuses a folder outside
+  the repository, in the ideas' location, under `.pkit/`, hidden, in a
+  documentation root or another capability's working folder, through a
+  link, or holding another variant's specification.

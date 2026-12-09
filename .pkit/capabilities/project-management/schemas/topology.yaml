@@ -13,6 +13,8 @@
 #   schema_version: 1
 #   settings:
 #     release_mode: tolerant        # the only mode built (DEC-059 point 5)
+#     claim_lapse_hours: 24         # optional; when an unrenewed claim on a Task
+#                                   #   In Progress lapses (DEC-059 point 9)
 #   pools: [alpha, bravo]           # optional pools of workers (DEC-061 point 1)
 #   seats:
 #     - name: planner               # unique, never renamed: retire it instead

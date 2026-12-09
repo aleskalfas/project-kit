@@ -101,6 +101,17 @@ settings that declare them, this pass reports:
   entry or a record, naming the anchor to use (COR-050 points 2, 7 and 12).
   Read from the working tree's discovery through `artefact_parts`, the one
   reading of an artefact anchor's part;
+- **a mark that fails** (`_mark_findings`; COR-067 point 1, ADR-112 point 1),
+  an error, once for each reason the one judgement of a mark gives
+  (`friction_marks`): an anchor the artefact does not hold, or one on a
+  record; a point the artefact does not anchor, nor its record whole; an
+  artefact that is a record; and the mark's shape, which the container
+  schema fails too. A mark that fails marks nothing, whatever its record's
+  status, and the artefact's other marks stand. **A mark of a point its
+  record does not hold as a live point**, and **a mark of the whole of a
+  record whose points have headings**, are warnings (COR-067 point 2), its
+  record read from the working tree through `record_points`, as an anchor on
+  a point is;
 - **the answer files** (`_answer_file_findings`; COR-062 point 10), read from
   the working tree through `answer_files`, the one reader of them: an answer file
   that cannot be read, or that departs from the answer files' schema, which its
@@ -175,6 +186,7 @@ from project_kit.friction_check import (
 from project_kit.friction_discovery import (
     CORE_ANCHOR_KINDS,
     FRICTION_KEY,
+    MARKS_KEY,
     REVISITED_KEY,
     SKIP_OUTSIDE,
     UNANCHORED_BECAUSE_KEY,
@@ -195,6 +207,7 @@ from project_kit.friction_discovery import (
     synced_copy_test,
     unresolved_kind_reason,
 )
+from project_kit.friction_marks import judge_marks
 from project_kit.lifecycle_ownership import OWNERSHIP_MODULE
 from project_kit.record_points import (
     AnchoredPoint,
@@ -249,6 +262,9 @@ class FrictionFindingKind(Enum):
     REFUSED_SECTION_ANCHOR = (
         "refused-section-anchor"  # a section or lead anchor COR-050 point 2 refuses
     )
+    FAILING_MARK = "failing-mark"  # a mark in a case COR-067 point 1 fails: it marks nothing
+    MARK_NOT_LIVE = "mark-not-live"  # a mark of a point its record holds as no live point
+    WHOLE_RECORD_MARK = "whole-record-mark"  # a mark of the whole of a record with headed points
     CONTAINER_REPORT = "container-report"  # an orphaned role block, an inert point block
     SCHEMA_UNAVAILABLE = "schema-unavailable"  # the tree ships no readable container schema
     # The answer files (COR-062 point 10).
@@ -627,6 +643,7 @@ def _artefact_findings(target_root: Path, discovery: Discovery) -> list[Friction
         findings.extend(_unresolved_kinds(artefact, registry))
         findings.extend(points.findings(artefact))
         findings.extend(_part_anchor_findings(artefact, discovery, record_named))
+        findings.extend(_mark_findings(artefact, record_named, points))
 
     findings.extend(_cycles(discovery, points.record_path))
     return findings
@@ -1027,6 +1044,12 @@ class _PointAnchors:
             self._files = frozenset(self.tree.files())
         return self._files
 
+    def points_of(self, value: str) -> RecordPoints | None:
+        """The points of the record a record anchor's value, or a mark's key, names in the
+        working tree, read once per file; `None` where it names no record that reads."""
+        rel = self.record_path(value)
+        return None if rel is None else self._read(rel)
+
     def record_path(self, value: str) -> str | None:
         """The file a record anchor's value names in the working tree, through the record
         resolver (`friction_check.record_file`), whole or on a point, resolved once per
@@ -1051,6 +1074,71 @@ class _PointAnchors:
         message: str,
     ) -> FrictionFinding:
         return FrictionFinding(artefact.location, pointer, severity, kind, message)
+
+
+def _mark_findings(
+    artefact: Artefact, record_named: Callable[[str], str | None], points: _PointAnchors
+) -> Iterable[FrictionFinding]:
+    """The findings on each mark of the artefact (COR-067 points 1 and 2; ADR-112 point 1).
+
+    - **A mark that fails**, an error, once for each reason the one judgement of
+      a mark gives (`friction_marks.judge_marks`). It marks nothing, and the
+      artefact's other marks stand.
+    - **A mark of a point its record does not hold as a live point**, a warning:
+      the record holds no point with the id, retires it, shares it between two
+      points, writes its points as a list, or does not resolve.
+    - **A mark of the whole of a record whose points have headings**, a warning:
+      it counts for each of the record's points until it is moved to them.
+
+    A mark that fails is not warned of as well. The record is read from the working
+    tree, as an anchor on its point is (`_PointAnchors`).
+    """
+    for mark in judge_marks(artefact, record_named):
+        pointer = f"/{bs.CONTAINER_KEY}/{FRICTION_KEY}/{MARKS_KEY}/{_pointer_token(mark.key)}"
+        if not mark.holds:
+            for why in mark.fails:
+                yield FrictionFinding(
+                    artefact.location,
+                    pointer,
+                    Severity.ERROR,
+                    FrictionFindingKind.FAILING_MARK,
+                    f"the mark of {mark.key!r} fails, and marks nothing: {why}.",
+                )
+            continue
+        record, point = mark.record, mark.point
+        read = points.points_of(mark.key)
+        if point is None:
+            if read is not None and read.points:
+                yield FrictionFinding(
+                    artefact.location,
+                    pointer,
+                    Severity.WARNING,
+                    FrictionFindingKind.WHOLE_RECORD_MARK,
+                    f"the mark of {record!r} marks the whole of a record whose points have "
+                    f"headings: it counts for each of its points until it is moved to them "
+                    f"(COR-067 point 2).",
+                )
+            continue
+        found = None if read is None else read.anchored(point)
+        if found is not None and found.state is PointState.LIVE:
+            continue
+        if found is None:
+            why = f"it names no record the working tree holds as {record}"
+        elif found.state is PointState.RETIRED:
+            why = (
+                f"{record} retires point {point}, its content in "
+                f"{successors_phrase(found.successors)}"
+            )
+        else:
+            why = point_problem(record, found)
+        yield FrictionFinding(
+            artefact.location,
+            pointer,
+            Severity.WARNING,
+            FrictionFindingKind.MARK_NOT_LIVE,
+            f"the mark of {mark.key!r} names no live point: {why}; move it to the point that "
+            f"holds what it carries out (COR-067 point 2).",
+        )
 
 
 def _part_anchor_findings(

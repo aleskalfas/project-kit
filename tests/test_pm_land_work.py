@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
+from datetime import UTC
 from pathlib import Path
 from types import MappingProxyType, ModuleType
 from typing import Any
@@ -181,6 +183,8 @@ class _FakeGitHub:
     #: The PR's description, and each one written to it.
     body: str = _PR_BODY
     bodies: list[str] = field(default_factory=list)
+    #: The issue's body.
+    issue_body: str = "## Acceptance criteria\n\n- [x] landed\n"
     #: The branch the PR merges into.
     base_branch: str = "main"
     #: The checks the base branch requires, by name, which its rulesets state
@@ -188,6 +192,12 @@ class _FakeGitHub:
     required: list[str] = field(default_factory=list)
     #: The PR's author as GitHub returns it; None for one it returns as null.
     author: dict[str, Any] | None = field(default_factory=lambda: {"login": "author"})
+    #: The issue's assignees, and its comments, as `gh` returns them; the issue's
+    #: comment log is answered only where `issue_log` says, as a test of instance
+    #: ownership reads it.
+    assignees: list[str] = field(default_factory=list)
+    issue_comments: list[dict[str, Any]] = field(default_factory=list)
+    issue_log: bool = False
     _reads: dict[str, int] = field(default_factory=dict)
 
     # -- what the pm scripts ask (`_lib.gh.gh_run`) --
@@ -243,12 +253,31 @@ class _FakeGitHub:
                 "number": ISSUE,
                 "title": "[Task] Land it",
                 "labels": [{"name": name} for name in self.labels],
-                "body": "## Acceptance criteria\n\n- [x] landed\n",
+                "body": self.issue_body,
                 "state": "CLOSED" if self.state == "MERGED" else "OPEN",
                 "closedAt": None,
                 "milestone": None,
+                "assignees": [{"login": login} for login in self.assignees],
+                "comments": self.issue_comments,
             }
             return _done(argv, json.dumps(issue))
+        if argv[:3] == ["issue", "comment", str(ISSUE)]:
+            self.issue_comments.append(
+                {
+                    "author": {"login": "octocat"},
+                    "body": _option(argv, "--body"),
+                    "viewerDidAuthor": True,
+                    "lastEditedAt": None,
+                }
+            )
+            return _done(argv)
+        if self.issue_log and argv[:2] == [
+            "api",
+            f"repos/{{owner}}/{{repo}}/issues/{ISSUE}/comments?per_page=100&page=1",
+        ]:
+            return _done(
+                argv, json.dumps([_rest_comment(n, c) for n, c in enumerate(self.issue_comments)])
+            )
         if argv[:2] == ["api", "user"]:
             # The membership library asks for the login and the account's type.
             typed = "[.login, .type] | @tsv" in argv
@@ -284,9 +313,9 @@ class _FakeGitHub:
         if argv[:2] == ["api", "graphql"] and any(
             "closedByPullRequestsReferences" in a for a in argv
         ):
-            merged = [dict(self._view(), state="MERGED")] if self.state == "MERGED" else []
+            # The PR closes the issue in each state: the reading asks for closed ones too.
             issue = {
-                "closedByPullRequestsReferences": {"nodes": merged},
+                "closedByPullRequestsReferences": {"nodes": [self._view()]},
                 "timelineItems": {"nodes": []},
             }
             return _done(argv, json.dumps({"data": {"repository": {"issue": issue}}}))
@@ -484,6 +513,23 @@ class _Run:
     real_checked: Callable[..., Any] | None = None
     #: Whether each reviewer's brief told it to start nothing of the head (DEC-067 point 5).
     confined: list[bool] = field(default_factory=list)
+    #: The point of the checks at the landing (`landing_checks.read_point`), holding none
+    #: unless a test sets it; how many times it was read; the envelope the means answers
+    #: for each check, by id; and each (id, base, head, bound) a check was run with.
+    landing_point: Any = None
+    point_reads: int = 0
+    envelopes: dict[str, dict[str, Any]] = field(default_factory=dict)
+    landing_runs: list[tuple[str, str, str, float | None]] = field(default_factory=list)
+
+    def read_point(self) -> Any:
+        """`landing_checks.read_point`, answered from this world."""
+        self.point_reads += 1
+        return self.landing_point or self.land.landing_checks.Point(resolved=True)
+
+    def run_check(self, check: Any, base: str, head: str, *, bound: float | None = None) -> Any:
+        """`landing_checks.run_check`, the means answering with this world's envelope."""
+        self.landing_runs.append((check.id, base, head, bound))
+        return self.land.landing_checks.read_envelope(check, self.envelopes[check.id])
 
     def merged(
         self, head: str, base: str, *, checked: Any = None, from_checkout: bool = True
@@ -711,6 +757,8 @@ def world(land, clone, tmp_path, monkeypatch, service_answers) -> Callable[..., 
         monkeypatch.setattr(land.friction_answers, "checked", run.checked)
         monkeypatch.setattr(land.friction_answers, "covers", run.covers)
         monkeypatch.setattr(land.accepted_records, "derive", run.accepted)
+        monkeypatch.setattr(land.landing_checks, "read_point", run.read_point)
+        monkeypatch.setattr(land.landing_checks, "run_check", run.run_check)
         # The backbone's reading, stood in for: the default branch `main` (COR-054).
         settled = land.friction_answers.default_branch
         monkeypatch.setattr(settled, "_read", {})
@@ -1044,11 +1092,253 @@ def test_the_wait_running_out_on_no_run_is_its_own_exit(world, capsys) -> None:
     )
     assert f"Run `land-work {ISSUE}` again to keep waiting" in last
     assert last.endswith(
-        f"review it with `review-pr {ISSUE}` and merge it, on the person's authorisation, "
-        f"with `done-work {ISSUE} --yes`: `done-work` does not wait for a check nobody "
-        "reported, and passes a head with none wherever the base requires no check"
+        "Only a project that runs no checks on pull requests — never because a wait ran "
+        "out — declares it with `pull_request_checks: false` in this capability's project "
+        "configuration, on its default branch: land-work then confirms it and does not wait"
     )
     assert run.invoked == []
+
+
+# ---- a project that runs no checks on its pull requests (DEC-093 points 2 and 3) ----
+
+_CONFIG = ".pkit/capabilities/project-management/project/config.yaml"
+
+
+def _git_in(
+    cwd: Path, *argv: str, stdin: str | None = None, env: dict[str, str] | None = None
+) -> str:
+    proc = subprocess.run(
+        ["git", *argv], cwd=cwd, input=stdin, capture_output=True, text=True, check=True, env=env
+    )
+    return proc.stdout.strip()
+
+
+def _default_branch_holds(run: _Run, monkeypatch: pytest.MonkeyPatch, line: str) -> str:
+    """The default branch, as the backbone resolves it, at a new commit on main whose
+    project configuration adds `line`: made from git objects alone, so the checkout and
+    its own copy of the configuration stay as they are."""
+    work = run.work
+    text = (work / _CONFIG).read_text(encoding="utf-8") + f"{line}\n"
+    blob = _git_in(work, "hash-object", "-w", "--stdin", stdin=text)
+    index = work.parent / "declared.index"
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    _git_in(work, "read-tree", "main", env=env)
+    _git_in(work, "update-index", "--add", "--cacheinfo", f"100644,{blob},{_CONFIG}", env=env)
+    tree = _git_in(work, "write-tree", env=env)
+    commit = _git_in(work, "commit-tree", tree, "-p", "main", "-m", "declare it")
+    for settled in {
+        id(module): module
+        for module in (
+            run.land.friction_answers.default_branch,
+            run.land.pull_request_checks.waits_key.default_branch,
+        )
+    }.values():
+        monkeypatch.setattr(settled, "_read", {})
+
+        def ask(explicit: str | None, _run: Any, settled: Any = settled) -> Any:
+            branch = settled.Branch("main", False, "origin/main", commit, None)
+            return settled.Reading(branch, settled.Base("origin/main", commit, None, None))
+
+        monkeypatch.setattr(settled, "_ask", ask)
+    return commit
+
+
+def _push_workflow(run: _Run, text: str) -> str:
+    """A push to the PR's branch that adds a workflow: the PR's head moves to it."""
+    workflows = run.work / ".github" / "workflows"
+    workflows.mkdir(parents=True, exist_ok=True)
+    (workflows / "checks.yml").write_text(text, encoding="utf-8")
+    _git(run.work, "add", ".github/workflows/checks.yml")
+    _git(run.work, "commit", "-q", "-m", "add a workflow")
+    _git(run.work, "push", "-q", "origin", BRANCH)
+    run.github.head = _git(run.work, "rev-parse", "HEAD")
+    return run.github.head
+
+
+_WHY_NONE = (
+    "`pull_request_checks: false` declares that pull requests here run no checks, and the "
+    "head holds no workflow that runs on one, main requires none and none is reported; the "
+    "run goes on"
+)
+
+
+def test_a_project_that_declares_no_checks_lands_without_waiting(
+    world, capsys, monkeypatch
+) -> None:
+    """The project declares that its pull requests run no checks, and the head's files,
+    the base and one reading confirm it: the run waits for nothing, reviews and merges
+    (DEC-093 point 3)."""
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out)[:3] == [
+        f"head: {_short(head)} (PR #{PR}, {BRANCH})",
+        f"ci: none on {_short(head)} — {_WHY_NONE}",
+        "review: 0 kept fresh, 2 re-run — all approved",
+    ]
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+    assert run.sleeps == []
+    assert "warn:" not in out + err
+    # done-work's gate passes a head with no check, since the base requires none.
+    assert "ci-status: green (no check reported, and main requires none)" in out
+
+
+def test_without_authorisation_the_ready_line_says_no_check_runs(
+    world, capsys, monkeypatch
+) -> None:
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    assert out.splitlines()[-1].startswith(
+        f"ready: {_short(run.github.head)} — no checks run on pull requests here, all required "
+        "verdicts approved"
+    )
+    assert run.sleeps == []
+
+
+def test_a_workflow_at_the_head_that_runs_on_pull_requests_keeps_the_wait(
+    world, capsys, monkeypatch
+) -> None:
+    """A pull request that adds the project's first workflow does not pass the
+    declaration: the run warns, naming the workflow, and waits as without the key."""
+    run = world()
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    head = _push_workflow(run, "name: checks\non:\n  pull_request:\n    branches: [main]\n")
+    run.github.checks[head] = [[]]
+    rc, out, _err = run.authorised("--wait-minutes", "1", capsys=capsys)
+    assert rc == run.land.EXIT_CI_PENDING
+    assert (
+        f"  warn: `pull_request_checks: false` declares that pull requests here run no checks, "
+        f"and it does not hold for {_short(head)}: the head holds a workflow the host runs on a "
+        "pull request: .github/workflows/checks.yml. The run waits for the checks as it would "
+        "without the key"
+    ) in out
+    assert sum(run.sleeps) == 60
+
+
+def test_a_workflow_that_runs_only_on_pushes_does_not_count(world, capsys, monkeypatch) -> None:
+    run = world()
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    head = _push_workflow(run, "name: release\non: [push, workflow_dispatch]\n")
+    run.github.checks[head] = [[]]
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out)[1] == f"ci: none on {_short(head)} — {_WHY_NONE}"
+
+
+def test_a_base_that_requires_checks_keeps_the_wait(world, capsys, monkeypatch) -> None:
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    run.github.required = ["checks"]
+    rc, out, _err = run.authorised("--no-wait", capsys=capsys)
+    assert rc == run.land.EXIT_CI_PENDING
+    assert (
+        "and it does not hold for "
+        f"{_short(run.github.head)}: main requires checks: checks. The run waits for the "
+        "checks as it would without the key"
+    ) in out
+
+
+def test_a_head_that_shows_a_check_is_waited_for(world, capsys, monkeypatch) -> None:
+    """A check no file defines, such as one a connected service reports, shows on the
+    head: the run warns, naming it, and waits for it as without the key."""
+    run = world(checks=[_RUNNING, _GREEN])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: false")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    head = _short(run.github.head)
+    assert (
+        "  warn: `pull_request_checks: false` declares that pull requests here run no checks, "
+        f"and {head} shows checks: checks (IN_PROGRESS). The run waits for them as it would "
+        "without the key"
+    ) in out
+    assert run.sleeps == [20.0]
+    assert _steps(out)[1].startswith(f"ci: passed on {head}")
+
+
+def test_with_the_key_true_the_run_waits_and_says_nothing_of_it(world, capsys, monkeypatch) -> None:
+    run = world(checks=[[]])
+    _default_branch_holds(run, monkeypatch, "pull_request_checks: true")
+    rc, out, _err = run.authorised("--no-wait", capsys=capsys)
+    assert rc == run.land.EXIT_CI_PENDING
+    assert "pull_request_checks" not in out.replace(out.splitlines()[-1], "")
+
+
+# ---- landing another seat's Task (DEC-093 point 1) -----------------------------
+
+
+def _owned_by_instance_3(run: _Run, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict]]:
+    """This clone is instance 2, and #42, assigned to this clone's account, is claimed
+    by instance 3, another clone of it. Returns the moves done-work makes, each with
+    what it was handed."""
+    from _lib import instance_identity, instance_ownership
+
+    capability = run.work / ".pkit" / "capabilities" / "project-management"
+    instance_identity.write_instance_id(capability, 2)
+    run.github.assignees = ["octocat"]
+    run.github.issue_log = True
+    claim = instance_ownership.format_event_comment(event="claim", instance=3)
+    run.github.issue_comments.append({"author": {"login": "octocat"}, "body": claim})
+    monkeypatch.setattr(sys.modules["_lib.instance_ownership"], "gh_run", run.github.gh)
+    moves: list[tuple[str, dict]] = []
+
+    def move(issue_number: int, target: str, root: Any, **kwargs: Any) -> int:
+        moves.append((target, kwargs))
+        return 0
+
+    monkeypatch.setattr(run.land.done_work, "_invoke_move_issue", move)
+    return moves
+
+
+def test_the_person_lands_a_task_another_clone_owns(world, capsys, monkeypatch) -> None:
+    """The ownership guard refuses no step of the landing: the run reviews and merges a
+    Task another instance owns, the moves after the merge name the PR they land, and
+    the merge comment names the clone that landed it (DEC-093 point 1)."""
+    run = world()
+    moves = _owned_by_instance_3(run, monkeypatch)
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert "[refused]" not in out + err
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+    assert [(target, kwargs.get("for_merge")) for target, kwargs in moves] == [("done", PR)]
+    merge_comment = run.github.issue_comments[-1]["body"]
+    assert merge_comment.startswith(
+        f"[merge] PR #{PR} merged for #{ISSUE}, which instance 3 owns, from a clone that "
+        "holds no seat."
+    )
+
+
+def test_the_run_that_stops_ready_on_another_clone_s_task_names_the_head(
+    world, capsys, monkeypatch
+) -> None:
+    """The person needs that run's head to authorise the merge, so it is outside the
+    guard too; it posts nothing and moves nothing."""
+    run = world()
+    moves = _owned_by_instance_3(run, monkeypatch)
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    assert out.splitlines()[-1].startswith(f"ready: {_short(run.github.head)} — CI passed")
+    assert moves == []
+    assert len(run.github.issue_comments) == 1
+
+
+def test_an_in_progress_task_another_clone_owns_moves_ahead_of_the_merge(
+    world, capsys, monkeypatch
+) -> None:
+    """Under the landing command the move ahead of the merge is outside the guard too:
+    done-work names the PR it lands to move-issue."""
+    run = world()
+    run.github.labels = ["state:in-progress"]
+    moves = _owned_by_instance_3(run, monkeypatch)
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert [(target, kwargs.get("for_merge")) for target, kwargs in moves] == [
+        ("review", PR),
+        ("done", PR),
+    ]
 
 
 def test_no_wait_reads_the_checks_once(world, capsys) -> None:
@@ -1778,6 +2068,82 @@ def test_a_rerun_after_the_queue_merged_completes_the_issue(world, capsys) -> No
         f"merge: #{ISSUE} completed through its merged PR",
     ]
     assert run.after_merge == [f"move-issue #{ISSUE}", f"close-issue #{ISSUE}"]
+
+
+# ---- a clone with no local branch for the issue (#3795) -----------------------
+
+
+def _without_the_branch(run: _Run) -> None:
+    """This clone keeps no branch of the issue's, as another clone than the one the PR
+    was pushed from."""
+    _git(run.work, "switch", "-q", "main")
+    _git(run.work, "branch", "-q", "-D", BRANCH)
+
+
+def _is_issue_reading(argv: list[str]) -> bool:
+    return argv[:2] == ["api", "graphql"] and any(
+        "closedByPullRequestsReferences" in a for a in argv
+    )
+
+
+def test_no_local_branch_treats_an_open_pr_as_open(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert "merged already" not in out
+    assert out.splitlines()[-1] == (
+        f"head: stopped — PR #{PR} ({BRANCH}) closes #{ISSUE} and is open, and this clone "
+        f"has no local branch */{ISSUE}-* to land it through. Make it here with no checkout "
+        f"(`git fetch origin refs/heads/{BRANCH}:refs/heads/{BRANCH}`), then run "
+        f"`land-work {ISSUE}` again. Nothing was done"
+    )
+    assert rc == 2
+    assert run.invoked == []
+    assert run.github.merges == []
+    assert run.after_merge == []
+
+
+def test_no_local_branch_lands_the_open_pr_once_its_branch_is_fetched(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    assert run.authorised(capsys=capsys)[0] == 2
+    _git(run.work, "fetch", "-q", "origin", f"refs/heads/{BRANCH}:refs/heads/{BRANCH}")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out)[0] == (
+        f"head: {_short(run.github.head)} (PR #{PR}, {BRANCH}); this checkout is on main, "
+        f"not {BRANCH}"
+    )
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+
+
+def test_no_local_branch_completes_a_merged_pr(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    run.github.state = "MERGED"
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _steps(out) == [
+        f"head: no local branch */{ISSUE}-*, and no open PR closes #{ISSUE} — done-work "
+        "completes a PR that has merged already",
+        f"merge: #{ISSUE} completed through its merged PR",
+    ]
+    assert run.after_merge == [f"move-issue #{ISSUE}", f"close-issue #{ISSUE}"]
+
+
+def test_no_local_branch_and_gh_unanswered_stops_before_anything(world, capsys) -> None:
+    run = world()
+    _without_the_branch(run)
+    run.github.fails.append(_is_issue_reading)
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == 2
+    assert out.splitlines()[-1] == (
+        f"head: no local branch */{ISSUE}-*, and whether an open PR closes #{ISSUE} could "
+        f"not be read: HTTP 502: Bad Gateway. Nothing was done; run `land-work {ISSUE}` "
+        "again once gh answers"
+    )
+    assert run.github.merges == []
+    assert run.after_merge == []
 
 
 # ---- the issue's branch among several (#1608) --------------------------------
@@ -4162,6 +4528,139 @@ def test_an_accepted_record_the_change_alters_is_shown_as_a_finding_to_judge(wor
     assert run.github.merges == []
 
 
+# ---- the hold on a claimed deferred build (DEC-087 point 5) --------------------------
+
+_POINT = "PRJ-012#4"
+_BUILD_LINE = f"  [deferred build not shown built] {_POINT}, claimed by #{ISSUE}"
+
+
+def _claiming(run: _Run, monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """The issue claims `_POINT`, which no artefact marks: what the hold finds is
+    stood in, and each call recorded (the hold itself: `test_pm_claim_closes.py`)."""
+    run.github.issue_body += f"\n## Deferred builds\n\nBuilds: {_POINT}\n"
+    closes = run.land.claim_closes
+    asked: list[dict[str, Any]] = []
+
+    def find(closing: Any, **kwargs: Any) -> Any:
+        asked.append({"closing": [c.number for c in closing], **kwargs})
+        return closes.Hold((closes.Held(_POINT, ISSUE, "once the reads repeat"),))
+
+    monkeypatch.setattr(closes, "find", find)
+    return asked
+
+
+def test_a_deferred_build_no_mark_shows_is_a_finding_to_judge_and_the_ready_line_goes_ahead(
+    world, capsys, monkeypatch
+) -> None:
+    run = world()
+    head = run.github.head
+    asked = _claiming(run, monkeypatch)
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    lines = out.splitlines()
+    at = next(i for i, line in enumerate(lines) if line.startswith(_BUILD_LINE))
+    assert lines[at + 1] == f"{_FINDINGS}: 1, above"
+    assert lines[-1] == (
+        f"ready: {_short(head)} — CI passed, all required verdicts approved, 1 finding to judge "
+        f"above; {_merge_line(run)} --close-unmarked {_POINT}"
+    )
+    assert asked and asked[0]["closing"] == [ISSUE] and asked[0]["head"] == head
+    assert run.github.merges == []
+
+
+def test_a_yes_without_the_go_ahead_stops_ready_and_merges_nothing(
+    world, capsys, monkeypatch
+) -> None:
+    """The `--yes` was given before the hold was shown (DEC-087 point 5)."""
+    run = world()
+    _claiming(run, monkeypatch)
+    rc, out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    last = out.splitlines()[-1]
+    assert f"held for {_POINT}, which nothing shows built (above)" in last
+    assert last.endswith(f"--close-unmarked {_POINT}")
+    assert run.github.merges == []
+
+
+def test_the_go_ahead_merges(world, capsys, monkeypatch) -> None:
+    run = world()
+    _claiming(run, monkeypatch)
+    rc, out, _err = run.authorised("--close-unmarked", _POINT, capsys=capsys)
+    assert rc == run.land.EXIT_MERGED
+    assert run.github.merges
+    assert _BUILD_LINE in out
+
+
+def test_a_change_whose_issue_claims_nothing_asks_nothing(world, capsys, monkeypatch) -> None:
+    run = world()
+    closes = run.land.claim_closes
+
+    def find(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("an issue that claims nothing asks the backbone nothing")
+
+    monkeypatch.setattr(closes, "find", find)
+    rc, _out, _err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_MERGED
+
+
+def test_each_edit_to_an_accepted_record_s_names_is_shown_apart_and_counted(world, capsys) -> None:
+    """A name the change adds or removes is a line of its own after the record's other
+    edits, each counted among the findings to judge, and a record whose only edits are
+    names has no other line (COR-067 point 2, COR-076 point 3)."""
+    run = world()
+    head = run.github.head
+    records = run.land.accepted_records
+    named = records.Altered(
+        _ACCEPTED,
+        "PRJ-001",
+        (records.Point("1", "altered", "Scope"), records.Point("4", "added", "Who")),
+        names=(records.Name("deferred-builds", "4", "added"),),
+    )
+    only_named = records.Altered(
+        "docs/adr/ADR-002-b.md",
+        "ADR-002",
+        names=(records.Name("overturns", "PRJ-007#2", "removed"),),
+    )
+    run.altered = [named, only_named]
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    ask = "A person accepts each edit to an accepted record's names; the delegate never does alone."
+    lines = out.splitlines()
+    at = lines.index(_ALTERED_LINE)
+    assert lines[at : at + 4] == [
+        _ALTERED_LINE,
+        f"  [accepted record's name] PRJ-001, `{_ACCEPTED}`: its deferred-builds entry 4 added. "
+        f"{ask}",
+        "  [accepted record's name] ADR-002, `docs/adr/ADR-002-b.md`: its overturns entry "
+        f"PRJ-007#2 removed. {ask}",
+        f"{_FINDINGS}: 3, above",
+    ]
+    assert lines[-1] == (
+        f"ready: {_short(head)} — CI passed, all required verdicts approved, 3 findings to judge "
+        f"above; {_merge_line(run)}"
+    )
+    assert run.github.merges == []
+
+
+def test_a_covered_later_head_whose_records_differ_only_in_a_name_stops_ready(
+    world, capsys
+) -> None:
+    """A name the head authorised did not hold is one nobody was shown there."""
+    run = world()
+    authorised = run.github.head
+    head = run.push_new_head("answers.txt")
+    run.github.checks[head] = [_GREEN]
+    run.cover = True
+    records = run.land.accepted_records
+    named = replace(_altered(run), names=(records.Name("deferred-builds", "4", "added"),))
+    run.altered = [named]
+    run.altered_at[authorised] = [_altered(run)]
+    rc, out, _err = run.run("--yes", "--expect-head", authorised, capsys=capsys)
+    assert rc == run.land.EXIT_READY
+    assert "a change to accepted records other than the one at" in out.splitlines()[-1]
+    assert run.github.merges == []
+
+
 def test_a_change_that_alters_no_accepted_record_prints_no_finding(world, capsys) -> None:
     run = world()
     rc, out, err = run.authorised(capsys=capsys)
@@ -5337,3 +5836,470 @@ def test_a_change_that_leaves_the_switch_off_merges_on_the_authorisation(world, 
 
     assert rc == 0, out + err
     assert "sync_board.adds_with_no_terminal" not in out
+
+
+# ---- the checks at the landing (DEC-089) --------------------------------------------------
+# A capability, or the project, fills the point for checks at the landing, and the landing
+# command runs each through the backbone's means on the base's tip and the pinned head, after
+# the review and before the merge check. What fails, and a check with no answer, is a warning
+# printed with what the person is told, which only slows the merge: a terminal asks after it,
+# and a run authorised up front merges past it only where the authorisation names its digest.
+
+_FLOOR_ID = "software-engineering.floor"
+_FLOOR_VALUE = {
+    "id": _FLOOR_ID,
+    "name": "the floor of checks",
+    "command": "landing-check",
+    "bound": 900,
+}
+_NEW = {
+    "part": "python",
+    "tool": "ruff",
+    "rule": "F401",
+    "file": "src/a.py",
+    "line": 1,
+    "message": "`os` imported but unused",
+    "standing": "new",
+}
+_GAP = "This warning only slows this merge, made through this command"
+
+
+def _floor(run: _Run, *findings: dict[str, Any], **envelope: Any) -> str:
+    """The point holding the floor's check, whose run answers `findings`, or ends as
+    `envelope` says; the check's id."""
+    lc = run.land.landing_checks
+    check = lc.Check(_FLOOR_ID, "software-engineering", _FLOOR_VALUE)
+    run.landing_point = lc.Point(resolved=True, checks=(check,), fillers=("software-engineering",))
+    run.envelopes[_FLOOR_ID] = {
+        "schema_version": 1,
+        "read": {
+            "bound": 900.0,
+            "command": {"capability": "software-engineering", "reference": "landing-check"},
+            "file": None,
+        },
+        "bound": {"seconds": 900.0, "source": "entry"},
+        "ending": "answered",
+        "output": json.dumps({"findings": list(findings)}),
+        "stderr_tail": "",
+        "why": "",
+        **envelope,
+    }
+    return _FLOOR_ID
+
+
+def _landing_line(out: str) -> str:
+    (line,) = [line for line in out.splitlines() if line.startswith("landing checks:")]
+    return line
+
+
+def _digest(out: str) -> str:
+    last = out.splitlines()[-1]
+    return last.split("--expect-warning ")[1].split()[0]
+
+
+def test_with_no_check_at_the_landing_the_step_says_so_and_the_run_merges(world, capsys) -> None:
+    run = world()
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _landing_line(out) == (
+        "landing checks: none to run — no capability or project file asks for one"
+    )
+    assert run.landing_runs == [] and _GAP not in out
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"
+
+
+def test_a_check_with_no_failing_finding_passes_in_one_line_and_the_run_merges(
+    world, capsys
+) -> None:
+    run = world()
+    _floor(run, {**_NEW, "standing": "held"}, {**_NEW, "standing": "reported"})
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert _landing_line(out) == (
+        f"landing checks: passed on {_short(head)} — the floor of checks ({_FLOOR_ID})"
+    )
+    # The base's tip the answers step read, the pinned head, and no longer bound.
+    assert run.landing_runs == [(_FLOOR_ID, run.merge_base, head, None)]
+    lines = out.splitlines()
+    # After the review and the answers, before the check of the merge (DEC-089 point 3).
+    order = [
+        next(i for i, line in enumerate(lines) if line.startswith(s))
+        for s in ("review:", _STEP, "landing checks:", "merge check:")
+    ]
+    assert order == sorted(order)
+    assert _GAP not in out
+
+
+def test_failing_findings_stop_ready_with_the_warning_and_its_digest(world, capsys) -> None:
+    run = world()
+    _floor(run, _NEW, {**_NEW, "rule": "E501", "standing": "held"})
+    head = run.github.head
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.github.merges == []
+    lines = out.splitlines()
+    digest = _digest(out)
+    assert _landing_line(out).startswith(f"landing checks: a warning, {digest} — 1 failing finding")
+    warning = lines[
+        lines.index(
+            f"  the floor of checks ({_FLOOR_ID}): 1 failing (1 the base "
+            "already had, 0 only stated):"
+        ) :
+    ]
+    assert warning[1] == "    [python]  src/a.py:1  ruff F401  `os` imported but unused"
+    assert any(line.startswith("  The checks ran with what is installed in") for line in warning)
+    assert lines[-2] == f"  {run.land.landing_checks.GAP}"
+    assert lines[-1] == (
+        f"ready: {_short(head)} — CI passed, all required verdicts approved, a warning of the "
+        f"checks at the landing above ({digest}); merge with: pkit pm land-work {ISSUE} --yes "
+        f"--expect-head {head} --expect-warning {digest}"
+    )
+    # The warning prints with what the person is told, just above the ready line.
+    tree = next(i for i, line in enumerate(lines) if line.startswith("  Checks at the landing"))
+    assert tree > next(i for i, line in enumerate(lines) if line.startswith("merge check:"))
+
+
+def test_an_authorisation_that_names_no_digest_stops_ready_and_one_that_names_it_merges(
+    world, capsys
+) -> None:
+    run = world()
+    _floor(run, _NEW)
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    digest = _digest(out)
+    assert (
+        "; held for the warning of the checks at the landing (above), since the "
+        "authorisation names no warning;" in out.splitlines()[-1]
+    )
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised("--expect-warning", "0" * 12, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert f"names the warning {'0' * 12}, not this one" in out.splitlines()[-1]
+    assert _digest(out) == digest
+
+    rc, out, err = run.authorised("--expect-warning", digest, capsys=capsys)
+    assert rc == 0, out + err
+    assert [merge[-1] for merge in run.github.merges] == [head]
+    # The warning is printed before the merge, as what the person is told is.
+    assert f"  {run.land.landing_checks.GAP}" in out.splitlines()
+
+
+def test_a_digest_that_is_not_one_is_refused_before_anything_runs(world, capsys) -> None:
+    run = world()
+    with pytest.raises(SystemExit) as stopped:
+        run.land.main([str(ISSUE), "--expect-warning", "nope"])
+    assert stopped.value.code == 2
+    assert "is not a warning's digest" in capsys.readouterr().err
+    assert run.github.calls == []
+
+
+def test_a_check_that_gives_no_answer_warns_and_slows_the_merge(world, capsys) -> None:
+    run = world()
+    _floor(run, ending="overran", output=None, why="it ran past its bound")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.github.merges == []
+    (said,) = [line for line in out.splitlines() if "gave no answer" in line]
+    assert said.startswith(
+        f"  the floor of checks ({_FLOOR_ID}): gave no answer — overran: it ran past its bound; "
+        "it ran under 900 s, the entry's bound. A longer one is "
+        f"`landing_checks.bounds.{_FLOOR_ID}`"
+    )
+    assert _GAP in out
+    rc, out, err = run.authorised("--expect-warning", _digest(out), capsys=capsys)
+    assert rc == 0, out + err
+
+
+def test_a_point_that_does_not_resolve_warns_naming_the_filler(world, capsys) -> None:
+    run = world()
+    lc = run.land.landing_checks
+    run.landing_point = lc.Point(
+        resolved=False, why="inert-fail: a filler failed", failed=("software-engineering",)
+    )
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.landing_runs == []
+    assert any(
+        "software-engineering could not answer: update it, pin it, or uninstall it" in line
+        for line in out.splitlines()
+    )
+    assert "--expect-warning" in out.splitlines()[-1]
+
+
+def test_the_projects_longer_bound_is_passed_with_each_run(world, capsys) -> None:
+    run = world()
+    _floor(run)
+    config = run.work / ".pkit" / "capabilities" / "project-management" / "project" / "config.yaml"
+    with config.open("a", encoding="utf-8") as file:
+        file.write(f"landing_checks:\n  bounds:\n    {_FLOOR_ID}: 1800\n")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert [bound for *_, bound in run.landing_runs] == [1800.0]
+
+
+def test_at_a_terminal_the_prompt_asks_after_the_warning(world, capsys, monkeypatch) -> None:
+    run = world()
+    _floor(run, _NEW)
+    monkeypatch.setattr(run.land, "_interactive", lambda: True)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    shown: list[str] = []
+
+    def answer(prompt: str = "") -> str:
+        shown.append(capsys.readouterr().out)
+        return "n"
+
+    monkeypatch.setattr("builtins.input", answer)
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.github.merges == []
+    assert shown and _GAP in shown[0]
+    assert "src/a.py:1  ruff F401" in shown[0]
+
+
+def test_a_dry_run_names_each_check_and_runs_none(world, capsys) -> None:
+    run = world()
+    _floor(run, _NEW)
+    rc, out, err = run.run("--dry-run", capsys=capsys)
+    assert rc == 0, out + err
+    assert _landing_line(out) == (
+        f"landing checks: (dry-run) would run the floor of checks ({_FLOOR_ID})"
+    )
+    assert run.landing_runs == []
+
+
+def test_a_covered_later_head_merges_only_with_the_warnings_digest(world, capsys) -> None:
+    """At a later head an authorisation covers, the run merges past a warning only where
+    the authorisation names its digest, though the earlier head showed it (DEC-089 point 7)."""
+    run = world()
+    _floor(run, _NEW)
+    authorised = run.github.head
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    digest = _digest(out)
+    head = run.push_new_head("answers.txt")
+    run.github.checks[head] = [_GREEN]
+    run.cover = True
+    rc, out, err = run.run("--yes", "--expect-head", authorised, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert "names no warning" in out.splitlines()[-1]
+    rc, out, err = run.run(
+        "--yes", "--expect-head", authorised, "--expect-warning", digest, capsys=capsys
+    )
+    assert rc == 0, out + err
+    assert [merge[-1] for merge in run.github.merges] == [head]
+
+
+def test_a_deferred_build_and_a_warning_each_hold_and_the_ready_line_goes_ahead_on_both(
+    world, capsys, monkeypatch
+) -> None:
+    """Each hold is named, and the command the `ready:` line names carries both the
+    go-ahead on the build (DEC-087 point 5) and the warning's digest (DEC-089 point 7)."""
+    run = world()
+    _claiming(run, monkeypatch)
+    _floor(run, _NEW)
+    head = run.github.head
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    last = out.splitlines()[-1]
+    digest = _digest(out)
+    assert f"held for {_POINT}, which nothing shows built (above)" in last
+    assert "held for the warning of the checks at the landing (above)" in last
+    assert last.endswith(
+        f"--expect-head {head} --close-unmarked {_POINT} --expect-warning {digest}"
+    )
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised("--close-unmarked", _POINT, capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert "held for the warning" in out.splitlines()[-1]
+    assert run.github.merges == []
+
+    rc, out, err = run.authorised(
+        "--close-unmarked", _POINT, "--expect-warning", digest, capsys=capsys
+    )
+    assert rc == 0, out + err
+    assert [merge[-1] for merge in run.github.merges] == [head]
+
+
+def _from_elsewhere(run: _Run, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The pinned head holds a sandboxed build's commits, so it is from elsewhere, and no
+    anchor needs a resolver (DEC-067 point 1)."""
+    monkeypatch.setattr(
+        run.land.head_programs, "build_commits", lambda *a: frozenset({run.github.head})
+    )
+    monkeypatch.setattr(run.land.head_programs, "_held", lambda head, base, named, source: (head,))
+
+
+def test_a_head_from_elsewhere_off_a_terminal_runs_no_check_and_warns_of_each(
+    world, capsys, monkeypatch
+) -> None:
+    run = world()
+    _floor(run, _NEW)
+    _from_elsewhere(run, monkeypatch)
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert run.landing_runs == []
+    (said,) = [line for line in out.splitlines() if "gave no answer" in line]
+    assert "not-run" in said and "nobody named it at a terminal" in said
+    assert "--expect-warning" in out.splitlines()[-1]
+
+
+def test_a_head_from_elsewhere_is_asked_at_the_start_and_one_word_covers_the_checks(
+    world, capsys, monkeypatch
+) -> None:
+    """Where the point holds a check, the person is asked before any wait, whether or not
+    the change check needs a resolver, and the word covers the checks (DEC-089 point 3)."""
+    run = world()
+    _floor(run)
+    _from_elsewhere(run, monkeypatch)
+    monkeypatch.setattr(run.land, "_interactive", lambda: True)
+    asked: list[dict[str, Any]] = []
+    reads_when_asked: list[int] = []
+
+    def ask(standing: Any, **kwargs: Any) -> Any:
+        asked.append(kwargs)
+        reads_when_asked.append(len(run.github.calls))
+        return replace(standing, named=True)
+
+    monkeypatch.setattr(run.land.head_programs, "ask", ask)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "n")
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_READY, out + err
+    assert len(asked) == 1
+    assert (asked[0]["change_check"], asked[0]["landing_checks"]) == (False, True)
+    # Asked before the checks on the PR were read.
+    assert not any(
+        c[:2] == ["pr", "view"] and "statusCheckRollup" in c[-1]
+        for c in run.github.calls[: reads_when_asked[0]]
+    )
+    assert [entry[0] for entry in run.landing_runs] == [_FLOOR_ID]
+    assert run.point_reads == 1
+
+
+def test_the_question_names_the_checks_at_the_landing(land, capsys, monkeypatch) -> None:
+    """Asked for the checks at the landing alone, the question says so, and what the word
+    covers (DEC-067 point 4, as DEC-089 refines it)."""
+    hp = land.head_programs
+    monkeypatch.setattr(hp.accounts, "read", lambda config: type("R", (), {"names_user": True})())
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "no")
+    standing = hp.Standing("a" * 40, elsewhere="a fork's")
+    hp.ask(
+        standing,
+        command="land-work",
+        number=PR,
+        source_repository="o/fork",
+        capability_root=CAPABILITY,
+        config={},
+        change_check=False,
+        landing_checks=True,
+    )
+    out = capsys.readouterr().out
+    assert "The checks at the landing this run would run may load what it holds." in out
+    assert "The change check needs" not in out
+    assert (
+        "the commit, its merge with the base, the reviewers the run starts and the checks at "
+        "the landing it runs." in out
+    )
+
+
+# ---- a clash between changes (DEC-090 points 3, 4, 7 and 8) ---------------------------
+
+
+def _clashes_modules() -> list[ModuleType]:
+    """Each loaded copy of `_lib/clashes`."""
+    from tests import in_process
+
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    return [
+        module
+        for module in held.values()
+        if (getattr(module, "__file__", None) or "").endswith("_lib/clashes.py")
+    ]
+
+
+def _clash_checks(monkeypatch: pytest.MonkeyPatch, answer: Callable[[Any], tuple]) -> list[Any]:
+    """Each loaded copy of `_lib/clashes` answers its check by ``answer``, given what
+    was asked: the outcome's kind, its clash and, where given, the bypass it posted.
+    Each question asked, in order."""
+    asked: list[Any] = []
+    for module in _clashes_modules():
+
+        def check(question: Any, root: Any, config: Any, _module: Any = module) -> Any:
+            asked.append(question)
+            kind, clash, *bypassed = answer(question)
+            return _module.Outcome(kind, (f"clash: {kind}",), clash, bypassed="".join(bypassed))
+
+        monkeypatch.setattr(module, "check", check)
+    return asked
+
+
+def _ahead(land: ModuleType) -> Any:
+    from datetime import datetime
+
+    change = land.clashes.Change(7, "e" * 40, datetime(2026, 12, 3, tzinfo=UTC))
+    return land.clashes.Clash(("a.txt",), change)
+
+
+def test_a_change_held_in_the_review_runs_no_reviewer(world, capsys, monkeypatch) -> None:
+    run = world()
+    asked = _clash_checks(monkeypatch, lambda q: ("held", _ahead(run.land)))
+    rc, out, err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_HELD == 10, out + err
+    assert run.invoked == [] and run.github.merges == []
+    assert [q.phase for q in asked] == ["review"]
+    assert asked[0].again == f"pkit pm land-work {ISSUE}"
+    assert out.splitlines()[-1].startswith("review: held behind PR #7, ahead of it in line")
+
+
+def test_a_clash_with_the_base_in_the_review_needs_a_change(world, capsys, monkeypatch) -> None:
+    run = world()
+    _clash_checks(monkeypatch, lambda q: ("base", None))
+    rc, out, _err = run.run(capsys=capsys)
+    assert rc == run.land.EXIT_NEEDS_CHANGE
+    assert run.invoked == []
+    assert "clashes with its base" in out.splitlines()[-1]
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [("held", 10), ("untested", 11), ("ask", 12)],
+)
+def test_a_clash_before_the_merge_merges_nothing(
+    world, capsys, monkeypatch, kind: str, code: int
+) -> None:
+    """The review passes clear, and the test made again before the merge stops it."""
+    run = world()
+    asked = _clash_checks(
+        monkeypatch,
+        lambda q: ("clear", None) if q.phase == "review" else (kind, _ahead(run.land)),
+    )
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == code, out + err
+    assert run.github.merges == []
+    assert [q.phase for q in asked] == ["review", "merge"]
+
+
+def test_a_persons_bypass_is_spent_once(world, capsys, monkeypatch) -> None:
+    """The review posts the person's word, so the merge does not post it again."""
+    run = world()
+    asked = _clash_checks(
+        monkeypatch,
+        lambda q: ("clear", None, "https://example.test/c/1" if q.bypass else ""),
+    )
+    rc, out, err = run.authorised("--bypass-clash", "first, please", capsys=capsys)
+    assert rc == 0, out + err
+    assert [(q.phase, q.bypass) for q in asked] == [("review", "first, please"), ("merge", None)]
+
+
+def test_with_the_checks_off_the_landing_runs_as_before(world, capsys, monkeypatch) -> None:
+    """The suite's key answers off (`conftest`): the line is never read."""
+    run = world()
+    for module in _clashes_modules():
+        monkeypatch.setattr(module, "read_line", lambda *a: pytest.fail("the line was read"))
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert out.splitlines()[-1] == f"merge: merged as {'c' * 7}"

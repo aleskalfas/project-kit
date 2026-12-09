@@ -2025,7 +2025,11 @@ def test_a_slides_documents_close_its_foot_under_its_footer_in_the_type_of_code(
     _, footer_y, _, footer_height = frame(result, "deck/slides[s]/footer")
     margin = 2 * 32
     x, y, width, height = frame(result, "deck/slides[s]/documents")
-    assert (x, width) == (margin, 1280 - 2 * margin)
+    # The documents stop a large space before the slide's number, at the right end of the
+    # foot's last line.
+    number_x, _, number_width, _ = frame(result, "deck/slides[s]/number")
+    assert round(number_x + number_width, 6) == 1280 - margin
+    assert (x, width) == (margin, round(1280 - 2 * margin - number_width - 32, 2))
     assert round(y + height, 6) == 720 - margin
     # A small space parts the footer from the documents under it.
     assert round(footer_y + footer_height + 8, 6) == round(y, 6)
@@ -2037,7 +2041,7 @@ def test_a_slides_documents_close_its_foot_under_its_footer_in_the_type_of_code(
         for element in result.scene.find("deck/slides[s]").children
         if "text" in element.properties
     ]
-    assert texts == ["A claim", "In project-kit.", "\n".join(documents)]
+    assert texts == ["A claim", "1", "In project-kit.", "\n".join(documents)]
 
 
 def test_a_slide_that_gives_no_documents_draws_its_foot_as_before() -> None:

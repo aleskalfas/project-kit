@@ -7,8 +7,11 @@ a label added or removed, a label created and a body written from a file — ove
 issues it holds in memory. Every comment it is handed is authored by `author`,
 as GitHub authors a comment by the account `gh` runs as. No test reaches GitHub.
 A page of the log gives each comment as GitHub's REST answer does, with its id,
-its author's login and its body. With `view_comments`, a read of an issue gives
-only that many comments, as a listing GitHub cuts short.
+its author's login, the time of its creation, `created_at`, where the test gave
+it one, else `CREATED`, and its body. With `view_comments`, a read of an issue
+gives only that many comments, as a listing GitHub cuts short. GitHub's time,
+which the call `gh api --include rate_limit` gives in its `Date`, is `now`, an
+hour after `CREATED` unless a test sets it, and None makes that call fail.
 
 `on_view` runs before each read of an issue, with the issue's number and how
 many times it was read before: a test posts another clone's claim there to stand
@@ -50,6 +53,11 @@ from tests.pm_state_issue_fakes import COMMENT_IDS, FIRST_COMMENT_ID
 #: A seat's take made before every comment the fakes post.
 EARLIEST_TAKE = FIRST_COMMENT_ID - 1
 
+#: The time a comment is created where the test gives it none, and GitHub's time,
+#: an hour later, unless a test sets another.
+CREATED = "2026-10-27T00:00:00Z"
+NOW = "Tue, 27 Oct 2026 01:00:00 GMT"
+
 _PAGE = re.compile(r"repos/\{owner\}/\{repo\}/issues/(\d+)/comments\?per_page=(\d+)&page=(\d+)")
 _COMMENT_URL = re.compile(r"#issuecomment-(\d+)$")
 
@@ -65,6 +73,9 @@ class FakeIssue:
     labels: list[str]
     comments: list[dict[str, Any]]
     body: str
+    state: str = "OPEN"
+    title: str = "[Task] A task"
+    milestone: dict[str, Any] | None = None
 
 
 @dataclass
@@ -78,6 +89,16 @@ class FakeGitHub:
     on_view: Callable[[int, int], None] | None = None
     views: dict[int, int] = field(default_factory=dict)
     view_comments: int | None = None
+    #: The description of each label the repository holds, where it has one.
+    label_descriptions: dict[str, str] = field(default_factory=dict)
+    #: Runs after each description written from a file, with the issue's number
+    #: and how many were written before: a test edits the body there to stand
+    #: for a person's edit made at the same time.
+    on_body: Callable[[int, int], None] | None = None
+    bodies_written: dict[int, int] = field(default_factory=dict)
+    #: GitHub's time, as the `Date` of its answers gives it, or None for a call
+    #: that fails.
+    now: str | None = NOW
 
     def add(
         self,
@@ -87,16 +108,20 @@ class FakeGitHub:
         labels: tuple[str, ...] = (),
         comments: tuple[dict[str, Any], ...] = (),
         body: str = "## What\n\nx\n",
+        title: str = "[Task] A task",
     ) -> FakeIssue:
-        issue = FakeIssue(list(assignees), list(labels), list(comments), body)
+        issue = FakeIssue(list(assignees), list(labels), list(comments), body, title=title)
         self.issues[number] = issue
         return issue
 
-    def post(self, number: int, body: str, author: str | None = None) -> None:
+    def post(
+        self, number: int, body: str, author: str | None = None, created: str | None = None
+    ) -> None:
         """A comment on the issue, authored by `author` (the fake's own by default),
         with the authorship fields an audit writer's retry reads, and the `url`
         that holds the id GitHub gives it, from the sequence every fake numbers
-        its comments from (`pm_state_issue_fakes.COMMENT_IDS`)."""
+        its comments from (`pm_state_issue_fakes.COMMENT_IDS`). ``created`` is
+        the time GitHub records for its creation, `CREATED` where None."""
         login = author or self.author
         cid = next(COMMENT_IDS)
         self.issues[number].comments.append(
@@ -106,6 +131,7 @@ class FakeGitHub:
                 "url": f"https://github.com/o/r/issues/{number}#issuecomment-{cid}",
                 "viewerDidAuthor": login == self.author,
                 "includesCreatedEdit": False,
+                **({"created_at": created} if created is not None else {}),
             }
         )
 
@@ -116,12 +142,18 @@ class FakeGitHub:
     def __call__(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         argv = [str(a) for a in argv]
         self.calls.append(argv)
+        if argv[1:] == ["api", "--include", "rate_limit"]:
+            if self.now is None:
+                return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
+            return _done(argv, stdout=f"HTTP/2.0 200 OK\nDate: {self.now}\n\n{{}}")
         if argv[1] == "api":
             return self._page(argv)
         if argv[1:3] == ["label", "create"]:
             if self._fails("label-create"):
                 return _done(argv, 1, stderr="HTTP 403: Must have admin rights")
             self.repo_labels.add(argv[3])
+            if "--description" in argv:
+                self.label_descriptions[argv[3]] = argv[argv.index("--description") + 1]
             return _done(argv)
         assert argv[1] == "issue", f"unexpected gh call: {argv}"
         verb, number = argv[2], int(argv[3])
@@ -135,9 +167,17 @@ class FakeGitHub:
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
             record = {
                 "assignees": [{"login": a} for a in issue.assignees],
-                "labels": [{"name": n} for n in issue.labels],
+                "labels": [
+                    {"name": n, "description": self.label_descriptions.get(n, "")}
+                    for n in issue.labels
+                ],
                 "comments": list(issue.comments)[: self.view_comments],
                 "body": issue.body,
+                "state": issue.state,
+                "title": issue.title,
+                "milestone": issue.milestone,
+                "id": f"I_{number}",
+                "url": f"https://github.com/o/r/issues/{number}",
             }
             fields = argv[argv.index("--json") + 1].split(",")
             return _done(argv, stdout=json.dumps({f: record[f] for f in fields}))
@@ -166,7 +206,7 @@ class FakeGitHub:
                 {
                     "id": int(cid.group(1)),
                     "user": comment["author"],
-                    "created_at": "2026-10-27T00:00:00Z",
+                    "created_at": comment.get("created_at", CREATED),
                     "body": comment["body"],
                 }
             )
@@ -182,6 +222,8 @@ class FakeGitHub:
             issue.labels.append(name)
             return _done(argv)
         if "--remove-label" in argv:
+            if self._fails("remove-label-forbidden"):
+                return _done(argv, 1, stderr="HTTP 403: Resource not accessible by integration")
             if self._fails("remove-label"):
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
             name = argv[argv.index("--remove-label") + 1]
@@ -192,6 +234,11 @@ class FakeGitHub:
             if self._fails("body"):
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
             issue.body = Path(argv[argv.index("--body-file") + 1]).read_text(encoding="utf-8")
+            number = int(argv[3])
+            seen = self.bodies_written.get(number, 0)
+            self.bodies_written[number] = seen + 1
+            if self.on_body is not None:
+                self.on_body(number, seen)
             return _done(argv)
         raise AssertionError(f"unexpected gh issue edit: {argv}")
 

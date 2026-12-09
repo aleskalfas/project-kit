@@ -1,0 +1,13 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `land-work` run from a clone with no local branch for the issue asks GitHub
+  for the open pull requests that close it before it hands the run to
+  `done-work`. Where one is open, it stops (exit 2), naming it, and never takes
+  the path that completes a merged pull request; where that pull request's
+  branch has the issue's shape, the line names the fetch that makes the branch
+  here with no checkout, after which a run lands it. A reading GitHub does not
+  answer stops the run too. Only where none is open does `done-work` complete
+  a merged one, as before. The README's `land-work` head step says so.

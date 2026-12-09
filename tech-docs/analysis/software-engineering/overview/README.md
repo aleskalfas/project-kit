@@ -1,8 +1,8 @@
 # Overview of the analysis of software-engineering
 
-<!-- pkit:overview reads=5 fingerprint=sha256:a5d79ecf23efa4901722fd319a68c609d9defc5e8eb9cdc68634c949013cf352 -->
+<!-- pkit:overview reads=5 fingerprint=sha256:bf225a85728fd7a8142245173078c3687486cc621675fe58ffbc8b9fdfe1d158 -->
 
-[software-engineering exists so code that agents write follows a project's own conventions, and code is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
+[software-engineering exists so code that agents write follows a project's own conventions, grows in pieces each landed working and tested, and is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
 
 This analysis describes what software-engineering does: who uses it, what they do with it, and what it must meet. It builds on the analyses of core and project-management.
 
@@ -18,6 +18,8 @@ Build each change with an AI agent that writes its code to the project's own con
 
 - [UC-001 — Build my change under my project's conventions](../use-case-model/use-cases/010-build/UC-001-build-under-conventions.md)
 - [UC-081 — Decide each answer my change was not asked for](../use-case-model/use-cases/010-build/UC-081-decide-unasked-answers.md)
+- [UC-113 — Hold every change to my code to checks that tools run](../use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md)
+- [UC-114 — Build a piece of work, from its short design to its landing](../use-case-model/use-cases/010-build/UC-114-build-piece-of-work.md)
 
 **Its journeys:** none.
 

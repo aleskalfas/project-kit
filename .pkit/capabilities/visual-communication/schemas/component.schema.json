@@ -197,6 +197,10 @@
         }
       }
     },
+    "copy-carries-position": {
+      "description": "Whether the current copy of a piece the top starts carries the piece's position in its series, such as `01-pkit.en.default.pdf` (DEC-085 point 3): `true` for a top whose pieces are opened from their folder and read in order, such as a deck, `false` for one whose pieces other pages link or embed, such as a figure or a web page. A top alone declares it, and a top that declares nothing leaves the position out. Changing it breaks, since a page that links a copy would lose it at the piece's next export (DEC-003 point 6).",
+      "type": "boolean"
+    },
     "layouts": {
       "description": "A top component's layouts, by name: one, whose slots name the top's fields; or, where the layouts are the forms its pages take, one or more, each drawing a page with its own parts.",
       "type": "object",
@@ -543,18 +547,29 @@
       }
     },
     "place-colour": {
-      "description": "The colour family a list's places take: a colour family, or a switch of them on an option of words.",
+      "description": "The colour family a list's places take: a colour family, which every place takes, a list of them, one for each place, or a switch of them on an option of words.",
       "anyOf": [
         {
           "$ref": "defs.schema.json#/$defs/name"
+        },
+        {
+          "$ref": "#/$defs/place-families"
         },
         {
           "$ref": "#/$defs/place-colour-switch"
         }
       ]
     },
+    "place-families": {
+      "description": "A colour family for each place of a list, in turn: place k takes the k-th, and a place past the last takes no family from the pattern, so its item takes its component's (DEC-010 point 6).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "defs.schema.json#/$defs/name"
+      }
+    },
     "place-colour-switch": {
-      "description": "A switch of the families a list's places take: `by` names an option of words, and every word of it a colour family, `:steps`, an order's steps spread over the places the list draws (DEC-032 points 3 and 4), or null, no family from the pattern.",
+      "description": "A switch of the families a list's places take: `by` names an option of words, and every word of it a colour family, a list of them, one for each place, `:steps`, an order's steps spread over the places the list draws (DEC-032 points 3 and 4), or null, no family from the pattern.",
       "type": "object",
       "required": [
         "by"
@@ -573,6 +588,9 @@
         "anyOf": [
           {
             "$ref": "defs.schema.json#/$defs/name"
+          },
+          {
+            "$ref": "#/$defs/place-families"
           },
           {
             "const": ":steps"
@@ -1354,12 +1372,13 @@
           "$ref": "defs.schema.json#/$defs/name"
         },
         "fact": {
-          "description": "The fact of its export it shows: the version's number, its date, its language or the piece's state. It takes no switch and no run styles.",
+          "description": "The fact it shows: of its export, the version's number, its date, its language or the piece's state; or `page`, the number of the page it lies on, its place among the piece's pages from 1. It takes no switch and no run styles.",
           "enum": [
             "version",
             "date",
             "language",
-            "state"
+            "state",
+            "page"
           ]
         },
         "style": {
@@ -1838,7 +1857,7 @@
           "$ref": "defs.schema.json#/$defs/use"
         },
         "colour": {
-          "description": "The items' default colour family, the family of each place of its list (DEC-010 point 6); or a switch of them on an option of words, under whose word the places may take an order's steps instead (DEC-032 point 3).",
+          "description": "The items' default colour family, the family of each place of its list (DEC-010 point 6), or a list of them, one for each place; or a switch of them on an option of words, under whose word the places may take an order's steps instead (DEC-032 point 3).",
           "$ref": "#/$defs/place-colour"
         },
         "row": {

@@ -1,7 +1,8 @@
 """The check of a text smaller than its medium allows (visual-communication DEC-055).
 
 - **The smallest size of each medium the shipped tops declare.** A text a step below it fails,
-  at its trace in the piece's own file, and a text at it passes (points 4 and 6).
+  at its trace in the piece's own file, and a text at it passes (points 4 and 6). The deck's
+  room is read from the height of its slide (points 3 and 8).
 - **Each statement, with what it covers:** a piece that names no medium, a medium its top
   declares nothing for, in a list and in a mapping, a size no medium shows, and a page where
   a share of the page gives no smallest size, in each of the three ways (point 10).
@@ -49,7 +50,7 @@ PIECE_FILE = f"visual/pieces/{PIECE}/piece.yaml"
 #: The version of the foundations being built the tests hold, which declares the shipped
 #: tops' smallest sizes.
 BUILT = "1.2.0"
-TOP_FILE = "visual/libraries/foundations/{version}/components/{top}.yaml"
+TOP_FILE = "visual/libraries/standard/foundations/{version}/components/{top}.yaml"
 
 #: The labels of the check, and the formula's findings a share of the page may give.
 TOO_SMALL = text_size.TEXT_TOO_SMALL
@@ -217,7 +218,7 @@ def computed(root: Path, name: str = PIECE) -> list[Any]:
     share of the page gives, as the render merges them, each file from the project root."""
     project_ = drawn(root, name)
     return [
-        checks.rooted(finding, project_.piece)
+        checks.rooted(finding, project_.piece, project_.held)
         for finding in checks.computed(project_)
         if finding.code in (TOO_SMALL, UNMEASURED, *SHARE_FAULTS)
     ]
@@ -234,22 +235,39 @@ def places(found: list[Any]) -> list[tuple[str, str, str, str]]:
     return [(f.code, f.level, f.file, f.where) for f in found]
 
 
-def declared() -> list[tuple[str, str, float]]:
-    """Each fixed smallest size a shipped top declares, by the top and the medium."""
+def declared() -> list[tuple[str, str, float | str]]:
+    """Each smallest size a shipped top declares, by the top and the medium, as its file gives
+    it: a fixed length, or a share of the page, its formula's text."""
     found = []
     for path in sorted((FOUNDATIONS / "components").glob("*.yaml")):
         data = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
         for medium, value in (data.get("smallest-text") or {}).items():
-            found.append((path.stem, medium, float(value)))
+            found.append((path.stem, medium, value if isinstance(value, str) else float(value)))
     return found
+
+
+#: The deck's room, a share of its slide's height, as the deck declares it.
+ROOM_SHARE = "=:page-height / 35"
+
+#: Each smallest size the shipped tops declare, by the top and the medium, as the check reads
+#: it at the page these tests draw: a fixed length as its px, and the deck's room at the test
+#: brand's slide, 1,280 by 720 px, 720 / 35 px, 20.57 px at the scene's rounding.
+SHIPPED_SIZES = [
+    ("deck", "screen", 11.0),
+    ("deck", "room", 20.57),
+    ("figure", "screen", 11.0),
+    ("figure", "paper", 10.67),
+    ("site", "screen", 11.0),
+]
 
 
 # --- the smallest size of each medium the shipped tops declare -----------------------------------
 
 
-def test_the_shipped_tops_declare_a_screen_s_and_a_figure_s_paper_and_no_room() -> None:
+def test_the_shipped_tops_declare_a_screen_s_a_figure_s_paper_and_a_deck_s_room() -> None:
     assert declared() == [
         ("deck", "screen", 11.0),
+        ("deck", "room", ROOM_SHARE),
         ("figure", "screen", 11.0),
         ("figure", "paper", 10.67),
         ("site", "screen", 11.0),
@@ -257,7 +275,7 @@ def test_the_shipped_tops_declare_a_screen_s_and_a_figure_s_paper_and_no_room() 
 
 
 @pytest.mark.parametrize(
-    ("top", "medium", "smallest"), declared(), ids=lambda each: str(each).replace(".", "_")
+    ("top", "medium", "smallest"), SHIPPED_SIZES, ids=lambda each: str(each).replace(".", "_")
 )
 def test_a_text_below_the_smallest_size_fails_and_one_at_it_passes(
     tmp_path: Path, top: str, medium: str, smallest: float
@@ -272,6 +290,20 @@ def test_a_text_below_the_smallest_size_fails_and_one_at_it_passes(
     assert f"`{medium}`, {smallest:g} px" in finding.message
     assert f"which `foundations/{top}` declares" in finding.message
     assert "Only where the piece is in fact shown so" in finding.fix
+
+
+def test_the_deck_s_room_is_read_from_the_height_of_the_slide_a_run_lies_on(
+    tmp_path: Path,
+) -> None:
+    """The deck's room as it ships, a share of its slide's height (DEC-055 points 3 and 8): a
+    text below it fails and one at it passes, and the finding names the share and the slide."""
+    root = sized_project(tmp_path, top="deck", media=["room"], code=20.56, body=20.57)
+    [finding] = computed(root)
+    assert places([finding]) == [(TOO_SMALL, "fails", PIECE_FILE, "deck/slides[one]/visual/small")]
+    assert (
+        f"below the smallest size of `room`, 20.57 px, `{ROOM_SHARE}` of the page 1280 × 720 px"
+        in finding.message
+    )
 
 
 def test_the_finding_names_the_run_its_role_its_size_the_medium_and_the_top(
@@ -624,7 +656,7 @@ def test_a_brand_s_drawing_that_declares_a_smallest_size_is_refused(tmp_path: Pa
     [refused] = [
         f for f, _ in report.judged if f.code == "component-shape" and f.where == "smallest-text"
     ]
-    assert refused.file.endswith("test-brand/1.1.0/components/poster.yaml")
+    assert refused.file.endswith("test-brand/brand/1.1.0/components/poster.yaml")
     assert "is a drawing: the piece's top alone declares it" in refused.message
 
 
@@ -632,7 +664,7 @@ def test_a_share_on_paper_reads_the_height_a_physical_size_gives_a_page(tmp_path
     """The poster prints at A1, so its page asks for a height, and a share of it is read
     where the brand's drawing draws the page (DEC-055 points 3 and 7)."""
     root = poster.poster_project(tmp_path)
-    path = root / "visual/libraries/test-print/1.0.0/components/poster.yaml"
+    path = root / "visual/libraries/test-print/parts/1.0.0/components/poster.yaml"
     top = dict(YAML(typ="safe").load(path.read_text(encoding="utf-8")))
     write(path, yaml_text({**top, "smallest-text": {"paper": "=:page-height / 10"}}))
     piece = root / poster.PIECE_FOLDER / "piece.yaml"

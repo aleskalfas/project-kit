@@ -13,7 +13,17 @@ pkit:
         - src/project_kit/data_validate.py
         - .pkit/schemas/backbone/config.schema.json
         - .pkit/schemas/backbone/rule-set.schema.json
-      record: [COR-018, COR-023, COR-048, "COR-050#14", "COR-051#2", "COR-051#4", "COR-051#5", "COR-051#6", "COR-051#7", "COR-066#1"]
+      record:
+        - COR-018
+        - COR-023
+        - COR-048
+        - "COR-050#14"
+        - "COR-051#2"
+        - "COR-051#4"
+        - "COR-051#5"
+        - "COR-051#6"
+        - "COR-051#7"
+        - "COR-066#1"
       artefact:
         - ACT-adopter
         - ACT-developer

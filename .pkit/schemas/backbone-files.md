@@ -22,7 +22,37 @@ pkit:
         - src/project_kit/working_tree.py
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/living-docs/scripts/resolve-source.py
-      record: [COR-010, COR-017, "COR-033#P7", COR-041, COR-048, "COR-049#5", COR-050, COR-051, COR-052, COR-053, COR-054, COR-055, COR-056, "COR-058#4", COR-062, "living-docs:DEC-001#3", "COR-064#1", "COR-066#4", COR-068, COR-069, ADR-056, ADR-057, "ADR-058#1", "ADR-058#3", "ADR-058#5", "ADR-068#1"]
+      record:
+        - COR-010
+        - COR-017
+        - "COR-033#P7"
+        - COR-041
+        - COR-048
+        - "COR-049#5"
+        - COR-050
+        - COR-051
+        - COR-052
+        - COR-053
+        - COR-054
+        - COR-055
+        - COR-056
+        - "COR-058#4"
+        - COR-062
+        - "living-docs:DEC-001#3"
+        - "COR-064#1"
+        - "COR-066#4"
+        - COR-068
+        - COR-069
+        - "COR-067#1"
+        - "COR-067#2"
+        - ADR-056
+        - ADR-057
+        - "ADR-058#1"
+        - "ADR-058#3"
+        - "ADR-058#5"
+        - "ADR-068#1"
+        - "ADR-112#1"
+        - "ADR-112#2"
       artefact:
         - .pkit/cli/README.md#configuration-file
         - .pkit/cli/README.md#validate
@@ -261,11 +291,12 @@ pkit:                                     RS-CMN-001:
 
 ### Fields
 
-The block holds three keys, of which an artefact writes `anchors` or `unanchored-because`, never both:
+The block holds four keys, of which an artefact writes `anchors` or `unanchored-because`, never both:
 
 | Key | Meaning |
 |---|---|
 | `anchors` | What makes the artefact true, grouped by kind: `path`, `record`, `artefact`, and any kind an installed capability registers. Each list is non-empty, with unique entries. An artefact without anchors is unanchored, which is reported, never an error. |
+| `marks` | Beside `anchors`, the points of records the artefact carries out ([COR-067](../decisions/core/COR-067-decision-debt.md) point 1). Each is keyed by its point, with the anchors that carry it out. "Marks" below says how they are written. A mark asks no revalidation. |
 | `unanchored-because` | In place of `anchors`, for an artefact with nothing to anchor to. It is the reason a person, or the delegate a person named, accepted it with none ([COR-064](../decisions/core/COR-064-answer-delegate.md) point 1). An example is a person's part in the work that no code carries out. It is non-empty text (COR-050 point 1). |
 | `last-check` | Written only by a tool: `pkit friction record-status`, the command the job after a merge runs, and only when the status changes. It holds `state` (`current`, `stale` or `deferred`), `as-of`, the commit checked against, and `since`, where the staleness came from. Friction never reads it. |
 
@@ -276,6 +307,7 @@ The block holds three keys, of which an artefact writes `anchors` or `unanchored
   - **Any other file** is read as stored (COR-050 point 5).
 - **`record`:** an identified record, such as a decision, or one point of it (COR-050 point 2).
   - **A point** is the record's id, `#`, and the id a point heading opens with, such as `COR-058#4`, `PRJ-NNN#D1` or `living-docs:DEC-001#3`.
+  - **A record's names** are left out of what an anchor on it stands on. They are the front matter's `nothing-to-carry-out`, `deferred-builds`, `overturns` and `takes-up` (COR-050, its lead). So naming a record's points asks nothing of the artefacts anchored to it.
   - **A `#` followed by anything else** makes a malformed block.
 - **`artefact`:** another artefact, by its id. A document may also be named by its path from the repository's root.
   - **One part of a document** (COR-050 point 2): the artefact, `#` and a heading's slug names one section, such as `docs/guide.md#installing`. The artefact and a bare `#` name its lead, the body before its first heading, such as `docs/guide.md#`.
@@ -284,6 +316,27 @@ The block holds three keys, of which an artefact writes `anchors` or `unanchored
 - **A kind a capability registers,** as `friction.kinds` in its package metadata. living-docs registers `source`, an outside source, captured as the version read ([the lifecycle reference, "How a registered anchor kind is resolved"](../lifecycle/manifest.md#how-a-registered-anchor-kind-is-resolved)). A kind is a word, and its values are a list, as for the three above.
 
 **`unanchored-because` never stands beside anchors.** The unanchored measure lists an artefact with a reason apart, with its reason. It counts only those without one (COR-050 point 8, [the CLI reference, "friction check --all"](../cli/README.md#friction-check---all---json)). Validation refuses the reason beside anchors ("Validation findings" below).
+
+**Marks** say which points of records the artefact carries out, and through what (COR-050 point 1, COR-067 point 1). `marks` maps each point to the anchors that carry it out, in the layout of `anchors`:
+
+```yaml
+pkit:
+  friction:
+    anchors:
+      path: [src/cache/read_path.py, src/cache/settings.py]
+      record: ["PRJ-002#3", "PRJ-002#4"]
+    marks:
+      "PRJ-002#3":
+        path: [src/cache/read_path.py]
+      "PRJ-002#4": {}
+```
+
+- **The key** names the point in one form: the record's id, `#` and the point's id, such as `PRJ-002#3`. A capability's record is named by its capability and its id without its slug, such as `living-docs:DEC-001#2`. A record tracked whole, whose points are no headings, is marked by its id alone. Keys are compared as written, so another spelling of one point misses it.
+- **The value** names those of the artefact's anchors that carry the point out, any kind but `record`, each written as the anchor is. `{}` says the artefact's own text carries the point out, as a specification that states a rule does.
+- **The artefact also anchors the point it marks,** on the point or on its record whole. So a change to the point asks whether the mark still holds, and a change to what the mark names asks too, through the anchors.
+- **What a mark asks of a change:** nothing. Adding, changing or removing one asks for no revalidation. The change check lists it for the reviewer of marks, failing nothing ([the CLI reference, "friction check"](../cli/README.md#friction-check---base-ref---head-rev---json)).
+- **A mark that fails marks nothing,** whatever its record's status, and the artefact's other marks stand. Validation fails it ("Validation findings" below).
+- **Order** is one key to a line, by record and point. Validation fails none on it.
 
 **Unknown keys** anywhere in the block are refused, except under `anchors`, where a key is a kind. There any word is admitted, and a kind nothing installed resolves is reported, not refused ("What the pass warns of and reports" below). The block carries no version, and is migrated when it changes.
 
@@ -462,6 +515,11 @@ Each of these fails `pkit validate`, in either mode, and names its fix (COR-050 
   - **With no answer file at all,** the project's answers have not moved. One error says so (`answers-not-moved`), in place of one for each artefact.
   - **In a file the project receives by sync,** it is a report, since the project cannot mend it there.
   - **Its entries** are also judged for a dangling deferral or revisit, and for a repeated one, below.
+- **A mark that fails** (`failing-mark`), once for each reason, against the mark's pointer, such as `/pkit/friction/marks/PRJ-002#3` (COR-067 point 1). A mark fails where:
+  - it names an anchor the artefact does not hold, matched by kind and value, or an anchor on a record
+  - the artefact anchors neither the point it marks nor that point's record whole, an anchor written with a capability record's slug or without
+  - the artefact is a record, which decides and carries nothing out
+  - its key or its value is out of the shape above, which the container schema fails too
 - **A dangling deferral** (`dangling-deferral`): in such a block, a `deferred[].anchor` that matches no anchor of the artefact, by kind and value. The pointer carries the entry's index as written.
 - **A dangling revisit** (`dangling-revisit`): in such a block, a `revisited[].anchor` that no link of the artefact's places takes as a target.
 - **A revisit repeated** (`duplicate-revisit`): an entry for a target an earlier entry names. Each pointer carries the entry's index as written (COR-050 point 16).
@@ -497,7 +555,16 @@ Each of these fails `pkit validate`, in either mode, and names its fix (COR-050 
 
 ### What the pass warns of and reports
 
-**A warning, which fails nothing:** an anchor on a retired point (`retired-point-anchor`). The record retires the id, so the anchor stands on nothing until it is re-pointed. The warning names the point's successors, from the record's `retired-points` (COR-050 point 7).
+**Warnings, which fail nothing:**
+
+- **An anchor on a retired point** (`retired-point-anchor`). The record retires the id, so the anchor stands on nothing until it is re-pointed. The warning names the point's successors, from the record's `retired-points` (COR-050 point 7).
+- **A mark of a point its record does not hold as a live point** (`mark-not-live`), COR-067 point 2. Move the mark to the point that holds what it carries out. A point is not live where its record:
+  - holds no point with the id
+  - retires the id
+  - gives the id to two points
+  - writes its points as a list
+  - does not resolve
+- **A mark of the whole of a record whose points have headings** (`whole-record-mark`). It counts for each of the record's points until it is moved to them (COR-067 point 2).
 
 **Reports, which fail nothing:**
 

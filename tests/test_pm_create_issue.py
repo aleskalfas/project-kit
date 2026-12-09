@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -155,15 +156,6 @@ def _ISSUE_TYPES() -> dict:
     }
 
 
-def test_infer_structural_type_from_title_prefix(ci) -> None:
-    types = _ISSUE_TYPES()
-    assert ci.infer_structural_type("[EPIC] Big thesis", types) == "epic"
-    assert ci.infer_structural_type("[Feature] A capability", types) == "feature"
-    assert ci.infer_structural_type("[Umbrella] A bucket", types) == "umbrella"
-    assert ci.infer_structural_type("[Bug] something", types) is None  # not a prefix
-    assert ci.infer_structural_type("no prefix at all", types) is None
-
-
 def test_parent_ref_label_matches_parent_type(ci) -> None:
     types = _ISSUE_TYPES()
     assert ci._parent_ref_label(types, "epic") == "EPIC"
@@ -186,36 +178,6 @@ def test_parent_ref_line_label_none_falls_back_to_first_option(ci) -> None:
         "parent_ref_form": "Feature: #<N> or Umbrella: #<N> or EPIC: #<N>",
     }
     assert ci._parent_ref_line(type_entry, 128, parent_label=None) == "Feature: #128"
-
-
-def test_detect_parent_structural_type_reads_title_and_infers(ci, monkeypatch) -> None:
-    class _Proc:
-        returncode = 0
-        stdout = '{"title": "[EPIC] A grand thesis"}'
-        stderr = ""
-
-    monkeypatch.setattr(ci.subprocess, "run", lambda *a, **k: _Proc())
-    assert ci._detect_parent_structural_type(128, {}, _ISSUE_TYPES()) == "epic"
-
-
-def test_detect_parent_structural_type_none_on_gh_failure(ci, monkeypatch) -> None:
-    class _Proc:
-        returncode = 1
-        stdout = ""
-        stderr = "boom"
-
-    monkeypatch.setattr(ci.subprocess, "run", lambda *a, **k: _Proc())
-    assert ci._detect_parent_structural_type(128, {}, _ISSUE_TYPES()) is None
-
-
-def test_detect_parent_structural_type_none_on_non_json(ci, monkeypatch) -> None:
-    class _Proc:
-        returncode = 0
-        stdout = "not json"
-        stderr = ""
-
-    monkeypatch.setattr(ci.subprocess, "run", lambda *a, **k: _Proc())
-    assert ci._detect_parent_structural_type(128, {}, _ISSUE_TYPES()) is None
 
 
 # --- body-file first-line acceptance (#356, criterion 5) -------------------
@@ -281,7 +243,7 @@ def test_parent_ref_line_milestone_emits_link_form(ci) -> None:
 
 
 def test_parent_ref_line_milestone_ignored_when_not_a_valid_parent(ci) -> None:
-    """When milestone is not in parent_issue_types, milestone_num has no effect."""
+    """When the type's forms offer no milestone, milestone_num has no effect."""
     type_entry = {
         "parent_issue_types": ["epic"],
         "parent_ref_form": "EPIC: #<N>",
@@ -292,8 +254,20 @@ def test_parent_ref_line_milestone_ignored_when_not_a_valid_parent(ci) -> None:
     assert result == "EPIC: #3"
 
 
+def test_parent_ref_line_milestone_emits_link_form_for_an_epic(ci) -> None:
+    """An EPIC lists no parent type, and its one form is the milestone's: the form,
+    not `parent_issue_types`, says a milestone line may be written (#1313)."""
+    type_entry = {
+        "parent_issue_types": [],
+        "parent_ref_form": "Milestone: [#<N>](../milestone/<N>)",
+    }
+    assert ci._parent_ref_line(type_entry, None, milestone_num=6) == (
+        "Milestone: [#6](../milestone/6)"
+    )
+
+
 def test_parent_ref_line_milestone_preferred_over_parent_when_both_given(ci) -> None:
-    """milestone_num takes priority when milestone is a valid parent."""
+    """milestone_num takes priority when the type's forms offer a milestone."""
     type_entry = {
         "parent_issue_types": ["epic", "milestone"],
         "parent_ref_form": "EPIC: #<N> or Milestone: [#<N>](../milestone/<N>)",
@@ -368,6 +342,43 @@ def test_compose_body_no_parent_ref_leaves_template_placeholder(ci, tmp_path: Pa
 # main() runs against a staged capability tree carrying the SHIPPED titles.yaml,
 # with every gh call faked; a refused title must stop before `gh issue create`.
 
+# How the fakes below answer the read create-issue makes of a parent to hold it
+# to the containment graph (#1313) — the containment seam's record read, `gh api
+# repos/{owner}/{repo}/issues/<N>` — by default with an EPIC, which every type
+# but an EPIC may sit under. A parent create-issue cannot read refuses the
+# filing, so a fake that answered nothing would refuse them all.
+_PARENT_TITLE = "[EPIC] the parent"
+_RECORD_READ = re.compile(r"repos/\{owner\}/\{repo\}/issues/(?P<number>\d+)")
+
+
+def _record_read(cmd) -> int | None:
+    """The issue a seam record read asks for — `gh api repos/{owner}/{repo}/issues/<N>`
+    and nothing after it — else None."""
+    args = [str(c) for c in cmd]
+    if len(args) == 3 and args[:2] == ["gh", "api"]:
+        m = _RECORD_READ.fullmatch(args[2])
+        if m:
+            return int(m.group("number"))
+    return None
+
+
+def _issue_record(
+    number: int, title: str = _PARENT_TITLE, labels=(), overrides: dict | None = None
+) -> str:
+    """Issue ``number``'s REST record as the seam reads it, ``overrides`` replacing
+    its fields (a `pull_request` key, another `number`)."""
+    record = {
+        "number": number,
+        "title": title,
+        "body": "",
+        "labels": [{"name": name} for name in labels],
+        "state": "open",
+        "milestone": None,
+        "repository_url": "https://api.github.com/repos/acme/repo",
+    }
+    return json.dumps({**record, **(overrides or {})})
+
+
 _SHIPPED_TITLES = (
     REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "schemas" / "titles.yaml"
 )
@@ -412,11 +423,18 @@ def _linked(ci):
 
 
 def _file_task(
-    ci, tmp_path, monkeypatch, title: str, extra: tuple[str, ...] = (), invoker: object = None
+    ci,
+    tmp_path,
+    monkeypatch,
+    title: str,
+    extra: tuple[str, ...] = (),
+    invoker: object = None,
+    parent: str | None = "1",
 ) -> tuple[int, list[list[str]]]:
     """Run create-issue main() for a Task titled ``title``, with ``extra`` options,
     as ``invoker``, by default the user's account `filer-login` GitHub answers the
-    credential acts as; return (rc, every argv run)."""
+    credential acts as, under `--parent` ``parent``, none where it is None; return
+    (rc, every argv run)."""
     from _lib.membership import Identity
 
     resolved = invoker or Identity(github_login="filer-login", email=None, kind="user")
@@ -433,6 +451,8 @@ def _file_task(
         calls.append(list(cmd))
         if "issue" in cmd and "create" in cmd:
             _Proc.stdout = "https://github.com/acme/repo/issues/55\n"
+        elif (number := _record_read(cmd)) is not None:
+            _Proc.stdout = _issue_record(number)
         return _Proc()
 
     monkeypatch.setattr(ci.subprocess, "run", fake_run)
@@ -447,8 +467,7 @@ def _file_task(
             "task",
             "--title",
             title,
-            "--parent",
-            "1",
+            *(["--parent", parent] if parent is not None else []),
             "--workstream",
             "spyre",
             "--capability-root",
@@ -1150,7 +1169,8 @@ def _gh_command_dispatcher(create_url: str, board: FieldsBoard | None = None):
     Routes on the gh subcommand: `issue create` → the created URL; `project
     item-add` → the new item node id; a read of the board through the seam →
     ``board``, board #7 of acme, node `PVT_project`, by default; `repo view` →
-    owner/name. Any other gh call returns a benign empty success.
+    owner/name; a parent's record read → an EPIC (`_issue_record`). Any other gh
+    call returns a benign empty success.
     """
     board = board or FieldsBoard([], node="PVT_project", number=7, owner="acme")
     repository = "/".join(create_url.split("/")[3:5])
@@ -1170,6 +1190,8 @@ def _gh_command_dispatcher(create_url: str, board: FieldsBoard | None = None):
             proc.stdout = create_url + "\n"
         elif "project" in cmd and "item-add" in cmd:
             proc.stdout = json.dumps({"id": "PVTI_newitem", "title": "x", "url": create_url})
+        elif (number := _record_read(cmd)) is not None:
+            proc.stdout = _issue_record(number)
         elif "repo" in cmd and "view" in cmd:
             proc.stdout = repository if "--jq" in cmd else json.dumps({"nameWithOwner": repository})
         elif "api" in cmd and "user" in joined:
@@ -2425,7 +2447,7 @@ def _stage_real_schema_tree(tmp_path: Path) -> Path:
 
 
 def _dispatcher_with_parent_title(create_url: str, parent_title: str):
-    """fake subprocess.run answering `issue view` with a chosen parent title."""
+    """fake subprocess.run answering a parent's record read with a chosen title."""
 
     def fake_run(cmd, *args, **kwargs):
         class _Proc:
@@ -2437,8 +2459,8 @@ def _dispatcher_with_parent_title(create_url: str, parent_title: str):
         joined = " ".join(str(c) for c in cmd)
         if "issue" in cmd and "create" in cmd:
             proc.stdout = create_url + "\n"
-        elif "issue" in cmd and "view" in cmd:
-            proc.stdout = json.dumps({"title": parent_title})
+        elif (number := _record_read(cmd)) is not None:
+            proc.stdout = _issue_record(number, parent_title)
         elif "repo" in cmd and "view" in cmd:
             proc.stdout = "acme/repo"
         elif "api" in cmd and "user" in joined:
@@ -3732,12 +3754,16 @@ def test_build_labels_label_bound_type_still_writes_its_label(ci) -> None:
 # a Task be filed without --parent) with the containment seam stubbed offline.
 
 
-_MILESTONE_ROWS = [{"number": 5, "title": "Milestone 5: the release"}]
+_MILESTONE_ROWS = [
+    {"number": 5, "title": "Milestone 5: the release"},
+    {"number": 6, "title": "Milestone 6: the next one"},
+]
 
 
 def _dispatcher_with_milestone(create_url: str):
     """fake subprocess.run: `issue create` → the URL; the open-milestones read →
-    milestone #5; everything else a benign empty success."""
+    milestones #5 and #6; a parent's record read → an EPIC; everything else a
+    benign empty success."""
 
     def fake_run(cmd, *args, **kwargs):
         class _Proc:
@@ -3751,6 +3777,8 @@ def _dispatcher_with_milestone(create_url: str):
             proc.stdout = create_url + "\n"
         elif "milestones" in joined:
             proc.stdout = json.dumps(_MILESTONE_ROWS)
+        elif (number := _record_read(cmd)) is not None:
+            proc.stdout = _issue_record(number)
         elif "repo" in cmd and "view" in cmd:
             proc.stdout = "acme/repo"
         elif "api" in cmd and "user" in joined:
@@ -3961,6 +3989,503 @@ def test_body_first_line_parent_in_textual_mode_skips_link_and_refreshes_view(
     assert rc == 0
     assert link_calls == [], "native link must not fire under containment: textual"
     assert refreshed == [{"parent": 77, "mode": "textual"}]
+
+
+# --- the containment graph refuses a parent the type may not sit under (#1313) --
+# DEC-005 refuses a filing that breaks issue-types.yaml's containment graph
+# before anything is written (hard-reject: no --bypass, no --force). The pairings
+# come from the shipped schema: every type that takes an issue parent, against
+# every type, refused where the parent's type is not among the child's
+# `parent_issue_types`. The parent is read through the containment seam.
+
+
+def _shipped_issue_types() -> dict:
+    from ruamel.yaml import YAML
+
+    shipped = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "schemas"
+    return YAML(typ="safe").load((shipped / "issue-types.yaml").read_text(encoding="utf-8"))
+
+
+_TYPES = _shipped_issue_types()["types"]
+_PAIRINGS = [
+    (child, parent)
+    for child, entry in sorted(_TYPES.items())
+    if any(p != "milestone" for p in entry["parent_issue_types"])
+    for parent in sorted(_TYPES)
+]
+_IMPOSSIBLE = [(c, p) for c, p in _PAIRINGS if p not in _TYPES[c]["parent_issue_types"]]
+_ALLOWED = [(c, p) for c, p in _PAIRINGS if p in _TYPES[c]["parent_issue_types"]]
+
+
+def _type_prefix(structural_type: str) -> str:
+    entry = _TYPES[structural_type]
+    prefix = entry["title_prefix"]
+    return prefix.upper() if entry.get("title_case") == "upper" else prefix
+
+
+def _a(noun: str) -> str:
+    return f"{'an' if noun[0] in 'aeiou' else 'a'} {noun}"
+
+
+def _write_map(root: Path, text: str) -> None:
+    (root / "project" / "substrate-map.yaml").write_text(
+        f"schema_version: 1\n{text}", encoding="utf-8"
+    )
+
+
+# A map typing issues by the kit's own prefixes, under `hierarchy: advisory`: the
+# graph is checked wherever both types can be told, advisory or not.
+_ADVISORY_TYPED_BY_TITLE = (
+    "hierarchy: advisory\n"
+    "axes:\n"
+    "  type:\n"
+    "    title-prefix:\n"
+    "      remap: {epic: '[EPIC]', feature: '[Feature]', umbrella: '[Umbrella]', task: '[Task]'}\n"
+)
+# A map typing a Feature as `[Story]`, and a map whose type is not title-carried.
+_STORY_MAP = (
+    "axes:\n  type:\n    title-prefix:\n      remap: {feature: '[Story]', task: '[Task]'}\n"
+)
+_TYPE_BY_LABEL_MAP = "axes:\n  type:\n    label:\n      remap: {bug: 'kind/bug'}\n"
+
+
+def _file_under(
+    ci,
+    tmp_path,
+    monkeypatch,
+    *,
+    child: str,
+    parent_title: str | None,
+    extra: tuple[str, ...] = ("--parent", "9"),
+    root: Path | None = None,
+    parent_labels: tuple[str, ...] = (),
+    parent_record: dict | None = None,
+):
+    """Run create-issue for a new `child` with #9's record answering `parent_title`
+    (None: the read fails) and `parent_labels`, `parent_record` overriding its
+    fields. Returns (rc, the created issue's fields, link calls, every gh argv run,
+    the issue numbers the seam read)."""
+    root = root or _stage_real_schema_tree(tmp_path)
+    calls: list[list[str]] = []
+    read: list[int] = []
+
+    def fake_run(cmd, *args, **kwargs):
+        class _Proc:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+
+        proc = _Proc()
+        calls.append([str(c) for c in cmd])
+        joined = " ".join(str(c) for c in cmd)
+        if "issue" in cmd and "create" in cmd:
+            proc.stdout = "https://github.com/acme/repo/issues/500\n"
+        elif (number := _record_read(cmd)) is not None:
+            read.append(number)
+            if parent_title is None:
+                proc.returncode = 1
+                proc.stderr = "HTTP 502: Bad Gateway"
+            else:
+                proc.stdout = _issue_record(number, parent_title, parent_labels, parent_record)
+        elif "milestones" in joined:
+            proc.stdout = json.dumps(_MILESTONE_ROWS)
+        elif "repo" in cmd and "view" in cmd:
+            proc.stdout = "acme/repo"
+        elif "api" in cmd and "user" in joined:
+            proc.stdout = "filer-login"
+        return proc
+
+    monkeypatch.setattr(ci.subprocess, "run", fake_run)
+    monkeypatch.setenv("PM_INVOKER_LOGIN", "filer-login")
+    link_calls: list[dict] = []
+
+    def fake_link(config, *, parent_number, child_number):
+        link_calls.append({"parent": parent_number, "child": child_number})
+        return _FakeLink(f"linked #{child_number} under #{parent_number}", ok=True)
+
+    monkeypatch.setattr(ci, "link_sub_issue", fake_link)
+    created: dict = {}
+    real_create = ci._gh_create_issue
+
+    def capturing_create(**kwargs):
+        created.update(kwargs)
+        return real_create(**kwargs)
+
+    monkeypatch.setattr(ci, "_gh_create_issue", capturing_create)
+    monkeypatch.setattr(
+        ci.sys,
+        "argv",
+        [
+            "create-issue.py",
+            "--type",
+            child,
+            "--title",
+            "a filing under a parent",
+            "--workstream",
+            "spyre",
+            "--capability-root",
+            str(root),
+            "--yes",
+            *extra,
+        ],
+    )
+    return ci.main(), created, link_calls, calls, read
+
+
+def _nothing_written(created: dict, link_calls: list, calls: list[list[str]]) -> bool:
+    """No issue filed, no native link, no label or body written, no comment."""
+    writes = [c for c in calls if {"create", "edit", "comment", "item-add"} & set(c)]
+    return created == {} and link_calls == [] and writes == []
+
+
+def test_the_shipped_schema_defines_impossible_and_allowed_pairings() -> None:
+    assert ("task", "task") in _IMPOSSIBLE and ("feature", "feature") in _IMPOSSIBLE
+    assert ("umbrella", "feature") in _IMPOSSIBLE
+    assert ("task", "epic") in _ALLOWED and ("feature", "umbrella") in _ALLOWED
+
+
+@pytest.mark.parametrize(("child", "parent"), _IMPOSSIBLE)
+@pytest.mark.parametrize("dry_run", [False, True], ids=["write", "dry-run"])
+def test_parent_flag_of_a_type_the_child_may_not_sit_under_is_refused(
+    ci, tmp_path, monkeypatch, capsys, child: str, parent: str, dry_run: bool
+) -> None:
+    """Refused before anything is written, `--dry-run` alike, exit 2: the message
+    names the child's type, the parent's, and the forms the child's type allows."""
+    extra = ("--parent", "9", *(("--dry-run",) if dry_run else ()))
+    rc, created, link_calls, calls, read = _file_under(
+        ci,
+        tmp_path,
+        monkeypatch,
+        child=child,
+        parent_title=f"[{_type_prefix(parent)}] x",
+        extra=extra,
+    )
+    out, err = capsys.readouterr()
+
+    assert rc == 2
+    assert read == [9], "the parent is read once, through the seam"
+    assert _nothing_written(created, link_calls, calls)
+    assert "[dry-run]" not in out and "about to create issue" not in out
+    assert f"error: {_a(child)} may not sit under #9, which is {_a(parent)}" in err
+    assert f"`{_TYPES[child]['parent_ref_form']}`" in err
+    assert "Nothing was filed." in err
+
+
+@pytest.mark.parametrize(("child", "parent"), _ALLOWED)
+def test_parent_flag_of_a_type_the_child_may_sit_under_is_filed_and_linked(
+    ci, tmp_path, monkeypatch, capsys, child: str, parent: str
+) -> None:
+    rc, created, link_calls, _calls, _read = _file_under(
+        ci, tmp_path, monkeypatch, child=child, parent_title=f"[{_type_prefix(parent)}] x"
+    )
+
+    assert rc == 0
+    assert created["body"].lstrip().split("\n", 1)[0] == f"{_type_prefix(parent)}: #9"
+    assert link_calls == [{"parent": 9, "child": 500}]
+    assert "[warn]" not in capsys.readouterr().err
+
+
+def test_a_kind_prefixed_task_is_read_as_a_task_and_refused_as_a_parent(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """A Task's title may carry its kind's prefix (`[Bug]`, `[Docs]`, …): the
+    parent is read as the Task it is, and a Task under it is refused."""
+    rc, created, link_calls, calls, _read = _file_under(
+        ci, tmp_path, monkeypatch, child="task", parent_title="[Bug] a kind-prefixed task"
+    )
+
+    assert rc == 2
+    assert _nothing_written(created, link_calls, calls)
+    assert "a task may not sit under #9, which is a task" in capsys.readouterr().err
+
+
+def test_an_untitled_kind_labelled_parent_is_a_task_in_greenfield(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """With no type prefix on its title, a parent's `type:bug` label says it is a
+    Task, so a Task under it is refused."""
+    rc, created, link_calls, calls, _read = _file_under(
+        ci,
+        tmp_path,
+        monkeypatch,
+        child="task",
+        parent_title="Login crashes",
+        parent_labels=("type:bug",),
+    )
+
+    assert rc == 2
+    assert _nothing_written(created, link_calls, calls)
+    assert "a task may not sit under #9, which is a task" in capsys.readouterr().err
+
+
+def test_parent_whose_type_cannot_be_told_is_filed_under_with_a_warning(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """An untyped parent is outside the containment graph: the filing goes ahead,
+    the first line takes the form's first option, and one warning says nothing
+    was checked — a legacy tree stays linkable."""
+    rc, created, link_calls, _calls, _read = _file_under(
+        ci, tmp_path, monkeypatch, child="task", parent_title="no type prefix"
+    )
+    err = capsys.readouterr().err
+
+    assert rc == 0
+    assert created["body"].lstrip().split("\n", 1)[0] == "Feature: #9"
+    assert link_calls == [{"parent": 9, "child": 500}]
+    warning = (
+        "[warn] #9's type cannot be told, so whether a task may sit under it was not "
+        "checked (an issue whose type cannot be told is outside the containment graph)."
+    )
+    assert err.count(warning) == 1
+
+
+@pytest.mark.parametrize("dry_run", [False, True], ids=["write", "dry-run"])
+def test_parent_that_cannot_be_read_is_refused_as_a_tracker_failure(
+    ci, tmp_path, monkeypatch, capsys, dry_run: bool
+) -> None:
+    """Nothing can be checked against a parent that cannot be read: refused before
+    anything is written, with the gh-failure exit code, 3."""
+    extra = ("--parent", "9", *(("--dry-run",) if dry_run else ()))
+    rc, created, link_calls, calls, _read = _file_under(
+        ci, tmp_path, monkeypatch, child="task", parent_title=None, extra=extra
+    )
+
+    assert rc == 3
+    assert _nothing_written(created, link_calls, calls)
+    assert (
+        'error: #9 could not be read (gh exited 1. gh said: "HTTP 502: Bad Gateway"), so '
+        "whether a task may sit under it cannot be checked. Nothing was filed."
+    ) in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("record", "said"),
+    [
+        ({"pull_request": {"url": "u"}}, "#9 is a pull request"),
+        ({"number": 30}, "the record gh returned is #30's, not #9's"),
+    ],
+    ids=["pull-request", "redirected"],
+)
+def test_a_parent_number_that_names_no_issue_here_is_refused(
+    ci, tmp_path, monkeypatch, capsys, record, said
+) -> None:
+    """A pull request, or an issue transferred elsewhere, is no parent: the filing
+    is refused as a request it cannot honour, exit 2."""
+    rc, created, link_calls, calls, _read = _file_under(
+        ci,
+        tmp_path,
+        monkeypatch,
+        child="task",
+        parent_title="[Feature] looks like a parent",
+        parent_record=record,
+    )
+    err = capsys.readouterr().err
+
+    assert rc == 2
+    assert _nothing_written(created, link_calls, calls)
+    assert f"error: #9 is not an issue in this repository — {said}" in err
+    assert "so a task cannot sit under it. Nothing was filed." in err
+
+
+def test_first_line_parent_of_a_type_the_child_may_not_sit_under_is_refused(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """Without --parent the parent is the one the body's first line asserts, and
+    it is held to the graph the same way."""
+    root = _stage_real_schema_tree(tmp_path)
+    body_file = tmp_path / "body.md"
+    body_file.write_text("Feature: #9\n\n## What\n\nthe work\n", encoding="utf-8")
+    rc, created, link_calls, calls, _read = _file_under(
+        ci,
+        tmp_path,
+        monkeypatch,
+        child="task",
+        parent_title="[Task] another task",
+        extra=("--body-file", str(body_file), "--milestone", "5"),
+        root=root,
+    )
+
+    assert rc == 2
+    assert _nothing_written(created, link_calls, calls)
+    assert "a task may not sit under #9, which is a task" in capsys.readouterr().err
+
+
+def test_containment_stays_hard_under_hierarchy_advisory(ci, tmp_path, monkeypatch, capsys) -> None:
+    """`hierarchy: advisory` relaxes whether a parent is required, never which
+    type may sit under which (DEC-036 D4): a Task under a Task is still refused
+    wherever the map tells both types."""
+    root = _stage_real_schema_tree(tmp_path)
+    _write_map(root, _ADVISORY_TYPED_BY_TITLE)
+    rc, created, link_calls, calls, _read = _file_under(
+        ci, tmp_path, monkeypatch, child="task", parent_title="[Task] another", root=root
+    )
+
+    assert rc == 2
+    assert _nothing_written(created, link_calls, calls)
+    assert "a task may not sit under #9, which is a task" in capsys.readouterr().err
+
+
+def test_an_advisory_feature_body_asserting_a_feature_parent_is_refused(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """`Feature: #9` is not a form a Feature may have, and `hierarchy: advisory`
+    lets the body through the form check — but the line asserts #9 under a type's
+    own label, so a Feature under that Feature is refused all the same."""
+    root = _stage_real_schema_tree(tmp_path)
+    _write_map(root, _ADVISORY_TYPED_BY_TITLE)
+    body_file = tmp_path / "body.md"
+    body_file.write_text("Feature: #9\n\n## What\n\nthe work\n", encoding="utf-8")
+    rc, created, link_calls, calls, read = _file_under(
+        ci,
+        tmp_path,
+        monkeypatch,
+        child="feature",
+        parent_title="[Feature] a capability",
+        extra=("--body-file", str(body_file)),
+        root=root,
+    )
+
+    assert rc == 2
+    assert read == [9]
+    assert _nothing_written(created, link_calls, calls)
+    assert "a feature may not sit under #9, which is a feature" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("child", "first_line", "map_text"),
+    [
+        ("epic", "Supersedes: #120", None),
+        ("task", "Related: #45", _ADVISORY_TYPED_BY_TITLE),
+    ],
+    ids=["epic-supersedes", "advisory-related"],
+)
+def test_a_first_line_naming_an_issue_under_another_word_asserts_no_parent(
+    ci, tmp_path, monkeypatch, child, first_line, map_text
+) -> None:
+    """The refusal holds only a line under an issue type's own label: an EPIC
+    opening `Supersedes: #120`, or an advisory Task opening `Related: #45`, files,
+    and no parent is read."""
+    root = _stage_real_schema_tree(tmp_path)
+    if map_text is not None:
+        _write_map(root, map_text)
+    body_file = tmp_path / "body.md"
+    body_file.write_text(f"{first_line}\n\n## What\n\nthe work\n", encoding="utf-8")
+    rc, created, link_calls, _calls, read = _file_under(
+        ci,
+        tmp_path,
+        monkeypatch,
+        child=child,
+        parent_title="[Task] never read",
+        extra=("--body-file", str(body_file)),
+        root=root,
+    )
+
+    assert rc == 0
+    assert read == [], "the parent reader is never called"
+    assert link_calls == []
+    assert created["body"].lstrip().split("\n", 1)[0] == first_line
+
+
+def test_under_a_story_map_a_feature_under_a_story_is_refused(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """Under a map typing a Feature `[Story]`, the parent is typed by the map's
+    prefixes: a `[Story]` is a Feature, and a Feature may not sit under it."""
+    root = _stage_real_schema_tree(tmp_path)
+    _write_map(root, _STORY_MAP)
+    rc, created, link_calls, calls, _read = _file_under(
+        ci, tmp_path, monkeypatch, child="feature", parent_title="[Story] a story", root=root
+    )
+
+    assert rc == 2
+    assert _nothing_written(created, link_calls, calls)
+    assert "a feature may not sit under #9, which is a feature" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("parent_title", "parent_labels"),
+    [("[Bug] Login crashes", ()), ("Login crashes", ("type:bug",))],
+    ids=["kind-prefixed", "kind-labelled"],
+)
+def test_under_a_map_not_carrying_type_in_titles_no_parent_is_typed(
+    ci, tmp_path, monkeypatch, capsys, parent_title, parent_labels
+) -> None:
+    """A map whose `type` is not title-carried tells no type: the kit's prefixes
+    and labels are not read on a mapped tracker, so the parent is outside the
+    graph — filed under, with the warning."""
+    root = _stage_real_schema_tree(tmp_path)
+    _write_map(root, _TYPE_BY_LABEL_MAP)
+    rc, created, _link_calls, _calls, _read = _file_under(
+        ci,
+        tmp_path,
+        monkeypatch,
+        child="task",
+        parent_title=parent_title,
+        parent_labels=parent_labels,
+        root=root,
+    )
+
+    assert rc == 0
+    assert created["body"].lstrip().split("\n", 1)[0] == "Feature: #9"
+    assert "[warn] #9's type cannot be told" in capsys.readouterr().err
+
+
+def test_an_epics_parent_flag_is_refused_before_anything_is_read(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """An EPIC's container is a milestone, and issue and milestone numbers are
+    separate: `--parent` on an EPIC is refused, exit 2, before any gh call, and
+    the error names `--milestone`."""
+    rc, created, link_calls, calls, read = _file_under(
+        ci,
+        tmp_path,
+        monkeypatch,
+        child="epic",
+        parent_title="[Task] an issue numbered 5",
+        extra=("--parent", "5"),
+    )
+
+    assert rc == 2
+    assert [c for c in calls if c[:1] == ["gh"]] == [], "no gh call"
+    assert read == [] and created == {} and link_calls == []
+    err = capsys.readouterr().err
+    assert "error: --parent does not apply to an epic: its container is a milestone" in err
+    assert "--milestone" in err
+
+
+def test_an_epics_milestone_opens_its_body_and_reaches_the_filing(
+    ci, tmp_path, monkeypatch
+) -> None:
+    """`--milestone 6` on an EPIC — the way to place one — writes the milestone's
+    link form as the body's first line, and the milestone's title reaches
+    `gh issue create`. Nothing is read or linked as a parent."""
+    root = _stage_real_schema_tree(tmp_path)
+    (root / "templates" / "EPIC.md").write_text(
+        "---\nname: EPIC\n---\nMilestone: #\n\n## Outcome\nfoo\n", encoding="utf-8"
+    )
+    rc, created, link_calls, _calls, read = _file_under(
+        ci,
+        tmp_path,
+        monkeypatch,
+        child="epic",
+        parent_title="[Task] never read",
+        extra=("--milestone", "6"),
+        root=root,
+    )
+
+    assert rc == 0
+    assert read == [] and link_calls == []
+    assert created["body"].lstrip().split("\n", 1)[0] == "Milestone: [#6](../milestone/6)"
+    assert created["milestone_title"] == "Milestone 6: the next one"
+
+
+def test_the_shipped_epic_template_carries_the_line_a_milestone_replaces(ci) -> None:
+    template = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "templates"
+    lines = ci._compose_body(
+        template / "EPIC.md", parent_ref="Milestone: [#6](../milestone/6)"
+    ).split("\n")
+    assert "Milestone: [#6](../milestone/6)" in lines
+    assert "Milestone: #" not in lines
 
 
 # --- the body rules, checked before anything is written (DEC-010, #1932) -----
@@ -4201,3 +4726,231 @@ def test_a_task_filed_into_a_milestone_of_no_pool_asks_nothing(ci, tmp_path, mon
     assert rc == 0
     assert _issue_created(calls)
     assert not any("pool-consent" in c[-1] for c in calls if c)
+
+
+# --- what the filed issue waits on (DEC-085, ADR-109 point 8) ----------------------
+
+
+def _waits_world(ci, monkeypatch):
+    """GitHub as the waits seam reads and writes it: Feature #1, the parent each
+    filing here names, open #20, and #55, the issue filed."""
+    from tests.pm_waits_world import Issue, World
+
+    world = World().add(
+        Issue(1, title="[Feature] A feature", body="Milestone: [#3](../milestone/3)\n"),
+        Issue(20),
+        Issue(55, body="Feature: #1\n\n## What\nfoo\n", parent=1),
+    )
+    for module in (ci.waits, ci.containment, ci.wait_writes, ci.wait_writes.wait_links):
+        monkeypatch.setattr(module, "_gh_call", world)
+    monkeypatch.setattr(ci.waits, "_default_branch", lambda config: "main")
+    ci.waits.forget_service_answers()
+    return world
+
+
+def _key(ci, monkeypatch, state: str) -> None:
+    said = f"`waits_checks` is {state}"
+    monkeypatch.setattr(ci.waits_key, "read", lambda *_a, **_k: ci.waits_key.Key(state, said))
+
+
+def _filed_body(calls: list[list[str]]) -> str:
+    create = next(c for c in calls if "issue" in c and "create" in c)
+    return create[create.index("--body") + 1]
+
+
+def test_a_wait_on_the_parent_it_is_filed_under_refuses_the_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    world = _waits_world(ci, monkeypatch)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "1"))
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert world.writes == []
+    assert "#1 is an ancestor of the issue" in capsys.readouterr().err
+
+
+def test_a_wait_refused_after_one_that_passes_files_nothing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    # Every `--waits-on` is checked before anything is filed, so one refused leaves
+    # no issue filed and no link of the waits before it written.
+    world = _waits_world(ci, monkeypatch)
+    rc, calls = _file_task(
+        ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20", "--waits-on", "1")
+    )
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert world.writes == []
+    assert "--waits-on 1 is refused" in capsys.readouterr().err
+
+
+def test_a_wait_asked_for_is_named_in_the_body_and_linked_once_filed(
+    ci, tmp_path, monkeypatch
+) -> None:
+    world = _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    world.issues[55].body = (
+        "Feature: #1\n\n## What\nfoo\n\n## Dependencies\n\n"
+        "- Waits for #20, recorded as a blocked-by link\n"
+    )
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20"))
+    assert rc == 0
+    assert "- Waits for #20, recorded as a blocked-by link" in _filed_body(calls)
+    assert world.writes == [("link", 55, 20)]
+
+
+def test_a_link_not_written_once_filed_is_a_later_step_that_failed(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    world = _waits_world(ci, monkeypatch)
+    world.links_refuse[55] = "Blocking issue limit reached"
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on", "20"))
+    assert rc == 5
+    assert _issue_created(calls)
+    assert "pkit pm edit-issue 55 --add-wait 20" in capsys.readouterr().err
+
+
+def test_with_the_key_on_a_task_declaring_neither_is_refused_before_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "on")
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE)
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert "body.waits.undeclared" in capsys.readouterr().err
+
+
+def test_with_the_key_on_the_declaration_files_the_task(ci, tmp_path, monkeypatch) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "on")
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--waits-on-nothing",))
+    assert rc == 0
+    assert "Blocked by: nothing" in _filed_body(calls).splitlines()
+
+
+@pytest.mark.parametrize("state", ["off", "unread"])
+def test_with_the_key_off_or_unread_a_task_declaring_neither_is_filed_and_reported(
+    ci, tmp_path, monkeypatch, capsys, state: str
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, state)
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE)
+    assert rc == 0 and _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "[warning] body.waits.undeclared" in err
+    assert ("body.waits.key-unread" in err) == (state == "unread")
+
+
+def test_a_typed_line_in_a_body_given_is_filed_as_given_and_reported(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "on")
+    body = tmp_path / "body.md"
+    body.write_text(
+        "Feature: #1\n\n## What\n\nIt is.\n\n## Acceptance criteria\n\n- [ ] it is\n\n"
+        "## Doc impact\n\nNo doc impact: none.\n\n## Dependencies\n\n- Blocked by: #1\n",
+        encoding="utf-8",
+    )
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, ("--body-file", str(body)))
+    assert rc == 0
+    assert "- Blocked by: #1" in _filed_body(calls)
+    err = capsys.readouterr().err
+    assert "body.waits.refused-line" in err and "#1 is an ancestor" in err
+    # The project selects links, so the line is in the form it did not select.
+    assert "body.waits.other-form" in err
+
+
+# --- claims on deferred builds and watch issues (DEC-087 points 1 to 3) ------------
+
+_WATCH_BODY = (
+    "## What\n\nWatches for the reads to repeat.\n\n## Acceptance criteria\n\n- [ ] it holds\n\n"
+    "## Doc impact\n\nNo doc impact: none.\n\n## Dependencies\n\n- Blocked by: nothing\n\n"
+    "## Deferred builds\n\nWatches: once measurements show the same reads repeating\n"
+)
+
+
+def _body_file(tmp_path, text: str):
+    path = tmp_path / "body.md"
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+def _owing(ci, monkeypatch, *points: str) -> None:
+    builds = tuple(
+        ci.build_claims.Build(p, p.split("#")[0], p.split("#")[1], "once", "accepted", True)
+        for p in points
+    )
+    monkeypatch.setattr(
+        ci.build_claims, "owed_on_default_branch", lambda _root: ci.build_claims.Owed(builds)
+    )
+
+
+def test_a_watch_issue_is_filed_with_no_parent(ci, tmp_path, monkeypatch, capsys) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    extra = ("--body-file", _body_file(tmp_path, _WATCH_BODY))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra, parent=None)
+    assert rc == 0, capsys.readouterr().err
+    assert "Watches: once measurements" in _filed_body(calls)
+    assert "--parent is required" not in capsys.readouterr().err
+
+
+def test_a_watch_issue_given_a_parent_is_refused_before_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    extra = ("--body-file", _body_file(tmp_path, "Feature: #1\n\n" + _WATCH_BODY))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 2
+    assert not _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "body.deferred-builds.watch-parent" in err and "given #1" in err
+
+
+def test_a_watch_issue_given_a_parent_is_refused_as_a_watch_before_its_parent_is_read(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    """A watch issue has no parent (DEC-087 point 2), so the parent given is not
+    read to be held to the containment graph: the refusal is the watch's."""
+    world = _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    extra = ("--body-file", _body_file(tmp_path, "Feature: #1\n\n" + _WATCH_BODY))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 2
+    assert "body.deferred-builds.watch-parent" in capsys.readouterr().err
+    reads_of_the_parent = [
+        argv for argv in world.calls if "repos/{owner}/{repo}/issues/1" in argv
+    ] + [argv for argv in calls if _record_read(argv) == 1]
+    assert reads_of_the_parent == []
+
+
+def test_a_builds_line_that_is_no_claim_refuses_the_filing(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    body = "Feature: #1\n\n## What\n\nIt builds.\n\n## Deferred builds\n\nBuilds: DEC-004#2\n"
+    extra = ("--body-file", _body_file(tmp_path, body))
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 2
+    assert not _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "body.deferred-builds.no-claim" in err and "without its capability" in err
+
+
+def test_a_claim_with_no_wait_on_a_watch_issue_is_filed_and_reported(
+    ci, tmp_path, monkeypatch, capsys
+) -> None:
+    _waits_world(ci, monkeypatch)
+    _key(ci, monkeypatch, "off")
+    _owing(ci, monkeypatch, "PRJ-012#4")
+    body = "Feature: #1\n\n## What\n\nIt builds.\n\n## Deferred builds\n\nBuilds: PRJ-012#4\n"
+    extra = ("--body-file", _body_file(tmp_path, body), "--waits-on", "20")
+    rc, calls = _file_task(ci, tmp_path, monkeypatch, _CLEAN_TITLE, extra)
+    assert rc == 0 and _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "[warning] body.deferred-builds.no-watch" in err
+    assert "body.deferred-builds.not-owed" not in err

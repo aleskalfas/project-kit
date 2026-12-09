@@ -34,8 +34,12 @@ claims, with no write, even where the same clone takes the seat again (point
 A planner's seat files with no owner, so its work enters the shared
 pool, and a lead's seat files with no owner the work it leaves to its workers
 ([project-management:DEC-081-delegation-between-seats] point 3). Every other
-filing claims at filing; a worker claims at ``start-work`` (point 7). Renewal, lapse and parking
-are not built yet. The reading carries the pools the topology declares, and
+filing claims at filing; a worker claims at ``start-work`` (point 7). The
+reading carries what decides a claim's lapse (``_lib/claim_lapse``): the
+topology's limit and GitHub's time of reading, read once in the run, and each
+fold of an issue passes them with whether the issue is a Task In Progress, so a
+claim its work has not renewed within the limit no longer counts (point 9).
+Parking is not built yet. The reading carries the pools the topology declares, and
 the seat the pools it serves ([project-management:DEC-061-pools-of-workers]
 point 1). Where this code cannot read the topology in full, the reading
 carries the clause a command that takes refuses with (DEC-061 point 9): the
@@ -80,7 +84,15 @@ came before the other's claim keeps its claim, and the fold shows both.
 ``bypassable-with-audit`` (DEC-014): a bypass carries a reason, posted on the
 issue as an audit comment before the command writes. In a project with a
 topology, a claim that does not count is no claim, and one the fold cannot
-judge refuses as one that counts (ADR-041 point 5).
+judge refuses as one that counts (ADR-041 point 5). Where it passes a command
+on a Task In Progress this clone's claim holds, it renews the claim, where its
+last renewal is older than a part of the limit (``_lib/claim_renewal``,
+DEC-059 point 9). The landing command's whole
+run, and ``done-work``'s merge and the moves after it, are outside the guard,
+since the person's authorisation decides a merge
+([project-management:DEC-093-landing-anywhere-without-ci] point 1). A merge of an
+issue another instance owns posts the merge comment instead, which names the seat
+the landing clone holds, or that it holds none (:func:`post_merge_comment`).
 
 **The owner is the assignee paired with an instance** (DEC-035 point 2). A clone
 claims only an issue assigned to its own account, so a marker the fold trusts
@@ -131,6 +143,23 @@ mirror from the fold, before the provenance footer, through
 ``provenance.stamp`` (ADR-037). The mirror is derived, so a failed write of it is
 a warning and loses nothing (ADR-041 point 4).
 
+**The owner summary** ([project-management:DEC-086-owner-summary], ADR-108).
+Where the topology records where owner summaries live, no mirror is rendered.
+Each change of owner, a claim that wins, a back-off, a release, writes the
+summary the fold of the issue's whole log gives, its own event counted: the
+winning claim's seat, or no owner, on a seat's label or in a block of the
+description, through the seam's constructors. A fold that leaves a claim
+unjudged writes none. The clash guard and a claim that find another seat's
+claim holding the issue mend a summary that does not name it. The summary
+decides nothing here: every verdict is the fold's. A write that fails is
+reported and listed in the clone's runtime folder (``_lib/summary_retries``),
+and :func:`retry_summaries` retries each entry at the clone's next command that
+acts as a seat, from the issue's comments then. A seat's release and its take
+clear the seat's summaries from every open issue (:func:`clear_seat`), and
+while a take's clear waits on the list, the commands that take work refuse
+(:func:`clears_pending`). An end event, a release or an abandon, names the
+seat, its number and the key of the claim it ends (ADR-108 point 3).
+
 Realm-blind: nothing here is read by a gate, a transition or the cascade fold
 (DEC-035 point 8).
 """
@@ -141,15 +170,24 @@ import contextlib
 import json
 import sys
 import tempfile
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from _lib import audit, provenance, state_issues, topology
+from _lib import (
+    audit,
+    claim_lapse,
+    claim_renewal,
+    issue_list,
+    provenance,
+    state_issues,
+    summary_retries,
+    topology,
+)
 from _lib import instance_ownership as ownership
 from _lib.comment import post_audit_once
 from _lib.instance_identity import (
@@ -165,9 +203,12 @@ from _lib.membership import format_unresolved
 SETTINGS_RELATIVE = "project/instance-ownership.yaml"
 
 #: The fields a read of an issue takes beside its comment log: who it is
-#: assigned to, its labels and its body (the mirror's home). The log, the event
-#: log a fold reads, is read whole through the shared reader (ADR-041 point 1).
-VIEW_FIELDS = "assignees,labels,body"
+#: assigned to, its labels and its body (the mirror's home), and what tells
+#: whether it is a Task In Progress, whose claim lapses (``_lib/claim_lapse``):
+#: its title, state and milestone, and the node id and address by which its
+#: card is read where the board carries the state. The log, the event log a fold
+#: reads, is read whole through the shared reader (ADR-041 point 1).
+VIEW_FIELDS = "assignees,labels,body,title,state,milestone,id,url"
 
 # Outcomes. A claim ends CLAIMED, HELD, ELSEWHERE, NOT_CLAIMED, LOST or FAILED; a
 # release ends RELEASED, NOTHING, NOT_RELEASED or FAILED.
@@ -229,6 +270,18 @@ class Topology:
     holders: Mapping[str, ownership.Holder]
     pools: tuple[str, ...] | None = None
     refusal: str | None = None
+    #: Where owner summaries live, or None where the topology records none
+    #: (DEC-086 point 2).
+    summary: str | None = None
+    #: Each seat's state issue, by the seat's name, as the topology names it:
+    #: where the pool finds each seat's region in a listing (ADR-108 point 7).
+    seat_issues: Mapping[str, int] = field(default_factory=dict[str, int])
+    #: The topology's seats, in its order, each with its number: where a
+    #: handoff finds the seat it hands to by its number (DEC-059 point 6).
+    seats: tuple[topology.Seat, ...] = ()
+    #: What decides a claim's lapse, read once in the run, or None where no
+    #: lapse is judged (DEC-059 point 9).
+    lapse: claim_lapse.Reading | None = None
 
 
 @dataclass(frozen=True)
@@ -283,6 +336,14 @@ class Clone:
     #: project with no topology: it says nothing of instance ownership, which
     #: the project may not use, and only its clash guard acts.
     quiet: bool = False
+    #: Where owner summaries live, as the topology records it, or None where it
+    #: records none and pkit writes no summary (DEC-086 point 2).
+    summary: str | None = None
+    #: The topology's seats, in its order, where the clone holds one of them.
+    seats: tuple[topology.Seat, ...] = ()
+    #: What decides a claim's lapse, read once in the run, or None where the
+    #: fold judges no lapse (DEC-059 point 9).
+    lapse: claim_lapse.Reading | None = None
 
     @property
     def files_unowned(self) -> bool:
@@ -327,10 +388,12 @@ class Result:
 
 @dataclass(frozen=True)
 class Guard:
-    """What the clash guard decided, and the line its caller prints, if any."""
+    """What the clash guard decided, and the line its caller prints, if any.
+    ``notes`` are further lines, such as an owner summary it mended."""
 
     outcome: str
     line: str = ""
+    notes: tuple[str, ...] = ()
 
     @property
     def refused(self) -> bool:
@@ -363,7 +426,10 @@ def say(result: Result) -> None:
 
 def say_guard(decision: Guard) -> None:
     """Print the guard's line: a refusal on standard error, a bypass as a warning
-    on standard error, a dry run's on standard output, and nothing on a pass."""
+    on standard error, a dry run's on standard output, and nothing on a pass.
+    Each note goes to standard error."""
+    for note in decision.notes:
+        print(note, file=sys.stderr)
     if not decision.line:
         return
     stream = sys.stdout if decision.line.startswith("[dry-run]") else sys.stderr
@@ -424,7 +490,10 @@ def this_clone(
         capability_root, config or {}, login=login, login_cause=login_cause, dry_run=dry_run
     )
     if reading is not None:
-        return seat_clone(reading, capability_root, login)
+        clone = seat_clone(reading, capability_root, login)
+        if clone is not None and clone.summary is not None and not dry_run:
+            retry_summaries(clone, config or {})
+        return clone
     return numbered_clone(capability_root, login, login_cause)
 
 
@@ -481,6 +550,7 @@ def no_user_clone(
         refusal=reading.refusal if reading is not None else None,
         login_cause=login_cause,
         reads_only=True,
+        lapse=reading.lapse if reading is not None else None,
         quiet=reading is None and not holds and hint is None,
     )
 
@@ -502,6 +572,9 @@ def seat_clone(reading: Topology, capability_root: Path, login: str | None) -> C
         holders=reading.holders,
         pools=reading.pools,
         refusal=reading.refusal,
+        summary=reading.summary,
+        seats=reading.seats,
+        lapse=reading.lapse,
     )
 
 
@@ -576,6 +649,14 @@ def read_topology(
         SeatHolders(snap),
         pools=snap.topology.pools,
         refusal=topology.not_understood_refusal(snap.topology),
+        summary=snap.topology.owner_summary,
+        seat_issues={
+            s.name: s.state_issue for s in snap.topology.seats if s.state_issue is not None
+        },
+        seats=snap.topology.seats,
+        lapse=claim_lapse.Reading(
+            capability_root, config, snap.topology.claim_lapse, _runner(config)
+        ),
     )
 
 
@@ -681,6 +762,7 @@ def _release_retired(
     )
     if released.outcome == state_issues.RELEASED or freed:
         clear_seat_hint(capability_root)
+        clear_at(snapshot, seat.name, capability_root, take=False)
         print(
             f"[note] ownership: the seat {seat.name} is retired, so this clone released it "
             f"on #{seat.state_issue}, and acts as no instance. Each claim it made as that "
@@ -853,6 +935,7 @@ def claim(issue_number: int, clone: Clone, config: dict, *, run: Run | None = No
             f"[note] ownership: #{n} is owned by {_owner(before, first)}, so this clone, "
             f"{clone.named()}, did not claim it.",
             winner=first,
+            notes=tuple(_mend(gh, n, issue, clone, before)),
         )
     held = before.owners == frozenset({clone.instance})
     # In comment mode, an issue whose lowest owner is this clone's label alone
@@ -889,7 +972,7 @@ def claim(issue_number: int, clone: Clone, config: dict, *, run: Run | None = No
     winner = min(after.claimants)
     if winner != clone.instance:
         return _back_off(gh, n, clone, after, winner, notes)
-    notes.extend(_mirror(gh, n, clone, issue, clone.login))
+    notes.extend(_record_owner(gh, n, clone, issue, clone.login))
     if held:
         line = f"[ok] ownership: #{n} is already owned by this clone, {clone.named()}."
         return Result(HELD, line, winner=clone.instance, notes=tuple(notes))
@@ -947,7 +1030,11 @@ def _back_off(
     else:
         proc = gh(
             ownership.ownership_event_comment_args(
-                issue_number=n, versions=_versions(clone), event="abandon", instance=clone.instance
+                issue_number=n,
+                versions=_versions(clone),
+                event="abandon",
+                instance=clone.instance,
+                **ownership.end_fields(after, clone.instance),
             )
         )
     rival = _owner(after, winner)
@@ -962,7 +1049,9 @@ def _back_off(
         )
     issue, _unread = _read(gh, n)
     if issue is not None:
-        notes.extend(_mirror(gh, n, clone, issue, clone.login))
+        notes.extend(_record_owner(gh, n, clone, issue, clone.login))
+    elif clone.summary is not None:
+        notes.extend(_listed(clone, n, "it could not be read again after the abandon"))
     return Result(
         LOST,
         f"[warn] ownership: {rival} claimed #{n} in the same instant, and the "
@@ -1004,23 +1093,24 @@ def guard(
     n = issue_number
     issue, unread = _read(gh, n)
     cannot_tell = ""
+    mended: tuple[str, ...] = ()
     if issue is None:
         why = f"{unread}, so whose it is cannot be told"
     else:
-        assignees = _assignees(issue)
-        account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
-        resolution = _resolve(issue, account, clone)
-        if not resolution.claimants:
-            return Guard(PASSED)
-        first = min(resolution.claimants)
-        if account == clone.login and first == clone.instance and first in resolution.owners:
-            return Guard(PASSED)
+        found = _other_owner(issue, clone)
+        if found is None:
+            return Guard(PASSED, notes=() if dry_run else _renew_when_due(gh, n, issue, clone))
+        resolution, first, account = found
+        # Another seat's claim holds the issue: a summary that does not name it
+        # is mended, from this fold (DEC-086 point 5). A dry run writes nothing.
+        mended = () if dry_run else tuple(_mend(gh, n, issue, clone, resolution))
         whose = f" of @{account}" if account and account != clone.login else ""
         why = f"#{n} is owned by {_owner(resolution, first)}{whose}"
         if whose and not clone.login and first == clone.instance:
             cannot_tell = f", and {format_unresolved(clone.login_cause)}"
     me = clone.named()
     reason = (bypass or "").strip()
+    notes = mended
     if not reason:
         return Guard(
             REFUSED,
@@ -1028,6 +1118,7 @@ def guard(
             "guard refuses an ordinary command on another instance's issue (DEC-035 point 6). "
             f'Leave it to its owner, or pass {flag} "<reason>" to act anyway: the reason is '
             "posted on the issue as an audit comment.",
+            notes,
         )
     if dry_run:
         return Guard(
@@ -1044,11 +1135,140 @@ def guard(
             FAILED,
             f"[refused] {verb} #{n}: {why}, and the audit comment {flag} posts could not "
             "be written, so nothing was done.",
+            notes,
         )
     return Guard(
         BYPASSED,
         f"[warn] ownership: {why}, and {flag} let this clone, {me}, act on it. "
         "The reason is on the issue.",
+        notes,
+    )
+
+
+def _renew_when_due(gh: Run, n: int, issue: dict, clone: Clone) -> tuple[str, ...]:
+    """Renew this clone's claim on ``issue``, a Task In Progress its claim
+    holds, where the claim's last renewal is older than a part of the limit, as
+    a command that acts as the Task's owner does (DEC-059 point 9). The line of
+    a renewal posted or failed, or none."""
+    seat, lapse = clone.seat, clone.lapse
+    if seat is None or lapse is None or clone.key is None or clone.login is None:
+        return ()
+    decided = claim_renewal.decide(
+        _resolve(issue, clone.login, clone), clone.instance, n, only_when_due=True
+    )
+    if decided.outcome != claim_renewal.RENEW:
+        return ()
+    posted = claim_renewal.post(
+        gh,
+        n,
+        instance=clone.instance,
+        seat=seat.name,
+        seat_number=seat.number,
+        key=clone.key,
+        limit=lapse.limit,
+        versions=_versions(clone),
+    )
+    return (posted.line,)
+
+
+def _other_owner(
+    issue: dict, clone: Clone
+) -> tuple[ownership.OwnershipResolution, int, str | None] | None:
+    """The claim that holds ``issue`` where it is not this clone's, as the clash
+    guard folds it: the fold, the instance whose claim wins and the account whose
+    markers were folded. None where no claim holds the issue, or this clone's does."""
+    assignees = _assignees(issue)
+    account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
+    resolution = _resolve(issue, account, clone)
+    if not resolution.claimants:
+        return None
+    first = min(resolution.claimants)
+    if account == clone.login and first == clone.instance and first in resolution.owners:
+        return None
+    return resolution, first, account
+
+
+# ---- the merge of an issue another instance owns (DEC-093 point 1) --------------
+
+#: The writer named in the key of the merge comment.
+MERGE_COMMENT_WRITER = "landed-from-another-clone"
+
+
+@dataclass(frozen=True)
+class Elsewhere:
+    """Whose an issue a merge lands is, where it is not this clone's: ``owner`` names
+    the other instance, as a line names it, or is empty where no other instance owns
+    the issue; ``unread`` says why whose it is could not be told, or is empty."""
+
+    owner: str = ""
+    unread: str = ""
+
+
+def owned_elsewhere(
+    issue_number: int, clone: Clone, config: dict, *, run: Run | None = None
+) -> Elsewhere:
+    """Whether another instance owns ``issue_number``, folded as the clash guard
+    folds it, read before a merge that lands it. The clash guard does not refuse the
+    merge (DEC-093 point 1), so the merge comment says who landed it instead
+    (:func:`merge_comment`). Writes nothing."""
+    gh = run or _runner(config)
+    issue, unread = _read(gh, issue_number)
+    if issue is None:
+        return Elsewhere(unread=unread)
+    found = _other_owner(issue, clone)
+    if found is None:
+        return Elsewhere()
+    resolution, first, account = found
+    whose = f" of @{account}" if account and account != clone.login else ""
+    return Elsewhere(owner=f"{_owner(resolution, first)}{whose}")
+
+
+def landed_from(clone: Clone) -> str:
+    """How the merge comment names the clone that landed the merge: the seat it
+    holds, or that it holds none, and never a path on its machine (DEC-093 point 1)."""
+    if clone.seat is not None:
+        return f"a clone that holds seat {clone.seat.name}"
+    return "a clone that holds no seat"
+
+
+def merge_comment(issue_number: int, pr_number: int, owner: str, clone: Clone) -> tuple[str, str]:
+    """The comment a merge of ``pr_number`` posts on ``issue_number``, which
+    ``owner`` owns, and its key: it names the clone that landed it, since the clash
+    guard did not refuse the merge (DEC-093 point 1). The key makes a run that
+    completes the merge post it once."""
+    key = audit.audit_key(MERGE_COMMENT_WRITER, str(issue_number), str(pr_number))
+    body = (
+        f"[merge] PR #{pr_number} merged for #{issue_number}, which {owner} owns, from "
+        f"{landed_from(clone)}. The person's authorisation decides a merge, so the "
+        "clash guard does not refuse it on another instance's issue "
+        "([project-management:DEC-093-landing-anywhere-without-ci] point 1).\n\n"
+        f"{key}"
+    )
+    return key, body
+
+
+def post_merge_comment(
+    issue_number: int,
+    pr_number: int,
+    owner: str,
+    clone: Clone,
+    config: dict,
+    *,
+    run: Run | None = None,
+) -> bool:
+    """Post :func:`merge_comment` on the issue, once however many runs complete the
+    merge. False where it could not be posted."""
+    gh = run or _runner(config)
+    key, body = merge_comment(issue_number, pr_number, owner, clone)
+    return post_audit_once(
+        "issue",
+        issue_number,
+        key,
+        body,
+        config,
+        run=lambda args, _c, **_k: gh(args),
+        present_note=f"[ok] ownership: the merge comment is on #{issue_number} already.",
+        posted_note=f"[ok] ownership: the merge comment on #{issue_number} names who landed it.",
     )
 
 
@@ -1056,19 +1276,30 @@ def guard(
 
 
 def read_owner(
-    issue_number: int, clone: Clone, config: dict, *, run: Run | None = None
+    issue_number: int,
+    clone: Clone,
+    config: dict,
+    *,
+    run: Run | None = None,
+    mend: bool = False,
 ) -> ownership.OwnershipResolution | None:
     """The issue's owners, folded by the seam as the clash guard folds them:
     the markers of this clone's account where it is an assignee, else of the
     first assignee. None where the issue, or its whole comment log, could not be
-    read. Writes nothing."""
+    read. Writes nothing, save, where ``mend`` says and summaries are kept, the
+    summary of an issue whose winning claim is another seat's and that the
+    summary does not name, as a take's check mends it (DEC-086 point 5)."""
     gh = run or _runner(config)
     issue, _unread = _read(gh, issue_number)
     if issue is None:
         return None
     assignees = _assignees(issue)
     account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
-    return _resolve(issue, account, clone)
+    resolution = _resolve(issue, account, clone)
+    if mend and resolution.winner not in (None, clone.instance):
+        for note in _mend(gh, issue_number, issue, clone, resolution):
+            print(note, file=sys.stderr)
+    return resolution
 
 
 def owner_named(resolution: ownership.OwnershipResolution, instance: int) -> str:
@@ -1111,26 +1342,34 @@ def release(
         return Result(FAILED, f"[warn] ownership: {unread}, so it is not released.")
     assignees = _assignees(issue)
     account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
-    logged = ownership.resolve_owner(
+    folded = ownership.resolve_owner(
         comments=_comments(issue),
         labels=[],
         assignee_login=account,
         selector="comment",
         holders=clone.holders,
-    ).claimants
+    )
+    logged = folded.claimants
     labelled = ownership.resolve_owner(
         comments=[], labels=_labels(issue), assignee_login=account, selector="label"
     ).owners
     if not logged and not labelled:
         line = f"[ok] ownership: no instance owned #{n}, so there was nothing to release."
-        return Result(NOTHING, line)
+        notes = _mend(gh, n, issue, clone, folded) if clone.summary is not None else []
+        return Result(NOTHING, line, notes=tuple(notes))
     # A comment marker counts only from its account (DEC-043 point 3), so a
     # release from another account would be ignored: it is not posted.
     kept = sorted(logged) if logged and account != clone.login else []
     versions = _versions(clone)
+    # Each release names the seat, its number and the key of the claim it ends
+    # (ADR-108 point 3); the fold still ends the claims of its number.
     writes = [
         ownership.ownership_event_comment_args(
-            issue_number=n, versions=versions, event="release", instance=i
+            issue_number=n,
+            versions=versions,
+            event="release",
+            instance=i,
+            **ownership.end_fields(folded, i),
         )
         for i in ([] if kept else sorted(logged))
     ] + [
@@ -1140,10 +1379,12 @@ def release(
     failures = [_said(proc) for proc in map(gh, writes) if not _ok(proc)]
     released = sorted((set() if kept else set(logged)) | set(labelled))
     notes: list[str] = []
-    if clone.substrate == "comment":
+    if clone.substrate == "comment" or clone.summary is not None:
         reread, _unread = _read(gh, n)
         if reread is not None:
-            notes.extend(_mirror(gh, n, clone, reread, account))
+            notes.extend(_record_owner(gh, n, clone, reread, account))
+        elif clone.summary is not None:
+            notes.extend(_listed(clone, n, "it could not be read again after the release"))
     if failures:
         return Result(
             FAILED,
@@ -1344,7 +1585,7 @@ def _mirror(gh: Run, n: int, clone: Clone, issue: dict, account: str | None) -> 
     body = provenance.stamp(head, _versions(clone))
     if body == current:
         return []
-    failure = _write_body(gh, n, body)
+    failure = write_body(gh, n, body)
     if failure is None:
         return []
     return [
@@ -1353,13 +1594,529 @@ def _mirror(gh: Run, n: int, clone: Clone, issue: dict, account: str | None) -> 
     ]
 
 
+# ---- the owner summary (DEC-086, ADR-108 points 4 to 6) ----------------------------
+
+#: How many open issues the first listing of a clear reads, and the most any
+#: listing asks for. A listing that comes back at its limit lists again with a
+#: higher one (ADR-108 point 6).
+CLEAR_LIMIT = state_issues.OPEN_LIMIT
+CLEAR_LIMIT_MOST = 1_000_000
+
+
+def _record_owner(gh: Run, n: int, clone: Clone, issue: dict, account: str | None) -> list[str]:
+    """After a change of owner, write what the issue's comments now give: its
+    owner summary where the topology records where summaries live, the owner
+    mirror otherwise (ADR-108 point 4). ``issue`` is the read after the
+    change."""
+    if clone.summary is None:
+        return _mirror(gh, n, clone, issue, account)
+    return _write_summary(gh, n, issue, clone, _resolve(issue, account, clone), change=True)
+
+
+def _mend(
+    gh: Run, n: int, issue: dict, clone: Clone, resolution: ownership.OwnershipResolution
+) -> list[str]:
+    """Where another seat's claim holds the issue, the fold leaves no claim it
+    cannot judge, and the summary does not name that seat, write the summary
+    that names it (DEC-086 point 5). Nothing where summaries are not kept."""
+    if clone.summary is None or resolution.unjudged or not resolution.owners:
+        return []
+    return _write_summary(gh, n, issue, clone, resolution, change=False)
+
+
+def _write_summary(
+    gh: Run,
+    n: int,
+    issue: dict,
+    clone: Clone,
+    resolution: ownership.OwnershipResolution,
+    *,
+    change: bool,
+) -> list[str]:
+    """Write the summary ``resolution`` gives: the winner's seat, or no owner.
+    A fold that leaves a claim unjudged writes none, and, at a change of owner,
+    lists the issue for this clone's next command (ADR-108 point 4). A write
+    that fails is reported and listed, and fails nothing (point 5)."""
+    assert clone.summary is not None
+    if resolution.unjudged:
+        if not change:
+            return []
+        return _listed(clone, n, "its log holds a claim pkit cannot judge")
+    failure = put_summary(
+        gh,
+        n,
+        issue,
+        place=clone.summary,
+        seats=tuple(clone.holders or ()),
+        seat=winner_seat(resolution),
+        versions=_versions(clone),
+    )
+    return [] if failure is None else _failed_summary(clone, n, failure)
+
+
+def winner_seat(resolution: ownership.OwnershipResolution) -> str | None:
+    """The seat of the claim that wins, the lowest among those that count, or
+    None where none counts: what a summary names (ADR-108 point 4)."""
+    winner = resolution.winner
+    judged = resolution.judgement(winner) if winner is not None else None
+    return judged.seat if judged is not None else None
+
+
+def put_summary(
+    gh: Run,
+    n: int,
+    issue: Mapping[str, Any],
+    *,
+    place: str,
+    seats: tuple[str, ...],
+    seat: str | None,
+    versions: provenance.Versions,
+) -> str | None:
+    """Leave ``seat``, or no owner, as the summary of ``issue``, read as a
+    listing's row or a read of one issue gives it, under ``place``; the
+    failure, or None. Writes nothing where the summary already says so.
+
+    Under a seat's label, each other seat's label is removed before its own is
+    added (ADR-108 point 4). In the description, the block alone changes, and
+    the description is read again once: a block a concurrent edit lost is
+    written once more, and no third time."""
+    labels = _labels(dict(issue))
+    if place == ownership.SUMMARY_SEAT_LABEL:
+        for argv in ownership.summary_label_writes(issue_number=n, labels=labels, seat=seat):
+            proc = gh(argv)
+            if not _ok(proc):
+                return _said(proc)
+        return None
+    if place != ownership.SUMMARY_DESCRIPTION:
+        return None
+    body = str(issue.get("body") or "")
+    new = _with_block(body, seat, versions)
+    if new is None:
+        return None
+    failure = write_body(gh, n, new)
+    if failure is not None:
+        return failure
+    again = _read_body(gh, n)
+    if again is None:
+        return None
+    newer = _with_block(again, seat, versions)
+    return None if newer is None else write_body(gh, n, newer)
+
+
+def _with_block(body: str, seat: str | None, versions: provenance.Versions) -> str | None:
+    """``body`` with its block naming ``seat``, or None where it already does."""
+    head = provenance.strip_footer(body)
+    placed = ownership.summary_body(head, seat)
+    if placed == head:
+        return None
+    return provenance.stamp(placed, versions)
+
+
+def _read_body(gh: Run, n: int) -> str | None:
+    """The issue's description, read in one call, or None where it could not be."""
+    proc = gh(["gh", "issue", "view", str(n), "--json", "body"])
+    if not _ok(proc):
+        return None
+    try:
+        data = json.loads(getattr(proc, "stdout", "") or "")
+    except (TypeError, ValueError):
+        return None
+    return str(data.get("body") or "") if isinstance(data, dict) else None
+
+
+def _refused_for_rights(failure: str) -> bool:
+    """Whether GitHub refused a write for want of rights, which no retry mends."""
+    return "HTTP 403" in failure or "Resource not accessible" in failure
+
+
+def _failed_summary(clone: Clone, n: int, failure: str) -> list[str]:
+    """Report a summary write that failed, and list it for this clone's next
+    command, save one GitHub refuses for want of rights (ADR-108 point 5)."""
+    if _refused_for_rights(failure):
+        return [
+            f"[warn] ownership: the owner summary of #{n} could not be written ({failure}): "
+            f"GitHub refuses it for want of rights under `owner_summary: {clone.summary}`, "
+            "so no retry mends it. The comments hold the owner."
+        ]
+    return _listed(clone, n, f"its write failed ({failure})")
+
+
+def _listed(clone: Clone, n: int, why: str) -> list[str]:
+    """List ``n`` for this clone's next command to write its summary, and say so."""
+    head = f"[warn] ownership: the owner summary of #{n} is not written, since {why}"
+    try:
+        summary_retries.add(clone.capability_root, [summary_retries.Entry(n)])
+    except (OSError, summary_retries.Unreadable) as exc:
+        return [f"{head}, and it could not be listed for a retry ({exc}). The comments hold it."]
+    return [f"{head}: this clone's next command writes it from the issue's comments."]
+
+
+def retry_summaries(clone: Clone, config: dict, *, run: Run | None = None) -> None:
+    """Retry each summary this clone's commands listed, before this command's
+    own writes (ADR-108 point 5), and say what each retry did.
+
+    A retry reads the issue as a command on one issue does, and writes what its
+    comments say now. Where its fold leaves a claim unjudged, it writes nothing
+    and keeps the entry, save for a take's clear, which clears the seat's
+    summary all the same. An entry leaves once its write lands, once its issue
+    is closed or gone, or, save a take's clear, once GitHub refuses it for want
+    of rights."""
+    assert clone.summary is not None
+    root = clone.capability_root
+    try:
+        entries = summary_retries.read(root)
+    except summary_retries.Unreadable as exc:
+        print(
+            f"[warn] ownership: {exc}, so no owner summary listed there is retried. Remove it "
+            "once no command of this clone runs.",
+            file=sys.stderr,
+        )
+        return
+    if not entries:
+        return
+    gh = run or _runner(config)
+    done: list[summary_retries.Entry] = []
+    for entry in entries:
+        finished, line = _retry(gh, entry, clone)
+        if finished:
+            done.append(entry)
+        if line:
+            print(line, file=sys.stderr)
+    try:
+        summary_retries.remove(root, done)
+    except (OSError, summary_retries.Unreadable) as exc:
+        print(
+            f"[warn] ownership: the retried summaries could not be struck off ({exc}).",
+            file=sys.stderr,
+        )
+
+
+#: The fields a retry reads of an issue, beside its log.
+_RETRY_FIELDS = "state,assignees,labels,body"
+
+
+def _retry(gh: Run, entry: summary_retries.Entry, clone: Clone) -> tuple[bool, str]:
+    """Retry one entry: whether it leaves the list, and the line that says so."""
+    assert clone.summary is not None
+    n = entry.issue
+    proc = gh(["gh", "issue", "view", str(n), "--json", _RETRY_FIELDS])
+    if not _ok(proc):
+        said = _said(proc)
+        if "Could not resolve to an issue" in said or "HTTP 404" in said:
+            return True, f"[note] ownership: #{n} is gone, so its owner summary is not retried."
+        return (
+            False,
+            f"[warn] ownership: #{n} could not be read ({said}), so its owner summary waits.",
+        )
+    try:
+        data = json.loads(getattr(proc, "stdout", "") or "")
+    except (TypeError, ValueError):
+        data = None
+    if not isinstance(data, dict):
+        return False, f"[warn] ownership: #{n} read as no JSON, so its owner summary waits."
+    if str(data.get("state") or "").upper() == "CLOSED":
+        return True, ""
+    seats = tuple(clone.holders or ())
+    versions = _versions(clone)
+    if entry.clear is not None:
+        summary = ownership.read_summary(
+            labels=_labels(data), body=str(data.get("body") or ""), place=clone.summary, seats=seats
+        )
+        if not summary.names(entry.clear):
+            return True, ""
+        failure = clear_one(gh, n, data, place=clone.summary, seat=entry.clear, versions=versions)
+        if failure is None:
+            return True, f"[ok] ownership: the seat {entry.clear}'s summary is cleared from #{n}."
+        return (
+            False,
+            f"[warn] ownership: the seat {entry.clear}'s summary on #{n} could not be cleared "
+            f"({failure}).",
+        )
+    log = ownership.read_log(n, gh)
+    if not log.complete:
+        return (
+            False,
+            f"[warn] ownership: #{n}'s log could not be read whole ({log.cause}), so its "
+            "owner summary waits.",
+        )
+    issue = {**data, "comments": list(log.comments)}
+    assignees = _assignees(issue)
+    account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
+    resolution = _resolve(issue, account, clone)
+    if resolution.unjudged:
+        return False, (
+            f"[warn] ownership: #{n}'s log holds a claim pkit cannot judge, so its owner "
+            "summary waits."
+        )
+    failure = put_summary(
+        gh,
+        n,
+        issue,
+        place=clone.summary,
+        seats=seats,
+        seat=winner_seat(resolution),
+        versions=versions,
+    )
+    if failure is None:
+        return (
+            True,
+            f"[ok] ownership: the owner summary of #{n}, which an earlier command could not "
+            "write, is written.",
+        )
+    if _refused_for_rights(failure):
+        return True, _failed_summary(clone, n, failure)[0]
+    return (
+        False,
+        f"[warn] ownership: the owner summary of #{n} could not be written ({failure}); the "
+        "next command tries again.",
+    )
+
+
+def clears_pending(capability_root: Path) -> str | None:
+    """Why a command that takes work refuses while a take's clear waits on the
+    list, or a list that may hold one cannot be read; else None (DEC-086 point
+    6, ADR-108 point 5)."""
+    try:
+        entries = summary_retries.read(capability_root)
+    except summary_retries.Unreadable as exc:
+        return (
+            f"{exc}, and it may hold a seat's take's clear of its summaries, so this clone "
+            "takes no work until it can be read (ADR-108 point 5)."
+        )
+    clears = [e for e in entries if e.take_clear]
+    if not clears:
+        return None
+    issues = ", ".join(f"#{e.issue}" for e in clears)
+    return (
+        f"this clone's take of its seat has not cleared the seat's summary from {issues}, so it "
+        "takes no work until each clear lands (DEC-086 point 6). This clone's next command "
+        "tries them again."
+    )
+
+
+def clear_one(
+    gh: Run,
+    n: int,
+    issue: Mapping[str, Any],
+    *,
+    place: str,
+    seat: str,
+    versions: provenance.Versions,
+) -> str | None:
+    """Clear ``seat``'s summary from ``issue``: its label, or the block, which
+    then names no owner. The failure, or None."""
+    if place == ownership.SUMMARY_SEAT_LABEL:
+        proc = gh(ownership.seat_label_args(issue_number=n, seat=seat, remove=True))
+        return None if _ok(proc) else _said(proc)
+    return put_summary(gh, n, issue, place=place, seats=(), seat=None, versions=versions)
+
+
+@dataclass(frozen=True)
+class Cleared:
+    """What a seat's clear did: the issues it cleared, those it could not, each
+    with why, and why the open issues could not be listed, where they could not."""
+
+    cleared: tuple[int, ...] = ()
+    failed: tuple[tuple[int, str], ...] = ()
+    unlisted: str | None = None
+
+
+def clear_seat(
+    seat: str,
+    *,
+    place: str,
+    seats: tuple[str, ...],
+    gh: Run,
+    capability_root: Path,
+    versions: provenance.Versions,
+    take: bool,
+) -> Cleared:
+    """Clear ``seat``'s summary from every open issue that carries it, alone or
+    doubled, found in the whole listing of open issues through the one read of
+    issues, filtered here, never by GitHub's search (ADR-108 point 6). A listing
+    that comes back at its limit lists again with a higher one. Each clear that
+    fails is listed for this clone's next command: as a take's clear where
+    ``take``, which holds back the clone's work until it lands."""
+    rows, cause = open_rows(gh)
+    if rows is None:
+        return Cleared(unlisted=cause)
+    cleared: list[int] = []
+    failed: list[tuple[int, str]] = []
+    for row in rows:
+        number = row.get("number") if isinstance(row, dict) else None
+        if not isinstance(number, int):
+            continue
+        summary = ownership.read_summary(
+            labels=_labels(row), body=str(row.get("body") or ""), place=place, seats=seats
+        )
+        if not summary.names(seat):
+            continue
+        failure = clear_one(gh, number, row, place=place, seat=seat, versions=versions)
+        if failure is None:
+            cleared.append(number)
+        else:
+            failed.append((number, failure))
+    if failed:
+        entries = [summary_retries.Entry(n, seat if take else None) for n, _ in failed]
+        try:
+            summary_retries.add(capability_root, entries)
+        except (OSError, summary_retries.Unreadable) as exc:
+            failed = [
+                (n, f"{why}, and it could not be listed for a retry ({exc})") for n, why in failed
+            ]
+    return Cleared(tuple(cleared), tuple(failed))
+
+
+def open_rows(
+    gh: Run, *, fields: str = "number,labels,body"
+) -> tuple[list[dict] | None, str | None]:
+    """Every open issue of work, with its labels and description, through the
+    one read of issues; or None, and why. A listing that comes back at its
+    limit lists again with a higher one, until one comes back short of it."""
+    limit = CLEAR_LIMIT
+    while True:
+        try:
+            listing = issue_list.list_issues(
+                {},
+                ["--state", "open", "--limit", str(limit)],
+                fields=fields,
+                gh_call=lambda argv, _config, **_kw: gh(argv),
+            )
+        except FileNotFoundError:
+            return None, "`gh` is not on PATH"
+        if listing.rows is None:
+            said = listing.stderr.strip().splitlines()
+            return None, f"the open issues could not be listed: {said[-1] if said else 'no list'}"
+        if listing.returned < limit or limit >= CLEAR_LIMIT_MOST:
+            return [row for row in listing.rows if isinstance(row, dict)], None
+        limit *= 10
+
+
+def clear_at(
+    snapshot: topology.Snapshot, seat: str, capability_root: Path, *, take: bool
+) -> Cleared | None:
+    """Clear ``seat``'s summaries at its release, or at its take where
+    ``take``, where the run's topology records where summaries live, and say
+    what was cleared; None where it records none (DEC-086 point 6)."""
+    place = snapshot.topology.owner_summary
+    if place is None:
+        return None
+    cleared = clear_seat(
+        seat,
+        place=place,
+        seats=tuple(s.name for s in snapshot.topology.seats),
+        gh=snapshot.run.gh,
+        capability_root=capability_root,
+        versions=snapshot.run.versions,
+        take=take,
+    )
+    say_cleared(seat, cleared, by="take" if take else "release")
+    return cleared
+
+
+@dataclass(frozen=True)
+class Swept:
+    """What the setup's sweep of the open issues did: the issues whose summary
+    it wrote, how many already said what their comments give, and those it
+    left, each with why."""
+
+    written: tuple[int, ...] = ()
+    unchanged: int = 0
+    left: tuple[tuple[int, str], ...] = ()
+
+
+def sweep(
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    gh: Run,
+    place: str,
+    holders: Mapping[str, ownership.Holder],
+    versions: provenance.Versions,
+) -> Swept:
+    """Write or clear the summary of every open issue of work among ``rows``,
+    each with its number, assignees, labels and description, from one fold of
+    its whole log against ``holders``, the seats' holders (DEC-086
+    Implications, ADR-108 point 4). An issue whose log cannot be read whole, or
+    holds a claim the fold cannot judge, is left, and so is one whose write
+    fails, each named."""
+    seats = tuple(holders)
+    written: list[int] = []
+    left: list[tuple[int, str]] = []
+    unchanged = 0
+    for row in rows:
+        number = row.get("number")
+        if not isinstance(number, int):
+            continue
+        log = ownership.read_log(number, gh)
+        if not log.complete:
+            left.append((number, f"its log could not be read whole ({log.cause})"))
+            continue
+        resolution = _fold_assigned(log.comments, _assignees(dict(row)), holders)
+        if resolution.unjudged:
+            left.append((number, "its log holds a claim pkit cannot judge"))
+            continue
+        seat = winner_seat(resolution)
+        before = ownership.read_summary(
+            labels=_labels(dict(row)), body=str(row.get("body") or ""), place=place, seats=seats
+        )
+        failure = put_summary(
+            gh, number, row, place=place, seats=seats, seat=seat, versions=versions
+        )
+        if failure is not None:
+            left.append((number, f"its write failed ({failure})"))
+        elif (seat is None and before.reading == ownership.NO_OWNER) or (
+            seat is not None and before.reading == ownership.NAMED and before.seat == seat
+        ):
+            unchanged += 1
+        else:
+            written.append(number)
+    return Swept(tuple(written), unchanged, tuple(left))
+
+
+def _fold_assigned(
+    comments: Iterable[Any], assignees: list[str], holders: Mapping[str, ownership.Holder]
+) -> ownership.OwnershipResolution:
+    """The fold of the first of ``assignees`` whose markers hold a claim, or of
+    the first, as the clash guard reads an issue no clone of whose account
+    asks: a marker counts only from the account it is assigned to (DEC-043
+    point 3)."""
+    comments = list(comments)
+    folds = [
+        ownership.resolve_owner(
+            comments=comments, labels=(), assignee_login=account, holders=holders
+        )
+        for account in assignees or [None]
+    ]
+    return next((fold for fold in folds if fold.claimants), folds[0])
+
+
+def say_cleared(seat: str, cleared: Cleared, *, by: str) -> None:
+    """Print what a seat's clear did, naming each issue (DEC-086 point 6)."""
+    if cleared.unlisted is not None:
+        print(
+            f"warn: the seat {seat}'s owner summaries were not cleared at its {by}: "
+            f"{cleared.unlisted}.",
+            file=sys.stderr,
+        )
+        return
+    if cleared.cleared:
+        named = ", ".join(f"#{n}" for n in cleared.cleared)
+        print(f"  cleared the seat {seat}'s owner summary from {named}")
+    for n, why in cleared.failed:
+        print(
+            f"warn: the seat {seat}'s owner summary on #{n} could not be cleared ({why}); this "
+            "clone's next command tries again.",
+            file=sys.stderr,
+        )
+
+
 def _versions(clone: Clone) -> provenance.Versions:
     """The versions in force, which an event comment's footer and the
     description's footer name (DEC-052, ADR-037)."""
     return provenance.read_versions(clone.capability_root)
 
 
-def _write_body(gh: Run, n: int, body: str) -> str | None:
+def write_body(gh: Run, n: int, body: str) -> str | None:
     """Write ``body`` back through a temporary file, as every body write does
     (``--body-file``); the failure, or None."""
     with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8", delete=False) as f:
@@ -1376,13 +2133,16 @@ def _write_body(gh: Run, n: int, body: str) -> str | None:
 def _resolve(issue: dict, account: str | None, clone: Clone) -> ownership.OwnershipResolution:
     """The issue's owners, folded by the seam: the markers ``account`` wrote,
     or the labels, as the clone's substrate selects. In a project with a
-    topology, each claim is judged against the seats' holders."""
+    topology, each claim is judged against the seats' holders, and, where the
+    run reads what decides a lapse, whether it lapsed (DEC-059 point 9)."""
+    lapse = clone.lapse.of(issue) if clone.lapse is not None and clone.holders is not None else None
     return ownership.resolve_owner(
         comments=_comments(issue),
         labels=_labels(issue),
         assignee_login=account,
         selector=clone.substrate,
         holders=clone.holders,
+        lapse=lapse,
     )
 
 
@@ -1406,7 +2166,7 @@ def _read(gh: Run, n: int) -> tuple[dict | None, str]:
     log = ownership.read_log(n, gh)
     if not log.complete:
         return None, f"#{n}'s comment log could not be read whole ({log.cause})"
-    return {**data, "comments": list(log.comments)}, ""
+    return {**data, "number": n, "comments": list(log.comments)}, ""
 
 
 def _assignees(issue: dict) -> list[str]:

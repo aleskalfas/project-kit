@@ -50,6 +50,8 @@ KINDS = (
     "exports",
     "code",
     "review",
+    "series",
+    "brand-brief",
 )
 
 SCHEMA_FIELD = "pkit_schema"
@@ -63,6 +65,11 @@ class FileError(Exception):
 def schema_of(kind: str) -> str:
     """The value of `pkit_schema` that binds a file of `kind`."""
     return f"{CAPABILITY}:{kind}"
+
+
+def binding(kind: str) -> dict[str, Any]:
+    """The fields that bind a file of `kind`, which open it."""
+    return {SCHEMA_FIELD: schema_of(kind), VERSION_FIELD: FORMAT}
 
 
 def is_of_format(data: Any) -> bool:

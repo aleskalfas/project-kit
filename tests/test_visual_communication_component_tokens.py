@@ -203,7 +203,7 @@ def test_a_library_with_no_roles_of_its_own_declares_tokens_still(tmp_path: Path
     scope = lab_scope(tmp_path, {"box": box({"fill": {"type": "color", "default": "{surface}"}})})
     assert (
         scope.tokens["component.lab.box.fill"].file
-        == "visual/libraries/lab/1.0.0/components/box.yaml"
+        == "visual/libraries/lab/parts/1.0.0/components/box.yaml"
     )
     assert scope.default_of("component.lab.box.fill") == "surface"
     assert scope.findings == []
@@ -254,7 +254,7 @@ def test_a_token_that_cannot_be_read_is_left_out_and_found_in_its_components_fil
     scope = lab_scope(tmp_path, {"box": {**box({}), "tokens": declared}})
     (finding,) = scope.findings
     assert (finding.code, finding.level, finding.where) == (code, findings.FAILS, where)
-    assert finding.file == "visual/libraries/lab/1.0.0/components/box.yaml"
+    assert finding.file == "visual/libraries/lab/parts/1.0.0/components/box.yaml"
     assert finding.library == "lab@1.0.0"
     assert not [path for path in scope.tokens if path.startswith("component.lab.")]
 
@@ -302,7 +302,7 @@ def test_a_token_whose_chain_ends_at_no_shared_role_is_stated_as_a_fact(tmp_path
     facts = {finding.where: finding for finding in scope.findings}
     fact = facts["tokens.fill"]
     assert (fact.code, fact.level) == ("role-brand-only", findings.FACT)
-    assert fact.file == "visual/libraries/test-parts/1.0.0/components/tag.yaml"
+    assert fact.file == "visual/libraries/test-parts/parts/1.0.0/components/tag.yaml"
     assert "ends at `test-parts.warning`" in fact.message
 
 
@@ -706,7 +706,7 @@ def test_an_alias_to_a_token_of_a_brand_along_the_chain_its_base_does_not_export
         "test-edition@1.0.0",
         "mine.x",
     )
-    assert f"aliases `{NOTE}`, a token of the brand test-brand along its chain" in finding.message
+    assert f"aliases `{NOTE}`, a token of the brand `test-brand` along its chain" in finding.message
     assert "that its base does not export" in finding.message
 
 
@@ -733,7 +733,7 @@ def test_a_brand_built_on_a_base_opens_its_own_components_tokens_and_no_wider_th
         findings.FAILS,
         "test-edition@1.0.0",
     )
-    assert f"opens `{NOTE}`, which its base test-brand@1.0.0 does not open" in finding.message
+    assert f"opens `{NOTE}`, which its base `test-brand@1.0.0` does not open" in finding.message
     assert STAMP in read.opened
     assert NOTE not in read.opened
 
@@ -781,10 +781,10 @@ def test_a_token_under_a_brand_outside_the_chain_stays_private_and_asks_for_atte
         findings.ATTENTION,
         where,
     )
-    assert "of the brand test-edition@1.0.0, which is neither this brand nor one" in (
+    assert "of the brand `test-edition@1.0.0`, which is neither this brand nor one" in (
         finding.message
     )
-    assert finding.who == "the owner of the brand test-brand"
+    assert finding.who == "the owner of the brand `test-brand`"
     assert brand.resolve(STAMP, {}) == brand.resolve("background", {})
     assert STAMP not in brand.roles
     # Checked alone, with no scope that holds the edition, it asks nothing.
@@ -928,7 +928,7 @@ def tags_project(
         figure_token(shared)
     shutil.copytree(
         brand or TEST_BRAND,
-        root / "visual" / "libraries" / "test-brand" / "1.0.0",
+        root / "visual" / "libraries" / "test-brand/brand" / "1.0.0",
         ignore=shutil.ignore_patterns("__pycache__"),
     )
     folder = copy_library(root, TEST_PARTS, "test-parts", "1.0.0")
@@ -1070,10 +1070,11 @@ def test_a_part_of_a_brand_outside_the_pieces_brands_chain_draws_its_defaults_an
     )
     assert (finding.file, finding.where) == ("visual/pieces/tags/piece.yaml", "brand")
     assert finding.message == (
-        f"the part `{OTHER}/stamp` is a component of the brand {OTHER}@1.0.0, which gives "
-        f"`{OTHER_STAMP}` a value, and the piece's brand test-brand@1.0.0 is neither that brand "
-        "nor built on it: the part draws each of its tokens at its default, in the values of "
-        "test-brand@1.0.0"
+        f"the part `{OTHER}/stamp` is a component of the brand `{OTHER}@1.0.0` (at "
+        f"`{OTHER}/brand`), which gives `{OTHER_STAMP}` a value, and the piece's brand "
+        "`test-brand@1.0.0` (at `test-brand/brand`) is neither that brand nor built on it: the "
+        "part draws each of its tokens at its default, in the values of `test-brand@1.0.0` (at "
+        "`test-brand/brand`)"
     )
     # The check finds it at the piece, and it fails nothing.
     judged = checks.check(project_.root).judged
@@ -1111,9 +1112,14 @@ def test_a_part_of_a_brand_outside_the_chain_reading_a_token_with_no_value_fails
         findings.FAILS,
         {"piece": True},
     )
-    assert f"`@{OTHER_GAP}`, a component token of the brand {OTHER}@1.0.0" in finding.message
-    assert f"the piece's brand is neither `{OTHER}` nor built on it" in finding.message
-    assert f"draw the piece under `{OTHER}` or a brand built on it" in finding.fix
+    said = f"`{OTHER}@1.0.0` (at `{OTHER}/brand`)"
+    assert f"`@{OTHER_GAP}`, a component token of the brand {said}" in finding.message
+    assert f"the piece's brand is neither `{OTHER}` (at `{OTHER}/brand`) nor built on it" in (
+        finding.message
+    )
+    assert f"draw the piece under `{OTHER}` (at `{OTHER}/brand`) or a brand built on it" in (
+        finding.fix
+    )
 
 
 # --- a version read in full ----------------------------------------------------------------------

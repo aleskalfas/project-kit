@@ -216,7 +216,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import keys, pictures
+from _lib import keys, pictures, places
 from _lib.env import MissingFont, UnvaluedRole
 from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
@@ -535,12 +535,14 @@ def read_own_roles(
     library: str = "",
     shown: str = "",
     builds_on: Iterable[str] = (),
+    place: places.Place | None = None,
 ) -> Declarations:
     """The own roles and pairs of the component library `name`, in the `roles.yaml` at
     `path` (DEC-004 point 7, DEC-008 point 8): each role under the group of its name, none
     under the group of component tokens, and each pair naming one of them. It declares no
     axes, no colour families and no shapes: the foundations' alone are. `library` and `shown` are as
-    for `read_declarations`, and `builds_on` names the libraries it builds on.
+    for `read_declarations`, `builds_on` names the libraries it builds on, and `place` is
+    the library's place, by which a message names it too (DEC-084 point 4).
 
     Never raises: what is wrong is kept as the declarations' `findings`, and a role or a
     pair that cannot be read is left out. A default is kept as its alias says; whether it
@@ -558,9 +560,9 @@ def read_own_roles(
             if data.get(key):
                 problems.add(
                     "roles-declaration",
-                    f"`{key}` lies in the `roles.yaml` of `{name}`, and only the foundations "
-                    f"declare {what}: another library declares its own roles and their pairs "
-                    f"alone, so the capability does not read it",
+                    f"`{key}` lies in the `roles.yaml` of {places.said(name, place)}, and only "
+                    f"the foundations declare {what}: another library declares its own roles "
+                    f"and their pairs alone, so the capability does not read it",
                     key,
                 )
         roles = _read_roles(data.get("roles"), problems, own=name)
@@ -954,12 +956,21 @@ class Scope:
       not hold is its library's finding, and gives the role no value.
     - `pairs`: the foundations' pairs, then each library's that names colour roles it may
       reach.
+    - `placed`: the place each library lies at, by its name, by which a message names it too
+      (`said`, DEC-084 point 4); a library it gives none of is named by its name alone.
 
     Its findings (`findings_of`) are each library's: those its files hold, then those its
     defaults and pairs show here. Each names the library's version."""
 
-    def __init__(self, foundations: Declarations, libraries: Iterable[Declarations] = ()) -> None:
+    def __init__(
+        self,
+        foundations: Declarations,
+        libraries: Iterable[Declarations] = (),
+        *,
+        placed: Mapping[str, places.Place] | None = None,
+    ) -> None:
         self.foundations = foundations
+        self.placed = dict(placed or {})
         self.libraries = {declared.own: declared for declared in libraries if declared.own}
         if foundations.label:
             self.libraries[FOUNDATIONS] = replace(
@@ -1025,6 +1036,17 @@ class Scope:
             return self.defaults.get(token_path)
         role = self.roles.get(token_path)
         return role.default if role is not None else None
+
+    def said(self, name: str, version: object = None) -> str:
+        """The library `name`, or its version `version`, as a message names it: by its name
+        and its place, where the scope gives one (`places.said`, DEC-084 point 4)."""
+        label = name if version is None else f"{name}@{version}"
+        return places.said(label, self.placed.get(name))
+
+    def said_label(self, label: str) -> str:
+        """The version `label`, `<name>@<version>`, as a message names it (`said`)."""
+        name, _, version = label.partition("@")
+        return self.said(name, version or None)
 
     def findings_of(self, name: str) -> list[Finding]:
         """The findings of the library `name`'s own roles in this scope."""
@@ -1124,8 +1146,8 @@ class Scope:
                 self._add(
                     name,
                     "role-default",
-                    f"the default of `{path}` aliases `{target}`, a role of `{holder}`, which "
-                    f"`{name}` does not build on",
+                    f"the default of `{path}` aliases `{target}`, a role of "
+                    f"{self.said(holder)}, which {self.said(name)} does not build on",
                     where,
                     file=file,
                 )
@@ -1133,8 +1155,8 @@ class Scope:
                 self._add(
                     name,
                     "default-dangling",
-                    f"the default of `{path}` aliases `{target}`, which neither `{name}` nor a "
-                    f"library it builds on declares",
+                    f"the default of `{path}` aliases `{target}`, which neither "
+                    f"{self.said(name)} nor a library it builds on declares",
                     where,
                     file=file,
                 )
@@ -1190,8 +1212,8 @@ class Scope:
                 self._add(
                     name,
                     "pair-shape",
-                    f"pair {pair.index} names `{stray}`, which is no colour role of `{name}` or "
-                    f"of a library it builds on",
+                    f"pair {pair.index} names `{stray}`, which is no colour role of "
+                    f"{self.said(name)} or of a library it builds on",
                     where,
                 )
                 continue
@@ -1210,9 +1232,9 @@ class Scope:
                     name,
                     "pair-defaults",
                     f"pair {pair.index}, `{pair.text}` on `{pair.under}`, falls at its defaults "
-                    f"on `{text}` on `{under}`, which neither the foundations, `{name}` nor a "
-                    f"library it builds on declares as a pair at a level as strict as "
-                    f"`{pair.level}`",
+                    f"on `{text}` on `{under}`, which neither the foundations, "
+                    f"{self.said(name)} nor a library it builds on declares as a pair at a "
+                    f"level as strict as `{pair.level}`",
                     where,
                 )
         return kept
@@ -1247,7 +1269,12 @@ class Scope:
             )
 
 
-def read_scope(folders: Mapping[str, Path], *, root: Path | None = None) -> Scope:
+def read_scope(
+    folders: Mapping[str, Path],
+    *,
+    root: Path | None = None,
+    placed: Mapping[str, places.Place] | None = None,
+) -> Scope:
     """The scope of the library versions whose folders `folders` gives, by name: the
     foundations' declarations and the component tokens their components declare, and each
     other library of kind `components`, with the own roles its `roles.yaml` declares
@@ -1258,8 +1285,8 @@ def read_scope(folders: Mapping[str, Path], *, root: Path | None = None) -> Scop
     which format 1 does not read (DEC-044 point 1). A library whose `library.yaml` cannot
     be read adds nothing, its own check reporting it. Where `folders` holds no foundations,
     as for a library that builds on none, the scope holds no shared role. Findings name
-    files relative to `root` when given. Raises TokenError for the foundations'
-    declarations."""
+    files relative to `root` when given, and a library by its place too where `placed`
+    gives one, by its name. Raises TokenError for the foundations' declarations."""
 
     def shown(path: Path) -> str:
         return path.relative_to(root).as_posix() if root is not None else path.as_posix()
@@ -1297,6 +1324,7 @@ def read_scope(folders: Mapping[str, Path], *, root: Path | None = None) -> Scop
                 library=library.label,
                 shown=shown(path),
                 builds_on=builds_on,
+                place=(placed or {}).get(library.name),
             )
         else:
             declared = Declarations(
@@ -1310,7 +1338,7 @@ def read_scope(folders: Mapping[str, Path], *, root: Path | None = None) -> Scop
                 builds_on=tuple(builds_on),
             )
         own.append(replace(declared, tokens=tokens, findings=(*declared.findings, *problems)))
-    return Scope(foundations, own)
+    return Scope(foundations, own, placed=placed)
 
 
 # --- a brand ------------------------------------------------------------------------------------
@@ -1471,6 +1499,11 @@ class Brand:
         return f"{self.name}@{self.version}"
 
     @property
+    def said(self) -> str:
+        """The version as a message names it: by its name and its place (`Scope.said`)."""
+        return self.scope.said(self.name, self.version)
+
+    @property
     def along(self) -> tuple[str, ...]:
         """The names of the brands along its chain of bases, its base first, then each brand
         that base builds on as its base in turn (DEC-044 point 2)."""
@@ -1590,14 +1623,14 @@ class Brand:
         profile. Raises MissingFont, naming the family, when none is declared or held."""
         if family not in self._fonts:
             raise MissingFont(
-                f"the font family `{family}` has no file in the brand {self.name} {self.version}: "
+                f"the font family `{family}` has no file in the brand {self.said}: "
                 f"name one in `{EXTENSION}` `files` on its font token"
             )
         found = self._fonts[family]
         if found is None or not found.is_file():
             raise MissingFont(
                 f"the font family `{family}` names a file the project does not hold, in the "
-                f"brand {self.name} {self.version}"
+                f"brand {self.said}"
             )
         return found
 
@@ -1639,8 +1672,8 @@ class Brand:
         """Who does not give a size the brand lacks, in words: the brand, and its base where
         it builds on one."""
         if self.base is None:
-            return f"the brand {self.label} does not give"
-        return f"neither the brand {self.label} nor its base {self.base.label} gives"
+            return f"the brand {self.said} does not give"
+        return f"neither the brand {self.said} nor its base {self.base.said} gives"
 
 
 def read_brand(
@@ -1651,6 +1684,7 @@ def read_brand(
     root: Path | None = None,
     locked: Mapping[str, Path] | None = None,
     walked: bool = False,
+    name: str | None = None,
 ) -> Brand:
     """The brand whose version folder is `folder`, read and checked against `scope`, or
     against the foundations' declarations alone, over its base when it marks one. `fonts`
@@ -1659,12 +1693,13 @@ def read_brand(
     name files relative to `root` when given, else to the version folder they lie in.
     `walked` finds each picture file as it lies, not as git lists it, for a location a
     command built in the clone's local folder, which git ignores (`pictures.Folder`).
-    Raises TokenError."""
+    `name` is the brand's, which a version folder at its place does not give, for a
+    `library.yaml` that cannot be read (`_unreadable`). Raises TokenError."""
     shown = _shown(folder, root)
     try:
         library = read_bound(folder / "library.yaml", "library")
     except (ReadError, FileError) as exc:
-        raise TokenError([_unreadable(exc, folder, shown)]) from exc
+        raise TokenError([_unreadable(exc, folder, shown, name)]) from exc
     if isinstance(scope, Declarations):
         scope = Scope(scope)
     reader = _BrandReader(folder, scope, library, shown, fonts, root, locked or {}, (), walked)
@@ -1676,15 +1711,17 @@ def _shown(folder: Path, root: Path | None) -> str:
     return folder.relative_to(root).as_posix() + "/" if root is not None else ""
 
 
-def _unreadable(exc: Exception, folder: Path, shown: str) -> Finding:
+def _unreadable(exc: Exception, folder: Path, shown: str, name: str | None) -> Finding:
     """A brand whose `library.yaml` cannot be read, naming the version its folder holds,
-    `libraries/<name>/<version>/`, so its level is read where it lies."""
+    so its level is read where it lies: the brand `name`, or, where none is given, the one
+    the folder above `folder` is named for, as in a folder named for its library."""
+    name = folder.parent.name if name is None else name
     return Finding(
         "brand-unreadable",
         FAILS,
         str(exc),
         file=f"{shown}library.yaml",
-        library=f"{folder.parent.name}@{folder.name}",
+        library=f"{name}@{folder.name}",
     )
 
 
@@ -1729,6 +1766,7 @@ class _BrandReader:
         self.library = library
         self.name = str(library.get("name"))
         self.label = f"{library.get('name')}@{library.get('version')}"
+        self.said = scope.said(self.name, library.get("version"))
         self.named = _named(library.get("builds-on"), scope)
         self.reached = self.named | {self.name}
         self.unexported: frozenset[str] = frozenset()
@@ -1807,7 +1845,7 @@ class _BrandReader:
         if library.get("kind") != "brand":
             self._fail(
                 "brand-kind",
-                f"{self.label} is not a brand (`kind: {library.get('kind')}`)",
+                f"{self.said} is not a brand (`kind: {library.get('kind')}`)",
                 "library.yaml",
                 "kind",
             )
@@ -1949,22 +1987,24 @@ class _BrandReader:
             return None
         folder = self.locked.get(name)
         if folder is None or not (folder / "library.yaml").is_file():
+            base = self.scope.said(name)
             self._fail_lock(
-                f"{self.label} builds on its base `{name}` {major}, and the lock names no "
+                f"{self.said} builds on its base {base} {major}, and the lock names no "
                 f"version of it the project holds",
-                f"name a version of `{name}` of major {major} in the lock",
+                f"name a version of {base} of major {major} in the lock",
             )
             return None
         shown = _shown(folder, self.root)
         try:
             data = read_bound(folder / "library.yaml", "library")
         except (ReadError, FileError) as exc:
-            self.fatal.append(_unreadable(exc, folder, shown))
+            self.fatal.append(_unreadable(exc, folder, shown, name))
             return None
         if data.get("kind") != "brand":
             self._fail(
                 "base-kind",
-                f"the base `{name}` of {self.label} is not a brand (`kind: {data.get('kind')}`): "
+                f"the base {self.scope.said(name)} of {self.said} is not a brand "
+                f"(`kind: {data.get('kind')}`): "
                 f"a brand builds only on a brand as its base",
                 "library.yaml",
                 "builds-on",
@@ -1972,10 +2012,11 @@ class _BrandReader:
             return None
         version = str(data.get("version"))
         if version.partition(".")[0] != str(major):
+            base = self.scope.said(name)
             self._fail_lock(
-                f"the lock names {name}@{version}, but {self.label} builds on its base `{name}` "
-                f"{major}",
-                f"name a version of `{name}` of major {major} in the lock",
+                f"the lock names {self.scope.said(name, version)}, but {self.said} builds on its "
+                f"base {base} {major}",
+                f"name a version of {base} of major {major} in the lock",
             )
             return None
         reader = _BrandReader(
@@ -2114,7 +2155,7 @@ class _BrandReader:
             if axis is None and base is not None:
                 self._fail(
                     "base-axis",
-                    f"the modifier `{name}` adds an axis, and a brand built on {base.label} "
+                    f"the modifier `{name}` adds an axis, and a brand built on {base.said} "
                     f"varies only its base's axes: {', '.join(sorted(axes))}",
                     rel,
                     where,
@@ -2135,7 +2176,7 @@ class _BrandReader:
                 self._fail(
                     "base-axis",
                     f"the modifier `{name}` adds the mode {', '.join(f'`{m}`' for m in added)}, "
-                    f"and a brand built on {base.label} varies only its base's modes of "
+                    f"and a brand built on {base.said} varies only its base's modes of "
                     f"`{name}`: {', '.join(axis.modes)}",
                     rel,
                     f"{where}.contexts",
@@ -2145,7 +2186,7 @@ class _BrandReader:
                 self._fail(
                     "base-axis",
                     f"the modifier `{name}` changes the default to `{spec.get('default')}`, "
-                    f"and a brand built on {base.label} keeps its base's default, "
+                    f"and a brand built on {base.said} keeps its base's default, "
                     f"`{axis.default}`",
                     rel,
                     f"{where}.default",
@@ -2234,7 +2275,7 @@ class _BrandReader:
             self._fail(
                 "base-axis",
                 f"the modifier `{name}` declares an axis of the brand's own, and a brand built "
-                f"on {base.label} adds no axis: it varies only its base's axes: "
+                f"on {base.said} adds no axis: it varies only its base's axes: "
                 f"{', '.join(sorted(base.axes))}",
                 rel,
                 f"{where}.$extensions",
@@ -2484,7 +2525,7 @@ class _BrandReader:
             ATTENTION,
             fix=f"take `{TIGHT_LINES}` out of {group}'s `$extensions`, and write it on the token "
             f"of each role whose lines are set tight on purpose",
-            who=f"the owner of the brand {self.name}",
+            who=f"the owner of the brand {self.scope.said(self.name)}",
         )
 
     def _token(self, node: Mapping[str, Any], path: str, inherited: str | None, file: str) -> None:
@@ -2647,7 +2688,7 @@ class _BrandReader:
                     merged[path] = token
                 else:
                     why = (
-                        f"does not name `{library}`, so it opens none of its roles"
+                        f"does not name {self.scope.said(library)}, so it opens none of its roles"
                         if library and library not in base.reached
                         else "does not open it to the brand"
                     )
@@ -2656,7 +2697,7 @@ class _BrandReader:
                     )
                     self._keep(
                         "role-not-open",
-                        f"the brand gives `{path}` a value, but its base {base.label} {why}, so "
+                        f"the brand gives `{path}` a value, but its base {base.said} {why}, so "
                         f"{holds} holds; it opens: {', '.join(sorted(base.opened)) or 'nothing'}",
                         where=path,
                         shown=token.shown,
@@ -2957,8 +2998,8 @@ class _BrandReader:
         if library == self.name:
             return "the brand holds the components whose tokens lie there"
         if library in self.named:
-            return f"the brand names `{library}`"
-        return f"`{library}` is a brand along its chain"
+            return f"the brand names {self.scope.said(library)}"
+        return f"{self.scope.said(library)} is a brand along its chain"
 
     def _check_library_tokens(self) -> None:
         """Each of the brand's tokens under the name of a library of the scope, or under
@@ -2983,32 +3024,35 @@ class _BrandReader:
                     continue  # until the capability reads a brand's own roles (DEC-044 point 1)
                 role = (declared.tokens if under_tokens else declared.roles).get(path)
                 theirs = "its components' tokens" if under_tokens else "its roles"
+                said = self.scope.said(library)
+                said_version = self.scope.said_label(declared.label)
                 if library not in self.reached and declared.brand:
                     self._keep(
                         "library-token-private",
-                        f"`{path}` lies under `{group}`, of the brand {declared.label}, which is "
+                        f"`{path}` lies under `{group}`, of the brand "
+                        f"{said_version}, which is "
                         f"neither this brand nor one along its chain: the brand does not reach "
                         f"its roles, whether or not it names it, so the token stays private and "
-                        f"gives `{library}` nothing",
+                        f"gives {said} nothing",
                         file,
                         path,
                         ATTENTION,
-                        fix=f"move `{path}` to a group of the brand's own: only `{library}` and "
+                        fix=f"move `{path}` to a group of the brand's own: only {said} and "
                         f"the brands built on it give {theirs} values",
-                        who=f"the owner of the brand {self.name}",
+                        who=f"the owner of the brand {self.scope.said(self.name)}",
                     )
                 elif library not in self.reached:
                     self._keep(
                         "library-token-private",
                         f"`{path}` lies under `{group}`, which the brand does not name, by the "
-                        f"major of {declared.label}, among the libraries it builds on, so it stays "
-                        f"private and gives `{library}` nothing",
+                        f"major of {said_version}, among the libraries it "
+                        f"builds on, so it stays private and gives {said} nothing",
                         file,
                         path,
                         ATTENTION,
-                        fix=f"name `{library}` in `builds-on` to give {theirs} values, or move "
+                        fix=f"name {said} in `builds-on` to give {theirs} values, or move "
                         f"`{path}` to a group of the brand's own",
-                        who=f"the owner of the brand {self.name}",
+                        who=f"the owner of the brand {self.scope.said(self.name)}",
                     )
                 elif role is None and declared.brand and not under_tokens:
                     self._keep(
@@ -3034,7 +3078,7 @@ class _BrandReader:
                     self._keep(
                         "library-token",
                         f"`{path}` is of type `{token.type}`, but the {noun} `{path}` of "
-                        f"`{library}` is of type `{role.type}`, so it gives the {noun} no value",
+                        f"{said} is of type `{role.type}`, so it gives the {noun} no value",
                         file,
                         path,
                     )
@@ -3063,7 +3107,8 @@ class _BrandReader:
             )
             self._keep(
                 "library-role-missing",
-                f"the brand names `{library}`, and gives its role `{path}`, which has no default, "
+                f"the brand names {self.scope.said(library)}, and gives its role `{path}`, which "
+                f"has no default, "
                 f"no value {where}",
                 "",
                 path,
@@ -3228,11 +3273,11 @@ class _BrandReader:
                 self._keep(
                     "open-wider",
                     f"the open role `{entry}` opens {', '.join(f'`{p}`' for p in closed)}, which "
-                    f"its base {base.label} does not open to it: a brand opens only roles open "
+                    f"its base {base.said} does not open to it: a brand opens only roles open "
                     f"to it, and the tokens of its own components",
                     "library.yaml",
                     "open",
-                    fix=f"take `{entry}` out of `open`, or name only roles {base.label} opens",
+                    fix=f"take `{entry}` out of `open`, or name only roles {base.said} opens",
                 )
             opened |= named & open_to_it
         return tuple(entry for entry in raw if isinstance(entry, str)), frozenset(opened)
@@ -3243,13 +3288,15 @@ class _BrandReader:
         declared = self.scope.libraries.get(library) if library else None
         if declared is not None and declared.brand:
             return (
-                f"the open role `{entry}` names roles of `{library}`, a brand that is neither "
+                f"the open role `{entry}` names roles of {self.scope.said(library)}, a brand that "
+                f"is neither "
                 f"this brand nor one along its chain, whose roles it does not reach, whether or "
                 f"not it names it, so it opens none of them"
             )
         if library:
             return (
-                f"the open role `{entry}` names roles of `{library}`, which the brand does not "
+                f"the open role `{entry}` names roles of {self.scope.said(library)}, which the "
+                f"brand does not "
                 f"name among the libraries it builds on, so it opens none of them"
             )
         return f"the open role `{entry}` names no role the brand exports, nor a group of them"
@@ -3390,7 +3437,7 @@ class _BrandReader:
                         level=ATTENTION,
                         fix=f"give `{pair.under}` an opaque colour in `{key}`, or judge the "
                         f"contrast where it is drawn",
-                        who=f"the owner of the brand {self.name}",
+                        who=f"the owner of the brand {self.scope.said(self.name)}",
                     )
                     continue
                 ratio = contrast_ratio(text, under)
@@ -3514,27 +3561,28 @@ def _target_in(
         if token.owner and target in view.unexported[token.owner]:
             raise _Problem(
                 "alias-private",
-                f"`{where}` aliases `{target}`, a token of the brand {library} along its "
-                f"chain that its base does not export, since neither the base nor a brand "
-                f"below it gives it a value: a brand aliases only the roles its base exports, "
-                f"open or not",
+                f"`{where}` aliases `{target}`, a token of the brand {scope.said(library)} "
+                f"along its chain that its base does not export, since neither the base nor a "
+                f"brand below it gives it a value: a brand aliases only the roles its base "
+                f"exports, open or not",
                 token.shown,
                 token.path,
             )
         return ("", target)
     if library and token.owner:
         declared = scope.libraries.get(library)
+        owner = scope.said_label(token.owner)
         why = (
             "which has no value under the brand"
             if library in view.reaches[token.owner]
-            else f"a brand that is neither {token.owner} nor one along its chain, so it does not "
+            else f"a brand that is neither {owner} nor one along its chain, so it does not "
             f"reach its roles"
             if declared is not None and declared.brand
-            else f"which {token.owner} does not name among the libraries it builds on"
+            else f"which {owner} does not name among the libraries it builds on"
         )
         raise _Problem(
             "alias-dangling",
-            f"`{where}` aliases `{target}`, a role of `{library}`, {why}",
+            f"`{where}` aliases `{target}`, a role of {scope.said(library)}, {why}",
             token.shown,
             token.path,
         )
@@ -3545,8 +3593,8 @@ def _target_in(
     if holder is not None:
         raise _Problem(
             "alias-private",
-            f"`{where}` aliases `{target}`, which {holder} keeps private: a brand aliases "
-            f"only the roles its base exports",
+            f"`{where}` aliases `{target}`, which {scope.said_label(holder)} keeps private: a "
+            f"brand aliases only the roles its base exports",
             token.shown,
             token.path,
         )

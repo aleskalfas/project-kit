@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import pytest
 
 from tests import pm_assignee_lookup
 from tests.pm_composed_move_support import FakeEngine, MoveIssueInProcess, status_at
+from tests.pm_idle_gate_support import NOW, Host, pull, stand_in
 from tests.pm_ownership_support import (
     EARLIEST_TAKE,
     FakeGitHub,
@@ -486,6 +488,8 @@ def run_main(sw: Any, monkeypatch: pytest.MonkeyPatch, backbone: Any) -> Any:
             mutations.append(("move", target))
             if kw.get("bypass_owner"):
                 mutations.append(("move-bypass", kw["bypass_owner"]))
+            if kw.get("bypass_waits"):
+                mutations.append(("move-bypass-waits", kw["bypass_waits"]))
             return move_rc
 
         monkeypatch.setattr(sw, "_create_branch", create_branch)
@@ -524,6 +528,41 @@ def test_proceeds_from_backlog(run_main) -> None:
         ("assignee", "me"),
         ("move", "in-progress"),
     ]
+
+
+def test_a_task_its_waits_hold_back_is_refused_before_anything_is_written(
+    run_main, sw, monkeypatch, capsys
+) -> None:
+    """The start gate (DEC-085 point 8) runs before the branch and the assignee."""
+    asked: list[tuple[int, str | None]] = []
+
+    def gate(_root, _config, number, *, verb, bypass, dry_run=False):
+        asked.append((number, bypass))
+        return sw.wait_gates.Start(refusal="[refused] start-work #42: its waits hold it back")
+
+    monkeypatch.setattr(sw.wait_gates, "start_gate", gate)
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]))
+    assert rc == 2 and mutations == [] and asked == [(42, None)]
+    err = capsys.readouterr().err
+    assert "its waits hold it back" in err and "Nothing was written." in err
+
+
+def test_a_bypass_of_the_start_gate_is_handed_to_the_move(run_main, sw, monkeypatch) -> None:
+    def gate(_root, _config, number, *, verb, bypass, dry_run=False):
+        return sw.wait_gates.Start(note="[warn] waits: let through", bypassed=True)
+
+    monkeypatch.setattr(sw.wait_gates, "start_gate", gate)
+    rc, mutations = run_main(
+        _task(["type:bug", "state:backlog"]), extra=("--bypass-waits", "built with #41")
+    )
+    assert rc == 0
+    assert ("move-bypass-waits", "built with #41") in mutations
+
+
+def test_a_task_already_in_progress_meets_no_start_gate(run_main, sw, monkeypatch) -> None:
+    monkeypatch.setattr(sw.wait_gates, "start_gate", lambda *a, **k: pytest.fail("gated"))
+    rc, _mutations = run_main(_task(["type:bug", "state:in-progress"]))
+    assert rc == 0
 
 
 def test_the_account_start_work_would_assign_github_answers_as_a_bot_is_refused(
@@ -1191,6 +1230,48 @@ def test_a_claim_whose_seat_was_released_is_no_claim(run_main, sw, seats, capsys
     assert "#42 claimed for seat worker-2, instance 2" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("renewed", "taken"),
+    [
+        pytest.param(None, True, id="lapsed"),
+        pytest.param("2026-10-26T20:00:00Z", False, id="renewed-within-the-limit"),
+    ],
+)
+def test_the_take_claims_a_task_whose_claim_lapsed(
+    run_main, sw, monkeypatch, capsys, renewed, taken
+) -> None:
+    """DEC-059 points 7 and 9: worker-1's clone still holds its seat, but its work
+    has not renewed its claim on the Task In Progress within the limit, so the
+    claim lapsed: the guard passes, and this clone's claim holds the Task. One the
+    work renewed within the limit is refused."""
+    claims = sw.instance_claims
+    ownership = claims.ownership
+    holders = {
+        "worker-1": ownership.Holder(ownership.SEAT_HELD, "me", "k1", EARLIEST_TAKE),
+        "worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE),
+    }
+    github = FakeGitHub()
+    github.add(42, assignees=("me",), labels=("type:bug", "state:in-progress"))
+    github.post(42, _seat_claim(sw, "worker-1", 1, "k1"), created="2026-10-25T00:00:00Z")
+    if renewed is not None:
+        renewal = ownership.format_event_comment(
+            event="renew", instance=1, seat="worker-1", seat_number=1, clone="k1"
+        )
+        github.post(42, renewal, created=renewed)
+    reading = claims.claim_lapse.Reading(CAP_ROOT, {}, timedelta(hours=24), github)
+    topology = claims.Topology(claims.Seat("worker-2", 2, "worker"), holders, lapse=reading)
+    topology_with(claims, monkeypatch, topology, key="k2")
+    rc, mutations = run_main(_task(["type:bug", "state:in-progress"]), github=github)
+    if taken:
+        assert rc == 0
+        assert "#42 claimed for seat worker-2, instance 2" in capsys.readouterr().out
+        assert "event=claim instance=2 seat=worker-2" in github.issues[42].comments[-1]["body"]
+    else:
+        assert rc == 2
+        assert "#42 is owned by seat worker-1, instance 1" in capsys.readouterr().err
+        assert not [m for m in mutations if m[0] == "ownership"]
+
+
 def test_another_seats_task_is_refused(run_main, sw, seats, capsys) -> None:
     ownership = sw.instance_claims.ownership
     seats(
@@ -1221,6 +1302,27 @@ def test_a_claim_whose_seat_cannot_be_read_refuses(run_main, sw, seats, capsys) 
     assert "whose claim could not be judged since its seat is not among the seats read" in (
         capsys.readouterr().err
     )
+
+
+def test_a_take_whose_clear_is_still_listed_starts_no_work(
+    run_main, sw, monkeypatch, capsys
+) -> None:
+    """DEC-086 point 6: while a take's clear of its seat's summaries stays
+    listed, the clone takes no work, and nothing is written."""
+    claims = sw.instance_claims
+    ownership = claims.ownership
+    held = {"worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE)}
+    reading = claims.Topology(
+        claims.Seat("worker-2", 2, "worker"), held, summary=ownership.SUMMARY_SEAT_LABEL
+    )
+    topology_with(claims, monkeypatch, reading, key="k2")
+    monkeypatch.setattr(claims, "retry_summaries", lambda *_a, **_k: None)
+    monkeypatch.setattr(claims, "clears_pending", lambda _root: "the clear of #7 is listed.")
+    github = _assigned_42()
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]), github=github)
+    assert (rc, mutations) == (2, [])
+    assert "[refused] start-work #42: the clear of #7 is listed." in capsys.readouterr().err
+    assert github.issues[42].comments == []
 
 
 def test_code_that_cannot_read_the_topology_in_full_makes_no_claim(
@@ -1307,3 +1409,156 @@ def test_a_clone_that_holds_no_seat_marks_nothing(run_main, sw, monkeypatch, cap
     assert rc == 0
     assert github.calls == []
     assert "ownership" not in capsys.readouterr().out
+
+
+# ---- the gate on new work (DEC-094) ----------------------------------------------
+#
+# The open pull requests and the comments on the person's Tasks reach one in-memory
+# host (`tests/pm_idle_gate_support`); the days and the clock are stood in for. Reviews
+# are a person's, so no change waits on the merge gate's verdicts.
+
+_HUMAN = {"review": {"mode": "human"}}
+
+
+def _idle_host(sw, monkeypatch, pulls: list[dict], **given: Any) -> Host:
+    return stand_in(sw.idle_gate, monkeypatch, Host(pulls), **given)
+
+
+def test_an_idle_pull_request_of_the_author_refuses_the_start_and_writes_nothing(
+    run_main, sw, monkeypatch, capsys
+) -> None:
+    """Without seats every open pull request of the account counts, one opened by hand
+    among them; one it did not author, or one worked on lately, does not."""
+    host = _idle_host(
+        sw,
+        monkeypatch,
+        [
+            pull(12, 21, title="fix the login page"),
+            pull(13, 2),
+            pull(14, 30, mine=False),
+        ],
+    )
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]), config=_HUMAN)
+    assert rc == 2
+    assert mutations == [] and host.posted == []
+    err = capsys.readouterr().err
+    assert "[refused] start-work #42: this account has pull requests of its own" in err
+    assert "  - PR #12 (fix the login page), idle 21 days" in err
+    assert "PR #13" not in err and "PR #14" not in err
+    assert "pkit pm review-work" in err and "back to Backlog" in err
+    assert 'pkit pm start-work 42 --bypass-idle "<reason>"' in err
+    assert "Nothing was written." in err
+
+
+@pytest.mark.parametrize(
+    ("draft", "refused"),
+    [
+        (pull(20, 10, draft=True), True),
+        (pull(20, 10, draft=True, asked_of_person=True), False),
+        (pull(20, 3, draft=True), False),
+    ],
+)
+def test_a_draft_counts_where_it_had_no_work_and_waits_on_no_person(
+    run_main, sw, monkeypatch, capsys, draft: dict, refused: bool
+) -> None:
+    _idle_host(sw, monkeypatch, [draft])
+    rc, _mutations = run_main(_task(["type:bug", "state:backlog"]), config=_HUMAN)
+    assert (rc == 2) is refused
+    assert ("PR #20 (change 20, a draft), idle 10 days" in capsys.readouterr().err) is refused
+
+
+def test_a_bypass_posts_its_audit_and_passes_those_over_until_it_ends(
+    run_main, sw, monkeypatch, capsys
+) -> None:
+    """The audit on the Task names each pull request passed over and the end; later
+    starts by the account pass those over, and not one gone idle since, until it ends."""
+    from datetime import timedelta
+
+    host = _idle_host(sw, monkeypatch, [pull(12, 21, title="fix the login page")])
+    bypass = ("--bypass-idle", "the release cannot wait", "--bypass-idle-for", "2")
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]), extra=bypass, config=_HUMAN)
+    assert rc == 0 and ("move", "in-progress") in mutations
+    assert len(host.posted) == 1
+    ((task, audit),) = host.posted
+    assert task == 42
+    assert "Bypassed: the release cannot wait" in audit
+    assert "PR #12 (fix the login page), idle 21 days" in audit
+    assert "until 2026-12-07 12:00 UTC" in audit
+    capsys.readouterr()
+
+    rc, _mutations = run_main(_task(["type:bug", "state:backlog"]), config=_HUMAN)
+    assert rc == 0
+    assert "PR #12 is idle 21 days, passed over by a bypass until 2026-12-07 12:00 UTC" in (
+        capsys.readouterr().out
+    )
+
+    host.pulls.append(pull(15, 8))
+    rc, _mutations = run_main(_task(["type:bug", "state:backlog"]), config=_HUMAN)
+    err = capsys.readouterr().err
+    assert rc == 2 and "  - PR #15" in err and "  - PR #12" not in err
+
+    host.pulls.pop()
+    stand_in(sw.idle_gate, monkeypatch, host, now=NOW + timedelta(days=3))
+    rc, _mutations = run_main(_task(["type:bug", "state:backlog"]), config=_HUMAN)
+    assert rc == 2 and "  - PR #12 (fix the login page), idle 24 days" in capsys.readouterr().err
+    assert len(host.posted) == 1
+
+
+def test_a_dry_run_bypass_of_the_idle_gate_posts_nothing(run_main, sw, monkeypatch, capsys) -> None:
+    host = _idle_host(sw, monkeypatch, [pull(12, 21)])
+    rc, mutations = run_main(
+        _task(["type:bug", "state:backlog"]),
+        dry_run=True,
+        extra=("--bypass-idle", "urgent"),
+        config=_HUMAN,
+    )
+    assert rc == 0 and mutations == [] and host.posted == []
+    assert "--bypass-idle would post its audit on #42" in capsys.readouterr().out
+
+
+def test_with_idle_change_days_0_the_gate_is_off(run_main, sw, monkeypatch) -> None:
+    host = _idle_host(sw, monkeypatch, [pull(12, 21)], days=0)
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]), config=_HUMAN)
+    assert rc == 0 and ("move", "in-progress") in mutations
+    assert host.pulls_read == 0
+
+
+def test_under_seats_only_the_pull_requests_of_the_seats_tasks_count(
+    run_main, sw, seats, monkeypatch, capsys
+) -> None:
+    """One account holds both seats: the pull request of a Task worker-1 owns does not
+    hold back worker-2's start, and that of a Task worker-2 owns does (DEC-094 point 1)."""
+    ownership = sw.instance_claims.ownership
+    seats(
+        holders={
+            "worker-1": ownership.Holder(ownership.SEAT_HELD, "me", "k1", EARLIEST_TAKE),
+            "worker-2": ownership.Holder(ownership.SEAT_HELD, "me", "k2", EARLIEST_TAKE),
+        }
+    )
+    github = _assigned_42()
+    github.add(7)
+    github.post(7, _seat_claim(sw, "worker-2", 2, "k2"))
+    github.add(8)
+    github.post(8, _seat_claim(sw, "worker-1", 1, "k1"))
+    _idle_host(sw, monkeypatch, [pull(12, 21, closes=(7,)), pull(13, 21, closes=(8,))])
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]), github=github, config=_HUMAN)
+    assert rc == 2 and mutations == []
+    err = capsys.readouterr().err
+    assert "  - PR #12" in err and "PR #13" not in err
+
+    _idle_host(sw, monkeypatch, [pull(13, 21, closes=(8,)), pull(14, 21)])
+    rc, mutations = run_main(_task(["type:bug", "state:backlog"]), github=github, config=_HUMAN)
+    assert rc == 0 and ("move", "in-progress") in mutations
+
+
+def test_a_bypass_reason_is_required_and_its_days_run_from_one_to_seven(sw, monkeypatch) -> None:
+    for argv in (
+        ["start-work", "42", "--bypass-idle", " "],
+        ["start-work", "42", "--bypass-idle-for", "2"],
+        ["start-work", "42", "--bypass-idle", "r", "--bypass-idle-for", "8"],
+        ["start-work", "42", "--bypass-idle", "r", "--bypass-idle-for", "0"],
+    ):
+        monkeypatch.setattr(sys, "argv", argv)
+        with pytest.raises(SystemExit) as exited:
+            sw.main()
+        assert exited.value.code == 2

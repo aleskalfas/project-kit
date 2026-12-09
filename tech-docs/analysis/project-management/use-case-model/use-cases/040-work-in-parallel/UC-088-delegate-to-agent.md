@@ -18,6 +18,8 @@ pkit:
         - .pkit/capabilities/project-management/scripts/start-work.py
         - .pkit/capabilities/project-management/scripts/review-work.py
         - .pkit/capabilities/project-management/scripts/_lib/instance_identity.py
+        - .pkit/capabilities/project-management/scripts/_lib/wait_gates.py
+        - .pkit/capabilities/project-management/scripts/_lib/change_waits.py
       record:
         - project-management:DEC-029
         - project-management:DEC-035#3
@@ -26,6 +28,8 @@ pkit:
         - project-management:DEC-059#4
         - project-management:DEC-059#6
         - project-management:DEC-059#7
+        - project-management:DEC-085#8
+        - project-management:DEC-085#9
         - COR-013
         - COR-017
         - COR-024
@@ -67,19 +71,21 @@ pkit:
 
 **Variants:**
 
-- **3a.** The lead's session dies while the helper agent works, and the helper agent's session ends with the lead's session. A new session of the lead takes up the [Task](../../../glossary.md#term-task--task), as `UC-086` describes, and finds on the Task's branch what the helper agent pushed.
+- **1a.** The [checks of waits](../../../glossary.md#term-checks-of-waits--checks-of-waits) are on, and a [wait](../../../glossary.md#term-wait--wait) of the [Task](../../../glossary.md#term-task--task)'s own or of an ancestor's is open, or the Task declares none. `start-work` refuses and writes nothing, as `UC-061` variant 6n describes. The lead delegates the Task once its waits have landed ([DEC-085 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits)).
+- **3a.** The lead's session dies while the helper agent works, and the helper agent's session ends with the lead's session. A new session of the lead takes up the Task, as `UC-086` describes, and finds on the Task's branch what the helper agent pushed.
+- **6a.** The checks of waits are on, and the helper agent's work rests on another [issue](../../../glossary.md#term-issue--issue)'s work that has not landed. No wait of the Task names that issue, so `review-work` refuses before it opens the [pull request](../../../../core/glossary.md#term-pull-request--pull-request), as `UC-061` variant 7c describes. Where the [change](../../../../core/glossary.md#term-change--change) into the [default branch](../../../../core/glossary.md#term-default-branch--default-branch) cites a record of the [project](../../../../core/glossary.md#term-project--project)'s own that branch lacks, no wait clears the refusal. Otherwise the lead records each wait the refusal names, then opens the pull request, which merges once that work has landed ([DEC-085 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#9-a-change-that-rests-on-unfinished-work-waits-on-it)).
 
 **Postconditions:** The [Task](../../../glossary.md#term-task--task)'s work is on the Task's branch, and the lead's [instance](../../../glossary.md#term-instance--instance) still owns the Task. The Task is in Review, with its [pull request](../../../../core/glossary.md#term-pull-request--pull-request) open, as step 6 leaves it.
 
 **Minimal guarantees:**
 
 - The lead's [instance](../../../glossary.md#term-instance--instance) stays the [Task](../../../glossary.md#term-task--task)'s [owner](../../../glossary.md#term-owner--owner), whichever session builds the Task ([DEC-035 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#3-a-clone-claims-at-creation-for-the-whole-tree)).
+- A helper agent that runs a command of project-management in a linked worktree of the lead's [clone](../../../glossary.md#term-clone--clone) acts as the lead's instance there too. That holds where the worktree keeps no identity of its own, since it shares the clone's ([DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology)).
 - The helper agent's result reaches the lead whole, since the lead passes the helper agent no name ([DEC-029](../../../../../../.pkit/capabilities/project-management/decisions/DEC-029-project-manager-agent-shape.md)).
 
 ## Open for the design
 
 What the lead needs here that no accepted record decides yet:
 
-- **The lead's identity in a linked worktree** of the [clone](../../../glossary.md#term-clone--clone), where the helper agent runs a command of project-management. The helper agent acts as the lead's [instance](../../../glossary.md#term-instance--instance), and [project-management DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology) leaves undecided how a linked worktree reads that identity. Today a linked worktree reads no number of its clone, and #1140 proposes that a linked worktree reads its clone's number.
-- **Several delegations at once.** `start-work` checks each [Task](../../../glossary.md#term-task--task)'s branch out in the lead's own clone, so the lead delegates one Task at a time. A second delegation at once needs a linked worktree, which reads no number today (#1140).
+- **Several delegations at once.** `start-work` checks each [Task](../../../glossary.md#term-task--task)'s branch out in the lead's own [clone](../../../glossary.md#term-clone--clone), so the lead delegates one Task at a time. A second delegation at once needs a linked worktree. Such a worktree shares the lead's identity where it keeps none of its own ([project-management DEC-059 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology)). No record decides yet how `start-work` checks a Task's branch out in a linked worktree.
 - **Which helper agents a lead may start.** A [scratchpad note](../../../../core/glossary.md#term-scratchpad-note--scratchpad-note) on which agent may start which other agent, `2026-07-02-agent-dispatch-privilege-model`, has produced no record yet.

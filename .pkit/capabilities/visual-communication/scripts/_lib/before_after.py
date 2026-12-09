@@ -35,12 +35,11 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from _lib import code, copies, exports, layout, rebranding, tokens
+from _lib import code, copies, exports, layout, places, rebranding, tokens
 from _lib import pipeline as pl
 from _lib.env import MissingFont
 from _lib.files import Change, FileError, refuse_links
 from _lib.findings import FAILS
-from _lib.libraries import FOLDER as LIBRARY_FOLDER
 from _lib.libraries import Held, Version
 from _lib.location import walked
 from _lib.names import is_name
@@ -93,8 +92,9 @@ def drawing(
     own = _files(root, f"{location}/{pl.PIECES}/{name}", f"{location}/{pl.FONTS}")
 
     def previews(built: Path) -> Side:
-        piece = pl.read_piece(built, location, name)
-        project = pl.Project(piece, lock, Held(built, location, walked=True))
+        held = Held(built, location, walked=True)
+        piece = pl.read_piece(built, location, name, held=held)
+        project = pl.Project(piece, lock, held)
         results = project.scenes(facts=facts)
         _refuse_no_page(results)
         found: dict[str, str] = {}
@@ -287,18 +287,21 @@ def _files(root: Path, *folders: str) -> dict[str, Path]:
 def _version_files(
     root: Path, location: str, lock: Mapping[str, str], sources: Sequence[copies.Source]
 ) -> dict[str, Path]:
-    """Each file of the versions `lock` names, by its path relative to `root`: those of a
-    version `sources` gives from what the capability ships, each other as the project holds
-    it. A lock entry that spells no version is left to `Project` to refuse."""
+    """Each file of the versions `lock` names, by its path relative to `root`, at its
+    library's place: those of a version `sources` gives from what the capability ships,
+    each other as the project holds it. A lock entry that spells no version, or names one
+    the project does not hold, is left to `Project` to refuse."""
     given = {(source.name, str(source.version)): source for source in sources}
+    held = Held(root, location)
     found: dict[str, Path] = {}
     for library, version in lock.items():
-        folder = f"{location}/{LIBRARY_FOLDER}/{library}/{version}"
         source = given.get((library, version))
         if source is not None:
+            place = held.place(library) or source.place
+            folder = places.version_path(location, place, version)
             found.update({f"{folder}/{rel}": source.folder / rel for rel in source.files})
-        elif _spells_version(library, version):
-            found.update(_files(root, folder))
+        elif _spells_version(library, version) and held.files(library, Version.parse(version)):
+            found.update(_files(root, held.where(library, version)))
     return found
 
 

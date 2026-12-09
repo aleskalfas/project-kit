@@ -29,6 +29,7 @@ from tests.test_visual_communication_pdf import read as read_pdf
 from tests.visual_communication_project import (
     CONFIG,
     FIXTURES,
+    SYNCED_MODULES,
     copy_library,
     hold_shipped,
     importable,
@@ -58,7 +59,7 @@ POSTER = FIXTURES / "poster"
 #: The test brand that gives sizes, built on the foundations being built: the project's own
 #: brand, as the project holds it before it adds the poster.
 SIZED_BRAND = FIXTURES / "libraries" / "test-brand" / "1.1.0"
-BRAND = "visual/libraries/test-brand/1.1.0"
+BRAND = "visual/libraries/test-brand/brand/1.1.0"
 PIECE = "conference"
 PIECE_FOLDER = f"visual/pieces/{PIECE}"
 #: Where the capability keeps what a render and an export make, local to the clone.
@@ -218,19 +219,21 @@ def test_the_poster_exports_a_pdf_whose_page_is_its_physical_size(tmp_path: Path
 def test_what_the_project_adds_and_makes_lies_in_its_own_folders(tmp_path: Path) -> None:
     """After render, check and export, every file of the project lies in its location, or
     in the capability's folder of the project's own, where the capability records the
-    location and keeps what a render and an export make (DEC-002 point 1). The foundations
-    the location holds are the capability's own, byte for byte."""
+    location and keeps what a render and an export make (DEC-002 point 1). The methodology's
+    modules the project holds as sync lays them are neither added nor made by the project.
+    The foundations the location holds are the capability's own, byte for byte."""
     root = poster_project(tmp_path)
     assert run_main(render, PIECE, cwd=root).returncode == 0
     assert run_main(check, cwd=root).returncode == 0
     assert run_main(export, PIECE, cwd=root).returncode == 0
     location = root / "visual"
     own = root / CONFIG.removesuffix("/config.yaml")
+    synced = {root / module for module in SYNCED_MODULES}
     assert [
         path.relative_to(root).as_posix()
         for path in files_under(root)
-        if not path.is_relative_to(location) and not path.is_relative_to(own)
+        if not path.is_relative_to(location) and not path.is_relative_to(own) and path not in synced
     ] == []
     shipped = taken("foundations", being_built=True)
-    held = location / "libraries" / "foundations" / shipped.version
+    held = location / "libraries" / "standard" / "foundations" / shipped.version
     assert contents(held) == contents(shipped.folder)

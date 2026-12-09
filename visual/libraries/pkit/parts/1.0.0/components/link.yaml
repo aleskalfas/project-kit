@@ -1,0 +1,82 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# One step of project-kit's chain: its name over what it does, an example from pkit, and
+# why pkit has the step, in three columns the chain computes from the same width, and a
+# rule over them. The example is set as the thing itself is written: a command to
+# be typed takes the code type at its prompt, as every command typed at a prompt does in
+# project-kit's decks, and a name or a number of pkit's the strong type.
+status: experimental
+about: >-
+  One step of a chain as a row: its name in the strong type over what it does in the
+  secondary text; an example, its runs plain, strong, a prompt or a command, a prompt and
+  a command in the code type as a terminal paints them; why the step is there, in the
+  primary text; and a rule of the line's colour over the row.
+
+fields:
+  type: object
+  required: [head, example, why]
+  properties:
+    head:
+      type: string
+      description: The step's name.
+      x-pkit-prose: true
+    text:
+      type: string
+      description: What the step does, in a few words.
+      x-pkit-prose: true
+    example:
+      type: string
+      description: The step in one example from pkit, as runs where it names a command or a name.
+      x-pkit-prose: true
+      x-pkit-runs: [plain, strong, prompt, command]
+    why:
+      type: string
+      description: Why pkit has the step, in a sentence or two.
+      x-pkit-prose: true
+
+values:
+  # The columns, as the chain computes them.
+  gutter: "=@space.3 + @space.1"
+  name-w: "=:width * 21 / 100"
+  example-x: "=name-w + gutter"
+  example-w: "=:width * 28 / 100"
+  why-x: "=example-x + example-w + gutter"
+  # The step a row keeps under its rule and under its words: half the smallest step, since
+  # a line of the body's type already leaves room over and under its letters, and four
+  # rows of two lines and a row of heads fill a slide's height under a lead of two lines.
+  pad: "=@space.1 / 2"
+
+parts:
+  head:
+    text: {content: head, style: type.strong, fill: text-primary}
+    y: "=@stroke.thin + pad"
+    width: "=name-w"
+  text:
+    when: text
+    text: {content: text, style: type.body, fill: text-secondary}
+    y: "=head.bottom"
+    width: "=name-w"
+  example:
+    text:
+      content: example
+      style: {by: example, plain: type.body, strong: type.strong, prompt: type.code, command: type.code}
+      fill: {by: example, plain: text-primary, strong: text-primary, prompt: text-secondary, command: accent}
+    x: "=example-x"
+    y: "=@stroke.thin + pad"
+    width: "=example-w"
+  why:
+    text: {content: why, style: type.body, fill: text-primary}
+    x: "=why-x"
+    y: "=@stroke.thin + pad"
+    width: "=:width - why-x"
+  # The rule over the row, so the first parts the rows from the heads over them.
+  rule:
+    line: {stroke: line, stroke-width: "=@stroke.thin"}
+    x1: "=@space.1 - @space.1"
+    y1: "=@stroke.thin / 2"
+    x2: "=:width"
+    y2: "=@stroke.thin / 2"
+
+preferred:
+  height: "=max(head.bottom, text.bottom, example.bottom, why.bottom) + pad"

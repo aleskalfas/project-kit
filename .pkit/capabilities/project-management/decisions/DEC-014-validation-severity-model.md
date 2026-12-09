@@ -48,7 +48,7 @@ Bypassed by <name> <<email>>: <reason>
 
 The mutation then proceeds. The comment preserves the why even if subsequent steps fail.
 
-Override syntax: `--bypass "<reason>"` (or the configured equivalent), with a non-empty reason required.
+Override syntax: `--bypass "<reason>"` (or the configured equivalent), with a non-empty reason required. A bypass may last for a time its audit names, where a record decides so, as the idle gate's does (refinement per [project-management:DEC-094-idle-changes-gate-new-work]).
 
 Examples encoded in the schema's entry:
 

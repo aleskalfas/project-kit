@@ -1505,3 +1505,151 @@ def test_a_project_that_projects_no_comments_gets_none(run_main, rw, capsys) -> 
     assert rc == 0 and moves == ["review"]
     assert [c[2] for c in _pr_writes(gh_calls)] == ["ready"]
     assert capsys.readouterr().err.splitlines()[-1] == "  → proceeding under --force."
+
+
+# ---- the waits gate (DEC-085 point 9) -------------------------------------------------
+
+
+def _waits_on(rw, monkeypatch, refusals=()):
+    """The key of waits on, and the gate on the change answering ``refusals``;
+    returns what each call of the gate was handed."""
+    asked: list[dict] = []
+    on = rw.wait_gates.waits_key.Key(rw.wait_gates.waits_key.ON, "`waits_checks` is on")
+    monkeypatch.setattr(rw.wait_gates, "gate_key", lambda *_a, **_k: on)
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return rw.wait_gates.Gate(refusals=tuple(refusals))
+
+    monkeypatch.setattr(rw.wait_gates, "change_gate", gate)
+    monkeypatch.setattr(rw, "_branch_tip", lambda branch: "tip-of-branch")
+    return asked
+
+
+def test_a_change_the_waits_gate_refuses_is_not_put_up_for_review(
+    run_main, rw, monkeypatch, capsys
+) -> None:
+    asked = _waits_on(rw, monkeypatch, ["the change holds commits of #30's branch"])
+    rc, gh_calls, moves = run_main(
+        _task(["state:in-progress"]), reviewer="@alice", extra=("--force",)
+    )
+    assert rc == 1
+    assert _pr_writes(gh_calls) == [] and moves == []
+    assert asked[0]["phase"] == rw.wait_gates.REVIEW
+    assert asked[0]["head"] == "tip-of-branch" and asked[0]["closes"] == (42,)
+    err = capsys.readouterr().err
+    assert "[refused] waits gate: #42's change is not put up for review" in err
+
+
+def test_an_open_prs_head_and_closes_are_what_the_waits_gate_reads(
+    run_main, rw, monkeypatch
+) -> None:
+    asked = _waits_on(rw, monkeypatch)
+    rc, _gh_calls, moves = run_main(
+        _task(["state:in-progress"]), pr=_open_pr(draft=True), body="Closes #42\nCloses #43\n"
+    )
+    assert asked[0]["pr"] is not None and asked[0]["head"] == LISTED
+    assert asked[0]["closes"][:1] == (42,) and 43 in asked[0]["closes"]
+    assert rc == 0 and moves == ["review"]
+
+
+# ---- the claims gate (DEC-087 point 4) ------------------------------------------------
+
+
+def _claims_gate(rw, monkeypatch, refusals=()):
+    """The gate on the change's claims answering ``refusals``; returns what each call
+    of it was handed."""
+    asked: list[dict] = []
+
+    def gate(_root, _config, **kw):
+        asked.append(kw)
+        return rw.wait_gates.Gate(refusals=tuple(refusals))
+
+    monkeypatch.setattr(rw.change_claims, "gate", gate)
+    monkeypatch.setattr(rw, "_branch_tip", lambda branch: "tip-of-branch")
+    return asked
+
+
+def test_a_change_the_claims_gate_refuses_is_not_put_up_for_review(
+    run_main, rw, monkeypatch, capsys
+) -> None:
+    """The claims gate needs no key, and `--force` does not clear it."""
+    asked = _claims_gate(rw, monkeypatch, ["`PRJ-104#4`, a deferred build of PRJ-104"])
+    rc, gh_calls, moves = run_main(
+        _task(["state:in-progress"]), reviewer="@alice", extra=("--force",)
+    )
+    assert rc == 1
+    assert _pr_writes(gh_calls) == [] and moves == []
+    assert asked[0]["head"] == "tip-of-branch" and asked[0]["closes"] == (42,)
+    assert asked[0]["base"] == "main" and asked[0]["pr"] is None
+    err = capsys.readouterr().err
+    assert "[refused] claims gate: #42's change is not put up for review" in err
+    assert "`PRJ-104#4`, a deferred build of PRJ-104" in err
+
+
+def test_an_open_prs_head_and_closes_are_what_the_claims_gate_reads(
+    run_main, rw, monkeypatch
+) -> None:
+    asked = _claims_gate(rw, monkeypatch)
+    rc, _gh_calls, moves = run_main(
+        _task(["state:in-progress"]), pr=_open_pr(draft=True), body="Closes #42\nCloses #43\n"
+    )
+    assert asked[0]["pr"] is not None and asked[0]["head"] == LISTED
+    assert asked[0]["closes"][:1] == (42,) and 43 in asked[0]["closes"]
+    assert rc == 0 and moves == ["review"]
+
+
+def test_with_the_key_off_the_waits_gate_reads_nothing(run_main, rw, monkeypatch) -> None:
+    monkeypatch.setattr(rw.wait_gates, "change_gate", lambda *a, **k: pytest.fail("gated"))
+    rc, _gh_calls, moves = run_main(_task(["state:in-progress"]), reviewer="@alice")
+    assert rc == 0 and moves == ["review"]
+
+
+# ---- a clash between changes, once the PR is ready (DEC-090 point 3) -----------------
+
+
+def _clash_check(rw, monkeypatch, kind: str) -> list:
+    """The check of clashes answering ``kind``; returns each question asked."""
+    asked: list = []
+
+    def check(question, root, config):
+        asked.append(question)
+        return rw.clashes.Outcome(kind, (f"clash: {kind}",))
+
+    monkeypatch.setattr(rw.clashes, "check", check)
+    return asked
+
+
+def _review_requests(gh_calls: list[list[str]]) -> list[list[str]]:
+    return [c for c in gh_calls if "--add-reviewer" in c]
+
+
+@pytest.mark.parametrize(("kind", "code"), [("held", 4), ("base", 5), ("ask", 6)])
+def test_a_clash_holds_the_persons_review_and_the_issue_still_moves(
+    run_main, rw, monkeypatch, capsys, kind: str, code: int
+) -> None:
+    asked = _clash_check(rw, monkeypatch, kind)
+    rc, gh_calls, moves = run_main(_task(["state:in-progress"]), reviewer="@alice")
+    assert rc == code
+    assert moves == ["review"]
+    assert _review_requests(gh_calls) == []
+    [question] = asked
+    assert question.phase == "review" and question.again == "pkit pm review-work 42"
+    out = capsys.readouterr().out
+    assert "no person's review was requested; the issue still moves to Review" in out
+
+
+def test_a_clash_with_no_review_to_request_is_only_reported(
+    run_main, rw, monkeypatch, capsys
+) -> None:
+    _clash_check(rw, monkeypatch, "held")
+    rc, _gh_calls, moves = run_main(_task(["state:in-progress"]))
+    assert rc == 0 and moves == ["review"]
+    assert "review-pr holds the reviewers until then" in capsys.readouterr().out
+
+
+def test_a_change_clear_of_clashes_has_its_review_requested(run_main, rw, monkeypatch) -> None:
+    _clash_check(rw, monkeypatch, "clear")
+    rc, gh_calls, moves = run_main(_task(["state:in-progress"]), reviewer="@alice")
+    assert rc == 0 and moves == ["review"]
+    assert len(_review_requests(gh_calls)) == 1

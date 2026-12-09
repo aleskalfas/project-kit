@@ -32,6 +32,7 @@ from ruamel.yaml import YAML
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.document_contracts import Contract, Form, check
 from tests.in_process import REPO, load, run_main
+from tests.pm_waits_world import Issue, World
 from tests.pm_workstream_fakes import stage_project
 from tests.test_pm_adopt_existing import (
     _PRIORITY_FIELD,
@@ -64,12 +65,17 @@ from tests.test_pm_fixers import CONFIG, CONFIG_REL, PM, _run, _stage_docs
     adopt,
     back_fill,
     pre_check,
+    check_waits,
     use_case_task,
     fixers,
     agent_verdicts,
     pr_validation,
     containment,
     body_parent_ref,
+    waits,
+    wait_graph,
+    wait_links,
+    wait_writes,
 ) = load(
     "project-management",
     "list-workstreams.py",
@@ -84,12 +90,17 @@ from tests.test_pm_fixers import CONFIG, CONFIG_REL, PM, _run, _stage_docs
     "adopt-existing.py",
     "back-fill.py",
     "pre-check.py",
+    "check-waits.py",
     "use_case_task",
     "fixers",
     "agent_verdicts",
     "pr_validation",
     "containment",
     "body_parent_ref",
+    "waits",
+    "wait_graph",
+    "wait_links",
+    "wait_writes",
 )
 
 #: The capability's own schemas, which a command reads from its installed tree.
@@ -134,6 +145,7 @@ def invoker(monkeypatch: pytest.MonkeyPatch) -> None:
         show_pr,
         validate_pr,
         show_tree,
+        check_waits,
     ):
         monkeypatch.setattr(script, "resolve_invoker_identity", lambda config=None: INVOKER)
 
@@ -524,6 +536,11 @@ def test_the_issue_documents_hold_their_contracts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     check(SHOW_ISSUE, {"answer": _issue_documents(show_issue, tmp_path / "show", monkeypatch)})
+    # The check of a Task's hints of a wait reads the key of waits at the default branch,
+    # which `pkit repository base` resolves: the key is off here, as the edits' tests
+    # give it, and no process is started for it.
+    off = validate_issue.waits_key.Key(validate_issue.waits_key.OFF, "`waits_checks` is off")
+    monkeypatch.setattr(validate_issue.waits_key, "read", lambda *_a, **_k: off)
     validated = _issue_documents(validate_issue, tmp_path / "validate", monkeypatch)
     check(
         VALIDATE_ISSUE,
@@ -1096,6 +1113,118 @@ def test_the_pre_check_document_holds_its_contract(
     check(PRE_CHECK, {"answer": printed})
 
 
+# --- `pkit pm check-waits --json` ----------------------------------------------------------
+
+CHECK_WAITS = Contract(
+    name="pkit pm check-waits --json",
+    version=1,
+    forms={
+        "answer": Form(
+            keys={
+                "schema_version": "int",
+                "whole": "bool",
+                "reasons": "list",
+                "reasons[]": "str",
+                "loops": "list",
+                "loops[]": "object",
+                "loops[].issues": "list",
+                "loops[].issues[]": "int",
+                "loops[].holds": "bool",
+                "loops[].says": "str",
+                "loops[].edges": "list",
+                "loops[].edges[]": "object",
+                "loops[].edges[].source": "int",
+                "loops[].edges[].target": "int",
+                "loops[].edges[].kind": "str",
+                "loops[].edges[].holder": "int",
+                "loops[].edges[].awaited": "int",
+                "loops[].edges[].holds": "bool",
+                "loops[].edges[].why": "str|null",
+                "refused": "list",
+                "refused[]": "object",
+                "refused[].issue": "int",
+                "refused[].reference": "str",
+                "refused[].awaited": "int|null",
+                "refused[].kind": "str",
+                "refused[].detail": "str",
+            }
+        )
+    },
+    sets={
+        "loops[].edges[].kind": frozenset({"wait", "inherited", "child"}),
+        "refused[].kind": frozenset(
+            {"on-itself", "no-issue-of-the-repository", "on-ancestor", "on-an-issue-under-it"}
+        ),
+    },
+)
+
+
+def _waiting_task(number: int, parent: int, *blocked_by: int | str, **kw: Any) -> Issue:
+    """A Task under `parent` that records a wait on each of `blocked_by` as a link."""
+    return Issue(
+        number,
+        body=f"Feature: #{parent}\n\n## Dependencies\n\n- Blocked by: nothing\n",
+        parent=parent,
+        blocked_by=list(blocked_by),
+        **kw,
+    )
+
+
+def _waits_world(monkeypatch: pytest.MonkeyPatch) -> World:
+    """GitHub, as `tests/test_pm_wait_graph.py` fakes it: EPIC #1 holds Features #5 and #6."""
+    world = World()
+    for module in (waits, containment, wait_links, wait_writes):
+        monkeypatch.setattr(module, "_gh_call", world)
+    monkeypatch.setattr(waits, "_default_branch", lambda config: "main")
+    waits.forget_service_answers()
+    world.add(
+        Issue(1, title="[EPIC] An epic", body="Milestone: [#3](../milestone/3)\n"),
+        Issue(5, title="[Feature] A feature", body="EPIC: #1\n", parent=1),
+        Issue(6, title="[Feature] Another", body="EPIC: #1\n", parent=1),
+    )
+    return world
+
+
+def test_the_waits_document_holds_its_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A project whose waits close a loop that holds, through a container's wait on its
+    child, and one through a wait whose end cannot be told, with a wait the writer would
+    refuse; and one whose graph reached its ceiling, so it is not whole."""
+    capability = _installed(tmp_path)
+    root = capability.parents[2]
+    world = _waits_world(monkeypatch)
+    world.add(
+        # #10 waits on Feature #6, whose Task #11 waits on #10.
+        _waiting_task(10, 5, 6),
+        _waiting_task(11, 6, 10),
+        # #20 and #21 wait on each other, and #21 closed without saying how.
+        _waiting_task(20, 5, 21),
+        _waiting_task(21, 6, 20, state="closed"),
+        # #30 waits on its own Feature, and #31 on another repository's issue.
+        _waiting_task(30, 5, 5),
+        _waiting_task(31, 5, "other/repo#3"),
+    )
+    world.elsewhere["other/repo#3"] = Issue(3, repo="other/repo")
+    found = _printed(check_waits, root, "--json", "--capability-root", str(capability))
+    _waits_world(monkeypatch)
+    monkeypatch.setattr(wait_graph, "LIMIT", 2)
+    cut_short = _printed(check_waits, root, "--json", "--capability-root", str(capability))
+    check(
+        CHECK_WAITS,
+        {"answer": [found, cut_short]},
+        enumerations={
+            "loops[].edges[].kind": (wait_graph.WAIT, wait_graph.INHERITED, wait_graph.CHILD),
+            "refused[].kind": (
+                wait_graph.ON_ITSELF,
+                wait_graph.NO_ISSUE,
+                wait_graph.ON_ANCESTOR,
+                wait_graph.UNDER,
+            ),
+        },
+    )
+
+
 #: The contracts of each project-management command that prints a document for a program,
 #: by the command's words.
 CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
@@ -1112,4 +1241,5 @@ CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
     "project-management adopt-existing": (ADOPT_EXISTING,),
     "project-management back-fill": (BACK_FILL,),
     "project-management pre-check": (PRE_CHECK,),
+    "project-management check-waits": (CHECK_WAITS,),
 }

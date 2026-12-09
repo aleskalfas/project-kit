@@ -1,0 +1,10 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  A reviewer's clone, the clone `pkit agents run` makes from the code host for
+  a run with the `--clone-` options, holds every file's contents. It left them
+  out until a read needed them, so the change check run in it asked the code
+  host for one file at a time, and ran for longer than a review's limit or
+  failed. The CLI reference says so.

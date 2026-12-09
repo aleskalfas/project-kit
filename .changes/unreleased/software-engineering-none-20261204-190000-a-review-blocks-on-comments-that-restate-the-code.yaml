@@ -1,0 +1,10 @@
+component: software-engineering
+kind: none
+body: >
+  Design-ahead. DEC-011 decides that the general page's line that no comment
+  restates what the code does or tells its history is marked blocking, for
+  the comments a change adds; a block names the comment and what it restates
+  or tells, and where seeing it takes a reading it is a judged block the
+  builder may contest. DEC-002, DEC-007, DEC-008 and DEC-009 are partly
+  superseded to match. The page's line is marked in its own change, with its
+  changeset, and nothing you run changes yet.

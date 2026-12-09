@@ -101,6 +101,85 @@ def outside_any_session(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(session_guard.CLAUDE_CODE_ANCHOR, raising=False)
 
 
+#: What a test's gate reads of the key of waits, unless the test says otherwise.
+WAITS_OFF = "`waits_checks` is off in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_waits_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project that never turned the checks of waits on, whatever
+    this checkout's default branch holds. A gate of project-management reads the key at
+    the default branch once it has fetched it ([pkit:ADR-109] point 3), which no test
+    may reach. Each copy of `_lib/wait_gates` loaded answers the key off; a test that
+    needs it on, or the reading itself, stands in for it in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "wait_gates.py")):
+            continue
+        off = module.waits_key.Key(module.waits_key.OFF, WAITS_OFF)
+        monkeypatch.setattr(module, "gate_key", lambda *_a, _off=off, **_k: _off)
+
+
+#: What a test's check of clashes reads of its key, unless the test says otherwise.
+CLASHES_OFF = "`clash_checks` is off in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_clash_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project that turned the checks of clashes between changes
+    off, whatever this checkout's default branch holds. The commands that start the
+    reviewers or merge read the key at the default branch, then the open pull requests
+    and the base ([project-management:DEC-090-clashes-caught-before-review]), which no
+    test may reach. Each copy of `_lib/clashes` loaded answers the key off; a test that
+    needs the checks stands in for the key in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "clashes.py")):
+            continue
+        off = module.waits_key.Key(module.waits_key.OFF, CLASHES_OFF)
+        monkeypatch.setattr(module, "read_key", lambda *_a, _off=off, **_k: _off)
+
+
+#: What a test's gate on new work reads of its days, unless the test says otherwise.
+IDLE_OFF = "`idle_change_days` is 0 in a test"
+
+
+@pytest.fixture(autouse=True)
+def outside_any_idle_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project that turned the gate on new work off, whatever this
+    checkout's default branch holds. The commands that start a Task read the days at
+    the default branch, then the open pull requests
+    ([project-management:DEC-094-idle-changes-gate-new-work]), which no test may reach.
+    Each copy of `_lib/idle_gate` loaded answers the days `0`; a test that needs the
+    gate stands in for the days in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "idle_gate.py")):
+            continue
+        off = module.idle_changes.Days(0, IDLE_OFF)
+        monkeypatch.setattr(module, "read_days", lambda *_a, _off=off, **_k: _off)
+
+
+@pytest.fixture(autouse=True)
+def no_claims_to_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a project whose changes make no deferred build owed. The
+    gate of project-management that checks a change's claims (`_lib/change_claims`)
+    needs no key, and asks the backbone and the tracker of each change into the
+    default branch, which no test may reach. Each copy of the module loaded passes
+    every change; a test that needs the gate keeps it before the suite answers, or
+    stands in for it in the copy it loaded."""
+    held = {id(module): module for module in [*sys.modules.values(), *in_process.loaded_libs()]}
+    for module in held.values():
+        file = getattr(module, "__file__", None) or ""
+        if not file.endswith(os.path.join("_lib", "change_claims.py")):
+            continue
+        passed = module.wait_gates.Gate()
+        monkeypatch.setattr(module, "gate", lambda *_a, _passed=passed, **_k: _passed)
+
+
 @pytest.fixture(scope="session")
 def unguarded_modules() -> frozenset[str]:
     """The test modules the process guard does not hold yet (`in_process.BASELINE`)."""
@@ -374,3 +453,29 @@ def pkit_on_path(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.M
     pkit.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
     return bin_dir
+
+
+@pytest.fixture
+def uv_on_path(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A `uv` first on PATH that runs a script's `uv run --script` shebang under this
+    interpreter, whose packages stand for those the script declares, so a capability's
+    command started through its shebang reaches neither uv nor the network. As uv does, it
+    names an environment of its own as the active one (`VIRTUAL_ENV`), so a test can tell a
+    script started through it from one that keeps the caller's. Returns that environment's
+    path, which does not exist. It refuses any other use of uv."""
+    bin_dir = tmp_path_factory.mktemp("uv-bin")
+    environment = bin_dir / "script-environment"
+    uv = bin_dir / "uv"
+    uv.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" != run ] || [ "$2" != --script ]; then\n'
+        "  echo \"this uv runs only 'uv run --script': $*\" >&2\n"
+        "  exit 2\n"
+        "fi\n"
+        "shift 2\n"
+        f'VIRTUAL_ENV="{environment}" exec "{sys.executable}" "$@"\n',
+        encoding="utf-8",
+    )
+    uv.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    return environment

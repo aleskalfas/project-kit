@@ -200,6 +200,44 @@ TEXTUAL_CONTAINMENT_WAY_OUT = (
 )
 
 
+# The two forms of an issue's waits a present map may select under its top-level
+# `waits:` key ([project-management:DEC-085-issue-waits] point 2), beside
+# `containment:` and, like it, a selector rather than a label-encoded axis.
+#   native  — the default, with no map or no key: the capability writes each
+#             wait as the tracker's blocked-by link.
+#   textual — the capability writes each wait as a typed line in the issue's
+#             `## Dependencies` section.
+WaitsForm = Literal["native", "textual"]
+WAITS_NATIVE: WaitsForm = "native"
+WAITS_TEXTUAL: WaitsForm = "textual"
+
+# The map's top-level key that selects the form of waits. Absent ⇒ `native`.
+WAITS_KEY = "waits"
+
+# The map's top-level entry by which a project that selects typed lines declares
+# that its tracker has no blocked-by links ([pkit:ADR-109] point 2): `true`, or
+# absent. The waits seam reads links all the same, and falls back on it only
+# where a failed read of links cannot be attributed.
+NO_LINKS_KEY = "no-blocked-by-links"
+
+
+@dataclass(frozen=True)
+class WaitsSelection:
+    """The form of waits a project selects, and whether it declares that its
+    tracker has no blocked-by links, as the map's one parse reads them
+    ([pkit:ADR-109] point 2). The caller hands it to the waits seam, which reads
+    no configuration.
+
+    ``no_links`` is the declaration as it counts: never under ``native``, since a
+    project that selects links says by that that its tracker has them.
+    ``ignored`` says, in a sentence, that the map declares no links under
+    ``native`` and that the declaration counts for nothing; None otherwise."""
+
+    form: WaitsForm = WAITS_NATIVE
+    no_links: bool = False
+    ignored: str | None = None
+
+
 # An axis's capability disposition — the seam's binary read of the ADR-026
 # ternary, the signal a degrading consumer (pre-check's capability matrix)
 # reports.
@@ -244,11 +282,15 @@ class SubstrateMap:
     contract ADR-035). An absent or unrecognised ``containment:`` key parses to
     ``native`` (the greenfield default), so a present map with no
     ``containment:`` key keeps today's native sub-issue link.
+
+    ``waits`` is the form of waits the map selects, with its no-links
+    declaration ([pkit:ADR-109] point 2), read by :func:`waits_selection`.
     """
 
     axes: dict[str, dict[str, Any]]
     hierarchy: HierarchyMode = HIERARCHY_GATED
     containment: ContainmentMode = CONTAINMENT_NATIVE
+    waits: WaitsSelection = WaitsSelection()
 
 
 def load_substrate_map(capability_root: Path | None = None) -> SubstrateMap | None:
@@ -299,6 +341,7 @@ def load_substrate_map(capability_root: Path | None = None) -> SubstrateMap | No
         axes=axes,
         hierarchy=_parse_hierarchy(data.get(HIERARCHY_KEY)),
         containment=_parse_containment(data.get(CONTAINMENT_KEY)),
+        waits=_parse_waits(data.get(WAITS_KEY), data.get(NO_LINKS_KEY)),
     )
 
 
@@ -325,6 +368,40 @@ def _parse_containment(raw: Any) -> ContainmentMode:
     belt to that schema suspenders.)
     """
     return CONTAINMENT_TEXTUAL if raw == CONTAINMENT_TEXTUAL else CONTAINMENT_NATIVE
+
+
+def _parse_waits(form: Any, no_links: Any) -> WaitsSelection:
+    """The ``waits:`` selector and the no-links declaration beside it.
+
+    Only the explicit string ``"textual"`` selects typed lines, as for
+    ``containment:``. Only an explicit ``true`` declares no links. Under
+    ``native`` the declaration counts for nothing, and the selection says so
+    ([pkit:ADR-109] point 2)."""
+    declared = no_links is True
+    if form == WAITS_TEXTUAL:
+        return WaitsSelection(WAITS_TEXTUAL, no_links=declared)
+    if not declared:
+        return WaitsSelection()
+    return WaitsSelection(
+        WAITS_NATIVE,
+        ignored=(
+            f"`{NO_LINKS_KEY}: true` in {SUBSTRATE_MAP_RELATIVE_PATH} counts for nothing "
+            f"under `{WAITS_KEY}: {WAITS_NATIVE}`, which says the tracker has blocked-by "
+            f"links; select `{WAITS_KEY}: {WAITS_TEXTUAL}` where it has none"
+        ),
+    )
+
+
+def waits_selection(source: Path | SubstrateMap | None = None) -> WaitsSelection:
+    """The form of waits in effect, with the no-links declaration as it counts.
+
+    ``source`` is a capability root to load the map from, a parsed map, or None
+    to load from the discovered root. With no map, or no ``waits:`` key, the
+    form is ``native`` ([project-management:DEC-085-issue-waits] point 2)."""
+    if isinstance(source, SubstrateMap):
+        return source.waits
+    substrate_map = load_substrate_map(source)
+    return WaitsSelection() if substrate_map is None else substrate_map.waits
 
 
 # ----- the ternary resolution API (ADR-026) ------------------------------

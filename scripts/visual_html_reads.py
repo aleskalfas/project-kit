@@ -73,8 +73,12 @@ The commands:
   It prints a line for each em, scale and palette: at each step the strong pixels the box hid,
   marked where the read names it and where the measure takes an island the read leaves unnamed.
   Then, for each palette, the steps the read names, those at which the measure takes an island,
-  and of those each the read leaves unnamed, with its em, scale and step; and for each draw's
-  least graze, the first step that hides a strong pixel wholly, how often each names it.
+  and of those each the read leaves unnamed, with its em, scale and step; for each draw's
+  least graze, the first step that hides a strong pixel wholly, how often each names it; and
+  of the steps that hide counted ink wholly in the words' last device row alone, a graze of
+  that row as the edge control's box makes one (DEC-037 point 5), the ems at which the read
+  names one at any scale, and those at which it names none, each with the most strong ink one
+  hid there, as a share of the em squared.
 - **cuts.** It sets the words `grazes` sets, at each em on a page of its own, at the page's
   right end, the page's right edge and its foot cutting them (`CUT_ACROSS`,
   `CUT_ABOVE_THE_BASELINE`). Each page lies at its own place among the device's pixels, so the
@@ -93,7 +97,7 @@ The commands:
   must leave unnamed, or the dot plant without `island`, or the háček plant under the sliver
   (DEC-054 point 4); of the file in a dark key, which no start's first read draws, it prints
   each entry the read as built names of those plants.
-- **deck.** One look of `PIECE` (the showcase deck, `showcase`, by default) through the HTML
+- **deck.** One look of `PIECE` (the pkit deck, `pkit`, by default) through the HTML
   renderer, in each of its keys and its forced palettes, in its source language or each
   `--language`, the reads as built. For each file and palette it prints the spans the read
   tallied, the entries of cut and cover the sliver names, and those the measure would add, each
@@ -237,7 +241,7 @@ class Modules:
 def modules() -> Modules:
     """The modules the probe draws with, the repository's root put on the import path once."""
     if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
+        sys.path.insert(0, str(ROOT))  # noqa: TID251  # the probe runs by path and imports the repository's scripts as a package
     return Modules(
         importlib.import_module("scripts.visual_svg_reads"),
         importlib.import_module("tests.test_visual_communication_look"),
@@ -1066,10 +1070,11 @@ def graze_boxes(pages: Sequence[Laid], first: Drawn, faint: int) -> dict[str, di
 class Grazed:
     """A step of a graze box's edge, as the read as built found it in one palette: the em the
     read takes, in device pixels, the scale and the step; the span's strong pixels and those
-    the box hid, as the tally counts them; the pixels of its counted ink the box hid wholly;
-    whether the read named the span as covered; whether the measure takes an island of its
-    ink, and at which of its levels first; and whether the probe counts the span as the tally
-    does. A span the second draw did not tally holds no strong ink."""
+    the box hid, as the tally counts them; the pixels of its counted ink the box hid wholly,
+    and the device rows they lie in; whether the read named the span as covered; whether the
+    measure takes an island of its ink, and at which of its levels first; and whether the
+    probe counts the span as the tally does. A span the second draw did not tally holds no
+    strong ink."""
 
     em: float
     scale: float
@@ -1082,11 +1087,19 @@ class Grazed:
     island: bool = False
     level: int = 0
     agrees: bool = True
+    rows: int = 0
 
     @property
     def sliver(self) -> float:
         """The sliver's area at the em, in device pixels."""
         return 0.01 * self.em**2
+
+    @property
+    def last_row(self) -> bool:
+        """Whether the box hid counted ink wholly in one device row alone, the words' last: a
+        graze of their last device row, as DEC-037 point 5 has the edge control's box graze
+        it."""
+        return self.rows == 1
 
     @property
     def alone(self) -> bool:
@@ -1127,6 +1140,7 @@ def grazed_of(
     covered = found.look.viewing_browser.COVERED
     ink = spot.ink
     hidden = spot.hidden
+    counted = [pixel for pixel in hidden if ink[pixel] <= tool.FAINT]
     level = island_level(found.look.islands, ink, hidden, spot.shows)
     return Grazed(
         spot.em * scale,
@@ -1135,11 +1149,12 @@ def grazed_of(
         reading.palette,
         spot.counted["strong"],
         spot.counted["hidden"],
-        sum(ink[pixel] <= tool.FAINT for pixel in hidden),
+        len(counted),
         (plant.text, plant.dot.runs[0], covered) in named,
         bool(level),
         level,
         spot.agrees(),
+        len({row for row, _ in counted}),
     )
 
 
@@ -1213,9 +1228,38 @@ def graze_summary(every: Sequence[Grazed]) -> list[str]:
         f" {sum(each.island for each in least)}, by the measure alone at"
         f" {sum(each.alone for each in least)}"
     )
+    lines += last_row_lines(found, len(draws))
     otherwise = [each for each in found if not each.agrees]
     lines.append(f"  spans the probe counted otherwise than the read: {len(otherwise)}")
     return lines
+
+
+def last_row_lines(found: Sequence[Grazed], draws: int) -> list[str]:
+    """Of `found`, one palette's steps at `draws` draws, those that graze the words' last
+    device row alone (`Grazed.last_row`): the draws at which one does and the steps the read
+    names; the ems, to a tenth, at which it names one at any scale; and those at which it names
+    none, each with the most strong ink one hid there, as a share of the em squared. The edge
+    control's em is one at which it names none (DEC-037 point 5)."""
+    last = [each for each in found if each.last_row]
+    named = [each for each in last if each.named]
+    reached = {(round(each.em, 1), each.scale) for each in last}
+    by_em: dict[float, list[Grazed]] = {}
+    for each in last:
+        by_em.setdefault(round(each.em, 1), []).append(each)
+    at = sorted(em for em, steps in by_em.items() if any(each.named for each in steps))
+    left = {
+        em: max(each.lost / each.em**2 for each in steps)
+        for em, steps in sorted(by_em.items())
+        if not any(each.named for each in steps)
+    }
+    return [
+        f"  a graze of the last row alone, at {len(last)} steps at {len(reached)} of {draws}"
+        f" draws: named by the read at {len(named)}{_ems(named)}",
+        "    named at the ems " + (", ".join(f"{em:g}" for em in at) or "none"),
+        "    left unnamed at the ems "
+        + (", ".join(f"{em:g} ({most:.4f})" for em, most in left.items()) or "none")
+        + ", each with the most strong ink it hid, of the em squared",
+    ]
 
 
 def grazes(args: argparse.Namespace) -> int:
@@ -1521,7 +1565,7 @@ def entry_line(entry: Entry) -> str:
 
 def deck(args: argparse.Namespace) -> int:
     if str(SCRIPTS) not in sys.path:
-        sys.path.insert(0, str(SCRIPTS))
+        sys.path.insert(0, str(SCRIPTS))  # noqa: TID251  # the capability's scripts are no installed package
     look = importlib.import_module("look")
     browser = importlib.import_module("_lib.viewing_browser")
     tool = importlib.import_module("_lib.viewing_tool")
@@ -1603,7 +1647,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     held.add_argument("--browser", type=Path, help="the browser to draw with")
     held.set_defaults(run=planted)
     looked = commands.add_parser("deck", help="one look of a piece, with what the measure adds")
-    looked.add_argument("piece", nargs="?", default="showcase")
+    looked.add_argument("piece", nargs="?", default="pkit")
     looked.add_argument("--language", action="append", default=[])
     looked.set_defaults(run=deck)
     args = parser.parse_args(argv)

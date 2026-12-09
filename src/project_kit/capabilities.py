@@ -20,15 +20,17 @@ uninstall gate enforce this contract; an optional dependency never blocks
 uninstalling the capability it names. See ``check_capability_dependencies``
 and ``find_declared_dependents``.
 
-Mandatory process connections (COR-053 point 6): an entry of a capability's
-generated ``depends-on`` list may carry a mandatory mark — its upstream process
-definition must exist, at a compatible interface version when the entry names
-one. The lifecycle is that mark's one reader, with COR-030's direction split:
-install, register and the single-capability upgrade refuse the capability
-carrying an unmet mark (``unmet_mandatory_upstreams``); upgrading or
-uninstalling the capability it targets warns, naming each counterpart, and
-proceeds only under ``--force`` (``mandatory_counterparts_left_unmet``). Both
-judge through the wiring resolver, never by reading process definitions.
+Mandatory connections (COR-053 point 6): an entry of a capability's generated
+``depends-on`` list may carry a mandatory mark — its upstream process definition
+must exist, at a compatible interface version when the entry names one — and so
+may a contribution to a data point, whose point must exist at its version
+(software-engineering:DEC-005 point 4). The lifecycle reads both marks, with
+COR-030's direction split: install, register and the single-capability upgrade
+refuse the capability carrying an unmet mark (``unmet_mandatory_upstreams``);
+upgrading or uninstalling the capability it targets warns, naming each
+counterpart, and proceeds only under ``--force``
+(``mandatory_counterparts_left_unmet``). Both judge through the wiring resolver,
+never by reading process definitions.
 
 Externally-sourced capabilities (COR-041, ADR-040): a capability pulled whole
 from another git repository at a pin. ``capability_fetch`` stages it; this
@@ -886,20 +888,27 @@ def declared_dependencies(
     return tuple(dep for dep in pkg.requires_capabilities if dep.name == dep_name)
 
 
+#: The counterparts whose mandatory mark the lifecycle reads (COR-053 point 6): a
+#: process connection, and a contribution to a data point.
+_LIFECYCLE_MARKED = frozenset({"depends-on", "contributes"})
+
+
 @dataclass(frozen=True)
 class MandatoryUpstream:
-    """A mandatory process connection a wiring leaves unmet (COR-053 point 6).
+    """A mandatory connection a wiring leaves unmet (COR-053 point 6).
 
     `capability` carries the mark: one of its generated `depends-on` entries names
-    `process` as mandatory, for `reason`; `problem` says why the upstream is not
-    met in the wiring the operation would leave — missing, or at another
-    interface version.
+    the process `target` as mandatory, or one of its contributions the data point
+    `target`, for `reason`; `problem` says why the target is not met in the wiring
+    the operation would leave — missing, or at another version. `contributes` tells
+    a contribution from a process connection.
     """
 
     capability: str
-    process: str
+    target: str
     reason: str
     problem: str
+    contributes: bool = False
 
 
 def unmet_mandatory_upstreams(
@@ -925,7 +934,7 @@ def unmet_mandatory_upstreams(
     after = cx.resolve_wiring_with(target_root, add=[candidate], remove=[candidate.name])
     return [
         _mandatory_upstream(binding, after)
-        for binding in after.unmet_marks(cx.CounterpartKind.DEPENDENCY)
+        for binding in _lifecycle_marks_unmet(after)
         if binding.counterpart.capability == candidate.name
     ]
 
@@ -936,7 +945,7 @@ def mandatory_counterparts_left_unmet(
     *,
     replacement: CapabilitySource | None = None,
 ) -> list[MandatoryUpstream]:
-    """The other capabilities' mandatory process connections that uninstalling
+    """The other capabilities' mandatory connections that uninstalling
     `name` — or, with `replacement`, upgrading it to that source — would leave
     unmet: met, or at least not unmet, in the live wiring and unmet after. The
     side targeted by the marks, which the lifecycle warns about and lets
@@ -949,10 +958,10 @@ def mandatory_counterparts_left_unmet(
     after = cx.resolve_wiring_with(
         target_root, add=[c for c in added if c is not None], remove=[name]
     )
-    unmet_before = {_mark_key(b) for b in before.unmet_marks(cx.CounterpartKind.DEPENDENCY)}
+    unmet_before = {_mark_key(b) for b in _lifecycle_marks_unmet(before)}
     return [
         _mandatory_upstream(binding, after)
-        for binding in after.unmet_marks(cx.CounterpartKind.DEPENDENCY)
+        for binding in _lifecycle_marks_unmet(after)
         if binding.counterpart.capability != name and _mark_key(binding) not in unmet_before
     ]
 
@@ -960,7 +969,7 @@ def mandatory_counterparts_left_unmet(
 def marks_a_transition_leaves_unmet(
     target_root: Path, sources: Sequence[CapabilitySource]
 ) -> tuple[list[MandatoryUpstream], list[MandatoryUpstream]]:
-    """The mandatory process connections a transition moving *sources* would leave
+    """The mandatory connections a transition moving *sources* would leave
     unmet (COR-053 point 6, ADR-065 point 6), in COR-030's direction split.
 
     The wiring judged is the one the transition would leave: each capability of
@@ -983,13 +992,13 @@ def marks_a_transition_leaves_unmet(
         return [], []
     moving = {c.name for c in candidates}
     after = cx.resolve_wiring_with(target_root, add=candidates, remove=moving)
-    unmet = after.unmet_marks(cx.CounterpartKind.DEPENDENCY)
+    unmet = _lifecycle_marks_unmet(after)
     carried = [_mandatory_upstream(b, after) for b in unmet if b.counterpart.capability in moving]
     staying = [b for b in unmet if b.counterpart.capability not in moving]
     if not staying:
         return carried, []
     before = cx.resolve_wiring(target_root)
-    unmet_before = {_mark_key(b) for b in before.unmet_marks(cx.CounterpartKind.DEPENDENCY)}
+    unmet_before = {_mark_key(b) for b in _lifecycle_marks_unmet(before)}
     left = [_mandatory_upstream(b, after) for b in staying if _mark_key(b) not in unmet_before]
     return carried, left
 
@@ -1009,12 +1018,19 @@ def _mark_key(binding: Binding) -> tuple[str, str]:
     return (binding.counterpart.capability, binding.counterpart.pointer)
 
 
+def _lifecycle_marks_unmet(wiring: Wiring) -> list[Binding]:
+    """The bindings whose mandatory mark the lifecycle reads and `wiring` leaves unmet."""
+    return [b for b in wiring.unmet_marks() if b.counterpart.kind.value in _LIFECYCLE_MARKED]
+
+
 def _mandatory_upstream(binding: Binding, wiring: Wiring) -> MandatoryUpstream:
-    """An unmet mandatory `depends-on` binding, with why its upstream is not met."""
+    """An unmet mandatory binding, with why its target is not met."""
     from project_kit import connections as cx
 
     counterpart = binding.counterpart
     status = binding.status
+    if counterpart.kind is cx.CounterpartKind.CONTRIBUTION:
+        return _mandatory_contribution(binding, wiring)
     capability, _, process_id = counterpart.target.partition(":")
     if status is cx.BindingStatus.NOT_INSTALLED:
         problem = f"its capability {capability!r} is not installed"
@@ -1036,9 +1052,41 @@ def _mandatory_upstream(binding: Binding, wiring: Wiring) -> MandatoryUpstream:
         problem = f"{capability!r} neither offers nor defines process {process_id!r}"
     return MandatoryUpstream(
         capability=counterpart.capability,
-        process=counterpart.target,
+        target=counterpart.target,
         reason=counterpart.mandatory or "",
         problem=problem,
+    )
+
+
+def _mandatory_contribution(binding: Binding, wiring: Wiring) -> MandatoryUpstream:
+    """An unmet mandatory contribution, with why its data point is not met."""
+    from project_kit import connections as cx
+
+    counterpart = binding.counterpart
+    status = binding.status
+    if status is cx.BindingStatus.NO_ACTIVE_PROVIDER:
+        problem = f"no installed capability provides role {counterpart.role!r}"
+    elif status is cx.BindingStatus.INERT_VERSION and binding.point is not None:
+        problem = (
+            f"{binding.point.provider!r} defines it at version {binding.point.version}, and "
+            f"the contribution targets version {counterpart.version}"
+        )
+    elif counterpart.role_form:
+        role = wiring.role(counterpart.role or "")
+        provider = role.active if role is not None else None
+        problem = (
+            f"{provider!r}, the active provider of role {counterpart.role!r}, defines no "
+            f"data point at that address"
+        )
+    else:
+        capability = counterpart.target.partition(":")[0]
+        problem = f"its capability {capability!r} is not installed or defines no such point"
+    return MandatoryUpstream(
+        capability=counterpart.capability,
+        target=counterpart.target,
+        reason=counterpart.mandatory or "",
+        problem=problem,
+        contributes=True,
     )
 
 

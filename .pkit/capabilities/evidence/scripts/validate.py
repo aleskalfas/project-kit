@@ -40,8 +40,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
+_HERE = Path(__file__).parent
+sys.path.insert(0, str(_HERE))
+from _lib.records import (
+    EVIDENCE_FILE_NAME,
+    EvidenceParseError,
+    parse_document,
+    scope_evidence_file,
+)
 
 CITATION_RE = re.compile(r"\[ev:([a-z0-9][a-z0-9-]*)\]")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -50,7 +56,6 @@ SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _FENCE_PREFIX = r"(?:[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])(?=[ \t])))*[ \t]*"
 FENCE_OPEN_RE = re.compile(rf"^{_FENCE_PREFIX}(?P<fence>`{{3,}}|~{{3,}})(?P<info>.*)$")
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-EVIDENCE_FILE_NAME = "evidence.yaml"
 IN_SCOPE_SUFFIXES = (".md", ".yaml", ".yml")
 # Fenced code blocks (```/~~~) and HTML comments are *markdown* constructs;
 # the skip-region stripping applies only to markdown. In YAML those characters
@@ -106,7 +111,7 @@ def _run(directory: Path, *, strict: bool) -> int:
 
     # Step 1: find the scope the directory lies in — the nearest directory,
     # from the one named upwards, that holds an evidence.yaml (DEC-002).
-    evidence_file = _scope_evidence_file(directory)
+    evidence_file = scope_evidence_file(directory)
     if evidence_file is None:
         # No scope holds the directory. Walk citations anyway so the author
         # sees what's cited; report the missing evidence.yaml as the error
@@ -139,7 +144,7 @@ def _run(directory: Path, *, strict: bool) -> int:
 
     try:
         records = _load_records(evidence_file)
-    except _EvidenceParseError as exc:
+    except EvidenceParseError as exc:
         print(
             f"evidence: {evidence_file.relative_to(scope.parent)} — {exc}",
             file=sys.stderr,
@@ -212,18 +217,6 @@ def _run(directory: Path, *, strict: bool) -> int:
         file=sys.stderr,
     )
     return 0
-
-
-def _scope_evidence_file(directory: Path) -> Path | None:
-    """The evidence.yaml of the scope `directory` lies in, or None.
-
-    That is the nearest one from `directory` upwards (DEC-002).
-    """
-    for candidate in (directory, *directory.parents):
-        evidence_file = candidate / EVIDENCE_FILE_NAME
-        if evidence_file.is_file():
-            return evidence_file
-    return None
 
 
 def _in_scope_files(root: Path, evidence_file: Path | None) -> list[Path]:
@@ -360,44 +353,16 @@ def _line_for_offset(line_offsets: list[int], offset: int) -> int:
     return lo + 1
 
 
-class _EvidenceParseError(Exception):
-    """Raised when evidence.yaml fails to parse or fails the wrapped-shape check."""
-
-
 def _load_records(evidence_file: Path) -> list[dict[str, Any]]:
-    """Parse evidence.yaml; return the records list.
+    """Parse evidence.yaml; return the records list (`_lib.records.parse_document`).
 
-    Tolerates an empty `records: []` (zero records is valid, just unusual).
-    A missing `records`, or one with no value, is no list, so it is malformed
-    (DEC-002's wrapped shape). Raises _EvidenceParseError on malformed input.
+    Raises EvidenceParseError on malformed input, or a file it cannot read.
     """
-    yaml = YAML(typ="safe")
     try:
-        data = yaml.load(evidence_file.read_text(encoding="utf-8"))
-    except YAMLError as exc:
-        raise _EvidenceParseError(f"YAML parse error: {exc}") from exc
+        text = evidence_file.read_text(encoding="utf-8")
     except OSError as exc:
-        raise _EvidenceParseError(f"could not read file: {exc}") from exc
-
-    if not isinstance(data, dict):
-        raise _EvidenceParseError(
-            "top-level must be a mapping with 'schema_version' and 'records'."
-        )
-    if data.get("schema_version") != 1:
-        raise _EvidenceParseError(
-            f"unsupported schema_version: {data.get('schema_version')!r} (expected 1)."
-        )
-    if "records" not in data:
-        raise _EvidenceParseError("no top-level 'records' list.")
-    records = data["records"]
-    if not isinstance(records, list):
-        raise _EvidenceParseError("'records' must be a list.")
-    cleaned: list[dict[str, Any]] = []
-    for idx, rec in enumerate(records, 1):
-        if not isinstance(rec, dict):
-            raise _EvidenceParseError(f"records[{idx}] must be a mapping.")
-        cleaned.append(rec)
-    return cleaned
+        raise EvidenceParseError(f"could not read file: {exc}") from exc
+    return parse_document(text)["records"]
 
 
 def _print_findings(findings: list[Finding]) -> None:

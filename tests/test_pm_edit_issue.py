@@ -771,3 +771,401 @@ def test_gh_comment_call_sites_thread_config() -> None:
             f"positional arg(s) and no `config` keyword; the definition requires "
             f"{required} — `config` was dropped (bug #567)."
         )
+
+
+# --- the issue's waits (DEC-085, ADR-109 points 8 and 9) ----------------------------
+
+
+def _edit_waits(
+    ei, monkeypatch, argv: list[str], *, key: str = "off", issue=None, links_fail=(), extra=()
+):
+    """Run edit-issue on #10, a Task under Feature #5, with GitHub as the waits seam
+    reads and writes it, the blocked-by links of each issue in ``links_fail``
+    unreadable, and the issues in ``extra`` beside them; returns (rc, the World)."""
+    from types import SimpleNamespace
+
+    from tests.pm_waits_world import Issue, World
+
+    world = World().add(
+        Issue(1, title="[EPIC] An epic", body="Milestone: [#3](../milestone/3)\n"),
+        Issue(5, title="[Feature] A feature", body="EPIC: #1\n", parent=1),
+        issue or Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5),
+        Issue(20),
+        Issue(21),
+        *extra,
+    )
+    world.links_fail.update(links_fail)
+    # A listing of every issue, which the loop check reads, carries none of them.
+    world.listed_only.update(dict.fromkeys(links_fail, 0))
+    for module in (ei.waits, ei.waits.containment, ei.wait_writes, ei.wait_writes.wait_links):
+        monkeypatch.setattr(module, "_gh_call", world)
+    monkeypatch.setattr(ei.waits, "_default_branch", lambda config: "main")
+    ei.waits.forget_service_answers()
+    monkeypatch.setattr(
+        ei.waits_key, "read", lambda *_a, **_k: ei.waits_key.Key(key, f"`waits_checks` is {key}")
+    )
+    monkeypatch.setattr(ei.axis_labels, "load_substrate_map", lambda *_a, **_k: None)
+    monkeypatch.setattr(sys, "argv", ["edit-issue", "10", "--yes", *argv])
+    monkeypatch.setattr(ei, "resolve_capability_root", lambda _explicit: CAP_ROOT)
+    monkeypatch.setattr(ei.bootstrap_gate, "enforce", lambda *a, **k: True)
+    monkeypatch.setattr(ei.session_guard, "enforce", lambda **k: True)
+    monkeypatch.setattr(ei, "load_adopter_config", lambda _root: {})
+    monkeypatch.setattr(ei, "_read_members", lambda *a: [])
+    monkeypatch.setattr(
+        ei,
+        "resolve_invoker_identity",
+        lambda **k: SimpleNamespace(github_login="me", unresolved_cause=None),
+    )
+    monkeypatch.setattr(ei, "check_membership", lambda *a: SimpleNamespace(allowed=True))
+    monkeypatch.setattr(ei.instance_claims, "this_clone", lambda *a, **k: None)
+    record = world.issues[10]
+    monkeypatch.setattr(
+        ei,
+        "_gh_get_issue",
+        lambda _n, _config: {
+            "title": record.title,
+            "body": record.body,
+            "state": "OPEN",
+            "labels": [],
+            "milestone": None,
+        },
+    )
+    return ei.main(), world
+
+
+def test_a_wait_is_added_through_the_writer_body_first(ei, monkeypatch) -> None:
+    rc, world = _edit_waits(ei, monkeypatch, ["--add-wait", "20"])
+    assert rc == 0
+    assert world.writes == [("body", 10), ("link", 10, 20)]
+
+
+def test_a_wait_the_writer_refuses_writes_nothing(ei, monkeypatch, capsys) -> None:
+    rc, world = _edit_waits(ei, monkeypatch, ["--add-wait", "20", "--add-wait", "5"])
+    assert rc == 1
+    assert world.writes == []
+    assert "#5 is an ancestor of #10" in capsys.readouterr().err
+
+
+def test_with_the_key_on_the_last_wait_goes_only_with_the_declaration(
+    ei, monkeypatch, capsys
+) -> None:
+    from tests.pm_waits_world import Issue
+
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20])
+    rc, world = _edit_waits(ei, monkeypatch, ["--remove-wait", "20"], key="on", issue=task)
+    assert rc == 1 and world.writes == []
+    assert "pass the declaration" in capsys.readouterr().err
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20])
+    rc, world = _edit_waits(
+        ei, monkeypatch, ["--remove-wait", "20", "--waits-on-nothing"], key="on", issue=task
+    )
+    assert rc == 0
+    assert world.writes == [("body", 10), ("unlink", 10, 20)]
+    assert "Blocked by: nothing" in world.issues[10].body.splitlines()
+
+
+def test_a_removal_refused_after_another_writes_nothing_of_the_edit(
+    ei, monkeypatch, capsys
+) -> None:
+    # #20 goes, then #21 would be the last own wait without the declaration: the
+    # whole edit is checked first, so the #20 link stays.
+    from tests.pm_waits_world import Issue
+
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20, 21])
+    rc, world = _edit_waits(
+        ei, monkeypatch, ["--remove-wait", "20", "--remove-wait", "21"], key="on", issue=task
+    )
+    err = capsys.readouterr().err
+    assert rc == 1 and world.writes == []
+    assert world.issues[10].blocked_by == [20, 21]
+    assert "#20 and #21 are #10's last own waits" in err and "nothing was written" in err
+
+
+def test_an_add_beside_a_refused_removal_writes_nothing(ei, monkeypatch, capsys) -> None:
+    from tests.pm_waits_world import Issue
+
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20])
+    rc, world = _edit_waits(
+        ei,
+        monkeypatch,
+        ["--add-wait", "21", "--remove-wait", "20"],
+        issue=task,
+        links_fail={10},
+    )
+    assert rc == 1 and world.writes == []
+    assert "#10's blocked-by links could not be read" in capsys.readouterr().err
+
+
+def test_an_add_beside_the_declaration_writes_nothing(ei, monkeypatch, capsys) -> None:
+    rc, world = _edit_waits(ei, monkeypatch, ["--add-wait", "20", "--waits-on-nothing"])
+    assert rc == 1 and world.writes == []
+    assert "do not stand together" in capsys.readouterr().err
+
+
+def test_a_removal_whose_links_cannot_be_read_is_refused_not_reported_done(
+    ei, monkeypatch, capsys
+) -> None:
+    from tests.pm_waits_world import Issue
+
+    task = Issue(10, body="Feature: #5\n\n## What\nx\n", parent=5, blocked_by=[20])
+    rc, world = _edit_waits(
+        ei,
+        monkeypatch,
+        ["--remove-wait", "20", "--waits-on-nothing"],
+        key="on",
+        issue=task,
+        links_fail={10},
+    )
+    out = capsys.readouterr()
+    assert rc == 1 and world.writes == []
+    assert world.issues[10].blocked_by == [20]
+    assert "[refused]" in out.err and "#10's blocked-by links could not be read" in out.err
+    assert "does not wait on" not in out.out + out.err
+
+
+def test_waits_are_edited_apart_from_any_other_edit(ei, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(sys, "argv", ["edit-issue", "10", "--add-wait", "20", "--title", "x"])
+    assert ei.main() == 2
+    assert "edit the issue's waits alone" in capsys.readouterr().err
+
+
+def _body_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, before: str):
+    from tests.pm_waits_world import Issue
+
+    path = tmp_path / "body.md"
+    path.write_text(new_body, encoding="utf-8")
+    writes: list = []
+    monkeypatch.setattr(ei, "_gh_apply_edit", lambda *a, **k: writes.append(k) or True)
+    monkeypatch.setattr(ei, "_gh_comment", lambda *a, **k: True)
+    monkeypatch.setattr(ei.decision_ids, "lookup", lambda ids: ei.decision_ids.Answered({}))
+    task = Issue(10, title="[Task] Evidence points are keyed so two providers can report one")
+    task.body, task.parent = before, 5
+    rc, _world = _edit_waits(ei, monkeypatch, ["--body-file", str(path)], key=key, issue=task)
+    return rc, writes
+
+
+_TASK_BODY = (
+    "Feature: #5\n\n## What\nx\n\n## Acceptance criteria\n- [ ] y\n\n## Doc impact\n- [ ] z\n"
+)
+
+
+def test_with_the_key_on_an_edit_leaving_a_task_undeclared_is_refused(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    before = _TASK_BODY + "\n## Dependencies\n\n- Blocked by: nothing\n"
+    rc, writes = _body_edit(ei, monkeypatch, tmp_path, _TASK_BODY, key="on", before=before)
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.waits.undeclared" in capsys.readouterr().out
+    rc, writes = _body_edit(ei, monkeypatch, tmp_path, _TASK_BODY, key="off", before=before)
+    assert rc == 0 and writes
+
+
+def test_an_edit_that_rewords_a_typed_line_reports_nothing_anew(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    before = _TASK_BODY + "\n## Dependencies\n\n- Blocked by: #5\n"
+    after = _TASK_BODY + "\n## Dependencies\n\n- Blocked by: #5, reworded\n"
+    rc, _ = _body_edit(ei, monkeypatch, tmp_path, after, key="on", before=before)
+    assert rc == 0
+    assert "body.waits.refused-line" not in capsys.readouterr().out
+    after = _TASK_BODY + "\n## Dependencies\n\n- Blocked by: #5\n- Blocked by: #1\n"
+    rc, _ = _body_edit(ei, monkeypatch, tmp_path, after, key="on", before=before)
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "body.waits.refused-line" in out and "#1 is an ancestor of #10" in out
+
+
+# --- an edit that takes an issue off an integration branch (DEC-085 point 8) ----------
+
+_BIG = "Integration: integration/big\n"
+_DECLARED = "\n## Dependencies\n\n- Blocked by: nothing\n"
+
+
+def _branch_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, merged=None, flags=()):
+    """Edit Task #10, under Feature #40, which owns `integration/big`, to ``new_body``,
+    with ``flags`` beside the body; Feature #5 lies outside the branch. Returns (rc,
+    the writes, the World); each comment posted is among the writes."""
+    from tests.pm_waits_world import Issue
+
+    path = tmp_path / "body.md"
+    path.write_text(new_body, encoding="utf-8")
+    writes: list = []
+    monkeypatch.setattr(ei, "_gh_apply_edit", lambda *a, **k: writes.append(k) or True)
+    monkeypatch.setattr(ei, "_gh_comment", lambda *a, **k: writes.append(a) or True)
+    monkeypatch.setattr(ei.decision_ids, "lookup", lambda ids: ei.decision_ids.Answered({}))
+    task = Issue(10, title="[Task] Evidence points are keyed so two providers can report one")
+    task.body = _BIG + _TASK_BODY.replace("Feature: #5", "Feature: #40") + _DECLARED
+    task.parent = 40
+    owner = Issue(40, title="[Feature] Big", body=f"{_BIG}EPIC: #1\n", parent=1)
+    if merged is not None:
+        monkeypatch.setattr(ei.waits.Reader, "branch_merged", lambda self, slug: merged)
+    rc, world = _edit_waits(
+        ei,
+        monkeypatch,
+        ["--body-file", str(path), *flags],
+        key=key,
+        issue=task,
+        extra=(owner,),
+    )
+    return rc, writes, world
+
+
+_KEPT = _BIG + _TASK_BODY.replace("Feature: #5", "Feature: #40") + _DECLARED
+
+
+def test_with_the_key_on_removing_the_marker_is_refused(ei, monkeypatch, tmp_path, capsys) -> None:
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, _KEPT.removeprefix(_BIG), key="on")
+    out = capsys.readouterr().out
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.integration-branch.leave" in out
+    assert "removes the marker `Integration: integration/big` from #10" in out
+    assert "closed as not planned and filed anew outside it (DEC-085 point 8)" in out
+
+
+@pytest.mark.parametrize("leaves", ["marker", "parent"])
+def test_force_writes_no_edit_that_takes_the_issue_off_its_branch(
+    ei, monkeypatch, tmp_path, capsys, leaves
+) -> None:
+    """DEC-085 point 8 rejects the audited way off a branch while the checks are on,
+    so --force neither writes the edit nor posts an audit comment."""
+    body = (
+        _KEPT.removeprefix(_BIG)
+        if leaves == "marker"
+        else _KEPT.replace("Feature: #40", "Feature: #5")
+    )
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, body, key="on", flags=("--force",))
+    captured = capsys.readouterr()
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.integration-branch.leave" in captured.out
+    assert "a hard reject --force does not clear (DEC-085 point 8)" in captured.err
+
+
+def test_with_the_key_on_a_first_line_moving_out_from_under_the_owner_is_refused(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    moved = _KEPT.replace("Feature: #40", "Feature: #5")
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, moved, key="on")
+    out = capsys.readouterr().out
+    assert rc == 1 and writes == []
+    assert "moving #10 under #5 takes it out from under #40" in out
+
+
+_UNDER_A_MILESTONE = _KEPT.replace("Feature: #40", "Milestone: [#3](../milestone/3)")
+_PARENT_LINE_REMOVED = _KEPT.replace("Feature: #40\n\n", "")
+
+
+@pytest.mark.parametrize(
+    "moved", [_UNDER_A_MILESTONE, _PARENT_LINE_REMOVED], ids=["milestone", "removed"]
+)
+@pytest.mark.parametrize("flags", [(), ("--force",)], ids=["plain", "force"])
+def test_with_the_key_on_a_first_line_moving_under_no_issue_is_refused(
+    ei, monkeypatch, tmp_path, capsys, moved, flags
+) -> None:
+    """A first line that named the owner and comes to name a milestone, or goes,
+    takes the issue out from under it, and --force writes no such edit."""
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, moved, key="on", flags=flags)
+    out = capsys.readouterr().out
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.integration-branch.leave" in out
+    assert "the move puts #10 under no issue, a milestone or no parent line, which takes" in out
+
+
+def test_an_edit_that_keeps_the_issue_on_its_branch_is_not_refused(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, _KEPT + "\nMore.\n", key="on")
+    assert rc == 0 and writes
+    assert "body.integration-branch.leave" not in capsys.readouterr().out
+
+
+def test_once_the_branch_has_merged_the_marker_may_go(ei, monkeypatch, tmp_path, capsys) -> None:
+    unmarked = _KEPT.removeprefix(_BIG)
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="on", merged=True)
+    assert rc == 0 and writes
+    assert "body.integration-branch.leave" not in capsys.readouterr().out
+
+
+def test_with_the_key_off_nothing_of_the_branch_is_read(ei, monkeypatch, tmp_path, capsys) -> None:
+    unmarked = _KEPT.removeprefix(_BIG)
+    rc, writes, world = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="off")
+    assert rc == 0 and writes
+    assert "body.integration-branch.leave" not in capsys.readouterr().out
+    assert world.calls_to("pr") == 0
+
+
+def test_with_the_key_unread_the_edit_goes_on_and_warns(ei, monkeypatch, tmp_path, capsys) -> None:
+    unmarked = _KEPT.removeprefix(_BIG)
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="unread")
+    out = capsys.readouterr().out
+    assert rc == 0 and writes
+    assert "[warning] body.integration-branch.leave" in out
+    assert "the checks, once on, refuse it" in out
+
+
+# --- claims on deferred builds and watch issues (DEC-087 points 1 to 3) --------------
+
+_WATCH_SECTION = "\n## Deferred builds\n\nWatches: once the reads repeat\n"
+
+
+def test_validate_requires_no_parent_ref_of_a_watch_issue(
+    ei, issue_types, titles, body_format
+) -> None:
+    findings = ei._validate(
+        title="[Task] Install the Claude Code CLI inside the sandbox",
+        body="## What\nx\n## Acceptance criteria\n- [ ] x\n## Doc impact\nnone.\n" + _WATCH_SECTION,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+    )
+    assert "body.parent-ref" not in [f.label for f in findings]
+
+
+def test_an_edit_making_a_task_under_a_parent_a_watch_issue_is_refused(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    before = _TASK_BODY + _DECLARED
+    rc, writes = _body_edit(
+        ei, monkeypatch, tmp_path, before + _WATCH_SECTION, key="off", before=before
+    )
+    assert rc == 1 and writes == []
+    out = capsys.readouterr().out
+    assert "[hard-reject] body.deferred-builds.watch-parent" in out
+    assert "#5 (its first line)" in out and "#5 (its native parent)" in out
+
+
+def test_an_edit_adding_a_claim_not_in_form_is_refused(ei, monkeypatch, tmp_path, capsys) -> None:
+    before = _TASK_BODY + _DECLARED
+    after = before + "\n## Deferred builds\n\nBuilds: DEC-004#2\n"
+    rc, writes = _body_edit(ei, monkeypatch, tmp_path, after, key="off", before=before)
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.deferred-builds.no-claim" in capsys.readouterr().out
+
+
+def test_an_edit_adding_a_claim_with_no_watch_is_written_and_warned(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    builds = (ei.build_claims.Build("PRJ-012#4", "PRJ-012", "4", "once", "accepted", True),)
+    monkeypatch.setattr(
+        ei.build_claims, "owed_on_default_branch", lambda _root: ei.build_claims.Owed(builds)
+    )
+    before = _TASK_BODY + _DECLARED
+    after = before + "\n## Deferred builds\n\nBuilds: PRJ-012#4\n"
+    rc, writes = _body_edit(ei, monkeypatch, tmp_path, after, key="off", before=before)
+    assert rc == 0 and writes
+    out = capsys.readouterr().out
+    assert "[warning] body.deferred-builds.no-watch" in out
+    assert "body.deferred-builds.not-owed" not in out
+
+
+def test_a_milestone_given_to_a_watch_issue_is_refused(ei, monkeypatch, capsys) -> None:
+    from tests.pm_waits_world import Issue
+
+    watch = Issue(10, body="## What\nx\n" + _WATCH_SECTION)
+    target = ei.Milestone(number=6, title="Sprint 6")
+    monkeypatch.setattr(
+        ei, "_plan_milestone", lambda *_a, **_k: ei.MilestoneEdit(current=None, target=target)
+    )
+    rc, world = _edit_waits(ei, monkeypatch, ["--milestone", "6", "--reason", "plan"], issue=watch)
+    assert rc == 1
+    assert world.writes == []
+    assert "#10 is a watch issue" in capsys.readouterr().err

@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — set-field (verb-subject per DEC-020).
@@ -49,6 +50,30 @@ seam (`_lib.containment.move_sub_issue`; never a raw `gh` call here):
   * A parent-ref that names a milestone is not a sub-issue relationship, and
     `textual` containment writes no native links at all; in both cases only
     the first line changes.
+  * An issue whose body names an integration branch is not moved out from
+    under the branch's owner while the branch has not merged and its owner has
+    not closed as not planned ([project-management:DEC-085-issue-waits] point
+    8): once the project turns the checks of waits on, a `--parent` that is
+    neither the owner nor under it, or that writes a milestone line in place of
+    a line that named an issue, is refused before anything is written; where
+    the key could not be read, it is warned of and goes on. The owner itself
+    moves freely. A Task leaves its integration branch only by being closed as
+    not planned and filed anew outside it.
+  * A watch issue, whose `## Deferred builds` section states a deferred build's
+    start in a `Watches:` line, has no parent, so `--parent` on one is refused
+    before anything is written
+    ([project-management:DEC-087-deferred-builds-claimed] point 2).
+  * The parent is held to the containment graph
+    ([project-management:DEC-005-linking-and-containment]; `_lib.containment_graph`),
+    after the refusals above, which read no parent: a parent whose type the
+    issue's type may not sit under (a Task under a Task), a number that names a
+    pull request or a transferred issue, or a parent that cannot be read to
+    tell, refuses the whole call before anything is read natively or written —
+    `--dry-run` alike; there is no `--bypass`, and no `--force`. The parent is
+    read through the containment seam, and both types are told as every check
+    tells them (`containment_graph.issue_type`). Where either type cannot be
+    told, the parent is accepted with a warning. An EPIC's `--parent` names a
+    milestone, never an issue, so no issue is read or checked for it.
 
 It does NOT reinvent classification rules — kind/priority/workstream resolve
 through the SAME seam create-issue uses (`axis_labels.resolve_write`, honouring
@@ -114,7 +139,8 @@ set-field refuses the axis rather than picking a winner — pre-check fails on t
 conflict and names both remediations.
 
 Failure + recovery (DEC-038 D4 family): the whole request is validated up front
-(value in the adopter's vocabulary; parent resolvable; and the requested kind is
+(value in the adopter's vocabulary; parent resolvable, and of a type the issue's
+type may sit under; and the requested kind is
 permitted for the issue's structural type — a non-`feature` kind on an
 epic/feature/umbrella is a hard-reject per DEC-011 / classification.yaml's
 `structural_restriction`, since it would manufacture the kind/structural mismatch
@@ -134,8 +160,11 @@ Or via the dispatcher (per COR-021):
 Exit codes:
   0  applied (or no-op idempotent success; or dry-run reported)
   1  refusal — membership; up-front validation (nothing mutated), including a
-     `--parent` whose issue's native parent could not be read, or whose body's
-     first line attempts a DEC-013 integration marker but is malformed; or a
+     `--parent` of a type the issue's type may not sit under, naming a pull
+     request, or that could not be read to tell, or whose issue's native parent
+     could not be read, or whose body's first line attempts a DEC-013
+     integration marker but is malformed, or that takes the issue out from
+     under an unmerged integration branch's owner; or a
      requested axis could not be set on its substrate: the board answered with
      no card, no such field, no such option or an unsupported field type, or the
      board and substrate-map disagree about who owns the axis (#709 / #724).
@@ -177,12 +206,17 @@ from _lib import (
     board_status,
     body_parent_ref,
     bootstrap_gate,
+    build_claims,
     classification_rules,
     containment,
+    containment_graph,
     missing_card,
     provenance,
     session_guard,
     substrate_writes,
+    wait_gates,
+    wait_writes,
+    waits_key,
     workstreams,
 )
 from _lib import lifecycle_inference as infer
@@ -359,12 +393,18 @@ def main() -> int:
             errors.append(refusal)
 
     parent_ref_line: str | None = None
-    parent_ref_warning: str | None = None
+    parent_warnings: list[str] = []
     if args.parent is not None:
         if args.parent < 1:
             errors.append(f"parent must be a positive issue number; got {args.parent}")
         elif args.parent == args.issue_number:
             errors.append(f"cannot set --parent: #{args.issue_number} cannot be its own parent")
+        elif build_claims.read(body).is_watch:
+            errors.append(
+                f"cannot set --parent: #{args.issue_number} is a watch issue, whose "
+                f"`## {build_claims.SECTION}` section states a build's start, and a watch "
+                "issue has no parent (DEC-087 point 2)"
+            )
         else:
             structural_type = infer_structural_type(
                 title, issue_types, classification=classification
@@ -375,19 +415,34 @@ def main() -> int:
                     "[Type] prefix, so the parent-ref form is unknown"
                 )
             else:
-                type_entry = (issue_types.get("types") or {}).get(structural_type) or {}
-                parent_line = _parent_line(
-                    type_entry,
+                # The containment graph first (DEC-005, hard-reject): a parent this
+                # type may not sit under, or one that cannot be read to tell, is
+                # refused here, with everything else in the request.
+                check, parent_label = _parent_check(
                     args.parent,
-                    _parent_label(args.parent, type_entry, config, issue_types),
+                    structural_type,
+                    config,
+                    issue_types,
+                    classification,
+                    substrate_map,
+                    child_title=title,
+                    child_labels=current_labels,
                 )
-                parent_ref_line = parent_line.line
-                parent_ref_warning = parent_line.warning
-                if not parent_ref_line:
-                    errors.append(
-                        f"issue type {structural_type!r} declares no parent_ref_form; "
-                        "cannot set a parent-ref"
-                    )
+                if check is not None and check.refuses:
+                    errors.append(f"cannot set --parent: {check.message}")
+                else:
+                    if check is not None and check.message is not None:
+                        parent_warnings.append(check.message)
+                    type_entry = (issue_types.get("types") or {}).get(structural_type) or {}
+                    parent_line = _parent_line(type_entry, args.parent, parent_label)
+                    parent_ref_line = parent_line.line
+                    if parent_line.warning is not None:
+                        parent_warnings.append(parent_line.warning)
+                    if not parent_ref_line:
+                        errors.append(
+                            f"issue type {structural_type!r} declares no parent_ref_form; "
+                            "cannot set a parent-ref"
+                        )
         # A first line that attempts a DEC-013 integration marker but is malformed
         # is not skipped as a marker, so a parent-ref written now would land above
         # it and move it off the first line — where validate-issue hard-rejects it
@@ -399,6 +454,18 @@ def main() -> int:
                 "like a DEC-013 integration marker but does not match the required "
                 "form `Integration: integration/<slug>`; correct it, or move it off "
                 "the first line, then re-run"
+            )
+        elif not errors and parent_ref_line is not None:
+            # A move that takes the issue out from under the owner of an
+            # integration branch not merged (DEC-085 point 8).
+            errors += _leave_refusals(
+                args.issue_number,
+                body,
+                wait_gates.parent_move(body, body_parent_ref.named_issue(parent_ref_line)),
+                capability_root=capability_root,
+                config=config,
+                issue_types=issue_types,
+                substrate_map=substrate_map,
             )
 
     # The native link follows the first line (DEC-005, #1040). Where the issue
@@ -496,8 +563,8 @@ def main() -> int:
     for r in results:
         marker = "ok" if r.ok else "error" if r.unanswered else "refused"
         print(f"  [{marker}] {r.message}")
-    if parent_ref_warning is not None:
-        print(f"  [warn] parent: {parent_ref_warning}.")
+    for warning in parent_warnings:
+        print(f"  [warn] parent: {warning}.")
 
     body_changed = new_body is not None and new_body != body
     title_changed = new_title is not None and new_title != title
@@ -1282,6 +1349,56 @@ def _rejoin(lines: list[str], body: str) -> str:
     return joined + "\n" if body.endswith("\n") else joined
 
 
+def _leave_refusals(
+    issue_number: int,
+    body: str,
+    new_parent: int | wait_gates.NoIssue | None,
+    *,
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    substrate_map: axis_labels.SubstrateMap | None,
+) -> list[str]:
+    """Why moving the issue under ``new_parent``, as `wait_gates.parent_move` gives
+    it, takes it out from under the owner of an integration branch its body names
+    that has not merged (DEC-085 point 8), each a refusal once the project turns the
+    checks on: a parent outside the owner, or no issue, as a milestone line puts it
+    under. Where the key could not be read, each is printed as a warning and the move
+    goes on, as an edit does with the key off (ADR-109 point 10). With the key off,
+    or a parent that stays, nothing is read."""
+    if new_parent is None or infer.integration_slug(body) is None:
+        return []
+    key = waits_key.read(capability_root)
+    if key.state == waits_key.OFF:
+        return []
+    reader = wait_gates.reader(capability_root, config)
+    writer = wait_writes.Writer(
+        config,
+        reader=reader,
+        selection=substrate_map.waits
+        if substrate_map is not None
+        else axis_labels.WaitsSelection(),
+        key_on=key.on,
+        issue_types=issue_types,
+        capability_root=capability_root,
+    )
+    reasons = wait_gates.leave_refusals(
+        reader,
+        number=issue_number,
+        before=body,
+        after=body,
+        new_parent=new_parent,
+        ancestors=writer.ancestors,
+    )
+    if key.on:
+        return [f"cannot set --parent: {reason}" for reason in reasons]
+    if reasons:
+        print(f"  [warn] {key.said}")
+        for reason in reasons:
+            print(f"  [warn] parent: {reason}; the checks, once on, refuse it")
+    return []
+
+
 def _links_natively(parent_ref_line: str, capability_root: Path) -> bool:
     """True when setting this parent-ref also sets a native sub-issue link.
 
@@ -1368,22 +1485,52 @@ def _parent_line(
     return body_parent_ref.issue_parent_line(str(form), parent_num, parent_label)
 
 
-def _parent_label(parent_num: int, type_entry: dict, config: dict, issue_types: dict) -> str | None:
-    """The label a first line names issue ``parent_num`` with: its type's own
-    (`body_parent_ref.type_label`), read from its title prefix as create-issue
-    reads it, prefix only (#793). ``None`` — the form's first option is written —
-    when the type declares no form to write, or the parent's title cannot be
-    read or carries no type; ``gh_get_issue`` says why it could not be read. No
-    title is read for a type whose forms name no issue (an EPIC): its number is
-    a milestone's, so issue ``parent_num`` is not its parent."""
-    form = type_entry.get("parent_ref_form")
-    if not form or not body_parent_ref.form_names_an_issue(str(form)):
-        return None
-    parent = gh_get_issue(parent_num, config, fields="title")
-    if parent is None:
-        return None
-    parent_type = infer_structural_type(str(parent.get("title", "")), issue_types)
-    return body_parent_ref.type_label(issue_types, parent_type) if parent_type else None
+def _parent_check(
+    parent_num: int,
+    structural_type: str,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+    substrate_map: axis_labels.SubstrateMap | None,
+    *,
+    child_title: str,
+    child_labels: list[str],
+) -> tuple[containment_graph.ParentCheck | None, str | None]:
+    """Issue ``parent_num`` held to the containment graph for the issue being
+    re-parented ([project-management:DEC-005-linking-and-containment]), and the
+    label a first line names it with: its type's own
+    (`body_parent_ref.type_label`). The label is ``None`` — the form's first
+    option is written — where the parent's type cannot be told.
+
+    The parent is read through the containment seam, and both types are told by
+    `containment_graph.issue_type` — the issue's from ``child_title`` and
+    ``child_labels`` — in ``substrate_map``'s vocabulary where a map is
+    present, so the check judges a pair as `validate-issue` judges it.
+    ``structural_type`` is the issue's type as this verb reads it for the form
+    it writes.
+
+    ``(None, None)`` for a type whose forms name no issue (an EPIC), and for a
+    type that declares no form to write: an EPIC's number is a milestone's, so
+    issue ``parent_num`` is not its parent and is not read."""
+    if not containment_graph.takes_an_issue_parent(issue_types, structural_type):
+        return None, None
+    child_type = containment_graph.issue_type(
+        child_title,
+        issue_types,
+        classification=classification,
+        substrate_map=substrate_map,
+        labels=child_labels,
+    )
+    parent = containment_graph.read_parent(
+        parent_num,
+        config,
+        issue_types,
+        classification=classification,
+        substrate_map=substrate_map,
+    )
+    check = containment_graph.check_parent(issue_types, child_type, parent)
+    parent_type = parent.structural_type
+    return check, body_parent_ref.type_label(issue_types, parent_type) if parent_type else None
 
 
 # ---- gh write-back --------------------------------------------------------
@@ -1567,7 +1714,16 @@ def _build_parser() -> argparse.ArgumentParser:
         "--parent",
         type=int,
         default=None,
-        help="Parent issue number; rewrites the body's first parent-ref line.",
+        help=(
+            "Parent issue number; rewrites the body's first parent-ref line and "
+            "moves the native sub-issue link. Refused before anything is written "
+            "(--dry-run included) when the parent's type is not one this issue's "
+            "type may sit under (issue-types.yaml's parent_issue_types, DEC-005; "
+            "no --bypass, and no --force), when the number names a pull request, "
+            "or when the parent cannot be read to tell; where either type cannot "
+            "be told the parent is accepted with a warning. For an EPIC the "
+            "number names a milestone, not an issue."
+        ),
     )
     parser.add_argument(
         "--capability-root",

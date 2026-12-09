@@ -126,6 +126,8 @@ def _render(root: Path, name: str, given: str | None) -> int:
     where = location.for_writing(root, given)
     piece = pl.read_piece(root, where.path, name)
     held = libraries.Held(root, where.path)
+    for line in libraries.unplaced_said(held):
+        print(line)
     moved = _moved(piece, held)
     lock = moved.lock
     try:
@@ -173,11 +175,12 @@ def _render(root: Path, name: str, given: str | None) -> int:
     if said is not None:
         print(said)
     if locked is not None:
-        print(f"lock: {', '.join(f'{lib} {lock[lib]}' for lib in sorted(lock))}")
+        print(f"lock: {held.lock_said(lock)}")
     _print(_stated(piece, moved))
     brands = rebranding.moved(held, piece.lock, lock)
     if brands is not None:
-        for line in rebranding.said(*brands, rebranding.unfollowed(results)):
+        was, now = (held.said(brand) for brand in brands)
+        for line in rebranding.said(was, now, rebranding.unfollowed(results)):
             print(line)
     print(f"previews: {len(previews)} file(s) in {PREVIEWS}/{name}/")
     said = filling.said(exports.shown_stand_ins(previewed))
@@ -189,7 +192,7 @@ def _render(root: Path, name: str, given: str | None) -> int:
         if not checks.accepted(loss, piece.accepted_losses):
             print(f"loss: {checks.loss_finding(loss).message}")
     _print(project.brand.findings)
-    _print(checks.rooted(finding, piece) for finding in found if finding.code != "loss")
+    _print(checks.rooted(finding, piece, held) for finding in found if finding.code != "loss")
     if record is None:
         print(f"findings: {len(found)} kept in no record: `{name}` is final ({piece.why_final})")
     else:
@@ -238,7 +241,7 @@ def _stated(piece: pl.Piece, moved: libraries.Moved) -> list[Finding]:
         for rule, code in HELD.items():
             said = [reason.said for reason in held.reasons if reason.rule == rule]
             if said:
-                message = f"the render held back {held.label}: under it, {'; '.join(said)}"
+                message = f"the render held back {held.shown}: under it, {'; '.join(said)}"
                 found.append(Finding(code, FACT, message, file=file, where="lock"))
     found.extend(Finding("lock-below", FACT, said, file=file, where="lock") for said in moved.below)
     if moved.kept:
@@ -262,7 +265,7 @@ def _real(project: pl.Project, previewed: Results, found: Sequence[Finding]) -> 
     it, and no record keeps it (DEC-016 point 5)."""
     piece = project.piece
     return [
-        checks.rooted(finding, piece)
+        checks.rooted(finding, piece, project.held)
         for finding in checks.scene_findings(project, previewed)
         if finding not in found
     ]

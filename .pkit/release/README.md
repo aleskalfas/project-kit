@@ -23,12 +23,40 @@ pkit:
         - scripts/release_pr.py
         - .pkit/capabilities/visual-communication/scripts/release.py
         - .pkit/capabilities/visual-communication/scripts/_lib/shipped.py
-      record: [COR-010, COR-030, COR-041, "COR-054#2", PRJ-002, PRJ-004, PRJ-016, ADR-040, "ADR-059#3", "ADR-061#5", "ADR-061#8", "ADR-089#1", "ADR-089#2", "ADR-089#3", "ADR-089#9", "ADR-092#2", "ADR-092#3", "ADR-092#5", "ADR-092#6", "ADR-092#8", "ADR-092#9", "ADR-092#10", "ADR-092#4", "ADR-092#7", "ADR-089#8", "ADR-063#1"]
+      record:
+        - COR-010
+        - COR-030
+        - COR-041
+        - "COR-054#2"
+        - PRJ-002
+        - PRJ-004
+        - PRJ-016
+        - ADR-040
+        - "ADR-059#3"
+        - "ADR-061#5"
+        - "ADR-061#8"
+        - "ADR-089#1"
+        - "ADR-089#2"
+        - "ADR-089#3"
+        - "ADR-089#9"
+        - "ADR-092#2"
+        - "ADR-092#3"
+        - "ADR-092#5"
+        - "ADR-092#6"
+        - "ADR-092#8"
+        - "ADR-092#9"
+        - "ADR-092#10"
+        - "ADR-092#4"
+        - "ADR-092#7"
+        - "ADR-089#8"
+        - "ADR-063#1"
       artefact:
         - .pkit/lifecycle/manifest.md#backbone-manifest-projectpkitmanifestyaml
         - .pkit/lifecycle/upgrade-flow.md#the-replay-a-missing-completion
         - .pkit/lifecycle/migrations.md#which-version-a-migration-targets
-      source: [common-changelog, keep-a-changelog]
+      source:
+        - common-changelog
+        - keep-a-changelog
 ---
 
 # Release flow — changesets + the release step

@@ -2,8 +2,9 @@
 3, 5 and 8): a final piece copied as a new draft with its lock pinned, which draws as the piece it
 copies and moves no lock; sources changed since the version, so the copy holds later words; the
 final piece's past left out, its place for a current copy included; a piece set final by hand,
-and each other refusal; the messages on a final piece that name the command; and a failed write.
-Run in this process, the renderers standing in for the import an export makes when it draws."""
+and each other refusal, a series' name and a reserved entry's among them (DEC-085 point 1); the
+messages on a final piece that name the command; and a failed write. Run in this process, the
+renderers standing in for the import an export makes when it draws."""
 
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from tests.test_visual_communication_pipeline import (
     write_picture,
 )
 from tests.test_visual_communication_render import newer_tests
-from tests.visual_communication_project import importable, write, yaml_text
+from tests.visual_communication_project import importable, write, write_series, yaml_text
 from tests.visual_communication_writes import FULL, failing
 
 (
@@ -66,7 +67,10 @@ CONTENT = f"{PIECE_FOLDER}/content.en.yaml"
 RECORD = f"{PIECE_FOLDER}/exports.yaml"
 CONFIG = ".pkit/capabilities/visual-communication/project/config.yaml"
 TAKE_UP = "`pkit visual take-up flow <name>`"
-PINNED = "lock of version 1 pinned: foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
+PINNED = (
+    "lock of version 1 pinned: `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)"
+)
 TAKEN_UP = (
     f"taken up: `{NEW}`, a draft copied from `flow` with the lock of version 1 pinned, in "
     f"{NEW_FOLDER}: commit its folder. `flow` stays as it was"
@@ -262,6 +266,32 @@ def test_a_name_taken_or_not_a_pieces_name_is_refused(tmp_path: Path, name: str,
     root = final(tmp_path)
     write(root / "visual/pieces/notes/note.txt", "A person's file.\n")
     assert said in refused_with_nothing_written(root, PIECE, name)
+
+
+def test_a_series_name_is_refused_naming_another_name_or_renaming_the_series(
+    tmp_path: Path,
+) -> None:
+    root = final(tmp_path)
+    write_series(root, NEW, "opening")
+    said = refused_with_nothing_written(root, PIECE, NEW)
+    assert f"the series `{NEW}` takes the name `{NEW}`" in said
+    assert "give the new piece another name, or give the series another name" in said
+
+
+def test_the_name_of_an_entry_a_removed_final_piece_left_reserved_is_refused(
+    tmp_path: Path,
+) -> None:
+    root = final(tmp_path)
+    write_series(root, "story", "opening", {"piece": NEW, "pin": 2})
+    said = refused_with_nothing_written(root, PIECE, NEW)
+    assert f"the series `story` keeps the entry `{NEW}` pinned at 2" in said
+    assert "give the new piece another name" in said
+
+
+def test_a_name_no_series_holds_is_taken(tmp_path: Path) -> None:
+    root = final(tmp_path)
+    write_series(root, "story", "opening", {"piece": "closing", "pin": 2})
+    assert taken_up(root) == [PINNED, TAKEN_UP]
 
 
 def test_a_record_that_cannot_be_read_is_refused(tmp_path: Path) -> None:

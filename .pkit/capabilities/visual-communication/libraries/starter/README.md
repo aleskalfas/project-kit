@@ -61,6 +61,9 @@ pkit:
         - visual-communication:DEC-069#6
         - visual-communication:DEC-072#1
         - visual-communication:DEC-072#3
+        - visual-communication:DEC-084#1
+        - visual-communication:DEC-084#2
+        - visual-communication:DEC-084#4
       artefact:
         - .pkit/capabilities/visual-communication/files.md#the-foundations
         - .pkit/capabilities/visual-communication/files.md#content-files
@@ -83,6 +86,8 @@ Bring it into the location beside the foundations:
 ```
 pkit visual add starter
 ```
+
+It lies at the place `standard/parts`, under its name `starter`, so a piece names its `card` as `standard/parts/card`, or by its name as `starter/card` (visual-communication DEC-084 point 4).
 
 A released version of it never changes: a change is a new version (visual-communication DEC-003 point 6). Every component is experimental, so a later version may change it, and a piece that draws one is told so.
 
@@ -127,9 +132,10 @@ Each pattern answers one question a visual answers. Choose a pattern by its ques
 
 ### `groups`: which items belong together?
 
-- **Form:** groups side by side in one row, each as wide as the others and as tall as the tallest. Each group is a box that holds its items under its head.
-- **Source:** Nancy Duarte's cluster (*slide:ology*, chapter 3). Yuri Engelhardt's containment and clustering check it.
-- **Options:** none.
+- **Form:** groups side by side in one row, each as wide as the others and as tall as the tallest. Each group is a box that holds its items under its head. Where the content asks, each group takes a hue of its own by its place.
+- **Source:** Nancy Duarte's cluster (*slide:ology*, chapter 3). Yuri Engelhardt's containment and clustering check it. Its hues follow Cynthia Brewer's qualitative schemes, which tell kinds that have no order apart by hue.
+- **Options:** `hue`, its words `plain` and `places`. With `plain`, the default, each group takes its own component's colour family, so the block `group` draws every group `neutral`. With `places`, the first four groups take the families `blue`, `green`, `orange` and `purple`, one each in turn, the order in which the foundations declare them. `red`, which they declare next, is left out, since the starter gives it to a field in `error`, and one hue means one thing in a piece. A fifth group, and each after it, takes no family from its place, so it takes its own component's, as with `plain`: the families never start again from the first (visual-communication DEC-010 point 6). Either way, a group that names a concept takes its concept's family.
+- **What the hues show:** that each group stands apart from the others, which its box and its head show too, so its hue is never the only thing that tells it apart. A hue by place says nothing of what a group is: it names no concept, so the group draws no sign for it. A notation maps its concepts to the same families, so on a page whose items name concepts, a group's hue may read as one of them. There, draw the groups `plain`, or let each group name its concept.
 - **Lists:** `groups`, each drawn by the block `group`, unless the component field `group` names another. Each group holds a list of its own, its `items`.
 - **Its boundaries:** a group's items belong together, where a list's belong to no group. Groups say what belongs together, and a network what is connected to what.
 
@@ -176,7 +182,7 @@ A block draws one item of a pattern, or stands alone where content places it.
 - **Fields:** `head`, `tag` and `text`, each optional. `text` is a field of runs, its words `plain` and `strong`, `plain` the default.
 - **Options:**
   - `fill`: `plain`, the default, lies on the surface; `tint` lies on its colour family's fill, its texts in the family's text.
-  - `bar`: `none`, the default; `top` or `left` draws a bar in the family's line along that side. A top bar moves nothing the card holds, so the heads of a row of cards stand at one height, whichever bar each has.
+  - `bar`: `none`, the default; `top` or `left` draws a bar in the family's line along that side. A top bar moves nothing the card holds, so the heads of a row of cards stand at one height, whichever bar each has. A left bar, the side bar, lies on the card's edge: it is a box in the family's line down the card's left side, as tall as the card and with its corners, under the card's box, which stands the bar's thickness in from the left. The bar is what shows between the two, so it follows both rounded corners from top to bottom, at any width and height.
 
 ### `level`
 
@@ -208,7 +214,7 @@ A block draws one item of a pattern, or stands alone where content places it.
 
 ### `aside`
 
-- **Form:** a box with rounded corners on its colour family's fill, with a bar in the family's line along its left side. It holds a head, a command and a text, one under another, each where the content gives it. The command stands in a `code` block, as one plain run.
+- **Form:** a box with rounded corners on its colour family's fill, with a bar in the family's line along its left side, drawn on its edge as a card's side bar is ([`card`](#card)). It holds a head, a command and a text, one under another, each where the content gives it. The command stands in a `code` block, as one plain run.
 - **Fields:** `head`, `command` and `text`, each optional.
 - **Options:** none. Its code block stays `neutral`, as a card's tag does.
 
@@ -359,10 +365,11 @@ Each component's file declares its own colour family, or none. An item that name
 - **`neutral`:** the blocks `card`, `level`, `tag`, `group`, `code`, `aside` and `connector`, the web parts `header`, `title` and `section`, and the web blocks [`field`](#field) and [`cell`](#cell). A field in `error` takes `red`. A cell paints only its sign from its family.
 - **`blue`:** the web block [`button`](#button). A `disabled` button takes `neutral`.
 - **None:** the patterns, the web parts `navigation`, `sections`, `form` and `table`, and the web blocks `link` and `row`. None of them takes a colour from a family.
+- **By place:** `groups` with `hue: places` gives its groups families by their place, which its options list ([`groups`](#groups-which-items-belong-together)). `layers` gives its levels an order's steps instead ([*An order's steps*](#an-orders-steps)).
 
 A text in a family's text lies on that family's fill, whose contrast the capability's `files.md` describes under *The foundations*. On the surface, a card's texts take the shared roles `text-primary` and `text-secondary` instead. So a run of a card's text reads the family only where the card is tinted.
 
-A level, a group, a code block and an aside always lie on their family's fill, so their heads read the family's text. So do a level's and an aside's text and a code block's plain runs. A code block's prompts and comments take `text-secondary`, and its commands `accent`, whatever its family.
+A level, a group, a code block and an aside always lie on their family's fill, so their heads read the family's text. So do a level's and an aside's text and a code block's plain runs. A code block's prompts and comments take `text-secondary`, and its commands `accent`, whatever its family. A group keeps its head's contrast in each family its place gives it, since the foundations pair each family's text with its fill, and a card it holds keeps its own family, `neutral`.
 
 A header, a title and a section lie on the page's `background`, or on their family's fill where tinted. A link takes `accent`, and a field's note `text-secondary`. A button and a field's box lie on their family's fill, and their text reads the family's text.
 
@@ -372,8 +379,8 @@ A connector's line takes its family's text, not its line. Nothing beside the lin
 
 `layers` gives each of its levels a step of an order by default, and is the starter's only pattern whose point is an order (visual-communication DEC-032 point 3). A brand gives the order two ends in each of its modes, the first at least as far from the page as the last, and the engine spreads them evenly over the levels drawn, in Oklab, as Cynthia Brewer's sequential schemes show an order. A brand that gives no ends draws every step as the neutral family's fill, so every level alike. A step paints as a family: a part painted from its family's fill or line takes the step's colour, and a part painted from its family's text takes the order's text, which the brand keeps legible on both ends (the capability's `files.md`, under *The foundations*).
 
-- **What does not show a step.** A part painted from its family's line over its own fill takes the fill's colour there, so a tinted card's and a level's edge, a card's bar on a tinted card, and an aside's bar do not show it. A card with `fill: plain` lies on the surface, so only its bars show it. A component that declares its own family keeps it inside a level, as on any family's fill: a card's or a group's tag, a group's items, and an aside's code block.
-- **What may fail on one.** A step may lie far in lightness from every family's fill, so a part that keeps its contrast on every family may fall below it on a step, measured as drawn (the capability's `components.md`, under *Values, states and colour*). The starter's owner audited each component that paints from its family on the steps, for the two kinds of part that may fail:
+- **What does not show a step.** A part painted from its family's line over its own fill takes the fill's colour there, so a tinted card's and a level's edge do not show it. A card's side bar on a tinted card, and an aside's bar, lie beside the box but take the step's colour as the box does, so they join it into one shape and do not show it either. A card with `fill: plain` lies on the surface, so only its bars show it. A component that declares its own family keeps it inside a level, as on any family's fill: a card's or a group's tag, a group's items, and an aside's code block.
+- **What may fail on one.** A step may lie far in lightness from every family's fill, so a part that keeps its contrast on every family may fall below it on a step, measured as drawn (the capability's `components.md`, under *Values, states and colour*). The starter's releaser audited each component that paints from its family on the steps, for the two kinds of part that may fail:
   - **A part painted with a shared role over the step.** A code block's prompts and comments, in `text-secondary`, and its commands, in `accent`, and a tinted header's links, in `accent`. Under the neutral brand (the capability's `files.md`, under *The neutral brand*) each falls below its contrast, so a code block or a tinted header drawn as a level fails there.
   - **A part painted with the order's text over a fill outside its family,** such as a card's text on the surface. None of the starter's components draws one on a step: a plain card's texts take shared roles, and the parts that paint their family's text off its fill, a sign and a field's edge, are drawn on a step only within the step's own fill, or, for a sign, only for a concept, which a step never names.
 - **The default passes.** The `level`, which draws the levels, and a `card` with `fill: tint`, a `tag`, a `group`, an `aside`, a `button`, a `field`, and a `title` and a `section` with `fill: tint` paint each text and sign that lies on the step itself in the order's text, which the neutral brand (the capability's `files.md`, under *The neutral brand*) keeps legible on every step. The check finds what falls below its contrast where it is drawn, as for any family (the capability's `checks.md`, `contrast-drawn`).
@@ -437,7 +444,6 @@ At the defaults a connector's line is as wide as a line drawn on its own, not as
 ## What the starter leaves out, for now
 
 - **A picture's points.** No component of the starter draws a picture with points, so a tie ends at a picture's box, never at a point in it. A picture file has no points (visual-communication DEC-025 point 7), and no producer ships yet, so no piece holds a produced picture whose points a block could expose (the capability's `outputs.md`, under *Produced pictures*).
-- **A colour family for each place** of a list (project-kit#3129). An order's levels take its steps instead ([*An order's steps*](#an-orders-steps)).
 - **A legend in a column,** or one the engine fills from the concepts a page names. A legend's entries stand in one row, and content lists each (visual-communication DEC-036 point 6).
 - **The other patterns and blocks** of the starter's second wave (project-kit#3129).
 - **Other arrangement fields.** A panel's `span` and a cell's are the only ones, so no other item chooses its own size or place in its list.

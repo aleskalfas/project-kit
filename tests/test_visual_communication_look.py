@@ -104,7 +104,7 @@ from tests.visual_communication_project import (
 
 LOCK = ["foundations 1.0.0", "test-brand 1.0.0", "tests 1.0.0"]
 CODE = TEST_BRAND / "fonts" / "SourceCodePro-Regular.ttf"
-BRAND_TOKENS = "visual/libraries/test-brand/1.0.0/tokens/base.tokens.json"
+BRAND_TOKENS = "visual/libraries/test-brand/brand/1.0.0/tokens/base.tokens.json"
 
 
 @pytest.fixture(autouse=True)
@@ -2028,7 +2028,7 @@ def test_a_stale_picture_is_drawn_as_it_stands(flow: Path) -> None:
 def a_brand_of_two_families(root: Path) -> None:
     """The test brand with a body type of two families: a cut of Source Sans Pro with no
     `ř`, then Source Sans Pro, which measures it."""
-    brand = root / "visual" / "libraries" / "test-brand" / "1.0.0"
+    brand = root / "visual" / "libraries" / "test-brand/brand" / "1.0.0"
     font = TTFont(brand / "fonts" / "SourceSansPro-Regular.otf")
     held = [code for code in font.getBestCmap() or {} if code != ord("ř")]
     options = subset.Options()
@@ -2151,7 +2151,7 @@ def test_a_published_lock_that_does_not_hold_still_stops_the_drawing(tmp_path: P
     root = drawing_project(tmp_path, state="published", released=False, picture=False, lock=lock)
     shown = run_look(root, PIECE)
     assert shown.returncode == 1
-    assert "tests@1.2.0, which the project does not hold" in shown.stderr
+    assert "`tests@1.2.0`, which the project does not hold" in shown.stderr
     assert "not yet released" not in shown.stderr
 
 
@@ -2161,7 +2161,7 @@ def test_a_library_a_final_pieces_content_uses_still_stops_the_drawing(tmp_path:
     )
     shown = run_look(root, PIECE)
     assert shown.returncode == 1
-    assert "the lock does not name `tests`, which the piece uses" in shown.stderr
+    assert "the lock does not name `tests` (at `tests/parts`), which the piece uses" in shown.stderr
 
 
 def test_a_piece_the_location_lacks_is_refused(flow: Path) -> None:
@@ -2172,10 +2172,11 @@ def test_a_piece_the_location_lacks_is_refused(flow: Path) -> None:
 
 def test_a_project_with_no_visual_work_is_refused_and_records_no_location(tmp_path: Path) -> None:
     root = project(tmp_path)
+    before = written(root)
     shown = run_look(root, PIECE)
     assert shown.returncode == 1
     assert shown.stderr == f"error: the project holds no visual work, so no piece `{PIECE}`\n"
-    assert written(root) == {}
+    assert written(root) == before
 
 
 def test_a_lock_that_does_not_hold_is_refused(tmp_path: Path) -> None:
@@ -2188,7 +2189,7 @@ def test_a_lock_that_does_not_hold_is_refused(tmp_path: Path) -> None:
 
 
 def test_a_font_with_no_file_refuses_before_anything_is_written(flow: Path) -> None:
-    (flow / "visual/libraries/test-brand/1.0.0/fonts/SourceSansPro-Regular.otf").unlink()
+    (flow / "visual/libraries/test-brand/brand/1.0.0/fonts/SourceSansPro-Regular.otf").unlink()
     before = written(flow)
     shown = run_look(flow, PIECE)
     assert shown.returncode == 1
@@ -2790,7 +2791,10 @@ def test_where_no_browser_runs_the_report_says_what_stopped_it_under_which_lock(
         f"stopped: no image; the page files and report.json lie in "
         f"{viewing.folder_of(PIECE, 'html')}/"
     )
-    assert lines[2] == "lock: foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
+    assert lines[2] == (
+        "lock: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)"
+    )
     assert lines[4:] == [
         *(f"go on: {way}" for way in viewing.ways_on(PIECE)),
         f"for an agent: {viewing.FOR_AN_AGENT}",
@@ -3011,7 +3015,7 @@ def test_a_piece_that_cannot_be_drawn_refuses_either_renderer_alike(
         root = drawing_project(tmp_path, lock=lock)
     elif case == "a font with no file":
         root = html_flow(tmp_path, program=False)
-        (root / "visual/libraries/test-brand/1.0.0/fonts/SourceSansPro-Regular.otf").unlink()
+        (root / "visual/libraries/test-brand/brand/1.0.0/fonts/SourceSansPro-Regular.otf").unlink()
     else:
         root = project(tmp_path)
     name_browser(root, write_program(tmp_path / "browser" / "chromium"))

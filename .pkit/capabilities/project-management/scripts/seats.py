@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — seats (DEC-059 point 3).
@@ -37,7 +38,9 @@ Backlog and In Progress (point 7).
 The Tasks come from the same listing of open issues. Each Task's owner comes
 from the ownership seam's fold of its whole log (`_lib/instance_ownership`,
 ADR-041 point 7), judged against the seats' holders this run read. A Task's
-log is read only once a seat's state issue logs a release. The pull request is
+log is read only once a seat's state issue logs a release. It is folded so even
+where the topology records where owner summaries live, since a seat's release
+clears the summaries that named the Tasks it left (DEC-086 point 3). The pull request is
 the open one from the Task's branch, `<type>/<N>-<slug>` (DEC-013), read in one
 listing.
 
@@ -48,7 +51,9 @@ open milestone, a seat that builds and names no pool, and a milestone whose
 `Pool:` line names an undeclared pool. It counts the Tasks in Backlog in no
 pool, such as those a forced close left, and, for each seat, the Tasks in
 Backlog it owns outside the pools it serves. Such a Task's log is folded only
-where some seat could own it outside its pools.
+where some seat could own it outside its pools. Where the topology records
+where owner summaries live (DEC-086), the owner is the seat the Task's summary
+names, read in the same listing, and no log is read.
 
 Where this code cannot read the topology in full, the listing shows what it
 read and warns of what it did not understand (DEC-061 point 9).
@@ -115,8 +120,8 @@ VERB = "seats"
 #: The fields of the one listing of open issues: the state issues no seat names,
 #: the Tasks in Review a released seat left, and the Tasks the pools hold back.
 #: `id`, the issue's node id, joins a row to its card where the board carries
-#: the state.
-LIST_FIELDS = "number,title,labels,assignees,milestone,state,id"
+#: the state. `body` holds an owner summary kept in the description (DEC-086).
+LIST_FIELDS = "number,title,labels,assignees,milestone,state,id,body"
 
 #: How many open issues, and open pull requests, one listing reads.
 LIST_LIMIT = state_issues.OPEN_LIMIT
@@ -325,7 +330,9 @@ def held_back(
     A Task's owner is folded from its whole log by the ownership seam, against
     the seats' holders this run read, and only where some seat could own it
     outside its pools: a Task assigned to an account, in no pool or in a pool
-    that not every seat that builds serves."""
+    that not every seat that builds serves. Where the topology records where
+    owner summaries live, the owner is the seat the Task's summary names, read
+    from the listing, and no log is read (DEC-086 point 3)."""
     tree = snap.topology
     builders = [seat for seat in tree.active if seat.builds]
     by_number = {seat.number: seat for seat in tree.seats}
@@ -345,18 +352,32 @@ def held_back(
         ):
             continue
         number = row["number"]
-        log = ownership.read_log(number, snap.run.gh)
-        if not log.complete:
-            unread.append(
-                f"the log of #{number}, in Backlog, could not be read ({log.cause}), so whether "
-                "a seat owns it outside its pools cannot be told."
+        place = tree.owner_summary
+        if place is not None:
+            summary = ownership.read_summary(
+                labels=row.get("labels") or (),
+                body=str(row.get("body") or ""),
+                place=place,
+                seats=(seat.name for seat in tree.seats),
             )
-            continue
-        owners = set()
-        for account in accounts:
-            owners |= ownership.resolve_owner(
-                comments=log.comments, labels=(), assignee_login=account, holders=holders
-            ).owners
+            owners = {
+                seat.number
+                for seat in tree.seats
+                if summary.reading == ownership.NAMED and summary.names(seat.name)
+            }
+        else:
+            log = ownership.read_log(number, snap.run.gh)
+            if not log.complete:
+                unread.append(
+                    f"the log of #{number}, in Backlog, could not be read ({log.cause}), so "
+                    "whether a seat owns it outside its pools cannot be told."
+                )
+                continue
+            owners = set()
+            for account in accounts:
+                owners |= ownership.resolve_owner(
+                    comments=log.comments, labels=(), assignee_login=account, holders=holders
+                ).owners
         for instance in sorted(owners):
             seat = by_number.get(instance)
             if seat is not None and (pool is None or pool not in (seat.pools or ())):

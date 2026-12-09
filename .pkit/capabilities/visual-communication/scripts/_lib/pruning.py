@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import copies, current_copy, fingerprint, records
+from _lib import copies, current_copy, fingerprint, places, records
 from _lib import pipeline as pl
 from _lib.files import Change, FileError, read_bound, without_binding
 from _lib.libraries import PROJECT_SOURCE, Held, LibraryError, Version
@@ -82,18 +82,26 @@ class Removed:
     version: Version
     folder: Path
     serving: Version
+    place: places.Place | None = None
 
     @property
     def label(self) -> str:
         return f"{self.name}@{self.version}"
 
+    @property
+    def said(self) -> str:
+        """The version as a message names it, by its place too (DEC-084 point 4)."""
+        return places.said(self.label, self.place)
+
 
 @dataclass(frozen=True)
 class Spared:
-    """A version the run keeps, and why, in words."""
+    """A version the run keeps, and why, in words, and the version as a message names it,
+    by its place too (DEC-084 point 4)."""
 
     label: str
     why: str
+    said: str = ""
 
 
 @dataclass(frozen=True)
@@ -127,14 +135,14 @@ def plan(root: Path, location: str, held: Held | None = None) -> Planned:
     spared: list[Spared] = []
     for name in held.names():
         for version in held.versions(name):
-            label = f"{name}@{version}"
             why = why_kept(held, name, version, holders)
             if why:
-                spared.append(Spared(label, why))
+                spared.append(Spared(f"{name}@{version}", why, held.said(name, version)))
                 continue
             folder = held.folders[name][version]
             pl.writable(root, folder)
-            removed.append(Removed(name, version, folder, _serving(held, name, version)))
+            serving = _serving(held, name, version)
+            removed.append(Removed(name, version, folder, serving, held.place(name)))
     list_file = root / held.list_path
     text = _list_text(root, list_file, removed) if removed else None
     return Planned(root, tuple(removed), tuple(spared), tuple(kept), list_file, text)
@@ -159,13 +167,14 @@ def report(planned: Planned) -> list[str]:
     if planned.removed:
         lines.append("lies behind, to remove with its entry in the list:")
         lines += [
-            f"  {each.label}: {_rel(planned.root, each.folder)}; {each.name}@{each.serving} "
+            f"  {each.said}: {_rel(planned.root, each.folder)}; "
+            f"{places.said(f'{each.name}@{each.serving}', each.place)} "
             f"serves in its place"
             for each in planned.removed
         ]
     if planned.spared:
         lines.append("spared:")
-        lines += [f"  {each.label}: {each.why}" for each in planned.spared]
+        lines += [f"  {each.said or each.label}: {each.why}" for each in planned.spared]
     under = list(_under(planned))
     if under:
         lines.append(
@@ -190,7 +199,7 @@ def removed_lines(planned: Planned) -> list[str]:
     """What a run says once it has removed each version, a line each."""
     shown = _rel(planned.root, planned.list_file)
     return [
-        f"removed {each.label}: {_rel(planned.root, each.folder)}, and its entry in {shown}"
+        f"removed {each.said}: {_rel(planned.root, each.folder)}, and its entry in {shown}"
         for each in planned.removed
     ]
 
@@ -209,7 +218,8 @@ def why_kept(held: Held, name: str, version: Version, holders: Sequence[Holder])
     if held.source(name) == PROJECT_SOURCE and not released:
         return "it is the project's own, not yet released, and holds work that lies nowhere else"
     below = [
-        f"{each.said} locks {name}@{locked}, below it in its major, and may still move to it"
+        f"{each.said} locks {held.said(name, locked)}, below it in its major, and may still move "
+        f"to it"
         for each in holders
         if each.moves
         and (locked := _parsed(each.lock.get(name))) is not None
@@ -220,18 +230,20 @@ def why_kept(held: Held, name: str, version: Version, holders: Sequence[Holder])
         return "; ".join(below)
     newer = [each for each in held.versions(name) if each > version]
     if not newer:
-        return f"it is the last version of `{name}`: nothing newer stands"
+        return f"it is the last version of {held.said(name)}: nothing newer stands"
     serving = _readable_newer(held, name, version)
     if not serving:
         builders = _building_on(held, name, version.major)
         built = f", and `builds-on` names that major in {', '.join(builders)}" if builders else ""
         return (
-            f"it is the newest version of `{name}` {version.major} that the installed capability "
+            f"it is the newest version of {held.said(name)} {version.major} that the installed "
+            f"capability "
             f"reads, which a first lock takes{built}"
         )
     if released and not any(held.released(name, each) for each in serving):
         return (
-            f"it is the newest release of `{name}` {version.major}, which the library's next "
+            f"it is the newest release of {held.said(name)} {version.major}, which the library's "
+            f"next "
             f"release is compared with"
         )
     return ""
@@ -383,9 +395,10 @@ def _serving(held: Held, name: str, version: Version) -> Version:
 
 
 def _building_on(held: Held, name: str, major: int) -> list[str]:
-    """Each version the location holds whose `builds-on` names `name` at `major`, by label."""
+    """Each version the location holds whose `builds-on` names `name` at `major`, as a message
+    names it, by its place too."""
     return [
-        f"{other}@{version}"
+        held.said(other, version)
         for other in held.names()
         for version in held.versions(other)
         if held.file_fault(other, version) is None
@@ -398,12 +411,12 @@ def _building_on(held: Held, name: str, major: int) -> list[str]:
 
 def _under(planned: Planned) -> list[tuple[Kept, list[str]]]:
     """Each kept export made under a version the run removes, with each such version."""
-    gone = {(each.name, str(each.version)) for each in planned.removed}
+    gone = {(each.name, str(each.version)): each.said for each in planned.removed}
     found = []
     for kept in planned.kept:
         if kept.lock is None:
             continue
-        labels = [f"{name}@{v}" for name, v in sorted(kept.lock.items()) if (name, v) in gone]
+        labels = [gone[name, v] for name, v in sorted(kept.lock.items()) if (name, v) in gone]
         if labels:
             found.append((kept, labels))
     return found
@@ -427,7 +440,7 @@ def _list_text(root: Path, list_file: Path, removed: Sequence[Removed]) -> str:
             text = records.without_entry(text, str(each.version), path, each="version")
         except records.RecordError as exc:
             raise pl.Refused(
-                f"{shown} cannot lose the entry of {each.label} as text: {exc}. The run removes "
+                f"{shown} cannot lose the entry of {each.said} as text: {exc}. The run removes "
                 f"nothing"
             ) from exc
     return text

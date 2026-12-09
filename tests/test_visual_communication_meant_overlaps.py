@@ -51,7 +51,7 @@ from tests.test_visual_communication_pipeline import (
     released_entry,
 )
 from tests.test_visual_communication_pipeline import write_content as write_body
-from tests.visual_communication_project import bound, project, write, write_list, yaml_text
+from tests.visual_communication_project import bound, place, project, write, write_list, yaml_text
 from tests.visual_engine import block, draw, top
 
 boxes, checks, findings, layout, rendering, svg_declaration, pdf_declaration, html_declaration = (
@@ -135,7 +135,7 @@ def release(root: Path, name: str, version: str = "1.0.0", **source: str) -> Non
     entry = dict(listed[name])
     if source:
         entry["source"] = dict(source)
-    folder = root / "visual" / "libraries" / name / version
+    folder = root / "visual" / "libraries" / place(name) / version
     entry["versions"] = {**entry["versions"], version: released_entry(folder, name)}
     listed[name] = entry
     write_list(root, listed)
@@ -153,7 +153,7 @@ def card(
     components, and, where `released`, that version marked released once it holds it. The
     piece's own component is never released."""
     root = drawing_project(tmp_path, picture=False)
-    folder = LOCAL if holder == OWN else f"visual/libraries/{holder}/1.0.0/components"
+    folder = LOCAL if holder == OWN else f"visual/libraries/{place(holder)}/1.0.0/components"
     write(root / folder / "badged.yaml", badged(**words))
     if released and holder != OWN:
         release(root, holder)
@@ -217,7 +217,7 @@ def test_a_released_version_whose_folder_changed_since_it_was_listed_gives_no_fa
     tmp_path: Path,
 ) -> None:
     root = card(tmp_path / "named")
-    held = root / "visual/libraries/tests/1.0.0/components/badged.yaml"
+    held = root / "visual/libraries/tests/parts/1.0.0/components/badged.yaml"
     held.write_text(held.read_text(encoding="utf-8").replace("A card whose", "A new card whose"))
     [(label, level, where, message)] = overlaps(root)
     assert (label, level, where) == (boxes.BOX_OVERLAP, findings.ATTENTION, BOX)
@@ -245,7 +245,7 @@ def test_a_shipped_copy_listed_with_the_hash_the_capability_records_reads_as_rel
     a word in it the fact; once the folder changes, it no longer does."""
     root = drawing_project(tmp_path, picture=False, released=True)
     assert checks.Reading(checks.Held(root, "visual")).word_given("foundations@1.0.0")
-    write(root / "visual/libraries/foundations/1.0.0/components/badged.yaml", badged())
+    write(root / "visual/libraries/standard/foundations/1.0.0/components/badged.yaml", badged())
     assert not checks.Reading(checks.Held(root, "visual")).word_given("foundations@1.0.0")
 
 
@@ -352,7 +352,7 @@ def sheet(tmp_path: Path, *named: str) -> Path:
         },
         preferred={"width": "=@size.figure", "height": "=@space.4 * 4"},
     )
-    write(root / "visual/libraries/tests/1.0.0/components/sheet.yaml", top)
+    write(root / "visual/libraries/tests/parts/1.0.0/components/sheet.yaml", top)
     pages = [{"id": "a", "layout": "one", "head": "A"}]
     write(root / PIECE_FOLDER / "content.en.yaml", yaml_text(bound("content", pages=pages)))
     return root

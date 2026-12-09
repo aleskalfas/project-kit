@@ -424,7 +424,10 @@ def hidden_pixels(tests: ModuleType, face: Path | None) -> Iterator[list[Read]]:
     held = reads._partly, names["FONT"]
     with any_ink(tests.viewing_tool) as ink_of:
 
-        def partly(page: Any, span: Any, strong: Any, element: str) -> Iterator[Any]:
+        def partly(
+            page: Any, text: Any, line: Any, index: int, after: Any, strong: Any, at: Any
+        ) -> Iterator[Any]:
+            span = line[index]
             ink = ink_of(strong)
             if ink:
                 shows = page._shown(span, strong)
@@ -794,7 +797,7 @@ def _where(missed: Sequence[tuple[Drawn, Loss]]) -> str:
 def importable(folder: Path) -> None:
     """Put `folder` on the import path, once."""
     if str(folder) not in sys.path:
-        sys.path.insert(0, str(folder))
+        sys.path.insert(0, str(folder))  # noqa: TID251  # the probe runs by path and imports the repository's scripts as a package
 
 
 def ems_of(args: argparse.Namespace) -> tuple[float, ...]:

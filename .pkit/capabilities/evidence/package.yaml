@@ -9,3 +9,6 @@ commands:
   validate:
     script: scripts/validate.py
     help: Validate `[ev:slug]` citations under a scope directory against `evidence.yaml`.
+  add:
+    script: scripts/add.py
+    help: Add evidence records to the `evidence.yaml` of the scope a directory lies in, all or none, reading one record's excerpt from standard input.

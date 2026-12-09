@@ -32,15 +32,12 @@ point 5).
 
 from __future__ import annotations
 
-import json
-import sys
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from _lib import (
-    backbone,
     before_after,
     copies,
     current_copy,
@@ -49,6 +46,7 @@ from _lib import (
     layout,
     libraries,
     rebranding,
+    settled,
 )
 from _lib import location as loc
 from _lib import pipeline as pl
@@ -56,11 +54,6 @@ from _lib.before_after import Side
 from _lib.files import FileError, load_bound
 from _lib.libraries import Held
 from _lib.reading import ReadError
-
-#: The backbone's reading of a comparison's base (COR-054 point 5), and its version this
-#: capability reads.
-BASE_ARGV = ("pkit", "repository", "base", "--json")
-READING_VERSION = 1
 
 #: As much of a commit as a person needs to find it.
 SHORT = 12
@@ -157,20 +150,10 @@ def base_commit(root: Path, base: str | None) -> str:
     (COR-054 points 3 and 5). What the backbone says on standard error, such as a base read
     from a local branch, is passed on. Raises Refused where the reading gives no answer, or
     the base resolves to nothing (COR-054 point 4)."""
-    argv = [*BASE_ARGV, *(() if base is None else (f"--base={base}",))]
-    shown = " ".join(BASE_ARGV)
     try:
-        proc = backbone.run(argv, cwd=root, capture_output=True, text=True, check=False)
-    except OSError as exc:
-        raise pl.Refused(f"`pkit` could not be run ({exc})") from exc
-    if proc.stderr:
-        sys.stderr.write(proc.stderr)
-    try:
-        document = json.loads(proc.stdout or "")
-    except ValueError:
-        document = None
-    if proc.returncode != 0 or not isinstance(document, Mapping):
-        raise pl.Refused(f"`{shown}` exited {proc.returncode} without its document")
+        document = settled.document(root, base)
+    except settled.Unanswered as exc:
+        raise pl.Refused(str(exc)) from exc
     return fork_of(document)
 
 
@@ -179,13 +162,9 @@ def fork_of(document: Mapping[str, Any]) -> str:
     it. The document is read by its keys (ADR-097 point 3): a base that is not an object,
     and a fork that is missing or not a commit, are a base that resolves to nothing, never
     a commit. Raises Refused for those, and for a version this capability does not read."""
-    shown = " ".join(BASE_ARGV)
-    version = document.get("schema_version")
-    if type(version) is not int or version != READING_VERSION:
-        raise pl.Refused(
-            f"`{shown}` answered schema_version {version!r}; this capability reads "
-            f"{READING_VERSION}"
-        )
+    problem = settled.version_problem(document)
+    if problem is not None:
+        raise pl.Refused(problem)
     found = document.get("base")
     found = found if isinstance(found, Mapping) else {}
     fork = found.get("fork")
@@ -266,7 +245,7 @@ def _stated(moved: libraries.Moved) -> tuple[str, ...]:
     clash or lost end versions named go past (DEC-019 point 7)."""
     return (
         *(
-            f"held back: {held.label}: {'; '.join(reason.said for reason in held.reasons)}"
+            f"held back: {held.shown}: {'; '.join(reason.said for reason in held.reasons)}"
             for held in moved.held_back
         ),
         *moved.below,
@@ -310,8 +289,8 @@ def report(
     after, where it is not the before (`_rebranded`)."""
     name, lock = look.piece.name, look.before.lock
     if lock is not None:
-        yield f"before: {look.before.said}: {versions_said(lock)}"
-    yield f"after: {look.after_said}: {versions_said(look.after)}"
+        yield f"before: {look.before.said}: {look.held.lock_said(lock)}"
+    yield f"after: {look.after_said}: {look.held.lock_said(look.after)}"
     if lock == look.after:
         yield "the two locks are one"
     yield from _release(look)
@@ -340,7 +319,8 @@ def _rebranded(look: Look, after: Side, moved: Mapping[str, str] | None) -> Iter
     for lock in (look.before.lock, moved):
         brands = rebranding.moved(look.held, lock, look.after)
         if brands is not None:
-            yield from rebranding.said(*brands, after.unfollowed, why=after.why)
+            was, now = (look.held.said(brand) for brand in brands)
+            yield from rebranding.said(was, now, after.unfollowed, why=after.why)
             return
 
 
@@ -371,8 +351,3 @@ def _stale(before: Side, after: Side) -> Iterator[str]:
             said.setdefault((output, tuple(changes)), []).append(side)
     for (output, changes), named in sorted(said.items()):
         yield f"stale, {' and '.join(named)}: `{output}`: {'; '.join(changes)}"
-
-
-def versions_said(lock: Mapping[str, str]) -> str:
-    """A lock in words."""
-    return ", ".join(f"{library} {lock[library]}" for library in sorted(lock))

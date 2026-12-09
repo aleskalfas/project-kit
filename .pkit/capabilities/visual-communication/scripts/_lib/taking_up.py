@@ -6,7 +6,8 @@ point 8, DEC-017 points 1, 3, 5 and 8).
   way back (DEC-017 point 5). A piece set final by hand names no version handed out, so it is
   refused: marking it final names one (`marking`).
 - **Under a name no piece holds,** of the name shape, where nothing lies in the location's
-  `pieces/` under it yet.
+  `pieces/` under it yet, and no series holds, as its own or as a reserved entry's
+  (`series_names`).
 - **Copied whole, but for its past** (`PAST`): its record of exports, its findings record, and
   the folders of the files handed out and of a current copy. A renderer that draws into a
   lasting medium keeps a record of what it last drew (DEC-005 point 11). No such renderer
@@ -26,8 +27,8 @@ point 8, DEC-017 points 1, 3, 5 and 8).
   cannot read stops nothing: the run says so.
 - **It only reads the final piece** (DEC-017 point 3), whose folder stays as it was.
 - **Refused before any write** (`plan`): a piece with no version handed out, a name taken or
-  not a piece's name, a version whose lock cannot be read, and a file reached through a link,
-  whether one it copies or one it writes.
+  not a piece's name, a name a series holds, a version whose lock cannot be read, and a file
+  reached through a link, whether one it copies or one it writes.
 - **Written as one change** (`write`): the new folder is staged whole beside its place, then
   moved in at once, so a write that fails leaves no part of it.
 """
@@ -40,10 +41,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import copies, current_copy, exports, fingerprint, location, records
+from _lib import copies, current_copy, exports, fingerprint, location, records, series_names
 from _lib import pipeline as pl
 from _lib.files import Change, FileError, refuse_links
 from _lib.fingerprint import COPY_PLACE, CURRENT_COPY, HANDED_OUT
+from _lib.libraries import Held
 
 #: What only the final piece's past holds, at the top of its folder, which a copy leaves out
 #: (DEC-017 point 8): its record of exports, its findings record, and the folders of the
@@ -80,6 +82,7 @@ def plan(piece: pl.Piece, name: str) -> Planned:
     it reads and writes checked. Raises Refused, naming what stops it, so `write` refuses
     nothing."""
     target = pl.new_piece_folder(piece.root, piece.location, name)
+    series_names.refuse_new_piece(piece.root, piece.location, name)
     number = _handed_out(piece)
     version = _version(piece, number)
     lock = _lock(piece, version)
@@ -100,11 +103,11 @@ def write(planned: Planned, change: Change) -> None:
     change.commit()
 
 
-def report(planned: Planned) -> list[str]:
-    """What a copy says, a line each: the lock it pinned, what changed since the version
-    handed out, and the new piece."""
+def report(planned: Planned, held: Held) -> list[str]:
+    """What a copy says, a line each: the lock it pinned, each version named by its place too
+    where `held` holds it, what changed since the version handed out, and the new piece."""
     piece, number = planned.piece, planned.number
-    locked = ", ".join(f"{library} {planned.lock[library]}" for library in sorted(planned.lock))
+    locked = held.lock_said(planned.lock)
     return [
         f"lock of version {number} pinned: {locked}",
         *planned.changed,

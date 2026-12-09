@@ -31,6 +31,8 @@ pkit:
         - project-management:DEC-076
         - project-management:DEC-081#3
         - project-management:DEC-081#4
+        - project-management:DEC-085#8
+        - project-management:DEC-085#11
       artefact:
         - TERM-topology
         - TERM-seat
@@ -308,7 +310,11 @@ Defined in [TERM-ready-task](../glossary.md#term-ready-task--ready-task).
 
 **Why:** An agent that builds needs work that no other agent holds, and whose prerequisites are done. A [Task](../glossary.md#term-task--task) that meets both is ready, and the [seats](../glossary.md#term-seat--seat) that build take their work from the ready Tasks ([DEC-059 point 7](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool)).
 
-A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instance--instance) owns, whose `## Dependencies` section names no open [issue](../glossary.md#term-issue--issue) (DEC-059 point 7). In a [project](../../core/glossary.md#term-project--project) with a [topology](../glossary.md#term-topology--topology), a Task In Progress whose [ownership](../glossary.md#term-ownership--ownership) no longer counts is ready too ([DEC-059 point 9](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)). Where the topology declares no [pool](../glossary.md#term-pool--pool), every seat shares the ready Tasks.
+A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instance--instance) owns, and that is shown free of unfinished prerequisites (DEC-059 point 7). With the [checks of waits](../glossary.md#term-checks-of-waits--checks-of-waits) off, its `## Dependencies` section names no open [issue](../glossary.md#term-issue--issue). With them on, no [wait](../glossary.md#term-wait--wait) of its own or of an ancestor's is open (DEC-085 points [8](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
+
+With the checks on, its waits must also be read in full, and it must declare them or that it waits for nothing. Otherwise nothing shows it free of unfinished prerequisites, so it is held back (DEC-085 point 8).
+
+In a [project](../../core/glossary.md#term-project--project) with a [topology](../glossary.md#term-topology--topology), a Task In Progress whose [ownership](../glossary.md#term-ownership--ownership) no longer counts is ready too ([DEC-059 point 9](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)). Where the topology declares no [pool](../glossary.md#term-pool--pool), every seat shares the ready Tasks.
 
 **Attributes:** None.
 
@@ -317,7 +323,7 @@ A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instanc
 - A seat that builds takes its next Task from the ready Tasks that fall in its [scope](../glossary.md#term-scope--scope) (DEC-059 point 7).
 - Where the topology declares pools, a seat that builds takes only the ready Tasks of its pools ([DEC-061 point 5](../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#5-a-seat-that-builds-chooses-its-work-only-from-its-pools)).
 
-**States:** A Task becomes ready once it is in Backlog with no [owner](../glossary.md#term-owner--owner) and its dependencies are closed. It stops being ready once an instance owns it. A Task In Progress becomes ready again once its ownership stops counting (DEC-059 point 9).
+**States:** A Task becomes ready once it is in Backlog with no [owner](../glossary.md#term-owner--owner) and is shown free of unfinished prerequisites. It stops being ready once an instance owns it. A Task In Progress becomes ready again once its ownership stops counting (DEC-059 point 9).
 
 **Always true:**
 
@@ -341,6 +347,7 @@ A clone is a working copy of a [project](../../core/glossary.md#term-project--pr
 
 - A clone with a number is an instance (DEC-035 point 1).
 - A clone holds at most one seat (DEC-059 point 4).
+- A linked worktree of a clone that keeps no identity of its own shares the clone's number, clone key and seat. So a session in the worktree acts as the clone (DEC-035 point 1 and DEC-059 point 6).
 
 **States:** None.
 
@@ -531,6 +538,7 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 **Seat:**
 
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md)
+- [UC-062 — Have the reviewers my change requires review my pull request, and land it](../use-case-model/use-cases/030-review-and-land/UC-062-review-and-land.md)
 - [UC-082 — Set up my project's topology in the project's committed configuration, so that every clone reads the same seats](../use-case-model/use-cases/040-work-in-parallel/UC-082-set-up-topology.md)
 - [UC-083 — Plan an intent into Tasks that one agent can each finish](../use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md)
 - [UC-084 — Take my next ready Task, and build it up to its merge](../use-case-model/use-cases/040-work-in-parallel/UC-084-take-next-task.md)
@@ -586,6 +594,7 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 **Clone:**
 
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md)
+- [UC-062 — Have the reviewers my change requires review my pull request, and land it](../use-case-model/use-cases/030-review-and-land/UC-062-review-and-land.md)
 - [UC-063 — Plan an intent into an EPIC and its work, filed once I approve the batch plan](../use-case-model/use-cases/010-plan/UC-063-plan-intent.md)
 - [UC-082 — Set up my project's topology in the project's committed configuration, so that every clone reads the same seats](../use-case-model/use-cases/040-work-in-parallel/UC-082-set-up-topology.md)
 - [UC-083 — Plan an intent into Tasks that one agent can each finish](../use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md)
@@ -610,6 +619,7 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 **Instance:**
 
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md)
+- [UC-062 — Have the reviewers my change requires review my pull request, and land it](../use-case-model/use-cases/030-review-and-land/UC-062-review-and-land.md)
 - [UC-083 — Plan an intent into Tasks that one agent can each finish](../use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md)
 - [UC-084 — Take my next ready Task, and build it up to its merge](../use-case-model/use-cases/040-work-in-parallel/UC-084-take-next-task.md)
 - [UC-085 — Never work on a Task another agent already works on](../use-case-model/use-cases/040-work-in-parallel/UC-085-leave-task-to-its-owner.md)
@@ -624,6 +634,7 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 **Owner:**
 
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md)
+- [UC-062 — Have the reviewers my change requires review my pull request, and land it](../use-case-model/use-cases/030-review-and-land/UC-062-review-and-land.md)
 - [UC-082 — Set up my project's topology in the project's committed configuration, so that every clone reads the same seats](../use-case-model/use-cases/040-work-in-parallel/UC-082-set-up-topology.md)
 - [UC-083 — Plan an intent into Tasks that one agent can each finish](../use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md)
 - [UC-084 — Take my next ready Task, and build it up to its merge](../use-case-model/use-cases/040-work-in-parallel/UC-084-take-next-task.md)

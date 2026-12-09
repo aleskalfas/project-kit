@@ -53,6 +53,25 @@ Gates per DEC-026:
     and a refusal is printed and overridden, and the audit comment below names
     either. open-pr warns of a missing sentence; edit-pr derives nothing and
     warns of none.
+  - The waits gate ([project-management:DEC-085-issue-waits] point 9), once the
+    project turns the checks of waits on with `waits_checks`, as the default
+    branch holds it once fetched (`_lib/wait_gates`): before any PR is opened or
+    made ready, a hard reject where the change rests on another issue's work that
+    has not landed, citing a record that issue's change proposes or holding
+    commits of its branch, and its Task waits on none of it; where the change
+    merges into the default branch and cites a record of the project's own that
+    branch does not hold, unless it carries the record accepted
+    (`_lib/change_waits`); and where the key cannot be read. `--force` does not
+    clear it.
+  - The claims gate ([project-management:DEC-087-deferred-builds-claimed] point
+    4), with no key: before any PR is opened or made ready, where the change
+    merges into the default branch, a hard reject while its head owes a deferred
+    build of the project's own that its base does not, no artefact marks it at
+    the head, and no open issue the change does not close claims it with a
+    `Builds:` line; an issue the change closes counts for a name the change adds
+    to a record the base holds accepted. Refused too where the backbone gives no
+    answer of a state or the open issues cannot be read in full
+    (`_lib/change_claims`). `--force` does not clear it.
   - The clash guard (DEC-035 point 6), with an instance id set or a seat of
     a topology held: an issue another instance owns is refused before any PR
     is opened or made ready and before reviewers are requested, at
@@ -97,7 +116,8 @@ Exit codes:
   0  PR ready + issue in Review (moved there, or already there)
   1  membership or foreign-repo refusal / PR body not ready for review
      (validate-at-ready, an updated document with no sentence, or a sentence that
-     reads as a closing reference; --force overrides) / the clash guard refused an
+     reads as a closing reference; --force overrides) / the waits gate refused a
+     change that rests on unfinished work / the clash guard refused an
      issue another instance owns /
      this clone's seat could not be confirmed
   2  usage error / gate failure / illegal transition / issue not found /
@@ -107,7 +127,25 @@ Exit codes:
      could not be read, `gh pr ready` could not make it ready, the audit comment
      of a --force could not be posted, or the board carrying the state could
      not be read
+  4  held: a person's review was to be requested, and the change clashes with a
+     change ahead of it in line, so none was requested; the PR is ready and the
+     issue in Review. Run it again once that change lands (DEC-090 points 3, 6)
+  5  the same, on a clash with the base: merge the base into the branch, resolve
+     the clash, push and run it again (DEC-090 point 3)
+  6  the same, on a third clash after two merges of the base that each resolved
+     one: ask the person (DEC-090 point 8)
   *  a failed composed move-issue passes its exit code through
+
+Clashes between changes ([project-management:DEC-090-clashes-caught-before-review]):
+once the PR is ready, the change is tested on its base and the changes ahead of it in
+line (`_lib.clashes`), unless `clash_checks: false` turns the checks off. Where a
+person's review is to be requested, a clash holds or stops the request, and the issue
+still moves to Review (exits 4 to 6); where none is, the run only reports a hold, since
+`review-pr` holds the reviewers. A test that cannot be made is reported, and holds
+nothing. `--bypass-clash "<reason>"` is a person's word: a held change goes ahead of
+the one that holds it, and a change past a third clash goes on, each posted on the PR
+as an audit comment. A change ahead that clashes and is idle goes back to draft, with a
+comment, and the test runs again without it (DEC-092).
 """
 
 from __future__ import annotations
@@ -115,6 +153,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -128,6 +167,8 @@ from _lib import (
     approvals,
     axis_labels,
     bootstrap_gate,
+    change_claims,
+    clashes,
     classification_rules,
     composed_move,
     default_branch,
@@ -140,6 +181,7 @@ from _lib import (
     pr_review,
     pr_validation,
     session_guard,
+    wait_gates,
 )
 from _lib import lifecycle_inference as infer
 from _lib.audit import (
@@ -298,6 +340,16 @@ def main() -> int:
             "posted on the issue as an audit comment before any PR is opened or "
             "made ready. Qualified per DEC-046, since the validate-at-ready stop "
             "is a second gate, which --force writes past."
+        ),
+    )
+    parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help=(
+            "A person's word on a clash between changes (DEC-090 points 7 and 8): a "
+            "change held behind a change ahead goes ahead of it, and a change stopped on "
+            "a third clash goes on. Posted on the PR as an audit comment."
         ),
     )
     session_guard.add_override_argument(parser)
@@ -470,6 +522,22 @@ def main() -> int:
     except head_programs.TwoOpen as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    # The waits gate (DEC-085 point 9), before the PR is opened or made ready, once
+    # the project turns the checks of waits on: a hard reject where the change rests
+    # on unfinished work its Task waits on none of, or, into the default branch,
+    # cites a record that branch does not hold. `--force` does not clear it.
+    # The claims gate (DEC-087 point 4) follows it, with no key: a hard reject where a
+    # change into the default branch makes a deferred build owed that no open issue
+    # claims. `--force` clears neither. Both read the change once.
+    change = _change_read(args.issue_number, branch, existing_pr, config)
+    if isinstance(change, int):
+        return change
+    waits_stop = _waits_gate(args.issue_number, branch, base, change, capability_root, config)
+    if waits_stop is not None:
+        return waits_stop
+    claims_stop = _claims_gate(args.issue_number, branch, base, change, capability_root, config)
+    if claims_stop is not None:
+        return claims_stop
     move = _Move(
         args.issue_number,
         capability_root,
@@ -572,6 +640,15 @@ def main() -> int:
                 file=sys.stderr,
             )
 
+    # The test of the change on its base and the changes ahead of it in line (DEC-090
+    # point 3): a clash holds a person's review, which this run would request; with
+    # none to request, it is reported, and review-pr holds the reviewers.
+    requesting = bool(reviewers_to_add)
+    clash = _clash(args, pr_number, change, base, requesting, capability_root, config)
+    request_held = clash.stops and requesting
+    if request_held:
+        reviewers_to_add = []
+
     reviewers_requested: list[str] = []
     if pr_number is not None and reviewers_to_add:
         if _gh_pr_add_reviewers(pr_number, reviewers_to_add, config):
@@ -611,7 +688,44 @@ def main() -> int:
         return rc
 
     print(_success_line(args.issue_number, workflow))
+    if request_held:
+        return _REQUEST_HELD[clash.kind]
     return 0
+
+
+#: The exits of a run whose request for a person's review a clash holds or stops
+#: (DEC-090 points 3 and 8): held behind a change ahead, stopped on the base, or a
+#: third clash. The PR is ready and the issue in Review all the same.
+_REQUEST_HELD = {clashes.HELD: 4, clashes.BASE: 5, clashes.ASK: 6}
+
+
+def _clash(
+    args: argparse.Namespace,
+    pr_number: int | None,
+    change: _ChangeRead,
+    base: str,
+    requesting: bool,
+    capability_root: Path,
+    config: dict,
+) -> clashes.Outcome:
+    """The test of clashes once the PR is ready (DEC-090 point 3), its lines printed:
+    a stop to a person's review where one is to be requested, else a report."""
+    if pr_number is None:
+        return clashes.Outcome(clashes.OFF)
+    asked = clashes.Asked(
+        {"number": pr_number, "headRefOid": change.head, "baseRefName": base, "isDraft": False},
+        clashes.REVIEW,
+        f"pkit pm review-work {args.issue_number}",
+        args.bypass_clash,
+    )
+    outcome = clashes.check(asked, capability_root, config)
+    for line in outcome.lines:
+        print(f"  {line}", file=sys.stderr if outcome.stops else sys.stdout)
+    if outcome.stops and requesting:
+        print("  → no person's review was requested; the issue still moves to Review")
+    elif outcome.stops:
+        print("  → review-pr holds the reviewers until then; the issue still moves to Review")
+    return outcome
 
 
 # ---- helpers -----------------------------------------------------------
@@ -1059,6 +1173,131 @@ def _unaudited(pr_number: int | None, opened_url: str | None) -> str:
         f"again, since the PR is ready: undo it with `{undo}` and run again, or say on the PR "
         "what --force passed."
     )
+
+
+@dataclass(frozen=True)
+class _ChangeRead:
+    """A change as the gates on putting it up for review read it: its PR, None before
+    one is open, its head, whether it comes from a fork, and the issues it closes."""
+
+    pr: int | None
+    head: str
+    cross_repository: bool
+    closes: tuple[int, ...]
+
+
+def _change_read(
+    issue_number: int, branch: str, existing_pr: dict | None, config: dict
+) -> _ChangeRead | int:
+    """The change the gates read: the open PR's, its head and the issues it closes, or,
+    before one is open, the branch's own tip closing the issue. The exit code where the
+    PR's description cannot be read."""
+    closes = [issue_number]
+    pr_number: int | None = None
+    head = ""
+    cross = False
+    if existing_pr is not None:
+        pr_number = existing_pr.get("number")
+        description = _gh_pr_description(pr_number, config)
+        if description is None:
+            return 3
+        closes += pr_validation.extract_closing_issues(description.body)
+        head, cross = description.head, description.cross_repository
+    if not head:
+        head = _branch_tip(branch)
+    return _ChangeRead(pr_number, head, cross, tuple(closes))
+
+
+def _waits_gate(
+    issue_number: int,
+    branch: str,
+    base: str,
+    change: _ChangeRead,
+    capability_root: Path,
+    config: dict,
+) -> int | None:
+    """The waits gate on putting the change up for review (DEC-085 point 9): the exit
+    code of its refusal, said on standard error, or None where it passes or the key
+    is off. With the key off, the gate checks nothing."""
+    key = wait_gates.gate_key(capability_root)
+    if key.state == wait_gates.waits_key.OFF:
+        return None
+    gate = wait_gates.change_gate(
+        capability_root,
+        config,
+        phase=wait_gates.REVIEW,
+        pr=change.pr,
+        base=base,
+        head=change.head,
+        head_branch=branch,
+        cross_repository=change.cross_repository,
+        closes=change.closes,
+        key=key,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] waits: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"[refused] waits gate: #{issue_number}'s change is not put up for review "
+                "while it rests on work that has not landed (DEC-085 point 9):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
+
+
+def _claims_gate(
+    issue_number: int,
+    branch: str,
+    base: str,
+    change: _ChangeRead,
+    capability_root: Path,
+    config: dict,
+) -> int | None:
+    """The claims gate on putting the change up for review (DEC-087 point 4): the exit
+    code of its refusal, said on standard error, or None where it passes."""
+    gate = change_claims.gate(
+        capability_root,
+        config,
+        pr=change.pr,
+        base=base,
+        head=change.head,
+        head_branch=branch,
+        cross_repository=change.cross_repository,
+        closes=change.closes,
+    )
+    for warning in gate.warnings:
+        print(f"  [warn] deferred builds: {warning}", file=sys.stderr)
+    if gate.refusals:
+        print(
+            wait_gates.refusal_lines(
+                f"[refused] claims gate: #{issue_number}'s change is not put up for review "
+                "while it makes a deferred build owed that no open issue claims (DEC-087 "
+                "point 4):",
+                gate.refusals,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    if gate.note is not None:
+        print(gate.note)
+    return None
+
+
+def _branch_tip(branch: str) -> str:
+    """The commit the local branch ``branch`` names, or empty where it names none."""
+    proc = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{branch}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
 #: What review-work reads of a PR: its description, the head and base the author's
