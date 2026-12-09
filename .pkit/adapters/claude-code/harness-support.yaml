@@ -39,6 +39,10 @@ requirements:
       from the run's shell, the probe's fact on the credential variables fails
       and no confined run starts there. A proxy's password reaches the
       commands that run outside the sandbox, and may reach those inside it.
+      The run's settings switch off each plugin built into the harness that
+      the adapter declares for its release, so a release that adds one ends
+      every confined run at its start report until it is declared; a built-in
+      plugin an organisation's managed settings hold on ends it too.
       What else stays open is each dimension of
       `permission-enforcement.yaml`'s `confined-run` enforced `none`.
     # The runner's tested range, `TESTED_RANGE` in `run-agent.py`: only the
@@ -51,7 +55,16 @@ requirements:
       run's own settings passed inline, and the sandbox failing closed
       (ADR-066 points 2 to 6). Those facts rest on Claude Code's documentation
       and its 2.1.302 release. The probe, `probe-confined-run.py`, has passed on
-      no version yet, so the runner refuses every confined run.
+      no version yet, so the runner refuses every confined run. The built-in
+      plugins the runner switches off are declared from 2.1.337 on:
+      `cc-plugin-agents-md`, `cc-plugin-plugin-authoring`,
+      `cc-plugin-privacy`, `cc-plugin-telemetry`, `cc-plugin-verbs` and
+      `cc-plugin-you-should-know`, as `claude plugin list` names them on
+      2.1.337, where a confined run's start report listed the first five
+      before the runner switched them off. With the runner switching them
+      off, the probe on Claude Code 2.1.337 on macOS found the run's mode,
+      tools, MCP servers, plugins and writes held, the start report listing
+      no plugin. Linux is not probed for them.
   unattended-working-run:
     grade: at-cost
     cost: >-
