@@ -9,8 +9,9 @@ Three layers:
   rules of each mode, held to the pyright project-kit installs; and pyright's forms of
   suppression.
 - **The bundle's command as a process,** on a tree it is given: a missing pyright, a missing
-  Node runtime, an editable entry into no checkout, and a tree with no configuration of
-  pyright's, which pyright is not run on.
+  Node runtime, an editable entry into no checkout, a tree with no configuration of
+  pyright's, which pyright is not run on, and the files pyright's exclusions leave out of
+  the program named to it.
 - **The floor's check as a process** over an adopter with the Python capability installed:
   a new type finding, an old one held and one fixed; a caller the change did not touch,
   broken by a signature change and resolved through an editable entry to the base's copy
@@ -377,6 +378,29 @@ def test_a_tree_with_no_pyright_configuration_is_not_checked(
     assert not [f for f in answer["findings"] if f["tool"] == "pyright"]
     (entry,) = [s for s in answer["settings"] if s["tool"] == "pyright"]
     assert (entry["configuration"], entry["extends"]) == (None, False)
+
+
+@pytest.mark.process(COMMAND)
+@pytest.mark.parametrize(
+    ("configuration", "left_out"),
+    [
+        pytest.param("[tool.pyright]\n", ".hidden/b.py", id="default-leaves-out-a-dot-folder"),
+        pytest.param(
+            '[tool.pyright]\nexclude = ["skipped"]\n', "skipped/b.py", id="exclude-leaves-it-out"
+        ),
+    ],
+)
+def test_pyright_leaves_out_of_the_program_what_its_exclusions_name(
+    checkout: Path, tmp_path: Path, configuration: str, left_out: str
+) -> None:
+    """The program is named to pyright file by file, and pyright still leaves out what its
+    `exclude` names, or, where it names none, every folder whose name starts with a dot."""
+    broken = "x: int = 'a'\n"
+    files = {"pyproject.toml": configuration, "a.py": broken, "kept/c.py": broken, left_out: broken}
+    _tree(checkout, files)
+    answer = _command(checkout, python_environment(tmp_path / "environment"), ["a.py"])
+    reported = {f["file"] for f in answer["findings"] if f["tool"] == "pyright"}
+    assert reported == {"a.py", "kept/c.py"}
 
 
 # --- the floor's check as a process ----------------------------------------------------------
