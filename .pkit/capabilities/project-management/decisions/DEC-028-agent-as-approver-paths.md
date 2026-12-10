@@ -6,6 +6,8 @@ date: 2026-05-27
 author: Ales Kalfas
 ---
 
+> **Partially superseded by [project-management:DEC-091-judged-blocks].** A reviewer may block on a judgement it names on the diff, against a line that a document its instructions point to marks as blocking, and its builder may contest that block to the person who authorises the merge. Overturned: "Finding tags", the `[block]` bullet's "It names an objective failure the change owns, one the reviewer's remit settles with no reading left to choose.", and the sub-decisions index's "`[block]` is an objective failure the change owns", each as the only ground of a block; and the Rationale's "So does a judgement call within the reviewer's remit that no rule backs, since the reviewer's own reading binds the change to nothing.", for a judged block. The rest stands.
+
 ## Context
 
 [project-management:DEC-027-review-modes] establishes review modes (`agent` default, `human` opt-in) with three-layer per-PR override resolution. It defines *which mode applies* but defers *how an agent counts as approval* to this DEC.

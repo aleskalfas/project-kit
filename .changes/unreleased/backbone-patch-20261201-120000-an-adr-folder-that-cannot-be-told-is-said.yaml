@@ -1,0 +1,17 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  Where which folder the agents overlay names for the ADR records cannot be
+  told, because the tree holds no reader of overlay values or no rule for
+  comparing a repository path, or the overlay does not read, the parts that
+  read ADRs say so, naming why, rather than finding no ADR in silence (COR-075
+  point 9, ADR-110 point 1). The `refs` member of `pkit validate` and `pkit refs
+  validate` report it as an error, at what could not be read. `pkit refs rot`
+  says it first. `pkit refs lookup ADR-NNN` says the ADR cannot be looked up,
+  rather than that no record matches. `pkit refs records-for` gives no answer
+  and exits 1. The `rule-sets` member reports a rule whose origin cites an ADR
+  as unchecked, rather than citing a record that does not exist. An overlay
+  that names no ADR folder still gives no such finding. The CLI reference says
+  so.

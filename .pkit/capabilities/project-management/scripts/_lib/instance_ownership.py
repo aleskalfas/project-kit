@@ -57,6 +57,26 @@ When each write fires — the claim at filing and at start-work, the same-instan
 back-off, the release on close — is ``_lib/instance_claims``'s, the lifecycle
 side of DEC-035.
 
+The owner summary (DEC-086, ADR-108 point 4)
+--------------------------------------------
+Where the topology records where owner summaries live, a summary of each issue's
+owner steers the listings, and never allows or refuses a write. It lives on a
+seat's label, or in a block of the description, in the region that held the
+mirror, which it replaces. :func:`read_summary` is the one reader of a summary,
+a pure function every reader calls, and answers a seat named, none, doubled or
+unreadable. The writes are built only here: :func:`seat_label_args` (a seat's
+label on an issue, and :func:`summary_label_writes`, which removes each other
+seat's label before it adds its own), :func:`seat_label_create_args` (the
+label's creation at setup, with its marker) and :func:`summary_body` (the
+block). A label is a seat's only where its name starts with
+:data:`SEAT_LABEL_PREFIX` and its description carries the seat's marker
+(:func:`seat_of_label`). Where summaries are kept no mirror is rendered.
+
+An end event, a release or an abandon, names the seat, its number and the
+clone's key of the claim it ends (:func:`end_fields`), read from the event that
+made that instance the owner. The fold still ends the claims of its number, so
+clones on older code and newer agree (ADR-108 point 3).
+
 A project with a topology of seats (ADR-041 point 7)
 ----------------------------------------------------
 In a project with a topology (DEC-059), every claim names the claimant's seat,
@@ -66,10 +86,28 @@ no other seam: a claim counts only while the clone it names holds the seat it
 names, judged when it is read. The holder names its take of the seat, the
 comment on the seat's state issue that made it the holder. A claim counts only
 where GitHub gave its comment a higher id than the take's, so a seat's release
-frees its clone's claims for good, even where the same clone takes the seat
-again (DEC-059 point 5, #2182). A claim that names no seat does not count, and a
+frees its clone's claims, even where the same clone takes the seat again
+(DEC-059 point 5, #2182). That holds while the counted events of the seat's
+state issue stand: a take that moves with no release, as where one of them
+leaves the log, can revive a released claim or void a live one (ADR-041 point
+7). A claim that names no seat does not count, and a
 claim whose seat was not read cannot be judged, which no consumer treats as free.
-Renewal and lapse are not judged yet.
+
+Renewal and lapse (ADR-041 point 7, DEC-059 point 9)
+----------------------------------------------------
+The owner's work renews its claim with a ``renew`` event, which names the
+claim's seat, its number and the clone's key, and changes no owner. Where its
+caller passes a :class:`Lapse`, the fold judges each claim that counts against
+it: a claim on a Task In Progress lapses, and is void, once the limit has passed
+since its last claim, handoff or renewal, by the time GitHub records for each
+comment and GitHub's time of reading, which the caller passes. Only a renewal
+that names the claim's seat and key renews it, so a renewal reaches no other
+seat's claim of the same number. A claim on any issue other than a Task In
+Progress never lapses, nor does the claim that started a build that waits, which
+the caller names by its seat and key. A claim whose issue's state, or the time of
+reading, the caller could not read, where either decides it, is left unjudged.
+A renewal made after a lapse revives the claim, since a lapse is judged from the
+last renewal. A caller that passes no :class:`Lapse` judges no lapse.
 
 Realm-blindness (ADR-041 §6)
 ----------------------------
@@ -90,7 +128,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 # Sibling helpers, imported with the defensive fallback the other _lib seams use
@@ -105,10 +143,12 @@ except ImportError:  # pragma: no cover
         gh_run = None  # type: ignore[assignment]
 try:
     from _lib import account_kind, audit_log, comment_log
+    from _lib.body_rules import lines_outside_fences
 except ImportError:  # pragma: no cover - a test that puts `_lib` itself on the path
     import account_kind  # type: ignore[no-redef]
     import audit_log  # type: ignore[no-redef]
     import comment_log  # type: ignore[no-redef]
+    from body_rules import lines_outside_fences  # type: ignore[no-redef]
 
 
 # ---- vocabulary ---------------------------------------------------------
@@ -116,8 +156,12 @@ except ImportError:  # pragma: no cover - a test that puts `_lib` itself on the 
 #: The ownership event types carried by the append-only comment log (DEC-043
 #: point 3).
 #: ``claim`` and ``handoff`` assert ownership; ``abandon`` / ``release`` relinquish
-#: it. The fold reads them in the order of their comments.
+#: it; ``renew`` keeps a claim from lapsing, and changes no owner (DEC-059 point
+#: 9). The fold reads them in the order of their comments.
 EVENTS = audit_log.OWNERSHIP_EVENTS
+
+#: The event by which the owner's work renews its claim (DEC-059 point 9).
+RENEW = "renew"
 
 #: Substrate selector values (DEC-043 point 2). ``comment`` is the default (safe where
 #: labels cannot be created); ``label`` is the opt-in for repos that can.
@@ -183,10 +227,14 @@ UNJUDGED = "unjudged"
 #: Why a claim is void, or cannot be judged.
 NO_SEAT = "it names no seat"
 SEAT_RELEASED = "its clone no longer holds its seat"
-SEAT_RELEASED_SINCE = "its seat was released after it was made"
+MADE_BEFORE_TAKE = "it was made before its seat's current take"
 SEAT_UNREAD_REASON = "its seat's holder could not be read"
 SEAT_NOT_READ = "its seat is not among the seats read"
 NO_COMMENT_ID = "its comment's id could not be read"
+LAPSED = "its work has not renewed it within the limit"
+STATE_UNREAD = "its issue's state could not be read"
+NO_TIME_OF_READING = "the time of reading could not be read"
+NO_RENEWAL_TIME = "the time of its last renewal could not be read"
 
 
 @dataclass(frozen=True)
@@ -196,8 +244,8 @@ class Holder:
 
     ``take`` is the id of the comment on the seat's state issue whose claim made
     the clone the holder, its current take of the seat. A holder read from a
-    state issue always names it. Where a caller names none, a claim is judged
-    on its clone alone."""
+    state issue always names it. A held seat named with none is a holder not
+    read whole, so its clone's claims cannot be judged."""
 
     state: str
     login: str | None = None
@@ -209,13 +257,33 @@ class Holder:
 class ClaimJudgement:
     """How the fold judged one instance's claim in a project with a topology:
     the claim's seat, its clone's key, the verdict, and why where it is not
-    ``COUNTS``."""
+    ``COUNTS``. ``renewed`` is the time GitHub records for the claim's last
+    claim, handoff or renewal, where the fold judged its lapse."""
 
     instance: int
     seat: str | None
     clone: str | None
     verdict: str
     reason: str | None = None
+    renewed: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Lapse:
+    """What decides whether a claim on one issue lapsed, as the fold takes it
+    from its caller (ADR-041 point 7).
+
+    ``in_progress`` says whether the issue is a Task In Progress, the one issue
+    whose claim lapses, and is None where the caller could not read its state.
+    ``limit`` is the topology's. ``now`` is GitHub's time of reading, None where
+    the caller could not read it. ``waiting`` names, by its seat and its clone's
+    key, the claim that started each build on the Task that waits on a question
+    or on its hand-back, which does not lapse."""
+
+    in_progress: bool | None
+    limit: timedelta
+    now: datetime | None = None
+    waiting: frozenset[tuple[str, str]] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -230,7 +298,8 @@ class OwnershipResolution:
     the owner (``comment`` wins over a lingering ``label`` — ADR-041 §2).
 
     In a project with a topology, ``owners`` holds only the claims that count,
-    and ``judgements`` says how each claim was judged (ADR-041 point 7).
+    and ``judgements`` says how each claim was judged (ADR-041 point 7), and
+    ``lapse`` what its lapse was judged by, where it was.
     """
 
     assignee: str | None
@@ -238,6 +307,8 @@ class OwnershipResolution:
     substrate: str | None
     events: tuple[OwnershipEvent, ...] = field(default_factory=tuple)
     judgements: tuple[ClaimJudgement, ...] = field(default_factory=tuple)
+    #: What the fold judged each claim's lapse by, or None where it judged none.
+    lapse: Lapse | None = None
 
     @property
     def winner(self) -> int | None:
@@ -362,9 +433,8 @@ def parse_events(comments: Iterable[Any], assignee_login: str | None) -> list[Ow
     Not built yet: a stamp whose author is of a kind unknown, such as a bot's
     account the service gives with no suffix, still counts on an issue whose
     assignee bears its login. DEC-079 point 2 holds it, neither counted nor
-    freed, and waits on the claim commands reading an issue's comments from
-    GitHub's REST interface, which gives each author's kind, where they read
-    gh's JSON now, which gives none (ADR-094 point 3).
+    freed, and waits on this fold reading each author's kind, which the log
+    gives (:func:`read_log`, ADR-094 point 3).
     """
     out: list[OwnershipEvent] = []
     if not assignee_login:
@@ -432,6 +502,18 @@ def _owning_events(events: list[OwnershipEvent]) -> dict[int, OwnershipEvent]:
     return owners
 
 
+def end_fields(resolution: OwnershipResolution, instance: int) -> dict[str, Any]:
+    """The fields an end event that ends ``instance``'s claim names: the seat,
+    its number and the clone's key of that claim, read from the event that made
+    ``instance`` the owner, its claim or the handoff to it (ADR-108 point 3).
+    Empty where that event names no seat, or the fold holds no such owner. The
+    fold ends the claims of an end event's number whatever it names."""
+    owner = _owning_events(list(resolution.events)).get(instance)
+    if owner is None or not owner.seat:
+        return {}
+    return {"seat": owner.seat, "seat_number": owner.seat_number, "clone": owner.clone}
+
+
 def judge_claim(
     instance: int, event: OwnershipEvent, holders: Mapping[str, Holder]
 ) -> ClaimJudgement:
@@ -443,11 +525,14 @@ def judge_claim(
     claim that names no seat, or whose seat is free or held by another clone, is
     void. A seat that is unread, or not among the holders, leaves it unjudged.
 
-    A seat's release frees its clone's claims for good (DEC-059 point 5), so a
-    claim counts only where it came after the holder's take of the seat. GitHub
+    A seat's release frees its clone's claims (DEC-059 point 5), so a claim
+    counts only where it came after the holder's take of the seat. GitHub
     numbers the comments of every issue from one sequence, so the claim's id is
     then the higher. A claim made before the take is void, even where the same
-    clone took the seat again. One whose id was not read is unjudged (#2182)."""
+    clone took the seat again, and so is one made before a take that moved with
+    no release (ADR-041 point 7). One whose id was not read is unjudged (#2182),
+    and so is one whose seat is held by its clone with no take named, since its
+    seat's holder was not read whole."""
     if not event.seat:
         return ClaimJudgement(instance, None, event.clone, VOID, NO_SEAT)
     holder = holders.get(event.seat)
@@ -459,12 +544,76 @@ def judge_claim(
     if not (holder.state == SEAT_HELD and holder.clone == event.clone and same_account):
         return ClaimJudgement(instance, event.seat, event.clone, VOID, SEAT_RELEASED)
     if holder.take is None:
-        return ClaimJudgement(instance, event.seat, event.clone, COUNTS)
+        return ClaimJudgement(instance, event.seat, event.clone, UNJUDGED, SEAT_UNREAD_REASON)
     if event.comment_id is None:
         return ClaimJudgement(instance, event.seat, event.clone, UNJUDGED, NO_COMMENT_ID)
     if event.comment_id <= holder.take:
-        return ClaimJudgement(instance, event.seat, event.clone, VOID, SEAT_RELEASED_SINCE)
+        return ClaimJudgement(instance, event.seat, event.clone, VOID, MADE_BEFORE_TAKE)
     return ClaimJudgement(instance, event.seat, event.clone, COUNTS)
+
+
+def last_renewed(events: list[OwnershipEvent], owner: OwnershipEvent) -> datetime | None:
+    """The time GitHub records for the last renewal of the claim ``owner``
+    made, its claim or the handoff to it: ``owner`` itself, or a later renewal
+    that names the same number, seat and clone's key (DEC-059 point 9). None
+    where no such time was read."""
+    number = owner.to if owner.event == "handoff" else owner.instance
+    start = next(i for i, e in enumerate(events) if e is owner)
+    times = [owner.ts] + [
+        e.ts
+        for e in events[start + 1 :]
+        if e.event == RENEW
+        and e.instance == number
+        and e.seat == owner.seat
+        and e.clone == owner.clone
+    ]
+    known = [
+        t if t.tzinfo is not None else t.replace(tzinfo=timezone.utc)
+        for t in times
+        if t is not None
+    ]
+    return max(known) if known else None
+
+
+def judge_lapse(
+    judgement: ClaimJudgement,
+    owner: OwnershipEvent,
+    events: list[OwnershipEvent],
+    lapse: Lapse,
+) -> ClaimJudgement:
+    """Judge whether the claim ``judgement`` counts, made by ``owner``, has
+    lapsed (ADR-041 point 7, DEC-059 point 9).
+
+    A claim on any issue but a Task In Progress does not lapse, nor does the
+    claim that started a build that waits. Otherwise it lapses once the limit
+    has passed since its last renewal. Where the issue's state, the time of
+    reading or the time of the last renewal decides the claim and was not
+    read, the claim is left unjudged. A judgement that is not ``COUNTS`` is
+    returned as it is."""
+    if judgement.verdict != COUNTS or lapse.in_progress is False:
+        return judgement
+    if (owner.seat, owner.clone) in lapse.waiting:
+        return judgement
+
+    def unjudged(reason: str, renewed: datetime | None = None) -> ClaimJudgement:
+        return ClaimJudgement(
+            judgement.instance, judgement.seat, judgement.clone, UNJUDGED, reason, renewed
+        )
+
+    if lapse.now is None:
+        return unjudged(NO_TIME_OF_READING)
+    renewed = last_renewed(events, owner)
+    if renewed is None:
+        return unjudged(NO_RENEWAL_TIME)
+    if lapse.now - renewed <= lapse.limit:
+        return ClaimJudgement(
+            judgement.instance, judgement.seat, judgement.clone, COUNTS, None, renewed
+        )
+    if lapse.in_progress is None:
+        return unjudged(STATE_UNREAD, renewed)
+    return ClaimJudgement(
+        judgement.instance, judgement.seat, judgement.clone, VOID, LAPSED, renewed
+    )
 
 
 def _resolve_with_seats(
@@ -472,13 +621,17 @@ def _resolve_with_seats(
     labels: Iterable[dict[str, Any] | str],
     assignee_login: str | None,
     holders: Mapping[str, Holder],
+    lapse: Lapse | None = None,
 ) -> OwnershipResolution:
     """The fold in a project with a topology (ADR-041 point 7): each owner
-    judged against the seats' holders. A label names no seat, so a label owner
-    with no comment marker is void."""
+    judged against the seats' holders, and, where ``lapse`` is given, whether
+    its claim lapsed. A label names no seat, so a label owner with no comment
+    marker is void."""
     events = parse_events(comments, assignee_login)
     owning = _owning_events(events)
     judgements = [judge_claim(n, owning[n], holders) for n in sorted(owning)]
+    if lapse is not None:
+        judgements = [judge_lapse(j, owning[j.instance], events, lapse) for j in judgements]
     judgements += [
         ClaimJudgement(n, None, None, VOID, NO_SEAT)
         for n in sorted(_label_owners(labels) - set(owning))
@@ -490,6 +643,7 @@ def _resolve_with_seats(
         substrate="comment" if owners else None,
         events=tuple(events),
         judgements=tuple(judgements),
+        lapse=lapse,
     )
 
 
@@ -511,6 +665,7 @@ def resolve_owner(
     assignee_login: str | None,
     selector: str = DEFAULT_SUBSTRATE,
     holders: Mapping[str, Holder] | None = None,
+    lapse: Lapse | None = None,
 ) -> OwnershipResolution:
     """The one seam: resolve an issue's current owner, comment-log-wins on a mix.
 
@@ -526,14 +681,15 @@ def resolve_owner(
 
     ``holders`` is each seat's holder, which the caller passes in a project with
     a topology: the comment log is then the substrate, and each owner is judged
-    against the holders (ADR-041 point 7).
+    against the holders (ADR-041 point 7). ``lapse`` is what decides whether a
+    claim lapsed, which only a fold with ``holders`` judges.
 
     Returns an :class:`OwnershipResolution`; an empty ``owners`` means *commons*
     (unclaimed) — the DEC-035 ``start-work`` claim target and the DEC-045
     unassigned-workstream fallback.
     """
     if holders is not None:
-        return _resolve_with_seats(comments, labels, assignee_login, holders)
+        return _resolve_with_seats(comments, labels, assignee_login, holders, lapse)
     events = parse_events(comments, assignee_login)
     comment_owners = fold_events(events)
     label_owners = _label_owners(labels)
@@ -574,13 +730,16 @@ def ownership_event(
     seat_number: int | None = None,
     clone: str | None = None,
     act: str | None = None,
+    reason: str | None = None,
 ) -> audit_log.Event:
     """The ownership event, as the audit-log facility records it (DEC-044).
 
     ``name`` is the optional DEC-045 display name, shown for a person. In a
     project with a topology, ``seat``, ``seat_number`` and ``clone`` name the
-    claim's seat, its number and the clone's key; a handoff names those of the
-    instance it goes to (ADR-041 point 7). ``act`` is the id the caller made once
+    claim's seat, its number and the clone's key, and a renewal those of the
+    claim it renews; a handoff names those of the
+    instance it goes to (ADR-041 point 7), and the reason it was handed, which
+    no other event carries. ``act`` is the id the caller made once
     for this act, so a retry finds the comment it already posted; the facility
     makes one where none is passed. ``ValueError`` on an unknown event.
     """
@@ -590,6 +749,7 @@ def ownership_event(
         event,
         instance=instance,
         to=to if event == "handoff" else None,
+        reason=reason if event == "handoff" else None,
         seat=seat,
         seat_number=seat_number,
         clone=clone,
@@ -710,6 +870,236 @@ def render_mirror_body(body: str, region: str) -> str:
         return _MIRROR_RE.sub(lambda _m: region, body)
     sep = "" if body.endswith("\n\n") else ("\n" if body.endswith("\n") else "\n\n")
     return f"{body}{sep}{region}\n"
+
+
+# ---- the owner summary (DEC-086, ADR-108 point 4) ---------------------------------
+
+#: Where summaries live, as the topology records it (DEC-086 point 2). Neither
+#: value is one the ownership selector takes (:data:`SUBSTRATES`), so the
+#: setting is never read as the place of the ownership marker.
+SUMMARY_SEAT_LABEL = "seat-label"
+SUMMARY_DESCRIPTION = "description"
+SUMMARY_PLACES = (SUMMARY_SEAT_LABEL, SUMMARY_DESCRIPTION)
+
+#: The prefix the capability reserves for a seat's label, and the marker its
+#: description carries. A label's name and description each fit GitHub's
+#: bounds for every seat's name, which is at most 40 characters.
+SEAT_LABEL_PREFIX = "seat:"
+_SEAT_MARKER = "(pkit:seat={seat})"
+
+#: How a summary reads (:func:`read_summary`).
+NAMED = "named"
+NO_OWNER = "none"
+DOUBLED = "doubled"
+UNREADABLE = "unreadable"
+
+#: The block's stamp, on a line of its own in the description's region.
+SUMMARY_PREFIX = "pkit:owner-summary"
+SUMMARY_VERSION = 1
+_SUMMARY_LINE = re.compile(r"<!--\s*pkit:owner-summary\b(?P<rest>.*?)-->")
+_SUMMARY_STAMP = re.compile(r"\s+v=(?P<v>[0-9]{1,6})(?:\s+seat=(?P<seat>[^\s>]*))?\s*")
+
+
+@dataclass(frozen=True)
+class Summary:
+    """What one issue's summary says (ADR-108 point 4): a seat named, none,
+    doubled, with the seats it names, or unreadable, where a seat's label or a
+    block names no seat of the run's topology, or a block cannot be parsed."""
+
+    reading: str
+    seats: tuple[str, ...] = ()
+
+    @property
+    def seat(self) -> str | None:
+        """The seat it names, where it names one alone."""
+        return self.seats[0] if self.reading == NAMED else None
+
+    def names(self, seat: str) -> bool:
+        """Whether it names ``seat``, alone or doubled."""
+        return self.reading in (NAMED, DOUBLED) and seat in self.seats
+
+    def holds(self) -> bool:
+        """Whether it can hold: it names one seat, or none."""
+        return self.reading in (NAMED, NO_OWNER)
+
+
+def seat_label_name(seat: str) -> str:
+    """The name of ``seat``'s label."""
+    return f"{SEAT_LABEL_PREFIX}{seat}"
+
+
+def seat_label_description(seat: str) -> str:
+    """The description of ``seat``'s label, which carries the seat's marker."""
+    return f"Owner summary of a pkit seat {_SEAT_MARKER.format(seat=seat)}"
+
+
+def _label_fields(label: Mapping[str, Any] | str) -> tuple[str, str]:
+    if isinstance(label, str):
+        return label, ""
+    return str(label.get("name") or ""), str(label.get("description") or "")
+
+
+def seat_of_label(label: Mapping[str, Any] | str) -> str | None:
+    """The seat whose label ``label`` is, or None: its name starts with the
+    reserved prefix and its description carries the seat's marker. A label
+    given by its name alone carries no description, so it is no seat's."""
+    name, description = _label_fields(label)
+    if not name.startswith(SEAT_LABEL_PREFIX):
+        return None
+    seat = name[len(SEAT_LABEL_PREFIX) :]
+    if not seat or _SEAT_MARKER.format(seat=seat) not in description:
+        return None
+    return seat
+
+
+def read_summary(
+    *,
+    labels: Iterable[Mapping[str, Any] | str],
+    body: str,
+    place: str,
+    seats: Iterable[str],
+) -> Summary:
+    """The summary an issue carries, under ``place``, the setting: the one
+    reader every reader of a summary calls (ADR-108 point 4). ``labels`` and
+    ``body`` are the issue's, as a listing or a read of one issue gives them,
+    and ``seats`` the names of the run's topology's seats. Reads no GitHub."""
+    known = frozenset(seats)
+    if place == SUMMARY_SEAT_LABEL:
+        named = tuple(dict.fromkeys(s for s in map(seat_of_label, labels) if s is not None))
+    elif place == SUMMARY_DESCRIPTION:
+        found = _blocks(body)
+        if any(seat is None for seat in found):
+            return Summary(UNREADABLE)
+        if len(found) > 1:
+            return Summary(DOUBLED, tuple(s for s in found if s))
+        named = tuple(s for s in found if s)
+    else:
+        return Summary(NO_OWNER)
+    if len(named) > 1:
+        return Summary(DOUBLED, named)
+    if not named:
+        return Summary(NO_OWNER)
+    if named[0] not in known:
+        return Summary(UNREADABLE, named)
+    return Summary(NAMED, named)
+
+
+def _blocks(body: str) -> list[str | None]:
+    """Each block's seat in ``body``, in order: a seat's name, ``""`` for a
+    block that names none, or None for a stamp that cannot be parsed."""
+    out: list[str | None] = []
+    for line in lines_outside_fences(body or ""):
+        match = _SUMMARY_LINE.fullmatch(line.strip())
+        if match is None:
+            continue
+        stamp = _SUMMARY_STAMP.fullmatch(match.group("rest"))
+        if stamp is None or int(stamp.group("v")) != SUMMARY_VERSION:
+            out.append(None)
+        else:
+            out.append(stamp.group("seat") or "")
+    return out
+
+
+def seat_label_args(*, issue_number: int | str, seat: str, remove: bool = False) -> list[str]:
+    """Construct the ``gh issue edit`` argv that adds ``seat``'s label to an
+    issue, or removes it (ADR-108 point 4): the summary's write under a seat's
+    label, and the seat's label a take writes on its state issue (point 7)."""
+    flag = "--remove-label" if remove else "--add-label"
+    return ["gh", "issue", "edit", str(issue_number), flag, seat_label_name(seat)]
+
+
+def seat_label_create_args(*, seat: str) -> list[str]:
+    """Construct the ``gh label create`` argv for ``seat``'s label, with its
+    marker: the setup's creation of it (DEC-086 point 4)."""
+    return [
+        "gh",
+        "label",
+        "create",
+        seat_label_name(seat),
+        "--description",
+        seat_label_description(seat),
+    ]
+
+
+def summary_label_writes(
+    *, issue_number: int | str, labels: Iterable[Mapping[str, Any] | str], seat: str | None
+) -> list[list[str]]:
+    """The writes that leave ``seat``'s label, or none where ``seat`` is None,
+    as the issue's summary, from ``labels``, the issue's as its read or its
+    listing's row shows them: the removal of each other seat's label first, and
+    then the addition of its own, where it is not there (ADR-108 point 4). Empty
+    where the labels already say so."""
+    present = [s for s in map(seat_of_label, labels) if s is not None]
+    writes = [
+        seat_label_args(issue_number=issue_number, seat=other, remove=True)
+        for other in dict.fromkeys(present)
+        if other != seat
+    ]
+    if seat is not None and seat not in present:
+        writes.append(seat_label_args(issue_number=issue_number, seat=seat))
+    return writes
+
+
+def summary_block(seat: str | None) -> str:
+    """The block that names ``seat`` as the owner, or none, in the region that
+    held the mirror (DEC-086 point 4)."""
+    stamp = (
+        f"<!-- {SUMMARY_PREFIX} v={SUMMARY_VERSION}" + (f" seat={seat}" if seat else "") + " -->"
+    )
+    said = f"**Owner:** the seat `{seat}`." if seat else "**Owner:** no seat owns this issue now."
+    note = "A summary for the listings: the issue's comments decide who owns it."
+    return f"{MIRROR_BEGIN}\n{stamp}\n> [!NOTE]\n> {said} {note}\n{MIRROR_END}"
+
+
+def summary_body(body: str, seat: str | None) -> str:
+    """``body`` with its block naming ``seat``, or none: the block's write
+    (ADR-108 point 4). The block takes the place of the first region, every
+    other region and every stray stamp leaves, so one block is left where two
+    were, and a body with no region gains one at its end, save that a body with
+    neither a region nor a stamp names no owner already, and is left as it is
+    by a clear. The caller writes the result only where it differs."""
+    body = body or ""
+    block = summary_block(seat)
+    token = "\x00pkit-owner-summary\x00"
+    placed = False
+
+    def first(_match: re.Match[str]) -> str:
+        nonlocal placed
+        if placed:
+            return ""
+        placed = True
+        return token
+
+    rest = _MIRROR_RE.sub(first, body)
+    lines = rest.split("\n")
+    kept = [line for line in lines if _SUMMARY_LINE.fullmatch(line.strip()) is None]
+    rest = "\n".join(kept)
+    if placed:
+        return rest.replace(token, block)
+    if seat is None and len(kept) == len(lines):
+        return body
+    sep = "" if not rest or rest.endswith("\n\n") else ("\n" if rest.endswith("\n") else "\n\n")
+    return f"{rest}{sep}{block}\n"
+
+
+#: A region with the blank lines around it, which its clear closes up.
+_REGION_AROUND = re.compile(r"\n*" + _MIRROR_RE.pattern + r"\n*", re.DOTALL)
+
+
+def summary_body_cleared(body: str) -> str:
+    """``body`` with no region and no block: the clear of the description
+    where owner summaries live on the seats' labels, under which the region
+    holds nothing (ADR-108 point 4, DEC-095 point 2). Each region, a mirror's
+    among them, and each stray stamp leave, and the blank lines around a
+    region close up. The caller writes the result only where it differs."""
+    body = body or ""
+    rest = _REGION_AROUND.sub("\n\n", body)
+    lines = rest.split("\n")
+    kept = [line for line in lines if _SUMMARY_LINE.fullmatch(line.strip()) is None]
+    if rest == body and len(kept) == len(lines):
+        return body
+    cleared = "\n".join(kept).strip("\n")
+    return f"{cleared}\n" if cleared else ""
 
 
 # ---- selector resolution ------------------------------------------------

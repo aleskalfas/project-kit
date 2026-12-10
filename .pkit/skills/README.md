@@ -11,7 +11,17 @@ pkit:
         - src/project_kit/refs.py
         - src/project_kit/install.py
         - src/project_kit/capabilities.py
-      record: [COR-001, COR-003, COR-005, COR-006, COR-013, COR-015, COR-017, COR-020, "COR-066#1", COR-074]
+      record:
+        - COR-001
+        - COR-003
+        - COR-005
+        - COR-006
+        - COR-013
+        - COR-015
+        - COR-017
+        - COR-020
+        - "COR-066#1"
+        - COR-074
       artefact:
         - RS-OPS-001
         - RS-OPS-003

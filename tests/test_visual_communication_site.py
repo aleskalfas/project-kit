@@ -24,6 +24,7 @@ from typing import Any
 import pytest
 from ruamel.yaml import YAML
 
+from tests import test_visual_communication_pdf as pdf_file
 from tests import test_visual_communication_starter as starter
 from tests.in_process import load, run_main
 from tests.visual_communication_project import (
@@ -292,12 +293,17 @@ def test_a_site_of_one_page_and_one_of_three_pass_the_check_under_neutral(locati
     found = [
         (level, finding.code, finding.file, finding.where)
         for finding, level in report.judged
-        if finding.code != "component-experimental"
+        if finding.code not in ("component-experimental", "text-size-unmeasured")
     ]
     assert sorted(found) == [
         ("fact", "picture-role-unvalued", f"visual/libraries/{name}/", "picture.logo")
-        for name in (f"neutral/{built}", "test-brand/1.1.0")
+        for name in (f"standard/brand/{built}", "test-brand/brand/1.1.0")
     ]
+    assert {
+        (level, finding.file, finding.where)
+        for finding, level in report.judged
+        if finding.code == "text-size-unmeasured"
+    } == {("fact", f"visual/pieces/{name}/piece.yaml", "media") for name in ("page", "portal")}
     assert not report.failed()
 
 
@@ -425,7 +431,7 @@ def sized_location(root: Path, devices: tuple[str, ...] = ("desktop", "phone")) 
     """The site location with the test brand that gives sizes, its phone giving no site's
     width, and a site `wide` in it, the portal drawn on `devices`."""
     site_location(root)
-    narrowing_nothing(root / "visual" / "libraries" / "test-brand" / "1.1.0")
+    narrowing_nothing(root / "visual" / "libraries" / "test-brand/brand" / "1.1.0")
     portal = pl.read_piece(root, "visual", "portal")
     write_piece(
         root,
@@ -629,6 +635,44 @@ def as_released_location(root: Path) -> Path:
     return root
 
 
+def test_a_slides_documents_draw_in_every_renderer_as_the_lines_its_scene_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The deck's own drawing shows a slide's documents under its footer, a path to a line,
+    and no word before them, and each renderer draws the lines the scene holds, adding
+    nothing (DEC-056 point 4). The slide's number closes the foot, its box's foot on the
+    documents' (#3677)."""
+    importable(monkeypatch, svg, pdf, html)
+    root = project(tmp_path)
+    copy_library(root, TEST_BRAND, "test-brand", "1.0.0")
+    write_list(
+        root, {"test-brand": {"source": {"kind": "project"}, "versions": {"1.0.0": {}}}}
+    )  # fmt: skip
+    built = hold_shipped(root, "foundations").version
+    write_piece(
+        root,
+        "slides",
+        top="foundations/deck",
+        lock={"foundations": built, "test-brand": "1.0.0"},
+    )
+    documents = ["docs/one.md", "tech-docs/two.md"]
+    slide = {"id": "claim", "layout": "slide", "title": "A claim", "footer": "In project-kit."}
+    content = {"slides": [{**slide, "documents": documents}]}
+    write(root / "visual/pieces/slides/content.en.yaml", yaml_text(bound("content", **content)))
+    drawn = project_of(root, "slides")
+    (scene,) = scenes_of(drawn).values()
+    shown = scene.find("deck/slides[claim]/documents")
+    assert shown is not None
+    assert [line["text"] for line in shown.properties["lines"]] == documents
+    for renderer, _, files in renders(drawn):
+        if renderer == "pdf":
+            file = pdf_file.read(files[0].encode("latin-1"))
+            [page] = file.pages()
+            assert file.lines(page) == ["A claim", "In project-kit.", *documents, "1"]
+        else:
+            assert all("".join(files).count(path) == 1 for path in documents), renderer
+
+
 def test_the_deck_and_the_figure_draw_as_before_in_every_renderer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -636,8 +680,9 @@ def test_the_deck_and_the_figure_draw_as_before_in_every_renderer(
     the foundations being built as on their release 1.0.0, a piece that names no size draws
     byte for byte the same, in each renderer (DEC-022 point 3, DEC-021 point 2): the deck of
     the card's reference piece, in two languages and four combinations, and a figure. The
-    deck being built places its lead and its visual otherwise, which the comparison of the
-    foundations takes back (`starter.DECK_PLACES`). The starter being built reads the
+    deck being built places its lead and its visual otherwise, stands a page's ends by a
+    margin of its own, and numbers its slides, which the comparison of the foundations takes
+    back (`starter.DECK_PLACES`, `starter.DECK_NUMBER`). The starter being built reads the
     foundations' gap after a sign, which their release lacks, so the two foundations draw
     the starter's newest release. The starter's and the neutral brand's tests draw every
     reference piece so in SVG."""

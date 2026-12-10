@@ -28,12 +28,30 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/upgrade.py
         - .pkit/capabilities/visual-communication/scripts/outdated.py
         - .pkit/capabilities/visual-communication/scripts/take-up.py
+        - .pkit/capabilities/visual-communication/scripts/series.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_writing.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_names.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_compare.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_matching.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_states.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/settled.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/records.py
         - .pkit/capabilities/visual-communication/scripts/intent.py
         - .pkit/capabilities/visual-communication/scripts/new.py
         - .pkit/capabilities/visual-communication/scripts/prune.py
+        - .pkit/capabilities/visual-communication/scripts/place-libraries.py
+        - .pkit/capabilities/visual-communication/scripts/start.py
+        - .pkit/capabilities/visual-communication/scripts/owners.py
         - .pkit/capabilities/visual-communication/scripts/_lib/files.py
         - .pkit/capabilities/visual-communication/scripts/_lib/copies.py
         - .pkit/capabilities/visual-communication/scripts/_lib/stamping.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/starting.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/rebasing.py
+        - .pkit/capabilities/visual-communication/scripts/move.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/moving.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/repointing.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/owners.py
         - .pkit/capabilities/visual-communication/scripts/_lib/before_after.py
         - .pkit/capabilities/visual-communication/scripts/_lib/looks.py
         - .pkit/capabilities/visual-communication/scripts/_lib/marking.py
@@ -60,6 +78,11 @@ pkit:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5
         - visual-communication:DEC-002#9
+        - visual-communication:DEC-017#7
+        - visual-communication:DEC-085#1
+        - visual-communication:DEC-085#2
+        - visual-communication:DEC-085#4
+        - visual-communication:DEC-085#6
         - visual-communication:DEC-003#5
         - visual-communication:DEC-007#3
         - visual-communication:DEC-013#1
@@ -87,6 +110,7 @@ pkit:
         - visual-communication:DEC-030#6
         - visual-communication:DEC-030#8
         - visual-communication:DEC-046#2
+        - visual-communication:DEC-055#1
         - visual-communication:DEC-068#1
         - visual-communication:DEC-068#4
         - visual-communication:DEC-068#6
@@ -103,6 +127,27 @@ pkit:
         - visual-communication:DEC-071#4
         - visual-communication:DEC-071#5
         - visual-communication:DEC-071#6
+        - visual-communication:DEC-079#1
+        - visual-communication:DEC-079#2
+        - visual-communication:DEC-079#3
+        - visual-communication:DEC-079#4
+        - visual-communication:DEC-080#1
+        - visual-communication:DEC-080#4
+        - visual-communication:DEC-083#1
+        - visual-communication:DEC-083#2
+        - visual-communication:DEC-083#3
+        - visual-communication:DEC-083#4
+        - visual-communication:DEC-083#5
+        - visual-communication:DEC-086#1
+        - visual-communication:DEC-086#2
+        - visual-communication:DEC-086#3
+        - visual-communication:DEC-086#4
+        - visual-communication:DEC-084#1
+        - visual-communication:DEC-084#2
+        - visual-communication:DEC-084#3
+        - visual-communication:DEC-084#4
+        - visual-communication:DEC-084#6
+        - visual-communication:DEC-084#7
         - COR-017
         - COR-070#1
         - COR-073#3
@@ -115,16 +160,25 @@ pkit:
         - COR-055#3
         - ADR-059#1
         - ADR-097
+        - visual-communication:DEC-087#1
+        - visual-communication:DEC-087#2
+        - visual-communication:DEC-087#3
+        - visual-communication:DEC-087#4
+        - visual-communication:DEC-087#5
+        - visual-communication:DEC-087#6
       artefact:
         - .pkit/capabilities/visual-communication/files.md#contents
         - .pkit/capabilities/visual-communication/files.md#a-piece
+        - .pkit/capabilities/visual-communication/files.md#a-series
         - .pkit/capabilities/visual-communication/files.md#the-brief
         - .pkit/capabilities/visual-communication/files.md#picture-files
         - .pkit/capabilities/visual-communication/files.md#brands
+        - .pkit/capabilities/visual-communication/files.md#the-resolver-document
         - .pkit/capabilities/visual-communication/files.md#notations
         - .pkit/capabilities/visual-communication/files.md#the-binding
         - .pkit/capabilities/visual-communication/files.md#the-clones-local-folder
         - .pkit/capabilities/visual-communication/files.md#the-sketch-in-the-agent-workspace
+        - .pkit/capabilities/visual-communication/files.md#variants-of-an-open-choice-in-the-agent-workspace
         - .pkit/capabilities/visual-communication/files.md#the-foundations
         - .pkit/capabilities/visual-communication/files.md#the-libraries-the-capability-ships
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -145,8 +199,10 @@ pkit:
         - .pkit/capabilities/visual-communication/libraries/starter/README.md#the-web-parts-by-their-job-on-a-page
         - .pkit/capabilities/visual-communication/libraries/starter/README.md#signs
         - .pkit/capabilities/visual-communication/libraries/starter/README.md#an-orders-steps
+        - .pkit/capabilities/visual-communication/libraries/starter/README.md#groups-which-items-belong-together
         - .pkit/capabilities/visual-communication/components.md#
         - .pkit/capabilities/visual-communication/components.md#values-states-and-colour
+        - .pkit/capabilities/visual-communication/components.md#a-part-by-its-place
         - .pkit/capabilities/visual-communication/components.md#how-the-engine-computes-a-scene
         - .pkit/capabilities/visual-communication/components.md#the-facts-of-an-export
         - .pkit/capabilities/visual-communication/components.md#trace-ids
@@ -182,12 +238,14 @@ pkit:
         - .pkit/capabilities/visual-communication/checks.md#
         - .pkit/capabilities/visual-communication/checks.md#contents
         - .pkit/capabilities/visual-communication/checks.md#what-a-finding-says
+        - .pkit/capabilities/visual-communication/checks.md#severities
         - .pkit/capabilities/visual-communication/checks.md#what-each-run-judges
         - .pkit/capabilities/visual-communication/checks.md#files-and-binding
         - .pkit/capabilities/visual-communication/checks.md#content-against-components
         - .pkit/capabilities/visual-communication/checks.md#the-findings-record
         - .pkit/capabilities/visual-communication/checks.md#when-the-check-reads-it
         - .pkit/capabilities/visual-communication/checks.md#in-pkit-validate
+        - .pkit/capabilities/visual-communication/checks.md#series
         - .pkit/agents/README.md#deploy-mechanics
         - .pkit/agents/README.md#a-capabilitys-write-categories
         - .pkit/agents/README.md#pkit-agents-reconcile---write
@@ -205,12 +263,12 @@ Visual work made from reusable parts. A *piece*, such as a presentation or a fig
 
 - **The commands** `pkit visual …`, also reachable as `pkit visual-communication …`. Each is described under [Commands](#commands).
 - **The file formats,** format 1: a schema for each kind of file a piece, a library or a command writes, under `schemas/`. Each file names its schema in its first lines ([The binding](files.md#the-binding)), so `pkit validate` checks its shape. Another gives the form of the reviewer's document, whose kept copies `pkit validate` does not check ([The binding](files.md#the-binding)). Another, beside format 1, gives the form of the viewing step's report, which is no file of the format and names no schema ([What the report says](outputs.md#what-the-report-says)).
-- **The foundations library:** a few shared roles, the shared axes, six colour families, and three top components: `figure`, for a figure, `deck`, for a presentation, and `site`, for a web page or a portal ([The foundations](files.md#the-foundations)). Its version being built adds an order's roles, the two ends a brand gives an order's colour steps and the text on them, apart from the families. Its versions 1.0.0 and 1.1.0 are released, each under `releases/foundations/<version>/`, and its version being built stays under `libraries/foundations/` ([The libraries the capability ships](files.md#the-libraries-the-capability-ships)). Release 1.1.0 is the first to hold `site`, and `pkit visual add foundations` takes it.
-- **The starter library:** patterns, such as `layers` and `network`, and blocks, such as `card` and `code`, each experimental. Its README lists each pattern by the question it answers, then each block ([The patterns, by the question they answer](libraries/starter/README.md#the-patterns-by-the-question-they-answer), [The blocks](libraries/starter/README.md#the-blocks)). `pkit visual add starter` brings it in. Its version 1.0.0 is released, under `releases/starter/1.0.0/`, and needs release 0.3.0. Its version being built stays under `libraries/starter/`. It adds the web parts, such as `header` and `form`, which draw a site's pages at every size, and `title`, which draws a page's title apart from the heads of its parts where the brand gives the title's type a size of its own ([The web parts, by their job on a page](libraries/starter/README.md#the-web-parts-by-their-job-on-a-page)). It draws each concept's sign beside its colour, and adds the pattern `legend`, which says what each colour and sign stands for ([Signs](libraries/starter/README.md#signs)). Its `layers` shades each level by its place, a step of an order, drawn by the block `level`, under foundations that declare an order's ends, as their version being built does ([An order's steps](libraries/starter/README.md#an-orders-steps), [Values, states and colour](components.md#values-states-and-colour)). So `pkit visual add starter --being-built` takes them. Its version being built needs the foundations' version being built, which `pkit visual add foundations --being-built` takes, and is released after it: the type its `title` sets a page's title in defaults to `type.title`, which only that version declares ([The foundations](files.md#the-foundations)).
-- **The neutral brand:** a brand to start from, with a value for every shared role and the fonts it draws in ([The neutral brand](files.md#the-neutral-brand)). It gives no logo. Its version being built gives a desktop's, a tablet's, a phone's and a projector's sizes, and an order's two ends, in greys. `pkit visual add neutral` brings it in. Its version 1.0.0 is released, under `releases/neutral/1.0.0/`, and its version being built stays under `libraries/neutral/`.
+- **The foundations library:** a few shared roles, the shared axes, six colour families, and three top components: `figure`, for a figure, `deck`, for a presentation, and `site`, for a web page or a portal ([The foundations](files.md#the-foundations)). Its version being built adds an order's roles, the two ends a brand gives an order's colour steps and the text on them, apart from the families. Its versions 1.0.0 and 1.1.0 are released, each under `releases/foundations/<version>/`, and its version being built stays under `libraries/foundations/` in the capability's own folder ([The libraries the capability ships](files.md#the-libraries-the-capability-ships)). In a location it lies at `standard/foundations`. Release 1.1.0 is the first to hold `site`, and `pkit visual add foundations` takes it.
+- **The starter library:** patterns, such as `layers` and `network`, and blocks, such as `card` and `code`, each experimental. Its README lists each pattern by the question it answers, then each block ([The patterns, by the question they answer](libraries/starter/README.md#the-patterns-by-the-question-they-answer), [The blocks](libraries/starter/README.md#the-blocks)). `pkit visual add starter` brings it in, at `standard/parts`. Its version 1.0.0 is released, under `releases/starter/1.0.0/`, and needs release 0.3.0. Its version being built stays under `libraries/starter/` in the capability's own folder. It adds the web parts, such as `header` and `form`, which draw a site's pages at every size, and `title`, which draws a page's title apart from the heads of its parts where the brand gives the title's type a size of its own ([The web parts, by their job on a page](libraries/starter/README.md#the-web-parts-by-their-job-on-a-page)). It draws each concept's sign beside its colour, and adds the pattern `legend`, which says what each colour and sign stands for ([Signs](libraries/starter/README.md#signs)). Its `layers` shades each level by its place, a step of an order, drawn by the block `level`, under foundations that declare an order's ends, as their version being built does ([An order's steps](libraries/starter/README.md#an-orders-steps), [Values, states and colour](components.md#values-states-and-colour)). Its `groups` may colour its groups by place ([`groups`](libraries/starter/README.md#groups-which-items-belong-together)). So `pkit visual add starter --being-built` takes them. Its version being built needs the foundations' version being built, which `pkit visual add foundations --being-built` takes, and is released after it: the type its `title` sets a page's title in defaults to `type.title`, which only that version declares ([The foundations](files.md#the-foundations)).
+- **The neutral brand:** a brand to start from, with a value for every shared role and the fonts it draws in ([The neutral brand](files.md#the-neutral-brand)). It gives no logo. Its version being built gives a desktop's, a tablet's, a phone's and a projector's sizes, and an order's two ends, in greys. `pkit visual add neutral` brings it in, at `standard/brand`. Its version 1.0.0 is released, under `releases/neutral/1.0.0/`, and its version being built stays under `libraries/neutral/` in the capability's own folder.
 - **Five plugins:** the SVG renderer, which draws the previews and the SVG exports; the PDF renderer, which draws a piece as one PDF for each language and combination of modes; the HTML renderer, which draws a piece's pages as real text over shapes in the HTML exports, and whose pages `pkit visual look` draws through a browser; the CSS code writer, which writes a brand out as CSS variables; and the JSON code writer, which writes a brand's resolved values as one JSON document ([Plugins](outputs.md#plugins), [The SVG renderer](outputs.md#the-svg-renderer), [The PDF renderer](outputs.md#the-pdf-renderer), [The HTML renderer](outputs.md#the-html-renderer), [Written code](outputs.md#written-code), [The JSON code writer](outputs.md#the-json-code-writer)).
 - **The check,** the `visual-communication:check` member of `pkit validate` ([In `pkit validate`](checks.md#in-pkit-validate)).
-- **Three agents:** `graphic-designer`, which designs a piece from its brief and builds the project's own libraries ([The designer](#the-designer)); `graphic-sketcher`, which draws the sketch a new presentation starts with ([The sketch](#the-sketch)); and `graphic-design-reviewer`, which reads a piece's drawn pages and reports what no check measures ([The reviewer](#the-reviewer)).
+- **Three agents:** `graphic-designer`, which designs a piece from its brief and builds the project's own libraries ([The designer](#the-designer)); `graphic-sketcher`, which draws the sketches a new presentation starts with ([The sketch](#the-sketch)); and `graphic-design-reviewer`, which reads a piece's drawn pages and reports what no check measures ([The reviewer](#the-reviewer)).
 - **The skill** `visual-author`, which guides whoever draws a piece, from its first files to pages that read ([Drawing a piece](#drawing-a-piece)).
 - **Its operational rules,** the loaded rule set `VIS` in `rule-sets/vis.md` and the file generated from it, `rules.md` ([COR-070](../../decisions/core/COR-070-capability-loaded-rules.md)). Wherever the capability is installed, every session loads `rules.md` ([A capability's rules](../../rules/README.md#a-capabilitys-rules)). Its rules say how an agent goes on where the session's sandbox stops a look ([visual-communication:DEC-024-outside-programs-sandbox] point 6).
 - **The rules of visual communication,** in two rule sets ([visual-communication:DEC-028-principles-of-visual-communication] point 2). `COMM`, in `rule-sets/comm.md`, asks whether a piece says the right thing. `GRAPHIC`, in `rule-sets/graphic.md`, asks whether it looks right. A project's own rule set may inherit either, as in `inherits: [visual-communication:COMM@2]` ([COR-051](../../decisions/core/COR-051-rule-sets.md) point 7). They bind on no piece yet, since a piece's content is not something rules bind on. Until then they guide whoever designs or judges a piece (DEC-028 point 5).
@@ -249,9 +307,9 @@ A library the capability ships reaches the location only through [`pkit visual a
 
 The skill `visual-author` walks steps 1 to 6 with you, or with the agent that draws for you, such as [the designer](#the-designer). `pkit sync` deploys it with the other skills, in Claude Code as `.claude/skills/visual-author/` ([the Claude Code adapter's README, `deploy-skills.sh`](../../adapters/claude-code/README.md#deploy-skillssh)). Its `piece.md` starts a piece, and its `build-loop.md` renders, checks, reads and mends it until it can stop.
 
-1. **Bring the libraries.** [`pkit visual add <library>`](#pkit-visual-add-library) copies a library the capability ships, such as the foundations, into the location's library folder, and lists it in `libraries/libraries.yaml`. Put each other library version a piece uses there yourself, and list it ([The library folder](files.md#the-library-folder)). A piece needs a brand: bring the neutral brand, or write the project's own ([Brands](files.md#brands)).
-2. **Write the piece.** A piece is a folder under `pieces/`: its `piece.yaml` names its libraries, languages, modes and exports, and its content names the components that draw it ([A piece](files.md#a-piece)). [`pkit visual new <piece>`](#pkit-visual-new-piece) stamps its first files from your choices, and you fill its content and its brief. A picture it shows, such as a photo, lies in its `pictures/` folder ([Picture files](files.md#picture-files)). Its brief, where it keeps one, says what each page must show and why its design is as it is ([The brief](files.md#the-brief)).
-3. **Draw it.** `pkit visual render <piece>` writes the piece's lock, computes its scenes, keeps their findings in `findings.yaml`, and draws an SVG preview of each scene. Open the previews under `.pkit/capabilities/visual-communication/project/local/previews/<piece>/` ([The clone's local folder](files.md#the-clones-local-folder)).
+1. **Bring the libraries.** [`pkit visual add <library>`](#pkit-visual-add-library) copies a library the capability ships, such as the foundations, into the location's library folder, at its place under the owner `standard`, and lists it in `libraries/libraries.yaml`. Start each library of the project's own with [`pkit visual start <place>`](#pkit-visual-start-place), such as `acme/brand` or `acme/parts`: it makes the owner, writes the library's first version and lists it ([The library folder](files.md#the-library-folder)). An owner may hold owners, such as a platform's games: `pkit visual start boardgame/chess/brand` makes `chess` under `boardgame`, and its brand builds on `boardgame/brand` where that brand lies. [`pkit visual owners`](#pkit-visual-owners) lists the owners as a tree, and [`pkit visual move`](#pkit-visual-move-source-target) moves a library or an owner to another place, its name kept. A piece needs a brand: bring the neutral brand, or start the project's own ([Brands](files.md#brands)).
+2. **Write the piece.** A piece is a folder under `pieces/`: its `piece.yaml` names its libraries, languages, modes and exports, and its content names the components that draw it ([A piece](files.md#a-piece)). It names a part by its place, such as `standard/parts/card`, or `boardgame/chess/parts/piece` for a part of a nested owner's, and its brand and notations by their places, such as `standard/brand`. A two-segment reference, such as `starter/card`, still reads by the library's name, and so does a brand or a notation named in one word. Its lock keeps the libraries' names ([A part by its place](components.md#a-part-by-its-place)). [`pkit visual new <piece>`](#pkit-visual-new-piece) stamps its first files from your choices, and you fill its content and its brief. A picture it shows, such as a photo, lies in its `pictures/` folder ([Picture files](files.md#picture-files)). Its brief, where it keeps one, says what each page must show and why its design is as it is ([The brief](files.md#the-brief)).
+3. **Draw it.** `pkit visual render <piece>` writes the piece's lock, computes its scenes, keeps their findings in `findings.yaml`, and draws an SVG preview of each scene. Open the previews under `.pkit/capabilities/visual-communication/project/local/previews/<piece>/` ([The clone's local folder](files.md#the-clones-local-folder)). To review the piece as a PDF, add `--pdf`: the render also draws a PDF preview, which records no export, so no library version counts as handed out ([Previews](outputs.md#previews)).
 4. **See it.** [`pkit visual look <piece>`](#pkit-visual-look-piece) draws each page as an image, with a report of what the images cannot show ([The viewing step](outputs.md#the-viewing-step)). [The reviewer](#the-reviewer) can read them for you.
 5. **Check it.** `pkit visual check <piece>`, or `pkit validate`, reports what the piece breaks ([What the check reports](checks.md)).
 6. **Commit the piece's folder:** `piece.yaml`, the content, its brief, its `pictures/` and `findings.yaml` ([The findings record](checks.md#the-findings-record)). The previews stay local to the clone ([The clone's local folder](files.md#the-clones-local-folder)).
@@ -259,15 +317,40 @@ The skill `visual-author` walks steps 1 to 6 with you, or with the agent that dr
 
 A brand's values reach code the same way: a declaration under the location's `code/` folder names the brand and where the code goes, and `pkit visual write-code <name>` writes it ([Written code](outputs.md#written-code)).
 
+## Guarding a series' numbers
+
+A number in a series is a piece's once the change that marks the piece final lands on the default branch, so the first mark to land keeps it ([visual-communication:DEC-085-series-of-pieces] point 6). Two people who each hand out a piece of one series, each on a branch of their own, may both mark a piece final at one number, and neither branch sees the other's mark. `pkit visual series compare` finds the second before it lands, where your project runs it among the checks its default branch requires of each change. The check cannot: it reads a series as it stands, so it fails on neither entry of two final pieces at one number ([Series](checks.md#series)).
+
+**What fails.** Say Ana's change marks `setup` final at 2 and lands, and Ben's change marks `extras` final at 2 on his branch. The command fails Ben's change and names `setup` at 2, which the default branch pins there. The number on Ben's branch was never `extras`'s. He undoes the mark there, reverting only the mark, takes the default branch into his branch, exports `extras` anew, which takes the next free number, 3, and marks that version final. A file he sent out under 2 goes out again as 3. It fails too:
+
+- **A pinned entry taken out** of its series, where no other entry the default branch pins there keeps its number: an entry deleted by hand, a reserved entry among them, a final piece moved by hand into another series, swapped at its number for another piece, or replaced by a copy of it, and a pin stripped off a piece that stays final. Keep the entry in its series, its pin reserved where its piece is gone. Where your change reverts one that both made a piece and marked it final, revert only the mark, so the piece stays listed ([Marking a piece final](files.md#the-lock)).
+- **Renames it cannot match,** such as one piece renamed otherwise on your branch and on the default branch, and **a series file your change's head cannot read.** Take the default branch into your branch, or mend the file.
+
+A first mark at a number passes, and so do undoing a mark and writing the pins back, putting back a pin at a number its piece already owns, taking out one entry of a pair at one number, and renaming a final piece or its series, on either side. It knows a final piece across a rename only where its new folder keeps its version handed out, each file of it byte for byte, so a copy exported anew under another name is no rename.
+
+**Wiring it in.** Run it as a line of its own in your check gate, beside `pkit friction check`, with the same base, and require that line to pass before a change merges, as a required status check on the default branch does:
+
+```
+pkit visual series compare
+```
+
+- **The base** is `--base <ref>`, else `$PKIT_CHECK_BASE`, else your default branch, as the core resolves it for every comparison ([COR-054](../../decisions/core/COR-054-default-branch.md) points 3 and 5). It reads the base's tip, where your branch left it, and your working tree as the change's head, so it gives the same answer in a clone and in a pipeline that checks out the merge. Where the base is an integration branch, it compares with that branch, and warns of each number your change brings that the default branch already pins for another piece. That merge into the default branch fails it later, so undo the mark early.
+- **A shallow clone** may hold no commit where your branch left the base. Where your change's head or the base holds a series, the command then fails rather than pass without comparing: fetch the history, with `fetch-depth: 0` on `actions/checkout`. Where neither holds a series, it compares nothing and passes. A base that resolves to no commit fails, and a default branch with no commit yet holds no number, so it passes.
+- **A series file the default branch cannot read** is read from your change's head in its place, where your branch left the default branch at its tip, so the change that mends it lands, unless its head pins two pieces at one number that do not each say `shared: true`. A change behind the tip fails, naming taking the default branch in.
+- **Its pass can go stale.** It reads the default branch as your clone holds it, so a change that lands after a run is found only by a later run. Run it on each change as it would merge, as a merge queue does, or require each change to be up to date with the default branch.
+
+**Past the gate.** A merge sent past the required checks, a pass gone stale or a direct commit can still land two final pieces under one number. Both marks landed, so the series keeps both pins: the check fails on neither, writing the pins back writes both, and exports go on once their entries stand side by side. The check asks for attention until you keep both pins, writing `shared: true` on each of the pair's entries, or undo one of the two marks in a change of its own, the default branch's history showing which landed second ([A series](files.md#a-series)).
+
 ## Commands
 
-Every command runs from anywhere in the project: it finds the project root as the nearest folder, from where it runs upwards, that holds the installed capability. `add`, `new`, `render`, `produce`, `export`, `mark-final`, `take-up`, `upgrade` and `prune` write in the location, so where none is recorded they take `visual/` and record it, or the path `--location <path>` names ([How a command finds it](files.md#how-a-command-finds-it)). `release` writes in a location that holds the library already, and records none. With `--shipped` it writes in the capability's own folder and `.changes/unreleased/` instead. `look` and `before-after` write only in the clone's local folder, and record no location. A command prints `error: …` and exits 1 when it refuses, or when a write fails. Every check that can refuse runs before its first write, so a refused command has written nothing. Where a write fails, the error names the file the command could not write and why, and the command leaves every file as it was before the run: it removes each file the run made, writes back each file it changed, puts back each folder it replaced or removed, and takes back the location it recorded. It names each file it could not put back. Two commands write before they can refuse. `produce` hands the producer its inputs in the capability's local folder, outside the location, and that hand-over stays as it was written ([Produced pictures](outputs.md#produced-pictures)). `look` holds the fonts it hands its tool in a temporary folder there, which the run removes, and it may leave the local folder itself ([The viewing step](outputs.md#the-viewing-step)). Through a browser it holds the page files and the browser's profile there in the same way ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
+Every command runs from anywhere in the project: it finds the project root as the nearest folder, from where it runs upwards, that holds the installed capability. `add`, `start`, `move`, `new`, `series`, `render`, `produce`, `export`, `mark-final`, `take-up`, `upgrade` and `prune` write in the location, so where none is recorded they take `visual/` and record it, or the path `--location <path>` names ([How a command finds it](files.md#how-a-command-finds-it)). `release` writes in a location that holds the library already, and records none, and so does `place-libraries`. With `--shipped` it writes in the capability's own folder and `.changes/unreleased/` instead. `look` and `before-after` write only in the clone's local folder, and record no location. `series compare` writes nothing, and records no location. A library a command takes, such as `release`'s or a version `upgrade` names, may be named by its place, such as `tests/parts` or `tests/parts@1.2.0`, or by its name, and every message names a library by both, as in `` `tests@1.2.0` (at `tests/parts`) `` ([A part by its place](components.md#a-part-by-its-place)). A command prints `error: …` and exits 1 when it refuses, or when a write fails. Every check that can refuse runs before its first write, so a refused command has written nothing. Where a write fails, the error names the file the command could not write and why, and the command leaves every file as it was before the run: it removes each file the run made, writes back each file it changed, puts back each folder it replaced or removed, and takes back the location it recorded. It names each file it could not put back. Two commands write before they can refuse. `produce` hands the producer its inputs in the capability's local folder, outside the location, and that hand-over stays as it was written ([Produced pictures](outputs.md#produced-pictures)). `look` holds the fonts it hands its tool in a temporary folder there, which the run removes, and it may leave the local folder itself ([The viewing step](outputs.md#the-viewing-step)). Through a browser it holds the page files and the browser's profile there in the same way ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
 
 ### `pkit visual status`
 
-Shows where the visual work lies, and each piece with its state and its lock.
+Shows where the visual work lies, and each piece with its state and its lock, grouped by series.
 
 - **Prints** the location, and whether the configuration records it or it is the default, not recorded yet. Then each piece under `pieces/`, with its state, whether a draft is pinned, and the version of each library its lock names. A draft with no lock yet says that its first render writes one. A published piece with none says to set it back to a draft for that render. A final piece with none says to write back the lock of the version handed out ([The lock](files.md#the-lock)).
+- **Groups the pieces by series,** where the location holds one ([A series](files.md#a-series)): each series in name order, its pieces in reading order, each after its position, such as `01 pkit`. An entry whose piece the location lacks says so, and a pinned one that its number is reserved. A series file that cannot be read as one is named, for `pkit visual check` to say why. Then come the pieces in no series.
 - **Writes** nothing.
 - **Exits** 1 when the configuration cannot be read, or records a location that is refused or missing; 0 otherwise.
 
@@ -284,7 +367,7 @@ Answers the paths [the designer](#the-designer)'s grant takes by default. It is 
 Copies a library the capability ships into the location's library folder, lists it, and brings every copy of it up to date.
 
 - **Takes** the newest released version the capability ships ([The libraries the capability ships](files.md#the-libraries-the-capability-ships)). `pkit visual add <library>@<version>` names another released version, and `--being-built` asks for the version being built. Where the library has no released version, it takes the version being built. Asked for the version being built while it carries a released number, it takes that released version.
-- **Copies** the version whole into a folder of its own, beside the versions the location holds ([What the location holds](files.md#what-the-location-holds)).
+- **Copies** the version whole into a folder of its own, at the library's place, `standard/<kind word>`, as its record of releases names it, beside the versions the location holds ([The library folder](files.md#the-library-folder)). It refuses while the location holds a version of the library at no place: run [`pkit visual place-libraries`](#pkit-visual-place-libraries) first.
 - **Lists it** in `libraries/libraries.yaml`, released with its hash or not released ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)).
 - **Brings every copy of the library up to date** in the same run ([What the location holds](files.md#what-the-location-holds)):
   - A copy the list marks not released, of a number the capability ships, is replaced whole by what the capability ships under that number. Where that number is released, the list then marks the copy released ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)).
@@ -322,13 +405,13 @@ Before you release a library for other projects, sync from a tagged install of t
 
 Stamps a new piece's first files, from what you choose ([A piece](files.md#a-piece)).
 
-- **Takes** a name no piece of the location holds, and the choices of `piece.yaml`: `--top <library>/<component>`, `--brand <library>`, `--language <language>` for each language, the source language first, `--audience <text>` and `--shown <text>`. `--explains` sets `explains: true`. `--export <format>`, `--notation <library>` and `--mode <axis>=<mode>[,<mode>...]` each repeat, and each may be left out.
+- **Takes** a name no piece or series of the location holds, and the choices of `piece.yaml`: `--top <place>/<component>`, `--brand <place>`, `--language <language>` for each language, the source language first, `--audience <text>` and `--shown <text>`. `--explains` sets `explains: true`. `--medium <medium>`, or `--medium <medium>=<size>[,<size>...]` with the sizes that medium shows, `--export <format>`, `--notation <place>` and `--mode <axis>=<mode>[,<mode>...]` each repeat, and each may be left out. `--top`, `--brand` and `--notation` take a library by its place or its name, and `piece.yaml` holds each as typed. Each `--medium` names its sizes, or none does.
 - **Writes** `pieces/<piece>/` in one change, never over a file:
   - `piece.yaml`, with those choices and `state: draft`, and no lock;
   - a content file for each language, holding each field of the top it can leave empty, empty; a field of another type, such as a number, is left out. A deck's or a site's pages are one page in the top's first layout, each of its slots empty. The top is read from the newest version of its library the location holds that the installed capability reads;
   - `brief.yaml`, holding its binding and saying nothing yet ([The brief](files.md#the-brief)).
 - **Prints** the files it wrote, and that `pkit visual render <piece>` comes next. That first render writes the lock, as for a piece written by hand ([The lock](files.md#the-lock)).
-- **Refuses** a name taken or not a piece's name, and a choice the piece's schema refuses. It refuses a library the location lacks, naming `pkit visual add` for one the capability ships, and one it holds no version of that the installed capability reads. It refuses a top its library lacks, and a file it writes that is reached through a link.
+- **Refuses** a name taken or not a piece's name, and a choice the piece's schema refuses. It refuses a series' name, naming another name for the piece or renaming the series, since a series' pieces export into one folder named by it ([A series](files.md#a-series)). It refuses the name of an entry a removed final piece left reserved in a series, naming another name for the piece, since a new piece under it would stand in that entry and lose its pin. It refuses a library the location lacks, naming `pkit visual add` for one the capability ships, and one it holds no version of that the installed capability reads. It refuses a top its library lacks, and a file it writes that is reached through a link.
 - **Exits** 0 when it stamped the piece; 1 when it refused, with nothing written, or a write failed, leaving no part of it ([Commands](#commands)); 2 on a usage error.
 
 ### `pkit visual render <piece>`
@@ -340,11 +423,12 @@ Draws a piece in each of its languages and each combination of modes it names.
 - **Names what does not follow a new brand,** where the lock it writes names another brand than the lock it replaces ([The lock](files.md#the-lock)).
 - **Computes every scene,** or refuses where a font cannot measure the text ([How the engine computes a scene](components.md#how-the-engine-computes-a-scene)).
 - **Writes `findings.yaml`** beside `piece.yaml` ([The findings record](checks.md#the-findings-record)).
-- **Draws the previews** with the SVG renderer, and replaces the piece's previews from before ([Previews](outputs.md#previews)).
+- **Draws the previews** with the SVG renderer. With `--pdf`, it also draws a PDF preview for each language and combination of modes, which takes no number and writes nothing to the record of exports. Any piece may draw one. It replaces every file of the piece's previews from before, so a render without `--pdf` removes the PDF previews ([Previews](outputs.md#previews)).
 - **Prints** the lock, the facts it states, each finding, and each loss the renderer reports that the piece does not accept ([Accepting a loss](outputs.md#accepting-a-loss)).
+- **Prints, with `--pdf`,** the path of each PDF preview, after `pdf preview:`, and each loss the PDF renderer reports. It leaves out a loss the piece accepts only where the piece exports PDF. No `findings.yaml` keeps them. Without `--pdf`, it names each PDF preview it removed, after `pdf preview removed:`.
 - **Prints after `preview:`** each stand-in a preview shows, with why ([The facts of an export](components.md#the-facts-of-an-export)). It also prints what a fact's real text finds in a preview, which no `findings.yaml` keeps.
 - **Of a final piece,** it writes no `findings.yaml`, and one left from before stays ([The findings record](checks.md#the-findings-record)). It still draws the previews and prints what it finds.
-- **Exits** 0 when it drew the piece, findings or not; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)).
+- **Exits** 0 when it drew the piece, findings or not; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)). A PDF renderer that fails, stopping without drawing a preview, refuses the whole render and names the failure. A loss it reports is no failure.
 
 ### `pkit visual check [<piece>]`
 
@@ -387,21 +471,40 @@ Marks a piece final, and names the version handed out, whatever changed since ([
 - **Says what no longer holds of the lock,** and goes on.
 - **Moves every file of the version** from the clone's local folder into `handed-out/`, in the piece's folder. Commit them with the piece.
 - **Names the version** in `exports.yaml` ([The record of exports](outputs.md#the-record-of-exports)).
+- **Pins the piece's position** in its series, where it lies in one: it writes the position the version's files carry into the series as the piece's pin, such as `{piece: capabilities, pin: 2}`, and names the file. Commit it with the piece. The other pieces' positions go around the pin, so the files handed out keep their number ([A series](files.md#a-series)).
 - **Says so** where the version named did not write the piece's [current copy](outputs.md#the-current-copy), which stays.
-- **Refuses** a version with a file missing or changed, naming each, one with a fingerprint it cannot read, and a second version on a piece that has one handed out.
-- **Exits** 0 when it marked the piece, whatever it said; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)); 2 on a usage error.
+- **Refuses** a version with a file missing or changed, naming each, one with a fingerprint it cannot read, and a second version on a piece that has one handed out. It refuses a version made under another position than the piece takes today, made in a series while the piece lies in none, or in none while it lies in one, and names the export that makes it anew. Only the position compares, since the files carry the number alone: a version made at 2 in one series is pinned at 2 in the series the piece lies in today. Positions compare as numbers, so a version made as `05` is pinned at 5 after the series has widened past 99. It refuses while a series that lists the piece fails the check, and names the finding.
+- **Exits** 0 when it marked the piece, whatever it said; 1 when it refused, with nothing written, or a write failed, leaving neither the mark nor the pin ([Commands](#commands)); 2 on a usage error.
 
 ### `pkit visual take-up <piece> <name>`
 
 Takes a final piece up again, as a new piece copied from it: a draft with its lock pinned ([The lock](files.md#the-lock)).
 
-- **Takes** a piece with a version handed out, and a name no piece of the location holds.
+- **Takes** a piece with a version handed out, and a name no piece or series of the location holds.
 - **Copies** the piece's folder whole into `pieces/<name>/`, but for what only its past holds: `exports.yaml`, `findings.yaml`, `handed-out/` and `current-copy/`.
 - **Writes the new `piece.yaml`** as the final piece's, with `state: draft`, `pinned: true` and the lock of the version handed out, and without `copy-place`. Every other byte stays.
 - **Prints** the lock it pinned, and each input that changed since that version, which the copy holds as it stands. Then it names the new piece: commit its folder.
-- **Leaves** the final piece as it was.
-- **Refuses** a piece with no version handed out, as a piece set final by hand is, and a name taken or not a piece's name. It refuses a version whose lock it cannot read, and a file it copies or writes that is reached through a link.
+- **Leaves** the final piece as it was, and every series: the copy joins none until you add it with [`pkit visual series add`](#pkit-visual-series-command).
+- **Refuses** a piece with no version handed out, as a piece set final by hand is, and a name taken or not a piece's name. It refuses a series' name and the name of an entry a removed final piece left reserved, as [`pkit visual new`](#pkit-visual-new-piece) does, each naming its way out. It refuses a version whose lock it cannot read, and a file it copies or writes that is reached through a link.
 - **Exits** 0 when it copied the piece; 1 when it refused, with nothing written, or a write failed, leaving no part of it ([Commands](#commands)); 2 on a usage error.
+
+### `pkit visual series <command>`
+
+Orders pieces into a series, so you never write a number: each piece's position is where it stands in the series' list ([A series](files.md#a-series)).
+
+- **`make <series> <piece>...`** writes `series/<series>.yaml` in the location, listing the pieces in the order given. The series may take the name of a piece among them, as a series `pkit` may hold a deck `pkit`.
+- **`add <series> <piece>`** puts a piece into the series, last, or `--after <piece>` or `--before <piece>` one it lists.
+- **`move <series> <piece>`** puts a piece the series lists `--after <piece>` or `--before <piece>` another.
+- **`take-out <series> <piece>`** takes a piece out, one the location holds or one you removed.
+- **`rename <old> <new>`** follows a piece's rename in each series that lists it, once you renamed its folder. A pinned entry keeps its pin.
+- **`write-pins <series>`** writes the series' pins back from the records of exports, as after a hand edit or a merge dropped or changed one (DEC-085 point 4). It pins each final piece the series lists at the position its version handed out carries, as its record of exports keeps it, and takes the pin off each piece the location holds that is not final, or is final with no version handed out. It leaves alone the pin of an entry the location lacks, the number a removed final piece left reserved. It leaves a final piece whose record cannot be read, or whose version carries no position, as it is listed, and says so. Say a hand edit dropped `pin: 2` from the final `history`: one run lists it as `{piece: history, pin: 2}` again. Where a piece took the name of a removed final piece, rename the piece first, since writing back takes the pin off it and frees that number. A pair at one number, two final pieces whose records each give that number, or one and a reserved entry, as a merge past the comparison may leave ([Guarding a series' numbers](#guarding-a-series-numbers)), it writes as the records give it, each final piece at that number, and refuses nothing for it. Where not each of the pair's entries says `shared: true`, a `left:` line names the pair, for you to keep both pins or undo one of the two marks.
+- **`compare [--base <ref>]`** compares your change with what the default branch holds, series by series, and writes nothing. It fails a change that brings a piece to a number another piece holds, or takes out a pinned entry, each naming its way out. Wire it into the checks your default branch requires, as [Guarding a series' numbers](#guarding-a-series-numbers) says.
+- **Prints** the file it wrote and what it did, then the series' pieces in reading order, each with its position. `write-pins` then names what it leaves for you to mend, each on a line of its own that begins `left:`, such as a piece the pin it put back leaves no free number before it, which `move` mends. Commit the file.
+- **Writes** the series' `pieces` alone, every other byte of the file kept, its comments among them. A comment inside the list is not kept. Each keeps an entry's `shared: true` where it stands, a person's word on a kept pair, and none adds it or takes it off: where `write-pins` takes the pin off an entry that says it, the entry keeps the word, and the check asks you to remove it ([A series](files.md#a-series)). Of these commands, only `write-pins` writes a pin, the one a record of exports gives. [`pkit visual mark-final`](#pkit-visual-mark-final-piece-version) writes a piece's pin when it marks it final (DEC-085 point 4).
+- **Refuses** a name that breaks a piece's name's shape; a piece the location lacks; a piece a series lists already, naming the command that takes it out of the other series, or moves it within this one; a final piece put into a series, since its files went out with no position to pin, naming [`take-up`](#pkit-visual-take-up-piece-name), whose copy may join; a final or pinned piece moved or taken out, since its number never moves; a series made under the name of a piece outside it; and the piece that shares a series' name taken out while the location holds it. Either of the last two names the way out: another name for the piece, or for the series. `add`, `move` and `take-out` refuse an order that leaves a piece no free number before a later pin, or pins out of order, and name a place that leaves neither, such as after the later pin. A series that leaves pieces no free number already takes an order that leaves fewer of them short, so the moves `pkit visual check` names for it go through one at a time, and refuses one that leaves as many or more.
+- **`rename` refuses** a new name that is the old one; an old name the location still holds, or a new one it lacks, since you rename the folder first; a new name a series lists already, naming the command that takes it out there; and an old name no series lists.
+- **`write-pins` refuses** where the pins the records give are out of order along the list, since it mends nothing the records themselves give. It names the finding, `series-pins-out-of-order`, and the way out: put the pinned entries in the order of their pins by hand. It refuses too where writing back would change no pin. A pin it leaves as it is listed is none the records give, so it takes no part in that refusal: where it lies out of order with another pin, or shares its number, a `left:` line names the clash, or the refusal does where nothing would change, and you mend that entry first.
+- **Exits** 0 when it wrote, and for `compare` when the change passes or there is nothing to compare; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)), and for `compare` when the change fails or no answer can be read, as where the base resolves to no commit; 2 on a usage error.
 
 ### `pkit visual look <piece>`
 
@@ -409,6 +512,7 @@ Draws a piece's pages as images, for a person or an agent to read ([The viewing 
 
 - **Draws** every page in the source language, unless flags pick others. It draws one size by default, so name each other size with `--key`, a phone's among them ([The viewing step](outputs.md#the-viewing-step)).
 - **Cuts** a page too tall for one image into bands, each as wide as the page, and prints them in order ([The viewing step](outputs.md#the-viewing-step)).
+- **Draws the first screen** of a page of a site, or of any other top whose layouts are its pages' forms and which asks for no height, where the page is taller than its screen at the size drawn, and prints each page's screen ([The viewing step](outputs.md#the-viewing-step)).
 - **Reads** a piece that declares `html` through the HTML renderer, and any other through the SVG renderer. `--renderer svg` or `--renderer html` names one.
 - **Needs a browser** for the HTML renderer's pages, which no other format needs. The capability installs none ([The HTML renderer's pages](outputs.md#the-html-renderers-pages)).
 - **Draws under forced colours** with `--forced-colours`: each page file of the HTML renderer in the browser's two forced palettes too, in a second start, each palette's images in a folder of their own. It refuses the flag through the SVG renderer ([Under forced colours](outputs.md#under-forced-colours)).
@@ -515,6 +619,46 @@ Removes each library version that lies behind, with its entry in the list, once 
 - **Stops,** removing nothing and naming the file, on a lock it cannot read, a record of exports it cannot read, or a fingerprint it cannot read of the version that wrote a current copy ([The record of exports](outputs.md#the-record-of-exports)). It stops on a list it cannot read, or whose text cannot lose an entry ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)).
 - **Exits** 0 when it removed what lies behind, found nothing to remove, ended a dry run, or was answered no; 1 when it stopped or refused, with nothing removed, or a removal failed ([Commands](#commands)); 2 on a usage error.
 
+### `pkit visual place-libraries`
+
+Moves each library folder of the earlier layout, which kept a library's versions under its name at the top of the library folder, to its place by owner and kind ([The library folder](files.md#the-library-folder)). The capability's upgrade runs it once. Run it where such a folder comes in later, such as from a branch made before that upgrade: every command names a version folder at no place, and reads none of it.
+
+- **Acts** only on a folder at the top of the library folder that the list names as a library, and that holds version folders. How it moves them, and what it leaves where it lies, is the library folder's ([The library folder](files.md#the-library-folder)).
+- **Says so** where nothing is to move.
+- **Exits** 0 when it moved what it could place, or found nothing to move; 1 when the location cannot be read, or a move failed, naming the folder, every move before it kept ([Commands](#commands)).
+
+### `pkit visual start <place>`
+
+Starts a library of a kind under an owner, and makes each owner on the way that is new ([The library folder](files.md#the-library-folder)).
+
+- **Takes** a place, its owners then its kind word, such as `acme/brand` or `boardgame/chess/parts`. The library's name is its place's words joined by hyphens, such as `boardgame-chess-parts`, unless `--name <name>` gives another. A name stays once given, whatever later moves the library.
+- **Writes** the library's first version, `1.0.0`, not released, at its place, and lists it in `libraries/libraries.yaml` from the source `project` ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)). Its `library.yaml` builds on the foundations the location holds. A brand adds an empty Resolver document, so it draws as its base until you give it values. A notation adds an empty `notation.yaml`.
+- **A brand's base** is the one the folders give it: the nearest brand above it, such as `boardgame/brand` for `boardgame/chess/brand`. A brand with no brand above it, at any depth, builds on `standard/brand`, or on none with `--no-base`. A brand on none gives every shared role but a picture role a value of its own before the check passes ([The Resolver document](files.md#the-resolver-document)).
+- **A brand that stays.** Starting `boardgame/brand` gives `boardgame/chess/brand` a new base by the folders. Where that brand has no released version, the command rewrites the base its versions name, and the diff shows it. Where it has one, the command refuses, since a released brand keeps the base it was released with. `--switch <brand>`, by its name or its place, switches it on purpose: the command starts that brand's next major version on the new base, not released, and leaves its released versions as they were.
+- **Prints** the version it started, its base, each brand it rewrote or started, what it listed, and what to write next.
+- **Refuses** a place under `standard`, of `foundations`, or with a reserved word as an owner; a place that holds a library already, since an owner holds one library of each kind; a name another library takes; a brand whose base, or the foundations, the location lacks, naming `pkit visual add`; `--no-base` for a brand with a brand above it; a released brand that stays whose base would change, unswitched; and a switch of a brand the start leaves alone.
+- **Exits** 0 when it started the library; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)); 2 on a usage error.
+
+Then write the library's contents, and release it with [`pkit visual release <library>`](#pkit-visual-release-library).
+
+### `pkit visual owners`
+
+Lists the location's owners as a tree. Each owner lies under the owner that holds it, with its libraries by kind word: each library's name and place, its versions, the newest first, each released or not, and for a brand the base its versions name. Where a brand's versions name different bases, as when a switch started a new major, each base is shown with the versions that name it. It writes nothing, and exits 1 only when the location cannot be read.
+
+### `pkit visual move <source> <target>`
+
+Moves a library, or an owner with all it holds, to another place, keeping every name ([The library folder](files.md#the-library-folder)). Use it to gather your libraries under the owners you choose, such as after the capability's upgrade put your libraries in place by their names, or to nest an owner under another, such as a game under its platform.
+
+- **Takes** what moves and where it goes: a library by its place, such as `acme/parts`, to another place under the same kind word, such as `games/acme/parts`; or an owner, such as `boardgame/chess`, to other owners, such as `chess`, with every library and owner it holds.
+- **Keeps every name.** The folder moves whole, and a library's name does not change, so no library's name, lock or written code changes, and no version and no entry of the list changes but as the bases below say. Each piece draws as before.
+- **Rewrites the pieces' places.** Each place a piece's `top`, `brand`, `notations` or a content file's `use` gives a library it moves becomes the new place, every other byte of the file kept. A reference by name stays as it is.
+- **Removes** each owner folder the move leaves empty. One that still holds anything stays.
+- **A brand it moves** keeps the base its released versions name: the move is refused where the folders would give it another. Its versions not released are rewritten to the base the folders give it at its new place.
+- **A brand that stays.** Moving `boardgame/brand` out of `boardgame` gives `boardgame/chess/brand` a new base by the folders, as under [`pkit visual start`](#pkit-visual-start-place): its versions not released are rewritten, and a released one makes the command refuse, naming `--switch <brand>`, which starts that brand's next major version on the new base, not released, and leaves its released versions as they were.
+- **Shows the diff first.** It prints, as a diff, each piece's file and each `library.yaml` it rewrites, then writes, in the working tree alone, with nothing staged. Review the diff, and land it as a change of its own. `--dry-run` prints the diff and what the run would do, and writes nothing.
+- **Refuses** a source under `standard`, whose libraries the capability ships, or that holds no library; a target with a reserved word as an owner, under `standard`, of another kind word, or that holds anything already; an owner moved into one of its own owners; a folder that holds a link; a library a final piece names by its place, naming those pieces, since a final piece is final to every command ([The lock](files.md#the-lock)); a moved released brand whose base would change; a released brand that stays whose base would change, unswitched; and a switch of a brand the move moves or leaves alone.
+- **Exits** 0 when it moved, or ended a dry run; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)); 2 on a usage error.
+
 ### `pkit visual write-code <name>`
 
 Writes a brand out as code, as the declaration `code/<name>.yaml` in the location asks.
@@ -526,7 +670,7 @@ Writes a brand out as code, as the declaration `code/<name>.yaml` in the locatio
 
 ## The designer
 
-`graphic-designer` turns a piece's brief into a piece ([visual-communication:DEC-030-design-agents] point 2). It names the content's structure, and the order each page explains in, before it chooses a form. It settles where a page's path starts before it ranks the page's head, its focal point and the action it asks above the rest, takes type, colour and space from the brand's roles, and writes the reason for each choice into the brief. It writes the piece's own file, its content in every language, its brief and its local components. It also builds the project's own libraries, in a version not yet released. It renders, checks and looks at a piece only through the commands, as the skill `visual-author` walks them ([Drawing a piece](#drawing-a-piece)). A new presentation, or one redesigned whole, it starts from a sketch, which it reads outside the commands ([The sketch](#the-sketch)). The adapter deploys it as it deploys any agent ([Deploy mechanics](../../agents/README.md#deploy-mechanics)).
+`graphic-designer` turns a piece's brief into a piece ([visual-communication:DEC-030-design-agents] point 2). It names the content's structure, and the order each page explains in, before it chooses a form. It settles where a page's path starts before it ranks the page's head, its focal point and the action it asks above the rest, takes type, colour and space from the brand's roles, and writes the reason for each choice into the brief. It writes the piece's own file, its content in every language, its brief and its local components. It also builds the project's own libraries, in a version not yet released, and releases such a version itself ([Its releases](#its-releases)). It renders, checks and looks at a piece only through the commands, as the skill `visual-author` walks them ([Drawing a piece](#drawing-a-piece)). Where a choice of form or of a brand is open, it draws two or three variants for you to choose among ([Variants](#variants)). A new presentation, or one redesigned whole, it starts from the sketch you choose among two or three, which it reads outside the commands ([The sketch](#the-sketch)). The adapter deploys it as it deploys any agent ([Deploy mechanics](../../agents/README.md#deploy-mechanics)).
 
 **Its grant.** It writes within the location, which the overlay category `visual-communication.work` grants it ([visual-communication:DEC-030-design-agents] point 5):
 
@@ -539,24 +683,55 @@ Where its grant names no location yet, it asks you where the visual work goes, w
 
 To use it:
 
-1. **Ask it for a piece,** saying what it must say, to whom, and where it is shown. It writes the brief's goals and relations from what you say, and shows them to you before it designs against them. Where they give no order in which a page explains, it proposes one from the page's lead or takeaway, and writes it into the brief once you confirm it. A new presentation starts with a sketch drawn from your words, unless you have it skip the sketch ([The sketch](#the-sketch)).
-2. **Let it build.** Where no library draws the design, it extends the project's own library, makes a component for the piece alone, or stops and says what is missing ([visual-communication:DEC-030-design-agents] point 4). In a rebuild of a sketch, it draws the nearest that keeps a part's meaning where it would stop, and stops on a part where nothing near keeps it. It never changes what the piece says to fit what a library draws.
-3. **It runs one round.** [The reviewer](#the-reviewer) reads every page in every language, mode and size. The designer mends once each fault, each brief finding, each break the reviewer labels settled, each fact its source contradicts, and each thing the reviewer says a reader cannot make out where the piece is shown. Then the reviewer reads every page again ([visual-communication:DEC-070-ship-call-and-one-round] points 2 and 3). Where the designer can start agents, it dispatches the reviewer itself. Otherwise it asks you to, and says the piece is not reviewed. It runs no further round of its own.
-4. **Read what it hands you.** It hands you the piece, with the reviewer's second report as written, what it changed and why, each finding it left and why, and each question still open. A piece rebuilt from a sketch comes with the sketch beside it ([The sketch](#the-sketch)). A finding it judged wrong it leaves, and says why. Any other finding for a person, a note, and a finding the reviewer marked wait for you. Whether the piece ships is your call: the designer never reports it done ([visual-communication:DEC-070-ship-call-and-one-round] point 1).
-5. **Ask for mends, or ship it.** Where you ask for mends, name them. The designer mends what you name, the reviewer reads every page again, and the piece comes back to you.
+1. **Ask it for a piece,** saying what it must say, to whom, and where it is shown. It writes the brief's goals and relations from what you say, and shows them to you before it designs against them. Where they give no order in which a page explains, it proposes one from the page's lead or takeaway, and writes it into the brief once you confirm it. A new presentation starts with two or three sketches drawn from your words, unless you have it skip them ([The sketch](#the-sketch)).
+2. **Choose among its variants.** Where a choice is open, it hands you two or three variants first, and says how each pair differs. [Variants](#variants) says when it recommends one.
+3. **Let it build.** Where no library draws the design, it extends the project's own library, makes a component for the piece alone, or stops and says what is missing ([visual-communication:DEC-030-design-agents] point 4). In a rebuild of a sketch, it draws the nearest that keeps a part's meaning where it would stop, and stops on a part where nothing near keeps it. It never changes what the piece says to fit what a library draws.
+4. **It runs rounds of its own.** [The reviewer](#the-reviewer) reads every page in every language, mode and size. The designer mends each fault, each brief finding, each break the reviewer labels settled, each fact its source contradicts, and each thing the reviewer says a reader cannot make out where the piece is shown. Then the reviewer reads every page again ([visual-communication:DEC-070-ship-call-and-one-round] point 3). It runs up to two such rounds of its own before it hands you the piece, and fewer where you ask, or where a reading reports nothing more it may mend ([visual-communication:DEC-083-variants-and-rounds] point 5). Where the designer can start agents, it dispatches the reviewer itself. Otherwise it asks you to, and says the piece is not reviewed.
+5. **Read what it hands you.** It hands you the piece, with the reviewer's last report as written, what it changed and why since your last word, each finding it left and why, and each question still open. It names each version of the project's own library not yet released that the piece's lock names, which your ship call releases. A piece rebuilt from a sketch comes with the sketch you chose beside it ([The sketch](#the-sketch)). A finding it judged wrong it leaves, and says why. Any other finding for a person, a note, and a finding the reviewer marked wait for you. Whether the piece ships is your call: the designer never reports it done ([visual-communication:DEC-070-ship-call-and-one-round] point 1).
+6. **Steer it, or ship it.** Name mends, ask for variants of a part, or have the piece start again. The designer mends what you name and what the review steers, the reviewer reads every page again, and after up to two rounds of its own the piece comes back to you. No count ends the rounds, only your ship call ([visual-communication:DEC-083-variants-and-rounds] point 3). Where you ship it, the designer releases each version it named, so the piece may be marked final or published.
 
-**Whose words it changes.** The brief's goals and relations, each page's lead and title and each takeaway once you have seen them, any word a goal names as yours, and their translations are yours: it changes none of them without your word. It records each lead, title and takeaway it drafts and you have not seen in the brief's record of drafts ([The makers' record of drafts](files.md#the-makers-record-of-drafts)), and changes every other word alone, where each goal and relation still holds ([visual-communication:DEC-070-ship-call-and-one-round] point 4). In mending, it asks you only where a fix would change your words or cut a fact a goal or a relation rests on, or needs a write it may not make, such as to a library the capability ships. You answer, and it makes the change.
+**Your word over the review's.** Where a mend you name would bring in what the review steers, such as a break a rule's text settles, the designer says so first, with what it recommends, and draws it on your word. The brief's reason for that part quotes your word, and no round of the designer's own mends it back. A break of a rule that binds on the file its fix belongs in stays the rule-set reviewer's to judge, and the designer does not draw it ([visual-communication:DEC-083-variants-and-rounds] point 4).
+
+**Whose words it changes.** The brief's goals and relations, each page's lead and title and each takeaway once you have seen them, any word a goal names as yours, and their translations are yours: it changes none of them without your word. It records each lead, title and takeaway it drafts and you have not seen in the brief's record of drafts ([The makers' record of drafts](files.md#the-makers-record-of-drafts)), and changes every other word alone, where each goal and relation still holds ([visual-communication:DEC-070-ship-call-and-one-round] point 4). In mending, it asks you only where a fix would change your words or cut a fact a goal or a relation rests on, needs a write it may not make, such as to a library the capability ships, or where a mend you named would bring in what the review steers. You answer, and it makes the change.
+
+### Variants
+
+Where a choice of design is open, the designer draws two or three *variants*, and you choose among them ([visual-communication:DEC-083-variants-and-rounds] point 1). A choice is open where no design you have seen makes it yet: the form of a piece or of a part, or a brand as a whole.
+
+- **Where it draws them.** For a brand it builds, or changes as a whole, the form of a new presentation, whose variants are sketches ([The sketch](#the-sketch)), the form of a piece redesigned whole, and a page or a part you ask to have drawn again rather than mended. Elsewhere it draws them only where you ask, such as for a new figure or poster, and otherwise draws one answer.
+- **Skipping them.** You may have it skip the variants of one choice, or skip them standing, for a kind of work or a batch of pieces you name. A standing skip reaches a designer only in your own words, and it names at the hand-over each skip it followed.
+- **A brand starts from your brief for it.** Before it draws a brand it builds, or changes as a whole, it asks you for the *brand's brief*: who the brand's pieces are for, a few words for how it should feel, and brands you admire or dislike. It offers no words of its own first, keeps yours as you said them in `brand-brief.yaml` in the brand's version, and draws the brand's variants to answer them. It asks even where you skip the variants. You may decline any part, for one brand or standing, and it draws without it. Once you choose, it writes your choice into the same file, so a later designer reads what you wanted and what you chose ([visual-communication:DEC-086-brand-brief] points 1 to 3; [A brand's brief](files.md#a-brands-brief)).
+- **Distinct.** A piece's variants each draw its main structure in another form, or order its parts in another hierarchy. A brand's each give another character, such as calm or urgent, within the feel of its brand's brief. Variants that differ only in colour, type or space count as one. For each pair, it says what differs and on which pages. A pair you find alike, it draws again.
+- **One choice at a time.** Where a brand and a piece it dresses are both open, you give the brand's brief first, then choose the brand, since the piece's variants are drawn in it.
+- **As much as you need to judge.** Each variant draws the pages that set its form and hierarchy, or, for a brand, pages of a piece it dresses. The one you choose it then draws whole.
+- **Checked, not reviewed.** Each variant passes its checks before you see it. No review reads one, and the rounds begin on the variant you chose.
+- **No recommendation first.** It recommends none until you have answered once, or ask for its view. Then it says which best meets the brief, and why, and for a brand which best answers the brand's brief. Whether a brand feels as its brand's brief says is yours to judge, so no review reads it (DEC-086 point 4).
+- **Yours alone.** You choose a variant, or comment, such as by asking for parts of two drawn together. No agent chooses or skips in your place, at any level of how much agents decide alone. Where you are away, the variants wait.
+- **Where they lie.** It draws each in turn in the piece's own files, or a brand's version not yet released, and copies it into the agent workspace before it draws the next. Nothing of a variant you set aside is committed ([Variants of an open choice, in the agent workspace](files.md#variants-of-an-open-choice-in-the-agent-workspace)).
+
+### Its releases
+
+The designer runs `pkit visual release` on the project's own library itself, and you need not run it ([visual-communication:DEC-079-designer-releases-own-library] point 1). The release writes only in the working tree. Whatever carries the version out of the repository, such as a merge or a push to a branch others read, stays yours where it releases or publishes.
+
+- **When.** At your ship call on a piece whose lock names a version not yet released, and when you ask for a release, or for a published piece's lock to move to a version, and at no other time. A draft may lock a version not yet released, so no round needs one ([visual-communication:DEC-079-designer-releases-own-library] point 2).
+- **What it tells you.** At the hand-over, each version your ship call will release. After it, each version it released.
+- **Where the release refuses,** it mends what fails, or undoes a break. It never takes a new major: it asks you whether to, and says what it recommends. It changes no version that may have gone out, one a final piece's lock names or one an export was made under, and asks you instead.
+- **The bar is the capability's.** No person need judge a version of the project's own library. The checks of each piece that draws it and the reviewer's reading of every page hold it to the bar, and the release reads it in full ([`pkit visual release <library>`](#pkit-visual-release-library)). The designer marks each component's status as it writes the version ([visual-communication:DEC-079-designer-releases-own-library] point 3).
+- **Yours, where you keep it.** Where an accepted record of the project's keeps the release, or the marking of a status, for a person, the designer leaves each to you.
+- **Never a shipped library's.** A library the capability ships is released by whoever maintains the capability, where it is authored, and a library another repository shares by its releaser there.
+
+A failure a piece's scene shows inside a version the designer released still fails, at the piece's lock ([Severities](checks.md#severities); [visual-communication:DEC-079-designer-releases-own-library] point 4).
 
 ### The sketch
 
-A new presentation, or one redesigned whole, starts as a *sketch*: a drawing of every page, made by hand outside the engine ([visual-communication:DEC-071-sketch-and-rebuild] point 1). The designer starts a session of its own for it, `graphic-sketcher`, and hands it only the piece's words, yours or a redesigned piece's content, its takeaways and where it is shown. With no method, no design knowledge, no library and no brand, the session draws every page, in a medium you can open, such as a web page it writes by hand. It is granted only the tools that read and write files, reads only the files it is handed, and writes only the sketch. Where the harness cannot narrow what it reads to those files, its isolation rests on its restraint, and its handoff, which says what it was given and anything else it read, shows a breach. The adapter deploys it as it deploys any agent ([Deploy mechanics](../../agents/README.md#deploy-mechanics)).
+A new presentation, or one redesigned whole, starts as two or three *sketches*, each a drawing of every page, made by hand outside the engine ([visual-communication:DEC-071-sketch-and-rebuild] point 1). They are the variants of the piece's form ([Variants](#variants); [visual-communication:DEC-083-variants-and-rounds] point 2). The designer starts a session of its own for them, `graphic-sketcher`, and hands it only the piece's words, yours or a redesigned piece's content, its takeaways and where it is shown. With no method, no design knowledge, no library and no brand, the session draws every page of each sketch, in a medium you can open, such as a web page it writes by hand. Its own definition asks it to draw the content's main structure in another form, or another hierarchy, in each sketch, and to say how each pair differs. It is granted only the tools that read and write files, reads only the files it is handed, and writes only the sketches. Where the harness cannot narrow what it reads to those files, its isolation rests on its restraint, and its handoff, which says what it was given and anything else it read, shows a breach. The adapter deploys it as it deploys any agent ([Deploy mechanics](../../agents/README.md#deploy-mechanics)).
 
-- **Which pieces.** A new presentation, and a presentation redesigned whole. A change to some of a piece's pages takes no sketch. A piece of another kind, such as a figure or a poster, starts with one only where you ask for it. You may have the designer skip the sketch on any piece. Both are your word alone: no agent skips a sketch, or asks for one, in your place.
-- **Your words, as given.** The sketch draws the words it is given for the piece, yours or a redesigned piece's content, and changes none of them. The designer puts them into the piece's content from where they came, never from the sketch ([visual-communication:DEC-071-sketch-and-rebuild] point 2).
-- **Where it lies.** In the agent workspace, never committed, and kept at least until your ship call on the piece ([The sketch, in the agent workspace](files.md#the-sketch-in-the-agent-workspace)).
-- **The rebuild.** The designer rebuilds the sketch at once as the piece, by its method, under the piece's brand and with the project's libraries, and writes the brief's reasons. You do not see the sketch first. The rebuild keeps each page's structure, form, hierarchy and arrangement, unless the sketch's form bends the content's meaning, and takes type, colour and space from the brand's roles ([visual-communication:DEC-071-sketch-and-rebuild] point 4).
-- **A stand-in, never a bend.** Where the brand, the engine or a library cannot carry a part, the designer draws the nearest that keeps the part's meaning, and sends the lack to its owner: a request to the owner of a library or a brand it may not write, which it proposes to you as a task, or a need for a tool the engine lacks, which comes to you as a question. The brief's reason for that part names the lack and its owner ([visual-communication:DEC-071-sketch-and-rebuild] point 5).
-- **The round and your call.** The round runs on the rebuilt piece. The reviewer is handed no sketch, and the round mends nothing toward it. With the piece, the designer hands you where the sketch lies, the session's account of what it was given and read, and each stand-in, with what lacks it, its owner and what was drawn in its place. Set the sketch beside the piece: whether the piece keeps what made the sketch good is yours to judge. You may ask for mends toward the sketch, as for any mend, or have the piece start again from a new sketch ([visual-communication:DEC-071-sketch-and-rebuild] point 6).
+- **Which pieces.** A new presentation, and a presentation redesigned whole. A change to some of a piece's pages takes no sketch. A piece of another kind, such as a figure or a poster, starts with sketches only where you ask for them. You may have the designer skip the sketches on any piece. Both are your word alone: no agent skips the sketches, or asks for them, in your place.
+- **Your words, as given.** Each sketch draws the words it is given for the piece, yours or a redesigned piece's content, and changes none of them. The designer puts them into the piece's content from where they came, never from the sketch ([visual-communication:DEC-071-sketch-and-rebuild] point 2).
+- **Where they lie.** In the agent workspace, never committed, and kept at least until your ship call on the piece ([The sketch, in the agent workspace](files.md#the-sketch-in-the-agent-workspace)).
+- **You choose, then the rebuild.** The designer hands you the sketches, with how each pair differs, and recommends one only when it would among any variants ([Variants](#variants)). You choose one, or comment, such as by asking for new sketches. The designer then rebuilds the sketch you chose as the piece, by its method, under the piece's brand and with the project's libraries, draws in it what you asked of the others, and writes the brief's reasons. The rebuild keeps each page's structure, form, hierarchy and arrangement, unless the sketch's form bends the content's meaning, and takes type, colour and space from the brand's roles ([visual-communication:DEC-071-sketch-and-rebuild] point 4).
+- **A stand-in, never a bend.** Where the brand, the engine or a library cannot carry a part, the designer draws the nearest that keeps the part's meaning, and sends the lack to whoever can meet it: a request to the releaser of a library or a brand it may not write, which it proposes to you as a task, or a need for a tool the engine lacks, which comes to you as a question. The brief's reason for that part names the lack and who can meet it ([visual-communication:DEC-071-sketch-and-rebuild] point 5).
+- **The rounds and your call.** The rounds run on the rebuilt piece. The reviewer is handed no sketch, and no round of the designer's own mends toward one. At each hand-over, the designer hands you where the sketches lie, the session's account of what it was given and read, and each stand-in, with what lacks it, who can meet that lack and what was drawn in its place. Set the sketch you chose beside the piece: whether the piece keeps what made it good is yours to judge. You may ask for mends toward any of the sketches, as for any mend, or have the piece start again from new sketches ([visual-communication:DEC-071-sketch-and-rebuild] point 6; [visual-communication:DEC-083-variants-and-rounds] point 2).
 
 ## The reviewer
 
@@ -567,7 +742,7 @@ To use it:
 1. **Draw the pages.** Run [`pkit visual look <piece>`](#pkit-visual-look-piece), with the pages, languages, modes and renderer you want read. Draw each size the piece names, a phone's among them: `--every-key` takes them all ([The viewing step](outputs.md#the-viewing-step)). Add `--forced-colours` where it should see what a reader who forces their own colours gets ([Under forced colours](outputs.md#under-forced-colours)). The reviewer runs no command, so it sees only what that run drew.
 2. **Print the brief's intent.** Run [`pkit visual intent <piece>`](#pkit-visual-intent-piece). The reviewer judges each page against what it prints ([visual-communication:DEC-070-ship-call-and-one-round] point 5). Where you hand it no intent, it judges without one, and says so in its report, among what it read before writing its findings.
 3. **Dispatch it,** naming the piece, and hand it the intent you printed. It reads the images in the folder of the renderer that drew them, with the frames and the report beside them, and the piece and the brand. It reads what the checks found from that report alone, never from the piece's findings record. It also reads the piece's brief, where the piece keeps one, the capability's design knowledge, and the rule sets the capability ships. It does not read the set sessions load, which binds a session's work, not a piece. You may hand it other images of the same pages, from another tool or renderer, and it says which drew each. It changes nothing.
-4. **Read its report.** It opens with a document of a fixed form ([Its labels and its report](#its-labels-and-its-report)). Then it says which pages, languages and modes it looked at, the bands of each page it read, and the forced palettes it looked at, where the run drew them. It names the brief it read, or that the piece has none, and the rule sets it read. It names what it did not see, each place a check found on no image drawn among it. What it did not see is not looked at, never clean.
+4. **Read its report.** It opens with a document of a fixed form ([Its labels and its report](#its-labels-and-its-report)). Then it says which pages, languages and modes it looked at, the bands of each page it read, and the forced palettes it looked at, where the run drew them. It names the brief it read, or that the piece has none, and the rule sets it read. It names what it did not see, each place a check found on no image drawn among it. What it did not see is not looked at, never clean. Before its findings, it names each page's focal point and the path the eye takes, whatever it found. It ends with how many findings of each kind stand, and never reads as an all-clear while a rule finding or a brief finding stands.
 
 Where a run's folder holds a report and no image, the browser stopped. The reviewer says so, and looks at nothing ([When the browser stops](outputs.md#when-the-browser-stops)). It passes on to you the ways on the stop names, in their order.
 
@@ -580,21 +755,23 @@ Each finding names the page, the element's trace id where the element was drawn 
 - **A brief finding,** which cites the part of the piece's brief that the drawing does not show.
 - **A note,** anything else worth a look. A note of taste names the practice it draws on, from the design knowledge. A note never fails.
 
-One observation makes one finding, of the first kind in this list that applies, and it cites each ground it rests on. A page whose path, traced from where the eye enters, does not follow the order its relations and its lead or takeaway give is such an observation. It may break a rule as well as the brief. Where the piece keeps no brief, or the page's part of it gives no relation and no takeaway, the page's statement gives the order, its lead or its title where it has no lead, and such a path is a rule finding where a rule applies, and otherwise a note.
+One observation makes one finding, of the first kind in this list that applies, and it cites each ground it rests on. A page whose path, traced from where the eye enters, does not follow the order its relations and its lead or takeaway give is such an observation. It may break a rule as well as the brief. Where the piece keeps no brief, or the page's part of it gives no relation and no takeaway, the page's statement gives the order, its lead or its title where it has no lead. A path judged against that statement alone, where the content gives no relation either, is a rule finding where a rule applies, and otherwise a note.
+
+A page whose focal point does not stand above the rest, or whose path does not follow the content's relations, is a rule finding of `RS-GRAPHIC-001` or `RS-GRAPHIC-007` for a person, never a note. It goes to you, and the designer mends it on your word. A content that names no focal point is a matter of the content, never of how the page ranks its parts.
 
 Its findings are advice. They join no validation and hold no merge.
 
 ### Its labels and its report
 
-Beside each finding, the reviewer says what the designer's round and you need to know of it. It alone labels and marks a finding, and the designer takes each as given ([visual-communication:DEC-070-ship-call-and-one-round] point 5).
+Beside each finding, the reviewer says what the designer's rounds and you need to know of it. It alone labels and marks a finding, and the designer takes each as given ([visual-communication:DEC-070-ship-call-and-one-round] point 5).
 
 - **Settled or for a person.** Each rule finding is labelled a *settled* break, where the rule's text settles it with no reading left to choose, or a finding *for a person*, where judging it needs a reading the rule does not settle ([visual-communication:DEC-030-design-agents] point 6). A fault that cites a rule is a break the rule's text settles, and is the one finding of its defect ([visual-communication:DEC-046-faults-lower-grades] point 2). One weakness that fails the words of several rules is one finding that cites each, and labels each.
 - **What a reader cannot make out.** It says of each fault and rule finding whether a reader cannot make it out where the piece is shown, by what that reader loses, such as a difference told by colour alone. A page not taken in at a glance is never such a thing.
-- **Its marks.** A finding only a tool the engine lacks would clear is marked a *need*, and one only your words would clear is marked as the asker's. Each goes to you as a question, and the designer's round mends neither.
+- **Its marks.** A finding only a tool the engine lacks would clear is marked a *need*, and one only your words would clear is marked as the asker's. Each goes to you as a question, and no round of the designer's mends either unless you name it.
 - **Where its fix belongs.** Each finding names the place, and never the fix: the piece, a local component, a library, the brand, the asker's words or a tool the engine lacks ([visual-communication:DEC-070-ship-call-and-one-round] point 6).
-- **What it reads, in order.** It reads the brief's file only once its findings are written. On the round's second reading, it reads its first report, as it wrote it, only then too, and says of each finding of it whether the page still shows it ([visual-communication:DEC-070-ship-call-and-one-round] point 5).
+- **What it reads, in order.** It reads the brief's file only once its findings are written. On a reading that follows a mend, it reads its report of the reading before, as it wrote it, only then too, and says of each finding of it whether the page still shows it ([visual-communication:DEC-070-ship-call-and-one-round] point 5; [visual-communication:DEC-083-variants-and-rounds] point 3).
 - **Its report** opens with a document of a fixed form, held by the schema [`review.schema.json`](schemas/review.schema.json). It holds the findings with their labels and marks, what the reviewer read before writing them, and the full name of the model it ran on, with its effort where the harness has one ([visual-communication:DEC-070-ship-call-and-one-round] point 5).
-- **Kept whole.** Whoever dispatched the reviewer keeps each report as it was written, and the round hands you the second ([Where the review's reports are kept](outputs.md#where-the-reviews-reports-are-kept)).
+- **Kept whole.** Whoever dispatched the reviewer keeps each report as it was written, and each hand-over gives you the last ([Where the review's reports are kept](outputs.md#where-the-reviews-reports-are-kept)).
 
 It needs a harness that reads images. Where the harness reads none, it stops and says so, and reports nothing as looked at.
 

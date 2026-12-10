@@ -42,6 +42,7 @@ commands are all they read. Neither writes anything.
 from __future__ import annotations
 
 import bisect
+import contextlib
 import json
 import os
 from collections.abc import Mapping, Sequence
@@ -94,27 +95,30 @@ def reach_document(
 
     The walk is the same either way: the paths only narrow its answer.
     """
-    tree = None if commit is None else CommitTree(target_root, commit)
-    discovery, _rule_sets, answer = rs.reach_at(target_root, tree, preview=preview)
-    presence = rs.CheckPresence(target_root, tree)
-    given = (
-        None
-        if paths is None
-        else _given_paths(target_root, discovery, tree, paths, target_root if cwd is None else cwd)
-    )
-    selected = None if given is None else {at for entry in given for at in entry["artefacts"]}
-    return {
-        "schema_version": REACH_SCHEMA_VERSION,
-        "commit": commit,
-        "preview": answer.preview,
-        "paths": given,
-        "artefacts": [
-            artefact_entry(artefact, answer.of(artefact.location), presence)
-            for artefact in discovery.artefacts
-            if artefact.location in answer.by_location
-            and (selected is None or artefact.location in selected)
-        ],
-    }
+    with contextlib.ExitStack() as reading:
+        tree = None if commit is None else reading.enter_context(CommitTree(target_root, commit))
+        discovery, _rule_sets, answer = rs.reach_at(target_root, tree, preview=preview)
+        presence = rs.CheckPresence(target_root, tree)
+        given = (
+            None
+            if paths is None
+            else _given_paths(
+                target_root, discovery, tree, paths, target_root if cwd is None else cwd
+            )
+        )
+        selected = None if given is None else {at for entry in given for at in entry["artefacts"]}
+        return {
+            "schema_version": REACH_SCHEMA_VERSION,
+            "commit": commit,
+            "preview": answer.preview,
+            "paths": given,
+            "artefacts": [
+                artefact_entry(artefact, answer.of(artefact.location), presence)
+                for artefact in discovery.artefacts
+                if artefact.location in answer.by_location
+                and (selected is None or artefact.location in selected)
+            ],
+        }
 
 
 # What the state holds at a path given to `pkit rule-sets reach` (`path_entry`).
@@ -400,12 +404,26 @@ def altered_document(
 
     Raises `FrictionCheckError` when the base cannot be compared, as the change check does.
     """
+    with contextlib.ExitStack() as trees:
+        return _altered_document(target_root, base_ref, resolved, named, trees)
+
+
+def _altered_document(
+    target_root: Path,
+    base_ref: str | None,
+    resolved: default_branch.Base | None,
+    named: fc.HeadState | None,
+    trees: contextlib.ExitStack,
+) -> dict[str, Any]:
+    """`altered_document`, each tree it reads at a commit left to `trees` to close."""
     head_tree: fd.RepositoryTree = (
-        WorkingTree(target_root) if named is None else CommitTree(target_root, named.commit)
+        WorkingTree(target_root)
+        if named is None
+        else trees.enter_context(CommitTree(target_root, named.commit))
     )
     base_state = fc.resolve_base(target_root, base_ref, resolved=resolved, head=named)
     diff = fc.read_diff(target_root, base_state.commit, named)
-    base_tree = CommitTree(target_root, base_state.commit)
+    base_tree = trees.enter_context(CommitTree(target_root, base_state.commit))
     head_discovery, head_sets, head_reach = rs.reach_at(target_root, head_tree)
     base_discovery, base_sets, base_reach = rs.reach_at(target_root, base_tree)
     base_presence = rs.CheckPresence(target_root, base_tree)

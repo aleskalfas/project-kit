@@ -1511,6 +1511,7 @@ def test_json_document_shape(repo: AdopterRepo) -> None:
         "findings",
         "head",
         "history",
+        "marks",
         "mode",
         "moved",
         "schema_version",
@@ -2605,10 +2606,10 @@ def test_a_commit_tree_reads_what_the_commit_held(repo: AdopterRepo) -> None:
 def test_a_commit_tree_reads_the_same_through_an_open_reader(
     repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Through an open `BlobReader`, a commit's files read as they do one batch at a
-    time — a file, a file twice, a link (no file to read), a submodule (a commit, no
-    file), a file whose object the store lost, a path the commit does not hold — and
-    no git process is started per read."""
+    """Through an open `BlobReader` the caller passes, a commit's files read as they do
+    through the tree's own — a file, a file twice, a link (no file to read), a submodule
+    (a commit, no file), a file whose object the store lost, a path the commit does not
+    hold — and no git process is started per read."""
     _start(
         repo,
         {"docs/guide.md": guide(), "docs/other.md": document("other"), "docs/lost.md": "lost\n"},
@@ -2628,7 +2629,8 @@ def test_a_commit_tree_reads_the_same_through_an_open_reader(
         "docs/other.md",
         "docs/guide.md",
     ]
-    expected = fc.CommitTree(repo.root, commit).read_bytes(paths)
+    with fc.CommitTree(repo.root, commit) as own:
+        expected = own.read_bytes(paths)
     assert expected == {
         "docs/guide.md": ANSWERED_ELSEWHERE.encode(),
         "docs/link.md": None,

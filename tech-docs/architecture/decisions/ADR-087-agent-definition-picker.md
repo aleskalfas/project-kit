@@ -80,11 +80,17 @@ The runner's unconfined form, for a name some place ships, passes the harness th
 
 ### 4. What the deploy writes and removes
 
-The deploy's mark on a copy keeps its text and its place in the copy's first lines, which other parts and shipped migrations match. Beside it, the deploy records three things: the definition the copy was written from, the digest of the text it read, and the tool access the tool-access reader read from that text.
+The deploy's mark on a copy keeps its text and its place in the copy's first lines, which other parts and shipped migrations match. Beside it, the deploy records four things: the definition the copy was written from, the digest of the text it read, the tool access the tool-access reader read from that text, and the mapping the copy's statement states, from each category its definition names to the value the overlay gives it, which the deploy opens the copy's body with (refinement per [ADR-110](ADR-110-overlay-statement-deploy.md)).
 
 The deploy writes the copy of each name's agent, and never writes over a file in the harness's folder that carries no mark. Where such a file takes a name a place ships, the deploy says the harness may run it in the agent's place. It removes, and names, each copy it marked that was written from a definition that is not the agent, or that is of a name with no agent (COR-013 point 8).
 
-Where it refuses the agent's current text for its tool access, it removes the copy written earlier from that definition. For another cause, it keeps that copy only where the tool access its mark records gives nothing the current text's does not, each entry read whole with its argument, so a current entry with an argument never covers an earlier one without it. It then says the copy is not of the current text, and otherwise removes it. Where the refusal is that the winning place holds both layouts, there is no one current text, and it removes the copy. A copy whose mark records no definition is read as written from the agent where only one place ships the name, and as not the agent's where several do. A copy whose mark records no digest is never of the current text, and one whose mark records no tool access is not kept on a refusal.
+Where it refuses the agent's current text for its tool access, it removes the copy written earlier from that definition. For another cause, it keeps that copy only where all three hold, whatever the other cause was:
+
+- the tool access its mark records gives nothing the current text's does not, each entry read whole with its argument, so a current entry with an argument never covers an earlier one without it;
+- the mapping its mark records is what the overlay gives each recorded category when the deploy runs;
+- each value that mapping records passes the check of write grants.
+
+It then says the copy is not of the current text, and otherwise removes it. Where the refusal is that the winning place holds both layouts, there is no one current text, and it removes the copy. A copy whose mark records no definition is read as written from the agent where only one place ships the name, and as not the agent's where several do. A copy whose mark records no digest is never of the current text, and one whose mark records no tool access, or no mapping, is not kept on a refusal.
 
 For a name the picker cannot tell, the deploy writes and removes nothing, deploys the rest, and names the cause in an error line among its results. It exits without a failure, so the lifecycle command that ran it goes on, and the validator holds the error until the record is mended. The runner refuses a run of a name it cannot tell.
 

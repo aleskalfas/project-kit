@@ -41,7 +41,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import pytest
 
@@ -546,6 +546,25 @@ _TemplateKey = tuple[tuple[str, ...], bool, str]
 _building = 0
 
 
+class TemplateWatch(Protocol):
+    """Who is told of each template a test uses and of each build of one, by the
+    template's name, which every process of the session gives it alike."""
+
+    def used(self, name: str) -> None: ...
+
+    def building(self, name: str) -> contextlib.AbstractContextManager[None]: ...
+
+
+#: Who watches the templates: in a traced run, the reach recorder's plugin, which
+#: charges what a build reaches to each test that uses the template
+#: (`tests/reach/plugin.py`, ADR-114 point 2); otherwise no one.
+template_watch: TemplateWatch | None = None
+
+
+def _template_name(key: _TemplateKey) -> str:
+    return hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16]
+
+
 def building_template() -> bool:
     """Whether this process is building an adopter template: the processes the build
     starts, its install's and its `prepare`'s, belong to no one test, since whichever
@@ -592,6 +611,8 @@ class AdopterTemplates:
         self, capabilities: tuple[str, ...], history: bool, prepare: Prepare | None
     ) -> _Template:
         key = (capabilities, history, _name_of(prepare))
+        if template_watch is not None:
+            template_watch.used(_template_name(key))
         template = self._known.get(key)
         if template is not None:
             return template
@@ -618,15 +639,22 @@ class AdopterTemplates:
         takes the template's name once it is whole, its scripted history written
         beside it first. While it builds, `building_template` says so."""
         global _building
-        name = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:16]
+        name = _template_name(key)
         root = self._directory / name
         record = self._directory / f"{name}.json"
         with _locked(self._directory / f"{name}.lock"):
             if not root.exists():
                 building = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=self._directory))
                 _building += 1
+                watched = (
+                    template_watch.building(name)
+                    if template_watch is not None
+                    else contextlib.nullcontext()
+                )
                 try:
-                    record.write_text(json.dumps(_shas(build(building))), encoding="utf-8")
+                    with watched:
+                        built = build(building)
+                    record.write_text(json.dumps(_shas(built)), encoding="utf-8")
                 finally:
                     _building -= 1
                 building.rename(root)

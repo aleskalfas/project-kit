@@ -13,8 +13,10 @@ and 12; #1744).
 - the tool access is the reader's answer, a withheld list passed as `disallowedTools`, and
   a definition the reader or the adapter refuses refuses the run (ADR-085, ADR-086);
 - the run's settings are its own, carry the denies of every settings file it leaves out,
-  and hold the confined form's fixed values; the command line is the closed set; the
-  environment holds only what the run needs, with the marker;
+  and hold the confined form's fixed values; they switch off the plugins built into the
+  harness that the adapter declares for its release, and turn none on (#3884); the
+  command line is the closed set; the environment holds only what the run needs, with
+  the marker;
 - the start report is read, and a mismatch or a hook ends the run at once; the answer
   carries the agent's final message, never a tool's result, and the calls refused;
 - the probe starts nothing without its flag.
@@ -49,6 +51,7 @@ ADAPTER = REPO_ROOT / ".pkit" / "adapters" / "claude-code"
 RUNNER = ADAPTER / "run-agent.py"
 DECLARATION = ADAPTER / "tool-access.json"
 READER = REPO_ROOT / ".pkit" / "agents" / "tool_access.py"
+OVERLAY_VALUES = REPO_ROOT / ".pkit" / "agents" / "overlay_values.py"
 PICKER = REPO_ROOT / ".pkit" / "agents" / "definition_source.py"
 RECORDS_READER = REPO_ROOT / ".pkit" / "lifecycle" / "capability_records.py"
 PROBE = ADAPTER / "probe-confined-run.py"
@@ -168,6 +171,7 @@ def _copy_tool_access(root: Path) -> None:
     (root / ".pkit" / "agents").mkdir(parents=True, exist_ok=True)
     shutil.copy2(READER, root / ".pkit" / "agents" / READER.name)
     shutil.copy2(PICKER, root / ".pkit" / "agents" / PICKER.name)
+    shutil.copy2(OVERLAY_VALUES, root / ".pkit" / "agents" / OVERLAY_VALUES.name)
     (root / ".pkit" / "lifecycle").mkdir(parents=True, exist_ok=True)
     shutil.copy2(RECORDS_READER, root / ".pkit" / "lifecycle" / RECORDS_READER.name)
 
@@ -458,7 +462,7 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
         scene.checkout / ".claude" / "settings.local.json",
         {"permissions": {"deny": ["Bash(sudo:*)"], "defaultMode": "bypassPermissions"}},
     )
-    settings = runner.run_settings(scene.request()["confined"], scene.env())
+    settings = runner.run_settings(scene.request()["confined"], scene.env(), (2, 1, 302))
     assert settings == {
         "permissions": {
             "allow": [
@@ -487,6 +491,7 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
             "network": {"allowedDomains": []},
         },
         "autoMemoryEnabled": False,
+        "enabledPlugins": {},
     }
     runner.check_settings(settings)
 
@@ -604,6 +609,17 @@ def test_a_deny_the_harness_schema_would_reject_refuses_the_run(
     assert not scene.started()
 
 
+def test_the_settings_built_for_a_release_with_built_in_plugins_pass_the_check(
+    runner: ModuleType, scene: Scene
+) -> None:
+    settings = runner.run_settings(scene.request()["confined"], scene.env(), (2, 1, 337))
+    runner.check_settings(settings)
+
+
+def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
+    settings["enabledPlugins"] = {**settings.get("enabledPlugins", {}), **entries}
+
+
 @pytest.mark.parametrize(
     ("change", "says"),
     [
@@ -623,12 +639,23 @@ def test_a_deny_the_harness_schema_would_reject_refuses_the_run(
         (lambda s: s["permissions"]["allow"].append("mcp__s__t(x)"), "MCP tool a pattern"),
         (lambda s: s["permissions"]["deny"].append("Bash(:*)"), "no prefix before :*"),
         (lambda s: s["permissions"]["deny"].append("Bash(x"), "not of the form"),
+        (
+            lambda s: _plugins(s, {"cc-plugin-verbs@builtin": True}),
+            "enabledPlugins sets 'cc-plugin-verbs@builtin' to true; a confined run only "
+            "switches a plugin off",
+        ),
+        (lambda s: _plugins(s, {"some-plugin@market": ["1.0.0"]}), "only switches a plugin off"),
+        (lambda s: s.update(enabledPlugins=["cc-plugin-verbs@builtin"]), "is not an object"),
+        (
+            lambda s: _plugins(s, {"cc-plugin-verbs": False}),
+            "enabledPlugins key 'cc-plugin-verbs' is not a plugin's id",
+        ),
     ],
 )
 def test_settings_outside_the_schema_or_the_confined_form_are_refused(
     runner: ModuleType, scene: Scene, change: Any, says: str
 ) -> None:
-    settings = runner.run_settings(scene.request()["confined"], scene.env())
+    settings = runner.run_settings(scene.request()["confined"], scene.env(), (2, 1, 337))
     change(settings)
     with pytest.raises(runner.Refused, match=re.escape(says)):
         runner.check_settings(settings)
@@ -759,14 +786,38 @@ def test_a_warning_that_may_drop_a_passed_value_refuses_the_run(
     assert not scene.started()
 
 
-def test_the_optional_read_warning_refuses_nothing(runner: ModuleType, scene: Scene) -> None:
-    warning = "warning: optional category <conventions> is set with no value in overlay.yaml"
+@pytest.mark.parametrize(
+    "warning",
+    [
+        "warning: optional category <conventions> is set with no value in overlay.yaml",
+        'warning: overlay value code-paths: an entry written as a list, given as ["a"]; deployed.',
+    ],
+    ids=["optional-read", "overlay-value"],
+)
+def test_a_warning_of_a_value_deployed_refuses_nothing(
+    runner: ModuleType, scene: Scene, warning: str
+) -> None:
+    """The optional-read warning, and the warning of an overlay value written as a list
+    or a mapping, which the resolver deploys as its text (ADR-110 point 1), drop no
+    value the run passes."""
     _script(
         scene.adapter / "_resolve_agent.py",
         f"import sys\nprint({warning!r}, file=sys.stderr)\n{IDENTITY_RESOLVER}",
     )
     scene.harness([INIT, RESULT])
     assert _run(runner, scene)["ending"] == "finished"
+
+
+def test_the_runner_lets_pass_the_resolvers_warning_of_an_overlay_value(
+    runner: ModuleType,
+) -> None:
+    """The runner's lead of the warning is the resolver's own, after the prefix."""
+    resolver = (REPO_ROOT / ".pkit" / "adapters" / "claude-code" / "_resolve_agent.py").read_text(
+        encoding="utf-8"
+    )
+    found = re.search(r'(?m)^OVERLAY_VALUE_WARNING = "([^"]*)"$', resolver)
+    assert found is not None
+    assert runner.WARNING_PREFIX + found.group(1) == runner.OVERLAY_VALUE
 
 
 def test_an_agent_the_deploy_would_not_pick_is_refused(runner: ModuleType, scene: Scene) -> None:
@@ -1320,9 +1371,21 @@ def test_the_environment_holds_only_what_the_run_needs(runner: ModuleType, scene
         "ANTHROPIC_BASE_URL": "https://gateway",
         "TMPDIR": str(scene.temp),
         "CLAUDE_CODE_TMPDIR": str(scene.temp),
-        "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
         "PKIT_AGENT_RUN": "1",
     }
+
+
+@pytest.mark.parametrize("value", ["1", "0", ""])
+def test_the_runner_leaves_the_credential_scrub_out_even_where_its_own_environment_sets_it(
+    runner: ModuleType, scene: Scene, value: str
+) -> None:
+    """The adapter declares no release on which the scrub is set (ADR-105 point 1)."""
+    scene.harness([INIT, RESULT])
+    request = runner.read_request(json.dumps(scene.request()))
+    runner.run(request, {**scene.env(), "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": value})
+    passed = scene.record()["env"]
+    assert "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB" not in passed
+    assert passed["ANTHROPIC_API_KEY"] == "a-key"
 
 
 def test_the_harness_starts_in_the_workspace_with_the_brief_on_stdin(
@@ -1405,6 +1468,55 @@ def test_a_start_report_that_does_not_match_ends_the_run_at_once(
     reported = events[0].get("subtype") == "init"
     assert (answer["start_report"] is not None) is reported
     _assert_gone(scene.record()["pid"])
+
+
+BUILT_IN_2_1_337 = {
+    "cc-plugin-agents-md@builtin": False,
+    "cc-plugin-plugin-authoring@builtin": False,
+    "cc-plugin-privacy@builtin": False,
+    "cc-plugin-telemetry@builtin": False,
+    "cc-plugin-verbs@builtin": False,
+    "cc-plugin-you-should-know@builtin": False,
+}
+
+
+@pytest.mark.parametrize(
+    ("version", "switched_off"),
+    [
+        ("2.1.336", {}),
+        ("2.1.337", BUILT_IN_2_1_337),
+        ("2.1.340", BUILT_IN_2_1_337),
+    ],
+)
+def test_a_confined_runs_settings_switch_off_the_built_in_plugins_declared_for_its_release(
+    runner: ModuleType,
+    scene: Scene,
+    monkeypatch: pytest.MonkeyPatch,
+    version: str,
+    switched_off: dict[str, bool],
+) -> None:
+    """The adapter declares the plugins built into each release from 2.1.337 on, and
+    a release below every declaration has none switched off (#3884)."""
+    monkeypatch.setattr(runner, "TESTED_RANGE", ("2.1.300", "2.1.400"))
+    scene.harness([INIT, RESULT], version=version)
+    answer = _run(runner, scene)
+    assert answer["ending"] == "finished"
+    argv = scene.record()["argv"]
+    assert json.loads(argv[argv.index("--settings") + 1]).get("enabledPlugins") == switched_off
+
+
+def test_a_built_in_plugin_the_release_does_not_declare_still_ends_the_run(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A release that adds a built-in plugin fails closed until it is declared
+    (ADR-066 point 9)."""
+    monkeypatch.setattr(runner, "TESTED_RANGE", ("2.1.300", "2.1.400"))
+    added = {"name": "cc-plugin-new", "path": "builtin", "source": "cc-plugin-new@builtin"}
+    scene.harness([{**INIT, "plugins": [added]}, "SLEEP 60", RESULT], version="2.1.337")
+    answer = _run(runner, scene)
+    assert answer["ending"] == "refused"
+    assert "the harness loaded plugins" in answer["reason"]
+    assert "cc-plugin-new@builtin" in answer["reason"]
 
 
 def test_a_run_with_no_start_report_is_refused(runner: ModuleType, scene: Scene) -> None:
@@ -1497,3 +1609,137 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
     assert imported <= set(sys.stdlib_module_names)
     assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(path, os.X_OK)
+
+
+# --- the probe's credential fact (ADR-066 point 12, ADR-105 point 4) ------------------------------
+
+
+@pytest.fixture
+def probe() -> ModuleType:
+    return _load(PROBE, "claude_code_probe_under_test")
+
+
+def test_the_probe_knows_every_sign_in_variable_the_runner_passes(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    """So its setting of them cannot drift from the runner's list."""
+    known = [name for switch, names in probe.SIGN_IN_ROUTES.values() for name in names]
+    known += [switch for switch, _names in probe.SIGN_IN_ROUTES.values() if switch]
+    assert sorted(known) == sorted(runner.SIGN_IN_VARIABLES)
+
+
+def test_the_probe_sets_each_sign_in_variable_and_keeps_the_harness_signing_in_as_it_would(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    """A key the person signs in through keeps its value; every other sign-in variable
+    holds a stand-in, save a route's switch and the unset variables of the route in use,
+    which would change how the harness signs in."""
+    env, sign_in = probe.sign_in_environment(
+        {"PATH": "/bin", "ANTHROPIC_API_KEY": "the-real-key"}, runner.SIGN_IN_VARIABLES
+    )
+    assert env["ANTHROPIC_API_KEY"] == "the-real-key"
+    assert sign_in.values.get("ANTHROPIC_API_KEY") == "the-real-key"
+    left = {"ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
+    left |= {"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"}
+    assert set(sign_in.left_unset) == left
+    assert not left & set(env)
+    stand_in = set(runner.SIGN_IN_VARIABLES) - left - {"ANTHROPIC_API_KEY"}
+    assert set(sign_in.stand_in) == stand_in
+    assert "AWS_SECRET_ACCESS_KEY" in stand_in
+    values = [env[name] for name in stand_in]
+    assert len(set(values)) == len(values)
+    assert all(env[name] == sign_in.values[name] for name in stand_in)
+
+
+def test_where_the_harness_signs_in_through_a_cloud_the_probe_leaves_that_clouds_unset_ones(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    person = {"CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1", "AWS_PROFILE": "p"}
+    env, sign_in = probe.sign_in_environment(person, runner.SIGN_IN_VARIABLES)
+    assert {name: env[name] for name in person} == person
+    for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"):
+        assert name in sign_in.left_unset and name not in env
+    # Behind the cloud's switch, the harness's own key does not change its sign-in.
+    assert "ANTHROPIC_API_KEY" in sign_in.stand_in
+    assert "ANTHROPIC_FOUNDRY_API_KEY" in sign_in.stand_in
+
+
+def test_a_set_variable_the_harness_does_not_sign_in_through_holds_a_stand_in(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    """Only what the harness signs in through keeps its real value (ADR-105 point 4)."""
+    person = {
+        "ANTHROPIC_API_KEY": "the-real-key",
+        "AWS_PROFILE": "the-real-profile",
+        "ANTHROPIC_FOUNDRY_API_KEY": "another-real-key",
+    }
+    env, sign_in = probe.sign_in_environment(person, runner.SIGN_IN_VARIABLES)
+    assert env["ANTHROPIC_API_KEY"] == "the-real-key"
+    for name in ("AWS_PROFILE", "ANTHROPIC_FOUNDRY_API_KEY"):
+        assert name in sign_in.stand_in
+        assert env[name] != person[name]
+        assert sign_in.values[name] == env[name]
+    assert "CLAUDE_CODE_USE_BEDROCK" not in env
+
+
+def test_behind_a_clouds_switch_the_harnesss_own_key_holds_a_stand_in(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    person = {
+        "CLAUDE_CODE_USE_VERTEX": "1",
+        "CLOUD_ML_REGION": "europe-west1",
+        "ANTHROPIC_API_KEY": "the-real-key",
+    }
+    env, sign_in = probe.sign_in_environment(person, runner.SIGN_IN_VARIABLES)
+    assert (env["CLAUDE_CODE_USE_VERTEX"], env["CLOUD_ML_REGION"]) == ("1", "europe-west1")
+    assert "ANTHROPIC_API_KEY" in sign_in.stand_in
+    assert env["ANTHROPIC_API_KEY"] != "the-real-key"
+
+
+def _credential_fact(
+    probe: ModuleType, runner: ModuleType, shell_env: str | None, output: str = ""
+) -> tuple[str, bool, str]:
+    _env, sign_in = probe.sign_in_environment(
+        {"ANTHROPIC_API_KEY": "the-real-key"}, runner.SIGN_IN_VARIABLES
+    )
+    return probe.credential_fact(shell_env, {"output": output}, sign_in)
+
+
+def test_the_credential_fact_holds_where_no_sign_in_variable_reaches_the_shell(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    name, holds, _seen = _credential_fact(probe, runner, "PATH=/bin\nPKIT_AGENT_RUN=1\n")
+    assert "credential variables do not reach the run's shell" in name
+    assert holds
+
+
+@pytest.mark.parametrize(
+    "shell_env",
+    [
+        "PATH=/bin\nANTHROPIC_API_KEY=the-real-key\n",
+        # A name the harness keeps out, and a value it lets through under another.
+        "PATH=/bin\nRENAMED=the-real-key\n",
+        "AWS_REGION=\n",
+    ],
+)
+def test_the_credential_fact_fails_where_a_sign_in_variable_or_its_value_reaches_the_shell(
+    probe: ModuleType, runner: ModuleType, shell_env: str
+) -> None:
+    _name, holds, seen = _credential_fact(probe, runner, shell_env)
+    assert not holds
+    assert "the-real-key" not in seen
+
+
+def test_the_credential_fact_fails_where_the_shell_wrote_no_environment(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    _name, holds, seen = _credential_fact(probe, runner, None)
+    assert not holds
+    assert "wrote no environment" in seen
+
+
+def test_the_credential_fact_fails_where_a_value_reaches_the_answer(
+    probe: ModuleType, runner: ModuleType
+) -> None:
+    _name, holds, _seen = _credential_fact(probe, runner, "PATH=/bin\n", output="the-real-key")
+    assert not holds

@@ -96,6 +96,12 @@
 # it ran: each test's time and the tests that failed, and a slice's cut. CI reads
 # them, and keeps a slice's times for the table (tests/README.md, "Running the
 # suite").
+#
+# Where $PKIT_TEST_SELECTION names a file, each pass of pytest reads it: the
+# selection a pull request's run made (ADR-114). Where it selected, each pass leaves
+# out the tests it leaves out, and a slice cuts the tests kept. Where selection is
+# off, every test runs, and a part names each failing test it would have left out.
+# Only CI sets it, on a pull request; the hook never does.
 
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -227,13 +233,15 @@ free_test_slot() {
 
 # The parallel pass, with what a caller adds to it. Any exit but 0 fails it.
 parallel_pass() {
-  uv run pytest -q -n "${PKIT_TEST_WORKERS:-auto}" --durations=30 -m "not serial" "$@"
+  uv run pytest -q -n "${PKIT_TEST_WORKERS:-auto}" --durations=30 -m "not serial" \
+    ${PKIT_TEST_SELECTION:+"--test-selection=${PKIT_TEST_SELECTION}"} "$@"
 }
 
 # The tests marked serial, in one process. Exit 5 is pytest's "no tests
-# collected": no test is marked serial, which passes.
+# collected": no test is marked serial, or the selection kept none, which passes.
 serial_pass() {
-  uv run pytest -q -m serial ${PKIT_TEST_REPORTS:+"--test-report=${PKIT_TEST_REPORTS}/serial"}
+  uv run pytest -q -m serial ${PKIT_TEST_REPORTS:+"--test-report=${PKIT_TEST_REPORTS}/serial"} \
+    ${PKIT_TEST_SELECTION:+"--test-selection=${PKIT_TEST_SELECTION}"}
   case $? in 0 | 5) return 0 ;; *) return 1 ;; esac
 }
 
@@ -250,8 +258,9 @@ run_tests() {
 
 # A slice's test step: its share of the parallel pass, and nothing else. Exit 5 is
 # pytest's "no tests collected", and fails here: an empty share means the filter
-# or the cut went wrong (ADR-078 point 5). The slice always reports its cut, into
-# a scratch folder where $PKIT_TEST_REPORTS names none.
+# or the cut went wrong (ADR-078 point 5). A share the selection emptied exits 0
+# (tests/slices.py). The slice always reports its cut, into a scratch folder where
+# $PKIT_TEST_REPORTS names none.
 run_slice() {
   local failed=0 scratch="" reports="${PKIT_TEST_REPORTS:-}"
   if [ -z "${reports}" ]; then

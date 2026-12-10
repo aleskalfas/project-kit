@@ -8,7 +8,14 @@ pkit:
         - src/project_kit/process.py
         - src/project_kit/process_health.py
         - src/project_kit/cli.py
-      record: [COR-032, COR-033, COR-034, COR-035, COR-042, ADR-020, ADR-098]
+      record:
+        - COR-032
+        - COR-033
+        - COR-034
+        - COR-035
+        - COR-042
+        - ADR-020
+        - ADR-098
 ---
 
 # The engine

@@ -11,6 +11,8 @@ source:
   captured_at: 2026-05-21
 ---
 
+> **Partially superseded by [project-management:DEC-085-issue-waits].** "Blocked by" between two issues is the tracker's own blocked-by link, or a typed `Blocked by: #N` line in the waiting issue's `## Dependencies` section where the project selects it, read for every command through one reader. Overturned: "Blocked by" in the relations table's row of textual relations. Among what stands: containment, its native sub-issues and its textual parent line, and "follow-up to" and "see also", textual in a body section.
+
 ## Context
 
 The hierarchy from [project-management:DEC-004-six-level-hierarchy] needs a mechanism that links children to parents in a way that's both UI-visible (so a parent surfaces its children automatically) and readable in contexts where the GitHub UI isn't rendering (PR bodies, diffs, exported issues, archived snapshots). It also needs containment rules so the validator can refuse impossible filings (a Feature inside a Feature, an EPIC under another EPIC).
@@ -46,7 +48,7 @@ The containment rules are encoded in [`schemas/issue-types.yaml`](../schemas/iss
   - Feature does not contain Umbrella (same atomicity invariant).
   - Task contains only markdown sub-tasks, not other issues (sub-task promotion changes the parent of the new Task to the *original Task's parent*).
 
-The validator refuses filings that violate either layer. Severity is `[validation-severity:hard-reject]` — containment violations corrupt downstream logic.
+The validator refuses filings that violate either layer. Severity is `[validation-severity:hard-reject]` — containment violations corrupt downstream logic. Where the type of the child or of the parent cannot be told, the pair is outside the graph: it is accepted, with a warning that nothing was checked. An issue already under a parent its type may not sit under is never rewritten. It is reported at hard-reject, and moves no further through the lifecycle until it is re-parented. The one exception is the move to Done that follows its merged pull request, which only warns.
 
 ## Rationale
 

@@ -7,7 +7,14 @@ pkit:
       path:
         - .pkit/capabilities/living-docs/agents/living-docs/living-docs.md
         - .pkit/capabilities/living-docs/agents/living-docs/storyboard.md
-      record: ["living-docs:DEC-001", "COR-050#3", "COR-050#4", "COR-050#5", "COR-050#6", "COR-050#9", "project-management:DEC-056"]
+      record:
+        - "living-docs:DEC-001"
+        - "COR-050#3"
+        - "COR-050#4"
+        - "COR-050#5"
+        - "COR-050#6"
+        - "COR-050#9"
+        - "project-management:DEC-056"
       artefact:
         - UC-045
         - ACT-developer

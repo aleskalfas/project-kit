@@ -13,12 +13,15 @@ assignees the test names. No test reaches GitHub.
 `access` maps a login to the level GitHub would answer; a login it lacks
 answers 404. `failing` holds the verbs whose next call fails once (`"comment"`,
 `"edit"`, `"create"`, `"view"`, `"list"`, `"page"`, `"access"`, `"issue"`,
-`"lock"`, `"reopen"`, `"pr-list"`, `"milestones"`), `"page:<N>"` for a page of
+`"lock"`, `"reopen"`, `"pr-list"`, `"milestones"`, `"repo"`), `"page:<N>"` for a page of
 issue N's comments, and `"comment-landed"` for a comment that lands though its
 call fails. `before_post` runs before each comment lands, with the issue's
 number, so a test can post another clone's comment there to stand for one made
 in the same instant. `milestones` are the open milestones it lists, and an
-issue a test adds may sit in one of them by its number.
+issue a test adds may sit in one of them by its number. `permissions` are the
+rights the read of the repository gives the account `gh` runs as, write access
+by default, and None stands for an answer that holds none, as GitHub gives a
+credential that is no person's.
 
 GitHub numbers the comments of every issue from one sequence, so a comment made
 later has the higher id, whichever issue it is on. `COMMENT_IDS` stands for it:
@@ -42,8 +45,11 @@ _PAGE = re.compile(r"repos/\{owner\}/\{repo\}/issues/(\d+)/comments\?per_page=(\
 _ACCESS = re.compile(r"repos/\{owner\}/\{repo\}/collaborators/([^/]+)/permission")
 _ISSUE = re.compile(r"repos/\{owner\}/\{repo\}/issues/(\d+)")
 
+#: The id of the first comment the fakes post.
+FIRST_COMMENT_ID = 1001
+
 #: The ids of the comments every fake posts, in the order it posts them.
-COMMENT_IDS = itertools.count(1001)
+COMMENT_IDS = itertools.count(FIRST_COMMENT_ID)
 
 
 @dataclass
@@ -61,6 +67,8 @@ class FakeIssue:
     labels: list[str] = field(default_factory=list)
     assignees: list[str] = field(default_factory=list)
     milestone: int | None = None
+    #: The repository's labels' descriptions, by name, which a read gives.
+    label_descriptions: dict[str, str] = field(default_factory=dict)
 
     def record(self, number: int) -> dict[str, Any]:
         """The issue as `gh` gives it, in every field a read or a listing asks for."""
@@ -70,7 +78,10 @@ class FakeIssue:
             "state": self.state,
             "title": self.title,
             "body": self.body,
-            "labels": [{"name": name} for name in self.labels],
+            "labels": [
+                {"name": name, "description": self.label_descriptions.get(name, "")}
+                for name in self.labels
+            ],
             "assignees": [{"login": login} for login in self.assignees],
             "milestone": None
             if self.milestone is None
@@ -90,6 +101,18 @@ class FakeRepo:
     prs: dict[int, str] = field(default_factory=dict)
     #: The open milestones, as `gh api …/milestones?state=open` lists them.
     milestones: list[dict[str, Any]] = field(default_factory=list)
+    #: The repository's labels, each name with its description.
+    repo_labels: dict[str, str] = field(default_factory=dict)
+    #: The rights the read of the repository gives, or None for none.
+    permissions: dict[str, bool] | None = field(
+        default_factory=lambda: {
+            "admin": False,
+            "maintain": False,
+            "push": True,
+            "triage": True,
+            "pull": True,
+        }
+    )
 
     def add(
         self,
@@ -111,6 +134,7 @@ class FakeRepo:
             labels=list(labels),
             assignees=list(assignees),
             milestone=milestone,
+            label_descriptions=self.repo_labels,
         )
         return self.issues[number]
 
@@ -147,6 +171,8 @@ class FakeRepo:
             return self._api(argv)
         if argv[1:3] == ["pr", "list"]:
             return self._list_prs(argv)
+        if argv[1] == "label":
+            return self._label(argv)
         assert argv[1] == "issue", f"unexpected gh call: {argv}"
         verb = argv[2]
         if verb == "create":
@@ -178,6 +204,8 @@ class FakeRepo:
             if self._fails("comment-landed"):
                 return _done(argv, 1, stderr="HTTP 504: Gateway Timeout")
             return _done(argv)
+        if verb == "edit" and ("--add-label" in argv or "--remove-label" in argv):
+            return self._edit_label(argv, issue)
         if verb == "edit":
             if self._fails("edit"):
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
@@ -212,6 +240,38 @@ class FakeRepo:
             rows.append({f: record[f] for f in fields})
         return _done(argv, stdout=json.dumps(rows[:limit]))
 
+    def _label(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
+        """`gh label list --limit <n> --json name,description`, and `gh label
+        create <name> --description <d>`."""
+        if argv[2] == "list":
+            if self._fails("label-list"):
+                return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
+            rows = [{"name": n, "description": d} for n, d in sorted(self.repo_labels.items())]
+            return _done(argv, stdout=json.dumps(rows))
+        assert argv[2] == "create", f"unexpected gh label call: {argv}"
+        if self._fails("label-create"):
+            return _done(argv, 1, stderr="HTTP 403: Must have admin rights to Repository.")
+        self.repo_labels[argv[3]] = argv[argv.index("--description") + 1]
+        return _done(argv)
+
+    def _edit_label(self, argv: list[str], issue: FakeIssue) -> subprocess.CompletedProcess[str]:
+        """A label added to an issue, which the repository must hold, or removed."""
+        if "--add-label" in argv:
+            name = argv[argv.index("--add-label") + 1]
+            if self._fails("add-label"):
+                return _done(argv, 1, stderr="HTTP 403: Resource not accessible by integration")
+            if name not in self.repo_labels:
+                return _done(argv, 1, stderr=f"could not add label: '{name}' not found")
+            if name not in issue.labels:
+                issue.labels.append(name)
+            return _done(argv)
+        name = argv[argv.index("--remove-label") + 1]
+        if self._fails("remove-label"):
+            return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
+        if name in issue.labels:
+            issue.labels.remove(name)
+        return _done(argv)
+
     def _list_prs(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         """`gh pr list --state open --limit <n> --json number,headRefName`: the
         open pull requests, the newest first."""
@@ -231,6 +291,13 @@ class FakeRepo:
             if self._fails("milestones"):
                 return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
             return _done(argv, stdout=json.dumps(self.milestones))
+        if path == "repos/{owner}/{repo}":
+            if self._fails("repo"):
+                return _done(argv, 1, stderr="HTTP 502: Bad Gateway")
+            answer: dict[str, Any] = {"full_name": "o/r"}
+            if self.permissions is not None:
+                answer["permissions"] = self.permissions
+            return _done(argv, stdout=json.dumps(answer))
         page = _PAGE.fullmatch(path)
         if page:
             number, size, index = (int(g) for g in page.groups())

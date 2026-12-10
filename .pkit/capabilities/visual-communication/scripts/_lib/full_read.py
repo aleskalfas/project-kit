@@ -9,15 +9,18 @@ it is checked with: the newest version held of each major it builds on, and of e
 those build on (`libraries.newest_of_majors`).
 
 - **Its files.** Each file of the capability's format in the version, against its binding
-  and its schema (`file_findings`). The core's data validation reads no file under
+  and its schema (`file_findings`), a brand's brief among them in a brand's version, which
+  nothing else here reads (DEC-086 point 5). The core's data validation reads no file under
   `.pkit/`, so a version the capability ships meets its schemas here alone.
 - **Read by the engine.** The foundations' declarations and the version's own roles and
-  its components' tokens, the scope of the versions it is read with (`tokens.read_scope`).
-  Each of its components, the file of each under `components/`, through the environment
-  of a library checked alone, which no piece or brand stands behind
-  (`pipeline.LibraryEnv`), a switch or a `when` by a size against the size axes of the
-  foundations it is read with, and each token it declares that its file reads nowhere
-  (`layout.unread_token_findings`, DEC-035 point 9). A component of a library that is no
+  its components' tokens, a brand's own components' among them, the scope of the versions
+  it is read with (`tokens.read_scope`, DEC-044 point 1). Each of its components, the file
+  of each under `components/`, through the environment of a library checked alone, which
+  no piece or brand stands behind (`pipeline.LibraryEnv`), a switch or a `when` by a size
+  against the size axes of the foundations it is read with, and each token it declares
+  that its file reads nowhere (`layout.unread_token_findings`, DEC-035 point 9), a
+  drawing's kept where its brand gives it a value or opens it (`tokens.Brand.kept_tokens`,
+  DEC-044 point 4). A component of a library that is no
   brand that declares `draws` (`layout.held_drawing_finding`), a brand's drawing read as
   one, a drawing of a top a brand holds (`pipeline.held_top_findings`), and a top's own
   drawing of a layout that shows a field by no part named after it
@@ -44,7 +47,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from _lib import files, layout, libraries, notations, pictures, reading, tokens
+from _lib import files, layout, libraries, notations, pictures, places, reading, tokens
 from _lib import pipeline as pl
 from _lib.findings import FAILS, Finding
 
@@ -68,6 +71,8 @@ class FullRead:
     - `brand`: a brand, read over its base; None for another kind, or where it could not
       be read.
     - `findings`: what the read found in the version, its files' first.
+    - `placed`: the place of each library the location holds, by its name
+      (`libraries.Held.places`), by which a message names a library (`said`).
     """
 
     name: str
@@ -80,27 +85,44 @@ class FullRead:
     unread: tuple[str, ...] = ()
     brand: tokens.Brand | None = None
     findings: tuple[Finding, ...] = ()
+    placed: Mapping[str, places.Place] = field(default_factory=dict)
 
     @property
     def label(self) -> str:
         return f"{self.name}@{self.version}"
 
+    @property
+    def said(self) -> str:
+        """The version read as a message names it: by its name and its place
+        (`places.said`, DEC-084 point 4)."""
+        return places.said(self.label, self.placed.get(self.name))
+
+    def said_library(self, name: str) -> str:
+        """The library `name`, of those the location holds, as a message names it."""
+        return places.said(name, self.placed.get(name))
+
 
 def read(held: libraries.Held, name: str, version: libraries.Version) -> FullRead:
     """The version `name@version` the location `held` holds, read in full: each of its files
     against its schema, then read by the engine with the versions it is checked with."""
-    folder = held.root / held.location / libraries.FOLDER / name / str(version)
-    found = file_findings(folder, held.files(name, version), f"{name}@{version}", held.root)
+    folder = held.root / held.where(name, version)
+    place = held.place_of(name, version)
+    brand = place is not None and place.word == places.BRAND
+    label = f"{name}@{version}"
+    found = file_findings(folder, held.files(name, version), label, held.root, brand=brand)
     engine = _engine(held, name, version)
     return replace(engine, findings=(*found, *engine.findings))
 
 
-def file_findings(folder: Path, files_: Sequence[Path], label: str, root: Path) -> list[Finding]:
+def file_findings(
+    folder: Path, files_: Sequence[Path], label: str, root: Path, *, brand: bool
+) -> list[Finding]:
     """Each file of the capability's format among `files_`, the files of the version folder
-    `folder`, against its binding and its schema."""
+    `folder`, against its binding and its schema; a brand's brief among them where `brand`
+    says the version is a brand's (DEC-086 point 5)."""
     found = []
     for path in files_:
-        kind = libraries.kind_within(path.relative_to(folder).parts)
+        kind = libraries.kind_within(path.relative_to(folder).parts, brand=brand)
         if kind is not None:
             found.extend(shape_findings(path, kind, label, root))
     return found
@@ -133,11 +155,12 @@ def shape_findings(path: Path, kind: str, label: str, root: Path) -> list[Findin
 def _engine(held: libraries.Held, name: str, version: libraries.Version) -> FullRead:
     """What the engine reads of the version, and finds in it."""
     label = f"{name}@{version}"
-    file = f"{held.location}/{libraries.FOLDER}/{name}/{version}/library.yaml"
-    unreadable = FullRead(name, version)
+    said = held.said(name, version)
+    file = f"{held.where(name, version)}/library.yaml"
+    unreadable = FullRead(name, version, placed=dict(held.places))
     why = held.unreadable(name, version)
     if why is not None:
-        message = f"the engine cannot read {label}: {why}"
+        message = f"the engine cannot read {said}: {why}"
         finding = Finding("library-unreadable", FAILS, message, file=file, library=label)
         return replace(unreadable, findings=(finding,))
     library = held.library(name, version)
@@ -145,12 +168,12 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
         chosen = libraries.newest_of_majors(held, library)
     except libraries.LockRefused as exc:
         code = "alone-majors" if isinstance(exc, libraries.MajorsConflict) else "alone-missing"
-        message = f"{label} cannot be read with its bases: {exc}"
+        message = f"{said} cannot be read with its bases: {exc}"
         finding = Finding(code, FAILS, message, file=file, library=label)
         return replace(unreadable, findings=(finding,))
     folders = {other.name: other.folder for other in chosen.values()}
     try:
-        scope = tokens.read_scope(folders, root=held.root)
+        scope = tokens.read_scope(folders, root=held.root, placed=held.places)
     except tokens.TokenError as exc:
         own = tuple(finding for finding in exc.findings if finding.library == label)
         return replace(unreadable, findings=own)
@@ -160,11 +183,22 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
     unread: list[str] = []
     brand = None
     shown = f"{library.folder.relative_to(held.root).as_posix()}/"
-    reader = pictures.Folder(library.folder, shown, label, label)
+    reader = pictures.Folder(library.folder, shown, said, label)
     env = pl.LibraryEnv(chosen, scope)
     # A switch or a `when` by a size reads the foundations' size axes; nothing is placed, so
     # no mode is read (DEC-021 point 7).
     ctx = layout.Context(env, "", sizes=layout.Sizes(pl.size_axes(scope.axes)))
+    refused: tuple[Finding, ...] = ()
+    if library.kind == "brand":
+        fonts = held.root / held.location / pl.FONTS
+        try:
+            brand = tokens.read_brand(
+                library.folder, scope, fonts=fonts, root=held.root, locked=folders, name=name
+            )
+        except tokens.TokenError as exc:
+            refused = exc.findings
+    # A drawing's unread token that its brand gives a value or opens is kept (DEC-044 point 4).
+    kept = brand.kept_tokens if brand is not None else frozenset[str]()
     if library.kind in ("components", "brand"):
         for path in held.files(name, version):
             if path.parent != library.folder / pl.COMPONENTS or path.suffix != ".yaml":
@@ -177,7 +211,11 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
             components[path.stem] = component
             data[path.stem] = env.component(use)
             file = path.relative_to(held.root).as_posix()
-            found.extend(layout.unread_token_findings(component, file=file, library=label))
+            found.extend(
+                layout.unread_token_findings(
+                    component, file=file, library=label, kept=kept, said=held.said(name)
+                )
+            )
             # Only a brand's component draws a layout, and none a top a brand holds (DEC-034
             # points 1 and 4).
             if component.draws is not None and library.kind != "brand":
@@ -187,22 +225,21 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
             if component.top:
                 found.extend(layout.own_drawing_findings(component, file=file, library=label))
         found.extend(_named_findings(reader, components, shown))
-    if library.kind == "brand":
-        fonts = held.root / held.location / pl.FONTS
-        try:
-            brand = tokens.read_brand(
-                library.folder, scope, fonts=fonts, root=held.root, locked=folders
-            )
-            found.extend((*brand.findings, *brand.facts))
-            # The forms it draws, over its base, as its check alone judges them (DEC-009
-            # point 9), before the engine's findings, of which they may take one back.
-            found.extend(pl.brand_findings(brand, ctx, env, shown=shown))
-        except tokens.TokenError as exc:
-            found.extend(exc.findings)
+    found.extend(refused)
+    if brand is not None:
+        found.extend((*brand.findings, *brand.facts))
+        # The forms it draws, over its base, as its check alone judges them (DEC-009 point 9),
+        # before the engine's findings, of which they may take one back.
+        found.extend(pl.brand_findings(brand, ctx, env, shown=shown))
     found.extend(ctx.findings)
     if library.kind == "notation":
         notation = notations.read_notation(
-            library.folder, scope.families, shapes=scope.shapes, root=held.root
+            library.folder,
+            scope.families,
+            shapes=scope.shapes,
+            root=held.root,
+            name=name,
+            place=held.place_of(name, version),
         )
         found.extend(notation.findings)
     found.extend(_picture_findings(held, library, reader))
@@ -217,6 +254,7 @@ def _engine(held: libraries.Held, name: str, version: libraries.Version) -> Full
         unread=tuple(unread),
         brand=brand,
         findings=tuple(_once(finding for finding in found if finding.library == label)),
+        placed=dict(held.places),
     )
 
 

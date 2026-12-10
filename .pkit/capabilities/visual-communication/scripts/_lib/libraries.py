@@ -2,12 +2,13 @@
 capability ships, a piece's lock, and the versions a library is checked alone with
 (DEC-001 point 5, DEC-002 point 3, DEC-003 points 1, 4, 5, 8 and 9, DEC-004 point 6,
 DEC-005 point 7, DEC-008 point 1, DEC-013 points 2, 5 and 6, DEC-014 point 5, DEC-019
-point 7).
+point 7, DEC-084 points 1 and 5).
 
 - **The library folder** is `libraries/` in the location. Each version a lock may name is
-  a folder of its own, `libraries/<name>/<version>/`, holding the version whole with its
-  `library.yaml`. A version is *held* when its folder's `library.yaml` is listed as git
-  sees the files.
+  a folder of its own at its library's place, `libraries/<place>/<version>/` (`places`,
+  DEC-084 points 1 and 5), holding the version whole with its `library.yaml`, which names
+  the library. A version is *held* when its folder's `library.yaml` is listed as git sees
+  the files. A version folder at no place is held by no command, and named (`Held`).
 - **The list**, `libraries/libraries.yaml` (format `libraries`), names each library's
   source and the versions present, which of them are released, and the fingerprint of
   each released one (form 1, over every file of its folder). A released version whose
@@ -70,26 +71,28 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from _lib import fingerprint, notations, records
+from _lib import fingerprint, notations, places, records
 from _lib.files import FileError, read_bound
-from _lib.findings import FAILS, PROJECT, Finding
+from _lib.findings import ATTENTION, FAILS, PROJECT, Finding
 from _lib.location import files as listed_files
 from _lib.location import walked as walked_files
 from _lib.names import is_name
+from _lib.places import FOLDER, LIST
 from _lib.reading import ReadError, read_yaml
 from _lib.root import SHIPPED
-
-#: The library folder, within the location.
-FOLDER = "libraries"
 
 #: The library that owns the shared roles, axes, families and pairs (DEC-004 point 7).
 FOUNDATIONS = "foundations"
 
-#: The list of the project's libraries, within the location.
-LIST = f"{FOLDER}/libraries.yaml"
+#: The command that moves a library folder of the earlier layout to its place (DEC-084
+#: point 7).
+PLACE_COMMAND = "pkit visual place-libraries"
 
 #: The kind of source the list gives a library the capability ships (DEC-013 point 5).
 SHIPPED_SOURCE = "shipped"
+
+#: The kind of source the list gives a library of the project's own (DEC-003 point 4).
+PROJECT_SOURCE = "project"
 
 #: The version being built of each library the capability ships, each in a folder of its
 #: own named for the library, under a name that names no version (DEC-013 point 2). Its
@@ -105,6 +108,10 @@ LIST_HEADER = (
 
 #: The kinds of library format 1 reads.
 KINDS = ("components", "brand", "notation")
+
+#: A brand's brief, a file of its own schema in a brand's version folder, and in no other
+#: version (DEC-086 points 2 and 5).
+BRAND_BRIEF = "brand-brief.yaml"
 
 #: The most versions a search for a draft's lock tries, one library's version a step,
 #: before it stops and refuses: far more than a project of a few versions of each library
@@ -254,12 +261,17 @@ def read_library(folder: Path) -> Library:
     )
 
 
-def kind_within(within: Sequence[str]) -> str | None:
+def kind_within(within: Sequence[str], *, brand: bool) -> str | None:
     """The kind of file of the capability's format a path within a version folder names,
-    by its name and place, `within` being its parts; None for a file no name makes one."""
+    by its name and place, `within` being its parts; None for a file no name makes one.
+    `brand` says whether the version is a brand's: only there does `brand-brief.yaml` name
+    a brand's brief, so in a version of another kind nothing reads a file of that name as
+    one, and none is ever a component (DEC-086 point 5)."""
     parts = tuple(within)
     if parts == ("library.yaml",):
         return "library"
+    if brand and parts == (BRAND_BRIEF,):
+        return "brand-brief"
     if parts == ("roles.yaml",):
         return "roles"
     if parts == (notations.FILE,):
@@ -275,7 +287,19 @@ class Held:
     `root` is the project root and `location` the location's path within it. `release` is
     the installed capability's release, read from its `package.yaml` unless given. `walked`
     lists the files as they lie, not as git sees them, for a location a command built in the
-    clone's local folder, which git ignores (`before_after`)."""
+    clone's local folder, which git ignores (`before_after`).
+
+    A version is held where its folder lies at a library's place, `<place>/<version>/`
+    (`places`), and is the library's that the `library.yaml` of the versions there name:
+    the list records no place (DEC-084 point 5). Where they name none, as where no file can
+    be read, or more than one, the place's library is its last owner's name, where that is
+    among them, so a version that names another is read as a fault of its file
+    (`file_fault`). A version folder that lies at no place, such as one of the earlier
+    layout, `<name>/<version>/`, is read by no command, and named in a finding
+    (`unplaced`); so is a library that lies at two places, read at the first alone, and a
+    place whose versions name libraries none of which is its owner's name. The libraries the
+    versions at each place name are kept (`named_at`), and so is every file of the library
+    folder (`every_file`), for the check of the layout (`library_folder`)."""
 
     def __init__(
         self,
@@ -291,19 +315,74 @@ class Held:
         self.release = release if release is not None else installed_release()
         self._libraries: dict[tuple[str, Version], Library | LibraryError] = {}
         self.folders: dict[str, dict[Version, Path]] = {}
+        self.places: dict[str, places.Place] = {}
         self.strays: list[str] = []
+        #: Each version folder that lies at no place, relative to the project root, with the
+        #: library and version its `library.yaml` names, where it names them.
+        self.unplaced: dict[str, tuple[str, str] | None] = {}
+        #: Each library that lies at more than one place, with the places, the first read.
+        self.twice: dict[str, list[places.Place]] = {}
+        #: Each version folder whose library no file names, relative to the project root.
+        self.unnamed: list[str] = []
+        #: The libraries the versions at each place name, in name order: more than one is a
+        #: second library of one kind in an owner (DEC-084 point 1).
+        self.named_at: dict[places.Place, list[str]] = {}
         prefix = f"{location}/{FOLDER}/"
         self._files = (walked_files if walked else listed_files)(root, f"{location}/{FOLDER}")
+        at_places: dict[places.Place, list[tuple[Version, str | None]]] = {}
+        others: list[list[str]] = []
         for rel in self._files:
+            if not rel.endswith("/library.yaml"):
+                continue
             parts = rel[len(prefix) :].split("/")
-            if len(parts) != 3 or parts[2] != "library.yaml":
+            lies = places.lies(parts)
+            if lies is None or lies.within != ("library.yaml",):
+                others.append(parts[:-1])
+                continue
+            folder = places.version_path(location, lies.place, lies.version)
+            try:
+                version = Version.parse(lies.version)
+            except ValueError:
+                self.strays.append(folder)
+                continue
+            name = _name_in(root / folder)
+            at_places.setdefault(lies.place, []).append((version, name))
+        for place in sorted(at_places):
+            given = {name for _, name in at_places[place] if name}
+            self.named_at[place] = sorted(given)
+            name = _library_at(place, given)
+            for version, _ in at_places[place]:
+                folder = places.version_path(location, place, version)
+                if name is None:
+                    self.unnamed.append(folder)
+                    continue
+                first = self.places.setdefault(name, place)
+                if first != place:
+                    found = self.twice.setdefault(name, [first])
+                    if place not in found:
+                        found.append(place)
+                    continue
+                self.folders.setdefault(name, {})[version] = root / folder
+        held = [f"{path}/" for path in (*self.unnamed, *self.strays)] + [
+            f"{places.version_path(location, self.places[name], version)}/"
+            for name, versions in self.folders.items()
+            for version in versions
+        ]
+        for parts in others:
+            folder = prefix + "/".join(parts)
+            if len(parts) < 2 or any(f"{folder}/".startswith(path) for path in held):
                 continue
             try:
-                version = Version.parse(parts[1])
+                Version.parse(parts[-1])
             except ValueError:
-                self.strays.append(f"{prefix}{parts[0]}/{parts[1]}")
                 continue
-            self.folders.setdefault(parts[0], {})[version] = root / prefix / parts[0] / parts[1]
+            self.unplaced[folder] = _label_in(root / folder)
+
+    @property
+    def every_file(self) -> list[str]:
+        """Every file of the library folder, relative to the project root, as the location
+        lists them, in path order."""
+        return list(self._files)
 
     @property
     def list_path(self) -> str:
@@ -318,9 +397,78 @@ class Held:
         """The versions of `name` held, the newest first."""
         return sorted(self.folders.get(name, {}), reverse=True)
 
+    def place(self, name: str) -> places.Place | None:
+        """The place the library `name` lies at, or None where the location holds no version
+        of it at one."""
+        return self.places.get(name)
+
+    def said(self, name: str, version: Version | str | None = None) -> str:
+        """The library `name`, or its version `version`, as a message names it: by its name
+        and its place, where it lies at one (`places.said`, DEC-084 point 4)."""
+        if version is None:
+            return places.said(name, self.places.get(name))
+        return places.said(f"{name}@{version}", self.place_of(name, version))
+
+    def place_of(self, name: str, version: Version | str) -> places.Place | None:
+        """The place the version `version` of `name` lies at; None where the location does
+        not hold it. A version the location does not hold lies at no place, even where
+        another version of its library does, so a message names it by its name alone."""
+        held = any(str(each) == str(version) for each in self.folders.get(name, {}))
+        return self.places.get(name) if held else None
+
+    def lock_said(self, lock: Mapping[str, str]) -> str:
+        """A lock in words: each version it names, in name order, as a message names it
+        (`said`)."""
+        return ", ".join(self.said(name, version) for name, version in sorted(lock.items()))
+
+    def said_label(self, label: str) -> str:
+        """The version `label`, `<name>@<version>`, or a library's name, as a message names
+        it (`said`)."""
+        name, _, version = label.partition("@")
+        return self.said(name, version or None)
+
+    def name_of(self, reference: places.Reference) -> str:
+        """The library `reference` names, by its name: the name it gives, or the name of the
+        library at the place it gives (DEC-084 point 4). Raises places.Unresolved where no
+        library the location holds lies at that place, naming the places that hold one."""
+        if reference.place is None:
+            return str(reference.name)
+        for name, place in self.places.items():
+            if place == reference.place:
+                return name
+        held = sorted(self.places.items(), key=lambda item: str(item[1]))
+        if held:
+            shown = ", ".join(f"`{place}` (`{name}`)" for name, place in held)
+            fix = f"name a place that holds a library, {shown}, or a library by its name"
+        else:
+            fix = "bring the library into the library folder first, or name a library by its name"
+        raise places.Unresolved(
+            f"`{reference.text}` names the place `{reference.place}`, which holds no library",
+            fix,
+        )
+
+    def where(self, name: str, version: Version | str) -> str:
+        """The folder of a version of `name`, relative to the project root: at the library's
+        place, or, for a library the location holds at none, the library folder itself."""
+        place = self.places.get(name)
+        if place is None:
+            return f"{self.location}/{FOLDER}"
+        return places.version_path(self.location, place, version)
+
+    def holding(self, rel: str) -> tuple[str, Version] | None:
+        """The library and version whose folder holds the file `rel`, relative to the project
+        root, or None where no version the location holds does."""
+        for name, versions in self.folders.items():
+            for version in versions:
+                if rel.startswith(f"{self.where(name, version)}/"):
+                    return name, version
+        return None
+
     def files(self, name: str, version: Version) -> list[Path]:
         """Every file of a version's folder, as git sees them, in path order."""
-        prefix = f"{self.location}/{FOLDER}/{name}/{version}/"
+        if version not in self.folders.get(name, {}):
+            return []
+        prefix = f"{self.where(name, version)}/"
         return [self.root / rel for rel in self._files if rel.startswith(prefix)]
 
     def library(self, name: str, version: Version) -> Library:
@@ -330,7 +478,7 @@ class Held:
             folder = self.folders.get(name, {}).get(version)
             if folder is None:
                 self._libraries[key] = LibraryError(
-                    f"the project holds no version {version} of `{name}`"
+                    f"the project holds no version {version} of {self.said(name)}"
                 )
             else:
                 try:
@@ -363,7 +511,7 @@ class Held:
         if (library.name, library.version) != (name, version):
             return (
                 f"its `library.yaml` says {library.label}, but it lies in the folder of "
-                f"{name}@{version}"
+                f"{self.said(name, version)}"
             )
         return None
 
@@ -426,8 +574,9 @@ class Held:
         return entry if isinstance(entry, Mapping) else None
 
     def hash_changes(self, name: str, version: Version) -> list[str]:
-        """What no longer matches a released version's fingerprint in the list; empty when
-        it verifies, or the version is not released."""
+        """What no longer matches a released version's fingerprint in the list, each line
+        naming a library's version by its place too (`said`); empty when it verifies, or
+        the version is not released."""
         entry = self._listed_version(name, version)
         if not entry or entry.get("released") is not True:
             return []
@@ -440,6 +589,7 @@ class Held:
         return fingerprint.verify(
             recorded,
             "library-version",
+            said=self.said,
             library=name,
             version=str(version),
             folder=folder,
@@ -455,8 +605,9 @@ class Held:
         return Finding(
             "library-changed",
             FAILS,
-            f"{label} no longer matches what was released: " + "; ".join(changes),
-            file=f"{self.location}/{FOLDER}/{name}/{version}",
+            f"{self.said(name, version)} no longer matches what was released: "
+            + "; ".join(changes),
+            file=self.where(name, version),
             library=label,
             fix=f"run `pkit visual add {name}`, which restores it as released"
             if label in restored
@@ -469,7 +620,7 @@ class Held:
         cannot read, and a released version that changed. `restored` names, by label, each
         released version the command that brings a shipped library in restores, so its
         `library-changed` names that command (`copies.compare`, DEC-013 point 6)."""
-        found: list[Finding] = []
+        found: list[Finding] = self.unplaced_findings()
         file = self.list_path
         for stray in self.strays:
             found.append(
@@ -497,16 +648,18 @@ class Held:
                     )
                 )
             return found
+        found.extend(self._places_listed(listed))
         for name in self.names():
             for version in self.versions(name):
-                where = f"{name}/{version}"
+                where = self.where(name, version)
                 label = f"{name}@{version}"
+                said = self.said(name, version)
                 if self._listed_version(name, version) is None:
                     found.append(
                         Finding(
                             "version-unlisted",
                             FAILS,
-                            f"the list does not name {label}, which the library folder holds",
+                            f"the list does not name {said}, which the library folder holds",
                             file=file,
                             where=f"libraries.{name}.versions",
                             fix=f"add {version} under `libraries.{name}.versions`",
@@ -519,8 +672,8 @@ class Held:
                         Finding(
                             "library-unreadable",
                             FAILS,
-                            f"the installed capability cannot read {label}: {fault}",
-                            file=f"{self.location}/{FOLDER}/{where}/library.yaml",
+                            f"the installed capability cannot read {said}: {fault}",
+                            file=f"{where}/library.yaml",
                             library=label,
                         )
                     )
@@ -532,9 +685,9 @@ class Held:
                         Finding(
                             "library-unreadable",
                             FAILS,
-                            f"the installed capability cannot read {label}: {newer}",
-                            file=f"{self.location}/{FOLDER}/{where}/library.yaml",
-                            fix=f"upgrade the capability, or take {label} out of the library "
+                            f"the installed capability cannot read {said}: {newer}",
+                            file=f"{where}/library.yaml",
+                            fix=f"upgrade the capability, or take {said} out of the library "
                             f"folder and off the list once no lock names it",
                             who=PROJECT,
                         )
@@ -542,6 +695,7 @@ class Held:
                 changes = self.hash_changes(name, version)
                 if changes:
                     found.append(self.changed(name, version, changes, restored))
+        unplaced = {label for label in self.unplaced.values() if label is not None}
         for name, library in listed.items():
             versions = library.get("versions") if isinstance(library, Mapping) else None
             for text in versions or {}:
@@ -549,18 +703,163 @@ class Held:
                     version = Version.parse(text)
                 except ValueError:
                     continue
-                if version not in self.folders.get(name, {}):
+                if version not in self.folders.get(name, {}) and (name, text) not in unplaced:
                     found.append(
                         Finding(
                             "version-missing",
                             FAILS,
-                            f"the list names {name}@{text}, which the library folder does not hold",
+                            f"the list names {self.said(name, text)}, which the library folder "
+                            f"does not hold",
                             file=file,
                             where=f"libraries.{name}.versions.{text}",
                             fix="restore the version's folder, or take it off the list",
                         )
                     )
         return found
+
+    def unplaced_findings(self) -> list[Finding]:
+        """What the location holds that no command reads, since it lies at no library's place
+        (DEC-084 point 1): a version folder of the earlier layout or of none, which asks the
+        project for attention, as a folder the migration leaves does (point 7), and is
+        `library-both` where its library's place holds that version too (`both_places`); a
+        library that lies at a second place; and a version folder whose library no file
+        names. Each command that reads the libraries names them, so a person learns why a
+        version they see is not drawn."""
+        found = []
+        for folder, label in self.unplaced.items():
+            both = self._held_too(label)
+            if both is not None:
+                found.append(both_places(folder, *both))
+                continue
+            named = f", {label[0]}@{label[1]}," if label is not None else ""
+            found.append(
+                Finding(
+                    "library-unplaced",
+                    ATTENTION,
+                    f"`{folder}`{named} lies at no library's place, so no command reads it: "
+                    f"a library's versions lie at `<owner>/<kind word>/<version>/` in the "
+                    f"library folder",
+                    file=folder,
+                    fix=f"run `{PLACE_COMMAND}`, which moves a library folder of the earlier "
+                    f"layout to its place, and move by hand a folder it leaves",
+                    who=PROJECT,
+                )
+            )
+        for name, at in self.twice.items():
+            shown = ", ".join(f"`{place}`" for place in at)
+            found.append(
+                Finding(
+                    "library-twice",
+                    FAILS,
+                    f"`{name}` lies at {shown}, and a library lies at one place: the "
+                    f"commands read it at `{at[0]}` alone",
+                    file=f"{self.location}/{FOLDER}/{at[1]}",
+                    fix=f"keep `{name}`'s versions at one place",
+                )
+            )
+        for folder in self.unnamed:
+            found.append(
+                Finding(
+                    "library-unreadable",
+                    FAILS,
+                    f"no file names the library of `{folder}`: the versions at its place name "
+                    f"more than one library, and none is named after its last owner",
+                    file=f"{folder}/library.yaml",
+                    fix="give the library's name in its `library.yaml`",
+                )
+            )
+        return found
+
+    def _held_too(self, label: tuple[str, str] | None) -> tuple[str, str, places.Place] | None:
+        """For a version folder at no place that the library and version `label` names, where
+        the location holds that version at the library's place too: the library, the version
+        and its place; else None."""
+        if label is None:
+            return None
+        name, text = label
+        try:
+            version = Version.parse(text)
+        except ValueError:
+            return None
+        if version not in self.folders.get(name, {}):
+            return None
+        return name, text, self.places[name]
+
+    def _places_listed(self, listed: Mapping[str, Any]) -> list[Finding]:
+        """Each library the list gives a place, which only the record of releases of a
+        library the capability ships names: the folders give a library's place in a
+        location (DEC-084 point 5)."""
+        return [
+            Finding(
+                "list-place",
+                FAILS,
+                f"the list gives {self.said(name)} a place, which the folders give in a "
+                f"location: only the record of releases of a library the capability ships "
+                f"names one",
+                file=self.list_path,
+                where=f"libraries.{name}.place",
+                fix=f"take `place` out of `libraries.{name}`",
+            )
+            for name, library in listed.items()
+            if isinstance(library, Mapping) and "place" in library
+        ]
+
+
+def both_places(folder: str, name: str, version: str, place: places.Place) -> Finding:
+    """A version found both at no place, at `folder`, and at its library's place, as a run of
+    the migration leaves one it would move onto a version already there (DEC-084 point 7):
+    it asks the project for attention, since only a person tells which to keep."""
+    return Finding(
+        "library-both",
+        ATTENTION,
+        f"{places.said(f'{name}@{version}', place)} lies both at its library's place, which the "
+        f"commands read, and at `{folder}`, which no command reads",
+        file=folder,
+        fix=f"keep the version at `{place}` once it holds what you mean, and take `{folder}` out",
+        who=PROJECT,
+    )
+
+
+def unplaced_said(held: Held) -> list[str]:
+    """What a command that reads the libraries says of what it reads none of, since it lies
+    at no library's place (`Held.unplaced_findings`), a line each, as a command says a
+    finding: so a person learns why a version they see is not drawn."""
+    return [
+        f"{finding.level}: {finding.file}: "
+        + " — ".join(part for part in (finding.message, finding.fix) if part)
+        for finding in held.unplaced_findings()
+    ]
+
+
+def _library_at(place: places.Place, given: set[str]) -> str | None:
+    """The library that lies at `place`, whose versions' `library.yaml` name `given`: the
+    one they name; where they name none or more than one, its last owner's name, where that
+    is a name and among them; else None."""
+    if len(given) == 1:
+        (name,) = given
+        return name
+    owner = place.owners[-1]
+    if is_name(owner) and (not given or owner in given):
+        return owner
+    return None
+
+
+def _name_in(folder: Path) -> str | None:
+    """The library's name the `library.yaml` of the version folder `folder` gives, or None
+    where it cannot be read or gives none."""
+    try:
+        data = read_yaml(folder / "library.yaml")
+    except ReadError:
+        return None
+    name = data.get("name") if isinstance(data, Mapping) else None
+    return name if is_name(name) else None
+
+
+def _label_in(folder: Path) -> tuple[str, str] | None:
+    """The library and version the version folder `folder` holds, by its `library.yaml`'s
+    name and its own, or None where that file gives no name."""
+    name = _name_in(folder)
+    return (name, folder.name) if name is not None else None
 
 
 # --- a shipped library --------------------------------------------------------------------------
@@ -592,7 +891,7 @@ def readable(held: Held, name: str, line: int | None = None) -> tuple[list[Libra
         if why is None:
             found.append(held.library(name, version))
         else:
-            unread.append(f"{name}@{version}: {why}")
+            unread.append(f"{held.said(name, version)}: {why}")
     return found, unread
 
 
@@ -605,11 +904,15 @@ def newest_of_majors(held: Held, library: Library) -> dict[str, Library]:
     brand and its base, or one builds on `library` at another major than its own; and
     LockRefused where the project holds no version of a major one of them names that the
     installed capability reads."""
+    said = held.said
     chosen: dict[str, Library] = {library.name: library}
-    named: dict[str, tuple[int, str]] = {library.name: (library.version.major, library.label)}
+    named: dict[str, tuple[int, str]] = {
+        library.name: (library.version.major, said(library.name, library.version))
+    }
     pending = [library]
     while pending:
         current = pending.pop(0)
+        by_current = said(current.name, current.version)
         for need in current.builds_on:
             if need.name in named:
                 major, by = named[need.name]
@@ -617,19 +920,19 @@ def newest_of_majors(held: Held, library: Library) -> dict[str, Library]:
                     first = (
                         f"{by} is of major {major}"
                         if need.name == library.name
-                        else f"{by} builds on `{need.name}` {major}"
+                        else f"{by} builds on {said(need.name)} {major}"
                     )
                     raise MajorsConflict(
-                        f"no versions fit: {first}, and {current.label} builds on "
-                        f"`{need.name}` {need.major}"
+                        f"no versions fit: {first}, and {by_current} builds on "
+                        f"{said(need.name)} {need.major}"
                     )
                 continue
-            named[need.name] = (need.major, current.label)
+            named[need.name] = (need.major, by_current)
             found, unread = readable(held, need.name, need.major)
             if not found:
                 reasons = f" ({'; '.join(unread)})" if unread else ""
                 raise LockRefused(
-                    f"{current.label} builds on `{need.name}` {need.major}, of which the project "
+                    f"{by_current} builds on {said(need.name)} {need.major}, of which the project "
                     f"holds no version the installed capability reads{reasons}"
                 )
             chosen[need.name] = found[0]
@@ -681,15 +984,22 @@ class HeldBack:
     """A version the search held back, newer than the one it chose of its library, with
     why: what made the first combination judged with it, that implicated it, not fit, or,
     for a proposed move, each other reason that holds. It names the version, since one the
-    installed capability cannot read gives no `Library`."""
+    installed capability cannot read gives no `Library`, and `said` names it as a message
+    does, by its place too (DEC-084 point 4)."""
 
     name: str
     version: Version
     reasons: tuple[Reason, ...]
+    said: str = ""
 
     @property
     def label(self) -> str:
         return f"{self.name}@{self.version}"
+
+    @property
+    def shown(self) -> str:
+        """The version as a message names it: by its place too, where the search said it."""
+        return self.said or self.label
 
 
 @dataclass(frozen=True)
@@ -774,34 +1084,41 @@ def propose_lock(
     moved = _searched(search, sorted(set(roots)))
     unused = sorted(set(named) - set(moved.lock))
     if unused:
-        listed = ", ".join(f"`{name}`" for name in unused)
+        listed = ", ".join(held.said(name) for name in unused)
         raise LockRefused(f"the piece does not use {listed}, so no lock of it names one")
     return moved
 
 
 def _named(held: Held, names: Iterable[str], unreleased: bool) -> dict[str, Version]:
-    """The version each of `names` names, by library. Raises LockRefused for a name of
-    another form, two versions of one library, a version the project does not hold, one the
-    installed capability cannot read, and, unless `unreleased`, one not released."""
+    """The version each of `names` names, by library, each `<library>@<version>`, the
+    library by its name or its place (DEC-084 point 4). Raises LockRefused for a name of
+    another form, a place that holds no library, two versions of one library, a version the
+    project does not hold, one the installed capability cannot read, and, unless
+    `unreleased`, one not released."""
     named: dict[str, Version] = {}
     for text in names:
-        name, _, number = text.partition("@")
+        given, _, number = text.partition("@")
         try:
             version = Version.parse(number)
         except ValueError as exc:
             raise LockRefused(f"`{text}` is no `<library>@<version>`") from exc
+        try:
+            name = held.name_of(places.library_reference(given))
+        except places.Unresolved as exc:
+            raise LockRefused(f"`{text}`: {exc}: {exc.fix}") from exc
+        said = held.said(name, version)
         if named.setdefault(name, version) != version:
             raise LockRefused(
-                f"`{name}` is named at {named[name]} and at {version}: a lock holds one version "
-                f"of each library"
+                f"{held.said(name)} is named at {named[name]} and at {version}: a lock holds one "
+                f"version of each library"
             )
         if version not in held.folders.get(name, {}):
-            raise LockRefused(f"the project does not hold {text}: bring it in")
+            raise LockRefused(f"the project does not hold {said}: bring it in")
         why = held.unreadable(name, version)
         if why is not None:
-            raise LockRefused(f"{text} cannot be read: {why}")
+            raise LockRefused(f"{said} cannot be read: {why}")
         if not unreleased and not held.released(name, version):
-            raise LockRefused(f"{text} is not released, and this move takes released versions")
+            raise LockRefused(f"{said} is not released, and this move takes released versions")
     return named
 
 
@@ -813,7 +1130,7 @@ def _searched(search: _Search, roots: list[str]) -> Moved:
         try:
             found = search.run(roots)
         except _Bounded as bounded:
-            named = ", ".join(f"`{name}`" for name in bounded.choosing)
+            named = ", ".join(search.held.said(name) for name in bounded.choosing)
             kept = (
                 f"the search for versions that fit together stopped at its bound, "
                 f"{SEARCH_JUDGED} combinations judged, choosing among those of {named}: the "
@@ -829,7 +1146,7 @@ def _searched(search: _Search, roots: list[str]) -> Moved:
             )
             found = search.run(roots, fixed=True)
     except _Stopped as stopped:
-        named = ", ".join(f"`{name}`" for name in stopped.choosing)
+        named = ", ".join(search.held.said(name) for name in stopped.choosing)
         raise LockRefused(
             f"the search for versions that fit together stopped at its bound, "
             f"{SEARCH_STEPS} versions tried, choosing among those of {named}: name the "
@@ -929,12 +1246,16 @@ class _Search:
         """Why `label`, which builds on `name` at `major`, stands against what a proposed
         move holds of `name`: a version named, or another major than the lock's, which only
         a name takes (DEC-019 point 7). None where neither says why, as in a draft's search."""
+        said = self.held.said
         if name in self.named:
-            return f"{label} builds on `{name}` {major}, and {name}@{self.named[name]} is named"
+            return (
+                f"{label} builds on {said(name)} {major}, and {said(name, self.named[name])} is "
+                f"named"
+            )
         if self.proposed and name in self.lock:
             return (
-                f"{label} builds on `{name}` {major}, and the lock names {name}@{self.lock[name]}: "
-                f"only a name moves a lock to another major"
+                f"{label} builds on {said(name)} {major}, and the lock names "
+                f"{said(name, self.lock[name])}: only a name moves a lock to another major"
             )
         return None
 
@@ -962,14 +1283,17 @@ class _Search:
         if name in self.named:
             return [held.library(name, self.named[name])]
         if not held.versions(name):
-            self._note(f"the project holds no version of `{name}`: bring it in")
+            self._note(f"the project holds no version of {held.said(name)}: bring it in")
             return []
         line: int | None = None
         if name in self.lock:
             try:
                 line = Version.parse(self.lock[name]).major
             except ValueError:
-                self._note(f"the lock names `{name}: {self.lock[name]}`, which is no version")
+                self._note(
+                    f"the lock names `{name}: {self.lock[name]}` of {held.said(name)}, which is no "
+                    f"version"
+                )
                 return []
         found, unread = readable(held, name, line)
         if self.released_only:
@@ -988,7 +1312,7 @@ class _Search:
             reasons = f" ({'; '.join(unread)})" if unread else ""
             kind = "released version" if self.released_only else "version"
             self._note(
-                f"the project holds no {kind} of `{name}`{within} that the installed "
+                f"the project holds no {kind} of {held.said(name)}{within} that the installed "
                 f"capability reads{reasons}"
             )
         return found
@@ -1019,8 +1343,9 @@ class _Search:
         name, rest = pending[0], pending[1:]
         # A failure at this library that a choice of any library before it may mend.
         before = frozenset(chosen)
+        said = self.held.said
         wanted = {
-            (library.label, need.major)
+            (said(library.name, library.version), need.major)
             for library in chosen.values()
             for need in library.builds_on
             if need.name == name
@@ -1028,7 +1353,7 @@ class _Search:
         majors = {major for _, major in wanted}
         if len(majors) > 1:
             listed = ", ".join(
-                f"{label} builds on `{name}` {major}" for label, major in sorted(wanted)
+                f"{label} builds on {said(name)} {major}" for label, major in sorted(wanted)
             )
             self._note(f"no lock fits: {listed}, and a piece locks one version of each library")
             return before
@@ -1040,7 +1365,7 @@ class _Search:
             (label, major), *_ = sorted(wanted)
             self._note(
                 self._crossing(label, name, major)
-                or f"{label} builds on `{name}` {major}, of which the project holds no version "
+                or f"{label} builds on {said(name)} {major}, of which the project holds no version "
                 f"that fits"
             )
         if not fitting:
@@ -1059,10 +1384,12 @@ class _Search:
                 None,
             )
             if clash is not None:
+                by = said(library.name, library.version)
+                other = chosen[clash.name]
                 self._note(
-                    self._crossing(library.label, clash.name, clash.major)
-                    or f"no lock fits: {library.label} builds on `{clash.name}` {clash.major}, but "
-                    f"{chosen[clash.name].label} is in the lock"
+                    self._crossing(by, clash.name, clash.major)
+                    or f"no lock fits: {by} builds on {said(clash.name)} {clash.major}, but "
+                    f"{said(other.name, other.version)} is in the lock"
                 )
                 self._unfit[name, library.version] = self._last
                 mend |= before
@@ -1106,7 +1433,7 @@ class _Search:
         misfits = list(self.judge(chosen))
         if not misfits:
             return chosen
-        labels = ", ".join(chosen[name].label for name in sorted(chosen))
+        labels = ", ".join(self.held.said(name, chosen[name].version) for name in sorted(chosen))
         self._note(f"no versions fit together under which {misfits[0].said}: {labels}")
         implicated: set[str] = set()
         for name in sorted(chosen):
@@ -1128,7 +1455,8 @@ class _Search:
                 if version > found[name].version:
                     why = self._why(name, version, found)
                     if why:
-                        held.append(HeldBack(name, version, why))
+                        said = self.held.said(name, version)
+                        held.append(HeldBack(name, version, why, said))
         return tuple(held)
 
     def _why(self, name: str, version: Version, found: Mapping[str, Library]) -> tuple[Reason, ...]:
@@ -1181,7 +1509,8 @@ class _Search:
             else:
                 why = f"the project holds no version {locked} that the installed capability reads"
             said.append(
-                f"`{name}` moves below {locked}, the version the lock named, to {version}: {why}"
+                f"{self.held.said(name)} moves below {locked}, the version the lock named, to "
+                f"{version}: {why}"
             )
         return tuple(said)
 
@@ -1240,21 +1569,25 @@ def _checked_pinned(held: Held, roots: list[str], lock: Mapping[str, str] | None
         seen.add(name)
         if name not in lock:
             raise LockRefused(
-                f"the piece needs `{name}`, which the lock does not name: move the lock on purpose"
+                f"the piece needs {held.said(name)}, which the lock does not name: move the lock "
+                f"on purpose"
             )
         try:
             version = Version.parse(lock[name])
         except ValueError as exc:
             raise LockRefused(
-                f"the lock names `{name}: {lock[name]}`, which is no version"
+                f"the lock names `{name}: {lock[name]}` of {held.said(name)}, which is no version"
             ) from exc
         if version not in held.folders.get(name, {}):
             raise LockRefused(
-                f"the lock names {name}@{version}, which the project does not hold: restore it"
+                f"the lock names {held.said(name, version)}, which the project does not hold: "
+                f"restore it"
             )
         why = held.unreadable(name, version)
         if why is not None:
-            raise LockRefused(f"the lock names {name}@{version}, which cannot be read: {why}")
+            raise LockRefused(
+                f"the lock names {held.said(name, version)}, which cannot be read: {why}"
+            )
         for need in held.library(name, version).builds_on:
             needs.append((name, version, need))
             pending.append(need.name)
@@ -1262,7 +1595,8 @@ def _checked_pinned(held: Held, roots: list[str], lock: Mapping[str, str] | None
         locked = Version.parse(lock[need.name])
         if locked.major != need.major:
             raise LockRefused(
-                f"the lock does not fit: {name}@{version} builds on `{need.name}` "
-                f"{need.major}, but the lock names {need.name}@{locked}"
+                f"the lock does not fit: {held.said(name, version)} builds on "
+                f"{held.said(need.name)} {need.major}, but the lock names "
+                f"{held.said(need.name, locked)}"
             )
     return dict(lock)

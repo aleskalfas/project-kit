@@ -9,7 +9,16 @@ pkit:
         - src/project_kit/install.py
         - src/project_kit/loaded_rules.py
         - src/project_kit/loaded_rule_sets.py
-      record: [COR-001, COR-002, COR-006, COR-068, COR-069, COR-070, ADR-075, ADR-076, ADR-077]
+      record:
+        - COR-001
+        - COR-002
+        - COR-006
+        - COR-068
+        - COR-069
+        - COR-070
+        - ADR-075
+        - ADR-076
+        - ADR-077
       artefact:
         - ACT-adopter
         - ACT-ai-agent

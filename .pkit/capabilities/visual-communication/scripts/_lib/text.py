@@ -16,7 +16,9 @@ DEC-005 point 4, DEC-004 point 9, DEC-012 point 4).
   Each part of a line is measured in its own run's role. Lines are filled greedily
   against the planned width minus a margin of 2 % of the em (`BREAK_MARGIN`), taken at
   the greatest font size among the runs' roles, and placed in the planned width, so a
-  renderer's slightly different metrics move no word.
+  renderer's slightly different metrics move no word. No word is carried across a line
+  feed. The check of a paragraph that a line feed ends on a word the rules keep off a
+  line's end reads the same rules (`LanguageRules.kept_at_end`, DEC-075 points 1 and 3).
 - **One line height, one baseline a line.** Each line takes the greatest line height
   among the runs' roles. Its runs stand on one baseline: the leading split evenly
   around the greatest ascent and the greatest descent among the first families of the
@@ -39,7 +41,7 @@ import bisect
 import functools
 import hashlib
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -68,14 +70,26 @@ class LanguageRules:
     def kept_together(self, paragraph: str) -> set[int]:
         """The break opportunities in `paragraph` these rules forbid: each after a word they
         keep off a line's end and the spaces after it."""
-        found: set[int] = set()
+        return {match.end() for match in self._kept(paragraph)}
+
+    def kept_at_end(self, paragraph: str) -> tuple[int, str] | None:
+        """The word these rules keep off a line's end that `paragraph` ends on, with nothing
+        after it but spaces: where the word starts in `paragraph`, and the word. It is found
+        as `kept_together` would find it if a space stood in place of the line feed that ends
+        the paragraph. None where it ends on no such word (DEC-075 point 1)."""
+        closed = paragraph.rstrip(" ") + " "
+        for match in self._kept(closed):
+            if match.end() == len(closed):
+                return match.start(), match.group().rstrip(" ")
+        return None
+
+    def _kept(self, paragraph: str) -> Iterator[re.Match[str]]:
+        """Each word these rules keep off a line's end in `paragraph`, with the spaces after
+        it."""
         if self.one_letter_word:
-            found.update(match.end() for match in _ONE_LETTER.finditer(paragraph))
+            yield from _ONE_LETTER.finditer(paragraph)
         if self.short_prepositions:
-            found.update(
-                match.end() for match in _words(self.short_prepositions).finditer(paragraph)
-            )
-        return found
+            yield from _words(self.short_prepositions).finditer(paragraph)
 
 
 #: Each language's line-breaking rules beyond Unicode's, by its primary language subtag.
@@ -133,6 +147,7 @@ class Face:
             raise UnreadableFont(path, exc) from exc
         self._font = hb.Font(hb.Face(hb.Blob(data)))
         self._advances: dict[str, float] = {}
+        self._glyphs: dict[str, tuple[Glyph, ...]] = {}
 
     def has(self, character: str) -> bool:
         return ord(character) in self._cmap
@@ -141,12 +156,41 @@ class Face:
         """How far a piece of text moves the pen, in ems, shaped with the font's default
         features."""
         if text not in self._advances:
-            buffer = hb.Buffer()
-            buffer.add_str(text)
-            buffer.guess_segment_properties()
-            hb.shape(self._font, buffer)
+            buffer = self._shaped(text)
             self._advances[text] = sum(p.x_advance for p in buffer.glyph_positions) / self.upem
         return self._advances[text]
+
+    def glyphs(self, text: str) -> tuple[Glyph, ...]:
+        """Each glyph a piece of text shapes to, as `advance` shapes it, where it stands from
+        the piece's start, in ems (DEC-053 point 1)."""
+        if text not in self._glyphs:
+            buffer = self._shaped(text)
+            found, pen = [], 0.0
+            for info, position in zip(buffer.glyph_infos, buffer.glyph_positions, strict=True):
+                x = (pen + position.x_offset) / self.upem
+                found.append(Glyph(info.codepoint, info.cluster, x, position.y_offset / self.upem))
+                pen += position.x_advance
+            self._glyphs[text] = tuple(found)
+        return self._glyphs[text]
+
+    def _shaped(self, text: str) -> hb.Buffer:
+        buffer = hb.Buffer()
+        buffer.add_str(text)
+        buffer.guess_segment_properties()
+        hb.shape(self._font, buffer)
+        return buffer
+
+
+@dataclass(frozen=True)
+class Glyph:
+    """A glyph a face shapes a piece of text to: its id in the face, the place in the piece
+    of the first character it draws, and where its origin stands from the piece's start,
+    across and up, in ems."""
+
+    id: int
+    cluster: int
+    x: float
+    y: float
 
 
 class Faces:

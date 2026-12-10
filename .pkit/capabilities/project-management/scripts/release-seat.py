@@ -25,6 +25,13 @@ built: no seat is freed for its clone's silence.
 - **What a release frees.** A claim on an issue counts only while the clone that
   made it holds the claim's seat (DEC-059 point 9). So a release frees every
   claim of the seat's clone, with no write to those issues.
+- **Owner summaries.** Where the topology records where owner summaries live
+  (DEC-086 point 6), a release, by its clone or by force, then clears the
+  seat's summary from every open issue that carries it, found in the whole
+  listing of open issues, and names each one. The claims stop counting at the
+  release whether or not every clear lands. A clear that fails is listed in
+  this clone's runtime folder for its next command, and the seat's next take
+  clears what is left.
 - **Code that cannot read the topology in full** releases no seat by force,
   and exits 2 saying what it did not understand. A clone's release of its own
   seat goes on, since it takes nothing (DEC-061 point 9).
@@ -64,6 +71,7 @@ sys.path.insert(0, str(_HERE))
 from _lib import (
     bootstrap_gate,
     consent,
+    instance_claims,
     instance_identity,
     session_guard,
     state_issues,
@@ -248,6 +256,8 @@ def release_own(
         ):
             _forget(capability_root, seat.name)
             print(f"[ok] released the seat {seat.name}, on #{seat.state_issue}. {FREES}")
+            if released.outcome == state_issues.RELEASED:
+                instance_claims.clear_at(snap, seat.name, capability_root, take=False)
             continue
         print(
             f"[error] the seat {seat.name} could not be released on #{seat.state_issue}: "
@@ -342,6 +352,7 @@ def release_by_force(
             f"[ok] released the seat {name} by force, on #{target.state_issue}, from {who}. "
             f"The reason is on the state issue. {FREES}"
         )
+        instance_claims.clear_at(snap, name, capability_root, take=False)
         return 0
     if released.outcome == state_issues.NOTHING:
         print(f"[ok] the seat {name} was free when the release landed, so nothing was released.")

@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — move-issue (verb-subject per DEC-020).
@@ -115,6 +116,33 @@ pull request stay as they are.
 
 Membership gate per DEC-021 runs at startup.
 
+The start gate ([project-management:DEC-085-issue-waits] point 8): once the project
+turns the checks of waits on with `waits_checks`, as the default branch holds it
+once fetched, a Task's move from backlog into in-progress is refused while one of
+its waits is open, its own or an ancestor's, while its waits cannot be read in
+full, or while it declares neither its waits nor that it waits for nothing, and
+where the key cannot be read (`_lib/wait_gates`). It is bypassable-with-audit
+(DEC-014): `--bypass-waits "<reason>"` posts the reason on the issue as an audit
+comment first, and a verb that composes this one hands on its own, whose comment
+this one finds posted. With the key off it reads nothing more.
+
+A watch issue stays in todo ([project-management:DEC-087-deferred-builds-claimed]
+point 2): a move of an issue whose `## Deferred builds` section holds a `Watches:`
+line into backlog or in-progress is a hard reject, refused before anything is
+written, which no flag clears. It closes as completed through manual-completed.
+
+An issue that sits under a parent its type may not sit under
+([project-management:DEC-005-linking-and-containment], the containment graph in
+`issue-types.yaml`) does not move until it is re-parented: the move is a hard
+reject, refused on the first read before anything is written, `--dry-run`
+included, and the refusal names the `set-field --parent` that mends it
+(`_lib/containment_graph`). The parent judged is the one the containment seam
+resolves for the issue, both types told as every check tells them. The one move
+it lets through, with a warning, is the move to done that follows a merged pull
+request (`--merged-pr`), since the merge has already been made. A parent that
+cannot be read, that names no issue here or that is in another repository, and
+an issue or a parent whose type cannot be told, hold no move back.
+
 The clash guard (DEC-035 point 6) runs before anything is written, and after a
 move back's own checks, where this
 clone set an instance id or holds a seat of a topology: a move of an issue
@@ -125,7 +153,10 @@ reason its own guard was bypassed with, and the comment is posted once. In a
 project with a topology, a claim whose clone no longer holds its seat is no
 claim, and one that cannot be judged refuses (DEC-059 point 9). Before the
 guard, a clone that took a seat confirms it on the seat's state issue, and the
-move refuses where it cannot (DEC-059 point 6).
+move refuses where it cannot (DEC-059 point 6). A move `done-work` makes to land a
+PR, after its merge or, under `land-work`, before it, names the PR with
+`--for-merge` and is outside the guard, since the person's authorisation decides
+the merge ([project-management:DEC-093-landing-anywhere-without-ci] point 1).
 
 Self-contained via PEP 723; runs via
   uv run --script .pkit/capabilities/project-management/scripts/move-issue.py 42 --to in-progress
@@ -138,7 +169,10 @@ Exit codes:
      left incomplete is a warning, not a failure: the issue's move stands,
      and so does a move back whose release of the owner failed
   1  membership refusal / authorisation refusal / the clash guard refused an
-     issue another instance owns / this clone's seat could not be confirmed /
+     issue another instance owns / the start gate refused a Task its waits hold
+     back, or the key of waits could not be read / a watch issue moved into
+     backlog or in-progress / an issue under a parent its type may not sit
+     under / this clone's seat could not be confirmed /
      a move back with no reason, or of a container with a child in-progress or
      in review, or whose children cannot all be told, or of an issue with an
      owner this clone cannot release, or where the board carries the state /
@@ -159,6 +193,7 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -175,13 +210,16 @@ from _lib import (
     board_status,
     body_parent_ref,
     bootstrap_gate,
+    build_claims,
     composed_move,
     containment,
+    containment_graph,
     engine_said,
     instance_claims,
     move_journal,
     session_guard,
     state_timeline,
+    wait_gates,
 )
 from _lib import lifecycle_inference as infer
 
@@ -204,6 +242,8 @@ from _lib.placeholder_detection import (
 from _lib.structural_type import infer_structural_type
 
 SEVERITY_HARD_REJECT = "hard-reject"
+#: The states a watch issue is refused a move into (DEC-087 point 2).
+WATCH_REFUSED_TARGETS = ("backlog", "in-progress")
 SEVERITY_WARNING = "warning"
 
 # The DEC-049 audit primitives — the canonical marker, the schema-sourced
@@ -326,6 +366,18 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        wait_gates.START_BYPASS,
+        dest="bypass_waits",
+        default=None,
+        metavar="REASON",
+        help=(
+            "Bypass the start gate, which refuses a Task's move into in-progress while "
+            "its waits hold it back, once the project turns the checks of waits on "
+            "(bypassable-with-audit per DEC-014, DEC-085 point 8): the reason is posted "
+            "on the issue as an audit comment before the move."
+        ),
+    )
+    parser.add_argument(
         "--reason",
         default=None,
         metavar="REASON",
@@ -346,6 +398,18 @@ def main() -> int:
             "a journal is kept, the move's entry gives it as the reason, worded "
             "as close-issue words it for the other issues a PR closes "
             "(`pr-merge close: closed by merged PR #<PR>`). done-work passes it."
+        ),
+    )
+    parser.add_argument(
+        "--for-merge",
+        type=int,
+        default=None,
+        metavar="PR",
+        help=(
+            "With --to review or --to done only: the move done-work makes to land PR, "
+            "after its merge, or before it under land-work. Such a move is outside the "
+            "clash guard, since the person's authorisation decides the merge "
+            "(project-management DEC-093 point 1). done-work passes it."
         ),
     )
     parser.add_argument(
@@ -378,6 +442,12 @@ def main() -> int:
     if args.merged_pr is not None and args.to != "done":
         print(
             f"error: --merged-pr applies to --to done only (got --to {args.to}).",
+            file=sys.stderr,
+        )
+        return 2
+    if args.for_merge is not None and args.to not in ("review", "done"):
+        print(
+            f"error: --for-merge applies to --to review and --to done only (got --to {args.to}).",
             file=sys.stderr,
         )
         return 2
@@ -511,6 +581,7 @@ def main() -> int:
         levels=_cascade_levels(workflow),
         status=status,
         source=board if status_role == "source" else None,
+        records=_Records(config),
     )
 
     def moved_issue(origin: str | None, *, origin_unread: str = "") -> _MovedIssue:
@@ -570,7 +641,9 @@ def main() -> int:
         if refused is not None:
             return refused
 
-    if clone is not None:
+    # A move done-work makes to land a PR is outside the guard: the person's
+    # authorisation decides the merge (DEC-093 point 1).
+    if clone is not None and args.for_merge is None:
         decision = instance_claims.guard(
             args.issue_number,
             clone,
@@ -711,6 +784,40 @@ def main() -> int:
     if isinstance(checked, int):
         return checked
     transition = checked
+
+    # An issue under a parent its type may not sit under moves only once it is
+    # re-parented (DEC-005), save to done after its pull request merged. Checked
+    # before anything is written, a bypass's audit comment included.
+    refused = _containment_refusal(
+        args,
+        current_state,
+        first,
+        config=config,
+        issue_types=issue_types,
+        classification=classification,
+        substrate_map=substrate_map,
+        read_record=cascade_context.read_record,
+    )
+    if refused is not None:
+        return refused
+
+    # The start gate (DEC-085 point 8): a Task's move into in-progress is refused
+    # while its waits hold it back, once the project turns the checks of waits on.
+    # Checked before anything is written; a bypass posts its reason first.
+    if _starts_task(current_state, args.to, structural_type):
+        start = wait_gates.start_gate(
+            capability_root,
+            config,
+            args.issue_number,
+            verb="move-issue",
+            bypass=args.bypass_waits,
+            dry_run=args.dry_run,
+        )
+        if start.refusal is not None:
+            print(start.refusal, file=sys.stderr)
+            return 1
+        if start.note is not None:
+            print(start.note, file=sys.stderr if start.bypassed else sys.stdout)
 
     # Why the work stopped, on a move back, which its checks above required.
     move_back_reason = (args.reason or "").strip() if move_back else ""
@@ -964,6 +1071,66 @@ def main() -> int:
 # ---- the move's gates ------------------------------------------------
 
 
+def _starts_task(current_state: str, target: str, structural_type: str | None) -> bool:
+    """Whether the move starts a Task: its move from backlog into in-progress, the
+    move the start gate of DEC-085 point 8 holds."""
+    return current_state == "backlog" and target == "in-progress" and structural_type == "task"
+
+
+def _containment_refusal(
+    args: argparse.Namespace,
+    current_state: str,
+    read: _IssueRead,
+    *,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+    substrate_map: axis_labels.SubstrateMap | None,
+    read_record: Callable[[int], containment.IssueRecord | containment.UnreadIssue],
+) -> int | None:
+    """Refuse the move of an issue that sits under a parent its type may not sit
+    under ([project-management:DEC-005-linking-and-containment]): the exit code
+    of the refusal, said on standard error with the re-parent that mends it, or
+    None where the move may be made.
+
+    The parent is judged as `validate-issue` judges it
+    (`containment_graph.existing_parent`). The move to done that follows a merged
+    pull request (`--merged-pr`) is only warned of, since the merge has already
+    been made. Every other verdict, a parent that could not be checked among
+    them, lets the move through and says nothing. The issue's record and its
+    parent's are read through ``read_record``, which keeps them for the forward
+    cascade's plan."""
+    existing = containment_graph.existing_parent(
+        config,
+        args.issue_number,
+        title=read.title,
+        labels=read.labels,
+        body=read.body,
+        issue_types=issue_types,
+        classification=classification,
+        substrate_map=substrate_map,
+        read_record=read_record,
+    )
+    if existing is None or not existing.refused:
+        return None
+    why = (
+        f"{existing.said}, and {existing.check.message}. "
+        f"{containment_graph.mend_hint(existing, issue_types)}."
+    )
+    if args.to == "done" and args.merged_pr is not None:
+        print(
+            f"[warn] #{args.issue_number}: {why} The move to done goes on, since PR "
+            f"#{args.merged_pr} has merged already.",
+            file=sys.stderr,
+        )
+        return None
+    print(
+        f"[hard-reject] transition {current_state!r} → {args.to!r} refused: {why}",
+        file=sys.stderr,
+    )
+    return 1
+
+
 def _check_move(
     args: argparse.Namespace,
     transition: Transition | None,
@@ -995,6 +1162,20 @@ def _check_move(
             file=sys.stderr,
         )
         return 2
+
+    # A watch issue stays in todo (DEC-087 point 2): watching is no work a pool
+    # hands out, so a move into backlog or in-progress is a hard reject no flag
+    # clears.
+    if target in WATCH_REFUSED_TARGETS and build_claims.read(read.body).is_watch:
+        print(
+            f"[hard-reject] transition {current_state!r} → {target!r} refused: issue "
+            f"#{number} is a watch issue, whose `## {build_claims.SECTION}` section states "
+            "a deferred build's start. It stays in todo, and closes as completed through "
+            "manual-completed once a person finds that the start holds "
+            "([project-management:DEC-087-deferred-builds-claimed] point 2).",
+            file=sys.stderr,
+        )
+        return 1
 
     # `--reason` is the move back's alone (DEC-006); any other move gives its
     # reason another way, such as `--bypass-reason`.
@@ -2029,6 +2210,26 @@ def _post_transition_audit_once(issue_number: int, body: str, key: str, config: 
 # with a concurrent sibling; it does not close it.
 
 
+class _Records:
+    """Each issue's record (`containment.read_issue_record`) as this run first
+    read it, so that it is read once in a run.
+
+    The containment check reads the moved issue's record and its parent's before
+    anything is written (`_containment_refusal`), and the forward cascade's plan
+    reads the same two (`_first_parent`, `_plan_forward_cascade`), also before
+    anything is written. The read of an ancestor the engine places elsewhere
+    since the plan (`_cascade_ancestor`) is made afresh, never through this."""
+
+    def __init__(self, config: dict) -> None:
+        self._config = config
+        self._read: dict[int, containment.IssueRecord | containment.UnreadIssue] = {}
+
+    def read(self, number: int) -> containment.IssueRecord | containment.UnreadIssue:
+        if number not in self._read:
+            self._read[number] = containment.read_issue_record(self._config, issue_number=number)
+        return self._read[number]
+
+
 @dataclass(frozen=True)
 class _CascadeContext:
     """What the forward cascade reads and writes with, fixed for one run.
@@ -2040,7 +2241,9 @@ class _CascadeContext:
     ``status`` writes each ancestor's board Status where the project keeps it as
     a projection (DEC-006), None where it does not. ``source`` reads and writes
     each ancestor's Status where the map binds state to the board, the Status
-    then being the state's source (DEC-062 point 5), None where it does not."""
+    then being the state's source (DEC-062 point 5), None where it does not.
+    ``records`` holds the records this run has read (`_Records`), None where
+    each is read as it is asked for."""
 
     workflow: dict
     issue_types: dict
@@ -2052,6 +2255,14 @@ class _CascadeContext:
     levels: tuple[str, ...]
     status: board_status.StatusBoard | None = None
     source: board_status.StatusBoard | None = None
+    records: _Records | None = None
+
+    def read_record(self, number: int) -> containment.IssueRecord | containment.UnreadIssue:
+        """Issue ``number``'s record, as this run first read it where it keeps
+        its reads."""
+        if self.records is not None:
+            return self.records.read(number)
+        return containment.read_issue_record(self.config, issue_number=number)
 
     @property
     def actor(self) -> str | None:
@@ -2383,7 +2594,7 @@ def _plan_forward_cascade(
             stop = f"#{child} names #{number} as its parent, which the walk has passed already"
             break
         visited.add(number)
-        record = containment.read_issue_record(context.config, issue_number=number)
+        record = context.read_record(number)
         if isinstance(record, containment.UnreadIssue):
             stop = f"#{number}, named as #{child}'s parent, could not be read: {record.detail}"
             break
@@ -2511,18 +2722,19 @@ def _first_parent(mover: _MovedIssue, context: _CascadeContext) -> int | None:
     containment seam resolves it (`containment.resolve_parent`) — or None when
     it starts nowhere.
 
-    The moved issue's record is read once, here, where a cascade is otherwise
-    set to run. The walk starts only where its native parent and its first line
-    name the same issue — a first line its type does not allow is then followed,
-    with a note — or where a first line in a form its type allows is the only
-    record. Where the two disagree, or only the native one names a parent, it
-    starts nowhere, and nothing is written to either parent's chain; it starts
-    nowhere, too, from a first line its type does not allow with nothing to hold
-    it to, from one whose native parent cannot be read to compare — where both
-    hold, both are said — and from a first line naming the issue itself, which
-    names no parent. Each is said in a warning, with how to finish where running
-    the move again can; an issue whose first line names no parent and which has
-    no native one has nothing to say.
+    The moved issue's record is the one the containment check read
+    (`_CascadeContext.read_record`), so a move reads it once. The walk starts
+    only where its native parent and its first line name the same issue — a
+    first line its type does not allow is then followed, with a note — or where
+    a first line in a form its type allows is the only record. Where the two
+    disagree, or only the native one names a parent, it starts nowhere, and
+    nothing is written to either parent's chain; it starts nowhere, too, from a
+    first line its type does not allow with nothing to hold it to, from one
+    whose native parent cannot be read to compare — where both hold, both are
+    said — and from a first line naming the issue itself, which names no
+    parent. Each is said in a warning, with how to finish where running the move
+    again can; an issue whose first line names no parent and which has no
+    native one has nothing to say.
     """
     number = mover.number
     resolution = containment.resolve_parent(
@@ -2530,6 +2742,7 @@ def _first_parent(mover: _MovedIssue, context: _CascadeContext) -> int | None:
         issue_number=number,
         structural_type=mover.structural_type,
         issue_types=context.issue_types,
+        record=context.read_record(number),
         body=mover.body,
     )
     if resolution.walks:

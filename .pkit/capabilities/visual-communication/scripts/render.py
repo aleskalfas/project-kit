@@ -9,7 +9,7 @@
 # ]
 # ///
 """visual-communication capability — render: compute a piece's scenes, keep what they found,
-and draw its previews (DEC-003 point 8, DEC-005 points 5, 9, 13 and 14).
+and draw its previews (DEC-003 point 8, DEC-005 points 5, 9, 13 and 14, DEC-087).
 
 - **Moves a draft's lock** to the newest versions the project holds that the installed
   capability reads and that fit together, within the lines the lock names, and writes it
@@ -40,11 +40,24 @@ and draw its previews (DEC-003 point 8, DEC-005 points 5, 9, 13 and 14).
   clone and never committed. A preview fills what this clone's next export would: its next
   number and the date of the run (`exports.preview_filling`). So a piece that shows either
   has its scenes computed again for its previews, and one that shows neither only once.
+- **Draws a PDF preview when asked,** by `--pdf`: one file for each language and combination
+  of modes, which holds every page in order, from the same scenes, beside the SVG previews,
+  named `<piece>.preview.<language>.<key>.pdf` and marked a preview in its own data (DEC-087
+  points 1 to 3). Any piece may draw one, whatever it exports. It takes no number, writes
+  nothing to the record of exports and makes no current copy, so no library version counts
+  as handed out.
+- **Replaces the previews whole:** every file in the piece's previews folder from before
+  that the render does not draw again is removed, a PDF preview among them, and the render
+  says so of each PDF preview it removes (DEC-087 point 5).
 - **Prints** what the renderer loses that the piece does not accept, and the findings.
   Where a preview takes the stand-ins, as a final piece's does, which has no next export,
   or one whose record of exports cannot be read, it prints each it shows, and why (DEC-016
   point 5, DEC-017 point 3). It prints what a fact's real text finds in a preview that the
   stand-ins do not, such as a number that overflows, and no record keeps that.
+- **Prints, with `--pdf`,** the path of each PDF preview, and what the PDF renderer loses:
+  a loss the piece accepts is left out only where the piece exports PDF, since a loss is
+  accepted only where its output is declared. The findings record keeps none of them for the
+  flag, so the same files give the same record with it or without it (DEC-087 point 4).
 
 It writes in the location, so where the configuration records none it takes `visual/` and
 records it before its first write, or the path `--location` names. Every check that can
@@ -52,16 +65,18 @@ refuse runs before that first write, the findings record's key taken over `piece
 the render writes it, so a refused render writes nothing, the location included. It
 writes the previews, then removes the old ones, then `piece.yaml` and the findings record,
 as one change: a write that fails leaves the previews, the records and the configuration
-as they were before the run.
+as they were before the run. A PDF renderer that fails, that is, stops without drawing a
+preview, refuses the whole render before that first write, and names the failure (DEC-087
+point 6). A loss it reports is no failure.
 
 Usage:
-  pkit visual render <piece> [--location <path>]
+  pkit visual render <piece> [--pdf] [--location <path>]
 
 Exit codes:
   0  rendered; findings, if any, are printed and kept in the findings record
   1  refused: the piece, its lock, its brand or its fonts cannot be drawn, the search for
-     its lock stopped at its bound, or the location cannot be used; nothing is written. A
-     refusal of a final or a published piece's lock says its state.
+     its lock stopped at its bound, the PDF renderer failed, or the location cannot be used;
+     nothing is written. A refusal of a final or a published piece's lock says its state.
      Or a write failed: it names the file, and every file is as it was before the run, or
      each it could not put back is named
 """
@@ -71,6 +86,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 _HERE = Path(__file__).parent
@@ -100,6 +116,12 @@ Results = Sequence[tuple[str, SceneResult]]
 #: Where the previews of each piece lie, relative to the project root.
 PREVIEWS = f"{LOCAL}/previews"
 
+#: The renderer that draws the previews of every piece.
+SVG = "svg"
+
+#: The renderer that draws a piece's PDF previews, when asked (DEC-087 point 1).
+PDF = "pdf"
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(
@@ -107,11 +129,17 @@ def main() -> int:
         description="Compute a piece's scenes, keep their findings and draw its previews.",
     )
     parser.add_argument("piece", help="the piece's name: its folder under the location's pieces/")
+    parser.add_argument(
+        "--pdf",
+        action="store_true",
+        help="also draw a PDF preview for each language and combination of modes, which takes "
+        "no number and records no export",
+    )
     parser.add_argument("--location", help="the location to take and record, where none is")
     args = parser.parse_args()
     root = project_root()
     try:
-        return _render(root, args.piece, args.location)
+        return _render(root, args.piece, args.location, pdf=args.pdf)
     except (
         pl.Refused,
         location.LocationRefused,
@@ -122,10 +150,12 @@ def main() -> int:
         return 1
 
 
-def _render(root: Path, name: str, given: str | None) -> int:
+def _render(root: Path, name: str, given: str | None, *, pdf: bool = False) -> int:
     where = location.for_writing(root, given)
     piece = pl.read_piece(root, where.path, name)
     held = libraries.Held(root, where.path)
+    for line in libraries.unplaced_said(held):
+        print(line)
     moved = _moved(piece, held)
     lock = moved.lock
     try:
@@ -143,8 +173,9 @@ def _render(root: Path, name: str, given: str | None) -> int:
         ) from exc
     found = checks.scene_findings(project, results)
     real = [] if previewed is results else _real(project, previewed, found)
-    lost = _known(previewed)
-    previews = _draw(project, previewed, lost)
+    lost = _known(previewed, SVG)
+    pdfs = _pdf_previews(project, previewed, asked=pdf)
+    previews = {**_draw(project, previewed, lost), **pdfs.files}
     # What can refuse is checked before the first write, so a refusal writes nothing: the
     # key is taken over `piece.yaml` as the render writes it.
     change = files.Change(root)
@@ -159,12 +190,13 @@ def _render(root: Path, name: str, given: str | None) -> int:
     ):
         pl.writable(root, path)
     # The previews first, the old ones removed once the new are in place; the records last.
-    for file, text in previews.items():
-        change.write(folder / file, text.encode("utf-8"))
-    if folder.is_dir():
-        for old in sorted(folder.glob("*.svg")):
-            if old.name not in previews:
-                change.remove(old)
+    for file, data in previews.items():
+        change.write(folder / file, data)
+    # Every file from before that this render does not draw again goes, a PDF preview among
+    # them, so the folder never holds a preview of another render (DEC-087 point 5).
+    gone = [old for old in _held(folder) if old.name not in previews]
+    for old in gone:
+        change.remove(old)
     if locked is not None:
         change.write(piece.folder / pl.PIECE_FILE, locked)
     if record is not None:
@@ -173,13 +205,16 @@ def _render(root: Path, name: str, given: str | None) -> int:
     if said is not None:
         print(said)
     if locked is not None:
-        print(f"lock: {', '.join(f'{lib} {lock[lib]}' for lib in sorted(lock))}")
+        print(f"lock: {held.lock_said(lock)}")
     _print(_stated(piece, moved))
     brands = rebranding.moved(held, piece.lock, lock)
     if brands is not None:
-        for line in rebranding.said(*brands, rebranding.unfollowed(results)):
+        was, now = (held.said(brand) for brand in brands)
+        for line in rebranding.said(was, now, rebranding.unfollowed(results)):
             print(line)
     print(f"previews: {len(previews)} file(s) in {PREVIEWS}/{name}/")
+    for line in pdfs.said(f"{PREVIEWS}/{name}", gone):
+        print(line)
     said = filling.said(exports.shown_stand_ins(previewed))
     if said:
         print(f"preview: {said}")
@@ -188,8 +223,10 @@ def _render(root: Path, name: str, given: str | None) -> int:
     for loss in lost:
         if not checks.accepted(loss, piece.accepted_losses):
             print(f"loss: {checks.loss_finding(loss).message}")
+    for line in pdfs.losses_said(piece):
+        print(line)
     _print(project.brand.findings)
-    _print(checks.rooted(finding, piece) for finding in found if finding.code != "loss")
+    _print(checks.rooted(finding, piece, held) for finding in found if finding.code != "loss")
     if record is None:
         print(f"findings: {len(found)} kept in no record: `{name}` is final ({piece.why_final})")
     else:
@@ -238,7 +275,7 @@ def _stated(piece: pl.Piece, moved: libraries.Moved) -> list[Finding]:
         for rule, code in HELD.items():
             said = [reason.said for reason in held.reasons if reason.rule == rule]
             if said:
-                message = f"the render held back {held.label}: under it, {'; '.join(said)}"
+                message = f"the render held back {held.shown}: under it, {'; '.join(said)}"
                 found.append(Finding(code, FACT, message, file=file, where="lock"))
     found.extend(Finding("lock-below", FACT, said, file=file, where="lock") for said in moved.below)
     if moved.kept:
@@ -262,27 +299,100 @@ def _real(project: pl.Project, previewed: Results, found: Sequence[Finding]) -> 
     it, and no record keeps it (DEC-016 point 5)."""
     piece = project.piece
     return [
-        checks.rooted(finding, piece)
+        checks.rooted(finding, piece, project.held)
         for finding in checks.scene_findings(project, previewed)
         if finding not in found
     ]
 
 
-def _draw(project: pl.Project, results: Results, lost: list[seam.Loss]) -> dict[str, str]:
-    """Each preview's file name and text; what the renderer loses drawing them is added to
-    `lost`."""
+def _draw(project: pl.Project, results: Results, lost: list[seam.Loss]) -> dict[str, bytes]:
+    """Each SVG preview's file name and bytes; what the renderer loses drawing them is added
+    to `lost`."""
     name = project.piece.name
-    previews: dict[str, str] = {}
-    for language, (key,), drawn in pl.drawn(project, results, "svg"):
-        previews.update(pl.preview_files(name, language, key, drawn.pages))
+    previews: dict[str, bytes] = {}
+    for language, (key,), drawn in pl.drawn(project, results, SVG):
+        for file, text in pl.preview_files(name, language, key, drawn.pages):
+            previews[file] = text.encode("utf-8")
         lost.extend(loss for loss in drawn.losses if loss not in lost)
     return previews
 
 
-def _known(results: Results) -> list[seam.Loss]:
-    """What the SVG renderer will lose of the scenes, known from its declaration before
-    it runs (DEC-005 point 9)."""
-    declared = seam.declaration("svg", seam.RENDERER)
+@dataclass(frozen=True)
+class _PdfPreviews:
+    """The PDF previews a render draws, only where it is asked for them (DEC-087), and what it
+    says of them."""
+
+    asked: bool
+    #: Each PDF preview's file name and bytes.
+    files: dict[str, bytes]
+    #: What the PDF renderer loses drawing them.
+    lost: list[seam.Loss]
+
+    def said(self, shown: str, gone: Iterable[Path]) -> list[str]:
+        """The path of each PDF preview drawn, and of each from before among the files `gone`
+        that the render removes (DEC-087 point 5), under `shown`, the previews folder as
+        printed. Only a render not asked for a PDF says how to draw one again."""
+        again = "" if self.asked else ": render with --pdf to draw it again"
+        return [
+            *(f"pdf preview: {shown}/{file}" for file in self.files),
+            *(
+                f"pdf preview removed: {shown}/{old.name}, which this render did not draw{again}"
+                for old in gone
+                if old.suffix == f".{PDF}"
+            ),
+        ]
+
+    def losses_said(self, piece: pl.Piece) -> list[str]:
+        """Each loss of the PDF renderer that `piece` does not accept. A loss is accepted only
+        where its output is declared, so a piece that does not export PDF accepts none of the
+        PDF renderer's (DEC-087 point 4)."""
+        accepts = PDF in checks.renderers(piece)
+        return [
+            f"loss: {checks.loss_finding(loss).message}"
+            for loss in self.lost
+            if not (accepts and checks.accepted(loss, piece.accepted_losses))
+        ]
+
+
+def _pdf_previews(project: pl.Project, results: Results, *, asked: bool) -> _PdfPreviews:
+    """The PDF previews of `results`, none where the render is not asked for them. Raises
+    Refused where the renderer fails (DEC-087 point 6)."""
+    if not asked:
+        return _PdfPreviews(asked=False, files={}, lost=[])
+    lost = _known(results, PDF)
+    return _PdfPreviews(asked=True, files=_draw_pdf(project, results, lost), lost=lost)
+
+
+def _draw_pdf(project: pl.Project, results: Results, lost: list[seam.Loss]) -> dict[str, bytes]:
+    """Each PDF preview's file name and bytes, one for each language and combination, marked
+    a preview of the piece in its own data (DEC-087 points 1 and 2); what the renderer loses
+    drawing them is added to `lost`. Raises Refused where the renderer fails, stopping without
+    a preview, naming the failure, so the render writes nothing (DEC-087 point 6)."""
+    name = project.piece.name
+    previews: dict[str, bytes] = {}
+    try:
+        for language, (key,), drawn in pl.drawn(project, results, PDF, preview=name):
+            previews[pl.pdf_preview_name(name, language, key)] = drawn.document
+            lost.extend(loss for loss in drawn.losses if loss not in lost)
+    except Exception as exc:  # the renderer's own failure, of whatever kind, refuses the render
+        said = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+        raise pl.Refused(
+            f"the PDF renderer failed on `{name}`, so the render writes nothing: {said}"
+        ) from exc
+    return previews
+
+
+def _held(folder: Path) -> list[Path]:
+    """Each file the previews folder holds, in name order: none where there is no folder."""
+    if not folder.is_dir():
+        return []
+    return sorted(path for path in folder.iterdir() if not path.is_dir())
+
+
+def _known(results: Results, renderer: str) -> list[seam.Loss]:
+    """What `renderer` will lose of the scenes, known from its declaration before it runs
+    (DEC-005 point 9)."""
+    declared = seam.declaration(renderer, seam.RENDERER)
     found: list[seam.Loss] = []
     for _, result in results:
         for loss in checks.losses(result.scene.to_dict(), declared):

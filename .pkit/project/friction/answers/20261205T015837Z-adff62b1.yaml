@@ -1,0 +1,82 @@
+answers:
+  - artefact: tech-docs/analysis/project-management/requirements/functional/040-work-in-parallel/REQ-061-one-owner-per-issue.md
+    read:
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261123T204526Z-d8337d55.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261128T022501Z-85398747.yaml
+      - 20261128T030516Z-5c071134.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+      - 20261129T030251Z-a3215f8e.yaml
+      - 20261204T201751Z-8edd7af0.yaml
+    revalidated:
+      at: 2026-12-05T01:58:37Z
+      outcome: updated
+    revisited:
+      - anchor:
+          kind: path
+          value: .pkit/capabilities/project-management/scripts/_lib/instance_ownership.py
+        outcome: unchanged
+        reason: The ownership reads and the same-instant tie-break are unchanged; the requirement now leaves the landing and the merge's moves to the person's authorisation, which instance_ownership never decided.
+      - anchor:
+          kind: record
+          value: project-management:DEC-035#3
+        outcome: unchanged
+        reason: Point 3's same-instant tie-break, where the higher-numbered instance gives the issue up, still holds as the requirement states it; only the landing left the guard, by DEC-035 point 6 as DEC-093 refines it.
+      - anchor:
+          kind: record
+          value: project-management:DEC-043#3
+        outcome: unchanged
+        reason: Point 3 keeps the ownership event log in comments where no label can be created; the requirement's narrowing to starts, moves and edits leaves that log as it was.
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-088-delegate-to-agent.md
+    read:
+      - 20261029T002130Z-82af462f.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261105T111306Z-d2872d86.yaml
+      - 20261105T213812Z-344be429.yaml
+      - 20261107T132338Z-3c4c3246.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T135407Z-115865f2.yaml
+      - 20261112T235648Z-31cd7a21.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261126T215411Z-182da8fc.yaml
+      - 20261127T082720Z-4df0b388.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T030251Z-a3215f8e.yaml
+      - 20261129T223949Z-8c38dc11.yaml
+      - 20261129T230545Z-abbd689b.yaml
+      - 20261130T104120Z-ace062d8.yaml
+      - 20261201T004929Z-4a11ab47.yaml
+      - 20261201T084718Z-22c74224.yaml
+      - 20261202T104544Z-96e89ba6.yaml
+      - 20261202T115713Z-b9bf4ecc.yaml
+      - 20261203T115655Z-69867631.yaml
+      - 20261203T133640Z-14055a6d.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T213355Z-0c9b87d8.yaml
+      - 20261204T234310Z-be40ffb3.yaml
+    revalidated:
+      at: 2026-12-05T02:03:49Z
+      outcome: unchanged
+      unchanged-because: REQ-061 now leaves the landing to the person's authorisation from any instance; here the lead lands from its own instance, which owns the Task, so every step reads as before.

@@ -1,0 +1,66 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+# The design systems its form comes from (DEC-022 point 4): the cells of the GOV.UK Design
+# System's table and of the U.S. Web Design System's table, as for the table.
+about: >-
+  One cell of a table's row: a head in a strong type, such as the name of a column, or a
+  text, or both, one under the other, each broken to the cell's width. Where its concept
+  has a sign, the sign stands at the end of its head's row, or of its first row where it
+  has no head, as on a card. It is as wide as it is given, and as tall as what it holds.
+
+fields:
+  type: object
+  properties:
+    head:
+      type: string
+      description: What the cell names, in a word or a few, such as the name of its column.
+      x-pkit-prose: true
+    text:
+      type: string
+      description: What the cell holds, in a word or a sentence.
+      x-pkit-prose: true
+
+# Its own family, so a cell draws the sign of the concept it names alone, never that of the
+# table or the row it sits in. Nothing but its sign paints from it.
+colour: neutral
+
+values:
+  # The head's row holds the head and, at its end, the sign, with a gap between them where
+  # the sign is drawn, as a card's does. Where the cell has no head, the sign ends the row
+  # of its text, which leaves room for it. `over` is how far the sign reaches below the
+  # head: its whole height where there is no head, nothing where the head is as tall.
+  # `beside` is the room the text leaves it: the sign's side, since a sign is square, and
+  # the gap between them.
+  heading: "=max(head.height, sign.height)"
+  over: "=heading - head.height"
+  beside: "=over + min(over, @space.2)"
+
+parts:
+  # The concept's sign, at the end of the head's row, so the heads of a row stand at one
+  # place, whichever cell draws a sign, and no wider than the cell. It is centred on the
+  # head's row, and takes the family's text, the member a brand makes legible, since a
+  # sign needs 3:1 against what it lies on. A cell whose concept has no sign, or that names
+  # none, draws none, and the sign then has no size.
+  sign:
+    sign: {fill: ":colour.text"}
+    x: "=:width - sign.width"
+    y: "=@space.2 + (heading - sign.height) / 2"
+    width: "=min(@starter.sign, :width)"
+    height: "=min(@starter.sign, :width)"
+  # Each of the head and the text keeps a gap from what stands above it only where both
+  # are drawn: a part not drawn has no height.
+  head:
+    when: head
+    text: {content: head, style: type.strong, fill: text-primary}
+    y: "=@space.2"
+    width: "=:width - sign.width - min(sign.width, @space.2)"
+  text:
+    when: text
+    text: {content: text, style: type.body, fill: text-primary}
+    y: "=head.bottom + min(head.height, text.height, @space.1)"
+    width: "=:width - beside"
+
+preferred:
+  height: "=max(text.bottom, sign.bottom) + @space.2"

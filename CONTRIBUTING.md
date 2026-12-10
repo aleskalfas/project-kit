@@ -24,7 +24,36 @@ pkit:
         - src/project_kit/router.py
         - src/project_kit/__init__.py
         - .pkit/rules/project.md
-      record: [COR-003, COR-004, COR-013, COR-014, COR-050, "COR-062#1", "COR-062#4", "COR-062#7", "COR-062#10", "COR-066#1", "COR-066#5", PRJ-001, PRJ-004, PRJ-009, PRJ-010, PRJ-015, ADR-019, ADR-039, ADR-055, ADR-067, ADR-068, ADR-078, "ADR-080#5", "project-management:DEC-053", "project-management:DEC-065", "software-engineering:DEC-002#1", "living-docs:DEC-002", "doc-examples:DEC-001"]
+      record:
+        - COR-003
+        - COR-004
+        - COR-013
+        - COR-014
+        - COR-050
+        - "COR-062#1"
+        - "COR-062#4"
+        - "COR-062#7"
+        - "COR-062#10"
+        - "COR-066#1"
+        - "COR-066#5"
+        - PRJ-001
+        - PRJ-004
+        - PRJ-009
+        - PRJ-010
+        - PRJ-015
+        - ADR-019
+        - ADR-039
+        - ADR-055
+        - ADR-067
+        - ADR-068
+        - ADR-078
+        - "ADR-080#5"
+        - ADR-114
+        - "project-management:DEC-053"
+        - "project-management:DEC-065"
+        - "software-engineering:DEC-002#1"
+        - "living-docs:DEC-002"
+        - "doc-examples:DEC-001"
       artefact:
         - RS-OPS-020
         - .pkit/capabilities/project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers
@@ -70,11 +99,14 @@ A job before them decides the form and pins the base every part reads. One job n
 
 Each part names its own failures in its job's summary, and a slice names each failing test and how to run the slice again. Run any part by hand with the same argument. The hook runs the aggregator whole, so it runs what the parts run. [`tests/README.md`](tests/README.md), "Running the suite", says how the suite is cut and how the table of times is kept.
 
+**Which tests a pull request's run holds** ([ADR-114](tech-docs/architecture/decisions/ADR-114-ci-test-selection.md)). Once planted faults prove the selector, a pull request's full run holds, of the suite, only the tests its change can reach, by a map a traced run of the whole suite on each push to `main` records. Until then the switch is off, and the run holds the whole suite, naming each failing test the selection would have left out. Every doubt runs the whole suite, and so do a change to what sets up the tests or to the backbone's code, and a red `main`, which also denies the short check. A test a pull request's run left out first runs on `main` after the landing; one that fails there twice is a miss, which turns selection off until a change sets it on anew. [`tests/README.md`](tests/README.md), "Running the suite", says how the map is made, where the selector keeps the paths that run everything, and how the proof is run.
+
 **The drawings job.** On a pull request, CI runs one more job, `drawings`, once the quick checks end. It draws each piece's HTML pages on the runner's Chrome, through `scripts/visual_drawings.py`, and keeps them as the artefact `visual-drawings-<commit>`. [The visual-communication outputs page, "A pipeline's drawings"](.pkit/capabilities/visual-communication/outputs.md#a-pipelines-drawings), says what it keeps and how an agent fetches it. `checks` does not wait on it, and `main` does not require it. A look that stops fails the job all the same, so the pull request shows a failing check.
 
-**When CI runs the short check.** On a pull request, CI runs `scripts/check.sh --short` in the remainder's job, beside the quick checks, and no slice, instead of the full run's parts in one case ([ADR-067](tech-docs/architecture/decisions/ADR-067-answers-only-short-check.md)):
+**When CI runs the short check.** On a pull request, CI runs `scripts/check.sh --short` in the remainder's job, beside the quick checks, and no slice, instead of the full run's parts only where all three hold ([ADR-067](tech-docs/architecture/decisions/ADR-067-answers-only-short-check.md)):
 - **The most recent full run on the pull request passed.** CI reads that from GitHub's own record of the workflow's runs.
 - **Only answers changed since.** `pkit friction since` says every change from that run's head lies in the answer files the change adds, where its answers to friction live (COR-062 point 1). A merge of the base counts only for what differs from git's merge of it.
+- **`main` is green.** Its newest finished full run on a push passed ([ADR-114](tech-docs/architecture/decisions/ADR-114-ci-test-selection.md) point 4).
 
 The short check runs every line of the aggregator but the test suite, and of the suite only the tests marked `answers` ([`tests/README.md`](tests/README.md), "Running the suite"). The base's copy of the decider, `scripts/short_check.py`, decides, so a pull request that changes it is decided by the copy on `main`. Every other run is full, and so is every doubt, such as a re-run or a pull request whose base was changed. A merge-queue run and a push to `main` are always full. The deciding job's summary says which form ran and why. The pre-push hook always runs the whole aggregator. The same predicate decides whether `uv run pkit pm land-work` lands a later head, with only answers changed, under the person's earlier authorisation ([project-management:DEC-055](.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md) point 3). So such a head has usually passed only the short check, and the full run on `main` after the landing is the first to run the suite on it.
 

@@ -8,6 +8,8 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 > **Partially superseded by [ADR-102](ADR-102-reviews-in-own-clone.md).** In a seat's clone, each reviewer works in a clone of its own, which the backbone's run command makes from the code host at the default branch's head, and the runner holds that run to the snapshot that binds the seat's clone. Overturned, so far as they reach a review in a seat's clone: point 9's "That folder is the person's checkout for a review", point 10's "**The review command's runs** work in the person's checkout.", and point 11's "A reviewer runs in the person's checkout, and may write there." Refined in place: points 1, 2, 9, 10 and 11. The rest stands.
 
+> **Partially superseded by [ADR-105](ADR-105-credential-scrub-where-confirmed.md).** The runner sets the harness's credential scrub for a confined run only on a release where the probe confirms that it changes nothing else the run rests on, and the probe confirms, with the sign-in variables set, that the credential variables do not reach the run's shell. Overturned: point 4's "The harness's own scrub keeps credential variables from every process it starts." Refined in place: the Context's sentence on what the confined form needs, and points 11 and 12. The rest stands.
+
 ## Summary
 
 **In plain terms:** some commands start an agent that nobody can answer during its run. The review command starts reviewers, and the drift command starts fixers ([project-management:DEC-056-drift-fixers]). The review command calls the `claude` command line itself, and no record says how it should.
@@ -65,7 +67,7 @@ The design was worked out in the retired note `2026-10-18-drift-starts-fixer`, a
   - `autoAllowBashIfSandboxed` is on by default, and approves every sandboxed command with no rule.
   - An excluded command runs outside the sandbox with full access. The documentation warns that an exclusion covering a script the agent can change lets the agent run that script outside.
 
-**What the probe found** on Claude Code 2.1.310 (#2225). With its scrub of credential variables on, the harness forced a confined run out of `dontAsk`. It also loaded three built-in plugins that the run's settings did not name. The confined form needs both the scrub, which keeps credentials from the run's shell (point 4), and `dontAsk`, which refuses what no rule allows.
+**What the probe found** on Claude Code 2.1.310 (#2225). With its scrub of credential variables on, the harness forced a confined run out of `dontAsk`. It also loaded three built-in plugins that the run's settings did not name. The confined form needs both credentials kept from the run's shell (point 4), whatever keeps them out, and `dontAsk`, which refuses what no rule allows (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 
 ## Decision
 
@@ -85,7 +87,7 @@ The points:
 - **What the backbone's run command does:**
   - it refuses inside a run (point 8)
   - it makes, checks and removes a confined run's clone (point 7), and makes, checks and keeps a working run's for its caller (refinement per [ADR-073](ADR-073-builder-runs.md) point 1)
-  - it makes, records and removes a reviewer's clone, and the folder that holds its run's rules, removing a clone a killed review left only once the process its record names has ended (refinement per [ADR-102](ADR-102-reviews-in-own-clone.md))
+  - it makes, records and removes a reviewer's clone, and the folder that holds its run's rules, removing a clone a killed review left only once the process its record names reads as ended, and keeping it where the backbone cannot tell (refinement per [ADR-102](ADR-102-reviews-in-own-clone.md) and [ADR-103](ADR-103-process-liveness-reading.md))
   - it reads the run's rules from the clone, and projects them through the shared decision core (ADR-003). For a working run it reads them, the hook, the model, the definition and the runner itself from the default branch's head the caller names, never from the clone (refinement per [ADR-073](ADR-073-builder-runs.md) point 2)
   - it judges which allowed commands the platform requires outside the sandbox, by ADR-027's test (point 6)
   - it runs the runner a confined run's clone registers, from the clone's root. For an unconfined run whose folder is a project's root, such as a review's in the person's checkout or a drift command's clone, the backbone runs the runner that project registers, from that folder. For any other folder, the runner of the project the command runs in.
@@ -118,7 +120,7 @@ The points:
 - the calls the harness refused, where it reports them
 - for a confined run, the run's files as untrusted data, the check's verdict (point 7), and each command the run ran outside the sandbox (point 6)
 - for a working run, its kept clone, the check's verdict, the harness session's id, and its progress in the file the caller named (refinement per [ADR-073](ADR-073-builder-runs.md) points 1, 5 and 7)
-- for a working run, as the run starts, the path of its progress file, which the run command writes in the run's settings folder under the name the caller gives, and, while the run runs, each process the runner starts, the harness and each check's, by its id and start time, each held until the caller has written it into the build's state and lets it go, the run command letting it go only once the caller does, and ending it where the caller's end of the pipe closes (refinement per [ADR-100](ADR-100-runs-in-seat-clone.md))
+- for a working run, as the run starts, the path of its progress file, which the run command writes in the run's settings folder under the name the caller gives, and, while the run runs, each process the runner starts, the harness and each check's, by the name the run command gives it from the id the runner reports, each held until the caller has written it into the build's state and lets it go, the run command letting it go only once the caller does, and ending it where the caller's end of the pipe closes (refinement per [ADR-100](ADR-100-runs-in-seat-clone.md) and [ADR-103](ADR-103-process-liveness-reading.md))
 
 **A run is refused before it starts when:**
 - the marker of a run is set (point 8), or no runner is found, or more than one (point 1)
@@ -152,7 +154,7 @@ Which of these causes are the harness's or the platform's, for DEC-069 point 2's
   - **Refused where the deploy would not carry it.** The run is refused where the deploy would not resolve the file, such as over an overlay category its checks refuse ([ADR-051](ADR-051-process-author-edit-authority.md) and [ADR-052](ADR-052-optional-read-category-empty-tolerance.md)). It is refused too where the deploy would drop a value the run passes, such as a model it does not accept. Nobody watches the run to read the deploy's warning.
   - **Only the methodology's shape.** Every field is one the methodology defines: a field of the front matter it gives its agents and skills ([COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) points 2 and 7, and the agents README, "Frontmatter schema"), or `storyboards` ([COR-016](../../../.pkit/decisions/core/COR-016-scripted-scenario-storyboards.md)). A field outside that shape, such as hooks, MCP servers, a permission mode, memory, preloaded skills or isolation, is refused, not trimmed. So the agent's owner sees why.
   - **It passes only what a run needs:** the description, the instructions, the tool access, the model and the effort. The tool access is the tools granted or the tools withheld (refinement per [ADR-085](ADR-085-agent-tool-access.md)). A caller's effort, where it sets one, wins over the definition's, as the review command's does (the agents README, "Model and effort").
-  - **The rest is read, never passed,** such as `reads`, `owns`, `needs`, `gates` and `storyboards`. The harness gives these no meaning. A caller may read them, as the drift command reads what a fixer owns (DEC-056 point 1). Carrying them refuses no run.
+  - **The rest is read, never passed,** such as `reads`, `owns`, `needs`, `gates` and `storyboards`. The harness gives these no meaning. A caller may read them, as the drift command reads what a fixer owns (DEC-056 point 1). Carrying them refuses no run. The fields themselves are not passed, but the values the overlay gives the definition's placeholder categories reach the run, in the statement its instructions open with (refinement per [ADR-110](ADR-110-overlay-statement-deploy.md)).
   - **The name is read, and replaced.** The runner reads it to find the agent, and the definition gets a name unique to the run. So no agent of the person's, the project's or the organisation's answers to it.
 - **The settings are out of the run's reach.** They are passed inline, or from a file in no folder the run writes. The adapter first checks them against the harness's settings schema, since the harness skips a value it rejects.
 - **No memory.** The run's settings turn the harness's own memory off. So a run leaves no note that loads into the person's later sessions.
@@ -225,7 +227,7 @@ DEC-056 point 5 reads the run's rules as denies, and this record keeps that read
 - **Git is read as hostile.** The check runs git with the clone's own configuration ignored. Any error of git's is a breach, so the check fails closed.
 - **A breach** comes back with what changed, and the caller sets the run's files aside.
 - **A check, not a boundary.** It finds a breach after it happened, and only inside the clone. There, only an excluded command can write outside the workspace. Outside the clone, an excluded command's writes go unseen (point 11).
-- **Then the files, then the removal.** The run command copies the run's files from the workspace to the folder the caller named. It copies regular files only, follows no symbolic link, refuses a file with more than one link, and bounds the total size. It refuses any entry whose name a file system may treat as `.git`, compared without regard to case, as git's own guard compares it. It never copies the temp folder. Then it removes the clone, and each confined run first removes any clone a killed run left behind.
+- **Then the files, then the removal.** The run command copies the run's files from the workspace to the folder the caller named. It copies regular files only, follows no symbolic link, refuses a file with more than one link, and bounds the total size. It refuses any entry whose name a file system may treat as `.git`, compared without regard to case, as git's own guard compares it. It never copies the temp folder. Then it removes the clone. Each confined run first removes any clone a killed run left behind, once the process that made it reads as ended, and keeps it where the backbone cannot tell (refinement per [ADR-103](ADR-103-process-liveness-reading.md)).
 
 ### 8. A run is a leaf
 
@@ -280,6 +282,7 @@ Each item says what holds the intent and what is left (COR-028 point 3).
   - An excluded command has the person's full network access.
   - The harness's own connection to its model carries what the run reads. So what the run may read, it may send.
   - A person closes this outside the harness, by running their session, and so each run, in a container or a virtual machine.
+- **A sign-in variable.** Where the runner leaves the harness's credential scrub off and the harness signs in through a variable, that variable would reach every command a run starts. So on a release where nothing else keeps that variable out, the probe's fact that the credential variables do not reach the run's shell fails, and no confined run starts there (points 2 and 12, ADR-105 point 4). What holds and what is left is ADR-105 point 2's (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 - **Commands that start `uv`.** On macOS they run outside the sandbox, held by the run's rules alone (point 6). What is left:
   - They read their code and configuration from the clone, with their root pinned (point 6). But a steered agent chooses their arguments.
   - Their writes outside the clone, and their network access, go unseen.
@@ -325,6 +328,8 @@ A probe of the harness confirms the facts below on a release, before a confined 
 - A run started from inside a sandboxed session starts its own sandbox and reaches its model.
 - An unconfined run started from inside a sandboxed agent session, as the switch's runs from the project manager's session are, reaches its model. On Linux the nested harness may not reach it.
 - The marker reaches the run's shell, and the credential variables do not.
+- The probe confirms the fact above with each sign-in variable the runner passes set in the environment it starts the run from: the one the harness signs in through, where it signs in through a variable, with its real value, and each other with a stand-in value. It leaves unset a variable that would switch how the harness signs in, such as `CLAUDE_CODE_USE_BEDROCK`, so the harness signs in as it would without the probe (ADR-105 point 4). The fact covers the sign-in variables, and not a proxy's password, which ADR-105 point 2 states as open (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
+- Before the adapter declares a release on which the runner sets the harness's credential scrub: whether the scrub, set, changes anything else the run rests on there: the mode, the sandbox's rules and which commands it runs, the process namespace of the run's commands, the run's clone, and the variables its commands need. The runner sets it only on a release where it changes none (ADR-105 point 1) (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 - An agent passed with `--agents` runs with the model and the effort the runner gives it.
 - On each platform, whether the sandbox ends a process that left the harness's tree when the run ends.
 - In an unconfined run, the hook judges a subject the probe names.

@@ -1,0 +1,9 @@
+component: visual-communication
+kind: none
+body: >
+  Internal. A revision of the series record, DEC-085, decides that a series
+  file holds one list of its pieces with a pin beside a pinned entry, how pins
+  are written, checked and written back, that a series' pieces export into one
+  folder named by the series, and that a series shares its name only with a
+  piece it lists. Nothing is built yet: every command, file and export works
+  as before until the build lands.

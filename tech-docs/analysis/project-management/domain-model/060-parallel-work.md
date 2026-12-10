@@ -29,6 +29,10 @@ pkit:
         - project-management:DEC-061
         - project-management:DEC-063
         - project-management:DEC-076
+        - project-management:DEC-081#3
+        - project-management:DEC-081#4
+        - project-management:DEC-085#8
+        - project-management:DEC-085#11
       artefact:
         - TERM-topology
         - TERM-seat
@@ -55,7 +59,7 @@ Three more concepts serve that work:
 - The seats that build take their work from the [ready Tasks](../glossary.md#term-ready-task--ready-task) ([DEC-059 point 7](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool)).
 - A [builder agent](../glossary.md#term-builder-agent--builder-agent) builds each [Task](../glossary.md#term-task--task) a worker takes ([DEC-063](../../../../.pkit/capabilities/project-management/decisions/DEC-063-task-builder.md)).
 
-Each seat has a [state issue](../glossary.md#term-state-issue--state-issue), which shows which clone holds the seat now ([DEC-058](../../../../.pkit/capabilities/project-management/decisions/DEC-058-state-issues.md) and [DEC-059 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#3-each-seat-has-a-state-issue-which-the-topology-names)).
+Each seat has a [state issue](../glossary.md#term-state-issue--state-issue), which shows which clone holds the seat now ([DEC-058](../../../../.pkit/capabilities/project-management/decisions/DEC-058-state-issues.md) and [DEC-059 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#3-each-seat-has-a-state-issue-which-the-topology-names)). The state issue also names the seat's [recorded session](../glossary.md#term-recorded-session--recorded-session) (DEC-059 point 3).
 
 A topology may also declare [pools](../glossary.md#term-pool--pool). Each seat that builds then takes its work only from the pools it serves. A person puts a [Milestone](../glossary.md#term-milestone--milestone)'s work into a pool by marking the Milestone ([DEC-061](../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md)).
 
@@ -64,7 +68,7 @@ These concepts serve the use cases in [040-work-in-parallel](../overview/README.
 ```mermaid
 classDiagram
   accTitle: Parallel work
-  accDescr: A topology declares seats, the settings the seats share, and may declare pools. One seat may be the organizer seat. A seat may give the seat's agent a scope, which names workstreams and kinds of work. A seat that builds serves pools, and a pool holds open Milestones. A seat that builds takes ready Tasks. A seat has one state issue, keyed by the seat's name. A clone generates a clone key. A clone with a number is an instance. An instance holds at most one seat, and takes the seat's name and number. An issue belongs to at most one owner, which is one instance, paired with the issue's assignee. An ownership makes the owner. A builder agent builds one Task.
+  accDescr: A topology declares seats, the settings the seats share, and may declare pools. One seat may be the organizer seat. A seat may give the seat's agent a scope, which names workstreams and kinds of work. A seat that builds serves pools, and a pool holds open Milestones. A seat that builds takes ready Tasks. A worker agent's seat may name one directing seat. A seat has one state issue, keyed by the seat's name. A clone generates a clone key. A clone with a number is an instance. An instance holds at most one seat, and takes the seat's name and number. An issue belongs to at most one owner, which is one instance, paired with the issue's assignee. An ownership makes the owner. A builder agent builds one Task.
   class Topology {
     seats
     shared settings
@@ -122,6 +126,7 @@ classDiagram
   Pool "1" --> "*" Milestone : holds the open
   Seat "1" --> "0..1" Scope : may give its agent
   Seat "*" ..> "*" ReadyTask : takes from
+  Seat "*" --> "0..1" Seat : may name as its directing seat
   Seat "1" --> "1" StateIssue : has
   Clone "1" *-- "0..1" CloneKey : generates
   Clone "1" --> "0..1" Instance : is, with a number
@@ -136,7 +141,7 @@ classDiagram
 ```mermaid
 flowchart LR
   accTitle: How an issue's owner moves
-  accDescr: An issue has no owner until an instance starts the issue, or files the issue from a seat other than the planning agent's. Where two instances take the issue at the same instant, the lower number keeps the issue. A hand-over moves the issue to another instance. A close, a move back from In Progress, or a new assignee clears the owner. In a project with a topology, an ownership that lapses, or whose seat is released, stops counting. An ownership whose build waits does not lapse.
+  accDescr: An issue has no owner until an instance starts the issue, or files the issue and so claims it. Two filings claim nothing: the planning agent's, and a lead agent's for the work it leaves to worker agents. Where two instances take the issue at the same instant, the lower number keeps the issue. A hand-over moves the issue to another instance. A close, a move back from In Progress, or a new assignee clears the owner. In a project with a topology, an ownership that lapses, or whose seat is released, stops counting. An ownership whose build waits does not lapse.
   none[No owner] --> taken([Started by an instance, or filed by one])
   taken --> owned[Owned by that instance]
   owned --> clash([Taken by another instance at the same instant])
@@ -205,6 +210,7 @@ A seat is one place in a [topology](../glossary.md#term-topology--topology), and
 - the agent definition its agent follows, the project-manager agent's by default (DEC-059 points 2 and [8](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#8-the-agent-a-seat-names-runs-the-seats-role-through-the-pm-skill))
 - a [scope](../glossary.md#term-scope--scope), which is optional (DEC-059 point 2)
 - the [pools](../glossary.md#term-pool--pool) it serves, where it builds and the topology declares pools ([DEC-061 point 1](../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#1-the-topology-declares-pools-and-each-seat-that-builds-names-those-it-serves))
+- for a worker agent's seat, the worker's [directing seat](../glossary.md#term-directing-seat--directing-seat), a planning agent's or a lead agent's, which is optional (DEC-059 point 2)
 - the number of its [state issue](../glossary.md#term-state-issue--state-issue) ([DEC-059 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#3-each-seat-has-a-state-issue-which-the-topology-names))
 - whether it is the [organizer seat](../glossary.md#term-organizer-seat--organizer-seat), whose clone may release other seats by force (DEC-059 point 2)
 
@@ -212,7 +218,8 @@ A seat is one place in a [topology](../glossary.md#term-topology--topology), and
 
 - A topology declares the seat (DEC-059 point 2).
 - At most one clone holds the seat at a time, and a clone holds at most one seat (DEC-059 point 4).
-- The seat has one state issue, which logs each clone that takes the seat or releases the seat (DEC-059 point 3).
+- A worker agent's seat may name one directing seat. A directing seat directs only the worker agents whose seats name it (DEC-059 point 2).
+- The seat has one state issue, which logs each clone that takes the seat or releases the seat. The state issue also names the seat's [recorded session](../glossary.md#term-recorded-session--recorded-session) (DEC-059 point 3). The state issue logs a new recorded session only when the session changes ([DEC-081 point 4](../../../../.pkit/capabilities/project-management/decisions/DEC-081-delegation-between-seats.md#4-each-seats-state-issue-records-the-session-that-runs-the-seats-loop)).
 
 **States:** A seat is free until a clone takes the seat, and is held until that clone releases the seat. In the first and most tolerant mode, nothing else frees the seat but a release by force, which the seat's state issue logs. A retired seat stays in the list. A clone that holds a retired seat releases the seat at the clone's next command (DEC-059 points [5](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#5-in-the-first-mode-a-seat-stays-taken-until-it-is-released) and 6).
 
@@ -303,7 +310,11 @@ Defined in [TERM-ready-task](../glossary.md#term-ready-task--ready-task).
 
 **Why:** An agent that builds needs work that no other agent holds, and whose prerequisites are done. A [Task](../glossary.md#term-task--task) that meets both is ready, and the [seats](../glossary.md#term-seat--seat) that build take their work from the ready Tasks ([DEC-059 point 7](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool)).
 
-A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instance--instance) owns, whose `## Dependencies` section names no open [issue](../glossary.md#term-issue--issue) (DEC-059 point 7). In a [project](../../core/glossary.md#term-project--project) with a [topology](../glossary.md#term-topology--topology), a Task In Progress whose [ownership](../glossary.md#term-ownership--ownership) no longer counts is ready too ([DEC-059 point 9](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)). Where the topology declares no [pool](../glossary.md#term-pool--pool), every seat shares the ready Tasks.
+A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instance--instance) owns, and that is shown free of unfinished prerequisites (DEC-059 point 7). With the [checks of waits](../glossary.md#term-checks-of-waits--checks-of-waits) off, its `## Dependencies` section names no open [issue](../glossary.md#term-issue--issue). With them on, no [wait](../glossary.md#term-wait--wait) of its own or of an ancestor's is open (DEC-085 points [8](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits) and [11](../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
+
+With the checks on, its waits must also be read in full, and it must declare them or that it waits for nothing. Otherwise nothing shows it free of unfinished prerequisites, so it is held back (DEC-085 point 8).
+
+In a [project](../../core/glossary.md#term-project--project) with a [topology](../glossary.md#term-topology--topology), a Task In Progress whose [ownership](../glossary.md#term-ownership--ownership) no longer counts is ready too ([DEC-059 point 9](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)). Where the topology declares no [pool](../glossary.md#term-pool--pool), every seat shares the ready Tasks.
 
 **Attributes:** None.
 
@@ -312,7 +323,7 @@ A ready Task is a Task in Backlog that no [instance](../glossary.md#term-instanc
 - A seat that builds takes its next Task from the ready Tasks that fall in its [scope](../glossary.md#term-scope--scope) (DEC-059 point 7).
 - Where the topology declares pools, a seat that builds takes only the ready Tasks of its pools ([DEC-061 point 5](../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#5-a-seat-that-builds-chooses-its-work-only-from-its-pools)).
 
-**States:** A Task becomes ready once it is in Backlog with no [owner](../glossary.md#term-owner--owner) and its dependencies are closed. It stops being ready once an instance owns it. A Task In Progress becomes ready again once its ownership stops counting (DEC-059 point 9).
+**States:** A Task becomes ready once it is in Backlog with no [owner](../glossary.md#term-owner--owner) and is shown free of unfinished prerequisites. It stops being ready once an instance owns it. A Task In Progress becomes ready again once its ownership stops counting (DEC-059 point 9).
 
 **Always true:**
 
@@ -336,6 +347,7 @@ A clone is a working copy of a [project](../../core/glossary.md#term-project--pr
 
 - A clone with a number is an instance (DEC-035 point 1).
 - A clone holds at most one seat (DEC-059 point 4).
+- A linked worktree of a clone that keeps no identity of its own shares the clone's number, clone key and seat. So a session in the worktree acts as the clone (DEC-035 point 1 and DEC-059 point 6).
 
 **States:** None.
 
@@ -412,9 +424,10 @@ The owner of an [issue](../glossary.md#term-issue--issue) is the [instance](../g
 **Relations:**
 
 - An issue has at most one owner once a clash is resolved ([DEC-035 point 6](../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#6-the-clash-guard-catches-and-resolves-it-does-not-lock)).
-- An instance that files work owns all of that work, the parents and the Tasks under the parents ([DEC-035 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#3-a-clone-claims-at-creation-for-the-whole-tree)). The planning agent files with no owner, so the planning agent's work joins the [ready Tasks](../glossary.md#term-ready-task--ready-task) that every [seat](../glossary.md#term-seat--seat) shares ([DEC-059 point 7](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool)). Where the topology declares [pools](../glossary.md#term-pool--pool), that work joins the pool of each [Task](../glossary.md#term-task--task)'s [Milestone](../glossary.md#term-milestone--milestone) ([DEC-061 point 4](../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#4-a-task-is-in-the-pool-of-its-milestone)).
+- An instance that files work owns all of that work, the parents and the Tasks under the parents ([DEC-035 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#3-a-clone-claims-at-creation-for-the-whole-tree)). In a project with a topology, a lead agent's instance owns only the work the lead agent files to build itself ([DEC-081 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-081-delegation-between-seats.md#3-the-topology-names-the-seat-that-directs-each-worker)).
+- The planning agent files all its work with no owner. So does a lead agent, for the work the lead agent leaves to worker agents. That work joins the [ready Tasks](../glossary.md#term-ready-task--ready-task) that every [seat](../glossary.md#term-seat--seat) shares ([DEC-059 point 7](../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#7-work-reaches-agents-through-one-shared-pool) and DEC-081 point 3). Where the topology declares [pools](../glossary.md#term-pool--pool), that work joins the pool of each [Task](../glossary.md#term-task--task)'s [Milestone](../glossary.md#term-milestone--milestone) ([DEC-061 point 4](../../../../.pkit/capabilities/project-management/decisions/DEC-061-pools-of-workers.md#4-a-task-is-in-the-pool-of-its-milestone)).
 
-**States:** An issue has no owner until an instance files the issue or starts the issue, and a hand-over moves the owner to another instance. A close, a move back from In Progress, or a new assignee clears the owner (DEC-035 points 3 to 5).
+**States:** An issue has no owner until an instance starts the issue, or files the issue and so claims it. A hand-over moves the owner to another instance. A close, a move back from In Progress, or a new assignee clears the owner (DEC-035 points 3 to 5).
 
 **Always true:**
 
@@ -525,6 +538,7 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 **Seat:**
 
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md)
+- [UC-062 — Have the reviewers my change requires review my pull request, and land it](../use-case-model/use-cases/030-review-and-land/UC-062-review-and-land.md)
 - [UC-082 — Set up my project's topology in the project's committed configuration, so that every clone reads the same seats](../use-case-model/use-cases/040-work-in-parallel/UC-082-set-up-topology.md)
 - [UC-083 — Plan an intent into Tasks that one agent can each finish](../use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md)
 - [UC-084 — Take my next ready Task, and build it up to its merge](../use-case-model/use-cases/040-work-in-parallel/UC-084-take-next-task.md)
@@ -580,6 +594,7 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 **Clone:**
 
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md)
+- [UC-062 — Have the reviewers my change requires review my pull request, and land it](../use-case-model/use-cases/030-review-and-land/UC-062-review-and-land.md)
 - [UC-063 — Plan an intent into an EPIC and its work, filed once I approve the batch plan](../use-case-model/use-cases/010-plan/UC-063-plan-intent.md)
 - [UC-082 — Set up my project's topology in the project's committed configuration, so that every clone reads the same seats](../use-case-model/use-cases/040-work-in-parallel/UC-082-set-up-topology.md)
 - [UC-083 — Plan an intent into Tasks that one agent can each finish](../use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md)
@@ -604,6 +619,7 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 **Instance:**
 
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md)
+- [UC-062 — Have the reviewers my change requires review my pull request, and land it](../use-case-model/use-cases/030-review-and-land/UC-062-review-and-land.md)
 - [UC-083 — Plan an intent into Tasks that one agent can each finish](../use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md)
 - [UC-084 — Take my next ready Task, and build it up to its merge](../use-case-model/use-cases/040-work-in-parallel/UC-084-take-next-task.md)
 - [UC-085 — Never work on a Task another agent already works on](../use-case-model/use-cases/040-work-in-parallel/UC-085-leave-task-to-its-owner.md)
@@ -618,6 +634,7 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 **Owner:**
 
 - [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md)
+- [UC-062 — Have the reviewers my change requires review my pull request, and land it](../use-case-model/use-cases/030-review-and-land/UC-062-review-and-land.md)
 - [UC-082 — Set up my project's topology in the project's committed configuration, so that every clone reads the same seats](../use-case-model/use-cases/040-work-in-parallel/UC-082-set-up-topology.md)
 - [UC-083 — Plan an intent into Tasks that one agent can each finish](../use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md)
 - [UC-084 — Take my next ready Task, and build it up to its merge](../use-case-model/use-cases/040-work-in-parallel/UC-084-take-next-task.md)

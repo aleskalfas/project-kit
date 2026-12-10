@@ -317,11 +317,23 @@ def agents(ctx: click.Context) -> None:
     else the front matter's, else `inherit`. An `UNKNOWN OVERRIDES` section warns
     of each `overrides:` entry the deploy ignores, naming its key: a block for an
     agent no source ships, or a category the agent's definition does not reference.
-    Deployment itself happens via `pkit sync`; configuration is
-    `.pkit/agents/project/overlay.yaml`.
+    It names each deployed copy out of date with the overlay, and each overlay path
+    an agent reads that matches no file. Deployment itself happens via `pkit sync`;
+    configuration is `.pkit/agents/project/overlay.yaml`. No subcommand = `status`.
     """
     if ctx.invoked_subcommand is not None:
         return
+    _agents_report()
+
+
+@agents.command("status")
+def agents_status() -> None:
+    """The same report as `pkit agents` with no subcommand."""
+    _agents_report()
+
+
+def _agents_report() -> None:
+    """Print the `pkit agents` read-view for the project."""
     from project_kit import agents_overlay as ao
 
     target_root = find_target_root()
@@ -630,6 +642,62 @@ def _stops_on_signal() -> Generator[None]:
     help="Confined: the folder the run's files are copied to after the run.",
 )
 @click.option(
+    "--clone-at",
+    "clone_at",
+    default=None,
+    metavar="SHA",
+    help="In a reviewer's clone: the full id of the commit, the default branch's head, the "
+    "clone is made at from the code host. With the other --clone options, for a reviewer "
+    "the review command runs in a seat's clone, the project you run the command in.",
+)
+@click.option(
+    "--clone-remote",
+    "clone_remote",
+    default=None,
+    metavar="NAME",
+    help="In a reviewer's clone: the name of its one remote, the one the default branch "
+    "resolves through.",
+)
+@click.option(
+    "--clone-url",
+    "clone_url",
+    default=None,
+    metavar="URL",
+    help="In a reviewer's clone: the address the code host gives for the pull request's base "
+    "repository, which the clone fetches from and never pushes to.",
+)
+@click.option(
+    "--clone-default",
+    "clone_default",
+    default=None,
+    metavar="BRANCH",
+    help="In a reviewer's clone: the default branch, which the clone fetches.",
+)
+@click.option(
+    "--clone-branch",
+    "clone_branches",
+    multiple=True,
+    metavar="BRANCH",
+    help="In a reviewer's clone: a branch the clone fetches besides, such as the change's "
+    "base. Repeatable.",
+)
+@click.option(
+    "--clone-head-ref",
+    "clone_head_ref",
+    default=None,
+    metavar="REF",
+    help="In a reviewer's clone: the code host's reference for the change's head, such as "
+    "refs/pull/<N>/head.",
+)
+@click.option(
+    "--clone-head",
+    "clone_head",
+    default=None,
+    metavar="SHA",
+    help="In a reviewer's clone: the full id of the commit --clone-head-ref must resolve to, "
+    "the head the review names.",
+)
+@click.option(
     "--limit",
     "limit_seconds",
     type=click.IntRange(1, _AGENT_RUN_MAX_LIMIT_SECONDS),
@@ -654,6 +722,13 @@ def agents_run(
     commit: str | None,
     rules_of: str | None,
     files_to: Path | None,
+    clone_at: str | None,
+    clone_remote: str | None,
+    clone_url: str | None,
+    clone_default: str | None,
+    clone_branches: tuple[str, ...],
+    clone_head_ref: str | None,
+    clone_head: str | None,
     limit_seconds: int,
     effort: str | None,
     as_json: bool,
@@ -675,6 +750,13 @@ def agents_run(
       the mode the settings there, or the harness, choose. With
       --local-settings, it first carries the person's local settings into
       FOLDER from the project the command runs in (ADR-066 point 10).
+      In a reviewer's clone, with --clone-at, --clone-remote, --clone-url,
+      --clone-default, --clone-head-ref and --clone-head together, and
+      --clone-branch where a branch is fetched besides: the run works in a
+      clone of its own, made from the code host at the commit and removed
+      after the run. The runner gives it the allow, ask and deny rules of the
+      settings of the project the command runs in, a seat's clone, and
+      carries the person's local settings in from it (ADR-102).
     - Confined, with --commit, --rules-of and --files-to, together: the run
       runs in a fresh clone at the commit, held by the run rules of the named
       command, and its files are copied to the folder after the clone is
@@ -690,24 +772,34 @@ def agents_run(
     `refused_calls` (the calls the harness refused), `confined`, and for a
     confined run `commit`, `check` (`verdict`: `clean`, `breach` or
     `not-run`, and its `changes`), `files` (the folder, once copied) and
-    `excluded` (the commands run outside the sandbox). Without it, the agent's
-    output, and on standard error how the run ended, and for a confined run
-    the check and the excluded commands.
+    `excluded` (the commands run outside the sandbox), and `refusal_cause`
+    (`run-folder` where the backbone's folder for the run cannot be made or
+    written, else null). Without it, the agent's output, and on standard
+    error how the run ended, and for a confined run the check and the
+    excluded commands.
 
     Exit 0 when the harness finished and exited 0; 1 on any other ending; 2 on a
     usage error. A caller decides on the document's `ending`, never on the exit.
     Reference: `.pkit/cli/README.md`, "Agent runs".
     """
     confined_options = (commit, rules_of, files_to)
-    confined = folder is None and any(option is not None for option in confined_options)
+    clone_options = (clone_at, clone_remote, clone_url, clone_default, clone_head_ref, clone_head)
+    in_clone = any(option is not None for option in clone_options) or bool(clone_branches)
+    confined = (
+        folder is None and not in_clone and any(option is not None for option in confined_options)
+    )
     marked = agent_runs.inside_a_run(agent_name, confined=confined, commit=commit)
     if marked is not None:
         sys.exit(_show_agent_run(marked, as_json))
-    if folder is not None and confined_options != (None, None, None):
+    review = _reviewer_clone(
+        in_clone, folder, confined_options, local_settings, clone_options, clone_branches
+    )
+    if review is None and folder is not None and confined_options != (None, None, None):
         raise click.UsageError("--folder and --commit, --rules-of, --files-to exclude each other.")
-    if folder is None and None in confined_options:
+    if review is None and folder is None and None in confined_options:
         raise click.UsageError(
-            "give --folder, or --commit, --rules-of and --files-to, all three together."
+            "give --folder; or --commit, --rules-of and --files-to, all three together; or "
+            "--clone-at with the other --clone options."
         )
     if local_settings and folder is None:
         raise click.UsageError("--local-settings goes only with --folder.")
@@ -725,6 +817,7 @@ def agents_run(
         rules_of=rules_of,
         files_to=None if files_to is None else files_to.resolve(),
         local_settings_from=target_root if local_settings else None,
+        review=review,
     )
     problem = request.problem(target_root)
     if problem is not None:
@@ -736,6 +829,48 @@ def agents_run(
     except _AskedToStop as stopped:
         sys.exit(128 + stopped.signum)
     sys.exit(_show_agent_run(run, as_json))
+
+
+def _reviewer_clone(
+    in_clone: bool,
+    folder: Path | None,
+    confined_options: tuple[str | Path | None, ...],
+    local_settings: bool,
+    clone_options: tuple[str | None, ...],
+    clone_branches: tuple[str, ...],
+) -> agent_runs.ReviewerClone | None:
+    """The reviewer's clone `agents run`'s --clone options name, or None where they
+    name none. Raises a usage error where they come with another form's options, or
+    without one another."""
+    if not in_clone:
+        return None
+    if folder is not None or confined_options != (None, None, None) or local_settings:
+        raise click.UsageError(
+            "the --clone options exclude --folder, --local-settings, and --commit, "
+            "--rules-of, --files-to: a reviewer's clone takes the local settings itself."
+        )
+    clone_at, remote, url, default, head_ref, head = clone_options
+    if (
+        clone_at is None
+        or remote is None
+        or url is None
+        or default is None
+        or head_ref is None
+        or head is None
+    ):
+        raise click.UsageError(
+            "give --clone-at, --clone-remote, --clone-url, --clone-default, --clone-head-ref "
+            "and --clone-head together."
+        )
+    return agent_runs.ReviewerClone(
+        commit=clone_at,
+        remote=remote,
+        url=url,
+        default_branch=default,
+        branches=clone_branches,
+        head_ref=head_ref,
+        head=head,
+    )
 
 
 def _show_agent_run(run: agent_runs.AgentRun, as_json: bool) -> int:
@@ -1239,6 +1374,139 @@ def harness_report_command(ctx: click.Context, adapters: tuple[str, ...], as_jso
     else:
         click.echo(harness_support.render_human(reports, known), nl=False)
     ctx.exit(1 if harness_support.unmet_count(reports, known) else 0)
+
+
+@harness.command("session")
+@click.option(
+    "--reply",
+    "replies",
+    metavar="ADDRESS",
+    multiple=True,
+    help="A message's reply address to give in the form of a session's address. Repeatable.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def harness_session_command(replies: tuple[str, ...], as_json: bool) -> None:
+    """The harness session whose shell runs this command, as the adapter declares it.
+
+    Reads the one registered adapter's `session.yaml` as data (ADR-100 point 9),
+    and gives the session's process by the name the backbone gives it, only once a
+    null signal finds it in this command's process space, and its messaging
+    address only where it names that process (ADR-103 point 5). Each `--reply`
+    is brought into the address's form. Read-only; exit 0 whenever it read, the
+    document saying what it found.
+    """
+    import json
+    import os
+
+    from project_kit import harness_session, recorded_processes
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    session = harness_session.read(
+        target_root, os.environ, recorded_processes.this_system(), replies=replies
+    )
+    if as_json:
+        click.echo(json.dumps(session.document(), sort_keys=True))
+        return
+    if not session.found:
+        click.echo(f"No harness session found: {session.why}.")
+    else:
+        click.echo(f"A session of the adapter {session.adapter} runs this command.")
+        click.echo(f"  process: {session.process or f'not named ({session.process_why})'}")
+        click.echo(f"  messaging address: {session.address or f'none ({session.address_why})'}")
+    for reply in session.replies:
+        click.echo(f"  reply {reply.given!r}: {reply.address or f'no address ({reply.why})'}")
+
+
+@main.group("recorded-process")
+def recorded_process() -> None:
+    """Whether a process a part of the methodology recorded still runs, read in one
+    place (ADR-103).
+
+    Each command reads a JSON request on standard input. `read` answers whether
+    each named process is running, ended, or whether pkit cannot tell, and
+    `compare` whether two names name one process. A name is the one `pkit harness
+    session` gives, stored and passed whole. Reference: `.pkit/cli/README.md`,
+    "Recorded-process commands".
+    """
+
+
+def _process_request(run: Callable[[object], dict[str, Any]]) -> dict[str, Any]:
+    """Read a JSON request on standard input and answer it with `run`. A request
+    it refuses prints no document and exits 1, saying why."""
+    import json
+
+    from project_kit import recorded_processes
+
+    text = click.get_text_stream("stdin").read()
+    try:
+        request: object = json.loads(text)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise click.ClickException(f"the request on standard input is no JSON: {exc}") from exc
+    try:
+        return run(request)
+    except recorded_processes.FormError as exc:
+        raise click.ClickException(f"refused: {exc}") from exc
+
+
+@recorded_process.command("read")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def recorded_process_read(as_json: bool) -> None:
+    """Answer whether each process a JSON request names runs.
+
+    Reads `{"names": [<name>, ...]}` on standard input, and answers each
+    `running`, `ended` or `cannot-tell`, with the reading that told and why.
+    `ended` only where this command could have seen the process, or the
+    machine has restarted since (ADR-103 point 3). Exit 1, with no document, on
+    a request it refuses.
+    """
+    import json
+    import os
+
+    from project_kit import harness_session, recorded_processes
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    system = recorded_processes.this_system()
+    reader = harness_session.reader(
+        target_root, harness_session.declaration(target_root), os.environ, system
+    )
+    document = _process_request(lambda r: recorded_processes.read_document(r, reader, system))
+    if as_json:
+        click.echo(json.dumps(document, sort_keys=True))
+        return
+    for answer in document["answers"]:
+        click.echo(f"{answer['state']}: {answer['name']} ({answer['why']})")
+
+
+@recorded_process.command("compare")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def recorded_process_compare(as_json: bool) -> None:
+    """Answer whether two names name one process.
+
+    Reads `{"pairs": [[<name>, <name>], ...]}` on standard input, and answers each
+    pair `one`, `two` or `cannot-tell`. Reads no process. Exit 1, with no
+    document, on a request it refuses.
+    """
+    import json
+
+    from project_kit import recorded_processes
+
+    document = _process_request(recorded_processes.compare_document)
+    if as_json:
+        click.echo(json.dumps(document, sort_keys=True))
+        return
+    for pair in document["pairs"]:
+        left, right = pair["names"]
+        click.echo(f"{pair['answer']}: {left} and {right} ({pair['why']})")
 
 
 @main.group("pull-request")
@@ -2197,6 +2465,78 @@ def connections_resolve(address: str, as_json: bool) -> None:
         raise SystemExit(1)
 
 
+@connections_group.command("run")
+@click.argument("address", metavar="ADDRESS")
+@click.argument("entry_id", metavar="ENTRY")
+@click.option(
+    "--bound",
+    "passed_bound",
+    type=float,
+    default=None,
+    metavar="SECONDS",
+    help="The bound the project sets through the consumer, in seconds. The longer of it and "
+    "the entry's own applies.",
+)
+def connections_run(address: str, entry_id: str, passed_bound: float | None) -> None:
+    """Run the command entry ENTRY of the data point ADDRESS names, and print how it
+    ended (COR-052 point 8).
+
+    The backbone's means by which a slot's consumer runs the command an entry
+    names: one a capability registers, or a file of the project's own. Asked
+    by the point and the entry, never by a command, it resolves the point,
+    refuses an entry validation reports, and runs the command offline-marked,
+    with `--json` alone, no base override, the consumer's input — one JSON
+    document, read from standard input — on its standard input, and the longer
+    of the entry's bound and `--bound`, its whole process group stopped on
+    overrun. While it runs, a line naming the run, then what the command
+    writes on standard error, appear on standard error. Prints one JSON
+    envelope: how the run ended, and what the command printed, as text, only
+    where it answered; the consumer validates it. Exit 0 when the run
+    answered; 1 otherwise; 2 on a usage error, with no envelope.
+    """
+    import json
+
+    from project_kit import backbone_schemas, slot_commands
+
+    if backbone_schemas.filler_subpath(address) is None:
+        raise click.BadParameter(
+            f"{address!r} is not a point address: `<publisher>::<role>:<point>`, each part "
+            "a lowercase word.",
+            param_hint="ADDRESS",
+        )
+    if passed_bound is not None:
+        problem = slot_commands.bound_problem(passed_bound)
+        if problem is not None:
+            raise click.BadParameter(problem, param_hint="--bound")
+    if sys.stdin.isatty():
+        raise click.UsageError(
+            "the input is read from standard input: pipe one JSON document in, such as "
+            "`echo '{}' | pkit connections run ...`."
+        )
+    data = sys.stdin.buffer.read()
+    problem = slot_commands.input_problem(data)
+    if problem is not None:
+        raise click.UsageError(problem)
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+
+    def say(line: str) -> None:
+        click.echo(line, err=True)
+
+    try:
+        with _stops_on_signal():
+            run = slot_commands.run_entry(
+                target_root, address, entry_id, data, passed_bound=passed_bound, say=say
+            )
+    except _AskedToStop as stopped:
+        sys.exit(128 + stopped.signum)
+    click.echo(
+        json.dumps(slot_commands.envelope(run), indent=2, sort_keys=True, ensure_ascii=False)
+    )
+    sys.exit(run.exit_code_of_means)
+
+
 @main.group("friction")
 def friction() -> None:
     """Anchors and friction (COR-050): the reading commands — the checks, the
@@ -2564,6 +2904,26 @@ def friction_prune_command(dry_run: bool, yes: bool, as_json: bool) -> None:
     "from that commit is then a document too.",
 )
 @click.option(
+    "--artefact",
+    "judged_locations",
+    metavar="LOCATION",
+    multiple=True,
+    help="With --all, judge only the artefact at LOCATION (`path`, or `path#id` for a "
+    "collection entry), as the whole check judges it; repeatable. The measures stay the "
+    "whole repository's, and which answer files a prune would remove is not read.",
+)
+@click.option(
+    "--artefacts-from",
+    "judged_from",
+    metavar="FILE",
+    type=click.Path(exists=True, dir_okay=False, allow_dash=True),
+    default=None,
+    help="With --all, judge only the artefacts at the locations FILE lists, one a line, "
+    "beside any --artefact names; `-` reads standard input, never a terminal. The check "
+    "may read the list as late as just before it judges, so a caller may start it and "
+    "write the list when it knows it. An empty list judges none.",
+)
+@click.option(
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
 def friction_check_command(
@@ -2571,6 +2931,8 @@ def friction_check_command(
     whole_repository: bool,
     head_rev: str | None,
     own_rev: str | None,
+    judged_locations: tuple[str, ...],
+    judged_from: str | None,
     as_json: bool,
 ) -> None:
     """The change check (COR-050 point 6): every artefact whose anchor changed in the diff
@@ -2610,12 +2972,19 @@ def friction_check_command(
     accepted with a reason listed apart, never counted — and uncovered
     surface. Reads each artefact's history back to
     where it was last added; in a shallow clone it marks what the cut hides,
-    and exits 0 in either mode.
+    and exits 0 in either mode. With --artefact or --artefacts-from, it judges
+    only the artefacts named, each as the whole check judges it, and the
+    measures stay the whole repository's.
     """
     if whole_repository and head_rev is not None:
         raise click.UsageError(
             "--head and --all exclude each other: the whole-repository check reads HEAD and "
             "its history."
+        )
+    if (judged_locations or judged_from is not None) and not whole_repository:
+        raise click.UsageError(
+            "--artefact and --artefacts-from name what the whole-repository check judges, so "
+            "they need --all; the change check judges what the change touches."
         )
     if own_rev is not None and head_rev is None:
         raise click.UsageError(
@@ -2626,7 +2995,9 @@ def friction_check_command(
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     if whole_repository:
-        report = friction_repository.run_repository_check(target_root)
+        report = friction_repository.run_repository_check(
+            target_root, judging=_judging(judged_locations, judged_from)
+        )
         if as_json:
             click.echo(friction_repository.render_json(report), nl=False)
         else:
@@ -2655,6 +3026,28 @@ def friction_check_command(
         click.echo(friction_check.render_human(result), nl=False)
     if result.exit_code:
         raise SystemExit(result.exit_code)
+
+
+def _judging(named: tuple[str, ...], listed_in: str | None) -> friction_repository.Judging | None:
+    """What `friction check --all` judges: every artefact (`None`), the locations named, or
+    those and the ones `listed_in` lists — a file, or `-` for standard input — read when
+    the check asks for them, so a caller may write the list while the check reads."""
+    if listed_in is None:
+        return frozenset(named) if named else None
+    if listed_in == "-" and click.get_text_stream("stdin").isatty():
+        raise click.UsageError(
+            "--artefacts-from - reads the list from standard input, which is a terminal here: "
+            "pipe the list in, name a file, or name each artefact with --artefact."
+        )
+
+    def read() -> frozenset[str]:
+        if listed_in == "-":
+            text = click.get_text_stream("stdin").read()
+        else:
+            text = Path(listed_in).read_text(encoding="utf-8")
+        return frozenset(named) | {line.strip() for line in text.splitlines() if line.strip()}
+
+    return read
 
 
 @friction.command("debt")
@@ -2750,25 +3143,92 @@ def friction_artefacts_command(at: str | None, as_json: bool) -> None:
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    tree = None
-    if at is not None:
-        commit = None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
-        if commit is None:
-            raise click.ClickException(f"--at {at!r} names no commit of this repository.")
-        tree = friction_check.CommitTree(target_root, commit)
-    problem = friction_discovery.unreadable_configuration(target_root, tree)
-    if problem is not None:
-        raise click.ClickException(f"{problem}; `pkit validate` reports it.")
-    document = validators.as_one_run(
-        lambda: friction_discovery.artefacts_document(target_root, tree)
-    )
-    settings = friction_discovery.read_friction_settings(target_root, tree)
+    with contextlib.ExitStack() as reading:
+        tree = None
+        if at is not None:
+            commit = (
+                None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
+            )
+            if commit is None:
+                raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+            tree = reading.enter_context(friction_check.CommitTree(target_root, commit))
+        problem = friction_discovery.unreadable_configuration(target_root, tree)
+        if problem is not None:
+            raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+        document = validators.as_one_run(
+            lambda: friction_discovery.artefacts_document(target_root, tree)
+        )
+        settings = friction_discovery.read_friction_settings(target_root, tree)
     for warning in friction_discovery.refused_type_warnings(settings):
         click.echo(warning, err=True)
     if as_json:
         click.echo(friction_discovery.render_artefacts_json(document), nl=False)
     else:
         click.echo(friction_discovery.render_artefacts_human(document), nl=False)
+
+
+@friction.command("marks")
+@click.argument("points", metavar="POINT...", nargs=-1, required=True)
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the state of commit REV — its configuration, its places and its files — "
+    "from git objects instead of the working tree. Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def friction_marks_command(points: tuple[str, ...], at: str | None, as_json: bool) -> None:
+    """Which artefacts mark each POINT, or that it cannot tell (COR-076 point 5, ADR-112
+    point 5).
+
+    POINT is a point of a record, such as `PRJ-002#3` or `<capability>:DEC-001#2`
+    without the record's slug, or a record's id alone for a record tracked whole. For
+    each, in the order given, the verdict: `marked` where a mark counts — keyed by
+    the point, on an artefact a place walks under no excluded path, whose file is no
+    decision record, which the one judgement of a mark does not fail; else
+    `cannot-tell` where some file a place matches could not be read; else
+    `not-marked`. A mark of the point's record whole is listed apart and never makes
+    the point marked, and a mark keyed by the point that does not count is listed
+    apart with why. Reads no friction state, answer file or history, so a stale mark
+    still marks. Read-only. Exit 0 when answered, a point that cannot be told among
+    them; 1 when the configuration cannot be read or REV names no commit, with
+    nothing on standard output; 2 on a usage error, such as a POINT in no such form.
+    """
+    from project_kit import friction_discovery, friction_marks_lookup, validators
+    from project_kit.record_points import is_point_key
+
+    for point in points:
+        if not is_point_key(point):
+            raise click.BadParameter(
+                f"{point!r} names no point: write a record's id, `#` and the point's id, "
+                f"such as `PRJ-002#3`, a capability's record without its slug, such as "
+                f"`living-docs:DEC-001#2`, or a record's id alone.",
+                param_hint="POINT",
+            )
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    with contextlib.ExitStack() as reading:
+        tree = None
+        if at is not None:
+            commit = (
+                None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
+            )
+            if commit is None:
+                raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+            tree = reading.enter_context(friction_check.CommitTree(target_root, commit))
+        problem = friction_discovery.unreadable_configuration(target_root, tree)
+        if problem is not None:
+            raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+        found = validators.as_one_run(lambda: friction_marks_lookup.read(target_root, points, tree))
+    if as_json:
+        document = friction_marks_lookup.as_json(found)
+        click.echo(friction_marks_lookup.render_json(document), nl=False)
+    else:
+        click.echo(friction_marks_lookup.render_human(found), nl=False)
 
 
 @friction.command("since")
@@ -2838,12 +3298,17 @@ def rule_sets_group() -> None:
     """
 
 
-def _readable_configuration(target_root: Path, tree: friction_check.CommitTree | None) -> None:
-    """Refuse a configuration that does not read: a script could not tell nothing declared
-    from nothing readable (`friction_discovery.unreadable_configuration`)."""
+def _readable_configuration(target_root: Path, commit: str | None) -> None:
+    """Refuse a configuration that does not read, in the working tree or at `commit`: a
+    script could not tell nothing declared from nothing readable
+    (`friction_discovery.unreadable_configuration`)."""
     from project_kit import friction_discovery
 
-    problem = friction_discovery.unreadable_configuration(target_root, tree)
+    if commit is None:
+        problem = friction_discovery.unreadable_configuration(target_root, None)
+    else:
+        with friction_check.CommitTree(target_root, commit) as tree:
+            problem = friction_discovery.unreadable_configuration(target_root, tree)
     if problem is not None:
         raise click.ClickException(f"{problem}; `pkit validate` reports it.")
 
@@ -2901,13 +3366,11 @@ def rule_sets_reach_command(
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     commit = None
-    tree = None
     if at is not None:
         commit = None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
         if commit is None:
             raise click.ClickException(f"--at {at!r} names no commit of this repository.")
-        tree = friction_check.CommitTree(target_root, commit)
-    _readable_configuration(target_root, tree)
+    _readable_configuration(target_root, commit)
     document = validators.as_one_run(
         lambda: rule_set_reading.reach_document(
             target_root, commit, preview=preview, paths=paths or None, cwd=Path.cwd()
@@ -2972,10 +3435,8 @@ def rule_sets_altered_command(base_ref: str | None, head_rev: str | None, as_jso
     )
     _warn_settled(settled)
     base = friction_check.resolve_base(target_root, base_ref, resolved=settled.base, head=named)
-    _readable_configuration(
-        target_root, None if named is None else friction_check.CommitTree(target_root, named.commit)
-    )
-    _readable_configuration(target_root, friction_check.CommitTree(target_root, base.commit))
+    _readable_configuration(target_root, None if named is None else named.commit)
+    _readable_configuration(target_root, base.commit)
     document = validators.as_one_run(
         lambda: rule_set_reading.altered_document(
             target_root, base_ref, resolved=settled.base, named=named
@@ -5557,7 +6018,7 @@ def merge(targets: tuple[str, ...], dry_run: bool) -> None:
     default=False,
     help="Proceed when a capability this upgrade moves would fall outside the range a "
     "capability that does not move declares for it (COR-030), or leave that "
-    "capability's mandatory process connection unmet (COR-053 point 6). It overrides "
+    "capability's mandatory connection unmet (COR-053 point 6). It overrides "
     "those two warnings and nothing else. A pinned project's upgrade passes it to the "
     "newer release it hands over to. Per ADR-065 points 6 and 9.",
 )
@@ -5837,7 +6298,7 @@ def visibility_untrack(dry_run: bool) -> None:
     default=False,
     help="Proceed even when upgrading this capability would desync an installed "
     "dependent's declared version range (COR-030) or leave another capability's "
-    "mandatory process connection unmet (COR-053 point 6). Mirrors the uninstall "
+    "mandatory connection unmet (COR-053 point 6). Mirrors the uninstall "
     "--force shape; use when cascade-upgrading dependents manually.",
 )
 @click.option(
@@ -5978,7 +6439,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
             f"unsatisfied dependencies:\n" + "\n".join(lines) + "\n"
             "Install or upgrade the required capabilities first, then retry."
         )
-    # The same direction for its mandatory process connections (COR-053 point 6):
+    # The same direction for its mandatory connections (COR-053 point 6):
     # the new version's generated `depends-on` against the wiring it would leave.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
@@ -5996,7 +6457,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
         moving="the new version",
         force=force,
     )
-    # The same direction for mandatory process connections aimed at this
+    # The same direction for mandatory connections aimed at this
     # capability (COR-053 point 6): warn, naming each, and proceed under --force.
     _warn_mandatory_counterparts(
         target_root,
@@ -6381,11 +6842,13 @@ def refs_records_for(paths: tuple[str, ...], as_json: bool) -> None:
     anchor matches the path, the narrowest first, with the records it rests on. A path
     under `friction.exclude` is one no path anchor stands on. A path no anchor reaches
     lists nothing, which is no sign that no record governs it. Read-only. Exit 0 when
-    answered, whatever it found; 1 outside a project or when the configuration cannot be
-    read; 2 on a usage error, such as a folder or a path outside the repository."""
+    answered, whatever it found; 1 outside a project, when the configuration cannot be
+    read, or when which folder holds the ADR records cannot be told; 2 on a usage error,
+    such as a folder or a path outside the repository."""
     import json
 
     from project_kit import friction_discovery, path_records, validators
+    from project_kit.decisions import AdrFolderUntold
 
     target_root = find_target_root()
     if target_root is None:
@@ -6397,7 +6860,13 @@ def refs_records_for(paths: tuple[str, ...], as_json: bool) -> None:
     problem = friction_discovery.unreadable_configuration(target_root)
     if problem is not None:
         raise click.ClickException(f"{problem}; `pkit validate` reports it.")
-    answer = validators.as_one_run(lambda: path_records.records_for(target_root, rels))
+    try:
+        answer = validators.as_one_run(lambda: path_records.records_for(target_root, rels))
+    except AdrFolderUntold as untold:
+        raise click.ClickException(
+            f"{untold.message}; so which ADRs each path leads to cannot be told, and no "
+            "answer is given."
+        ) from untold
     if as_json:
         click.echo(json.dumps(answer.as_json(), indent=2, ensure_ascii=False))
         return
@@ -6427,18 +6896,23 @@ def refs_rename(old: str, new: str, dry_run: bool) -> None:
 
 @refs.command("rot")
 def refs_rot() -> None:
-    """List references to superseded records, dropped scratchpads, or missing files."""
+    """List references to superseded records, dropped scratchpads, or missing files.
+    Where which folder holds the ADR records cannot be told, it says so first, naming
+    why, since no citation of an ADR is then checked."""
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     artifacts = refs_mod.load_artifacts(target_root)
-    issues = refs_mod.find_rot(target_root, artifacts)
+    found = refs_mod.find_rot(target_root, artifacts)
+    issues = [issue for issue in found if issue.kind != refs_mod.ADR_FOLDER]
     lines = [
         cli_render.style(
             "title", "Reference rot — superseded records, dropped scratchpads, missing files"
         ),
         "",
     ]
+    for untold in (issue for issue in found if issue.kind == refs_mod.ADR_FOLDER):
+        lines += [f"  {untold.location}", f"    → {untold.diagnosis}", ""]
     if not issues:
         lines.append("  no rotten references found.")
         click.echo("\n".join(lines) + "\n", nl=False)
@@ -7341,6 +7815,15 @@ def decisions_validate() -> None:
     own successor. Warns, without failing, of
     a duplicate id, a gap in the ids and a misspelt point heading.
 
+    Then checks each record's names in its front matter (COR-067 point 2, COR-076
+    point 6): `nothing-to-carry-out`, `deferred-builds`, `overturns` and
+    `takes-up`. Exits non-zero on a name out of shape or one that cannot be read,
+    and on a record naming its own point among other records' points. Warns,
+    without failing, of a name for a point that is not live, a point named both a
+    deferred build and needing nothing, the whole record named as needing nothing
+    where its points have headings, a point taken up that its record does not
+    name as a deferred build, and a record that is unsettled (ADR-112 point 4).
+
     Then warns, without failing, of each citation in those records that names a
     point its record neither holds nor retires, written as `#N`, `point N` or a
     label, such as `DEC-035 D6` where DEC-035 numbers its points.
@@ -7360,7 +7843,7 @@ def decisions_validate() -> None:
     if not report.is_clean or point_errors:
         failed = [
             *([f"{len(report.issues)} decision-id issue(s)"] if not report.is_clean else []),
-            *([f"{point_errors} error(s) on records' points"] if point_errors else []),
+            *([f"{point_errors} error(s) on records' points and names"] if point_errors else []),
         ]
         raise click.ClickException(" and ".join(failed) + " found.")
 
@@ -7404,12 +7887,17 @@ def decisions_check_diff(base_ref: str | None, head_rev: str | None, as_json: bo
     branch left it. Warns, without failing, of a point's title found under
     another id with its text changed, a converted point whose id differs from
     its bold number or label, and a point added to a record in list form or a
-    new record in list form.
+    new record in list form. Warns too of a deferred build the change names for
+    a point that a record standing at the head overturns whole or takes up
+    (COR-076 point 6), and of a point the change names in `overturns` or
+    `takes-up` of a record of the naming record's own id-space numbered after it
+    (ADR-112 point 4).
 
     Lists, and fails nothing on, each record accepted at the branch point that
     the change alters or removes: each point the head adds, alters or retires,
-    each of its title, status and supersession fields that changed, and whether
-    the text its points stand on, or its other text, changed. Whether an edit
+    each of its title, status and supersession fields that changed, whether
+    the text its points stand on, or its other text, changed, and apart from
+    those each of its names the change adds, alters or removes. Whether an edit
     changes what the record decides is for whoever accepts it to judge (the
     decisions README, "Refining an accepted record"). --json prints the
     findings and that list as one document, and exits as the human view does.
@@ -7436,13 +7924,66 @@ def decisions_check_diff(base_ref: str | None, head_rev: str | None, as_json: bo
         return
     found = _settled_base(target_root, base_ref, head_rev=commit or "HEAD")
     assert found.fork is not None and found.tip is not None  # `_settled_base` refuses without
-    report = check_mod.check(target_root, head, base=found.ref, fork=found.fork, tip=found.tip)
+    report = check_mod.check(
+        target_root,
+        head,
+        base=found.ref,
+        fork=found.fork,
+        tip=found.tip,
+        held=check_mod.held_records(target_root, commit),
+    )
     if as_json:
         click.echo(json.dumps(check_mod.as_json(report, commit), indent=2, ensure_ascii=False))
     else:
         check_mod.print_report(report)
     if report.errors:
         raise click.ClickException(f"{report.errors} error(s) in the change's numbering found.")
+
+
+@decisions.command("deferred-builds")
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the records of commit REV from git objects instead of the working tree. "
+    "Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def decisions_deferred_builds(at: str | None, as_json: bool) -> None:
+    """List the deferred builds of the project's own records, and whether each is owed
+    (COR-076 point 4, ADR-112 point 4).
+
+    Each name in `deferred-builds` of a record the project authors, at the working
+    tree or, with --at, commit REV: its record, point and start, the record's status,
+    and whether the build is owed there. A build is owed where its record is not
+    proposed and no record that stands ends it, by replacing its record, overturning
+    it or its record, or taking it up; where it is not, the records that end it are
+    given. Every record counts for what ends a build, those received by sync too, and
+    a name ends one only while its record stands. The tracking key, marks and any
+    issue tracker are not read. A record file that does not read, gives no id, or
+    has a field standing reads out of shape is named, and the answer is then not
+    whole. Read-only. Exit 0 when answered, whole or not; 1 when which folder holds
+    the ADR records cannot be told or REV names no commit, with nothing on standard
+    output; 2 on a usage error.
+    """
+    from project_kit import deferred_builds
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    commit: str | None = None
+    if at is not None:
+        commit = default_branch.commit_of(target_root, at)
+        if commit is None:
+            raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+    found = deferred_builds.read(target_root, commit)
+    if as_json:
+        click.echo(deferred_builds.render_json(deferred_builds.as_json(found)), nl=False)
+    else:
+        click.echo(deferred_builds.render_human(found), nl=False)
 
 
 @decisions.command("check-landing")
@@ -7547,8 +8088,11 @@ def schemas_validate(path: Path | None, shape_only: bool) -> None:
       resolve to a real id in the named namespace (per COR-019)?
 
     With `--shape-only`, only the shape pass runs. Targets must declare
-    where their ids live via an `x-pkit-id-collection` annotation in the
-    JSON Schema companion (a JSON Pointer into the data YAML).
+    where their ids live in the JSON Schema companion: an
+    `x-pkit-id-collection` annotation (a JSON Pointer to the collection in
+    the data YAML), or, for a document schema whose file is itself one
+    entry, `x-pkit-entry-id` (a JSON Pointer to the document's own id). A
+    companion that declares both is an error (COR-029 point 6).
     """
     from project_kit import schemas_validate as schemas_mod
 
@@ -7571,9 +8115,9 @@ def schemas_list() -> None:
     """List every schema in the core area and installed capabilities, grouped by owner.
 
     For each schema, shows whether it owns a namespace (companion declares
-    `x-pkit-id-collection`) and, if so, how many entries the namespace
-    holds plus a preview of the ids. Consumer schemas (no own namespace)
-    are marked.
+    `x-pkit-id-collection`, or `x-pkit-entry-id` for a document schema) and,
+    if so, how many entries the namespace holds plus a preview of the ids.
+    Consumer schemas (no own namespace) are marked.
     """
     from project_kit import schemas_validate as schemas_mod
 
@@ -7625,7 +8169,9 @@ def schemas_add(namespace: str, entry_id: str, from_path: Path | None) -> None:
     restores the prior file if validation fails.
 
     Refuses if the entry id is already in use (use a different id, or
-    edit the existing entry directly).
+    edit the existing entry directly). Refuses a document namespace
+    (`x-pkit-entry-id`), which holds no collection: each document is an
+    entry (COR-029 point 6).
     """
     from project_kit import schemas_authoring as authoring
 
@@ -7658,7 +8204,8 @@ def schemas_rename(namespace: str, old_id: str, new_id: str) -> None:
     Updates three reference classes in one atomic operation:
 
     \b
-    1. The namespace owner's collection (mapping key or list item id).
+    1. The namespace owner's collection (mapping key or list item id),
+       or a document namespace's example document's own id.
     2. Every value-position typed token `[<namespace>:<old_id>]` in
        any YAML under the core schemas area or installed capabilities.
     3. Every mapping-key reference in fields whose companion declares
@@ -8385,7 +8932,7 @@ def _install_from(
         force=force,
     )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6). Refuse when an
+    # Pre-flight: mandatory connections (COR-053 point 6). Refuse when an
     # upstream the capability marks mandatory is missing or incompatible.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
@@ -8565,7 +9112,14 @@ def _write_declared_defaults(
             f"to create it, then {fill}."
         )
         return
-    document = wcat.OverlayDocument(overlay.read_text(encoding="utf-8"))
+    from project_kit import agent_overlay_values
+
+    try:
+        reader = agent_overlay_values.load(target_root, release=release)
+    except agent_overlay_values.Unreachable as exc:
+        click.echo(f"  {'skipped':<12} the capability's defaults: {exc.message}. Then {fill}.")
+        return
+    document = wcat.OverlayDocument(overlay.read_text(encoding="utf-8"), reader)
     if dry_run:
         for line in _default_states(document, categories):
             click.echo(f"  {'would write' if 'to be written' in line else 'unchanged':<12} {line}")
@@ -8911,7 +9465,7 @@ def register_capability_cmd(name: str, dry_run: bool, force: bool) -> None:
             force=force,
         )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6), as install.
+    # Pre-flight: mandatory connections (COR-053 point 6), as install.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
     if adopt_in_place:
@@ -9169,7 +9723,7 @@ def _check_backbone_satisfied(target_root: Path, capability_source: CapabilitySo
 def _refuse_unmet_mandatory_upstreams(
     target_root: Path, capability_source: CapabilitySource
 ) -> None:
-    """Refuse the capability carrying a mandatory process connection its upstream
+    """Refuse the capability carrying a mandatory connection its upstream
     would not meet — missing, or at another interface version (COR-053 point 6).
 
     The carrier's side of COR-030's direction split, shared by `install`,
@@ -9184,7 +9738,7 @@ def _refuse_unmet_mandatory_upstreams(
         return
     raise click.ClickException(
         f"capability {capability_source.name!r} v{capability_source.package.version} has "
-        f"{len(unmet)} unmet mandatory process connection(s):\n"
+        f"{len(unmet)} unmet mandatory connection(s):\n"
         + "\n".join(_mandatory_line(u, carrier=False) for u in unmet)
         + "\nInstall or upgrade the upstream first, then retry (COR-053 point 6)."
     )
@@ -9230,7 +9784,7 @@ def _warn_mandatory_counterparts(
     replacement: CapabilitySource | None = None,
 ) -> None:
     """Warn, naming each counterpart, when uninstalling `name` — or upgrading it to
-    `replacement` — would leave another capability's mandatory process connection
+    `replacement` — would leave another capability's mandatory connection
     unmet; proceed only under `--force` (COR-053 point 6).
 
     The targeted side of COR-030's direction split: never a hard block, since a
@@ -9245,15 +9799,13 @@ def _warn_mandatory_counterparts(
     header = f"Warning (--force): {action} leaves" if force else f"Warning: {action} would leave"
     click.echo(
         "\n  "
-        + cli_render.style(
-            "strong", f"{header} {len(broken)} mandatory process connection(s) unmet:"
-        )
+        + cli_render.style("strong", f"{header} {len(broken)} mandatory connection(s) unmet:")
     )
     for counterpart in broken:
         click.echo(_mandatory_line(counterpart, carrier=True))
     if not force:
         raise click.ClickException(
-            f"refusing to {verb}: another capability's mandatory process connection "
+            f"refusing to {verb}: another capability's mandatory connection "
             "would be left unmet.\nUninstall or upgrade the dependent capabilities first, "
             "or pass --force to proceed anyway (the deadlock-free override, COR-053 point 6)."
         )
@@ -9261,10 +9813,11 @@ def _warn_mandatory_counterparts(
 
 
 def _mandatory_line(unmet: MandatoryUpstream, *, carrier: bool) -> str:
-    """One unmet mark: the upstream, why it is not met, and the mark's reason —
+    """One unmet mark: its target, why it is not met, and the mark's reason —
     prefixed by the capability carrying it when that is not the one operated on."""
-    who = f"{unmet.capability!r} depends on " if carrier else ""
-    return f"    - {who}{unmet.process!r}: {unmet.problem} (mandatory: {unmet.reason})"
+    link = "contributes to" if unmet.contributes else "depends on"
+    who = f"{unmet.capability!r} {link} " if carrier else ""
+    return f"    - {who}{unmet.target!r}: {unmet.problem} (mandatory: {unmet.reason})"
 
 
 def _find_desynced_dependents(
@@ -9369,7 +9922,7 @@ def _gate_desynced_dependents(
     default=False,
     help="Override the safety checks; remove even if references exist, other "
     "installed capabilities declare a required dependency on this one (COR-030), or a "
-    "mandatory process connection would be left unmet (COR-053 point 6).",
+    "mandatory connection would be left unmet (COR-053 point 6).",
 )
 @click.option(
     "--purge",

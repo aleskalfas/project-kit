@@ -39,6 +39,16 @@ instance ownership, which confirms the clone's seat before a command writes
 (DEC-059 point 6) and passes each seat's holder to the ownership fold
 ([pkit:ADR-041] point 7). The time of reading joins it when a claim lapses.
 
+A worker's directing seat
+-------------------------
+A worker's seat may name the one seat that directs it, a planner's or a lead's,
+by ``directed_by`` ([project-management:DEC-081-delegation-between-seats] point
+3). ``Seat.directed_by`` is None where it names none, and
+:meth:`Topology.directing` gives the seat it names. Directing has one level: the
+parse refuses the key on a planner's or a lead's seat, and a worker's seat that
+names a seat the topology does not hold, a retired seat, itself or another
+worker's seat.
+
 Pools of workers
 ----------------
 The topology may declare pools of workers, and each seat that builds names the
@@ -48,6 +58,24 @@ reads no Milestone ([pkit:ADR-072] point 1). ``Topology.pools`` is None where
 the topology declares no pool, and ``Seat.pools`` None where a seat names none.
 :func:`stranded` names what would leave work stranded that the topology alone
 shows: a pool no seat serves, and a seat that builds and names no pool.
+
+Owner summaries
+---------------
+The settings may record where owner summaries live, ``owner_summary``: on a
+seat's label (``seat-label``) or in a block of the description
+(``description``) ([project-management:DEC-086-owner-summary] point 2).
+``Topology.owner_summary`` is None where they record none, and pkit then writes
+no summary. The setup that creates the seats' state issues records it.
+
+The limit after which a claim lapses
+------------------------------------
+The settings may set the limit after which a claim on a Task In Progress that
+its work has not renewed lapses, ``claim_lapse_hours``, a whole number of hours
+(DEC-059 points 2 and 9). ``Topology.claim_lapse`` is that limit, and
+:data:`DEFAULT_CLAIM_LAPSE` where the settings set none: a day, which outlasts
+a session paused at a usage limit or overnight. A value that is no whole number
+of hours, at least one, is a ``SHAPE`` problem, so the check reports a limit it
+cannot read, and the reading falls back to the default.
 
 What this code cannot read
 --------------------------
@@ -66,7 +94,8 @@ The check
 (``schemas/topology.schema.json``) refuses, a seat name used twice, more than one
 organizer seat, a seat that names no state issue, two seats that name one, a
 seat that names a pool the topology does not declare, a seat that names pools
-where the topology declares none, and a planner's seat that names any pool.
+where the topology declares none, a planner's seat that names any pool, and a
+directing seat the topology does not allow.
 :func:`check` adds what needs more than the file: a scope that names a workstream
 or a type the project does not declare, a topology under the ``label`` ownership
 substrate (point 9), and each seat of the base deleted or moved rather than
@@ -86,6 +115,7 @@ import socket
 import subprocess
 from collections.abc import Callable, Iterable, MutableMapping
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -132,12 +162,38 @@ AGENT_PATTERN = re.compile(r"[a-z][a-z0-9-]*")
 #: The roles of the seats that build, and so name the pools they serve (DEC-061 point 1).
 BUILDERS = (WORKER, LEAD)
 
+#: The roles of the seats that may direct a worker by message (DEC-081 point 3).
+DIRECTORS = (PLANNER, LEAD)
+
 _TOP_KEYS = frozenset({"schema_version", "pkit_schema", "binds_to", "settings", "seats", "pools"})
 _SEAT_KEYS = frozenset(
-    {"name", "role", "agent", "scope", "organizer", "state_issue", "retired", "pools"}
+    {
+        "name",
+        "role",
+        "agent",
+        "scope",
+        "organizer",
+        "state_issue",
+        "retired",
+        "pools",
+        "directed_by",
+    }
 )
 _SCOPE_KEYS = frozenset({"workstreams", "types"})
-_SETTINGS_KEYS = frozenset({"release_mode"})
+_SETTINGS_KEYS = frozenset({"release_mode", "owner_summary", "claim_lapse_hours"})
+
+#: The limit after which a claim on a Task In Progress that its work has not
+#: renewed lapses, where the settings set none (DEC-059 point 9): a day, which
+#: outlasts a session paused at a usage limit or overnight.
+DEFAULT_CLAIM_LAPSE_HOURS = 24
+DEFAULT_CLAIM_LAPSE = timedelta(hours=DEFAULT_CLAIM_LAPSE_HOURS)
+
+#: Where owner summaries live, where the topology records it (DEC-086 point 2):
+#: on a seat's label, or in a block of the description. The values are the
+#: ownership seam's, and no value of the ownership selector is one of them.
+SUMMARY_SEAT_LABEL = "seat-label"
+SUMMARY_DESCRIPTION = "description"
+SUMMARY_PLACES = (SUMMARY_SEAT_LABEL, SUMMARY_DESCRIPTION)
 
 # What a problem is about. A caller tells them apart by these codes.
 SHAPE = "shape"
@@ -154,6 +210,11 @@ UNRESOLVED = "unresolved"
 UNDECLARED_POOL = "undeclared-pool"
 NO_POOLS_DECLARED = "no-pools-declared"
 PLANNER_POOLS = "planner-pools"
+UNKNOWN_DIRECTOR = "unknown-directing-seat"
+RETIRED_DIRECTOR = "retired-directing-seat"
+SELF_DIRECTED = "self-directed"
+WORKER_DIRECTOR = "worker-directing-seat"
+DIRECTED_DIRECTOR = "directed-director"
 
 #: Git's environment for a reading that stays in this clone: a partial clone
 #: fetches an object it lacks unless told not to.
@@ -195,7 +256,9 @@ class Scope:
 @dataclass(frozen=True)
 class Seat:
     """One seat of the topology. ``number`` is its place in the list, from one.
-    ``pools`` are the pools it serves, by name, and None where it names none."""
+    ``pools`` are the pools it serves, by name, and None where it names none.
+    ``directed_by`` names the seat that directs a worker's seat, and is None
+    where it names none (DEC-081 point 3)."""
 
     name: str
     number: int
@@ -206,6 +269,7 @@ class Seat:
     state_issue: int | None = None
     retired: bool = False
     pools: tuple[str, ...] | None = None
+    directed_by: str | None = None
 
     @property
     def builds(self) -> bool:
@@ -230,6 +294,12 @@ class Topology:
     ref: str | None = None
     commit: str | None = None
     pools: tuple[str, ...] | None = None
+    #: Where owner summaries live, or None where the topology records none
+    #: (DEC-086 point 2).
+    owner_summary: str | None = None
+    #: The limit after which a claim on a Task In Progress lapses (DEC-059
+    #: point 9).
+    claim_lapse: timedelta = DEFAULT_CLAIM_LAPSE
 
     def seat(self, name: str) -> Seat | None:
         """The seat named ``name``, the first where two share it, or None."""
@@ -250,6 +320,23 @@ class Topology:
     def organizer(self) -> Seat | None:
         """The organizer seat that is not retired, the first where several are."""
         return next((s for s in self.active if s.organizer), None)
+
+    def directing(self, seat: Seat) -> Seat | None:
+        """The seat that directs ``seat``: the one it names, where that is a
+        planner's or a lead's seat that is not retired, else None (DEC-081
+        point 3). A topology the check refuses directs no one through a seat
+        it refuses."""
+        if seat.role != WORKER or seat.directed_by is None or seat.directed_by == seat.name:
+            return None
+        named = self.seat(seat.directed_by)
+        if named is None or named.retired or named.role not in DIRECTORS:
+            return None
+        return named
+
+    def directed(self, seat: Seat) -> tuple[Seat, ...]:
+        """The workers' seats, not retired, that ``seat`` directs: those that name
+        it (DEC-081 point 3)."""
+        return tuple(s for s in self.active if self.directing(s) == seat)
 
     def where(self) -> str:
         """Where this topology was read, in words a line can carry."""
@@ -289,7 +376,7 @@ def parse(data: object, *, ref: str | None = None, commit: str | None = None) ->
                 f"reads {SCHEMA_VERSION}.",
             )
         )
-    release_mode = _settings(data.get("settings"), problems)
+    shared = _settings(data.get("settings"), problems)
     pools = _pool_names(data["pools"], "the topology", problems) if "pools" in data else None
     raw = data.get("seats")
     if raw is None:
@@ -300,7 +387,17 @@ def parse(data: object, *, ref: str | None = None, commit: str | None = None) ->
     seats = [s for s in (_seat(entry, i + 1, problems) for i, entry in enumerate(raw)) if s]
     problems += _across(seats)
     problems += _pools_across(seats, pools)
-    return Topology(tuple(seats), release_mode, tuple(problems), ref, commit, pools)
+    problems += _directing_across(seats)
+    return Topology(
+        tuple(seats),
+        shared.release_mode,
+        tuple(problems),
+        ref,
+        commit,
+        pools,
+        shared.owner_summary,
+        shared.claim_lapse,
+    )
 
 
 def _pool_names(raw: object, where: str, problems: list[Problem]) -> tuple[str, ...]:
@@ -359,6 +456,62 @@ def _pools_across(seats: list[Seat], pools: tuple[str, ...] | None) -> list[Prob
     return problems
 
 
+def _directing_across(seats: list[Seat]) -> list[Problem]:
+    """A directing seat the topology does not allow (DEC-081 point 3): the key on a
+    planner's or a lead's seat, which the person directs, and a worker's seat that
+    names a seat the topology does not hold, a retired seat, itself or another
+    worker's seat. So directing has one level, with no chain and no cycle."""
+    by_name = {seat.name: seat for seat in reversed(seats)}
+    problems: list[Problem] = []
+    for seat in seats:
+        if seat.directed_by is None:
+            continue
+        where = f"seat {seat.number} ({seat.name})"
+        named = by_name.get(seat.directed_by)
+        if seat.role in DIRECTORS:
+            problems.append(
+                Problem(
+                    DIRECTED_DIRECTOR,
+                    f"{where} is a {seat.role}'s and names the seat {seat.directed_by!r} to "
+                    "direct it, and only a worker's seat names one: the person directs a "
+                    "planner and a lead (DEC-081 point 3).",
+                )
+            )
+        elif seat.directed_by == seat.name:
+            problems.append(
+                Problem(
+                    SELF_DIRECTED,
+                    f"{where} names itself to direct it, and a worker is directed by a "
+                    "planner's or a lead's seat (DEC-081 point 3).",
+                )
+            )
+        elif named is None:
+            problems.append(
+                Problem(
+                    UNKNOWN_DIRECTOR,
+                    f"{where} names the seat {seat.directed_by!r} to direct it, which the "
+                    "topology does not hold.",
+                )
+            )
+        elif named.role == WORKER:
+            problems.append(
+                Problem(
+                    WORKER_DIRECTOR,
+                    f"{where} names the seat {named.name}, a worker's, to direct it, and a "
+                    "worker directs no seat: name a planner's or a lead's (DEC-081 point 3).",
+                )
+            )
+        elif named.retired:
+            problems.append(
+                Problem(
+                    RETIRED_DIRECTOR,
+                    f"{where} names the seat {named.name} to direct it, which is retired: name "
+                    "another planner's or lead's seat, or none (DEC-081 point 3).",
+                )
+            )
+    return problems
+
+
 def stranded(tree: Topology) -> list[str]:
     """What would leave work stranded that the topology alone shows, where it
     declares pools (DEC-061 point 10): each pool no active seat that builds
@@ -396,15 +549,39 @@ def not_understood_refusal(tree: Topology) -> str | None:
     )
 
 
-def _settings(raw: object, problems: list[Problem]) -> str:
+@dataclass(frozen=True)
+class _Settings:
+    """The settings the seats share, as the parse read them."""
+
+    release_mode: str = TOLERANT
+    owner_summary: str | None = None
+    claim_lapse: timedelta = DEFAULT_CLAIM_LAPSE
+
+
+def _settings(raw: object, problems: list[Problem]) -> _Settings:
+    """The release mode, where owner summaries live, or None where the settings
+    record none, and the limit after which a claim lapses (DEC-059 points 2 and
+    9, DEC-086 point 2). A value this code cannot read is a ``SHAPE`` problem,
+    the mark of DEC-061 point 9, and reads as the default."""
     if raw is None:
-        return TOLERANT
+        return _Settings()
     if not isinstance(raw, dict):
         problems.append(Problem(SHAPE, "`settings` is not a mapping."))
-        return TOLERANT
+        return _Settings()
     unknown = sorted(str(k) for k in raw if k not in _SETTINGS_KEYS)
     if unknown:
         problems.append(Problem(SHAPE, f"`settings` holds keys it has not: {', '.join(unknown)}."))
+    summary = raw.get("owner_summary")
+    if summary is not None and summary not in SUMMARY_PLACES:
+        problems.append(
+            Problem(
+                SHAPE,
+                f"`settings.owner_summary` is {summary!r}, and owner summaries live on "
+                f"{' or '.join(f'`{p}`' for p in SUMMARY_PLACES)} (DEC-086 point 2).",
+            )
+        )
+        summary = None
+    lapse = _claim_lapse(raw, problems)
     mode = raw.get("release_mode", TOLERANT)
     if mode not in RELEASE_MODES:
         problems.append(
@@ -414,8 +591,27 @@ def _settings(raw: object, problems: list[Problem]) -> str:
                 f"`{TOLERANT}` mode so far (DEC-059 point 5).",
             )
         )
-        return TOLERANT
-    return str(mode)
+        return _Settings(TOLERANT, summary, lapse)
+    return _Settings(str(mode), summary, lapse)
+
+
+def _claim_lapse(settings: dict[Any, Any], problems: list[Problem]) -> timedelta:
+    """The limit after which a claim lapses, from ``settings.claim_lapse_hours``,
+    or the default where it is absent or cannot be read (DEC-059 point 9)."""
+    if "claim_lapse_hours" not in settings:
+        return DEFAULT_CLAIM_LAPSE
+    hours = settings["claim_lapse_hours"]
+    if isinstance(hours, bool) or not isinstance(hours, int) or hours < 1:
+        problems.append(
+            Problem(
+                SHAPE,
+                f"`settings.claim_lapse_hours` is {hours!r}, and the limit after which a "
+                "Task's claim lapses is a whole number of hours, at least 1 (DEC-059 point "
+                f"9). Until it is, the limit is the default, {DEFAULT_CLAIM_LAPSE_HOURS} hours.",
+            )
+        )
+        return DEFAULT_CLAIM_LAPSE
+    return timedelta(hours=hours)
 
 
 def _seat(entry: object, number: int, problems: list[Problem]) -> Seat | None:
@@ -458,6 +654,18 @@ def _seat(entry: object, number: int, problems: list[Problem]) -> Seat | None:
             problems.append(Problem(SHAPE, f"{where} has `{key}: {value!r}`, not true or false."))
             value = False
         flags[key] = value
+    directed_by = entry.get("directed_by")
+    if directed_by is not None and (
+        not isinstance(directed_by, str) or not NAME_PATTERN.fullmatch(directed_by)
+    ):
+        problems.append(
+            Problem(
+                SHAPE,
+                f"{where} has `directed_by: {directed_by!r}`, and a directing seat is named "
+                "as a seat is.",
+            )
+        )
+        directed_by = None
     state_issue = entry.get("state_issue")
     if state_issue is not None and (
         isinstance(state_issue, bool) or not isinstance(state_issue, int) or state_issue < 1
@@ -476,6 +684,7 @@ def _seat(entry: object, number: int, problems: list[Problem]) -> Seat | None:
         state_issue=state_issue,
         retired=flags["retired"],
         pools=_pool_names(entry["pools"], where, problems) if "pools" in entry else None,
+        directed_by=directed_by,
     )
 
 
@@ -753,14 +962,17 @@ class SeatState:
     """Who holds one seat, as this run read it from the seat's state issue.
 
     ``state`` is HELD, FREE or UNREAD. ``holder`` is the clone that holds it, and
-    ``read`` the read that found it. ``cause`` says why an unread seat was not
-    read: no state issue named, or a read that did not end."""
+    ``read`` the read that found it. ``session`` is the session the holder last
+    recorded as the one that runs the seat's loop (DEC-081 point 4). ``cause``
+    says why an unread seat was not read: no state issue named, or a read that
+    did not end."""
 
     seat: Seat
     state: str
     holder: state_issues.Holder | None = None
     read: state_issues.StateRead | None = None
     cause: str | None = None
+    session: state_issues.Session | None = None
 
     def held_by(self, clone: state_issues.Clone) -> bool:
         """Whether ``clone``, by its account and key, holds the seat."""
@@ -844,24 +1056,35 @@ def _seat_state(seat: Seat, found: state_issues.StateRead) -> SeatState:
         cause = found.cause or found.outcome
         return SeatState(seat, UNREAD, read=found, cause=cause)
     holder = found.fold.holder
-    return SeatState(seat, FREE if holder is None else HELD, holder=holder, read=found)
+    return SeatState(
+        seat,
+        FREE if holder is None else HELD,
+        holder=holder,
+        read=found,
+        session=found.fold.session,
+    )
+
+
+def machine() -> str:
+    """The machine this command runs on, by the name a claim's place and a seat's
+    recorded session give it (DEC-058 point 5, DEC-081 point 4)."""
+    try:
+        return socket.gethostname() or "an unnamed machine"
+    except OSError:
+        return "an unnamed machine"
 
 
 def place(capability_root: Path, *, home: Path | None = None) -> str:
     """Where this clone lies, in words a person reads: its machine and its folder
     (DEC-058 point 5). A folder under the home folder is written from `~`, so
     the claim, which a public repository shows to anyone, names no user."""
-    try:
-        machine = socket.gethostname() or "an unnamed machine"
-    except OSError:
-        machine = "an unnamed machine"
     folder = repo_root(capability_root).resolve()
     try:
         base = (home if home is not None else Path.home()).resolve()
         shown_folder = f"~/{folder.relative_to(base).as_posix()}"
     except (RuntimeError, ValueError, OSError):
         shown_folder = folder.as_posix()
-    return f"{machine}:{shown_folder}"
+    return f"{machine()}:{shown_folder}"
 
 
 def snapshot(

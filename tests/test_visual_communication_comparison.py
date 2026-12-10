@@ -1,6 +1,6 @@
 """The release's comparison of two versions of one library (visual-communication DEC-003
-points 6 and 7, DEC-004 point 5, DEC-008 to DEC-013): each break and addition it names,
-the segment it finds, and what it refuses to compare.
+points 6 and 7, DEC-004 point 5, DEC-008 to DEC-013, DEC-056 point 6): each break and
+addition it names, the segment it finds, and what it refuses to compare.
 
 Each test builds a location in its own folder that holds both versions, and the shipped
 foundations they build on, and reads each version in full (`full_read.read`) before it
@@ -533,7 +533,10 @@ CASES: dict[str, tuple[Change, list[str], str | None]] = {
     ),
     "a library it builds on at a new major": (
         lambda s: put(s, "builds_on", {"foundations": 2}),
-        ["`parts`, builds on `foundations`: major 2, where it built on major 1 (DEC-003 point 6)"],
+        [
+            "`parts` (at `ours/parts`), builds on `foundations` (at `standard/foundations`): "
+            "major 2, where it built on major 1 (DEC-003 point 6)"
+        ],
         None,
     ),
     # DEC-003 point 7: what each status promises.
@@ -746,6 +749,24 @@ CASES: dict[str, tuple[Change, list[str], str | None]] = {
         lambda s: put(slots_of(s)["title"], "x-pkit-runs", ["plain"]),
         [],
         "`parts/slides`, layout `cover`, slot `title`: comes to take runs (DEC-012 point 6)",
+    ),
+    # DEC-056 point 6: fields of paths.
+    "a field that comes to hold paths": (
+        lambda s: put(fields_of(s)["title"], "x-pkit-paths", True),
+        ["`parts/card`, field `title`: comes to hold paths (DEC-056 point 6)"],
+        None,
+    ),
+    "a slot that comes to hold paths": (
+        lambda s: put(slots_of(s)["title"], "x-pkit-paths", True),
+        ["`parts/slides`, layout `cover`, slot `title`: comes to hold paths (DEC-056 point 6)"],
+        None,
+    ),
+    "a new optional field of paths": (
+        lambda s: fields_of(s).update(
+            sources={"type": "array", "items": {"type": "string"}, "x-pkit-paths": True}
+        ),
+        [],
+        "`parts/card`, field `sources`: is new (DEC-009 point 7)",
     ),
     # DEC-008 point 7: the library's own roles, and its pairs.
     "a role a stable component reads removed": (
@@ -962,6 +983,79 @@ def test_a_physical_size_keeps_its_proportion_within_the_rounding_of_whole_milli
     assert said(compared(root, "parts", "1.0.0", "1.1.0").breaks) == breaks
 
 
+def declaring_position(carries: bool | None, status: str = "stable") -> Change:
+    """The slides, marked `status`, declaring that their pieces' current copies carry their
+    position where `carries` is true, that they do not where it is false, and nothing where
+    it is None (DEC-085 point 3)."""
+
+    def change(spec: Any) -> None:
+        slides = spec["components"]["slides"]
+        slides["status"] = status
+        if carries is not None:
+            slides["copy-carries-position"] = carries
+
+    return change
+
+
+COMES = (
+    "`parts/slides`: comes to declare that its pieces' current copies carry their position "
+    "(DEC-085 point 3)"
+)
+CEASES = (
+    "`parts/slides`: ceases to declare that its pieces' current copies carry their position "
+    "(DEC-085 point 3)"
+)
+
+#: What a stable top declares of its pieces' current copies, earlier and later, each with
+#: the breaks of the move. Declaring nothing and declaring `false` give no position alike.
+DECLARATIONS: dict[str, tuple[bool | None, bool | None, list[str]]] = {
+    "true after nothing": (None, True, [COMES]),
+    "true after false": (False, True, [COMES]),
+    "false after true": (True, False, [CEASES]),
+    "nothing after true": (True, None, [CEASES]),
+    "false after nothing": (None, False, []),
+    "nothing after false": (False, None, []),
+    "true kept": (True, True, []),
+}
+
+
+@pytest.mark.parametrize("earlier,later,breaks", DECLARATIONS.values(), ids=DECLARATIONS.keys())
+def test_a_stable_top_that_changes_whether_its_copy_carries_the_position_breaks(
+    tmp_path: Path, earlier: bool | None, later: bool | None, breaks: list[str]
+) -> None:
+    """A page that links a copy of the top's pieces would lose it at their next export, so
+    the change needs a major (DEC-085 point 3, DEC-003 points 6 and 7). A top that declares
+    nothing gives no position, as one that declares `false` does, so a move between the two
+    is no change."""
+    root = project(tmp_path)
+    foundations(root)
+    for version, carries in (("1.0.0", earlier), ("1.1.0", later)):
+        spec = copy.deepcopy(PARTS)
+        declaring_position(carries)(spec)
+        write_parts(root, version, spec)
+
+    found = compared(root, "parts", "1.0.0", "1.1.0")
+
+    assert said(found.breaks) == breaks
+    assert found.allowed == (not breaks)
+
+
+@pytest.mark.parametrize("earlier,later", [(None, True), (True, False)], ids=["comes", "ceases"])
+def test_an_experimental_top_may_change_whether_its_copy_carries_the_position_in_any_release(
+    tmp_path: Path, earlier: bool | None, later: bool | None
+) -> None:
+    """An experimental top promises nothing of its pieces' current copies (DEC-003 point
+    7)."""
+    root = project(tmp_path)
+    foundations(root)
+    for version, carries in (("1.0.0", earlier), ("1.1.0", later)):
+        spec = copy.deepcopy(PARTS)
+        declaring_position(carries, status="experimental")(spec)
+        write_parts(root, version, spec)
+
+    assert said(compared(root, "parts", "1.0.0", "1.1.0").breaks) == []
+
+
 def test_a_version_that_changes_nothing_needs_a_patch(tmp_path: Path) -> None:
     found = compared_parts(tmp_path, lambda spec: None)
 
@@ -979,12 +1073,13 @@ def test_a_stable_field_removed_in_a_minor_is_refused_and_in_a_major_allowed(
 
     assert (minor.segment, minor.allowed) == ("major", False)
     assert minor.lines() == [
-        "parts 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps major 1",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps "
+        "major 1",
         "  break: `parts/card`, field `count`: is removed (DEC-003 point 6)",
     ]
     assert said(major.breaks) == said(minor.breaks)
     assert (major.segment, major.allowed) == ("major", True)
-    assert major.lines()[0] == "parts 1.0.0 to 2.0.0: the number needs a major"
+    assert major.lines()[0] == "`parts` (at `ours/parts`) 1.0.0 to 2.0.0: the number needs a major"
 
 
 def test_an_addition_alone_needs_at_least_a_minor(tmp_path: Path) -> None:
@@ -992,7 +1087,7 @@ def test_an_addition_alone_needs_at_least_a_minor(tmp_path: Path) -> None:
 
     assert (found.segment, found.allowed) == ("minor", True)
     assert found.lines() == [
-        "parts 1.0.0 to 1.1.0: the number needs at least a minor",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs at least a minor",
         "  addition: `parts/badge`: is new (DEC-003 point 1)",
     ]
 
@@ -1012,7 +1107,9 @@ def test_two_libraries_and_a_version_not_read_with_its_bases_are_not_compared(
             full_read.read(held, "parts", version("1.0.0")),
             full_read.read(held, "foundations", version("1.0.0")),
         )
-    with pytest.raises(comparison.ComparisonError, match=r"parts@1\.1\.0 cannot be compared"):
+    with pytest.raises(
+        comparison.ComparisonError, match=r"`parts@1\.1\.0` \(at `ours/parts`\) cannot be compared"
+    ):
         compared(root, "parts", "1.0.0", "1.1.0")
 
 
@@ -1034,13 +1131,14 @@ def test_the_foundations_being_built_add_the_size_axis_device_which_breaks_their
     """The version being built of the foundations, compared with their release 1.0.0, adds
     the shared size axis `device`, the top `site` and its role `size.site`, the length of a
     line, `size.line`, the shapes a notation maps a concept to, the lengths of a run's sign
-    and ground, an order's roles with their pairs, and the type of a page's title,
-    `type.title`, and changes nothing else. A brand may
-    now hold an axis of its own, whose name a new shared axis may meet, so `device` breaks
-    their release 1.0.0 (DEC-004 point 5): it landed in their release 1.1.0 before brands
-    could hold their own axes (DEC-021 point 9). The rest are additions: a new component, a
-    new role with a default (DEC-003 point 1, DEC-022 point 8, DEC-036 point 3, DEC-032 point
-    8), a new shape (DEC-036 point 7) and a new pair (DEC-008 point 7)."""
+    and ground, an order's roles with their pairs, the type of a page's title,
+    `type.title`, and the type of running text read before the body, `type.lead`, and
+    changes nothing else. A brand may now hold an axis of its own, whose name a new shared
+    axis may meet, so `device` breaks their release 1.0.0 (DEC-004 point 5): it landed in
+    their release 1.1.0 before brands could hold their own axes (DEC-021 point 9). The rest
+    are additions: a new component, a new role with a default (DEC-003 point 1, DEC-022
+    point 8, DEC-036 point 3, DEC-032 point 8), a new shape (DEC-036 point 7) and a new pair
+    (DEC-008 point 7)."""
     root = project(tmp_path)
     copy_library(root, RELEASED_FOUNDATIONS, "foundations", "1.0.0")
     built = str(libraries.read_library(FOUNDATIONS).version)
@@ -1062,6 +1160,7 @@ def test_the_foundations_being_built_add_the_size_axis_device_which_breaks_their
         "shared role `space.ground-corner`: is new, with a default (DEC-004 point 5)",
         "shared role `space.ground-room`: is new, with a default (DEC-004 point 5)",
         "shared role `space.sign-gap`: is new, with a default (DEC-004 point 5)",
+        "shared role `type.lead`: is new, with a default (DEC-004 point 5)",
         "shared role `type.title`: is new, with a default (DEC-004 point 5)",
         "shape `circle`: is new (DEC-036 point 7)",
         "shape `diamond`: is new (DEC-036 point 7)",
@@ -1329,7 +1428,13 @@ def test_a_brands_mode_removed_breaks_it(tmp_path: Path) -> None:
     foundations no longer hold, nor its Resolver document."""
     was = brand_location(tmp_path / "earlier", "1.0.0", dim, None)
     resolver = (
-        was.root / LOCATION / "libraries" / "test-brand" / "1.0.0" / "test-brand.resolver.json"
+        was.root
+        / LOCATION
+        / "libraries"
+        / "test-brand"
+        / "brand"
+        / "1.0.0"
+        / "test-brand.resolver.json"
     )
     document = json.loads(resolver.read_text(encoding="utf-8"))
     document["modifiers"]["colour-scheme"]["contexts"]["dim"] = []
@@ -1412,7 +1517,7 @@ def logo_location(tmp: Path, version: str, given: bool) -> Any:
     gives `picture.logo` a file its version holds where `given` (DEC-025 point 4)."""
     held = brand_location(tmp, version, None, None)
     if given:
-        folder = held.root / LOCATION / "libraries" / "test-brand" / version
+        folder = held.root / LOCATION / "libraries" / "test-brand" / "brand" / version
         path = folder / "tokens" / "base.tokens.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         data["picture"] = {
@@ -1474,6 +1579,7 @@ def test_a_brands_changed_value_is_no_break(tmp_path: Path) -> None:
         / LOCATION
         / "libraries"
         / "test-brand"
+        / "brand"
         / "1.1.0"
         / "tokens"
         / "palette.tokens.json"
@@ -1505,7 +1611,13 @@ def vary(held: Any, version: str, axis: str, contexts: Mapping[str, Any] | None)
     """The test brand at `version` made to vary `axis` by `contexts`, each a list of
     sources, or to leave it out where `contexts` is None."""
     resolver = (
-        held.root / LOCATION / "libraries" / "test-brand" / version / "test-brand.resolver.json"
+        held.root
+        / LOCATION
+        / "libraries"
+        / "test-brand"
+        / "brand"
+        / version
+        / "test-brand.resolver.json"
     )
     document = json.loads(resolver.read_text(encoding="utf-8"))
     order = document["resolutionOrder"]
@@ -1580,7 +1692,7 @@ def compared_own(tmp: Path, earlier: Change | None, later: Change | None) -> Any
     now = brand_location(tmp / "later", "1.1.0", None, None)
     for held, version, change in ((was, "1.0.0", earlier), (now, "1.1.0", later)):
         if change is not None:
-            change(held.root / LOCATION / "libraries" / "test-brand" / version)
+            change(held.root / LOCATION / "libraries" / "test-brand" / "brand" / version)
     version = libraries.Version.parse
     return comparison.compare(
         full_read.read(was, "test-brand", version("1.0.0")),
@@ -1667,7 +1779,7 @@ def holding(tmp: Path, version: str, components: Mapping[str, Any]) -> Any:
     """A location that holds the foundations, the test library and the test brand at
     `version`, built on both, which holds `components`, each by its name."""
     held = parts_brand_location(tmp, version, gives_fill=False)
-    folder = held.root / LOCATION / "libraries" / "test-brand" / version / "components"
+    folder = held.root / LOCATION / "libraries" / "test-brand" / "brand" / version / "components"
     for name, data in components.items():
         write(folder / f"{name}.yaml", yaml_text(data))
     return libraries.Held(held.root, LOCATION)

@@ -40,10 +40,13 @@ options:
 colour: neutral
 
 values:
+  # How far in from the card's left edge its box stands: a left bar's thickness, and
+  # nothing with any other bar.
+  side-bar: {by: bar, none: "=0 * @starter.bar", top: "=0 * @starter.bar", left: "=@starter.bar"}
   # Where what the card holds starts, inside its edge and its left bar, and how wide it
   # is. Its top is the same with any bar, so the heads of a row of cards stand at one
   # height, and it clears a top bar, however thick a brand makes it.
-  left: "=bar-left.right + @starter.inset"
+  left: "=side-bar + @starter.inset"
   top: "=max(@starter.inset, @starter.bar + @space.2)"
   inner: "=:width - left - @starter.inset"
   # The head's row holds the head and, at its end, the sign, with a gap between them where
@@ -57,24 +60,33 @@ values:
   beside: "=over + min(over, @space.2)"
 
 parts:
+  # A left bar lies on the card's edge: a box in the family's line down the card's left
+  # side, as tall as the card and with its corners, under the card's box, which stands the
+  # bar's thickness in from the left. The bar is what shows between the two, so it follows
+  # both rounded corners from top to bottom at any width and height, where a box as wide as
+  # the bar would be rounded to half its width and stand outside the card's corners. It
+  # reaches past the box's rounded corners by a corner's radius, so its right edge lies
+  # under the box, and no edge of it shows beside the box's own.
+  bar-left:
+    when: {bar: [left]}
+    box: {fill: ":colour.line", rx: "=@starter.corner"}
+    width: "=min(:width, @starter.bar + 2 * @starter.corner)"
+    height: "=:height"
   box:
+    lies-over: [bar-left]
     box:
       fill: {by: fill, plain: surface, tint: ":colour.fill"}
       stroke: {by: fill, plain: line, tint: ":colour.line"}
       stroke-width: "=@starter.edge"
       rx: "=@starter.corner"
-    width: "=:width"
+    x: "=side-bar"
+    width: "=:width - side-bar"
     height: "=:height"
   bar-top:
     when: {bar: [top]}
     box: {fill: ":colour.line", rx: "=@starter.corner"}
     width: "=:width"
     height: "=@starter.bar"
-  bar-left:
-    when: {bar: [left]}
-    box: {fill: ":colour.line", rx: "=@starter.corner"}
-    width: "=@starter.bar"
-    height: "=:height"
   # The concept's sign, at the end of the head's row, so the heads of a row of cards stand
   # at one place across, whichever draws a sign, or of the first row of what the card
   # holds where it has no head. It is centred on the head's row, and takes the family's

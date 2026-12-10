@@ -40,6 +40,22 @@ were adopter-owned, disagreed with this module, and nothing could notice
 Dependency direction is inward, as in ADR-003: the backbone CLI imports this,
 each adapter's resolver imports this, and this module imports neither.
 
+**The one rule for comparing a repository path** (:func:`repository_path`,
+ADR-110 point 1). Every part that compares a value the agents overlay gives as
+a path compares by it, and by no rule of its own. It works on the entry's text
+alone, follows none of its links and asks nothing of what the tree holds; only
+the root the caller gives is resolved. It loads nothing, so the packaging
+build's isolated load answers it as it answers the tier predicate.
+
+**What a capability's agent names** is read through the agents area's reader of
+overlay values, `.pkit/agents/overlay_values.py`, the one reader of which entry
+names a category. This module loads it lazily, from the agents area of the tree
+it sits in, and only where it reads which categories a capability's agent names
+in `owns` (:func:`capability_agent_categories`). That reader never loads this
+module. Where it cannot be loaded, this module raises :class:`CategoriesUnread`
+rather than answer with core's categories alone, which would leave a
+capability's agent's grant unchecked.
+
 :func:`is_sync_managed` is *conservative under `.pkit/`*: everything the kit tree
 holds reads as the kit's unless it falls in an enumerated adopter-owned
 carve-out. A false "not the kit's" is the costlier error — it hands an agent
@@ -57,8 +73,10 @@ scanning) and deliberately ignores capability origin.
 
 from __future__ import annotations
 
-import re
-from pathlib import Path
+import importlib.util
+import sys
+from pathlib import Path, PurePosixPath
+from types import ModuleType
 
 # Capability origin (COR-031), duplicated from the lifecycle vocabulary as plain
 # strings so this module stays import-free. These are wire values in
@@ -420,11 +438,15 @@ def bound_categories(target_root: Path | str) -> frozenset[str]:
 
 
 def capability_agent_categories(target_root: Path | str) -> frozenset[str]:
-    """Each category a `<category>` placeholder names in the `owns` of an agent a
-    capability ships, read from every capability folder in the tree.
+    """Each category the `owns` of an agent a capability ships names, read from
+    every capability folder in the tree.
 
     An agent is found as the deploy finds it: `agents/<name>.md`, or
-    `agents/<name>/<name>.md`. A definition that does not read names nothing.
+    `agents/<name>/<name>.md`. Which categories a definition names is the agents
+    area's reader of overlay values' answer, loaded from this module's own tree;
+    a definition whose front matter does not read names nothing. Raises
+    :class:`CategoriesUnread` where that reader cannot be loaded, and only where
+    some capability ships an agent.
     """
     caps = Path(target_root) / ".pkit" / "capabilities"
     if not caps.is_dir():
@@ -436,9 +458,24 @@ def capability_agent_categories(target_root: Path | str) -> frozenset[str]:
             continue
         for entry in sorted(agents.iterdir()):
             source = entry / f"{entry.name}.md" if entry.is_dir() else entry
-            if source.suffix == ".md" and source.is_file():
-                found |= _owned_categories(source)
+            if source.suffix != ".md" or not source.is_file():
+                continue
+            reader = _overlay_values()
+            try:
+                text = reader.front_matter_text(source.read_text(encoding="utf-8"))
+                front = _load_yaml(text) if text is not None else None
+            except Exception:
+                continue  # a definition that does not read names nothing
+            found.update(
+                named.category for named in reader.named_categories(front) if "owns" in named.fields
+            )
     return frozenset(found)
+
+
+class CategoriesUnread(Exception):
+    """Which categories a capability's agent names cannot be told: the agents
+    area's reader of overlay values cannot be loaded. The message names it, why,
+    and the fix."""
 
 
 def grant_reaches(target_root: Path | str, raw_path: str) -> bool:
@@ -610,50 +647,83 @@ def undefined_category_remediation(category: str) -> list[str] | None:
 # --- internals ---------------------------------------------------------------
 
 
-def _relative_posix(root: Path, raw_path: str) -> str | None:
-    """Normalise an overlay entry to a root-relative POSIX path, or None.
+#: What :func:`repository_path` answers for the repository's root itself.
+REPOSITORY_ROOT = "."
 
-    None when the entry is empty, names the root itself, or resolves outside
-    *root* — in each case there is no content of the kit tree it names.
+
+def repository_path(target_root: Path | str, raw_path: str) -> str | None:
+    """*raw_path*, a path as the agents overlay or a configuration value writes it,
+    as the one rule every part compares such a path by normalises it (ADR-110
+    point 1): a POSIX path relative to the repository's root, `.` for the root
+    itself, or None where it names no path in the repository.
+
+    The rule works on the entry's text, follows none of its links, and asks
+    nothing of whether the path exists:
+
+    - surrounding whitespace is removed;
+    - empty and `.` segments are dropped, so a leading `./`, a trailing `/` and a
+      doubled `/` go;
+    - a `..` segment removes the segment before it;
+    - a path written absolute is taken relative to the repository's root where,
+      after the segments above, it lies within that root as the caller gives it
+      or with its links followed, the one thing the rule resolves.
+
+    An empty text, and a path that a `..` or an absolute form places outside the
+    root, is None. A backslash is a character of the path, never a separator. The
+    rule normalises no glob.
     """
-    parts = _normalised_parts(root, raw_path)
-    if not parts:
-        return None
-    return "/".join(parts)
-
-
-def _normalised_parts(root: Path, raw_path: str) -> list[str] | None:
-    """An overlay entry as root-relative path components: `[]` for the root itself,
-    None when the entry is empty or resolves outside *root*."""
     text = raw_path.strip()
     if not text:
         return None
-    candidate = Path(text)
-    if candidate.is_absolute():
-        try:
-            candidate = candidate.resolve().relative_to(root.resolve())
-        except (ValueError, OSError):
-            return None
-    # Collapse `.` / `..` lexically rather than on disk: an overlay entry names
-    # a location, which need not exist yet (a predicate directory the author is
-    # about to create still has an owner).
+    absolute = text.startswith("/")
     parts: list[str] = []
-    for part in candidate.parts:
-        if part in (".", ""):
+    for part in text.split("/"):
+        if part in ("", "."):
             continue
         if part == "..":
             if not parts:
-                return None  # escapes the tree
+                if absolute:
+                    continue  # `/..` is `/`
+                return None  # escapes the repository
             parts.pop()
             continue
         parts.append(part)
-    return parts
+    if absolute:
+        written = PurePosixPath("/", *parts)
+        for top in _root_forms(Path(target_root)):
+            if written == top:
+                return REPOSITORY_ROOT
+            if top in written.parents:
+                return written.relative_to(top).as_posix()
+        return None
+    return "/".join(parts) or REPOSITORY_ROOT
+
+
+def _root_forms(root: Path) -> list[PurePosixPath]:
+    """The repository's root as the caller gives it, made absolute, and with its
+    links followed."""
+    forms = [PurePosixPath(root.absolute().as_posix())]
+    try:
+        resolved = PurePosixPath(root.resolve().as_posix())
+    except OSError:
+        return forms
+    if resolved not in forms:
+        forms.append(resolved)
+    return forms
+
+
+def _relative_posix(root: Path, raw_path: str) -> str | None:
+    """An overlay entry by the rule for comparing paths, or None where it is empty,
+    names the root itself, or lies outside *root*: in each case there is no
+    content of the kit tree it names."""
+    rel = repository_path(root, raw_path)
+    return None if rel in (None, REPOSITORY_ROOT) else rel
 
 
 def _grant_parts(root: Path, raw_path: str) -> list[str] | None:
-    """A grant as root-relative path components, a glob read as the folder that
-    holds its first glob character: `[]` for the root, None for an empty entry or
-    one outside the repository."""
+    """A grant as root-relative path components, by the rule for comparing paths,
+    a glob read as the folder that holds its first glob character: `[]` for the
+    root, None for an empty entry or one outside the repository."""
     text = raw_path.strip()
     if not text:
         return None
@@ -662,7 +732,10 @@ def _grant_parts(root: Path, raw_path: str) -> list[str] | None:
         head = text[:first]
         folder = head if head.endswith("/") else head.rpartition("/")[0]
         text = folder or "."
-    return _normalised_parts(root, text)
+    rel = repository_path(root, text)
+    if rel is None:
+        return None
+    return [] if rel == REPOSITORY_ROOT else rel.split("/")
 
 
 def _holds_sync_managed(parts: list[str]) -> bool:
@@ -687,40 +760,49 @@ def _reaches_externally_sourced(root: Path, parts: list[str]) -> bool:
     return ORIGIN_EXTERNALLY_SOURCED in _registered_capability_origins(root).values()
 
 
-# The front matter of an agent definition: the YAML between its opening `---`
-# lines, as the deploy reads it.
-_FRONT_MATTER = re.compile(r"^---\n(.*?\n)---\n", re.DOTALL)
+# The agents area's reader of overlay values, in the tree this module sits in:
+# `<root>/.pkit/lifecycle/ownership.py` → `<root>/.pkit/agents/overlay_values.py`.
+_OVERLAY_VALUES = Path(__file__).resolve().parents[1] / "agents" / "overlay_values.py"
 
-# Each definition's `owns` placeholders, keyed by its path and the stat that read
-# it: a deploy asks once per placeholder, and a file read once need not be parsed
-# again until it changes.
-_OWNS_CACHE: dict[tuple[str, int, int], frozenset[str]] = {}
+# The reader once loaded: loaded on the first question that needs it, never at
+# this module's level.
+_overlay_values_loaded: list[ModuleType] = []
 
 
-def _owned_categories(source: Path) -> frozenset[str]:
-    """The categories `<category>` placeholders name in a definition's `owns`."""
-    try:
-        stat = source.stat()
-    except OSError:
-        return frozenset()
-    key = (str(source), stat.st_mtime_ns, stat.st_size)
-    if key in _OWNS_CACHE:
-        return _OWNS_CACHE[key]
-    found: frozenset[str] = frozenset()
-    try:
-        match = _FRONT_MATTER.match(source.read_text(encoding="utf-8"))
-        front = _load_yaml(match.group(1)) if match else None
-    except Exception:
-        front = None
-    owns = front.get("owns") if isinstance(front, dict) else None
-    if isinstance(owns, list):
-        found = frozenset(
-            item[1:-1]
-            for item in owns
-            if isinstance(item, str) and item.startswith("<") and item.endswith(">")
+def _overlay_values() -> ModuleType:
+    """The agents area's reader of overlay values, loaded lazily from its file,
+    writing no bytecode into the tree. Raises `CategoriesUnread`."""
+    if _overlay_values_loaded:
+        return _overlay_values_loaded[0]
+    why = None
+    module = None
+    if not _OVERLAY_VALUES.is_file():
+        why = "it is not there"
+    else:
+        spec = importlib.util.spec_from_file_location("pkit_agents_overlay_values", _OVERLAY_VALUES)  # noqa: TID251  # the overlay's reader lies in the .pkit tree, no installed package
+        if spec is None or spec.loader is None:
+            why = "it cannot be loaded"
+        else:
+            module = importlib.util.module_from_spec(spec)
+            previous = sys.dont_write_bytecode
+            sys.dont_write_bytecode = True
+            try:
+                spec.loader.exec_module(module)
+            except Exception as exc:
+                why = f"it cannot be loaded: {exc}"
+            finally:
+                sys.dont_write_bytecode = previous
+    if why is None and not callable(getattr(module, "named_categories", None)):
+        why = "it has no named_categories"
+    if why is not None or module is None:
+        raise CategoriesUnread(
+            "cannot tell which categories a capability's agent names in `owns`, so the "
+            f"check of write grants cannot tell which categories it binds: the reader of "
+            f"overlay values at {_OVERLAY_VALUES} ({why}). Fix: run `pkit sync`, which "
+            "copies it with this module."
         )
-    _OWNS_CACHE[key] = found
-    return found
+    _overlay_values_loaded.append(module)
+    return module
 
 
 def _capability_path_is_sync_managed(root: Path, parts: list[str]) -> bool:

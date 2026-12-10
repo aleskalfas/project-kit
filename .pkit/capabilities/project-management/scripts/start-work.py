@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — start-work (DEC-026 workflow wrapper).
@@ -10,7 +11,8 @@
 Transitions an issue Backlog → In Progress by creating the feature
 branch + setting the assignee. Per DEC-026:
 
-    start-work <N> [--bypass "<reason>"]
+    start-work <N> [--bypass "<reason>"] [--bypass-waits "<reason>"]
+               [--bypass-idle "<reason>" [--bypass-idle-for <days>]]
 
 Gates per DEC-026:
   - Current user is a team member (DEC-021); open-mode degrades to no-op.
@@ -48,6 +50,33 @@ Gates per DEC-026:
   - Code that cannot read the topology in full (DEC-061 point 9): a clone
     that holds a seat starts no work, and the refusal, before anything is
     written, says what this code did not understand.
+  - Where the topology records where owner summaries live (DEC-086), a
+    clone whose take of its seat has not cleared every summary of the seat
+    yet starts no work, and the refusal names each issue left (point 6). The
+    guard and the claim decide from the issue's comments, never its summary,
+    and each writes the summary its fold gives: the claim that wins, or the
+    seat whose claim holds the issue where the summary does not name it.
+  - The start gate on the Task's waits ([project-management:DEC-085-issue-waits]
+    point 8), once the project turns the checks of waits on with `waits_checks`,
+    as the default branch holds it once fetched: a Task is refused, before
+    anything is written, while one of its waits is open, its own or an
+    ancestor's, while its waits cannot be read in full, or while it declares
+    neither its waits nor that it waits for nothing, and where the key cannot be
+    read (`_lib/wait_gates`). Bypassable-with-audit (DEC-014): `--bypass-waits
+    "<reason>"` posts the reason on the issue as an audit comment, and the
+    composed move-issue is handed the same reason, so it posts no second one.
+    A Task built in one change with the issue it waits on starts by the bypass,
+    with that as its reason (DEC-085, Rationale).
+  - The gate on new work (DEC-094 point 1), before anything is written:
+    while the account that runs it has an idle pull request of its own
+    (`_lib/idle_gate`), the start is refused, listing each with how long it has
+    been idle and the ways to deal with it. Where the project runs seats, only
+    those that close a Task this clone's seat owns count. Bypassable-with-audit
+    (DEC-014): `--bypass-idle "<reason>"`, for `--bypass-idle-for` whole days
+    (one where not given, at most seven), posts its audit on the Task once the
+    run is confirmed, before the branch is cut, naming each pull request passed
+    over and when the bypass ends; later starts by the account pass those over
+    until then. `idle_change_days: 0` turns it off (point 3).
   - The take's own check of the Task's pool (DEC-061 point 5), where the
     topology declares pools of workers and the clone's seat builds: a Task
     outside the seat's pools, or one whose Milestone's pool cannot be read,
@@ -86,13 +115,17 @@ Exit codes:
      board carries the state, a card whose Status does not place the issue, or
      a board that cannot be read / another
      instance claimed the issue in the same instant and keeps it, or claimed
-     it first, so this clone did not move the issue / the clash guard refused
+     it first, so this clone did not move the issue / the start gate refused a
+     Task its waits hold back, or the key of waits could not be read / the clash guard refused
      an issue another instance owns / this clone's seat could not be confirmed
      / this code cannot read the topology in full (DEC-061 point 9) / the
      account it would assign refused, as a bot's account or one GitHub did not
      confirm as a user's (DEC-079 point 1) / no person is named whose work this
      is, or, under a credential that names no user's account, the project has
-     a topology (DEC-076 points 3 and 6)
+     a topology (DEC-076 points 3 and 6) / this clone's take of its seat has not
+     cleared every owner summary of the seat yet (DEC-086 point 6) / the account
+     has an idle pull request of its own no bypass passes over, or the audit of
+     `--bypass-idle` could not be posted (DEC-094)
   *  a failed composed move-issue passes its exit code through
 """
 
@@ -115,11 +148,13 @@ from _lib import (
     classification_rules,
     composed_move,
     default_branch,
+    idle_gate,
     instance_claims,
     issue_branch,
     issue_position,
     pools,
     session_guard,
+    wait_gates,
 )
 from _lib import lifecycle_inference as infer
 from _lib.assignees import refusal as assignee_refusal
@@ -178,8 +213,24 @@ def main() -> int:
             "and the work starts unclaimed."
         ),
     )
+    parser.add_argument(
+        wait_gates.START_BYPASS,
+        dest="bypass_waits",
+        default=None,
+        metavar="REASON",
+        help=(
+            "Bypass the start gate, which refuses a Task while its waits hold it back, "
+            "once the project turns the checks of waits on (bypassable-with-audit per "
+            "DEC-014, DEC-085 point 8): the reason is posted on the issue as an audit "
+            "comment before anything is written, and handed to the move."
+        ),
+    )
+    idle_gate.add_arguments(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
+    wrong = idle_gate.argument_error(args)
+    if wrong is not None:
+        parser.error(wrong)
 
     capability_root = resolve_capability_root(args.capability_root)
     if capability_root is None:
@@ -342,6 +393,16 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    # A seat's take clears the seat's owner summaries, and its clone takes no
+    # work until each clear has landed (DEC-086 point 6, ADR-108 point 5).
+    if clone is not None and clone.summary is not None:
+        pending = instance_claims.clears_pending(capability_root)
+        if pending is not None:
+            print(
+                f"[refused] start-work #{args.issue_number}: {pending} Nothing was written.",
+                file=sys.stderr,
+            )
+            return 2
     # Under a credential that names no user's account, a clone in a project
     # with a topology starts no Task: it holds no seat that builds, and a Task
     # it started would stand In Progress with no claim that counts (DEC-076
@@ -358,6 +419,41 @@ def main() -> int:
     if clone is not None and not clone.reads_only:
         for line in pools.check_take(issue, clone, config):
             print(f"[warn] start-work #{args.issue_number}: {line}", file=sys.stderr)
+
+    # The gate on new work (DEC-094 point 1), before anything is written: the author's
+    # own idle pull requests refuse the start, unless a bypass passes them over, whose
+    # audit is posted once the run is confirmed, before the branch is cut.
+    idle = idle_gate.check(capability_root, config, clone=clone, person=person)
+    for note in idle.notes:
+        print(f"[warn] idle: {note}; the gate passes", file=sys.stderr)
+    if idle.refuses and args.bypass_idle is None:
+        again = f"pkit pm start-work {args.issue_number}"
+        print(
+            idle_gate.refusal("start-work", args.issue_number, idle, again=again), file=sys.stderr
+        )
+        return 2
+
+    # The start gate (DEC-085 point 8), before anything is written, so a refusal
+    # leaves no branch or assignee behind: a Task is refused while its waits hold
+    # it back, once the project turns the checks of waits on. A bypass posts its
+    # reason, and is handed to the move, which finds the comment posted.
+    waits_bypass: str | None = None
+    if current == "backlog":
+        start = wait_gates.start_gate(
+            capability_root,
+            config,
+            args.issue_number,
+            verb="start-work",
+            bypass=args.bypass_waits,
+            dry_run=args.dry_run,
+        )
+        if start.refusal is not None:
+            print(f"{start.refusal}\n  Nothing was written.", file=sys.stderr)
+            return 2
+        if start.note is not None:
+            print(start.note, file=sys.stderr if start.bypassed else sys.stdout)
+        if start.bypassed:
+            waits_bypass = args.bypass_waits
 
     # The clash guard (DEC-035 point 6), before anything is written: an issue
     # another instance owns is refused, unless a bypass posts its reason.
@@ -398,8 +494,19 @@ def main() -> int:
         claims = clone.login is not None and not clone.reads_only
         where = ", where no instance owns it" if claims else ""
         print(f"  ownership: {instance_claims.claim_plan(clone)}{where}")
+    for line in idle.passed_lines():
+        print(line)
+    if args.bypass_idle is not None and not idle.refuses:
+        print(
+            f"  idle:      no idle pull request to pass over, so {idle_gate.BYPASS} posts nothing"
+        )
 
     if args.dry_run:
+        if idle.refuses:
+            print(
+                f"  idle:      {idle_gate.BYPASS} would post its audit on #{args.issue_number}, "
+                f"passing over {'; '.join(idle.listed())}"
+            )
         assigning = "" if already_assigned else " set assignee,"
         print(
             f"(dry-run: would create branch off {base},{assigning} and call move-issue --to "
@@ -412,6 +519,25 @@ def main() -> int:
         if reply not in ("y", "yes"):
             print("aborted.", file=sys.stderr)
             return 0
+
+    # The bypass of the gate on new work posts its audit on the Task, before the
+    # branch is cut (DEC-094 point 2, DEC-014).
+    if idle.refuses and args.bypass_idle is not None:
+        until = idle_gate.post_bypass(
+            capability_root, config, args.issue_number, args.bypass_idle, args.bypass_idle_for, idle
+        )
+        if until is None:
+            print(
+                f"[refused] start-work #{args.issue_number}: the audit comment "
+                f"{idle_gate.BYPASS} posts could not be written, so nothing was done.",
+                file=sys.stderr,
+            )
+            return 2
+        print(
+            f"[warn] idle: {idle_gate.BYPASS} passed over {'; '.join(idle.listed())} until "
+            f"{idle_gate.stamp(until)}. The reason is on #{args.issue_number}.",
+            file=sys.stderr,
+        )
 
     # Create branch (idempotent — git checkout -b on existing branch fails;
     # we check existence first).
@@ -470,6 +596,7 @@ def main() -> int:
         capability_root_arg=args.capability_root,
         allow_foreign_repo=args.allow_foreign_repo,
         **({"bypass_owner": owner_bypass} if owner_bypass else {}),
+        **({"bypass_waits": waits_bypass} if waits_bypass else {}),
     )
     if rc != 0:
         print(

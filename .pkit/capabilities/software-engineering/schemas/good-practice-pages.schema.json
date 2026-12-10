@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-kit/capabilities/software-engineering/good-practice-pages.schema.json",
+  "title": "The pages of good practice — the value of pkit::good-practice:pages, version 1",
+  "description": "The data point's companion schema (COR-052 point 5; software-engineering:DEC-007 point 6). The value is the pages of good practice the software-engineer and the code-review panel read when they run, one entry per page. The point is `additive`, keyed by the entry's id: software-engineering's page is the default and always takes part, a capability for a language adds its own, and a page leaves only through the project's removal override with its reason. A page the project lists in its own file for the point is read as a shipped page is. The version rises only on a change that breaks existing fillers.",
+  "type": "array",
+  "items": { "$ref": "#/$defs/page" },
+  "$defs": {
+    "page": {
+      "description": "One page of good practice.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "page"],
+      "properties": {
+        "id": {
+          "description": "The name of the capability that ships the page, such as `software-engineering`; a page the project lists takes an id of its own. A removal override names it.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "page": {
+          "description": "The page, named by the path of its Markdown file from the repository's root, folders joined by `/`: no leading `/`, no `.` or `..` folder, no glob character, and no `#` section.",
+          "type": "string",
+          "pattern": "^(?:(?!\\.\\.?/)[^/*?\\[\\]#\\\\]+/)*[^/*?\\[\\]#\\\\]+\\.md$"
+        }
+      }
+    }
+  }
+}

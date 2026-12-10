@@ -36,6 +36,7 @@ from tests.visual_communication_project import (
     add_library,
     bound,
     copy_library,
+    held_versions,
     importable,
     project,
     write,
@@ -120,14 +121,16 @@ def list_drawing_libraries(root: Path, *, released: bool = False, **more: str) -
     test brand and the `tests` library, and each of `more`, from the source it gives: each
     version the library folder holds of them, as `released` says."""
     sources = {"foundations": "shipped", "test-brand": "project", "tests": "project", **more}
+    held = held_versions(root)
     write_list(
         root,
         {
             name: {
                 "source": {"kind": kind},
                 "versions": {
-                    folder.name: released_entry(folder, name) if released else {"released": False}
-                    for folder in sorted((root / "visual" / "libraries" / name).iterdir())
+                    version: released_entry(folder, name) if released else {"released": False}
+                    for each, version, folder in held
+                    if each == name
                 },
             }
             for name, kind in sources.items()
@@ -294,7 +297,7 @@ def test_a_piece_is_read_with_its_content_in_each_language(tmp_path: Path) -> No
             f"{PIECE_FOLDER}/content.de.yaml does not exist: the piece lists the language `de`",
             id="no-content",
         ),
-        pytest.param({"top": "figure"}, "`top` is not a use", id="top"),
+        pytest.param({"top": "figure"}, "`top`: `figure` is no component", id="top"),
         pytest.param({"lock": {"foundations": 1}}, "`lock` is not a mapping", id="lock"),
         pytest.param(
             {"notations": "test-notation"},
@@ -340,8 +343,8 @@ def test_a_pieces_own_file_names_the_libraries_it_names_itself_and_none_of_its_c
 @pytest.mark.parametrize(
     ("fields", "said"),
     [
-        pytest.param({"top": "figure"}, "`top` is not a use", id="top"),
-        pytest.param({"brand": "No"}, "`brand` is not a library's name", id="brand"),
+        pytest.param({"top": "figure"}, "`top`: `figure` is no component", id="top"),
+        pytest.param({"brand": "No"}, "`brand`: `No` is no library's name", id="brand"),
         pytest.param({"lock": {"foundations": 1}}, "`lock` is not a mapping", id="lock"),
         pytest.param({"languages": []}, "`languages` is not a list", id="languages"),
         pytest.param({"modes": {"a": "b"}}, "`modes` is not a mapping", id="modes"),
@@ -523,7 +526,7 @@ def test_a_project_has_a_scene_per_language_and_a_key_per_combination(tmp_path: 
 
 def test_a_lock_naming_a_version_not_held_is_refused(tmp_path: Path) -> None:
     root = drawing_project(tmp_path, lock={**LOCK, "test-brand": "2.0.0"})
-    with pytest.raises(pl.Refused, match=r"names test-brand@2\.0\.0, which the project does not"):
+    with pytest.raises(pl.Refused, match=r"names `test-brand@2\.0\.0`, which the project"):
         project_of(root)
 
 
@@ -557,10 +560,10 @@ def add_device(root: Path, phone: Mapping[str, Any] = NARROW, foundations: str =
     """The size axis `device` on the foundations the project holds at `foundations`, which
     the test brand varies: its mode `phone` gives the tokens of `phone`, from a token file
     of its own."""
-    roles = root / f"visual/libraries/foundations/{foundations}/roles.yaml"
+    roles = root / f"visual/libraries/standard/foundations/{foundations}/roles.yaml"
     text = roles.read_text(encoding="utf-8")
     roles.write_text(text.replace("axes:\n", f"axes:\n  {DEVICE}\n", 1), encoding="utf-8")
-    brand = root / "visual/libraries/test-brand/1.0.0"
+    brand = root / "visual/libraries/test-brand/brand/1.0.0"
     write(brand / "tokens" / "phone.tokens.json", json.dumps(phone, indent=2))
     resolver = brand / "test-brand.resolver.json"
     data = json.loads(resolver.read_text(encoding="utf-8"))
@@ -781,7 +784,7 @@ def test_under_a_brand_that_gives_no_size_a_pattern_draws_the_shape_of_the_defau
     piece names none and has one key. Its pattern reads the axis's default there, and its
     switches by the size are no fault (DEC-021 point 3)."""
     root = flipping(tmp_path, modes={})
-    resolver = root / "visual/libraries/test-brand/1.0.0/test-brand.resolver.json"
+    resolver = root / "visual/libraries/test-brand/brand/1.0.0/test-brand.resolver.json"
     data = json.loads(resolver.read_text(encoding="utf-8"))
     del data["modifiers"]["device"]
     data["resolutionOrder"].remove({"$ref": "#/modifiers/device"})
@@ -955,9 +958,9 @@ def test_a_node_shows_the_sign_of_the_concept_whose_colour_it_takes(tmp_path: Pa
     parts = {**NODE["parts"], "sign": {"sign": sign, **corner, "height": "=2 * @space.2"}}
     write(folder / "components" / "node.yaml", yaml_text({**NODE, "parts": parts}))
     square = {"d": "M 3 3 H 21 V 21 H 3 Z", "fill-rule": "nonzero", "square": 24}
-    roles = root / "visual" / "libraries" / "foundations" / "1.0.0" / "roles.yaml"
+    roles = root / "visual" / "libraries" / "standard/foundations" / "1.0.0" / "roles.yaml"
     write(roles, yaml_text({**reading.read_yaml(roles), "shapes": {"square": square}}))
-    notation = root / "visual" / "libraries" / "test-notation" / "1.0.0" / "notation.yaml"
+    notation = root / "visual" / "libraries" / "test-notation/notation" / "1.0.0" / "notation.yaml"
     concepts = reading.read_yaml(notation)["concepts"]
     concepts["store"] = {"colour": "green", "shape": "square"}
     write(notation, yaml_text(bound("notation", concepts=concepts)))
@@ -1062,9 +1065,12 @@ def tags_project(root: Path) -> Any:
 
 def test_a_project_reads_the_own_roles_of_each_library_it_locks(tmp_path: Path) -> None:
     project = tags_project(parts_project(tmp_path))
-    # The foundations lie among them for their components' tokens (DEC-035 point 1).
-    assert set(project.scope.libraries) == {"foundations", "test-parts"}
+    # The foundations lie among them for their components' tokens (DEC-035 point 1), and so
+    # does the brand, for its own components' tokens, with no own role (DEC-044 point 1).
+    assert set(project.scope.libraries) == {"foundations", "test-brand", "test-parts"}
     assert project.scope.libraries["foundations"].roles == {}
+    assert project.scope.libraries["test-brand"].brand
+    assert project.scope.libraries["test-brand"].roles == {}
     assert project.foundations is project.scope.foundations
     assert project.brand.scope is project.scope
     assert [finding.code for finding in project.scope.findings] == ["role-brand-only"]
@@ -1398,7 +1404,7 @@ def test_each_file_a_version_holds_is_read_once_across_the_combinations_judged(
             judged(root, blocks, patterns, fit)
 
     assert len(read) == len(set(read)) > 0
-    assert root / f"visual/libraries/{BLOCKS}/1.1.0/components/frame.yaml" in read
+    assert root / f"visual/libraries/{BLOCKS}/parts/1.1.0/components/frame.yaml" in read
 
 
 def test_a_piece_with_no_lock_yet_has_no_fit_to_judge(tmp_path: Path) -> None:
@@ -1409,7 +1415,7 @@ def test_a_piece_with_no_lock_yet_has_no_fit_to_judge(tmp_path: Path) -> None:
 def frame_on_a_phone(root: Path, version: str) -> None:
     """The blocks' frame at `version` draws its cards on a phone alone: the net's cards are
     drawn twice there, by the net and by its frame."""
-    path = root / f"visual/libraries/{BLOCKS}/{version}/components/frame.yaml"
+    path = root / f"visual/libraries/{BLOCKS}/parts/{version}/components/frame.yaml"
     frame = reading.read_yaml(path)
     frame["parts"]["cards"]["when"] = ON_PHONE
     write(path, yaml_text(frame))
@@ -1484,7 +1490,7 @@ def test_the_lock_search_reads_the_foundations_declarations_once_for_each_versio
         for patterns in ("1.0.0", "1.1.0"):
             judged(root, blocks, patterns, fit)
 
-    assert read == [root / "visual/libraries/foundations/1.0.0/roles.yaml"]
+    assert read == [root / "visual/libraries/standard/foundations/1.0.0/roles.yaml"]
 
 
 #: The axis `device` as the newer foundations the projector tests hold declare it: the two
@@ -1495,7 +1501,7 @@ PROJECTOR = "device: {kind: size, modes: [desktop, phone, projector], default: d
 def add_newer_foundations(root: Path) -> None:
     """The foundations 1.1.0 beside the 1.0.0 the project holds: a copy of it, listed
     unreleased."""
-    folder = root / "visual/libraries/foundations"
+    folder = root / "visual/libraries/standard/foundations"
     shutil.copytree(
         folder / "1.0.0", folder / "1.1.0", ignore=shutil.ignore_patterns("__pycache__")
     )
@@ -1512,11 +1518,11 @@ def add_projector(root: Path) -> None:
     the axis `device`: a copy of it whose axis adds the mode `projector`, listed unreleased.
     The test brand gives the projector the desktop's tokens."""
     add_newer_foundations(root)
-    path = root / "visual/libraries/foundations/1.1.0/roles.yaml"
+    path = root / "visual/libraries/standard/foundations/1.1.0/roles.yaml"
     path.write_text(
         path.read_text(encoding="utf-8").replace(DEVICE, PROJECTOR, 1), encoding="utf-8"
     )
-    resolver = root / "visual/libraries/test-brand/1.0.0/test-brand.resolver.json"
+    resolver = root / "visual/libraries/test-brand/brand/1.0.0/test-brand.resolver.json"
     data = json.loads(resolver.read_text(encoding="utf-8"))
     data["modifiers"]["device"]["contexts"]["projector"] = []
     resolver.write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -1677,6 +1683,7 @@ LEFT_OUT_VALUES = {
     "audience": "Someone else.",
     "copy-place": "docs/images",
     "explains": True,
+    "media": ["screen", "room"],
     "pinned": True,
     "shown": "On a page.",
     "state": "published",
@@ -1724,7 +1731,8 @@ def shipped_tests(folder: Path) -> Any:
     """What a capability ships under the `tests` library's number, from `folder`."""
     files = tuple(every_file(folder))
     number = copies.Version.parse("1.0.0")
-    return copies.Source("tests", number, folder, files, {"released": False}, None)
+    place = copies.places.Place(("tests",), "parts")
+    return copies.Source("tests", number, folder, files, {"released": False}, None, place)
 
 
 def test_a_side_with_no_version_given_is_what_the_pieces_own_location_draws(
@@ -1758,7 +1766,7 @@ def test_a_side_under_another_lock_draws_the_versions_it_names(
 ) -> None:
     importable(monkeypatch, svg)
     root = drawing_project(tmp_path, picture=False)
-    changed_tests(root / "visual/libraries/tests/1.1.0", "1.1.0")
+    changed_tests(root / "visual/libraries/tests/parts/1.1.0", "1.1.0")
     side = before_after.drawing(
         root, "visual", PIECE, {**LOCK, "tests": "1.1.0"}, facts=stand_ins_of(root)
     )
@@ -1773,7 +1781,7 @@ def test_a_side_holds_the_pieces_own_files_and_the_locations_fonts(
     importable(monkeypatch, svg)
     root = drawing_project(tmp_path)
     write_picture(root, framing)
-    brand = root / "visual/libraries/test-brand/1.0.0"
+    brand = root / "visual/libraries/test-brand/brand/1.0.0"
     regular = brand / "fonts" / "SourceSansPro-Regular.otf"
     digest = f"sha256:{hashlib.sha256(regular.read_bytes()).hexdigest()}"
     base = brand / "tokens" / "base.tokens.json"
@@ -1823,7 +1831,9 @@ def test_a_top_that_cannot_be_read_names_the_component_and_no_path_of_the_side(
 ) -> None:
     importable(monkeypatch, svg)
     root = drawing_project(tmp_path, picture=False)
-    write(root / "visual/libraries/foundations/1.0.0/components/figure.yaml", "not: [yaml\n")
+    write(
+        root / "visual/libraries/standard/foundations/1.0.0/components/figure.yaml", "not: [yaml\n"
+    )
     side = before_after.drawing(root, "visual", PIECE, LOCK, facts=stand_ins_of(root))
     assert side.files == {}
     assert side.why.startswith(

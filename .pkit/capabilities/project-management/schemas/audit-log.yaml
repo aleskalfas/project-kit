@@ -51,11 +51,12 @@ events:
       the seat, the seat's number and the clone's key.
   handoff:
     family: ownership
-    fields: [instance, to, seat, seat_number, clone, name, id]
+    fields: [instance, to, seat, seat_number, clone, name, reason, id]
     required: [instance, to]
     summary: >-
-      An instance hands an issue to another. In a project with a topology it
-      names the target seat, its number and the key of its holder.
+      An instance hands an issue to another, with the reason it was handed. In
+      a project with a topology it names the target seat, its number and the
+      key of its holder.
   abandon:
     family: ownership
     fields: [instance, seat, seat_number, clone, name, id]
@@ -66,6 +67,15 @@ events:
     fields: [instance, seat, seat_number, clone, name, id]
     required: [instance]
     summary: An instance releases an issue once it is done.
+  renew:
+    family: ownership
+    fields: [instance, seat, seat_number, clone, name, id]
+    required: [instance]
+    summary: >-
+      In a project with a topology, the owner's work renews its claim on a Task,
+      naming the claim's seat, its number and the clone's key, so the claim does
+      not lapse (project-management DEC-059 point 9). It changes no owner, and
+      reads as one line.
   state-claim:
     family: state-issue
     fields: [key, clone, place, id]
@@ -85,3 +95,15 @@ events:
     summary: >-
       A release by force, with its reason, frees the state whoever holds it. The
       record that adds the state says who may write one.
+  state-session:
+    family: state-issue
+    fields: [key, clone, name, machine, address, process, id]
+    required: [key, clone, name, machine]
+    summary: >-
+      The clone that holds a seat records the session that runs the seat's
+      loop: the name the harness puts on its messages, the machine it runs on,
+      its messaging address and its process, by the name the backbone gives
+      it, each where it could be read, and no folder (project-management
+      DEC-081 point 4 and DEC-084 point 1). Only the holder's event counts, the
+      latest counted one is the seat's session, and the seat's release clears
+      it.

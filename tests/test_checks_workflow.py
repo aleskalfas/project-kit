@@ -30,14 +30,20 @@ The parts (#2308, #2715, ADR-078):
   verdict (`scripts/ci_parts.py verdict`) runs here for each outcome of each part,
   each missing output and each output that attests another step, on each event;
 - **only a new head cancels**, and a run on `main` or in the merge queue takes a
-  group of its own; each job but `checks` stops after 30 minutes, `checks` after 5;
+  group of its own; each job but `checks` stops after 45 minutes, `checks` after 5;
 - **the reviewers start** on a job this workflow names: the check project-kit's
   configuration names to start the review is the quick checks' (#2638, #2715);
 - **the drawings** (#2837, visual-communication DEC-024 point 5): on a pull request
   alone, once the quick checks have ended, a job draws each piece's HTML pages from
   the pull request's head commit, and keeps them as `visual-drawings-<head>`. Its
   token only reads, it holds no secret, it sets nothing that bears on the browser's
-  sandbox, and `checks` does not wait on it.
+  sandbox, and `checks` does not wait on it;
+- **the selection** (#3845, ADR-114): on a pull request alone, the deciding job runs
+  the base's selector, as it runs the base's decider, keeps the selection for every
+  part, and names the short form only while `main` is green; the slices and the
+  remainder read it on a pull request alone; after a push to `main` whose tests did
+  not pass, a job looks for a miss, its second step alone holding the token. The
+  traced workflow's five parts make the map once every part passed.
 
 `test_short_check.py` holds the decision.
 """
@@ -53,6 +59,8 @@ from typing import Any
 import pytest
 from ruamel.yaml import YAML
 from scripts import ci_parts, short_check, visual_drawings
+from scripts.suite_selection import document, github, reach_map
+from scripts.suite_selection.misses import TEST_PARTS
 
 from tests import slices
 from tests.adopter_repo import sign_nothing
@@ -72,7 +80,13 @@ SLICES = 2
 SLICE_JOBS = [f"slice-{i}" for i in range(1, SLICES + 1)]
 JOBS = ["decide", "quick", "rest", *SLICE_JOBS, "checks"]
 DRAWINGS = "drawings"
+MISSES = "misses"
 EVENTS = ["pull_request", "merge_group", "push"]
+TRACED = WORKFLOW.with_name("test-reach.yml")
+SELECTION_FILE = (
+    "${{ github.event_name == 'pull_request' && needs.decide.outputs.selection != '' "
+    "&& format('{0}/test-selection/selection.json', runner.temp) || '' }}"
+)
 
 PINNED_BASE = "${{ needs.decide.outputs.base }}"
 PR_HEAD = "${{ github.event.pull_request.head.sha }}"
@@ -120,7 +134,7 @@ def test_checks_run_on_the_merge_the_queue_is_about_to_make(workflow) -> None:
 
 
 def test_the_jobs_are_the_deciding_job_the_parts_and_checks(workflow) -> None:
-    assert list(workflow["jobs"]) == [*JOBS, DRAWINGS]
+    assert list(workflow["jobs"]) == [*JOBS, DRAWINGS, MISSES]
     for name in JOBS[1:-1]:
         assert _job(workflow, name)["needs"] == "decide", name
     assert _job(workflow, "checks")["needs"] == JOBS[:-1]
@@ -155,9 +169,9 @@ def test_the_required_workflow_holds_no_friction_report(workflow) -> None:
     assert "env" not in workflow
 
 
-def test_each_job_but_checks_stops_after_30_minutes_and_checks_after_5(workflow) -> None:
-    for name in [*JOBS[:-1], DRAWINGS]:
-        assert _job(workflow, name)["timeout-minutes"] == 30, name
+def test_each_job_but_checks_stops_after_45_minutes_and_checks_after_5(workflow) -> None:
+    for name in [*JOBS[:-1], DRAWINGS, MISSES]:
+        assert _job(workflow, name)["timeout-minutes"] == 45, name
     assert _job(workflow, "checks")["timeout-minutes"] == 5
 
 
@@ -182,12 +196,15 @@ def test_only_a_new_head_cancels_and_main_and_the_queue_get_groups_of_their_own(
 # --- the token and what the parts read ----------------------------------------------------
 
 
-def test_only_the_deciding_job_reads_runs_and_pull_requests(workflow) -> None:
-    assert _job(workflow, "decide")["permissions"] == {
-        "contents": "read",
-        "actions": "read",
-        "pull-requests": "read",
-    }
+def test_only_the_deciding_job_and_the_finder_of_misses_read_runs_and_pull_requests(
+    workflow,
+) -> None:
+    for name in ("decide", MISSES):
+        assert _job(workflow, name)["permissions"] == {
+            "contents": "read",
+            "actions": "read",
+            "pull-requests": "read",
+        }, name
     for name in [*JOBS[1:], DRAWINGS]:
         assert _job(workflow, name)["permissions"] == {"contents": "read"}, name
 
@@ -201,7 +218,7 @@ def test_every_checkout_keeps_the_token_out_and_only_the_decider_holds_it(workfl
         for _, step in _all_steps(workflow)
         if step.get("uses", "").startswith("actions/checkout@")
     ]
-    assert len(checkouts) == len(JOBS) + 1
+    assert len(checkouts) == len(JOBS) + 2
     for step in checkouts:
         assert step["uses"] == "actions/checkout@v4"
         assert step["with"]["persist-credentials"] is False
@@ -210,7 +227,11 @@ def test_every_checkout_keeps_the_token_out_and_only_the_decider_holds_it(workfl
         for job, step in _all_steps(workflow)
         if "github.token" in json.dumps(step)
     ]
-    assert holders == [("decide", "form")]
+    assert holders == [
+        ("decide", "form"),
+        ("decide", "select"),
+        (MISSES, "Judge the tests that failed twice"),
+    ]
     for job in workflow["jobs"].values():
         assert "env" not in job
 
@@ -228,12 +249,20 @@ def test_every_part_reads_the_pinned_base_and_the_pull_request_s_own_head(workfl
     head beside it, as the change checks read them (ADR-068 point 6)."""
     parts = [
         _by_id(_job(workflow, "quick"), "quick"),
-        _by_id(_job(workflow, "rest"), "rest"),
         _by_id(_job(workflow, "rest"), "short"),
-        *(_by_id(_job(workflow, name), "part") for name in SLICE_JOBS),
     ]
     for step in parts:
         assert step["env"] == {"PKIT_CHECK_BASE": PINNED_BASE, "PKIT_CHECK_HEAD": PR_HEAD}
+    tests = [
+        _by_id(_job(workflow, "rest"), "rest"),
+        *(_by_id(_job(workflow, name), "part") for name in SLICE_JOBS),
+    ]
+    for step in tests:
+        assert step["env"] == {
+            "PKIT_CHECK_BASE": PINNED_BASE,
+            "PKIT_CHECK_HEAD": PR_HEAD,
+            "PKIT_TEST_SELECTION": SELECTION_FILE,
+        }
     guard = _by_id(_job(workflow, "quick"), "guard")
     assert guard["env"]["PKIT_CHECK_BASE"] == PINNED_BASE
     assert _job(workflow, "decide")["outputs"]["base"] == "${{ steps.base.outputs.sha }}"
@@ -274,39 +303,58 @@ def test_the_deciding_job_pins_decides_then_names_and_the_decision_fails_nothing
     assert decide["continue-on-error"] is True
     assert "if" not in decide
     assert decide["env"]["PKIT_DECIDER_BASE"] == "${{ github.event.pull_request.base.ref }}"
+    assert ids.index("form") < ids.index("select") < ids.index("named")
     assert _job(workflow, "decide")["outputs"] == {
         "form": "${{ steps.named.outputs.form }}",
         "mode": "${{ steps.form.outputs.mode }}",
         "outcome": "${{ steps.form.outcome }}",
         "base": "${{ steps.base.outputs.sha }}",
+        "selection": "${{ steps.select.outputs.selection }}",
+        "main": "${{ steps.select.outputs.main }}",
     }
 
 
 @pytest.mark.parametrize(
-    ("event", "mode", "form"),
+    ("event", "mode", "main", "form"),
     [
-        ("pull_request", "short", "short"),
-        ("pull_request", "full", "full"),
-        ("pull_request", "", "full"),
-        ("merge_group", "short", "full"),
-        ("push", "short", "full"),
-        ("push", "", "full"),
+        ("pull_request", "short", "green", "short"),
+        ("pull_request", "full", "green", "full"),
+        ("pull_request", "", "green", "full"),
+        ("pull_request", "short", "red", "full"),
+        ("pull_request", "short", "unknown", "full"),
+        ("pull_request", "short", "", "full"),
+        ("merge_group", "short", "green", "full"),
+        ("push", "short", "green", "full"),
+        ("push", "", "", "full"),
     ],
 )
-def test_only_a_pull_request_s_decider_names_the_short_form(
-    workflow, tmp_path: Path, event: str, mode: str, form: str
+def test_only_a_pull_request_s_decider_names_the_short_form_and_only_while_main_is_green(
+    workflow, tmp_path: Path, event: str, mode: str, main: str, form: str
 ) -> None:
     named = _by_id(_job(workflow, "decide"), "named")
-    assert named["env"] == {"PKIT_FORM_MODE": "${{ steps.form.outputs.mode }}"}
+    assert named["env"] == {
+        "PKIT_FORM_MODE": "${{ steps.form.outputs.mode }}",
+        "PKIT_MAIN": "${{ steps.select.outputs.main }}",
+    }
     output = tmp_path / "output"
-    env = {"PATH": os.environ["PATH"], "GITHUB_OUTPUT": str(output)}
+    summary = tmp_path / "summary"
+    env = {
+        "PATH": os.environ["PATH"],
+        "GITHUB_OUTPUT": str(output),
+        "GITHUB_STEP_SUMMARY": str(summary),
+    }
 
     done = _shell(
-        named["run"], tmp_path, {**env, "GITHUB_EVENT_NAME": event, "PKIT_FORM_MODE": mode}
+        named["run"],
+        tmp_path,
+        {**env, "GITHUB_EVENT_NAME": event, "PKIT_FORM_MODE": mode, "PKIT_MAIN": main},
     )
 
     assert done.returncode == 0, done.stderr
     assert output.read_text() == f"form={form}\n"
+    denied = event == "pull_request" and mode == "short" and main != "green"
+    said = summary.read_text() if summary.exists() else ""
+    assert ("the short check is denied" in said) == denied
 
 
 class Merge:
@@ -542,7 +590,16 @@ def test_each_slice_hands_on_its_report_and_keeps_its_times(workflow) -> None:
         job = _job(workflow, name)
         assert job["outputs"] == {
             key: f"${{{{ steps.part.outputs.{key} }}}}"
-            for key in ("passed", "digest", "collected", "share", "listed", "unlisted", "seconds")
+            for key in (
+                "passed",
+                "digest",
+                "collected",
+                "share",
+                "listed",
+                "unlisted",
+                "left_out",
+                "seconds",
+            )
         }
         keep = _step(job, "Keep the slice's test times")
         assert keep["uses"] == "actions/upload-artifact@v4"
@@ -1067,7 +1124,16 @@ def test_a_report_value_out_of_its_form_is_handed_on_empty(
         assert "passed" not in said
 
 
-OUTPUT_KEYS = {"passed", "seconds", "digest", "collected", "share", "listed", "unlisted"}
+OUTPUT_KEYS = {
+    "passed",
+    "seconds",
+    "digest",
+    "collected",
+    "share",
+    "listed",
+    "unlisted",
+    "left_out",
+}
 
 
 @pytest.mark.parametrize("which", ["--quick", "--rest", "--short"])
@@ -1351,3 +1417,262 @@ def test_a_workspace_with_no_piece_draws_nothing_and_passes(tmp_path: Path) -> N
 
 def test_the_script_takes_one_folder_to_keep_the_drawings_in() -> None:
     assert visual_drawings.main([]) == 2
+
+
+# --- the selection (ADR-114) ------------------------------------------------------------
+
+
+def _selector(workflow: dict[str, Any]) -> dict[str, Any]:
+    return _by_id(_job(workflow, "decide"), "select")
+
+
+class Selector(Decider):
+    """A clone of an `origin` whose `main` holds the selector or not."""
+
+    def __init__(self, root: Path, *, base_has_selector: bool) -> None:
+        super().__init__(root, base_has_decider=True)
+        if base_has_selector:
+            origin = root / "origin"
+            (origin / "scripts" / "suite_selection").mkdir()
+            (origin / "scripts" / "suite_selection" / "__init__.py").write_text("# the base's\n")
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(origin)]
+            subprocess.run([*git, "add", "-A"], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "selector"], check=True)
+            subprocess.run(["git", "-C", str(self.checkout), "fetch", "-q"], check=True)
+        self.env["PKIT_SELECTOR_BASE"] = "main"
+
+
+def test_the_selector_runs_on_a_pull_request_alone_holds_the_token_and_fails_nothing(
+    workflow,
+) -> None:
+    select = _selector(workflow)
+    assert select["name"] == github.SELECT_STEP
+    assert _job(workflow, "decide")["name"] == github.DECIDE_JOB
+    assert select["if"] == "github.event_name == 'pull_request'"
+    assert select["continue-on-error"] is True
+    assert select["env"] == {
+        "GH_TOKEN": "${{ github.token }}",
+        "PKIT_SELECTOR_BASE": "${{ github.event.pull_request.base.ref }}",
+    }
+
+
+def test_the_base_s_selector_selects_in_the_base_s_tree_against_this_checkout(
+    workflow, tmp_path: Path
+) -> None:
+    selector = Selector(tmp_path, base_has_selector=True)
+
+    done = selector.run(_selector(workflow)["run"], "pull_request")
+
+    assert done.returncode == 0, done.stderr
+    copy = selector.temp / "selector"
+    assert (copy / "scripts" / "suite_selection" / "__init__.py").read_text() == "# the base's\n"
+    assert selector.ran() == [
+        f"{copy}|run --project {copy} --frozen python -m scripts.suite_selection select "
+        f"--checkout {selector.checkout} --out {selector.temp}/test-selection"
+    ]
+
+
+def test_a_base_with_no_selector_runs_the_whole_suite_and_says_so(workflow, tmp_path: Path) -> None:
+    selector = Selector(tmp_path, base_has_selector=False)
+
+    done = selector.run(_selector(workflow)["run"], "pull_request")
+
+    assert done.returncode == 0, done.stderr
+    assert selector.ran() == []
+    assert "no selector" in selector.summary.read_text()
+    assert selector.output.read_text() == "main=unknown\n"
+
+
+def test_the_selection_is_kept_for_every_part_and_for_the_finder_of_misses(workflow) -> None:
+    keep = _step(_job(workflow, "decide"), "Keep the selection")
+    assert keep["uses"] == "actions/upload-artifact@v4"
+    assert keep["if"] == (
+        "github.event_name == 'pull_request' && steps.select.outputs.selection != ''"
+    )
+    assert keep["with"]["name"] == document.ARTIFACT
+    assert keep["with"]["path"] == f"${{{{ runner.temp }}}}/test-selection/{document.FILE}"
+    assert keep["with"]["retention-days"] == 90
+
+
+def test_the_slices_and_the_remainder_fetch_the_selection_on_a_pull_request_alone(
+    workflow,
+) -> None:
+    fetched = {
+        "rest": (
+            "github.event_name == 'pull_request' && needs.decide.outputs.form != 'short' "
+            "&& needs.decide.outputs.selection != ''"
+        ),
+        **{
+            name: "github.event_name == 'pull_request' && needs.decide.outputs.selection != ''"
+            for name in SLICE_JOBS
+        },
+    }
+    for name, condition in fetched.items():
+        fetch = _step(_job(workflow, name), "Fetch the test selection")
+        assert fetch["uses"] == "actions/download-artifact@v4"
+        assert fetch["if"] == condition
+        assert fetch["with"] == {
+            "name": document.ARTIFACT,
+            "path": "${{ runner.temp }}/test-selection",
+        }
+    assert SELECTION_FILE.endswith(f"/test-selection/{document.FILE}', runner.temp) || '' }}}}")
+
+
+def test_the_finder_of_misses_runs_after_a_push_whose_tests_did_not_pass(workflow) -> None:
+    misses = _job(workflow, MISSES)
+    assert misses["needs"] == ["decide", "rest", *SLICE_JOBS]
+    assert misses["if"] == (
+        "${{ always() && github.event_name == 'push' && (needs.slice-1.result != 'success' "
+        "|| needs.slice-2.result != 'success' || needs.rest.result != 'success') }}"
+    )
+    assert MISSES not in _job(workflow, "checks")["needs"]
+    rerun = _step(misses, "Run the tests that failed once more")
+    assert "env" in rerun and "GH_TOKEN" not in rerun["env"]
+    assert "misses rerun" in rerun["run"]
+    judge = _step(misses, "Judge the tests that failed twice")
+    assert judge["env"] == {"GH_TOKEN": "${{ github.token }}"}
+    keep = _step(misses, "Keep the miss")
+    assert keep["with"]["name"] == github.MISS_ARTIFACT
+    assert keep["with"]["path"] == "${{ runner.temp }}/misses/miss.json"
+
+
+def test_the_remainder_keeps_its_reports_on_a_push_for_the_finder_of_misses(workflow) -> None:
+    keep = _step(_job(workflow, "rest"), "Keep the remainder's test reports")
+    assert keep["if"] == "${{ !cancelled() && github.event_name == 'push' }}"
+    assert keep["with"]["name"].startswith("test-")
+    fetch = _step(_job(workflow, MISSES), "Fetch the parts' test reports")
+    assert fetch["with"]["pattern"] == "test-*"
+
+
+def test_the_finder_of_misses_reads_each_part_s_report_from_the_artifact_it_keeps(
+    workflow,
+) -> None:
+    """A part is judged by its own report, so each is named by the job that kept it."""
+    kept = {
+        "rest": _step(_job(workflow, "rest"), "Keep the remainder's test reports"),
+        **{name: _step(_job(workflow, name), "Keep the slice's test times") for name in SLICE_JOBS},
+    }
+    rerun = _step(_job(workflow, MISSES), "Run the tests that failed once more")["run"]
+    for part, keep in kept.items():
+        assert part in TEST_PARTS
+        name = keep["with"]["name"]
+        assert f'--report {part}="$RUNNER_TEMP/reports/{name}"' in rerun
+    assert set(kept) == set(TEST_PARTS)
+
+
+# --- the traced run (ADR-114 point 2) -----------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def traced() -> dict[str, Any]:
+    return YAML(typ="safe").load(TRACED.read_text(encoding="utf-8"))
+
+
+def test_the_traced_run_runs_on_each_push_to_main_one_at_a_time(traced) -> None:
+    assert f".github/workflows/{TRACED.name}" == github.TRACED_WORKFLOW
+    assert traced["on"] == {"push": {"branches": [github.MAIN]}}
+    assert traced["concurrency"] == {"group": "test-reach", "cancel-in-progress": False}
+    for job in traced["jobs"].values():
+        assert job["permissions"] == {"contents": "read"}
+
+
+def test_the_traced_run_keeps_a_map_only_once_every_part_passed(traced) -> None:
+    trace, built = traced["jobs"]["trace"], traced["jobs"]["map"]
+    parts = trace["strategy"]["matrix"]["part"]
+    assert parts == ["1/4", "2/4", "3/4", "4/4", "serial"]
+    assert trace["strategy"]["fail-fast"] is False
+    assert built["needs"] == "trace"
+    assert "if" not in built
+    command = _step(built, "Build the map")["run"]
+    assert f"--parts {len(parts)}" in command
+    keep = _step(built, "Keep the map")
+    assert keep["with"]["name"] == github.MAP_ARTIFACT
+    assert keep["with"]["path"].endswith(f"/{reach_map.MAP_FILE}")
+    assert keep["with"]["if-no-files-found"] == "error"
+
+
+def test_the_traced_parts_run_the_suite_as_the_slices_cut_it_and_the_serial_tests_alone(
+    traced, tmp_path: Path
+) -> None:
+    step = _step(traced["jobs"]["trace"], "Run the part traced")
+    assert step["env"] == {"PKIT_PART": "${{ matrix.part }}"}
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "uv").write_text(STUB_UV)
+    (bin_dir / "uv").chmod(0o755)
+    log = tmp_path / "uv.log"
+    for part in traced["jobs"]["trace"]["strategy"]["matrix"]["part"]:
+        env = {
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "STUB_LOG": str(log),
+            "RUNNER_TEMP": str(tmp_path),
+            "PKIT_PART": part,
+        }
+        assert _shell(step["run"], tmp_path, env).returncode == 0
+    ran = [line.partition("|")[2] for line in log.read_text().splitlines()]
+    records = f"--out {tmp_path}/records"
+    assert ran == [
+        *(
+            f"run python -m tests.reach run {records} -- -q -n auto -m not serial --shard={i}/4"
+            for i in range(1, 5)
+        ),
+        f"run python -m tests.reach run {records} --allow-empty -- -q -m serial",
+    ]
+
+
+# --- a part and the verdict, with a selection (ADR-114) ------------------------------------
+
+
+def test_a_slice_whose_share_the_selection_emptied_passes_and_says_what_it_left_out(
+    tmp_path: Path,
+) -> None:
+    part = Part(tmp_path)
+    part.report("parallel", {"tests": {}, "failed": []}, {**CUT, "held": 0, "left_out": 40})
+
+    assert part.run("--shard", "1/2") == 0
+
+    said = dict(part.outputs())
+    assert said["passed"] == f"check.sh --shard 1/2 {DIGEST}"
+    assert (said["share"], said["left_out"]) == ("0", "40")
+    assert "The selection left out 40 more" in part.summary.read_text()
+
+
+def test_a_slice_that_ran_nothing_and_left_out_nothing_does_not_pass(tmp_path: Path) -> None:
+    part = Part(tmp_path)
+    part.report("parallel", {"tests": {}, "failed": []}, {**CUT, "held": 0, "left_out": 0})
+
+    assert part.run("--shard", "1/2") == 1
+    assert "passed" not in dict(part.outputs())
+
+
+def test_a_part_names_each_would_be_miss_and_fails_nothing_for_it(tmp_path: Path) -> None:
+    part = Part(tmp_path)
+    missed = "tests/test_a.py::test_y"
+    part.report("serial", {"tests": {missed: 1.0}, "failed": [], "would_be_missed": [missed]})
+
+    assert part.run("--rest") == 0
+
+    summary = part.summary.read_text()
+    assert "Would-be misses (1)" in summary
+    assert f"`{missed}`" in summary
+
+
+@pytest.mark.parametrize("event", ["merge_group", "push"])
+def test_a_run_that_selected_on_another_event_than_a_pull_request_fails(event: str) -> None:
+    needs = _needs(event)
+    needs["decide"]["outputs"]["selection"] = ci_parts.SELECTED
+
+    found = _verdict("full", needs, event)
+
+    assert not found.passed
+    assert "only a pull request's run may" in found.summary
+
+
+def test_a_pull_request_s_run_that_selected_passes_and_says_it_selected() -> None:
+    needs = _needs("pull_request")
+    needs["decide"]["outputs"]["selection"] = ci_parts.SELECTED
+
+    found = _verdict("full", needs, "pull_request")
+
+    assert found.passed, found.summary
+    assert "The run selected its tests" in found.summary

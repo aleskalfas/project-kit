@@ -14,8 +14,9 @@
 location's library folder, list it, and bring every copy of it up to date (DEC-002 point 3,
 DEC-003 points 4, 5 and 8, DEC-005 point 7, DEC-013 point 5).
 
-Copies the newest released version of the library the capability ships, whole, to
-`libraries/<library>/<version>/` in the location, and lists it in `libraries/libraries.yaml`
+Copies the newest released version of the library the capability ships, whole, to its place
+in the location, `libraries/standard/<kind word>/<version>/`, as its record of releases names
+it (DEC-084 point 2), and lists it in `libraries/libraries.yaml`
 with the source `shipped`, `released: true` and the hash the library's record keeps, as it
 is. `<library>@<version>` names another released version; `--being-built` takes the
 version being built, or the released version of its number where it carries a released
@@ -47,7 +48,8 @@ capability ships, in
 clone; and a declaration's difference in the code its writer writes with each. Where it
 cannot draw or write a side, it says why, and goes on.
 
-It refuses a library the capability does not ship, naming the ones it ships; a released
+It refuses a library the capability does not ship, naming the ones it ships; a library the
+location holds a version of at no place, naming `pkit visual place-libraries`; a released
 version it does not ship; files it ships that no longer match the hash the library's
 record keeps, or whose files of the capability's format lack their binding; a hash the list
 keeps for a released version that differs from the one the capability records, naming
@@ -87,7 +89,7 @@ from pathlib import Path
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import before_after, copies, files, location
+from _lib import before_after, copies, files, libraries, location
 from _lib.libraries import Version
 from _lib.root import project_root
 
@@ -159,6 +161,8 @@ def _add(
                 f"version being built: ask for one of them"
             )
     where = location.for_writing(root, given)
+    for line in libraries.unplaced_said(libraries.Held(root, where.path)):
+        print(line)
     planned = copies.plan(root, where.path, name, version, being_built=being_built, named=named)
     change = files.Change(root)
     said = location.record(change, where)

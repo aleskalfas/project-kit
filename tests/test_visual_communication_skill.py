@@ -214,7 +214,7 @@ def test_each_report_entry_the_loop_names_is_one_a_run_writes() -> None:
     #: An entry the reader reaches through a constant the viewing module names.
     named = (CAPABILITY / "scripts" / "_lib" / "viewing.py").read_text(encoding="utf-8")
     entries = _rows(_section(LOOP_MD.read_text(encoding="utf-8"), "## 3. Read"))
-    assert len(entries) == 7
+    assert len(entries) == 6
     for row in entries:
         (entry,) = _LABEL.findall(row[0])
         assert (
@@ -290,8 +290,8 @@ def _new_as_written(root: Path, *, figure: bool = False) -> Path:
         if found["block"].startswith("pkit visual new ")
     )
     if figure:
-        assert "stamped with `--top foundations/figure` and `--export svg`" in text
-        line = line.replace("--top foundations/deck", "--top foundations/figure")
+        assert "stamped with `--top standard/foundations/figure` and `--export svg`" in text
+        line = line.replace("--top standard/foundations/deck", "--top standard/foundations/figure")
         line = line.replace("--export pdf", "--export svg")
     stamped = run_main(new, *shlex.split(line)[3:], cwd=root)
     assert stamped.returncode == 0, stamped.stderr

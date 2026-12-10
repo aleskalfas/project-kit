@@ -400,11 +400,14 @@ def test_read_issue_record_reads_the_issue_and_its_native_parent_in_one_call(
     assert calls == [["gh", "api", "repos/{owner}/{repo}/issues/344"]]
     assert read.issue == {
         "id": "I_kwDO344",
+        "database_id": 999,
         "title": "[Feature] A feature",
         "body": "EPIC: #7\n\n## What\n",
         "labels": [{"name": "state:backlog"}],
         "state": "OPEN",
+        "stateReason": None,
         "milestone": None,
+        "repository": "o/r",
     }
     assert read.parent == containment.NativeParent(number=7)
 
@@ -421,6 +424,41 @@ def test_read_issue_record_without_a_parent_or_a_body(containment, monkeypatch) 
     assert read.parent is None
     assert read.issue["body"] == ""
     assert read.issue["state"] == "CLOSED"
+
+
+def test_read_issue_record_says_how_the_issue_closed(containment, monkeypatch) -> None:
+    monkeypatch.setattr(
+        containment,
+        "_gh_call",
+        lambda args, config: subprocess.CompletedProcess(
+            args, 0, stdout=_issue_record(state="closed", state_reason="not_planned"), stderr=""
+        ),
+    )
+    read = containment.read_issue_record({}, issue_number=344)
+    assert isinstance(read, containment.IssueRecord)
+    assert read.issue["stateReason"] == "NOT_PLANNED"
+
+
+def test_a_pull_request_or_a_moved_issue_is_read_as_no_issue(containment, monkeypatch) -> None:
+    for record in (_issue_record(pull_request={"url": "u"}), _issue_record(number=12)):
+        monkeypatch.setattr(
+            containment,
+            "_gh_call",
+            lambda args, config, record=record: subprocess.CompletedProcess(
+                args, 0, stdout=record, stderr=""
+            ),
+        )
+        read = containment.read_issue_record({}, issue_number=344)
+        assert isinstance(read, containment.UnreadIssue)
+        assert read.not_issue
+    monkeypatch.setattr(
+        containment,
+        "_gh_call",
+        lambda args, config: subprocess.CompletedProcess(args, 1, stdout="", stderr=""),
+    )
+    read = containment.read_issue_record({}, issue_number=344)
+    assert isinstance(read, containment.UnreadIssue)
+    assert not read.not_issue
 
 
 @pytest.mark.parametrize(

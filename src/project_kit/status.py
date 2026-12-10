@@ -29,12 +29,18 @@ from project_kit.install import find_source_kit, find_target_root
 from project_kit.manifest import BackboneManifest, read_backbone_manifest, read_kit_version
 
 if TYPE_CHECKING:
+    from packaging.version import Version
+
+    from project_kit.agents_overlay import AgentFindings, StaleCopy
     from project_kit.connections import Binding, PointBinding, RoleBinding, Wiring
     from project_kit.data_points import ResolvedPoint
     from project_kit.upgrade import ComponentMove
 
 # The indent of an entry listed under a status line's label.
 _LIST_INDENT = " " * 25
+
+# What the backbone line names where an upgrade would move the project or its pin.
+_UPGRADE_PREVIEW = "run `pkit upgrade --dry-run` to preview"
 
 # What the adapter section names for settings, skills or agents `.claude/` lacks: `pkit sync`
 # runs each installed adapter's scripts, the settings merge and the skill and agent deploys
@@ -100,10 +106,14 @@ def _report_backbone_version(target_root: Path, source_kit: Path) -> None:
     """Installed backbone version (from the manifest) vs. what the source ships.
 
     The at-a-glance "am I current?" line — pairs with `pkit version` (source)
-    and points at `pkit upgrade --dry-run` for the full delta when behind.
+    and points at `pkit upgrade --dry-run` for the full delta when behind. Under
+    a pin the source is the pin's own release, so a record equal to it says only
+    that the project matches its pin: the line then reads as `_pinned_gloss`
+    gives it (#3556).
     """
     from project_kit.install import is_self_host
     from project_kit.migrations import public_version
+    from project_kit.router import read_version_pin
 
     manifest = read_backbone_manifest(target_root)
     installed = manifest.backbone_version if manifest else ""
@@ -126,16 +136,73 @@ def _report_backbone_version(target_root: Path, source_kit: Path) -> None:
         return
     # No transition runs in the methodology's source repository (ADR-065 point 3).
     transitions = not is_self_host(target_root, source_kit)
+    # Nor is a pin read there: the router runs the checkout's own code before any pin
+    # (ADR-039).
+    pin = read_version_pin(target_root) if transitions else None
     # Compared as public versions, as a transition compares them (ADR-089 point 5).
     if source_version and public_version(installed) != public_version(source_version):
-        gloss = f"source {source_version} — run `pkit upgrade --dry-run` to preview"
+        gloss = f"source {source_version} — {_UPGRADE_PREVIEW}"
     elif transitions and manifest.transition_incomplete:
         gloss = "the target of an incomplete transition"
+    elif pin is not None:
+        gloss = _pinned_gloss(installed, pin)
     else:
         gloss = "up to date"
     click.echo(f"  {'Backbone version:':<22} {installed}   ({gloss})")
     if transitions and source_version:
         _report_transition_state(target_root, source_kit, manifest, source_version)
+
+
+def _pinned_gloss(installed: str, pin: str) -> str:
+    """The backbone line's gloss in a pinned project whose record, *installed*,
+    is the running pkit's release, its transition complete (#3556).
+
+    The router runs a pinned project under its pin's release, so the record
+    equals that release whatever has been released since. The gloss therefore
+    says that the project matches its pin, and then how the pin stands against
+    the latest release, looked up as `pkit upgrade` looks it up (ADR-063 point
+    1): behind it, with the release named, or up to date, which it says only
+    once the lookup found no newer release. Where the lookup fails, it says
+    that it did not check, and claims neither. Under the offline marker
+    (ADR-057 point 3) it looks nothing up, and says that it did not check
+    because the marker is set.
+
+    Where the record is not the pin, neither is the running pkit, as under the
+    router's fallback or its bypass. The gloss then names the pin, and looks
+    nothing up: a pin that names no version is said to name none, whatever the
+    record holds, and any other to differ from the record. The pin file is
+    printed with each unprintable character as its escape, so nothing in it
+    moves the cursor or adds a line on the terminal status is read on.
+    """
+    from project_kit.acting_account import OFFLINE_VARIABLE
+    from project_kit.friction_check import printable
+    from project_kit.migrations import public_version
+
+    pinned = public_version(pin)
+    if pinned is None:
+        return f"its pin, {printable(pin)}, names no version — {_UPGRADE_PREVIEW}"
+    if pinned != public_version(installed):
+        return f"differs from its pin, {printable(pin)} — {_UPGRADE_PREVIEW}"
+    unchecked = "matches its pin; did not check for a newer release"
+    if os.environ.get(OFFLINE_VARIABLE):
+        return f"{unchecked}: the offline marker ({OFFLINE_VARIABLE}) is set"
+    latest = _latest_release()
+    if latest is None:
+        return f"{unchecked}: the release source could not be read"
+    if latest > pinned:
+        return (
+            f"matches its pin; the pin is behind the latest release, v{latest} — {_UPGRADE_PREVIEW}"
+        )
+    return f"matches its pin; up to date: the latest release is v{latest}"
+
+
+def _latest_release() -> Version | None:
+    """The latest release, looked up as `pkit upgrade` looks it up (ADR-063
+    point 1), or None where the lookup fails. Status reaches the release source
+    through this function alone, so its tests answer the lookup here."""
+    from project_kit.upgrade import latest_released_version
+
+    return latest_released_version()
 
 
 def _report_transition_state(
@@ -254,12 +321,21 @@ def _report_claude_adapter(target_root: Path) -> None:
     else:
         # The remedy is named only where something ships an agent to deploy.
         ships_agents = any(pick.agent is not None for pick in picked.picks.values())
+        deployed = _deployed_agents(target_root, picked)
+        findings = _agent_findings(target_root)
+        if findings is not None:
+            deployed.out_of_date = [_stale_entry(s) for s in findings.stale]
         for line in _deployed_lines(
             "agents",
-            _deployed_agents(target_root, picked),
+            deployed,
             remedy=_ADAPTER_REMEDY if ships_agents else None,
         ):
             click.echo(line)
+        if findings is not None and findings.unread is not None and deployed.by_owner:
+            click.echo(
+                f"    {'':<18} whether each is out of date with the overlay cannot be told: "
+                f"{findings.unread}"
+            )
     for line in _rules_index_lines(target_root):
         click.echo(line)
 
@@ -305,6 +381,8 @@ class _Deployed:
     deployed copy nothing ships any longer, which the next deploy removes.
     `untold` is a deployed agent whose name the picker cannot tell, which the
     deploy leaves as it is until the record is mended (ADR-087 point 4).
+    `out_of_date` is a deployed agent whose copy states what the overlay no
+    longer gives, which the next deploy writes again (COR-075 point 7).
     """
 
     by_owner: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
@@ -312,6 +390,7 @@ class _Deployed:
     own: list[str] = field(default_factory=list[str])
     stale: list[str] = field(default_factory=list[str])
     untold: list[str] = field(default_factory=list[str])
+    out_of_date: list[str] = field(default_factory=list[str])
 
     def add(self, owner: str, name: str, shown: str | None = None) -> None:
         """`name` deployed from `owner`, listed as `shown`, or as its name."""
@@ -400,6 +479,16 @@ def _deployed_lines(label: str, deployed: _Deployed, *, remedy: str | None) -> l
                 f"{len(deployed.untold)} whose agent cannot be told, left as they are "
                 "(see `pkit validate`):",
                 deployed.untold,
+            )
+        )
+    if deployed.out_of_date:
+        from project_kit.agents_overlay import STALE_REMEDY
+
+        groups.append(
+            (
+                f"{len(deployed.out_of_date)} out of date with the overlay, which "
+                f"{STALE_REMEDY} (`pkit agents` names what differs):",
+                deployed.out_of_date,
             )
         )
     lines: list[str] = []
@@ -557,7 +646,7 @@ def _report_documentation(target_root: Path) -> None:
     same repository state always renders the same lines. Reads forgivingly:
     an unreadable configuration shows the defaults.
     """
-    from project_kit import docs_roots
+    from project_kit import agent_overlay_values, docs_roots
 
     click.echo()
     click.echo("  " + cli_render.style("heading", "Documentation"))
@@ -571,7 +660,11 @@ def _report_documentation(target_root: Path) -> None:
     try:
         inside = docs_roots.inside_root(target_root, roots)
         outside = docs_roots.outside_root(target_root, roots)
-    except Exception:  # soft probe; a broken overlay is validate's finding
+    except agent_overlay_values.OverlayUnread as exc:
+        # What the overlay records cannot be told (ADR-110 point 1): said, never empty.
+        click.echo(f"    {'recorded':<18} cannot tell: {exc.message}")
+        inside, outside = [], []
+    except Exception:  # soft probe; a reader or rule it cannot reach is validate's finding
         inside, outside = [], []
     for label, where, recorded in (
         ("inside root", "inside", inside),
@@ -907,6 +1000,9 @@ def _data_point_lines(point: ResolvedPoint) -> list[str]:
             f"from {', '.join(removal.removed_from)}" if removal.removed_from else "matched nothing"
         )
         lines.append(f"{_LIST_INDENT}{'removed':<8} {removal.id} — {removal.reason} ({source})")
+    for aside in point.set_aside:
+        entry = aside.id if aside.id is not None else "(no id)"
+        lines.append(f"{_LIST_INDENT}{'set aside':<8} {entry} — {aside.reason}")
     for filler in point.fillers:
         how = filler.label
         if filler.query_contract is not None:
@@ -937,11 +1033,20 @@ def _report_decisions(target_root: Path) -> None:
     click.echo(f"    {'project':<18} {prj_count} records")
 
     # ADR namespace (per COR-025). Overlay-resolved; reported only if
-    # configured and the directory exists.
+    # configured and the directory exists, and said to be untold where the
+    # folder cannot be told (ADR-110 point 1).
+    from project_kit import agent_overlay_values, lifecycle_ownership
     from project_kit.decisions import resolve_adr_records_dir
 
     try:
         adr_dir = resolve_adr_records_dir(target_root)
+    except (
+        agent_overlay_values.Unreachable,
+        agent_overlay_values.OverlayUnread,
+        lifecycle_ownership.Unreachable,
+    ) as exc:
+        click.echo(f"    {'adr':<18} cannot tell: {exc.message}")
+        return
     except Exception:  # soft probe; absence is fine
         return
     adr_count = _count_files(adr_dir, "ADR-*.md")
@@ -967,6 +1072,68 @@ def _report_agents_inventory(target_root: Path) -> None:
     project_count = _count_artifacts(agents_root / "project")
     click.echo(f"    {'core':<18} {core_count}")
     click.echo(f"    {'project':<18} {project_count}")
+    for line in _optional_reads_lines(target_root):
+        click.echo(line)
+    for line in _unmatched_paths_lines(target_root):
+        click.echo(line)
+
+
+def _agent_findings(target_root: Path) -> AgentFindings | None:
+    """`pkit agents`' own findings of the copies and the paths (COR-075 point 7),
+    computed once for the report, or None where they cannot be computed, such as
+    where the picker, the reader of overlay values or the rule for comparing paths
+    cannot be reached: status reads forgivingly, and leaves those lines out."""
+    from project_kit import agents_overlay, validators
+
+    def compute() -> AgentFindings | None:
+        try:
+            return agents_overlay.agent_findings(target_root)
+        except Exception:  # a soft probe, as the optional reads line's: status fails on none
+            return None
+
+    return validators.once_per_run(("agent-findings", str(target_root)), compute)
+
+
+def _stale_entry(stale: StaleCopy) -> str:
+    """An out-of-date copy as the adapter section lists it: its name, and why where
+    the copy records no mapping to hold against the overlay."""
+    return f"{stale.agent} ({stale.why})" if stale.why else stale.agent
+
+
+def _unmatched_paths_lines(target_root: Path) -> list[str]:
+    """Beside the optional categories' line: each overlay path an agent reads that
+    matches no file, in `pkit agents`' words (`agents_overlay.unmatched_paths_line`).
+    Nothing where every such path matches, or where the overlay does not read,
+    which the optional categories' line already says."""
+    from project_kit import agents_overlay
+
+    findings = _agent_findings(target_root)
+    if findings is None or not findings.unmatched:
+        return []
+    return [f"    {'paths':<18} {agents_overlay.unmatched_paths_line(findings.unmatched)}"]
+
+
+def _optional_reads_lines(target_root: Path) -> list[str]:
+    """Beside the counts: each optional category the overlay leaves undefined, with
+    the agents that deploy without it (ADR-052 point 5). Nothing where every such
+    category is defined.
+
+    The scan and the words are `pkit agents`' own (`agents_overlay`), so the two
+    never disagree. An overlay that does not read is said to be so on the line, since
+    what it leaves undefined cannot be told (ADR-110 point 1). Otherwise it reads
+    forgivingly: a picker or a reader that cannot be reached leaves the line out.
+    """
+    from project_kit import agent_overlay_values, agents_overlay
+
+    try:
+        undefined = agents_overlay.undefined_optional_reads(target_root)
+    except agent_overlay_values.OverlayUnread as exc:
+        return [f"    {'overlay':<18} cannot tell: {exc.message}"]
+    except Exception:  # soft probe; status fails on no picker or reader it cannot read
+        return []
+    if not undefined:
+        return []
+    return [f"    {'overlay':<18} {agents_overlay.optional_reads_line(undefined)}"]
 
 
 def _list_subdir_names(parent: Path) -> list[str]:

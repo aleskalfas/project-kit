@@ -18,9 +18,11 @@ point 5), and `compute_scene`, which computes it from a piece's content and libr
   that measured it (file name and sha256), how it was measured, and the source of each.
   Each line holds its text, its width, its baseline below its top, its paragraph, and
   its spans: each the part of one run of its paragraph that lies on it, with its width
-  (DEC-012 points 4 and 7). Where it stands each line in its width, by its anchor, and
-  whether it fills that width are read here alone (`stands`, `line_left`, `fills_width`),
-  which the checks read: a text's start lies at its left.
+  (DEC-012 points 4 and 7). Its anchor, its count of lines, whether its component gave it
+  its width, where it stands each line in that width and whether it fills it are read here
+  alone (`anchor`, `line_count`, `given_width`, `stands`, `line_left`, `fills_width`), which
+  the checks and the viewing step's frames read (DEC-077 point 2): a text's start lies at
+  its left.
 - **A run's sign and ground** (DEC-036 point 3). A run whose text part chooses them holds
   `sign: true` and its `ground`, a role, each with its source. A span holds the sign
   before its text, `sign`: its run's concept's outline, `d` and `fill-rule`, mapped into a
@@ -112,10 +114,15 @@ from _lib.layout import (
     Facts,
     Instance,
     Node,
+    PageHeight,
     Part,
+    Shortfall,
     Sizes,
+    SmallestText,
     TextRun,
+    page_heights,
     place_top,
+    smallest_text,
     source_of_choice,
 )
 from _lib.text import MEASURED, Broken, Span, paragraphs
@@ -149,15 +156,35 @@ def length(value: float) -> float:
 
 #: Where a text stands each of its lines in its width, by its `text-anchor`: the share of
 #: the room a line leaves in that width that lies before the line. A text's start lies at
-#: its left, so it stands its lines at its left edge, its centre or its right edge.
+#: its left, so it stands its lines at its left edge, its centre or its right edge. These
+#: are the anchors the scene knows (`anchor`).
 STANDS = {"start": 0.0, "middle": 0.5, "end": 1.0}
 
 
-def stands(text: Mapping[str, Any]) -> float:
-    """The share of `text`'s width at which it stands each of its lines (`STANDS`): 0 at its
-    left edge, 0.5 at its centre, 1 at its right edge. An anchor the scene does not hold is
+def anchor(text: Mapping[str, Any]) -> str:
+    """Where `text` stands each of its lines in its width, its `text-anchor`, as one of the
+    anchors `STANDS` knows. An anchor the scene does not hold, or one it does not know, is
     the engine's default, the start."""
-    return STANDS.get(str(text.get("text-anchor", "start")), 0.0)
+    held = str(text.get("text-anchor", "start"))
+    return held if held in STANDS else "start"
+
+
+def line_count(text: Mapping[str, Any]) -> int:
+    """How many lines the scene holds for `text`: none for a text of no lines."""
+    return len(text.get("lines") or [])
+
+
+def given_width(text: Mapping[str, Any]) -> bool:
+    """Whether `text`'s component gave it its width: false only where the scene names the
+    engine as its width's source, as where the engine made the text as wide as its widest
+    line ("Sources", `components.md`)."""
+    return (text.get("sources") or {}).get("width") != ENGINE
+
+
+def stands(text: Mapping[str, Any]) -> float:
+    """The share of `text`'s width at which it stands each of its lines, by its `anchor`
+    (`STANDS`): 0 at its left edge, 0.5 at its centre, 1 at its right edge."""
+    return STANDS[anchor(text)]
 
 
 def line_left(text: Mapping[str, Any], line: Mapping[str, Any]) -> float:
@@ -168,11 +195,11 @@ def line_left(text: Mapping[str, Any], line: Mapping[str, Any]) -> float:
 
 
 def fills_width(text: Mapping[str, Any]) -> bool:
-    """Whether `text` draws to both edges of its width: only a text of one line whose
-    component gave it no width, which the engine makes as wide as that line, its width's
-    source the engine's. A text given a width breaks its lines short of it, and the lines of
+    """Whether `text` draws to both edges of its width: only a text of one line
+    (`line_count`) whose component gave it no width (`given_width`), which the engine makes
+    as wide as that line. A text given a width breaks its lines short of it, and the lines of
     a text of more than one end where their words do ("Breaking lines", `components.md`)."""
-    return len(text.get("lines") or []) == 1 and (text.get("sources") or {}).get("width") == ENGINE
+    return line_count(text) == 1 and not given_width(text)
 
 
 @dataclass
@@ -252,7 +279,15 @@ class SceneResult:
     each of its parts that draws a field of the top, which every such page draws alike
     (`Instance.from_the_top`). `shown` holds each concept with a sign that an instance or a
     run names, and whether only its colour tells it apart, which the checks of signs read
-    (`signs.shown`, DEC-036 point 8)."""
+    (`signs.shown`, DEC-036 point 8). `smallest` holds what the piece's top declares of the
+    smallest text size of each medium, and `heights`, for each page by its trace, whether it
+    asks for a height and whether the top's own drawing draws it, which the check of a
+    text's size reads (`text_size`, DEC-055 points 2, 3 and 7). `added` holds, for each text
+    that holds a line feed the engine added, by its trace, the place among its paragraphs,
+    from 0, of each paragraph such a line feed ends, one after each path of a list of paths
+    but the last, which the check of a paragraph that ends on a kept word does not read
+    (`paragraph_ends`, DEC-056 point 1, DEC-075 point 1). None of the three is in the
+    scene, so no renderer reads any."""
 
     scene: Scene
     findings: list[Finding]
@@ -260,6 +295,9 @@ class SceneResult:
     unvalued: dict[str, str] = field(default_factory=dict)
     shared: dict[str, list[str]] = field(default_factory=dict)
     shown: list[signs.Shown] = field(default_factory=list)
+    smallest: SmallestText | None = None
+    heights: dict[str, PageHeight] = field(default_factory=dict)
+    added: dict[str, frozenset[int]] = field(default_factory=dict)
 
 
 def compute_scene(
@@ -313,6 +351,9 @@ def compute_scene(
         unvalued=emitter.unvalued,
         shared=shared,
         shown=signs.shown(root) if root is not None else [],
+        smallest=smallest_text(ctx, top) if root is not None else None,
+        heights=page_heights(root) if root is not None else {},
+        added=emitter.added,
     )
 
 
@@ -350,13 +391,16 @@ def _proportioned(component: Component, size: str) -> bool:
 
 class _Emitter:
     """Turns placed instances into the scene's elements, computing each value as it goes, and
-    names each image of a picture role it leaves out, since the brand gives it no file."""
+    names each image of a picture role it leaves out, since the brand gives it no file. It
+    keeps, for each text that holds a line feed the engine added, the paragraphs such a line
+    feed ends (`SceneResult.added`)."""
 
     def __init__(self, ctx: Context, pages: list[str]) -> None:
         self.ctx = ctx
         self.pages = pages
         self.facts: dict[str, list[str]] = {}
         self.unvalued: dict[str, str] = {}
+        self.added: dict[str, frozenset[int]] = {}
 
     def root(self, top: Instance) -> Element:
         """The top's group. A top whose layouts are its pages' forms and asks for no height
@@ -406,6 +450,8 @@ class _Emitter:
             elif node.unvalued:
                 self.unvalued[f"{instance.trace}/{name}"] = node.unvalued
         _lies_over(instance, parts)
+        if instance.tie is not None:
+            instance.report_shared_parts()
         # The pages of a top whose layouts are its pages' forms, each at the top's origin. A
         # page that takes its own height names where that height comes from (DEC-022 point 3).
         for page in instance.pages:
@@ -416,20 +462,23 @@ class _Emitter:
                 for s in ("width", "height")
             )
             element.children.append(self.group(page, (0.0, 0.0), (ENGINE, ENGINE), sizes))
-        for size, gets, asks in attempt(instance.shortfalls, []):
-            self._short(instance.trace, size, gets, asks)
+        for short in attempt(instance.shortfalls, []):
+            self._short(instance.trace, short)
         return element
 
-    def _short(self, trace: str, size: str, gets: float, asks: float | None) -> None:
-        """A component, or a list, that gets less than it asks for. An item its list sizes
-        by place asks for more than zero across its line, `asks` None (DEC-038 point 5)."""
-        asked = (
-            f"{length(asks)}" if asks is not None else "more than 0, as its list sizes it by place"
-        )
+    def _short(self, trace: str, short: Shortfall) -> None:
+        """A component, or a list, that gets less than it asks for. One that asks for more
+        than zero, `asks` None, says why: its list sizes it by place, or it takes the size it
+        is given, and what gave it; one that asks for less than zero names its formula
+        (DEC-038 point 5, DEC-073 points 1 and 4). The finding lies at the content, or in the
+        component `use` names."""
+        asked = f"{length(short.asks)}" if short.asks is not None else "more than 0"
+        said = ", ".join(each for each in (asked, short.why, short.by) if each)
         self.ctx.report(
             "gets-less",
-            f"{trace} gets {length(gets)} px of {size} and asks for {asked}",
+            f"{trace} gets {length(short.gets)} px of {short.size} and asks for {said}",
             where=trace,
+            use=short.use,
         )
 
     def _source(self, instance: Instance, node: Node, key: str) -> str:
@@ -579,6 +628,8 @@ class _Emitter:
         element.set("text", node.text, instance.source_of_text(node.part))
         if "fact" in props:
             self.facts.setdefault(props["fact"], []).append(element.id)
+        if node.added:
+            self.added[element.id] = frozenset(node.text.count("\n", 0, at) for at in node.added)
         split = broken.paragraphs or paragraphs([run.text for run in node.runs])
         element.set(
             "paragraphs",
@@ -804,4 +855,4 @@ class _Emitter:
                 gets = self.ctx.attempt(lambda s=size: instance.get("part", name, s), 0.0)
                 asks = self.ctx.attempt(lambda a=axis: instance.get(a, name).asked, 0.0)
                 if asks - gets > TOLERANCE:
-                    self._short(element.id, size, gets, asks)
+                    self._short(element.id, Shortfall(size, gets, asks))

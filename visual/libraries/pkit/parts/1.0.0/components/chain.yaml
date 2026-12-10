@@ -1,0 +1,70 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# A chain of how pkit makes a kind of thing, read from its top down: what a decision of
+# pkit's sets going, each step under the one it comes from, its last step what you get. Each
+# step is a row of three columns: the step's name and what it does, one example from pkit
+# itself, and why pkit has the step. The rows' order from the top down is the chain's, and
+# the steps' names say it, so the order holds without arrows; a rule over each row parts
+# it from the one above, as a table's rows are parted. Over the example's column and the
+# reason's, a head names each, where the content gives one.
+#
+# It lives in project-kit's component library since two pages draw it: where skills come
+# from and where agents come from, each a chain from a decision down to what it gives you.
+status: experimental
+about: >-
+  A chain read from its top down: each step a row of three columns, drawn by the link,
+  its name in the strong type over what it does in the secondary text, an example in the
+  primary text, and why the step is there; a rule of the line's colour over each row; and
+  over the second and third columns, a head in the strong type and the secondary text,
+  where the content gives one.
+
+fields:
+  type: object
+  required: [steps]
+  properties:
+    example-head:
+      type: string
+      description: What the second column holds, such as the one kind of file its examples follow.
+      x-pkit-prose: true
+    why-head:
+      type: string
+      description: What the third column holds, such as the question its reasons answer.
+      x-pkit-prose: true
+    steps:
+      type: array
+      minItems: 2
+      description: The steps, the first at the top, each with the fields of the link.
+      items: {type: object}
+
+values:
+  # The columns, as the link computes them from the same width: the step's name a little
+  # over a fifth, the example a little over a quarter, and the reason the rest, wide enough
+  # that a reason of two sentences breaks into two lines.
+  gutter: "=@space.3 + @space.1"
+  name-w: "=:width * 21 / 100"
+  example-x: "=name-w + gutter"
+  example-w: "=:width * 28 / 100"
+  why-x: "=example-x + example-w + gutter"
+  heads: "=max(example-head.height, why-head.height)"
+
+parts:
+  example-head:
+    when: example-head
+    text: {content: example-head, style: type.strong, fill: text-secondary}
+    x: "=example-x"
+    width: "=example-w"
+  why-head:
+    when: why-head
+    text: {content: why-head, style: type.strong, fill: text-secondary}
+    x: "=why-x"
+    width: "=:width - why-x"
+  steps:
+    repeat: steps
+    draw: pkit-parts/link
+    y: "=heads"
+    width: "=:width"
+    column: {gap: "=@space.1 - @space.1", align-items: stretch}
+
+preferred:
+  height: "=steps.bottom"

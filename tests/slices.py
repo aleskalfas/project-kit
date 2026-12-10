@@ -17,16 +17,25 @@ module does the rest.
 - **What a slice reports.** A digest of the cut's inputs: the ids of the tests
   collected, in the order the cut follows, with the table and N. Beside it, the
   number of tests collected, the number the share held, how many entries the
-  table holds, and how many tests collected it lacks.
+  table holds, how many tests collected it lacks, and how many the selection
+  left out.
+- **The selection first** (ADR-114). Where a pull request's run selected, the
+  tests its selection leaves out are left out before the cut, so the cut covers
+  the tests kept, and a share may hold none of them. A selection that is off is
+  applied to nothing: it only names a failing test it would have left out.
 
 The options:
 
 - `--shard i/N` runs the i-th share. Where the share is empty, pytest exits 5,
-  and the aggregator fails the slice.
+  and the aggregator fails the slice, unless the selection left out every test
+  of its share.
 - `--test-report DIR` writes what the run did into DIR. The process that runs
-  the session writes `ran.json`, each test's time and the tests that failed. With
-  `--shard`, each process that collects writes `cut.json`, the cut's report.
+  the session writes `ran.json`, each test's time, the tests that failed, and those
+  of them a selection that is off would have left out. With `--shard`, each
+  process that collects writes `cut.json`, the cut's report.
 - `--shard-table PATH` reads another table than the committed one.
+- `--test-selection FILE` reads the selection the deciding job kept
+  (`scripts/suite_selection/document.py`).
 
 **The table** is written by a command, from the times each slice of a full run in
 CI keeps as an artifact of the run (`.github/workflows/checks.yml`). By default
@@ -35,8 +44,9 @@ it reads the newest full run on `main` that passed and kept them:
     uv run python -m tests.slices table [--run ID]
 
 The command asks `gh` for the run and its artifacts, and says how far apart the
-run's runners were. Whoever refreshes the table reviews it like any change (the
-tests README, "Running the suite").
+run's runners were, by comparing its tests' times with the same tests' in up to
+ten other such runs (`tests/runner_speeds.py`). Whoever refreshes the table reviews
+it like any change (the tests README, "Running the suite").
 """
 
 from __future__ import annotations
@@ -50,12 +60,16 @@ import statistics
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from scripts.suite_selection import document
+from scripts.suite_selection.document import Selection
+
+from tests.runner_speeds import runners_apart
 
 #: The committed table of test times.
 TABLE = Path(__file__).resolve().with_name("test_times.json")
@@ -71,8 +85,11 @@ RAN_REPORT = "ran.json"
 WORKFLOW_FILE = "checks.yml"
 ARTIFACT = re.compile(r"test-times-(\d+)-of-(\d+)")
 
-#: How many of `main`'s runs the command looks through for one that kept the times.
+#: How many of `main`'s runs the command looks through for runs that kept the times.
 RUNS_READ = 30
+
+#: How many other runs that kept the times the command compares the run's tests with.
+OTHER_RUNS = 10
 
 _SHARD = re.compile(r"([1-9][0-9]*)/([1-9][0-9]*)")
 
@@ -196,44 +213,61 @@ def addoption(parser: pytest.Parser) -> None:
         metavar="DIR",
         help="write each test's time and the tests that failed, and the cut, into DIR",
     )
+    group.addoption(
+        "--test-selection",
+        metavar="FILE",
+        help="leave out the tests the selection FILE leaves out, where it selected (ADR-114)",
+    )
 
 
 def configure(config: pytest.Config) -> None:
     """Register the slices' hooks where an option asks for them."""
     shard = cast("str | None", config.getoption("shard"))
     report = cast("str | None", config.getoption("test_report"))
-    if shard is None and report is None:
+    chosen = cast("str | None", config.getoption("test_selection"))
+    if shard is None and report is None and chosen is None:
         return
     try:
         parsed = Shard.parse(shard) if shard is not None else None
     except ValueError as exc:
         raise pytest.UsageError(f"--shard: {exc}") from exc
+    try:
+        selection = document.read(Path(chosen)) if chosen is not None else None
+    except document.Unreadable as exc:
+        raise pytest.UsageError(f"--test-selection: {exc}") from exc
     table = Path(cast("str", config.getoption("shard_table")))
-    plugin = Slices(config, parsed, table, Path(report).resolve() if report else None)
+    plugin = Slices(config, parsed, table, Path(report).resolve() if report else None, selection)
     config.pluginmanager.register(plugin, "pkit-slices")
 
 
 class Slices:
-    """Cuts the collected tests where `--shard` asks, and reports what ran where
-    `--test-report` asks."""
+    """Leaves out what a selection leaves out, cuts the collected tests where `--shard`
+    asks, and reports what ran where `--test-report` asks."""
 
     def __init__(
-        self, config: pytest.Config, shard: Shard | None, table: Path, report: Path | None
+        self,
+        config: pytest.Config,
+        shard: Shard | None,
+        table: Path,
+        report: Path | None,
+        selection: Selection | None = None,
     ) -> None:
         self.config = config
         self.shard = shard
         self.table = table
         self.report = report
+        self.selection = selection
         #: An xdist worker collects and runs; the session's own process reports what ran.
         self.worker = hasattr(config, "workerinput")
         self.times: dict[str, float] = {}
         self.failed: list[str] = []
 
-    # After every other plugin's, so the cut follows the mark's filter.
+    # After every other plugin's, so the selection and the cut follow the mark's filter.
     @pytest.hookimpl(trylast=True)
     def pytest_collection_modifyitems(
         self, config: pytest.Config, items: list[pytest.Item]
     ) -> None:
+        left_out = self._select(config, items)
         if self.shard is None:
             return
         table = read_table(self.table)
@@ -255,8 +289,21 @@ class Slices:
                     "held": len(kept),
                     "listed": len(table),
                     "unlisted": sum(test not in table for test in ids),
+                    "left_out": left_out,
                 },
             )
+
+    def _select(self, config: pytest.Config, items: list[pytest.Item]) -> int:
+        """Leave out of `items` the tests a selection that selected leaves out, and
+        return how many it left out."""
+        if self.selection is None or not self.selection.selected:
+            return 0
+        leave = set(self.selection.left_out)
+        dropped = [item for item in items if item.nodeid in leave]
+        if dropped:
+            config.hook.pytest_deselected(items=dropped)
+            items[:] = [item for item in items if item.nodeid not in leave]
+        return len(dropped)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         if self.report is None or self.worker:
@@ -265,11 +312,31 @@ class Slices:
         if report.failed and report.nodeid not in self.failed:
             self.failed.append(report.nodeid)
 
-    def pytest_sessionfinish(self) -> None:
+    def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
         if self.report is None or self.worker:
             return
         times = {test: round(seconds, 3) for test, seconds in self.times.items()}
-        _write(self.report / RAN_REPORT, {"tests": times, "failed": self.failed})
+        missed: list[str] = []
+        if self.selection is not None and self.selection.would_be:
+            would_be = set(self.selection.left_out)
+            missed = [test for test in self.failed if test in would_be]
+        _write(
+            self.report / RAN_REPORT,
+            {"tests": times, "failed": self.failed, "would_be_missed": missed},
+        )
+        if exitstatus == pytest.ExitCode.NO_TESTS_COLLECTED and self._emptied_by_selection():
+            session.exitstatus = pytest.ExitCode.OK
+
+    def _emptied_by_selection(self) -> bool:
+        """Whether this slice's share is empty only because the selection left out each
+        of its tests, as the cut's report says."""
+        if self.shard is None or self.report is None:
+            return False
+        try:
+            said = json.loads((self.report / CUT_REPORT).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        return said.get("held") == 0 and int(said.get("left_out") or 0) > 0
 
     def pytest_terminal_summary(self, terminalreporter: Any) -> None:
         if self.shard is None or self.report is None:
@@ -278,9 +345,11 @@ class Slices:
             said = json.loads((self.report / CUT_REPORT).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return
+        left_out = said.get("left_out") or 0
         terminalreporter.write_line(
             f"slice {said['shard']}: {said['held']} of the {said['collected']} tests "
             f"collected, digest {said['digest']}; the table lacks {said['unlisted']} of them"
+            + (f"; the selection left out {left_out} more" if left_out else "")
         )
 
 
@@ -336,28 +405,48 @@ def slices_kept(run: Gh, repository: str, run_id: int) -> int | None:
     return count if found == {(i, count) for i in range(1, count + 1)} else None
 
 
-def newest_run(run: Gh, repository: str) -> int:
-    """The newest run of the workflow on a push to `main` that passed and whose slices
-    kept their times."""
+def runs_kept(run: Gh, repository: str) -> Iterator[tuple[int, int]]:
+    """The runs of the workflow on a push to `main` that passed and whose slices kept
+    their times, newest first, among the newest `RUNS_READ`: each run's id and how many
+    slices it had."""
     listed = _api(
         run,
         f"repos/{repository}/actions/workflows/{WORKFLOW_FILE}/runs"
         f"?branch=main&event=push&status=success&per_page={RUNS_READ}",
     )
     for found in cast("list[Mapping[str, Any]]", listed.get("workflow_runs") or []):
-        if slices_kept(run, repository, int(found["id"])) is not None:
-            return int(found["id"])
+        count = slices_kept(run, repository, int(found["id"]))
+        if count is not None:
+            yield int(found["id"]), count
+
+
+def newest_run(run: Gh, repository: str) -> int:
+    """The newest run of the workflow on a push to `main` that passed and whose slices
+    kept their times."""
+    for run_id, _count in runs_kept(run, repository):
+        return run_id
     raise Refused(
         f"none of the {RUNS_READ} newest runs on main that passed kept the times of its slices"
     )
 
 
-def times_of(folders: Sequence[Path]) -> tuple[dict[str, float], list[float]]:
+def download(run: Gh, repository: str, run_id: int, count: int, into: Path) -> list[Path]:
+    """Download the reports each of the run's `count` slices kept into folders under
+    `into`, and return them, the i-th slice's i-th."""
+    folders: list[Path] = []
+    for index in range(1, count + 1):
+        name = f"test-times-{index}-of-{count}"
+        folders.append(into / str(run_id) / name)
+        run(["run", "download", str(run_id), "-R", repository, "-n", name, "-D", str(folders[-1])])
+    return folders
+
+
+def times_of(folders: Sequence[Path]) -> tuple[dict[str, float], list[dict[str, float]]]:
     """Each test's time from the slices' reports, the i-th slice's in the i-th folder,
-    and each slice's test time summed. Raises Refused where the slices do not make up
-    one cut."""
+    and the times each slice ran. Raises Refused where the slices do not make up one
+    cut."""
     times: dict[str, float] = {}
-    summed: list[float] = []
+    by_slice: list[dict[str, float]] = []
     digests: set[str] = set()
     for index, folder in enumerate(folders, 1):
         cut_said = json.loads((folder / CUT_REPORT).read_text(encoding="utf-8"))
@@ -370,26 +459,46 @@ def times_of(folders: Sequence[Path]) -> tuple[dict[str, float], list[float]]:
             if test in times:
                 raise Refused(f"{test} ran in two slices")
             times[test] = seconds
-        summed.append(sum(tests.values()))
+        by_slice.append(dict(tests))
     if len(digests) != 1:
         raise Refused("the slices of the run did not cut the same tests")
-    return times, summed
+    return times, by_slice
 
 
-def runners_apart(summed: Sequence[float]) -> float:
-    """How far apart the runners of a run were: the fraction by which its slowest
-    slice's summed test time passes its fastest's. The cut gave the slices equal
-    shares, so what parts them is mostly how fast each runner ran."""
-    fastest = min(summed)
-    return max(summed) / fastest - 1 if fastest else float("inf")
+def other_runs_times(run: Gh, repository: str, run_id: int, into: Path) -> list[dict[str, float]]:
+    """Each test's time in each of up to `OTHER_RUNS` runs that kept the times, other
+    than `run_id`, newest first. A run whose reports cannot be read, or do not make up
+    one cut, is passed over."""
+    others: list[dict[str, float]] = []
+    for other, count in runs_kept(run, repository):
+        if other == run_id:
+            continue
+        try:
+            times, _by_slice = times_of(download(run, repository, other, count, into))
+        except (Refused, KeyError, ValueError, OSError):
+            continue
+        others.append(times)
+        if len(others) == OTHER_RUNS:
+            break
+    return others
 
 
-def write_table(
-    run: Gh, repository: str, run_id: int | None, out: Path | None = None
-) -> tuple[str, int, float]:
+@dataclass(frozen=True)
+class Written:
+    """What the command wrote: the address of the run the times come from, how many
+    tests the table holds, how far apart the run's runners were, None where that could
+    not be told, and how many other runs that reading compared the run with."""
+
+    address: str
+    tests: int
+    apart: float | None
+    compared: int
+
+
+def write_table(run: Gh, repository: str, run_id: int | None, out: Path | None = None) -> Written:
     """Write the table, the committed one unless `out` names another, from the run
-    `run_id`, or the newest that kept the times. Returns the run's address, how many
-    tests the table holds, and how far apart the run's runners were."""
+    `run_id`, or the newest that kept the times, and say how far apart its runners
+    were, against other runs that kept the times."""
     out = TABLE if out is None else out
     run_id = newest_run(run, repository) if run_id is None else run_id
     meta = _api(run, f"repos/{repository}/actions/runs/{run_id}")
@@ -399,24 +508,8 @@ def write_table(
     if count is None:
         raise Refused(f"run {run_id} did not keep the times of every slice")
     with tempfile.TemporaryDirectory() as scratch:
-        folders: list[Path] = []
-        for index in range(1, count + 1):
-            name = f"test-times-{index}-of-{count}"
-            folders.append(Path(scratch) / name)
-            run(
-                [
-                    "run",
-                    "download",
-                    str(run_id),
-                    "-R",
-                    repository,
-                    "-n",
-                    name,
-                    "-D",
-                    str(folders[-1]),
-                ]
-            )
-        times, summed = times_of(folders)
+        times, by_slice = times_of(download(run, repository, run_id, count, Path(scratch)))
+        others = other_runs_times(run, repository, run_id, Path(scratch))
     source = {
         "run": str(meta.get("html_url")),
         "event": str(meta.get("event")),
@@ -425,7 +518,7 @@ def write_table(
     }
     document = table_document(times, source)
     out.write_text(json.dumps(document, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    return source["run"], len(times), runners_apart(summed)
+    return Written(source["run"], len(times), runners_apart(by_slice, others), len(others))
 
 
 def main(argv: Sequence[str] | None = None, run: Gh = gh) -> int:
@@ -448,16 +541,29 @@ def main(argv: Sequence[str] | None = None, run: Gh = gh) -> int:
             args.repository
             or run(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]).strip()
         )
-        address, tests, apart = write_table(run, repository, args.run)
+        written = write_table(run, repository, args.run)
     except (Refused, ValueError, KeyError, OSError) as exc:
         print(f"tests.slices table: {exc}", file=sys.stderr)
         return 1
-    print(f"wrote {TABLE}: {tests} tests, from {address}")
-    print(
-        f"the run's runners were about {apart:.0%} apart, by each slice's summed test time; "
-        'over a tenth apart, take another run (tests/README.md, "Keeping the table")'
-    )
+    print(f"wrote {TABLE}: {written.tests} tests, from {written.address}")
+    print(_how_far_apart(written))
     return 0
+
+
+def _how_far_apart(written: Written) -> str:
+    guide = '(tests/README.md, "Keeping the table")'
+    others = f"{written.compared} other run{'' if written.compared == 1 else 's'}"
+    if written.apart is None:
+        why = (
+            "no other run on main kept its slices' times"
+            if not written.compared
+            else f"a slice shares no test with the {others} that kept them"
+        )
+        return f"could not tell how far apart the run's runners were, since {why} {guide}"
+    return (
+        f"the run's runners were about {written.apart:.0%} apart, by its tests' times against "
+        f"the same tests' in {others}; over a tenth apart, take another run {guide}"
+    )
 
 
 if __name__ == "__main__":

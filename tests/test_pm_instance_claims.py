@@ -16,12 +16,14 @@ import importlib
 import os
 import sys
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from tests.pm_ownership_support import (
+    EARLIEST_TAKE,
     FakeGitHub,
     seat_issue,
     seat_snapshot,
@@ -764,11 +766,80 @@ def test_an_owner_this_clone_may_be_says_why_it_is_not_released(ic, root: Path) 
     assert gh.writes() == []
 
 
+# ---- the whole log, paged to its end (ADR-041 point 1, #2214) -------------------
+#
+# Each fold reads the issue's whole comment log through the shared reader, never
+# the comments a read of the issue gives, which GitHub may cut short. Here a read
+# of the issue gives its first two comments, and the log comes two to a page.
+
+
+def _long_log(ic, monkeypatch, gh: FakeGitHub, last: str) -> None:
+    """Issue #7 with three comments and then `last`, on the log's second page and
+    past what a read of the issue gives."""
+    monkeypatch.setattr(ic.ownership.comment_log, "PAGE_SIZE", 2)
+    gh.view_comments = 2
+    gh.add(7)
+    for n in range(3):
+        gh.post(7, f"comment {n}")
+    gh.post(7, last)
+
+
+def test_a_claim_on_a_later_page_of_the_log_counts(ic, root, monkeypatch, no_topology) -> None:
+    """The guard, the claim, the shared pool, the move back's question and the
+    release each fold the whole log, so a claim past the first page owns the
+    issue."""
+    gh = FakeGitHub()
+    _long_log(ic, monkeypatch, gh, _stamp(ic, "claim", 3))
+    clone = _clone(ic, root)
+    refused = _guard(ic, gh, clone)
+    assert refused.refused and "#7 is owned by instance 3" in refused.line
+    claimed = ic.claim(7, clone, {}, run=gh)
+    assert (claimed.outcome, claimed.winner) == (ic.ELSEWHERE, 3)
+    owner = ic.read_owner(7, clone, {}, run=gh)
+    assert owner is not None and owner.owners == frozenset({3})
+    kept = _cannot(ic, gh, None, root)
+    assert kept is not None and kept.why.startswith("#7 is owned by instance 3 of @me")
+    assert ic.release(7, clone, {}, run=gh).outcome == ic.RELEASED
+    assert _events(gh, 7) == ["claim 3", "release 3"]
+
+
+def test_a_log_that_cannot_be_read_whole_is_never_a_pass(ic, root, monkeypatch) -> None:
+    """A read cut short could miss a claim. The guard refuses as on a claim it
+    cannot judge, a bypass included, the move back's question refuses, and the
+    claim, the release and the shared pool write nothing."""
+    gh = FakeGitHub()
+    _long_log(ic, monkeypatch, gh, "comment 3")
+    clone = _clone(ic, root)
+    why = "#7's comment log could not be read whole (HTTP 502: Bad Gateway)"
+    gh.failing.add("page")
+    refused = _guard(ic, gh, clone)
+    assert refused.refused
+    assert f"[refused] edit-issue #7: {why}, so whose it is cannot be told" in refused.line
+    gh.failing.add("page")
+    claimed = ic.claim(7, clone, {}, run=gh)
+    assert claimed.outcome == ic.FAILED
+    assert claimed.line == f"[warn] ownership: {why}, so it is not claimed."
+    gh.failing.add("page")
+    released = ic.release(7, clone, {}, run=gh)
+    assert released.outcome == ic.FAILED
+    assert released.line == f"[warn] ownership: {why}, so it is not released."
+    gh.failing.add("page")
+    assert ic.read_owner(7, clone, {}, run=gh) is None
+    gh.failing.add("page")
+    kept = _cannot(ic, gh, clone, root)
+    assert kept is not None and kept.why == f"{why}, so whose it is cannot be told"
+    assert gh.writes() == []
+    gh.failing.add("page")
+    assert _guard(ic, gh, clone, bypass="its log cannot be read").bypassed
+    (audit,) = _audits(gh)
+    assert f"The clash guard was bypassed: {why}, so whose it is" in audit
+
+
 # ---- a project with a topology of seats (DEC-059) -------------------------------
 
 
 def _held(ic, login: str = "me", key: str = "k2"):
-    return ic.ownership.Holder(ic.ownership.SEAT_HELD, login, key)
+    return ic.ownership.Holder(ic.ownership.SEAT_HELD, login, key, EARLIEST_TAKE)
 
 
 def _seat_clone(ic, root: Path, *, role: str = "worker", holders: dict | None = None):
@@ -835,6 +906,27 @@ def test_a_planner_files_with_no_owner(ic, root: Path, role: str, claims: bool) 
     assert ic.claim_plan(clone) == "claimed for seat worker-2, instance 2 (comment substrate)"
 
 
+@pytest.mark.parametrize(
+    ("role", "claims", "refused"),
+    [("planner", False, False), ("worker", True, True), ("lead", False, False)],
+)
+def test_a_lead_files_for_its_workers_with_no_owner(
+    ic, root: Path, role: str, claims: bool, refused: bool
+) -> None:
+    """DEC-081 point 3: a lead owns only what it files for itself to build, and
+    `--for-workers` is a lead's, or a planner's, whose filing it already is."""
+    clone = _seat_clone(ic, root, role=role)
+    assert ic.claims_at_filing(clone, "me", for_workers=True) is claims
+    assert (ic.for_workers_refusal(clone) is not None) is refused
+    plan = ic.claim_plan(clone, "me", filing=True, for_workers=True)
+    assert plan.startswith("not claimed: seat worker-2") is not claims
+
+
+def test_a_clone_with_no_seat_files_nothing_for_workers(ic, root: Path) -> None:
+    assert ic.for_workers_refusal(None) is not None
+    assert "holds no seat" in (ic.for_workers_refusal(ic.Clone(2, "comment", "me", root)) or "")
+
+
 def test_a_seats_claim_names_the_seat_its_number_and_the_key(ic, root: Path) -> None:
     """DEC-059 point 9, in the audit-log facility's stamp, with DEC-052's footer."""
     gh = FakeGitHub()
@@ -864,7 +956,7 @@ def test_with_no_topology_a_claim_names_no_seat(ic, root: Path) -> None:
     "holder",
     [
         pytest.param(("free", None, None), id="its-seat-is-free"),
-        pytest.param(("held", "me", "k3"), id="another-clone-took-its-seat"),
+        pytest.param(("held", "me", "k3", EARLIEST_TAKE), id="another-clone-took-its-seat"),
     ],
 )
 def test_a_claim_whose_clone_lost_its_seat_is_no_claim(ic, root, holder) -> None:
@@ -932,6 +1024,39 @@ def test_the_guard_refuses_another_seats_task_and_passes_a_void_claim(ic, root) 
     assert _guard(ic, gh, _seat_clone(ic, root, holders=freed)).outcome == ic.PASSED
 
 
+def test_the_merge_comment_names_the_seat_that_landed_another_seats_task(ic, root) -> None:
+    """DEC-093 point 1: a merge of another seat's Task is not refused, and its comment
+    names the owner and the seat the landing clone holds, and no path on its machine.
+    The planner's clone posts it once, however many runs complete the merge."""
+    gh = FakeGitHub()
+    gh.add(7)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"))
+    held = {"worker-1": _held(ic, key="k1"), "worker-2": _held(ic)}
+    planner = _seat_clone(ic, root, role=ic.PLANNER, holders=held)
+    found = ic.owned_elsewhere(7, planner, {}, run=gh)
+    assert found == ic.Elsewhere(owner="seat worker-1, instance 1")
+    assert ic.post_merge_comment(7, 496, found.owner, planner, {}, run=gh)
+    assert ic.post_merge_comment(7, 496, found.owner, planner, {}, run=gh)
+    comments = [c["body"] for c in gh.issues[7].comments if c["body"].startswith("[merge]")]
+    assert len(comments) == 1
+    assert comments[0].startswith(
+        "[merge] PR #496 merged for #7, which seat worker-1, instance 1 owns, from a clone "
+        "that holds seat worker-2."
+    )
+    assert str(root) not in comments[0]
+    # Its own Task, or one no claim holds, is no other instance's.
+    gh.add(8)
+    gh.post(8, _seat_stamp(ic, "worker-2", 2, "k2"))
+    assert ic.owned_elsewhere(8, planner, {}, run=gh) == ic.Elsewhere()
+    gh.add(9)
+    assert ic.owned_elsewhere(9, planner, {}, run=gh) == ic.Elsewhere()
+
+
+def test_the_merge_comment_says_a_clone_with_no_seat_holds_none(ic, root) -> None:
+    _key, body = ic.merge_comment(7, 496, "instance 3", _clone(ic, root))
+    assert "from a clone that holds no seat." in body
+
+
 def test_the_guard_refuses_a_claim_it_cannot_judge(ic, root) -> None:
     gh = FakeGitHub()
     gh.add(7)
@@ -960,6 +1085,155 @@ def test_a_release_judges_claims_as_the_claim_and_the_guard_do(ic, root) -> None
     assert _events(gh, 7) == ["claim 1", "claim 2", "claim 3", "release 2", "release 3"]
 
 
+# ---- renewal and lapse (DEC-059 point 9, ADR-041 point 7) ------------------------
+#
+# The fake's comments are created at `CREATED` unless a test says otherwise, and
+# GitHub's time is an hour later. The limit is a day, so a claim made two days
+# before has lapsed, unless its work renewed it.
+
+_TWO_DAYS_BEFORE = "2026-10-25T00:00:00Z"
+_HALF_A_DAY_BEFORE = "2026-10-26T13:00:00Z"
+
+
+def _lapsing_clone(ic, root: Path, gh: FakeGitHub, holders: dict | None = None):
+    """Seat worker-2's clone, whose run reads what decides a lapse through `gh`,
+    with the capability's own schemas and a limit of a day."""
+    seated = (
+        holders if holders is not None else {"worker-1": _held(ic, key="k1"), "worker-2": _held(ic)}
+    )
+    reading = ic.claim_lapse.Reading(SCRIPTS.parent, {}, timedelta(hours=24), gh)
+    seat = ic.Seat("worker-2", 2, ic.WORKER)
+    return ic.Clone(2, "comment", "me", root, seat, "k2", seated, lapse=reading)
+
+
+def _in_progress(gh: FakeGitHub, n: int = 7, *, labels: tuple[str, ...] = ("state:in-progress",)):
+    gh.add(n, labels=labels)
+
+
+def test_the_guard_passes_a_task_whose_other_seats_claim_lapsed(ic, root) -> None:
+    gh = FakeGitHub()
+    _in_progress(gh)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"), created=_TWO_DAYS_BEFORE)
+    assert _guard(ic, gh, _lapsing_clone(ic, root, gh)).outcome == ic.PASSED
+
+
+def test_the_guard_refuses_a_task_whose_other_seats_claim_was_renewed(ic, root) -> None:
+    gh = FakeGitHub()
+    _in_progress(gh)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"), created=_TWO_DAYS_BEFORE)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1", event="renew"), created=_HALF_A_DAY_BEFORE)
+    decision = _guard(ic, gh, _lapsing_clone(ic, root, gh))
+    assert decision.refused and "#7 is owned by seat worker-1, instance 1" in decision.line
+
+
+@pytest.mark.parametrize(
+    "labels", [pytest.param(("state:review",), id="review"), pytest.param((), id="todo")]
+)
+def test_a_claim_on_a_task_out_of_progress_never_lapses(ic, root, labels) -> None:
+    gh = FakeGitHub()
+    _in_progress(gh, labels=labels)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"), created=_TWO_DAYS_BEFORE)
+    assert _guard(ic, gh, _lapsing_clone(ic, root, gh)).refused
+
+
+def test_a_claim_on_a_container_never_lapses(ic, root) -> None:
+    gh = FakeGitHub()
+    gh.add(7, labels=("state:in-progress",), title="[Feature] A feature")
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"), created=_TWO_DAYS_BEFORE)
+    assert _guard(ic, gh, _lapsing_clone(ic, root, gh)).refused
+
+
+def test_a_command_acting_as_the_tasks_owner_renews_its_claim_when_due(ic, root) -> None:
+    """DEC-059 point 9: the capability's commands that act as a Task's owner
+    renew its claim, through the guard, once a quarter of the limit has passed
+    since its last renewal, so a chain of commands posts one."""
+    gh = FakeGitHub()
+    _in_progress(gh)
+    gh.post(7, _seat_stamp(ic, "worker-2", 2, "k2"), created=_HALF_A_DAY_BEFORE)
+    clone = _lapsing_clone(ic, root, gh)
+    first = _guard(ic, gh, clone)
+    assert first.outcome == ic.PASSED
+    assert _events(gh, 7) == ["claim 2", "renew 2"]
+    assert "seat=worker-2" in gh.issues[7].comments[-1]["body"]
+    assert "clone=k2" in gh.issues[7].comments[-1]["body"]
+    assert first.notes[0].startswith("[ok] ownership: renewed the claim of seat worker-2 on #7.")
+    assert _guard(ic, gh, clone).outcome == ic.PASSED
+    assert _events(gh, 7) == ["claim 2", "renew 2"]
+
+
+def test_a_claim_renewed_recently_is_not_renewed_again(ic, root) -> None:
+    gh = FakeGitHub()
+    _in_progress(gh)
+    gh.post(7, _seat_stamp(ic, "worker-2", 2, "k2"))
+    assert _guard(ic, gh, _lapsing_clone(ic, root, gh)).outcome == ic.PASSED
+    assert _events(gh, 7) == ["claim 2"]
+
+
+@pytest.mark.parametrize(
+    ("labels", "dry_run"),
+    [
+        pytest.param(("state:review",), False, id="a-task-in-review"),
+        pytest.param(("state:in-progress",), True, id="a-dry-run"),
+    ],
+)
+def test_the_guard_renews_nothing_where_no_lapse_threatens_or_on_a_dry_run(
+    ic, root, labels, dry_run
+) -> None:
+    gh = FakeGitHub()
+    _in_progress(gh, labels=labels)
+    gh.post(7, _seat_stamp(ic, "worker-2", 2, "k2"), created=_HALF_A_DAY_BEFORE)
+    assert _guard(ic, gh, _lapsing_clone(ic, root, gh), dry_run=dry_run).outcome == ic.PASSED
+    assert _events(gh, 7) == ["claim 2"]
+
+
+def test_a_lapsed_claim_of_this_clone_is_not_renewed_by_a_command(ic, root) -> None:
+    """A renewal would revive a claim another clone may have taken over, so a
+    command renews no claim of its own that lapsed (DEC-059 point 9)."""
+    gh = FakeGitHub()
+    _in_progress(gh)
+    gh.post(7, _seat_stamp(ic, "worker-2", 2, "k2"), created=_TWO_DAYS_BEFORE)
+    assert _guard(ic, gh, _lapsing_clone(ic, root, gh)).outcome == ic.PASSED
+    assert _events(gh, 7) == ["claim 2"]
+
+
+def test_where_githubs_time_cannot_be_read_a_claim_in_progress_refuses(ic, root) -> None:
+    """ADR-041 point 7: a claim the fold cannot judge is never treated as free."""
+    gh = FakeGitHub(now=None)
+    _in_progress(gh)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"), created=_TWO_DAYS_BEFORE)
+    decision = _guard(ic, gh, _lapsing_clone(ic, root, gh))
+    assert decision.refused and "the time of reading could not be read" in decision.line
+
+
+def test_githubs_time_is_read_once_in_a_run_and_only_for_a_task_in_progress(ic, root) -> None:
+    gh = FakeGitHub()
+    gh.add(6)
+    gh.post(6, _seat_stamp(ic, "worker-1", 1, "k1"))
+    _in_progress(gh)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"))
+    clone = _lapsing_clone(ic, root, gh)
+    ic.read_owner(6, clone, {}, run=gh)
+    assert ["gh", "api", "--include", "rate_limit"] not in gh.calls
+    ic.read_owner(7, clone, {}, run=gh)
+    ic.read_owner(7, clone, {}, run=gh)
+    assert gh.calls.count(["gh", "api", "--include", "rate_limit"]) == 1
+
+
+def test_the_take_claims_a_task_whose_claim_lapsed(ic, root) -> None:
+    """DEC-059 points 7 and 9: the pool offers a Task whose claim lapsed, and
+    the take's claim then holds it, beside the lapsed claim of a lower number."""
+    gh = FakeGitHub()
+    _in_progress(gh)
+    gh.post(7, _seat_stamp(ic, "worker-1", 1, "k1"), created=_TWO_DAYS_BEFORE)
+    clone = _lapsing_clone(ic, root, gh)
+    owner = ic.read_owner(7, clone, {}, run=gh)
+    assert owner is not None and owner.claimants == frozenset()
+    assert owner.judgement(1).reason == "its work has not renewed it within the limit"
+    result = ic.claim(7, clone, {}, run=gh)
+    assert (result.outcome, result.winner) == (ic.CLAIMED, 2)
+    assert _events(gh, 7) == ["claim 1", "claim 2"]
+
+
 # ---- the topology read from the default branch, and the seat confirmed ---------
 #
 # One run's snapshot (`_lib/topology`) over seats whose state issues an in-memory
@@ -967,13 +1241,13 @@ def test_a_release_judges_claims_as_the_claim_and_the_guard_do(ic, root) -> None
 # the key `k2`, and took `worker-2`, the topology's third seat.
 
 
-def _doc(*, retired: bool = False, scope: dict | None = None) -> dict:
+def _doc(*, retired: bool = False, scope: dict | None = None, worker_1_issue: int = 12) -> dict:
     worker_2 = {"name": "worker-2", "role": "worker", "state_issue": 13, "retired": retired}
     if scope is not None:
         worker_2["scope"] = scope
     seats = [
         {"name": "planner", "role": "planner", "organizer": True, "state_issue": 11},
-        {"name": "worker-1", "role": "worker", "state_issue": 12},
+        {"name": "worker-1", "role": "worker", "state_issue": worker_1_issue},
         worker_2,
     ]
     return {"schema_version": 1, "seats": seats}
@@ -1137,7 +1411,27 @@ def test_a_seat_taken_again_by_its_clone_revives_none_of_its_claims(ic, root, mo
     assert owner is not None and owner.owners == frozenset()
     judged = owner.judgement(2)
     assert judged is not None and judged.verdict == ic.ownership.VOID
-    assert judged.reason == "its seat was released after it was made"
+    assert judged.reason == "it was made before its seat's current take"
+
+
+def test_a_take_moved_with_no_release_voids_a_claim_made_before_it(ic, root, monkeypatch) -> None:
+    """A reviewed change names a new state issue for `worker-1`, and its clone
+    takes the seat there, with no release. The claim it made before is void, and
+    its reason names the take, since no release happened (ADR-041 point 7)."""
+    _snap, repo = _seated(ic)
+    gh = FakeGitHub()
+    gh.add(7)
+    gh.post(7, _seat_stamp(ic, "worker-1", 2, "k1"))
+    seat_issue(ic, repo, 14, "worker-1", ("me", "k1"))
+    snap = seat_snapshot(ic, _doc(worker_1_issue=14), repo)
+    snapshot_with(ic, monkeypatch, snap, hint="worker-2")
+    clone = ic.this_clone(root, "me")
+    assert clone is not None
+    owner = ic.read_owner(7, clone, {}, run=gh)
+    assert owner is not None and owner.owners == frozenset()
+    judged = owner.judgement(2)
+    assert judged is not None and judged.verdict == ic.ownership.VOID
+    assert judged.reason == "it was made before its seat's current take"
 
 
 def test_a_task_taken_over_while_its_seat_was_free_stays_the_takers(ic, root, monkeypatch) -> None:

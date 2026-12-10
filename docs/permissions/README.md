@@ -10,7 +10,20 @@ pkit:
         - .pkit/schemas/privilege-catalog.yaml
         - .pkit/permissions/project/grants.yaml
         - .pkit/adapters/claude-code/settings/project/settings.json
-      record: [COR-028, COR-047, ADR-002, ADR-003, ADR-004, ADR-005, ADR-007, ADR-016, ADR-021, ADR-025, ADR-032, ADR-095, ADR-099]
+      record:
+        - COR-028
+        - COR-047
+        - ADR-002
+        - ADR-003
+        - ADR-004
+        - ADR-005
+        - ADR-007
+        - ADR-016
+        - ADR-021
+        - ADR-025
+        - ADR-032
+        - ADR-095
+        - ADR-099
       artefact:
         - ACT-operator
         - UC-027
@@ -37,7 +50,9 @@ pkit:
         - .pkit/adapters/README.md#currently-shipped
         - .pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy
         - .pkit/adapters/claude-code/README.md#settings
-      source: [claude-code-hooks, claude-code-permission-modes]
+      source:
+        - claude-code-hooks
+        - claude-code-permission-modes
 ---
 
 # The permission model

@@ -17,6 +17,11 @@ point 3), which a guard that reads one author's kind takes from it
 reach the end says so, with its cause: a failed call, an answer that is no list,
 an entry with no id, or a log longer than the reader goes.
 
+The views of an issue and of a pull request read one page of the comments apart,
+in ``_lib/comment_page`` ([project-management:DEC-088-comments-read-by-page] point
+7). The two share only :func:`parse_comment`, so they mean one thing by a comment,
+and no fold reads a page.
+
 The ``gh`` runner is the caller's (``gh(argv)``), so a test fakes it and the
 module imports no ``gh`` helper. Failure-posture neutral: the reader reports,
 and its caller decides what an incomplete log means.
@@ -45,13 +50,19 @@ class LogComment:
     """One comment of the log. ``author`` is None for an account GitHub no
     longer has. ``author_type`` is the type GitHub's REST interface records
     for the author's account, such as ``User`` or ``Bot``, and None where the
-    entry gives none."""
+    entry gives none. ``author_association`` is the author's association with
+    the repository as GitHub states it, such as ``OWNER`` or ``NONE``,
+    ``updated_at`` the time GitHub records for the comment's last edit and
+    ``url`` its address, each None where the entry gives none."""
 
     id: int
     author: str | None
     created_at: str
     body: str
     author_type: str | None = None
+    author_association: str | None = None
+    updated_at: str | None = None
+    url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -90,7 +101,7 @@ def read_log(issue_number: int, gh: Gh) -> LogRead:
         if not isinstance(entries, list):
             return LogRead(False, cause=f"page {page} of #{issue_number}'s comments is no list")
         for entry in entries:
-            comment = _comment(entry)
+            comment = parse_comment(entry)
             if comment is None:
                 return LogRead(False, cause=f"a comment on #{issue_number} carries no id")
             by_id[comment.id] = comment
@@ -102,7 +113,9 @@ def read_log(issue_number: int, gh: Gh) -> LogRead:
     )
 
 
-def _comment(entry: Any) -> LogComment | None:
+def parse_comment(entry: Any) -> LogComment | None:
+    """One comment as GitHub's REST interface lists it, or None for an entry
+    that is no mapping or carries no id."""
     if not isinstance(entry, dict):
         return None
     cid = entry.get("id")
@@ -113,11 +126,19 @@ def _comment(entry: Any) -> LogComment | None:
     kind = user.get("type") if isinstance(user, dict) else None
     return LogComment(
         id=cid,
-        author=login if isinstance(login, str) and login else None,
+        author=_text(login),
         created_at=str(entry.get("created_at") or ""),
         body=str(entry.get("body") or ""),
-        author_type=kind if isinstance(kind, str) and kind else None,
+        author_type=_text(kind),
+        author_association=_text(entry.get("author_association")),
+        updated_at=_text(entry.get("updated_at")),
+        url=_text(entry.get("html_url")),
     )
+
+
+def _text(value: Any) -> str | None:
+    """`value` where it is a string with something in it, else None."""
+    return value if isinstance(value, str) and value else None
 
 
 def said(proc: Any) -> str:

@@ -1,0 +1,17 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The `decision-author` skill and the `architect` agent say plainly that an
+  open issue claims each deferred build a record names, and cite the decisions
+  reference for what takes no name rather than repeating it, so the architect
+  no longer leaves out a scope a record leaves out. The skill names the
+  deferred-builds discipline among those every record follows, says a
+  decision whose one part is a deferred build keeps its point heading, and,
+  where it cannot read the issue tracker, asks the person whether an open
+  issue claims each build before the record is accepted. The architect stamps
+  an ADR with `pkit new decision adr`, never by hand. The
+  `methodology-reviewer`'s description lists all nine disciplines it checks.
+  No migration: the skill and the agents keep their names and paths, and
+  arrive by sync as before.

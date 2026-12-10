@@ -1,0 +1,28 @@
+# The record of a hand-off (lean-business DEC-007 point 4): a person handed a variant to the
+# work that builds it, as one numbered version of its specification, exported into a folder.
+#
+# - `by`, `when` — who handed the variant over, and the day.
+# - `folder` — the folder the specification was written into, relative to the repository's
+#   root, such as `handoff/meal-plan--direct`.
+# - `fingerprint` — the fingerprint of the specification handed over, its heading and its
+#   "what changed" section aside: `form`, the version of what the specification covers, and
+#   `sha256`, the digest taken by the canonical form's code (DEC-002 point 13). The status
+#   compares it with the specification worked out now.
+#
+# The file is `<location>/<idea>/variants/<variant>/hand-offs/<idea>--<variant>--v<NNN>.yaml`,
+# named as that version's specification is, its version in three digits or more. A new
+# version takes the number after the highest the folder holds. The hand-off is the person's
+# act, so it counts as their last act, and changes no file the person modelled. The body
+# below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: lean-business:hand-off
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+by: A. Founder
+when: 2027-03-01
+folder: handoff/example--direct
+fingerprint:
+  form: 1
+  sha256: 0d3f4c8f5a8b1e2c7d6a9b0c1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f

@@ -12,13 +12,14 @@
 copied from it, a draft with its lock pinned (DEC-003 point 8, DEC-017 points 1, 3 and 8).
 
 It takes a piece with a version handed out, and writes a new piece under the name a person
-gives, that no piece holds. It copies the piece's folder whole, but for what only its past
-holds: its record of exports, its findings record, and the folders of the files handed out
-and of a current copy. In the new piece's `piece.yaml` it sets `state: draft`, pins the lock
-of the version handed out, and drops `copy-place`, every other byte kept. So the new piece
-draws as the piece it copies until a person moves its lock. Only the lock comes back: where
-the sources changed since that version, the copy holds the later words, and the run names
-each change (`_lib/taking_up.py`). The final piece stays as it was.
+gives, that no piece holds, nor any series, as its own name or as an entry a removed final
+piece left reserved (DEC-085 point 1). It copies the piece's folder whole, but for what only
+its past holds: its record of exports, its findings record, and the folders of the files
+handed out and of a current copy. In the new piece's `piece.yaml` it sets `state: draft`,
+pins the lock of the version handed out, and drops `copy-place`, every other byte kept. So
+the new piece draws as the piece it copies until a person moves its lock. Only the lock comes
+back: where the sources changed since that version, the copy holds the later words, and the
+run names each change (`_lib/taking_up.py`). The final piece stays as it was.
 
 It writes in the location, so where the configuration records none it takes `visual/` and
 records it before its first write, or the path `--location` names. Every check that can
@@ -45,7 +46,7 @@ from pathlib import Path
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import files, location, taking_up
+from _lib import files, libraries, location, taking_up
 from _lib import pipeline as pl
 from _lib.root import project_root
 
@@ -56,7 +57,9 @@ def main() -> int:
         description="Take a final piece up again, as a new draft with its lock pinned.",
     )
     parser.add_argument("piece", help="the final piece: its folder under the location's pieces/")
-    parser.add_argument("name", help="the new piece's name, which no piece of the location holds")
+    parser.add_argument(
+        "name", help="the new piece's name, which no piece or series of the location holds"
+    )
     parser.add_argument("--location", help="the location to take and record, where none is")
     args = parser.parse_args()
     root = project_root()
@@ -81,7 +84,7 @@ def _take_up(root: Path, name: str, new: str, given: str | None) -> int:
     taking_up.write(planned, change)
     if said is not None:
         print(said)
-    for line in taking_up.report(planned):
+    for line in taking_up.report(planned, libraries.Held(root, where.path)):
         print(line)
     return 0
 

@@ -13,7 +13,19 @@ pkit:
         - .pkit/skills/core/decision-author.md
         - .pkit/agents/core/architect.md
         - .pkit/rules/core.md
-      record: [COR-001, COR-012, COR-025, "COR-049#5", COR-058, "COR-064#6", COR-065, COR-066, COR-067, COR-068]
+      record:
+        - COR-001
+        - COR-012
+        - COR-025
+        - "COR-049#5"
+        - COR-058
+        - "COR-064#6"
+        - COR-065
+        - COR-066
+        - COR-067
+        - COR-068
+        - "COR-076#2"
+        - "COR-076#6"
       artefact:
         - ACT-developer
         - ACT-merge-authoriser
@@ -198,8 +210,9 @@ author: Doc Examples <doc-examples@example.invalid>
 - **Its number:** one past the highest that the namespace's folder holds, in the working tree or on the default branch ([the CLI reference, `new decision`](../../.pkit/cli/README.md#new-decision-namespace-slug---yes)).
 - **Your architecture records' folder:** where your project names none, the first `pkit new decision adr` derives `architecture/decisions/` under your internal documentation root, and records it ([the CLI reference, `new decision`](../../.pkit/cli/README.md#new-decision-namespace-slug---yes)).
 - **Its body:** write the title, then the context, the decision, the rationale and the implications. The title states the decision, and a short summary in plain words opens the record ([the reference, "Writing a record"](../../.pkit/decisions/README.md#writing-a-record)).
-- **Its points:** give each part of the decision a heading of its own, `### 1. Title`, whose number it keeps for good. A decision of one part has no points, so delete the stamped heading before the record first lands ([the reference, "Adding a record"](../../.pkit/decisions/README.md#adding-a-record)).
-- **With your agent:** ask it to "use the decision-author skill to record that we squash-merge every pull request". The skill picks the namespace with you, stamps the record and drafts its body.
+- **Its points:** give each part of the decision a heading of its own, `### 1. Title`, whose number it keeps for good. A decision of one part has no points, so delete the stamped heading before the record first lands. A deferred build keeps it, even as the one part ([the reference, "Adding a record"](../../.pkit/decisions/README.md#adding-a-record)).
+- **A deferred build:** a point may commit that a part is built later, once something outside your planned work happens, such as evidence still to come. Name that point in the record's front matter, under `deferred-builds`, with what starts it ([the reference, "Writing a record"](../../.pkit/decisions/README.md#writing-a-record)). Say point 4 builds a cache once measurements show the same reads repeating: the field holds `"4": "once measurements show the same reads repeating"`.
+- **With your agent:** ask it to "use the decision-author skill to record that we squash-merge every pull request". The skill picks the namespace with you, stamps the record and drafts its body. It names each deferred build, and tells you that an open issue must claim each before you accept the record. The claim holds until the part is built, or another record takes it up, cancels it or replaces its record ([the reference, "Writing a record"](../../.pkit/decisions/README.md#writing-a-record)).
 - **How agents find it:** a record is cited, not loaded into each session. An agent reads it where a rule or a skill cites it, or where an anchor ties it to the files a change touches. Before a change, an agent runs `pkit refs records-for` on those files (core rule 22, and [the reference, "Finding the records a path leads to"](../../.pkit/decisions/README.md#finding-the-records-a-path-leads-to)).
 
 Before you push, fetch the default branch:
@@ -208,7 +221,7 @@ Before you push, fetch the default branch:
 git fetch origin
 ```
 
-Then run `pkit decisions validate`, which checks each record's id and points ([the reference, "Checking a record's points"](../../.pkit/decisions/README.md#checking-a-records-points)). Then run `pkit decisions check-diff`, which compares your change with the default branch where your branch left it, and with what landed there since. Below, another change lands an accepted record on the default branch, under the number your branch took:
+Then run `pkit decisions validate`, which checks each record's id, points and names ([the reference, "Checking a record's points"](../../.pkit/decisions/README.md#checking-a-records-points)). Then run `pkit decisions check-diff`, which compares your change with the default branch where your branch left it, and with what landed there since. Below, another change lands an accepted record on the default branch, under the number your branch took:
 
 ```console
 $ git switch -qc squash-merge
@@ -309,11 +322,11 @@ $ pkit decisions check-diff 2>/dev/null
     PRJ-001 (`.pkit/decisions/project/PRJ-001-squash-merge.md`): point 2 (The pull request title becomes the message) removed and point 3 (The pull request title becomes the message) added
 $ echo '## Amendment (2026-11-02)' >> .pkit/decisions/project/PRJ-001-squash-merge.md
 $ pkit decisions validate
-  Validated 1 decision record(s) and 24 rule(s). No id collisions found.
+  Validated 1 decision record(s) and 25 rule(s). No id collisions found.
   1 warning(s) of revision narration, which do not fail the check (.pkit/decisions/README.md, "Refining an accepted record"):
     .pkit/decisions/project/PRJ-001-squash-merge.md:30
       → amendment heading "## Amendment (2026-11-02)" — a record states what is true; git history is its change log.
-  0 error(s) and 1 warning(s) on records' points (COR-058 point 7):
+  0 error(s) and 1 warning(s) on records' points and names (COR-058 point 7, COR-067 point 2, COR-076 point 6):
     warning  .pkit/decisions/project/PRJ-001-squash-merge.md#2
       → the ids skip `2`: no point holds it, and `retired-points` does not retire it. A dropped point keeps its id in `retired-points`, with a stub where it was (COR-058 points 3 and 4).
 ```
@@ -326,5 +339,5 @@ To supersede a record, and to leave the methodology's alone ([the reference, "Re
 - **A record replaced whole:** the new record's `supersedes:` names the old one. In the old record, set `status: superseded`, and put a *Superseded by …* line at the top of its body. Leave the rest as it stood, and in an ADR also set `superseded_by:`.
 - **A record overturned only in part** stays `accepted`, and its top line reads *Partially superseded by …*. The new record's `supersedes:` does not name it.
 - **Naming and making these edits:** as [Have a person accept it](#have-a-person-accept-it) says.
-- **Within one namespace:** a record supersedes only a record of its own namespace, so an ADR never supersedes a `PRJ-` record.
+- **Within one id-space:** a record supersedes only a record numbered with it, so an ADR never supersedes a `PRJ-` record ([the reference, "Two further id-spaces"](../../.pkit/decisions/README.md#two-further-id-spaces)).
 - **The methodology's records,** and an installed capability's: never edit one, since the next sync overwrites the edit ([COR-001](../../.pkit/decisions/core/COR-001-content-mechanisms.md)). Propose the change where the record is kept.

@@ -19,7 +19,25 @@ pkit:
         - .pkit/lifecycle/capability_records.py
         - .pkit/agents/definition_source.py
         - .pkit/adapters/claude-code/undeploy-capability.sh
-      record: [COR-001, COR-005, COR-007, COR-010, COR-013, COR-017, COR-030, COR-031, COR-041, "COR-051#3", "COR-053#6", COR-061, "ADR-059", "ADR-065#7", "ADR-065#11", ADR-087, "ADR-088#5", ADR-040]
+      record:
+        - COR-001
+        - COR-005
+        - COR-007
+        - COR-010
+        - COR-013
+        - COR-017
+        - COR-030
+        - COR-031
+        - COR-041
+        - "COR-051#3"
+        - "COR-053#6"
+        - COR-061
+        - "ADR-059"
+        - "ADR-065#7"
+        - "ADR-065#11"
+        - ADR-087
+        - "ADR-088#5"
+        - ADR-040
       artefact:
         - .pkit/lifecycle/manifest.md#discovery-what-a-capability-would-connect-to
         - .pkit/lifecycle/manifest.md#a-data-points-question
@@ -94,7 +112,7 @@ agent_choices:
 3. **Capability dependencies (COR-030), in both directions.**
    - **The ranges the capability declares.** Each required dependency in its `requires_capabilities` must be installed. Each installed dependency's recorded version must fall within the declared semver range. An optional dependency that is not installed passes. Refuse with an actionable hint that names what to install or upgrade first, and never install anything automatically.
    - **The ranges declared on it.** Its version must fall within each range an installed capability declares for it, whether that entry is required or optional. Outside one, warn, naming each such dependent and its range, and refuse unless `--force` is given. Under `--force` the warning is still printed and the install proceeds, as an upgrade of a dependency does ([`upgrade-flow.md`, "Per-component upgrade"](upgrade-flow.md#per-component-upgrade) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). The check is the upgrade's own, with the same range comparison.
-4. **Mandatory process connections (COR-053 point 6).** Every `depends-on` entry the capability marks mandatory must find its upstream, at an equal interface version where it names one. Refuse, one line per unmet mark with its reason ([`upgrade-flow.md`, "Mandatory process connections"](upgrade-flow.md#mandatory-process-connections-cor-053-point-6) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). Never install anything automatically.
+4. **Mandatory process connections (COR-053 point 6).** Every `depends-on` entry the capability marks mandatory must find its upstream, at an equal interface version where it names one. Every contribution it marks mandatory must find its data point, at the version it targets. Refuse, one line per unmet mark with its reason ([`upgrade-flow.md`, "Mandatory process connections"](upgrade-flow.md#mandatory-process-connections-cor-053-point-6) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). Never install anything automatically.
 5. **Rule-set names (COR-051 point 3).** No rule set the capability ships may take a name that a project rule set already declares. A set's name is in each of its rule ids, so the clash could not be undone once installed. Refuse, one line per clash, naming the set, the capability's file and the project's.
 6. **Naming collision detection.** The new capability's skills and agents must not collide with names already installed, and interactive resolution is available.
    - **An agent's collisions:** an agent collides with each definition of its name that counts, the project's, another installed capability's or core's. The agents area's picker answers which count, loaded from the release the command brings.
@@ -138,7 +156,7 @@ agent_choices:
 - **The checks it shares:**
   - backbone satisfaction
   - capability dependencies in both directions, with the same `--force`
-  - mandatory process connections
+  - mandatory connections
   - collision detection against *other* installed content
 - **The checks it skips:**
   - "exists in kit source", since the tree in the repository *is* the source
@@ -159,7 +177,7 @@ It refuses with the structural problems listed. This is self-validation, not sou
 `pkit capabilities uninstall` first runs three refusal checks, and `--force` defeats each. `--plan` runs before them and stops there, writing nothing ([`manifest.md`, "Discovery"](manifest.md#discovery-what-a-capability-would-connect-to)).
 
 1. **Declared dependents (COR-030).** If any installed capability lists this one as a required dependency in its `requires_capabilities`, refuse and name the dependents. The operator must uninstall or upgrade the dependents first. An optional dependency never blocks the uninstall. The dependent works without the capability it names, and its own runtime guard covers the absence.
-2. **Mandatory process connections (COR-053 point 6).** If the removal would leave another capability's mandatory `depends-on` mark unmet, warn and refuse. The warning names each counterpart with its mark's reason. Under `--force` the warning is still printed and the removal proceeds ([`upgrade-flow.md`, "Mandatory process connections"](upgrade-flow.md#mandatory-process-connections-cor-053-point-6) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
+2. **Mandatory process connections (COR-053 point 6).** If the removal would leave another capability's mandatory mark unmet, on a `depends-on` entry or a contribution, warn and refuse. The warning names each counterpart with its mark's reason. Under `--force` the warning is still printed and the removal proceeds ([`upgrade-flow.md`, "Mandatory process connections"](upgrade-flow.md#mandatory-process-connections-cor-053-point-6) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 3. **References.** Refuse, and list the references, where either of these holds:
    - an adopter-authored file cites the capability, by a citation token or a path reference
    - a project rule set's `inherits` names one of its method sets, read as data whatever the list's form (COR-017). The project rule set that install created is one.

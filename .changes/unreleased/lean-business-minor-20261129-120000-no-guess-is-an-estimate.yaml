@@ -1,0 +1,17 @@
+component: lean-business
+kind: minor
+custom:
+  category: Changed
+body: >
+  An experiment's estimate may be a deliberate "no guess" (#3594, DEC-005).
+  `pkit lean record-estimate <experiment> --no-guess` records a skip, with who
+  gave it and the day, and the declaring gate counts it as an estimate, as it
+  counts a guess. Each person gives one estimate on an experiment, a guess or
+  a skip, and it is final: `record-estimate` now refuses a second by the same
+  person, where it replaced the first before, and the check fails two by one
+  person with the label `estimates`, whether a command or a hand edit wrote
+  them. Before it saves a guess, the command's question reads the number back
+  ("Your guess: 6. Save it?"), so a typo is caught before it becomes final.
+  An entry of an experiment's `estimates` holds `by` and either `value` or
+  `skipped`, the day of the skip. The skill offers the two answers with no
+  recommendation.

@@ -12,7 +12,13 @@ pkit:
         - .pkit/capabilities/living-docs/scripts/_lib/spaces.py
         - .pkit/capabilities/living-docs/scripts/_lib/binding.py
         - .pkit/capabilities/living-docs/scripts/validate.py
-      record: ["living-docs:DEC-001", "living-docs:DEC-002", COR-049, COR-050, COR-051, COR-056]
+      record:
+        - "living-docs:DEC-001"
+        - "living-docs:DEC-002"
+        - COR-049
+        - COR-050
+        - COR-051
+        - COR-056
       artefact:
         - RS-LDOC-001
         - RS-LDOC-002

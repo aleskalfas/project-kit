@@ -12,12 +12,30 @@ shape: titles.yaml's title checks per type, per-type required sections,
 classification axes presence + uniqueness, parent-ref first line, and
 the use cases the body cites in its `## Use cases` section against the
 use-case point, read only for a Feature or Task body that cites one
-(DEC-054), and the decision ids the body cites, asked of the backbone
-only for a body that cites one (DEC-010). Emits findings tagged by the
+(DEC-054), the decision ids the body cites, asked of the backbone
+only for a body that cites one (DEC-010), and, on a Task, each hint of a
+wait no wait of the Task names, as filing and editing flag it, a warning
+([project-management:DEC-085-issue-waits] point 7, `_lib/wait_filing`).
+Emits findings tagged by the
 severity tokens from validation-severity.yaml (hard-reject /
 bypassable-with-audit / warning).
 The body's required sections and universal rules are read by
 `_lib/body_rules`, the reader create-issue and edit-issue share.
+
+The issue's parent is held to issue-types.yaml's containment graph
+([project-management:DEC-005-linking-and-containment]), under either hierarchy
+mode: an issue already under a parent its type may not sit under is reported —
+never rewritten — at a hard-reject in either phase, since `move-issue` refuses
+to move it, and the finding names the re-parent that mends it
+(`containment_graph.existing_parent`, `containment_graph.parent_findings`). The
+parent judged is the one the containment seam resolves
+(`containment.resolve_parent`, one read of the issue's record): the native parent
+wherever one was read, else the one the first line asserts under an issue
+type's own label. Its type is read once more, only where there is a parent to
+judge; both types are told as every check tells them
+(`containment_graph.issue_type`). A parent that cannot be read, or one in
+another repository, is reported at warning as not checked, never as a
+violation; an issue or a parent whose type cannot be told draws nothing.
 
 Which substrate carries each classification axis — and therefore what the
 presence gate may demand — is asked of `_lib/axis_carriage`, never of the board
@@ -76,11 +94,17 @@ from _lib import (
     body_parent_ref,
     body_rules,
     bootstrap_gate,
+    build_claims,
     classification_rules,
+    containment_graph,
     decision_ids,
     missing_card,
     title_rules,
     use_case_citations,
+    wait_filing,
+    wait_writes,
+    waits,
+    waits_key,
 )
 from _lib import lifecycle_inference as infer
 from _lib.gh import gh_get_issue, load_adopter_config
@@ -97,6 +121,7 @@ from _lib.placeholder_detection import (
 )
 from _lib.state_issues import is_state_issue
 from _lib.structural_type import infer_structural_type
+from _lib.sync_switch import repo_root
 
 SEVERITY_HARD_REJECT = "hard-reject"
 SEVERITY_BYPASSABLE = "bypassable-with-audit"
@@ -212,6 +237,9 @@ def main() -> int:
         else axis_labels.HIERARCHY_GATED
     )
 
+    # One lookup of the records the body cites, shared by the check of its ids
+    # and of its hints of a wait.
+    lookup = decision_ids.once(decision_ids.lookup)
     findings = _validate_issue(
         issue=issue,
         issue_types=issue_types,
@@ -224,15 +252,19 @@ def main() -> int:
         phase=args.phase,
         hierarchy=hierarchy,
         substrate_map=substrate_map,
+        issue_number=args.issue_number,
         # The use-case point (DEC-054): read only for a Feature or Task body
         # that cites a use case.
         use_cases=use_case_citations.read_point,
         # The records (DEC-010): asked of the backbone only for a body that
         # cites a decision id.
-        records=decision_ids.lookup,
+        records=lookup,
         # The issue's card on the configured board (DEC-019): read through the
         # board read seam only where a board is configured.
         membership=_read_membership,
+        # The hints of a wait in a Task's body that no wait names (DEC-085
+        # point 7), read only for a Task.
+        wait_hints=_wait_hints(capability_root, config, issue_types, classification, lookup),
     )
 
     if args.json:
@@ -268,10 +300,16 @@ def _validate_issue(
     phase: str = PHASE_TRANSITION,
     hierarchy: str = axis_labels.HIERARCHY_GATED,
     substrate_map: axis_labels.SubstrateMap | None = None,
+    issue_number: int | None = None,
     use_cases: use_case_citations.Reader | None = None,
     records: decision_ids.Reader | None = None,
     membership: MembershipReader | None = None,
+    wait_hints: WaitHints | None = None,
 ) -> list[Finding]:
+    """The issue's findings. ``issue_number`` given, the containment check is
+    made — the one check that reads the tracker: the issue's record, for its
+    native parent, and its parent's, for the parent's type; omitted, it is
+    not."""
     findings: list[Finding] = []
     title = str(issue.get("title", ""))
     body = str(issue.get("body") or "")
@@ -728,7 +766,12 @@ def _validate_issue(
         # Parent-ref first line.
         type_entry = (issue_types.get("types") or {}).get(structural_type)
         if isinstance(type_entry, dict):
-            parent_ref_optional = bool(type_entry.get("parent_ref_optional", False))
+            # A watch issue sits under no parent (DEC-087 point 2), so none is
+            # required of it: `_lib/claim_filing` refuses one given.
+            parent_ref_optional = (
+                bool(type_entry.get("parent_ref_optional", False))
+                or build_claims.read(body).is_watch
+            )
             parent_ref_form = str(type_entry.get("parent_ref_form", ""))
             # Skip when the marker is malformed — the marker finding above already
             # names the real problem; a parent-ref finding here would be misleading.
@@ -799,6 +842,27 @@ def _validate_issue(
                             )
                         )
 
+        # The issue's parent, held to the containment graph (DEC-005) whatever
+        # the hierarchy mode, since the graph carries no knob to soften
+        # (DEC-036 D4), and not rewritten. The parent judged is the one the
+        # containment seam resolves — the native parent wherever one was read,
+        # else the one the first line asserts — and both types are told as every
+        # check tells them, by `containment_graph.issue_type`, so the writers,
+        # `move-issue` and this report cannot type a pair two ways.
+        if issue_number is not None:
+            existing = containment_graph.existing_parent(
+                config,
+                issue_number,
+                title=title,
+                labels=labels,
+                body=body,
+                issue_types=issue_types,
+                classification=classification,
+                substrate_map=substrate_map,
+            )
+            for severity, label, detail in containment_graph.parent_findings(existing, issue_types):
+                findings.append(Finding(severity, label, detail))
+
         # Residual-placeholder detection per DEC-031.
         if capability_root is not None:
             for sev, label, detail in detect_placeholder_residuals(
@@ -827,8 +891,54 @@ def _validate_issue(
     # body that cites one; None asks nothing.
     for sev, label, detail in decision_ids.findings(body, body_format, records):
         findings.append(Finding(sev, label, detail))
+    # The hints of a wait in a Task's body that no wait of the Task names
+    # (DEC-085 point 7), each a warning. `wait_hints` reads the issue's waits,
+    # and only for a Task; None reads nothing.
+    if wait_hints is not None and structural_type == "task":
+        number = issue.get("number")
+        for sev, label, detail in wait_hints(body, number if isinstance(number, int) else None):
+            findings.append(Finding(sev, label, detail))
 
     return findings
+
+
+#: The hints of a wait in a Task's body, given the body and the issue's number.
+WaitHints = Callable[[str, "int | None"], "list[tuple[str, str, str]]"]
+
+
+def _wait_hints(
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    classification: dict | None,
+    lookup: decision_ids.Reader,
+) -> WaitHints:
+    """The reader of the hints of a wait in a Task's body (``_lib/wait_filing``), with
+    the key of waits as the copy at hand holds it, as an edit reads it."""
+
+    def read(body: str, number: int | None) -> list[tuple[str, str, str]]:
+        substrate_map = axis_labels.load_substrate_map(capability_root)
+        selection = axis_labels.waits_selection(substrate_map)
+        reader = waits.Reader(
+            config,
+            selection=selection,
+            issue_types=issue_types,
+            classification=classification,
+            substrate_map=substrate_map,
+        )
+        writer = wait_writes.Writer(
+            config,
+            reader=reader,
+            selection=selection,
+            key_on=waits_key.read(capability_root).on,
+            issue_types=issue_types,
+            capability_root=capability_root,
+        )
+        given = wait_filing.Body(body=body, before=None, issue=number, task=True)
+        records = wait_filing.record_states(repo_root(capability_root), issue=number, lookup=lookup)
+        return wait_filing.hints(given, writer=writer, reader=reader, records=records)
+
+    return read
 
 
 def _expected_type_prefixes(

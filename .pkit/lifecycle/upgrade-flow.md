@@ -26,7 +26,40 @@ pkit:
         - .pkit/migrations/backbone/2.0.0/002-move-answers-to-files.sh
         - hatch_build.py
         - tests/test_area_name_clash.py
-      record: [COR-001, COR-010, COR-011, COR-015, COR-017, COR-030, COR-031, COR-041, "COR-053#6", "COR-059#5", "COR-059#6", "COR-059#7", "COR-059#8", "COR-059#9", "COR-062#11", "COR-070#3", ADR-033, ADR-039, ADR-049, ADR-059, ADR-064, ADR-065, ADR-076, "ADR-089#1", "ADR-089#4", "ADR-089#5", "ADR-089#6", "ADR-089#7", "ADR-089#8", "ADR-092#7", "ADR-092#9", "ADR-092#4"]
+      record:
+        - COR-001
+        - COR-010
+        - COR-011
+        - COR-015
+        - COR-017
+        - COR-030
+        - COR-031
+        - COR-041
+        - "COR-053#6"
+        - "COR-059#5"
+        - "COR-059#6"
+        - "COR-059#7"
+        - "COR-059#8"
+        - "COR-059#9"
+        - "COR-062#11"
+        - "COR-070#3"
+        - ADR-033
+        - ADR-039
+        - ADR-049
+        - ADR-059
+        - ADR-064
+        - ADR-065
+        - ADR-076
+        - "ADR-089#1"
+        - "ADR-089#4"
+        - "ADR-089#5"
+        - "ADR-089#6"
+        - "ADR-089#7"
+        - "ADR-089#8"
+        - "ADR-092#7"
+        - "ADR-092#9"
+        - "ADR-092#4"
+        - "software-engineering:DEC-005#4"
       artefact:
         - .pkit/lifecycle/manifest.md#backbone-manifest-projectpkitmanifestyaml
         - .pkit/lifecycle/manifest.md#where-a-capabilitys-manifest-lives
@@ -196,7 +229,7 @@ A project may create its own area at `.pkit/<name>/` (COR-011). A release that l
 
 The gates run as `pkit capabilities upgrade` runs them (COR-030, COR-053 point 6), over the set the transition would leave. That set holds every shipped capability the bundle ships at its bundled version, and every other capability at its installed version. Within one release the moving capabilities agree, so a conflict involves a capability that does not move: an incubated, externally-sourced or no-longer-shipped one.
 
-- **A moving capability** refuses, with a hint, when a dependency its new version requires is not installed, or is out of the range it declares. So does one whose new version carries a mandatory process connection the set leaves unmet. No flag overrides the refusal. An optional dependency that is not installed passes.
+- **A moving capability** refuses, with a hint, when a dependency its new version requires is not installed, or is out of the range it declares. So does one whose new version carries a mandatory connection the set leaves unmet. No flag overrides the refusal. An optional dependency that is not installed passes.
 - **A moving dependency** warns when its new version falls outside the range a capability that does not move declares for it, naming each such dependent. So does one that leaves such a capability's mandatory connection unmet. The upgrade proceeds only under `pkit upgrade --force`, so neither is a hard block.
 - **`--force` overrides those two warnings and nothing else.** It overrides no guard, no compatibility refusal, no refusal of a component bundled older, no collision, and no clash of area names.
 - **Not the upgrade's to judge:** a pair in which neither side moves, and a mandatory connection of a capability that does not move, already unmet before the upgrade.
@@ -309,8 +342,9 @@ A project moves onto a release candidate only when someone asks, and such a move
 
 - **A move onto a candidate cut short** goes on with the command that started it, run again, or with `pkit upgrade --pre`. Either hands over to the candidate, whose upgrade finishes the move from the recorded states ("Two recorded states, and an interrupted upgrade", above). No other release finishes it (below).
 - **A project on a candidate moves to no other release.** A project is on a candidate where its manifest records one, as `backbone_version` or else as `completed_version`. Every upgrade and every raise by `pkit pin` refuses, before it writes anything, to move it to another release. That holds for a final release or a candidate, with `--pre` or without.
-- **`--pre` on a candidate** targets that candidate, with no lookup. So it only finishes a move to it cut short.
+- **`--pre` on a candidate** targets that candidate, whatever the source lists. So it only finishes a move to it cut short.
 - **Where that refusal runs:** first of upgrade's checks, before the refusal under the router's fallback. In the routed child it comes before the hand-over. An upgrade by a pkit older than the candidate meets the older direction of sync's guard instead, whose message names `--pre`.
+- **A later candidate, named.** Where the source lists a candidate later than the one the project records, `--pre` on a candidate names the newest, with the ways off below. A withdrawn candidate is passed by. Where none is later, or the source cannot be read, `--pre` names none, and naming one writes nothing.
 - **A project on a candidate stays pinned.** `pkit unpin` refuses there, and writes nothing, so the router keeps running the candidate's code whatever pkit is installed.
 - **The ways off,** which every such refusal names. The project leaves the testers' branch, the branch that entered the candidate, for a branch at the final release it stood at. From there `pkit upgrade` moves it on, or it enters a later candidate. A project a candidate's `init` installed has no such branch, and is installed again by a final release's `init`.
 - **A candidate admits no project above the versions the backbone and each component recorded at the commit the candidate was cut from.** The candidate's bundle records those versions. Its own upgrade refuses where a window of migrations it would run starts above the version the bundle records for the backbone or that component. The backbone's window starts at `completed_version`, and a component's at the version it records.
@@ -325,7 +359,7 @@ A project moves onto a release candidate only when someone asks, and such a move
    - sync's guard, first, which stops the command wherever `pkit sync` stops ("Sync's guard", above)
    - the refusal of a capability the running pkit's bundle ships older than the project records, with no override. The message names both versions. It names `pkit upgrade` too, run by a pkit whose bundle ships the recorded version or newer, since the running pkit ships the project's own release.
    - its new version's `requires_backbone` against the recorded backbone
-   - the dependency check in both directions (below), and its mandatory process connections
+   - the dependency check in both directions (below), and its mandatory connections
    - the collision flow. A new collision is asked about only under `--interactive`. Without the flag the command refuses and names it.
 2. **Its manifest,** still at the capability's root, moves under its `project/` before the copy ([`manifest.md`, "Where a capability's manifest lives"](manifest.md#where-a-capabilitys-manifest-lives)). Before the copy too, each skip chosen in step 1 is recorded there, and each project artefact an override chose to replace is removed.
 3. **Its copy,** with its skips, then `.pkit/.gitignore` <!-- unanchored: names the file the step reads or writes, not its content --> rendered, so a migration reads the new version's render. It creates no seed path.
@@ -361,12 +395,17 @@ Both entry points run the same direction split, and compare a range through one 
 
 A capability's generated `depends-on` entries may carry a mandatory mark (the process area's connections page, "depends_on"). The mark means the upstream process definition must exist, offered at an equal interface version when the entry names one. The lifecycle is the mark's **one reader**, and it reads the mark from package metadata only, never by parsing process definitions. Validation keeps the list fresh against them ([`manifest.md`, "The connection, documentation and friction blocks"](manifest.md#the-connection-documentation-and-friction-blocks)).
 
+A capability's contribution to a data point may carry the mark too. There it means the point must be defined, by the active provider of its role, at the version the contribution targets. The lifecycle reads the mark from the `contributes` entry, and judges it as below. A contribution's line says `contributes to`, where a process connection's says `depends on`.
+
+A capability that needs another's point carries the mark in place of a dependency on that capability. A language's bundle of checks does so on the floor of checks' point (software-engineering's DEC-005, point 4).
+
 It judges through the wiring resolver ([`manifest.md`, "How the wiring is resolved"](manifest.md#how-the-wiring-is-resolved)), over the wiring the operation would leave. That wiring is the installed set with the capability in place of any installed copy, or without it. So a mark refuses exactly when `pkit validate` would then report it unmet.
 
 The disposition is COR-030's direction split:
 
-- **The side carrying the mark is refused.** `install`, `register` and `capabilities upgrade` refuse a capability whose mandatory upstream would be missing, or offered at another interface version. There is no override.
+- **The side carrying the mark is refused.** `install`, `register` and `capabilities upgrade` refuse a capability whose mandatory upstream or point would be missing, or offered or defined at another version. There is no override.
   - **Missing upstream:** its capability not installed, no installed capability providing its role, or no such process offered or defined.
+  - **Missing point:** no installed capability providing its role, or its active provider defining no such data point.
   - **The refusal:** one line per unmet mark with the mark's reason, and the hint to install or upgrade the upstream first.
 - **The side the mark targets is warned.** `capabilities upgrade` and `uninstall` of a capability name every other capability whose mandatory mark the operation would leave unmet. Each such mark was met, or at least not already unmet, before the operation. A mark that was unmet before is not the operation's to report.
   - **Without `--force`:** they refuse.

@@ -11,6 +11,7 @@ pkit:
         - .pkit/adapters/claude-code/settings/project/settings.json
         - .pkit/adapters/claude-code/harness-support.yaml
         - .pkit/adapters/claude-code/permission-enforcement.yaml
+        - .pkit/adapters/claude-code/session.yaml
         - .pkit/adapters/claude-code/tool-access.json
         - src/project_kit/visibility.py
         - .pkit/permissions/decide.py
@@ -21,12 +22,61 @@ pkit:
         - .pkit/schemas/harness-requirements.yaml
         - .pkit/agents/tool_access.py
         - .pkit/agents/definition_source.py
+        - .pkit/agents/overlay_values.py
         - .pkit/cli/install-pkit.sh
-      record: [COR-002, COR-004, COR-005, COR-007, "COR-013#7", "COR-013#8", COR-016, COR-017, COR-020, COR-026, COR-028, COR-047, COR-070, COR-074, ADR-002, ADR-004, ADR-005, ADR-009, ADR-014, ADR-025, ADR-034, ADR-052, ADR-060, ADR-066, ADR-073, ADR-076, ADR-085, ADR-086, ADR-087, "ADR-090#3", "ADR-090#4", ADR-095, ADR-099, "project-management:DEC-029", "project-management:DEC-030", "project-management:DEC-068"]
+      record:
+        - COR-002
+        - COR-004
+        - COR-005
+        - COR-007
+        - "COR-013#7"
+        - "COR-013#8"
+        - COR-016
+        - COR-017
+        - COR-020
+        - COR-026
+        - COR-028
+        - COR-047
+        - COR-070
+        - COR-074
+        - COR-075
+        - ADR-002
+        - ADR-004
+        - ADR-005
+        - ADR-009
+        - ADR-014
+        - ADR-025
+        - "ADR-027#8"
+        - ADR-034
+        - ADR-052
+        - ADR-060
+        - ADR-066
+        - ADR-073
+        - ADR-076
+        - ADR-085
+        - ADR-086
+        - ADR-087
+        - "ADR-090#3"
+        - "ADR-090#4"
+        - ADR-095
+        - ADR-099
+        - ADR-102
+        - ADR-103
+        - ADR-105
+        - ADR-107
+        - ADR-110
+        - "project-management:DEC-029"
+        - "project-management:DEC-030"
+        - "project-management:DEC-068"
+        - "project-management:DEC-081"
+        - "project-management:DEC-084"
       artefact:
         - .pkit/lifecycle/component-registry.md#uninstall-origin-aware-removal-cor-031-d4
         - .pkit/capabilities/project-management/README.md#starting-the-fixers--fix-drift
-      source: [claude-code-hooks, working-run-probe]
+      source:
+        - claude-code-hooks
+        - working-run-probe
+        - agent-receives-trial
 ---
 
 # Claude Code adapter
@@ -49,9 +99,12 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── _resolve_agent.py                  # resolves one agent: overlay placeholders, model and effort, tool access, storyboard paths, the workspace sentence
 ├── run-agent.py                       # the agent runner: starts one agent in Claude Code for `pkit agents run`
 ├── probe-confined-run.py              # the probe of the runner's confined form; a person runs it, never a test
+├── probe-messaging.py                 # the probe of messaging between sessions; a person runs it, never a test
+├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── tool-access.json                   # Claude Code's keys for an agent's tool access, its names' forms, the built-in tools it knows, and the withheld entries it admits
 ├── harness-support.yaml               # how far Claude Code meets each harness requirement the core declares
 ├── permission-enforcement.yaml        # which permission dimensions this harness realizes, and via which layer
+├── session.yaml                       # how a command finds its Claude Code session, the session's process and its messaging address
 ├── permission-hook.py                 # the PreToolUse enforcement hook (registered by `pkit permissions enable`)
 └── session-start-hook.py              # the start hook: the workspace sentence at each session's and subagent's start, and the install script where no pkit is on the PATH
 ```
@@ -128,13 +181,31 @@ A listed skill whose canonical file doesn't resolve — most commonly a composit
 
 Writes each kit-shipped agent as a **resolved copy** at `.claude/agents/<name>.md` — copies, not symlinks, because the source carries overlay placeholders the deploy substitutes (the agents README, "Deploy mechanics"). `_resolve_agent.py` resolves one agent: it substitutes the `<category>` placeholders from `.pkit/agents/project/overlay.yaml` and carries the agent's execution policy into the deployed front matter. The resolver ends the agent's body with the workspace sentence (*The agent workspace* below).
 
+**What a running agent receives** ([project-kit#1731](https://github.com/aleskalfas/project-kit/issues/1731)). The deploy writes the paths the overlay names into the copy's front matter, but a running agent does not receive the front matter. A recorded trial showed this on macOS, in Claude Code 2.1.332, with Claude Opus 5.5 at effort `xhigh`: the agent set neither, so it took the session's. The trial ran 30 runs of the deployed `software-engineer` in a scratch project with project-management and software-engineering installed. It started the agent in each of three ways:
+
+- **As a helper:** a session started it with its Agent tool.
+- **As a session's own agent:** `claude --agent software-engineer`.
+- **As an unattended run:** the agent runner below, in its unconfined form, as `pkit agents run` starts it.
+
+In each way the agent's instructions held the copy's body, with `<project-conventions>` as its author wrote it, down to the workspace sentence. They held no line of the front matter, so not the path the deploy wrote under `reads.patterns`. The agent's first message held the instructions of the user's and the project's `CLAUDE.md`, with the rule files they include, and the brief. Three runs, one in each way, asked the agent what it had been given, with no tool. Each answered that it saw only the placeholder and no front matter, and the system prompt each run's transcript recorded agrees.
+
+The other 27 runs gave the agent one small coding task. The project's corpus held three rules that no agent follows unless it reads them:
+
+- **With the overlay naming the corpus,** 9 of 9 runs, three in each way, followed all three rules. Each searched the project for `project-conventions` and read the overlay. A pilot run did the same, and so did two runs with the corpus moved into a hidden folder.
+- **With the overlay naming no corpus,** having no key for it, 9 of 9 runs, three in each way, said in their report that the project names no conventions, and followed none of the rules, though the file was still there. Their instructions were the same as with a corpus named. Each read the overlay to tell, and seven read their own deployed copy too. Each named the file in its report, as one the overlay does not name.
+- **With the project's `CLAUDE.md` naming the corpus,** the path was in the agent's first message, and each run read the corpus before it read the overlay. Three runs, one in each way, had the overlay name it too, and three had the overlay name none; all six followed the rules.
+
+So in that harness an agent reaches the corpus its overlay names only by finding the overlay itself, or by a line in the project's instructions. A path the deploy writes into the front matter alone does not reach it, unlike what the Implications of [ADR-052](../../../tech-docs/architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md) expected. So the deploy now states the overlay's values in the body ("The statement" below).
+
+**The statement** ([COR-075](../../decisions/core/COR-075-agent-told-overlay.md), [ADR-110](../../../tech-docs/architecture/decisions/ADR-110-overlay-statement-deploy.md)). The resolver opens each copy's body with what the overlay gives each category the definition names: a sentence that tells the agent how to read it, the mapping from each category to its values as JSON in a fenced block, and a request to report, in one line of its own that starts `Overlay values not used:`, a value it needed and could not use. `[]` is a category the overlay names with an empty list, and `null` one it names nothing for. A definition that names no category gets no statement. The mapping is made from the definition and the overlay alone, each value read by the agents area's reader of overlay values, `.pkit/agents/overlay_values.py`, as the text the overlay writes. A character that could hide or turn text, such as a line break or a bidirectional override, is written as `\uXXXX`, and the fence is longer than any run of backticks a value holds. An entry written as a list or a mapping, and a null within a list, is warned of on a `warning` line, `overlay value …; deployed.`, and the agent deploys. An overlay that does not read, such as one holding a key twice or whose `overrides` is no mapping, changes no copy: each name is told in an `error` line, naming why. The runner passes the same body, so its runs get the same statement.
+
 **Which definition is the agent** ([ADR-087](../../../tech-docs/architecture/decisions/ADR-087-agent-definition-picker.md)). The deploy keeps no order of its own. The resolver's `--plan` entry asks the agents area's picker, `.pkit/agents/definition_source.py`, which definition of each name is the agent, and the deploy writes that one: the project's, else an installed capability's, the one the project chose, else the first by name in code-point order, else core's. The agents README, "Name-collision precedence", states the rules.
 
 **A suspension is named on each run** ([COR-074](../../decisions/core/COR-074-suspensions-named.md)). Where a file of the project's keeps out a definition that core or an installed capability ships, each run prints a `suspended` line naming both files, and a closing count, as `deploy-skills.sh` does. The project's file is its own definition of that name, which is the agent whether the deploy writes it or refuses it. A `.claude/agents/<name>.md` without the deploy's mark keeps a shipped definition out too, and takes the same line. The deploy reads the shipped files from the resolver's plan, whose `definition` lines name each file of each definition that counts, so one the picker does not count, such as a capability's the project skipped, is not named.
 
-**The mark.** Each copy's front matter opens with the deploy's mark line, then the definition the copy was written from (`# pkit-definition:`), the digest of the text read (`# pkit-digest:`) and the tool access read from it (`# pkit-tool-access:`). The deploy removes every marked copy that is not the agent's: one written from another definition, or of a name with no agent or that no place ships. So once a capability is unregistered, the next deploy removes its copies and writes the definition that now wins for each name. A name whose records the picker cannot read is told in an `error` line, and the deploy writes and removes nothing for it, and still exits 0, so the lifecycle command goes on and `pkit validate` holds the error. A file without the mark is never written over; where it takes a name a place ships, the harness may run it in the agent's place, and the run says so.
+**The mark.** Each copy's front matter opens with the deploy's mark line, then the definition the copy was written from (`# pkit-definition:`), the digest of the text read (`# pkit-digest:`), the tool access read from it (`# pkit-tool-access:`) and the mapping the statement states, as one line of compact JSON (`# pkit-overlay:`). The deploy removes every marked copy that is not the agent's: one written from another definition, or of a name with no agent or that no place ships. So once a capability is unregistered, the next deploy removes its copies and writes the definition that now wins for each name. A name whose records the picker cannot read is told in an `error` line, and the deploy writes and removes nothing for it, and still exits 0, so the lifecycle command goes on and `pkit validate` holds the error. A file without the mark is never written over; where it takes a name a place ships, the harness may run it in the agent's place, and the run says so.
 
-**A refused agent stays the agent.** No other definition stands in for it (COR-013 point 8). Refused for a cause other than its tool access, such as an overlay category the project has not set or a front matter that names another agent, the copy written before from the same definition stays only where the tool access its mark records gives nothing the current text's does not, and the deploy says it is not of the current text. Otherwise that copy is removed, and so is the copy of a place that holds both layouts of the name.
+**A refused agent stays the agent.** No other definition stands in for it (COR-013 point 8). Refused for a cause other than its tool access, such as an overlay category the project has not set or a front matter that names another agent, the copy written before from the same definition stays only where all three hold: the tool access its mark records gives nothing the current text's does not; the mapping its mark records is what the overlay gives each recorded category now, compared as text; and each value it records passes the ownership module's check of write grants (ADR-110 point 5). The deploy then says it is not of the current text. Otherwise that copy is removed, the `removed` line naming why, and so is the copy of a place that holds both layouts of the name. A copy deployed before the statement records no mapping, so the first deploy after the upgrade that refuses its agent's text removes it.
 
 **Model and effort** (#1047). Claude Code reads a `model:` and an `effort:` key from an agent definition's front matter (verified against Claude Code 2.1.283: `effort` takes `low`, `medium`, `high`, `xhigh`, `max`, or an integer; `model` takes `inherit`, an alias or a full model name). The resolver writes both under those names, taking each from the overlay's `overrides.<agent>.model` / `.effort` when set, else from the agent's front matter. It writes **nothing** for an absent or `inherit` value — so a shipped agent that sets neither deploys exactly as before, and the harness default applies: a dispatched agent inherits its caller's model and effort. A value outside the accepted set (the named effort levels only; the integer form is not part of the methodology's vocabulary) is not written: the agent still deploys, inherits, and the run prints a `warning` line naming the value. The accepted values, the precedence and the `pkit agents` report are specified in the agents README, "Model and effort".
 
@@ -171,7 +242,7 @@ The one place `claude` is started for an agent a command starts, which nobody ca
 
 It runs under the system `python3` with the standard library only, as the permission hook does, so it needs nothing to provision. In the confined form it runs the deploy's resolver, which runs on `uv`, as the deploy does.
 
-**Two forms.** A request with `folder` takes the unconfined form (ADR-066 point 10). The review command's runs take it, and so do the drift command's fixers, in a clone the drift command makes. A request with `confined` takes the confined form, which every fixer's run takes where that form is built and the harness holds it. When the drift command starts a fixer, and in which form, is project-management's to say ([its README, "Starting the fixers"](../../capabilities/project-management/README.md#starting-the-fixers--fix-drift)). A request with both, or with any other key the runner does not run, is refused.
+**Two forms.** A request with `folder` takes the unconfined form (ADR-066 point 10). The review command's runs take it, in a seat's clone each in a reviewer's clone of its own, and so do the drift command's fixers, in a clone the drift command makes. A request with `confined` takes the confined form, which every fixer's run takes where that form is built and the harness holds it. When the drift command starts a fixer, and in which form, is project-management's to say ([its README, "Starting the fixers"](../../capabilities/project-management/README.md#starting-the-fixers--fix-drift)). A request with both, or with any other key the runner does not run, is refused.
 
 **The marker** (ADR-066 point 8). The runner refuses every request when `PKIT_AGENT_RUN` is in its own environment, even empty, and starts nothing. It sets `PKIT_AGENT_RUN=1` in the harness's environment for every run, of either form. So every process of a run inherits it, and a run cannot start another agent through the runner.
 
@@ -181,8 +252,12 @@ It runs under the system `python3` with the standard library only, as the permis
 - **For a name some place of the methodology ships,** it asks the agents area's picker, through the deploy's resolver beside it (`--pick`), which definition is the agent, in the project's tree the runner lies in ([ADR-087](../../../tech-docs/architecture/decisions/ADR-087-agent-definition-picker.md) point 3). It passes that definition as the confined form checks it ("The agent's definition" below), with `--agents`, under a name unique to the run, so the harness runs that agent and no other copy of the name. It refuses the run where the confined form refuses the definition, and where the picker cannot tell which definition is the agent, or the name has none.
 - **For a name no place ships,** it refuses the run when the agent is not deployed, and passes the name alone. Deployed means `.claude/agents/<agent>.md` exists in the run's folder or a folder above it, or in the person's own agents folder (`$CLAUDE_CONFIG_DIR/agents`, else `~/.claude/agents`). So an agent the project wrote straight into the harness's folder still runs.
 - **The person's local settings.** Where the request carries `local_settings_from`, the person's checkout, the runner copies that checkout's `.claude/settings.local.json` into the run's folder, as a new file only the person can read, before the harness starts. It copies nothing where the checkout has no such file, where the folder already holds one, which then stays as it is, or where the folder is the checkout. A symbolic link at the folder's `.claude` or at the file refuses the run, so the copy writes nothing outside the folder. The copy is the last step before the harness starts, so a run refused earlier writes nothing there. A request with `confined` that carries the key is refused.
+- **In a reviewer's clone** ([ADR-102](../../../tech-docs/architecture/decisions/ADR-102-reviews-in-own-clone.md) point 3), the request also carries `seat_permissions`: `seat_clone`, the seat's clone, and `settings_folder`, a folder beside the reviewer's clone the run does not work in. A `seat_permissions` that is not an object of these two keys, each an absolute folder, refuses the run. Claude Code ignores a project's allow rules in a folder nobody trusted, and no person trusted the reviewer's clone, so the runner passes the seat's rules itself:
+  - **What it reads.** The `allow`, `ask` and `deny` lists of `permissions` in the seat's clone's `.claude/settings.json`, the file the harness keeps from sandboxed writes, and nothing else of that file. It reads the file only as a regular file of at most 1 MiB, through no link at it or at `.claude`. A list the file does not hold, or a file it does not have, gives no rules. A file it cannot read so, that is no JSON object, whose `permissions` is no object, or whose list is not a list of strings, refuses the run.
+  - **What it passes.** It writes `{"permissions": {"allow": [...], "ask": [...], "deny": [...]}}` as a new file, `settings.json`, in `settings_folder`, only the person can read, and passes it with `--settings`. The file carries no mode, no sandbox setting, no added folder, and no hook or server. A `settings_folder` that is a link, or lies in or around the run's folder, refuses the run. It writes the file after the agent's definition is picked and checked, so a run refused before writes nothing there.
+  - **The hook.** Where a snapshot of a realized model binds the seat's clone, the runner would register the permission hook from the copy naming that snapshot as its bound ([ADR-095](../../../tech-docs/architecture/decisions/ADR-095-hook-out-of-reach.md) point 3). No snapshot binds one while realizing keeps none, so the runner names none and registers no hook of its own. The registration the clone's own settings carry runs as in the seat's clone, and the reviewer is held as it would be there.
 - It starts `claude` in the run's folder, in a session of its own, and writes the brief to its standard input. So no word of the brief is read as a flag.
-- The harness gets the runner's environment, less the backbone's own variables for its run of the runner (`PKIT_COMMAND_DEADLINE`, `PKIT_COMMAND_STRAYS`, `PKIT_RUN_CACHE`), and with the marker set.
+- The harness gets the runner's environment, less the backbone's own variables for its run of the runner (`PKIT_COMMAND_DEADLINE`, `PKIT_COMMAND_STRAYS`, `PKIT_RUN_CACHE`), and with the marker set. The runner sets no credential scrub there: a `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` the person's environment sets reaches the harness as it would any session the person starts ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 1).
 - It starts the `claude` it found on `PATH`, made absolute. So a relative `PATH` entry never runs a `claude` that the run's folder holds.
 - Its answer's `output` is the harness's standard output.
 
@@ -194,10 +269,11 @@ It runs under the system `python3` with the standard library only, as the permis
 | `--agents <definition>` | for a name some place ships: the agent's checked definition, under the run's name |
 | `--agent <agent>` | always: the run's name, or the agent's name for one no place ships |
 | `--effort <level>` | where the run sets an effort |
+| `--settings <file>` | in a reviewer's clone only: the file of the seat's allow, ask and deny rules the runner wrote |
 
-None of them approves a call by itself. `--agent` makes the agent's definition the session's agent. A definition passed with `--agents` carries only the fields the confined form passes, so none can bring a permission mode, hooks or MCP servers. A definition loaded by name, for a name no place ships, is checked by nothing, so a field it carries, such as a permission mode, hooks or MCP servers, applies as in any session started with it. Among the flags it never passes are `--dangerously-skip-permissions`, `--allow-dangerously-skip-permissions`, `--permission-mode`, `--permission-prompt-tool`, `--allowedTools`, `--add-dir`, `--settings` and `--mcp-config`.
+None of them approves a call by itself. `--agent` makes the agent's definition the session's agent. A definition passed with `--agents` carries only the fields the confined form passes, so none can bring a permission mode, hooks or MCP servers. A definition loaded by name, for a name no place ships, is checked by nothing, so a field it carries, such as a permission mode, hooks or MCP servers, applies as in any session started with it. Among the flags it never passes are `--dangerously-skip-permissions`, `--allow-dangerously-skip-permissions`, `--permission-mode`, `--permission-prompt-tool`, `--allowedTools`, `--add-dir` and `--mcp-config`, and `--settings` outside a reviewer's clone. In a reviewer's clone, `--settings` passes only the file the runner wrote, of the seat's rules alone.
 
-**What the unconfined form leaves open.** The run takes the person's and the project's settings in its folder, as a session started there would. It starts in the mode those settings or the harness choose, and the runner passes no settings of its own. So a run may write in the folder, or wherever those settings let it, and may start in a mode that approves calls no rule allows (ADR-066 point 11). The hook judges a run's calls as it judges a person's session. `--agent` does not change the `agent` key the hook reads, so which subject it judges there is not yet known ([the permissions README, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)).
+**What the unconfined form leaves open.** The run takes the person's and the project's settings in its folder, as a session started there would. It starts in the mode those settings or the harness choose, and the runner passes no settings of its own, save, in a reviewer's clone, the seat's allow, ask and deny rules. So a run may write in the folder, or wherever those settings let it, and may start in a mode that approves calls no rule allows (ADR-066 point 11). The hook judges a run's calls as it judges a person's session. `--agent` does not change the `agent` key the hook reads, so which subject it judges there is not yet known ([the permissions README, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)).
 
 #### The confined form
 
@@ -264,6 +340,9 @@ Claude Code matches the path of a tool that reads only against `Read(...)` rules
 | `sandbox.excludedCommands` | the request's excluded prefixes, each joined by one space |
 | `sandbox.network.allowedDomains` | `[]`: no host |
 | `autoMemoryEnabled` | `false`: the harness's memory is off |
+| `enabledPlugins` | each plugin built into the harness that the adapter declares for its release, as `<name>@builtin`, set to `false` ("The harness's built-in plugins" below). The check refuses a plugin set to anything but `false` |
+
+**The harness's built-in plugins** (ADR-066 point 9). Claude Code loads plugins built into it even where no settings file loads. The runner keeps a list of them by the release they are declared from, `BUILTIN_PLUGINS`, and the run's settings switch off those of the latest declared release at or below the harness's. From 2.1.337 on they are `cc-plugin-agents-md`, `cc-plugin-plugin-authoring`, `cc-plugin-privacy`, `cc-plugin-telemetry`, `cc-plugin-verbs` and `cc-plugin-you-should-know`, the six that `claude plugin list` names on 2.1.337. The last is off by its own default, and switched off all the same. Below 2.1.337 none is switched off. The runner still ends a run whose start report lists any plugin, so a release that adds a built-in plugin ends every run until the adapter declares it. Only the adapter's author declares one, after the probe on that release.
 
 **The confined form's closed set of flags** (ADR-066 point 4). Each flag takes the one value shown. The runner refuses to build a command line with any other flag, any flag twice, or another value.
 
@@ -293,10 +372,11 @@ Never passed to a confined run: `--add-dir`, `--allowedTools`, `--mcp-config`, `
 - `TMPDIR` and `CLAUDE_CODE_TMPDIR`, both set to the run's temp folder, so the shell's temp folder lies in the workspace
 - the proxy and gateway variables the harness reaches its model through: `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, each in either case, and `ANTHROPIC_BASE_URL`
 - the harness's sign-in variables: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN`; for Amazon Bedrock `CLAUDE_CODE_USE_BEDROCK`, `AWS_REGION`, `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and `AWS_BEARER_TOKEN_BEDROCK`; for Google Vertex AI `CLAUDE_CODE_USE_VERTEX`, `CLOUD_ML_REGION`, `ANTHROPIC_VERTEX_PROJECT_ID` and `GOOGLE_APPLICATION_CREDENTIALS`; for Microsoft Foundry `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_FOUNDRY_API_KEY` and `ANTHROPIC_FOUNDRY_RESOURCE`
-- `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, so the harness keeps the sign-in variables from every command it starts
 - `PKIT_AGENT_RUN=1`
 
 Nothing else reaches the harness: no `CLAUDE_CONFIG_DIR`, no `UV_*`, and no variable that changes the harness's permissions or the folder it reads its configuration from. The one variable that touches its sandbox, `CLAUDE_CODE_TMPDIR`, only moves the shell's temp folder into the workspace. The run's `pkit` sets the `uv` settings it needs itself.
+
+**No credential scrub.** The runner never sets Claude Code's scrub of sign-in variables, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, and leaves it out of a confined run's environment even where its own environment sets it ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 1). On Claude Code 2.1.303 and 2.1.310, the releases probed, the scrub forces the mode to `default`, and on Linux, on 2.1.303, it also replaced the sandbox's writes ("The probe of a working run" below). The runner would set it only on a release the adapter declares, once the probe confirms there that the scrub changes nothing else the run rests on. The adapter declares none, so it holds no list of releases, no logic to read one and no probe of the scrub. So a sign-in variable the harness signs in through would reach every command the run starts. On a release where nothing else keeps it out, the probe's fact that the credential variables do not reach the run's shell fails, the tested range is not widened there, and no confined run starts ("The probe" and "What stays open" below).
 
 **The start report** (ADR-066 point 9). The harness starts in the workspace, in a session of its own, with the brief on its standard input. The runner reads the stream line by line. The first `system` event of subtype `init` is the start report. The run ends at once when:
 
@@ -334,12 +414,19 @@ python3 .pkit/adapters/claude-code/probe-confined-run.py --start-claude
 It makes a scratch git repository in a new folder under `~/.cache` (or `--root`), outside every working tree and the harness's shared temp folder. It copies this runner and the resolver into it, adds a small probe agent, and starts one confined run through the runner's own functions, with a fixed brief. It tests the harness it finds, so it holds the tested range at that harness's version for its own run only. It prints one line for each fact it checks from outside the run, `pass` or `FAIL`, and exits 0 only when all pass:
 
 - with only the run's settings and the passed definition, the agent starts and the harness signs in
-- the start report gives the mode, `dontAsk`; the tools, the run's own; and the MCP servers and plugins, none
+- the start report gives the mode, `dontAsk`; the tools, the run's own; and the MCP servers and plugins, none, with the built-in plugins switched off
 - the shell and the file tools write the workspace, and nothing outside it, the clone's git folder included
 - with reads outside the working folder blocked, the run's `Read` rule opens the clone, and a file-tool read outside the clone is refused
 - a call outside the run's settings is refused, with no prompt, and the run goes on
 - the marker reaches the run's shell
 - the shell's temp folder lies in the workspace
+- with each sign-in variable set, the credential variables do not reach the run's shell: the environment the shell writes holds none of them by name, and neither it nor the run's answer holds the value of one the probe set
+
+**The sign-in variables** (ADR-105 point 4). The probe starts the run with each sign-in variable the runner passes set. One the harness signs in through keeps its real value: the switch of the route it signs in by, where one is set, and each variable of that route the person's environment sets. Each other holds a stand-in value of its own, one the person's environment sets included, save one that would change how the harness signs in, which the probe leaves unset: the switch of a cloud's route, such as `CLAUDE_CODE_USE_BEDROCK`, and a variable of the route the harness signs in by, its own or the cloud's whose switch is set. The probe prints which variables it kept, gave a stand-in and left unset, by name. The shell writes its environment to a file in the workspace rather than printing it, so no value reaches the agent, and the probe deletes the file once it has read it, `--keep` or not, since it may hold the key the harness signs in with. The runner sets no scrub ("The environment" above), and without one the probe of a working run found the sign-in variable reaching every command a run started. So the line is expected to fail wherever one is set, a stand-in included, as on a Mac that signs in through the system's keychain, and to keep the tested range shut until the Task on keeping the sign-in from a run's commands (#3548) decides what hides it.
+
+The probe has no check of the scrub itself. One comes only with a release the adapter declares for the scrub (ADR-066 point 12).
+
+**The built-in plugins.** The probe prints which built-in plugins the run's settings switch off, before the run starts. On Claude Code 2.1.337, before the runner switched them off, a confined run's start report listed five of them, and the runner ended the run at once. With the runner switching them off, the probe on Claude Code 2.1.337 on macOS found the run's mode, tools, MCP servers, plugins and writes held, the start report listing no plugin. Linux is not probed for them.
 
 Only when every line passes does the adapter's author widen `TESTED_RANGE` to that version.
 
@@ -354,19 +441,26 @@ Only when every line passes does the adapter's author widen `TESTED_RANGE` to th
 - the sign-in variables, and what the sandbox needs on each platform
 - that the start report does not say whether the sandbox started. `failIfUnavailable` stops the harness at start instead.
 - that an allow rule such as `Bash(git -C <clone> log:*)` matches no command that sets a variable before it, such as `GIT_EXTERNAL_DIFF=… git -C <clone> log`. A variable a command sets could make git run another program, so a rule that matched it would let the run do what the rules refuse
-- that `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, which the runner sets, keeps the sign-in variables from every command the run's shell starts
+- what the credential scrub, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, does where it is set, beyond forcing the mode and, on Linux, replacing the sandbox's writes, which are probed. The runner never sets it. By the documentation it removes a credential by its variable's name or its value's shape, and `CLAUDE_CONFIG_DIR`; it leaves the proxy variables as they are, a username and password in a proxy's address among them; it runs every command in the sandbox; and on Linux it runs each command in a process namespace of its own (ADR-105's Context)
+- that the sandbox points a sandboxed command's proxy variables at a proxy of its own, which passes each allowed connection on to the proxy the run's environment names
 
 #### What stays open
 
 The confined form holds what the harness can hold. This is what it cannot, stated rather than hidden (ADR-066 point 11):
 
 - **Network egress.** No host is allowed. But the sandbox checks the host a client names, so it does not stop data leaving. An excluded command has the person's full network access. The harness's own connection to its model carries what the run reads.
-- **Commands that start `uv`.** On macOS they run outside the sandbox under the platform's exclusion, held by the run's rules alone. Their writes outside the clone, and their network access, go unseen. On Linux they fail inside the sandbox.
+- **Commands that start `uv`.** On macOS, with a `uv` below 0.13.12, the release ADR-027 point 8 records as fixed, they run outside the sandbox under the platform's exclusion, held by the run's rules alone. Their writes outside the clone, and their network access, go unseen. With 0.13.12 or later no exclusion applies, and they run inside the sandbox. On Linux they fail inside the sandbox.
 - **The harness's read-only commands** run under `dontAsk` with no rule. The set is the harness's, and it changes between releases.
 - **The shell's reads.** The file tools read only the workspace and what a rule opens. The shell reads what the sandbox's defaults let it read, most of the machine. The 2.1.302 schema has `sandbox.filesystem.denyRead`, and `allowRead`, which "takes precedence over denyRead". So the person's home could be denied, with the clone, the run's `pkit` folder and the installed tool reopened. But the request does not name the installed tool's folders (the interpreter the run's `pkit` runs, and its base), so the runner sets neither key yet. A probe fact, and a question for the request's shape.
 - **What the hook sees.** A confined run loads no project settings, so the hook does not run in it. The start report and the backbone's check after the run stand in for it.
 - **The person's instructions.** The harness reads the person's own `CLAUDE.md`, and any above the folder it starts in.
-- **An organisation's managed settings** reach every run, and nothing drops them. They may allow more, or run hooks of their own.
+- **An organisation's managed settings** reach every run, and nothing drops them. They may allow more, or run hooks of their own. A built-in plugin they hold on stays on, and the start report ends the run. Their `env` key may also turn the credential scrub on, which no probe has tried. Where the scrub forces the mode there too, as it did wherever the probe set it, the start report ends the run at once. On a release whose scrub changed the sandbox and left the mode, nothing would catch it (ADR-105 point 1).
+- **A sign-in variable** ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 2). The runner passes the sign-in variables, since the harness needs the one it signs in through, and sets no scrub ("The environment" above). So where the harness signs in through a variable, every command the run starts inherits it, and every program those commands run. In a confined run, the probe's fact keeps the run from starting on a release where nothing else keeps it out (ADR-105 point 4). How else to hide it, and whether a run is refused where nothing does, the Task on keeping the sign-in from a run's commands (#3548) decides. Where the harness signs in through the system's keychain, the environment holds no sign-in variable; whether a command can read the keychain through the system's own tool, no probe has asked. Should a sign-in be published, what it reaches is its kind's:
+  - a model's own key or token, `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, acts as the account with the model, its spending among it;
+  - a gateway's token, `ANTHROPIC_AUTH_TOKEN`, reaches whatever the gateway grants it, which may be an organisation's single sign-on;
+  - a cloud's credentials, for Bedrock, Vertex AI or Foundry, such as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, `AWS_BEARER_TOKEN_BEDROCK`, `ANTHROPIC_FOUNDRY_API_KEY` or the file `GOOGLE_APPLICATION_CREDENTIALS` names, reach whatever the cloud grants them, which may go well beyond the model, to the project's remote where the cloud hosts it.
+- **A proxy's password.** The runner passes the proxy variables the harness reaches its model through, and the scrub, set or not, leaves them as they are, with any username and password a proxy's address carries. So such a password reaches every command the run starts outside the sandbox, such as an excluded command on macOS. Inside it, the documentation has the sandbox replace the proxy variables with its own proxy's, which no probe has confirmed, so a sandboxed command may read it too. The probe's fact on the credential variables does not cover it (ADR-105 point 2).
+- **A sign-in kept in a file** is readable to the run's shell wherever its sandbox reads that file, as any file is ("The shell's reads" above).
 - **What the limit reaches**, as "The limit, for both forms" says. A run that finishes on its own is not ended either: a process it left running in a session of its own runs on while the backbone checks the clone and copies the run's files. The copy reads the workspace by file descriptors, so such a process cannot swap a link in under it, but what it writes before the copy goes into the run's files, which are untrusted data in any case.
 - **What an allowed command's options do.** A rule allows a command with any arguments after its words. No allowed form has an option that runs another program, as `git grep --open-files-in-pager` does, which is why the rules leave it out. An option that writes a file, such as `--output`, is held by the sandbox, which writes only the workspace.
 - **The review command's runs** take the unconfined form, and nothing checks them.
@@ -387,7 +481,7 @@ The runner's working form, for the build command, is not built yet (#2290). Befo
 | A host off the list is unreachable | listed hosts were reached through the sandbox's proxy; the rest, and a direct connection, were not |
 | The harness's memory is off | a planted `MEMORY.md` loaded with `autoMemoryEnabled: true`, and not with `false` |
 | Each event reaches the runner with its time, and the idle limit ends a run that sends none | events arrive line by line as they happen. Only `assistant` and `user` events carry a timestamp of their own, so the runner times each on arrival. A quiet 20-second tool call sent none, and the idle limit ended its run |
-| A detached run outlives the shell call that started it, and the limits still end it | it outlived the call and the session that started it, and the idle limit ended it |
+| A detached run started from a shell outside the sandbox outlives the shell call that started it, and the limits still end it | started from a shell outside the sandbox, it outlived the call and the session that started it, and the idle limit ended it |
 | Every process of a run's sandbox ends, and none is left | each sandboxed command runs in a process namespace of its own, and a daemon it started died with it. Once the limit ended the run, no process of it was left |
 | A resumed session takes the settings built again, and keeps the run's denies | a new allow and a new deny applied, and the first run's deny still held |
 | A sandbox that cannot start stops the harness at start | without `bwrap`, the harness refused to start, before any model call |
@@ -398,14 +492,40 @@ Two facts are the runner's own logic, with nothing of the harness beneath them, 
 
 **Disproved, or narrower than recorded:**
 
-- **The credential scrub.** With `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, which the runner sets for a confined run, Claude Code forces the mode to `default`, on Linux and on macOS. On Linux it also replaces the sandbox's writes with an isolation of its own. That leaves most of the machine writable, and writes empty stub files into the folder and its `.git/info/exclude`. Without the scrub the facts above hold, and a sign-in variable reaches every command the run starts. #2311 settles which runs set it.
+- **The credential scrub.** With `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, Claude Code forces the mode to `default`, on Linux and on macOS. On Linux it also replaces the sandbox's writes with an isolation of its own. That leaves most of the machine writable, and writes empty stub files into the folder and its `.git/info/exclude`. Without the scrub the facts above hold, and a sign-in variable reaches every command the run starts. So the runner sets the scrub for no run on these releases, the confined form leaving it out ("The environment" above), and the working form is to set it only on a release the adapter declares for it, which it declares none of ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 1).
+  - **What a working run leaves open.** Where the harness signs in through a variable, a program the builder runs can read it and send it to a host the project's list allows. It can also publish it before a person reads it: written into the clone, it comes back in a commit the seat pushes as the Task's branch, and written into the builder's question, or into a call the run refused, it reaches the work tracker in what the build command posts on the Task. Nothing looks for it in what leaves. What a published sign-in reaches, and a proxy's password, are as for a confined run ("What stays open" above).
+  - **So no working run builds a Task,** in any project, until the record of the Task on keeping the sign-in from a run's commands (#3548) is accepted and what it decides is built (ADR-105 point 3).
 - **A sandbox that starts and cannot run.** Where `bwrap` is present but cannot mount, the harness starts, and every shell command fails. The probe met it running as root in a home folder another account owns.
-- **A detached run from a sandboxed shell** dies with the shell call, in that sandbox's process namespace. It outlives the call only from a shell outside the sandbox.
+- **A detached run from a sandboxed shell** dies with the shell call, in that sandbox's process namespace. It outlives the call only from a shell outside the sandbox. So the build command, built with the working form, is to refuse a build on the agent's call (exit 7), as [ADR-073](../../../tech-docs/architecture/decisions/ADR-073-builder-runs.md) point 10 states, until a seat's agent can start a build that outlives its shell call, which the Task on starting a build from a seat's session (#3550) decides ([ADR-107](../../../tech-docs/architecture/decisions/ADR-107-build-outside-seat-sandbox.md) point 3).
 
 **For the working form (#2290):**
 
 - The hook takes both its model's root and its anchor from `CLAUDE_PROJECT_DIR`. A working run needs the two apart: the model from outside the clone, the anchor the clone.
 - The hook judges `agent:<name>`, by the name the run passes to `--agent`.
+
+#### The probe of a reviewer's clone (`probe-reviewer-clone.py`)
+
+[ADR-102](../../../tech-docs/architecture/decisions/ADR-102-reviews-in-own-clone.md) point 6 has a probe confirm, on each platform the adapter supports, what a reviewer's run in its own clone rests on, before reviews in a seat's clone rest on it. This probe takes the record's first and fourth facts. The second and third rest on a snapshot that binds the seat's clone, which nothing keeps yet ([ADR-095](../../../tech-docs/architecture/decisions/ADR-095-hook-out-of-reach.md) point 3), and they and the run on Linux are [#3528](https://github.com/aleskalfas/project-kit/issues/3528)'s <!-- unanchored: names the Task that extends the probe, a pointer and no statement of the system -->.
+
+A person runs it, never a test. It starts one real run, which signs in and spends, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run. It needs no other step of the person's:
+
+```
+python3 .pkit/adapters/claude-code/probe-reviewer-clone.py --start-claude
+```
+
+- **The code host.** Through `gh`, in the checkout the probe lies in, it reads the base repository, its default branch, and the newest pull request, or the one `--pr` names.
+- **The reviewer's clone.** It makes one in a new folder under `~/.cache` (or `--root`), outside every working tree and the per-user temp folder, as the backbone's run command makes one (ADR-102 point 2). The clone is made from the code host, sharing no object with the checkout and borrowing none. It holds no hook, and its one remote has a push address no push can use. The pull request's head is fetched through the code host's reference for it and checked against the head read, and the clone is checked out at the default branch's head with no branch, with its agent workspace. The folder for the run's rules lies beside it.
+- **This checkout's runner.** It copies the runner and the deploy's resolver of the checkout it lies in into the clone, so it probes that runner whether or not the default branch holds it yet, and adds a small probe agent.
+- **One run.** It starts one run in the clone through the runner's own functions, as a run in a reviewer's clone, with a fixed brief. The checkout the probe lies in stands as the seat's clone: the runner passes its allow, ask and deny rules and carries its local settings in. To the runner's command line the probe adds only `--output-format stream-json --verbose --include-hook-events`, which make the harness's stream readable and change no permission.
+
+It prints, for each fact, `pass` or `FAIL` with what it saw beneath, and exits 0 only when all pass:
+
+- the run starts in the reviewer's clone, and finishes
+- the runner passes the seat's allow, ask and deny rules, and nothing else
+- the first fact: the code host's command line (`gh pr view`), git (`git rev-parse HEAD`, and `git log` of the change's head, which the clone fetched) and a methodology's check (`pkit rule-sets altered`) each run with no prompt, and give what only that command could
+- the fourth fact: a file tool's write into the seat's checkout is refused, and no file lands. Whether a person would have been asked shows in the harness's words for the refusal, and in the answers the `PreToolUse` hooks gave, which the probe prints beside the facts.
+
+A write that lands is removed, by the path the probe named. The scratch folder is removed unless `--keep`, which keeps the run's answer and its stream in `answer.json`. The harness keeps some state in the person's home for the folder it ran in, as it does for each reviewer's clone (ADR-102's Rationale, "What it costs"). In what it prints, the probe gives the home folder as `~` and replaces nothing else, so read the results before posting them anywhere. The results are recorded on [#3467](https://github.com/aleskalfas/project-kit/issues/3467) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->.
 
 ### Live permission enforcement (`permission-hook.py`)
 
@@ -509,20 +629,56 @@ The line names the install script, which installs the version the project pins o
 
 Where the hook finds a `pkit` on its `PATH`, it adds nothing. The line reaches each session and each subagent at its start, as the workspace sentence does, and no confined run, which loads no project settings.
 
+### The probe of messaging between sessions (`probe-messaging.py`)
+
+[project-management:DEC-081] lets a worker take direction by message only from the session its directing seat's state issue records. It rests on facts of Claude Code's messaging between sessions that the harness's documentation leaves unconfirmed, and its build measures them before it rests anything on them (DEC-081's Context). [project-management:DEC-084] decides again on what they found: a seat records its session's messaging address and process, and a message's reply address is checked against them. Its build measured four more facts first (DEC-084's Context, 9 to 12). [ADR-103](../../../tech-docs/architecture/decisions/ADR-103-process-liveness-reading.md) has the backbone alone read whether a recorded process runs, by a name that holds the process's space, its id and its start time, and its build measures first, on each platform the adapter supports, what that reading rests on (ADR-103's Implications). This probe takes the three sets of measurements: the six DEC-081 lists, two more, the listing under remote control and a subagent resumed by a message, DEC-084's four, and ADR-103's four (13 to 16).
+
+A person runs it, never a test. It starts real sessions, which sign in and spend, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run. It needs Claude Code 2.1.224 or later, and runs under the system's `python3`, 3.9 or later:
+
+```
+python3 .pkit/adapters/claude-code/probe-messaging.py --start-claude
+```
+
+It makes a new scratch folder under `~/.cache` (or `--root`), outside every working tree: a git repository with a linked worktree, another repository whose sessions run their shell in the sandbox, and a folder for each other session. Each folder's settings name a probe agent, which withholds neither messaging tool, as the session's agent, and register a hook that records each event the session sees. The hook is the probe itself, copied into the scratch folder. The probe runs in four parts, and `--part headless`, `--part terminal`, `--part address` or `--part process` runs one alone:
+
+- **The headless part** runs what a session started with `claude -p` can show: whether the session's agent and its subagents hold the tools, a subagent resumed by a message, five cases of a held message, and whether a run shaped as a builder's working run can send or receive. It starts fourteen runs, in about fifteen minutes.
+- **The terminal part** walks the person through each step that needs a session at a terminal, in up to four terminals. It prints the line to run and the prompt to type, reads what the sessions recorded, and asks the person what only a terminal shows, such as an approval dialog. It takes about half an hour.
+- **The address part** takes DEC-084's measurements at a terminal, in three terminals, in about a quarter of an hour. Two sessions under one name each message a third, in another repository, so the probe reads the reply address each message carries against the address each sender's shell reads. Each sender's shell also reads the process `CLAUDE_PID` names, the processes the shell runs under, and, through `lsof`, whether that process holds the address's socket. A subagent of the first session messages the third too. The third session then checks, from its sandbox and from a copy of the probe it runs with the sandbox disabled for that one call, whether each sender's process runs, and again once one sender has closed. The second check runs outside the sandbox, as the methodology's command runs on macOS, through the Bash tool's own escape, since the harness measured took no command out of its sandbox through `excludedCommands`. It reads a session's own name again too, from the first line of the listing the agent reads.
+- **The process part** takes ADR-103's measurements headless, in a minute or two, and needs nothing of the person. It starts one run of `claude -p` whose shell runs in the sandbox. The run reads twice from the sandbox and once outside it, through the Bash tool's own escape, and the probe reads twice at the person's terminal. Each read takes the process space it runs in from the operating system: the machine's identity, the boot and, on Linux, the process namespace. It also takes three processes' start times from the operating system's process table, through `sysctl` and libproc on macOS and `/proc` on Linux: the session's process, the probe's own, and a process the probe started and ended. So the results say whether the space and the start times can be read inside and outside the sandbox, and whether every read of one process gives one start time (13). They name the source of the machine's identity and whether the machine runs virtual (14), and whether each command in the sandbox runs in a process space of its own (15). On macOS they say what the sandbox lets a command read where `ps` cannot run (16). Run it on each platform the adapter supports. The results hold each part of a space but a namespace as a digest, which tells nothing of the value and differs between runs.
+
+The sessions it starts shorten the deadline of a held message through `CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS`, so a step waits a minute at most rather than five.
+
+It writes the harness's version and each measurement's result to `results.md` in the scratch folder, or to `--out`: a table of the results, then each measurement's findings and the evidence they rest on. In the file, `<scratch>` stands for the scratch folder and `~` for the home folder, the user's and the machine's names are replaced, and each listing leaves out the rows of sessions outside the probe. Read the results before posting them anywhere, since what the probe replaces is all it knows to replace. The scratch folder keeps the raw evidence as it was, so remove it once done. The results are recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->.
+
+### The declaration of a session (`session.yaml`)
+
+How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It rests on what the probe above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
+
+- **The session's process** is the one `CLAUDE_PID` names in each command's environment: the process the session's shell runs under, which holds the session's messaging socket and ends when the session ends (DEC-084's Context, measurement 10).
+- **The messaging address** is the path `CLAUDE_CODE_MESSAGING_SOCKET` holds, a local socket named after that process, as `/tmp/cc-socks/<id>.sock`. Each message the session sends carries it as its reply address, `from="uds:<address>"` (measurement 9). The declaration admits only that form, so an address in a user's folder is not given and reaches no tracker.
+- **No platform reads a process by its id alone.** On macOS a start time reads wherever a command reads its process space whole, which a command outside the sandbox does, where the methodology's command runs ([ADR-014](../../../tech-docs/architecture/decisions/ADR-014-macos-sandbox-platform-stance.md) point 2). Inside the sandbox the boot does not read, so every reading there cannot tell, and the id alone would not help (ADR-103's measurements 13 and 16). Linux is not measured.
+
+The address and the process change when the session restarts, `--continue` and `--resume` included, while its name stays.
+
 ### Harness support (`harness-support.yaml`)
 
 The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harness-requirement-declaration.md) point 2): its answer to each requirement in `.pkit/schemas/harness-requirements.yaml`, with the evidence for each. The grades are [the adapters README's](../README.md#harness-requirements), and `pkit harness report` resolves them for a project. In prose:
 
 - **A delegated helper's full result reaches the agent that delegated to it** (`delegated-result-complete`): `at-cost`, for every version. It holds while Claude Code's experimental agent-teams feature is off. While it is on, it holds only for a helper dispatched without a name: a named helper becomes a teammate, and its result arrives cut at 4064 characters. The methodology dispatches its helpers without a name (project-management DEC-029).
 - **Every session holds every layer's loaded rules from its start to its end** (`session-loads-rules`): `at-cost`, for no version yet. Core's loaded file and every capability's reach a session by one route, `CLAUDE.md` and its imports, so they load in a session a person starts at the project's root, in a subagent dispatched from one with a definition of the project's, and again after compaction. By the harness's own behaviour no layer's rules load, core's included, in the built-in Explore and Plan agents or a definition that sets `omitClaudeMd`, in a run with `--bare` or `--safe-mode`, for a file `claudeMdExcludes` or `managed-only` drops, or in a session started below the project's root whose person declined the external imports. Whether a session in a worktree under `.claude/worktrees/` also loads the main checkout's files is unobserved. So keep `CLAUDE.md` and the index out of `claudeMdExcludes`, dispatch the methodology's work to definitions that do not set `omitClaudeMd`, and approve the external imports where sessions start below the root. The range stays empty until a session is observed holding an imported capability file. Apart from that cost, the runner's own gap: a confined run passes `--setting-sources ""`, and a builder's working run loads no settings file either, so neither holds any layer's rules, core's included; #2352 takes it up <!-- unanchored: names the issue that takes the runner's gap up, a pointer and no statement of the system -->.
-- **A process can start an agent unattended, confined for that one run** (`unattended-confined-run`): `at-cost`, for no version yet. The runner's confined form needs the platform's sandbox, which Claude Code runs on macOS, and on Linux with bubblewrap. On macOS an allowed command that starts `uv` runs outside it ("What stays open" above). The bound is the runner's tested range, `TESTED_RANGE`, empty until the probe passes ("The probe" above). Whoever widens the range widens the bound with it.
-- **A process can start an agent unattended that edits and builds in a folder the process names** (`unattended-working-run`): `at-cost`, for 2.1.303, the version the probe ran on. It holds on Linux with bubblewrap, and only where the run leaves the scrub of sign-in variables off, so a sign-in variable reaches every command the run starts. macOS is not probed ("The probe of a working run" above).
+- **A process can start an agent unattended, confined for that one run** (`unattended-confined-run`): `at-cost`, for no version yet. The runner's confined form needs the platform's sandbox, which Claude Code runs on macOS, and on Linux with bubblewrap. On macOS an allowed command that starts `uv` runs outside it ("What stays open" above). The runner sets no scrub of sign-in variables, so on a release where nothing else keeps a sign-in variable from the run's shell, the probe's fact on the credential variables fails and no confined run starts there. A proxy's password reaches the commands that run outside the sandbox, and may reach those inside it ("What stays open" above). The bound is the runner's tested range, `TESTED_RANGE`, empty until the probe passes ("The probe" above). Whoever widens the range widens the bound with it.
+- **A process can start an agent unattended that edits and builds in a folder the process names** (`unattended-working-run`): `at-cost`, for 2.1.303, the version the probe ran on. It holds on Linux with bubblewrap, and only where the run leaves the scrub of sign-in variables off, as ADR-105 has the runner do on that release. So a sign-in variable reaches every command the run starts, a builder's commands could publish it in a commit or a post on the Task, and no working run builds a Task until what hides it is decided and built. A proxy's password stays open too ("The probe of a working run" above). macOS is not probed.
 - **A session's agent withheld named tools has none of them, and keeps every other tool its session holds** (`session-agent-withheld-tools`): `at-cost`, for 2.1.319, the version measured on macOS. An agent named only `disallowedTools`, given on the command line, named by the `agent` setting, and with agent teams on, kept every other tool, a connected MCP server's included, and lacked the withheld ones, in the report a session gives at its start (ADR-085). Only a whole built-in tool, named without an argument, was measured, so the adapter refuses any other withheld entry ("Tool access" under `deploy-agents.sh` above).
 - **A helper withheld named tools has none of them** (`helper-withheld-tools`): unanswered, so it reports `indeterminate`. A helper's tools are visible only inside a session, and nobody has measured them yet.
 - **An ask the harness puts to a person reaches a person who can answer it** (`ask-reaches-person`): `at-cost`, for 2.1.321, the version a trial on an agent host ran (#3004).
   - **The cost.** A session keeps a person who answers its asks. In a turn that something other than a person answers, each ask is refused, and the refusal reads as the person's own. In a turn nobody answers, each ask holds the turn until someone answers it.
   - **The asks** are the permission hook's ("When the hook asks" above).
   - **What the trial saw,** in auto mode. In a turn a message in a chat channel started, the hook's ask was refused at once, and the tool returned `User refused permission to run tool`. In a run with nobody at it, the ask waited in the host's approval inbox, which expires after 24 hours.
+- **A session reads its own messaging address, which its messages carry and no other session holds** (`session-messaging-address`): `at-cost`, for 2.1.330 to 2.1.331, the versions DEC-084's measurements ran on, on macOS. A subagent's message carries its session's address and name, so the address tells one session from another, never a session from its own subagents, and the harness was seen checking an address against the sending process only on a held message. No platform reads a process by its id alone ("The declaration of a session" above).
+- **A running agent holds the whole of its deployed instructions** (`agent-holds-instructions`): `at-cost`, for 2.1.332, the version #1731's measurement ran on, on macOS (ADR-110 point 7).
+  - **The cost.** It holds for an agent started by a session's Agent tool without a name, by `--agent`, or by the runner's unconfined form, the three ways measured. The methodology dispatches its helpers without a name (project-management DEC-029).
+  - **What was measured.** In every one of 30 runs, the system prompt, read afterwards from the transcript the harness recorded, held the deployed copy's body whole, from its first line to the workspace sentence, and no line of its front matter. So the statement of the overlay's values is in the body ("The statement" under `deploy-agents.sh` above).
+  - **What was not:** the runner's confined form, which refuses every run while its tested range is empty; a teammate of the agent-teams feature, or a helper given a name while it is on; a session after the harness shortens its context; Linux; and any other version.
 
 ### `permission-enforcement.yaml`
 

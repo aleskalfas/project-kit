@@ -30,6 +30,21 @@ has_projects_v2_board: false
 # [project-management:DEC-016-time-bound-containers]).
 pre_close_triage_lead_days: 3
 
+# The checks of waits, on ([project-management:DEC-085-issue-waits] point 11). A
+# Task is held back and refused its start while a wait is open, and its change
+# refused its merge until each wait has landed. The key counts as the default
+# branch holds it, so it takes effect once this file merges. project-kit turned
+# it on once the maintainer had reviewed the conversion of its issues' waits
+# (#3553).
+waits_checks: true
+
+# The paths that hold tests or examples ([project-management:DEC-085-issue-waits]
+# point 9). A line a change adds there cites no record, so a made-up record id a
+# test names holds no merge. Counted as the default branch holds it, like the key
+# above (#3650).
+example_paths:
+  - /tests/
+
 # Code-path -> doc-path mappings per [project-management:DEC-015-doc-update-obligations]
 # + [ADR-019]. Checked by `pkit project-management check-doc-mapping`.
 #   enforce: false (default) -> advisory: report would-fire mappings, exit 0.

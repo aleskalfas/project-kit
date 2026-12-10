@@ -27,7 +27,25 @@ pkit:
         - .pkit/rules/core.md
         - .pkit/skills/core/capability-author.md
         - .pkit/.gitignore
-      record: [COR-007, COR-019, COR-028, PRJ-006, ADR-002, ADR-003, ADR-004, ADR-005, ADR-009, ADR-032, ADR-014, ADR-016, ADR-021, ADR-025, ADR-060, ADR-066, ADR-095, ADR-099]
+      record:
+        - COR-007
+        - COR-019
+        - COR-028
+        - PRJ-006
+        - ADR-002
+        - ADR-003
+        - ADR-004
+        - ADR-005
+        - ADR-009
+        - ADR-032
+        - ADR-014
+        - ADR-016
+        - ADR-021
+        - ADR-025
+        - ADR-060
+        - ADR-066
+        - ADR-095
+        - ADR-099
       artefact:
         - .pkit/cli/README.md#surface
         - .pkit/cli/README.md#agents-rules-capabilitycommand---agent-agent---json
@@ -35,7 +53,7 @@ pkit:
         - .pkit/cli/README.md#init
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#workspace-remove-path---dry-run
-        - .pkit/cli/README.md#agents-run-agent---folder-dir----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
+        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
         - .pkit/cli/README.md#schemas-validate-path
         - .pkit/cli/README.md#standard-flags
         - .pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy

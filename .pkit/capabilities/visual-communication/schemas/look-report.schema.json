@@ -42,8 +42,9 @@
         "reaches",
         "on-no-image",
         "images",
+        "first-screens",
+        "screens",
         "dropped",
-        "dropped-not-read",
         "losses",
         "drawn-otherwise",
         "profiles"
@@ -95,7 +96,7 @@
           "$ref": "#/$defs/on-no-image"
         },
         "images": {
-          "description": "Each image drawn, each band of a page among them.",
+          "description": "Each image of a page, or of a band of it.",
           "type": "array",
           "items": {
             "allOf": [
@@ -125,8 +126,42 @@
             ]
           }
         },
+        "first-screens": {
+          "description": "Each image of a page's first screen, the strip from the page's top as tall as its screen, which the step draws where the page is taller than its screen, at the scale of the page's own images, after the page's own images (DEC-080 point 4). Each takes the form of an image, its band, where it gives one, a band of that first screen, numbered among the first screen's bands. Empty where no page drawn is taller than its screen.",
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/image"
+              },
+              {
+                "description": "Through the SVG renderer, `on-white` is true where the page draws no ground of its own, and no image names a forced palette.",
+                "required": [
+                  "on-white"
+                ],
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "on-browser-ground"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "forced"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "screens": {
+          "$ref": "#/$defs/screens"
+        },
         "dropped": {
-          "description": "Each text or run the tool drew nothing of, whatever the cause (DEC-015 point 3). Each page is read whole, once.",
+          "description": "Each text or run the tool drew nothing of, and each span it drew in part, in one entry for each cause, which `why` names (DEC-045 point 2). An entry for a text or run the tool drew nothing of, `no ink` or `off the page`, gives `whole`. A cut or covered entry gives `share`, and `island` where its cause takes an island of the span's ink. Each page is read whole, once.",
           "type": "array",
           "items": {
             "type": "object",
@@ -136,7 +171,7 @@
               "page",
               "element",
               "text",
-              "whole"
+              "why"
             ],
             "additionalProperties": false,
             "properties": {
@@ -155,22 +190,68 @@
               "text": {
                 "type": "string"
               },
+              "why": {
+                "enum": [
+                  "no ink",
+                  "off the page",
+                  "cut",
+                  "covered"
+                ]
+              },
               "whole": {
                 "description": "True for a whole text, and false for a run lost from a line.",
                 "type": "boolean"
+              },
+              "share": {
+                "description": "The share of the span's strong ink its cause loses, or of its counted ink where it holds no strong ink.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "island": {
+                "description": "On an entry whose cause takes an island of the span's counted ink, such as a dot, whatever its share. Another entry holds no such key.",
+                "const": true
+              }
+            },
+            "if": {
+              "properties": {
+                "why": {
+                  "enum": [
+                    "cut",
+                    "covered"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "share"
+              ],
+              "not": {
+                "required": [
+                  "whole"
+                ]
+              }
+            },
+            "else": {
+              "required": [
+                "whole"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "share"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "island"
+                    ]
+                  }
+                ]
               }
             }
-          }
-        },
-        "dropped-not-read": {
-          "description": "The causes of a text the page does not show that this read does not reach, so a text a part covers, or the page's edge cuts, is not named in `dropped` (DEC-037 point 1).",
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "enum": [
-              "cut",
-              "covered"
-            ]
           }
         },
         "losses": {
@@ -284,6 +365,8 @@
         "stopped",
         "page-files",
         "images",
+        "first-screens",
+        "screens",
         "words",
         "dropped",
         "losses",
@@ -484,7 +567,7 @@
           }
         },
         "images": {
-          "description": "Each image drawn, each band of a page and each forced image among them; none after a stop.",
+          "description": "Each image of a page, or of a band of it, each forced image among them; none after a stop.",
           "type": "array",
           "items": {
             "allOf": [
@@ -505,6 +588,39 @@
               }
             ]
           }
+        },
+        "first-screens": {
+          "description": "Each image of a page's first screen, as through the SVG renderer, drawn under no forced palette, so its `forced` is `null`; none after a stop (DEC-080 point 4).",
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/image"
+              },
+              {
+                "description": "Through the HTML renderer, `on-browser-ground` is true where the page draws no ground of its own, and `forced` names the forced palette the image was drawn in, `null` for none.",
+                "required": [
+                  "on-browser-ground",
+                  "forced"
+                ],
+                "not": {
+                  "required": [
+                    "on-white"
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "forced": {
+                    "const": null
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "screens": {
+          "$ref": "#/$defs/screens"
         },
         "words": {
           "description": "Each text whose spans differ between the scene and the page file, in their words, order or number, with each side's spans: the scene's by line, and, for each element of the page file that carries the text's id, its spans by line.",
@@ -550,7 +666,7 @@
           }
         },
         "dropped": {
-          "description": "Each span the page does not show in full, in one entry for each cause, which `why` names (DEC-037 points 1 and 2). A cut or covered entry gives `share`, the share of the span's strong ink its cause loses, and no other entry gives one.",
+          "description": "Each span the page does not show in full, in one entry for each cause, which `why` names (DEC-037 points 1 and 2). A cut or covered entry gives `share`, and `island` where its cause takes an island of the span's ink (DEC-054 point 3). No other entry gives either.",
           "type": "array",
           "items": {
             "type": "object",
@@ -592,9 +708,14 @@
                 ]
               },
               "share": {
+                "description": "The share of the span's strong ink its cause loses, or of its counted ink where it holds no strong ink.",
                 "type": "number",
                 "minimum": 0,
                 "maximum": 1
+              },
+              "island": {
+                "description": "On an entry whose cause takes an island of the span's counted ink, such as a dot, whatever its share. Another entry holds no such key.",
+                "const": true
               }
             },
             "if": {
@@ -614,8 +735,17 @@
             },
             "else": {
               "not": {
-                "required": [
-                  "share"
+                "anyOf": [
+                  {
+                    "required": [
+                      "share"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "island"
+                    ]
+                  }
                 ]
               }
             }
@@ -1160,6 +1290,44 @@
         "type": "array",
         "items": {
           "type": "string"
+        }
+      }
+    },
+    "screens": {
+      "description": "The screen of each page drawn that has one, at each key drawn (DEC-080 points 1 and 4): a page of a top whose layouts are its pages' forms and which asks for no height. Its height, in the page's px, is the share of the page's width the size gives, and `holds-whole` says whether it holds the page whole. Where it does not, `first-screens` holds the images of the page's first screen. Empty where no page drawn has a screen. Through the HTML renderer, the list stands after a stop too, since the screens are measured on the scenes before a browser starts, while `first-screens` is then empty.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "language",
+          "key",
+          "page",
+          "number",
+          "height",
+          "holds-whole"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "$ref": "defs.schema.json#/$defs/language"
+          },
+          "key": {
+            "$ref": "defs.schema.json#/$defs/key"
+          },
+          "page": {
+            "$ref": "defs.schema.json#/$defs/trace"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "holds-whole": {
+            "type": "boolean"
+          }
         }
       }
     }

@@ -1,0 +1,20 @@
+answers:
+  - artefact: tech-docs/analysis/project-management/glossary.md#TERM-audit-comment
+    read:
+      - 20261026T145234Z-564794a2.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261103T031815Z-f06744e6.yaml
+      - 20261103T065853Z-f03fd970.yaml
+      - 20261107T144714Z-e8754301.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261113T222453Z-06dececb.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261129T162049Z-9414effd.yaml
+      - 20261129T223949Z-8c38dc11.yaml
+      - 20261130T104120Z-ace062d8.yaml
+    revalidated:
+      at: 2026-11-30T11:07:18Z
+      outcome: unchanged
+      unchanged-because: edit-issue gains a hard reject on an edit that takes an issue off an integration branch not merged, which --force does not clear, so no audit comment is posted for it; every other --force still posts its audit comment, and the term's definition, example and distinctions say nothing of which refusals --force clears, so they still hold.

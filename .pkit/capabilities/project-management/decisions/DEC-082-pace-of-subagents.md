@@ -104,9 +104,10 @@ So no new build takes a slot that a waiting review could use. The first review t
 ### 5. A new Task is the next that nothing blocks, nearest the work just done
 
 - **Nothing blocks a Task** that the one reckoning of ready work holds ready for the agent ([project-management:DEC-025-parallelization-primitive]):
-  - No open issue stands among its dependencies ([project-management:DEC-005-linking-and-containment]).
+  - It is ready in sequence, as DEC-059 point 7 reckons it (refinement per [project-management:DEC-085-issue-waits]).
   - It shares no file with a Task in flight. Of two Tasks that share a file, the later names the earlier among its dependencies, and starts only once the earlier has merged ([project-management:DEC-066-fold-tasks-that-share-a-file] point 1). So the first condition holds it back, and the reckoning reads nothing more from the code.
   - Its seat may take it, by the seat's scope (DEC-059 point 7), and by its pools where the topology declares them ([project-management:DEC-061-pools-of-workers] point 5).
+  - For a worker, it carries no discipline, since a Task that carries one is built where the person is at hand (refinement per [project-management:DEC-096-builder-by-discipline] point 3).
 - **Nearest first.** The agent takes first the Tasks that share the Feature of the Task whose work freed the slot, then those that share its EPIC, then those in its Milestone, each where it has one, and then the rest of what it may take. Within each, the Tasks rank by priority, the highest first. Where no Task's work freed the slot, as at the start of a session, priority alone orders them. So a Task of higher priority elsewhere waits until the nearer Tasks are taken.
 - **A Task that waits on a question** keeps its claim and holds no slot (DEC-063 point 6). The agent tells the person, and goes on with its other work within its pace. A later session's first step finds the open question before it takes other work.
 
@@ -181,7 +182,7 @@ So no new build takes a slot that a waiting review could use. The first review t
 
 **Why nearest the work just done.** The Tasks of one Feature finish one outcome, which the person scheduled together, and taking them first closes the Feature sooner. Two costs follow. A Task of higher priority elsewhere waits until the nearer Tasks are taken, which overturns DEC-059's priority first where a Task's work freed the slot. And sibling Tasks in flight together are the likeliest to touch one file their implementation notes missed, as the wave of pull requests DEC-066 records did, which the merge then settles at the cost of another round of review.
 
-**Why a shared file rides the dependencies.** DEC-066 point 1 has the later of two Tasks that share a file name the earlier among its dependencies, so the one reckoning of ready work already holds it back. Reading the implementation notes of every Task in flight at each take would reckon readiness from the code a second way, which DEC-025 leaves to lanes until lived evidence settles them. Builds run at once give that evidence, and the merge settles any other overlap.
+**Why a shared file rides the dependencies.** DEC-066 point 1 has the later of two Tasks that share a file name the earlier among its dependencies, so the one reckoning of ready work already holds it back. Reading the implementation notes of every Task in flight at each take would reckon readiness from the code a second way, which are not built. The record that catches a clash between changes before review and before merge, [project-management:DEC-090-clashes-caught-before-review], catches a clash over code instead (refinement per DEC-090).
 
 **Why a waiting Task holds no slot.** A question waits on a person, who may answer hours later. A slot it held would sit idle, and at `off` it would stop the seat's whole loop on one Task. The Task keeps its claim, so no other agent takes it (DEC-063 point 6), and the person answers in their own time.
 
@@ -218,7 +219,7 @@ So no new build takes a slot that a waiting review could use. The first review t
 - **A review that waits for a slot for each of its reviewers.** Rejected: at a low pace, a review with many reviewers would wait for every build to end.
 - **The highest priority first, whatever the work just done.** Not the person's decision. A seat's work would scatter across Features, and each would close later.
 - **A named Task after the nearness order.** Rejected: the directing seat named it for a sequence the order does not show.
-- **Read the implementation notes of every Task in flight at each take.** Not taken, as "Why a shared file rides the dependencies" says. The record that builds lanes may refine point 5.
+- **Read the implementation notes of every Task in flight at each take.** Not taken, as "Why a shared file rides the dependencies" says. DEC-090 builds no lanes, and catches a clash before a review runs and before a merge.
 - **A waiting Task that holds its slot, or ends the loop.** Rejected, as "Why a waiting Task holds no slot" says.
 - **A state issue of its own for each seat's pace.** Rejected: a second issue to create, name and find for every seat, where the seat's own already holds its state.
 - **The pace carried in the message.** Rejected, as "Why the state issue carries the pace, and a message only points" says.
