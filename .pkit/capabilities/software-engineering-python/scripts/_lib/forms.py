@@ -5,11 +5,16 @@ for a copy holds ([software-engineering-python:DEC-001-python-floor] points 7 an
 Each form is read from the file's comments, with the reason after it on its line, or for a
 form read only alone on its line, the comment on the line directly above:
 
-- exceptions: ruff's `# noqa: <rules>`, and `# floor: allow[<names>]`, which takes the
-  counter's measures and the finder's rule;
+- exceptions: ruff's `# noqa: <rules>`, pyright's `# pyright: ignore[<rules>]`, and
+  `# floor: allow[<names>]`, which takes the counter's measures and the finder's rule;
 - loosenings: ruff's `# ruff: noqa: <rules>`, and `# flake8: noqa: <rules>`, which ruff
   reads as it, the formatter's `# fmt: skip`, and its `# fmt: off` and `# yapf: disable`,
-  read alone on their line.
+  read alone on their line; and a `# pyright:` comment alone on its line that lowers the
+  file's mode, `basic`, or lowers a rule the bundle's settings turn on, to a lower severity,
+  as `reportOptionalMemberAccess=warning`, or, for a rule set on or off, to `false`, as
+  `analyzeUnannotatedFunctions=false`. A comment that sets a rule they leave off lowers
+  nothing, so `reportUnusedCallResult=warning` is a tightening, and is not reported; nor
+  does one that sets a rule pyright reads in no comment, which pyright reports itself.
 
 A `noqa` is read as ruff reads it: in any case, and with any text after its rules, of which
 only the text after a second `#` is its reason. Each form is reported, a `floor: allow` once
@@ -17,8 +22,10 @@ for each tool whose names it takes: the finder for `duplicate-code`, and the cou
 rest. One with no reason is one finding of the rule `reason-missing`, under the tool of its
 first name a tool takes, and a `# floor: allow[...]` that names nothing a tool takes one of
 `exception-names-nothing`, under the counter. A `noqa` that names no rule is ruff's own
-finding, PGH004, so it is reported with no finding here. Each line that holds a form, or the
-reason above one, is kept, since it counts toward no comment block (DEC-001 point 12).
+finding, PGH004, so it is reported with no finding here. A `# pyright: ignore` that names no
+rule is a finding of the rule `ignore-names-no-rule`, under pyright, and no other. Each line
+that holds a form, or the reason above one, is kept, since it counts toward no comment block
+(DEC-001 point 12).
 
 It reads no file and runs nothing: it is given the file's text.
 """
@@ -29,10 +36,11 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from _lib import answer, comments
+from _lib import answer, comments, pyright_rules
 
 REASON_MISSING = "reason-missing"
 NAMES_NOTHING = "exception-names-nothing"
+IGNORE_NAMES_NO_RULE = "ignore-names-no-rule"
 
 EXCEPTION = "exception"
 LOOSENING = "loosening"
@@ -51,6 +59,16 @@ _NOQA = re.compile(r"#\s*" + _NOQA_RULES)
 _BLANKET = ("noqa", "ruff: noqa", "flake8: noqa")
 _FMT_SKIP = re.compile(r"#\s*fmt:\s*skip\b" + _REASON)
 _ALONE = re.compile(r"#\s*(?:fmt:\s*off|yapf:\s*disable)\s*$")
+# pyright reads `ignore` after any `#` of a comment, and its rules in brackets; only text
+# after a further `#` is a reason. Its other directives it reads only alone on their line.
+_PYRIGHT_IGNORE = re.compile(r"#\s*pyright:\s*ignore(?:\s*\[(?P<names>[^\]]*)\])?(?P<rest>.*)$")
+_PYRIGHT_DIRECTIVES = re.compile(r"^#\s*pyright:(?P<directives>.*)$")
+#: The severities that lower a rule pyright's settings set.
+_LOWERED = ("false", "none", "information", "warning")
+
+#: The rules the bundle's settings turn on: those of their mode, the `typeCheckingMode` of
+#: `settings/pyright.json`. Only a comment that lowers one of these loosens pyright.
+BUNDLE_RULES = pyright_rules.in_force("standard")
 
 #: Every name a `floor: allow` takes, in the order the tools come.
 _TAKEN = tuple(name for names in answer.ALLOW_NAMES.values() for name in names)
@@ -81,6 +99,7 @@ class Forms:
     def add(
         self, tool: str, kind: str, form: str, line: int, names: list[str], reason: str | None
     ) -> None:
+        self.lines.add(line)
         self.reported.append(
             {
                 "tool": tool,
@@ -136,12 +155,85 @@ def read(path: str, source: str, first_statement: int | None) -> Forms:
         if skip:
             _ruff(forms, LOOSENING, "fmt: skip", row, [], skip.group("reason"))
         if alone and _ALONE.match(text.strip()):
-            above = previous.get(row - 1)
-            reason = above.text.lstrip("#").strip() if above is not None and above.alone else None
-            _ruff(forms, LOOSENING, text.lstrip("#").strip(), row, [], reason or None)
-            if reason:
-                forms.lines.add(row - 1)
+            _ruff(forms, LOOSENING, text.lstrip("#").strip(), row, [], _above(forms, previous, row))
+        _pyright(forms, row, text, alone, previous)
     return forms
+
+
+def _above(forms: Forms, previous: dict[int, comments.Comment], row: int) -> str | None:
+    """The reason of a form read only alone on its line: the comment alone on the line
+    directly above it, unless that comment is itself such a form. Its line is kept."""
+    above = previous.get(row - 1)
+    if above is None or not above.alone:
+        return None
+    text = above.text.strip()
+    if _ALONE.match(text) or _PYRIGHT_DIRECTIVES.match(text):
+        return None
+    reason = text.lstrip("#").strip() or None
+    if reason:
+        forms.lines.add(row - 1)
+    return reason
+
+
+def _pyright(
+    forms: Forms, row: int, text: str, alone: bool, previous: dict[int, comments.Comment]
+) -> None:
+    """pyright's forms in one comment: an exception for its line, or, alone on its line, a
+    comment that lowers the file's mode or a rule's severity."""
+    ignore = _PYRIGHT_IGNORE.search(text)
+    if ignore:
+        names = _names(ignore.group("names"))
+        reason = _after_hash(ignore.group("rest"))
+        forms.add(answer.PYRIGHT, EXCEPTION, "pyright: ignore", row, names, reason)
+        if names:
+            forms.unreasoned(answer.PYRIGHT, EXCEPTION, "pyright: ignore", row, names, reason)
+        else:
+            forms.findings.append(
+                answer.finding(
+                    answer.PYRIGHT,
+                    IGNORE_NAMES_NO_RULE,
+                    forms.path,
+                    row,
+                    "`# pyright: ignore` names no rule: name the rules it excepts, as "
+                    "`# pyright: ignore[<rule>]  # <reason>`",
+                )
+            )
+        return
+    directives = _PYRIGHT_DIRECTIVES.match(text.strip()) if alone else None
+    if directives is None:
+        return
+    lowered = [d for d in _split(directives.group("directives")) if _lowers(d)]
+    if lowered:
+        reason = _above(forms, previous, row)
+        forms.add(answer.PYRIGHT, LOOSENING, "pyright", row, lowered, reason)
+        if reason is None:
+            forms.findings.append(
+                answer.finding(
+                    answer.PYRIGHT,
+                    REASON_MISSING,
+                    forms.path,
+                    row,
+                    f"the loosening `# pyright: {', '.join(lowered)}` gives no reason: write "
+                    f"it as a comment on the line directly above it",
+                )
+            )
+
+
+def _split(directives: str) -> list[str]:
+    return [d.strip() for d in directives.split(",") if d.strip()]
+
+
+def _lowers(directive: str) -> bool:
+    """Whether a directive of a `# pyright:` comment lowers what the bundle's settings set:
+    basic mode, a rule they turn on set to a lower severity, or one set on or off turned
+    off."""
+    name, equals, value = (part.strip() for part in directive.partition("="))
+    if not equals:
+        return name == "basic"
+    if name not in BUNDLE_RULES or name in pyright_rules.CONFIGURATION_ONLY:
+        return False
+    lowered = ("false",) if name in pyright_rules.SWITCHES else _LOWERED
+    return value.lower() in lowered
 
 
 def excepts(allow: Allow, first: int, last: int, first_statement: int | None) -> bool:
@@ -159,14 +251,12 @@ def _ruff(
 ) -> None:
     forms.add(answer.RUFF, kind, form, line, names, reason)
     forms.unreasoned(answer.RUFF, kind, form, line, names, reason)
-    forms.lines.add(line)
 
 
 def _floor_allow(forms: Forms, row: int, names: list[str], reason: str | None, alone: bool) -> None:
     """One `# floor: allow[...]`: an entry for each tool whose names it takes, the counter's
     with every name no other tool takes, and one finding where it gives no reason."""
     forms.allows.append(Allow(row, tuple(names), reason, alone))
-    forms.lines.add(row)
     finder = [n for n in names if n in answer.ALLOW_NAMES[answer.FINDER]]
     counter = [n for n in names if n not in finder]
     if counter or not finder:

@@ -1,0 +1,19 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit visual render <piece> --pdf` draws a PDF preview, to review a piece as
+  a PDF before anything is handed out (#3612, DEC-087). It draws one for each
+  language and combination of modes, beside the SVG previews, named
+  `<piece>.preview.<language>.<key>.pdf` and marked a preview in the file's
+  own data (`/Preview`, the piece's name). It takes no number, writes nothing
+  to the record of exports and makes no current copy, so no library version
+  counts as handed out. Any piece may draw one, whatever it exports. The
+  render prints the PDF renderer's losses, leaving out one the piece accepts
+  only where the piece exports PDF, and the findings record and the check
+  count none of them. Every render now replaces every file of the piece's
+  previews folder, not only its SVG files, so a render without the flag
+  removes the PDF previews and names each. A PDF renderer that fails refuses
+  the render, which writes nothing. `pkit visual export` records an export as
+  before, and its PDF files are unchanged.

@@ -146,8 +146,8 @@ def test_the_finder_runs_on_the_project_interpreter_and_is_missing_without_one(
     code, document, stderr = _run(tree, only_ruff, ["a.py"], checkouts=[tree])
     assert code == 0, stderr
     _valid(document)
-    assert [m["tool"] for m in document["missing"]] == ["counter", "finder"]
-    assert "finder runs on the project's own interpreter" in document["missing"][1]["install"]
+    assert [m["tool"] for m in document["missing"]] == ["pyright", "counter", "finder"]
+    assert "finder runs on the project's own interpreter" in document["missing"][2]["install"]
     assert _copies(document) == {}
 
 
@@ -227,7 +227,7 @@ def test_the_entry_declares_the_finder_a_tool_that_reads_the_program() -> None:
     package = YAML(typ="safe").load((PY / "package.yaml").read_text(encoding="utf-8"))
     (contribution,) = package["connections"]["extensions"]["contributes"]
     (bundle,) = contribution["value"]
-    assert [(t["name"], t["reads"], t["line"]) for t in bundle["tools"][1:]] == [
+    assert [(t["name"], t["reads"], t["line"]) for t in bundle["tools"][2:]] == [
         ("counter", "file", None),
         ("finder", "program", None),
     ]

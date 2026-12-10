@@ -160,6 +160,12 @@ pkit:
         - COR-055#3
         - ADR-059#1
         - ADR-097
+        - visual-communication:DEC-087#1
+        - visual-communication:DEC-087#2
+        - visual-communication:DEC-087#3
+        - visual-communication:DEC-087#4
+        - visual-communication:DEC-087#5
+        - visual-communication:DEC-087#6
       artefact:
         - .pkit/capabilities/visual-communication/files.md#contents
         - .pkit/capabilities/visual-communication/files.md#a-piece
@@ -303,7 +309,7 @@ The skill `visual-author` walks steps 1 to 6 with you, or with the agent that dr
 
 1. **Bring the libraries.** [`pkit visual add <library>`](#pkit-visual-add-library) copies a library the capability ships, such as the foundations, into the location's library folder, at its place under the owner `standard`, and lists it in `libraries/libraries.yaml`. Start each library of the project's own with [`pkit visual start <place>`](#pkit-visual-start-place), such as `acme/brand` or `acme/parts`: it makes the owner, writes the library's first version and lists it ([The library folder](files.md#the-library-folder)). An owner may hold owners, such as a platform's games: `pkit visual start boardgame/chess/brand` makes `chess` under `boardgame`, and its brand builds on `boardgame/brand` where that brand lies. [`pkit visual owners`](#pkit-visual-owners) lists the owners as a tree, and [`pkit visual move`](#pkit-visual-move-source-target) moves a library or an owner to another place, its name kept. A piece needs a brand: bring the neutral brand, or start the project's own ([Brands](files.md#brands)).
 2. **Write the piece.** A piece is a folder under `pieces/`: its `piece.yaml` names its libraries, languages, modes and exports, and its content names the components that draw it ([A piece](files.md#a-piece)). It names a part by its place, such as `standard/parts/card`, or `boardgame/chess/parts/piece` for a part of a nested owner's, and its brand and notations by their places, such as `standard/brand`. A two-segment reference, such as `starter/card`, still reads by the library's name, and so does a brand or a notation named in one word. Its lock keeps the libraries' names ([A part by its place](components.md#a-part-by-its-place)). [`pkit visual new <piece>`](#pkit-visual-new-piece) stamps its first files from your choices, and you fill its content and its brief. A picture it shows, such as a photo, lies in its `pictures/` folder ([Picture files](files.md#picture-files)). Its brief, where it keeps one, says what each page must show and why its design is as it is ([The brief](files.md#the-brief)).
-3. **Draw it.** `pkit visual render <piece>` writes the piece's lock, computes its scenes, keeps their findings in `findings.yaml`, and draws an SVG preview of each scene. Open the previews under `.pkit/capabilities/visual-communication/project/local/previews/<piece>/` ([The clone's local folder](files.md#the-clones-local-folder)).
+3. **Draw it.** `pkit visual render <piece>` writes the piece's lock, computes its scenes, keeps their findings in `findings.yaml`, and draws an SVG preview of each scene. Open the previews under `.pkit/capabilities/visual-communication/project/local/previews/<piece>/` ([The clone's local folder](files.md#the-clones-local-folder)). To review the piece as a PDF, add `--pdf`: the render also draws a PDF preview, which records no export, so no library version counts as handed out ([Previews](outputs.md#previews)).
 4. **See it.** [`pkit visual look <piece>`](#pkit-visual-look-piece) draws each page as an image, with a report of what the images cannot show ([The viewing step](outputs.md#the-viewing-step)). [The reviewer](#the-reviewer) can read them for you.
 5. **Check it.** `pkit visual check <piece>`, or `pkit validate`, reports what the piece breaks ([What the check reports](checks.md)).
 6. **Commit the piece's folder:** `piece.yaml`, the content, its brief, its `pictures/` and `findings.yaml` ([The findings record](checks.md#the-findings-record)). The previews stay local to the clone ([The clone's local folder](files.md#the-clones-local-folder)).
@@ -417,11 +423,12 @@ Draws a piece in each of its languages and each combination of modes it names.
 - **Names what does not follow a new brand,** where the lock it writes names another brand than the lock it replaces ([The lock](files.md#the-lock)).
 - **Computes every scene,** or refuses where a font cannot measure the text ([How the engine computes a scene](components.md#how-the-engine-computes-a-scene)).
 - **Writes `findings.yaml`** beside `piece.yaml` ([The findings record](checks.md#the-findings-record)).
-- **Draws the previews** with the SVG renderer, and replaces the piece's previews from before ([Previews](outputs.md#previews)).
+- **Draws the previews** with the SVG renderer. With `--pdf`, it also draws a PDF preview for each language and combination of modes, which takes no number and writes nothing to the record of exports. Any piece may draw one. It replaces every file of the piece's previews from before, so a render without `--pdf` removes the PDF previews ([Previews](outputs.md#previews)).
 - **Prints** the lock, the facts it states, each finding, and each loss the renderer reports that the piece does not accept ([Accepting a loss](outputs.md#accepting-a-loss)).
+- **Prints, with `--pdf`,** the path of each PDF preview, after `pdf preview:`, and each loss the PDF renderer reports. It leaves out a loss the piece accepts only where the piece exports PDF. No `findings.yaml` keeps them. Without `--pdf`, it names each PDF preview it removed, after `pdf preview removed:`.
 - **Prints after `preview:`** each stand-in a preview shows, with why ([The facts of an export](components.md#the-facts-of-an-export)). It also prints what a fact's real text finds in a preview, which no `findings.yaml` keeps.
 - **Of a final piece,** it writes no `findings.yaml`, and one left from before stays ([The findings record](checks.md#the-findings-record)). It still draws the previews and prints what it finds.
-- **Exits** 0 when it drew the piece, findings or not; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)).
+- **Exits** 0 when it drew the piece, findings or not; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)). A PDF renderer that fails, stopping without drawing a preview, refuses the whole render and names the failure. A loss it reports is no failure.
 
 ### `pkit visual check [<piece>]`
 

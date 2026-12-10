@@ -12,17 +12,18 @@ from its standard output. Its one job is the entry: it reads and checks the inpu
 the request it makes, and joins the parts of the full answer that each tool's module gives.
 
 - **The full run,** where the input asks nothing: the numbers in force (`_lib.limits`),
-  ruff's lint, format check and settings (`_lib.ruff_run`), the counter (`_lib.counter_run`)
-  and the finder of copies (`_lib.finder_run`), each tool run from the project's
-  environment (`_lib.tools`), joined as `_lib.answer.Part` says, less ruff's findings of
-  commented-out code on a line that holds a form of suppression the counter reports.
+  ruff's lint, format check and settings (`_lib.ruff_run`), pyright over the whole program
+  and its settings (`_lib.pyright_run`), the counter (`_lib.counter_run`) and the finder of
+  copies (`_lib.finder_run`), each tool run from the project's environment (`_lib.tools`),
+  joined as `_lib.answer.Part` says, less ruff's findings of commented-out code on a line
+  that holds a form of suppression the counter reports.
 - **`ask: "formatted"`:** the files asked, as ruff's formatter writes them
   (`_lib.formatting`).
 - **`ask: "copies"`:** the finder alone, and its copy findings (`_lib.finder_run`).
 
 It installs nothing, never runs a tool through `uv run`, reaches no network and writes no
-cache. pyright comes with project-kit#3636. Standard library only, on Python 3.9; it reaches
-`_lib` from its own folder, which Python puts first on the import path.
+cache. Standard library only, on Python 3.9; it reaches `_lib` from its own folder, which
+Python puts first on the import path.
 
 Exit codes:
   0  answered
@@ -38,7 +39,16 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Callable
 
-from _lib import answer, counter_run, finder_run, formatting, limits, ruff_run, tools
+from _lib import (
+    answer,
+    counter_run,
+    finder_run,
+    formatting,
+    limits,
+    pyright_run,
+    ruff_run,
+    tools,
+)
 
 
 def main() -> int:
@@ -83,10 +93,12 @@ def check(data: Mapping[str, Any], located: tools.Located) -> dict[str, Any]:
     checkouts = [str(c) for c in data.get("checkouts") or []]
     numbers, values = limits.part(tree)
     ruff, parsed = ruff_run.part(located.ruff, located.environment, tree, files, root)
+    unparsed = set(files) - set(parsed)
+    pyright = pyright_run.part(located, tree, files, checkouts, root, unparsed)
     counter, read = counter_run.part(located.python, located.environment, tree, parsed, values)
     ruff = ruff_run.forms_are_no_code(ruff, counter.exceptions)
     finder = finder_run.part(located.python, located.environment, tree, checkouts, values, read)
-    return _joined([numbers, ruff, counter, finder], located.environment)
+    return _joined([numbers, ruff, pyright, counter, finder], located.environment)
 
 
 def _joined(parts: list[answer.Part], environment: Path | None) -> dict[str, Any]:
@@ -98,6 +110,12 @@ def _joined(parts: list[answer.Part], environment: Path | None) -> dict[str, Any
     missing = [m for p in parts for m in p.missing]
     if missing:
         joined["missing"] = missing
+    settings = [s for p in parts for s in p.settings]
+    if settings:
+        joined["settings"] = settings
+    bundle_settings = [s for p in parts for s in p.bundle_settings]
+    if bundle_settings:
+        joined["bundle_settings"] = bundle_settings
     for part in parts:
         joined.update(part.fields)
     exceptions = [p.exceptions for p in parts if p.exceptions is not None]

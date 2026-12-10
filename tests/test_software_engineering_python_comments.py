@@ -21,9 +21,8 @@ import pytest
 from project_kit import default_branch as db
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.in_process import load
-from tests.software_engineering_floor_support import python_environment, run_check
+from tests.software_engineering_floor_support import EXTENDS, python_environment, run_check
 
-RUFF_SETTINGS = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
 CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
 PROCESS = (
     "the floor's check runs its bundles through `pkit connections run`, which starts the "
@@ -171,9 +170,9 @@ def environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def _project(make_adopter_repo: MakeAdopterRepo, files: dict[str, str]) -> AdopterRepo:
     """An adopter with the Python capability, its base committed with `files` and a
-    `pyproject.toml` that extends the bundle's settings."""
+    `pyproject.toml` that extends the bundle's settings for ruff and pyright."""
     repo = make_adopter_repo(capabilities=CAPABILITIES)
-    repo.write({"pyproject.toml": f'[tool.ruff]\nextend = "{RUFF_SETTINGS}"\n', **files})
+    repo.write({"pyproject.toml": EXTENDS, **files})
     repo.commit("base", files=None)
     return repo
 
