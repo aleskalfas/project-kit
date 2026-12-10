@@ -263,6 +263,8 @@ pkit:
         - visual-communication:DEC-086#5
         - visual-communication:DEC-088
         - ADR-057#2
+        - visual-communication:DEC-087#2
+        - visual-communication:DEC-087#5
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -406,7 +408,7 @@ It removes each folder whole, then takes each entry out of the list as text ([Th
 
 `.pkit/capabilities/visual-communication/project/local/` holds what a command makes that is never committed (DEC-002 point 1). The capability's `package.yaml` declares the folder local to each clone, so git ignores it. It holds:
 
-- `previews/<piece>/`: the SVG previews `pkit visual render` draws;
+- `previews/<piece>/`: the previews `pkit visual render` draws: its SVG previews, and, where the render is asked with `--pdf`, a PDF preview for each language and combination of modes, which no export records (DEC-087 point 2). Each render replaces the folder's files whole;
 - `exports/<piece>/`: the files `pkit visual export` and `pkit visual upgrade` make, but for the version `pkit visual mark-final` moved into the piece's folder;
 - `exports/<series>/`: those files of the pieces of a series, which share one folder named by the series ([A series](#a-series));
 - `before-after/<piece>/`: a piece's scenes drawn around a change to its lock's versions, in `before/` without the change and in `after/` with it;

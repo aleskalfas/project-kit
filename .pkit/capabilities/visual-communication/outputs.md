@@ -195,6 +195,12 @@ pkit:
         - visual-communication:DEC-085#3
         - visual-communication:DEC-085#5
         - ADR-097
+        - visual-communication:DEC-087#1
+        - visual-communication:DEC-087#2
+        - visual-communication:DEC-087#3
+        - visual-communication:DEC-087#4
+        - visual-communication:DEC-087#5
+        - visual-communication:DEC-087#6
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
         - .pkit/capabilities/visual-communication/components.md#options
@@ -316,7 +322,7 @@ An entry matches a loss by its `plugin` and its `what` alone, whatever its `key`
 
 ## The SVG renderer
 
-The `svg` renderer draws a scene as SVG files: one for each page, each language and each combination of modes the piece names. The previews and the SVG exports are its files. Each is a *one-key file*, the file of one combination, which a key names. In the format `svg-modes` it draws a *switching file* instead, which holds several combinations and follows the reader's mode ([The switching file](#the-switching-file)).
+The `svg` renderer draws a scene as SVG files: one for each page, each language and each combination of modes the piece names. Every preview but a PDF one, and the SVG exports, are its files. Each is a *one-key file*, the file of one combination, which a key names. In the format `svg-modes` it draws a *switching file* instead, which holds several combinations and follows the reader's mode ([The switching file](#the-switching-file)).
 
 - **Elements.** A group is drawn as `<g>`, a box as `<rect>`, an ellipse as `<ellipse>`, a line as `<line>`, a text as `<text>`, an image as `<image>` and a path as `<path>`, its outline as `d`, with `fill-rule` where its rule is `evenodd`. A tie's connector whose route turns is drawn as `<polyline>`, through each of its points, or as a `<path>` of lines and arcs, `L` and `A`, where its turns are round ([Ties and connectors](components.md#ties-and-connectors)). Every element carries its trace id as `data-id`. A connector names the elements its ends meet, `data-start` and `data-end`. A group a component drew names it as `data-component`, and its library's version, if any, as `data-version`, the page's own group included.
 - **The file.** The `<svg>` element names the piece, the page's trace id, the language, the combination's key, and the renderer with its version: `data-piece`, `data-page`, `data-language`, `data-key`, `data-renderer`.
@@ -329,7 +335,17 @@ The `svg` renderer draws a scene as SVG files: one for each page, each language 
 
 ### Previews
 
-A *preview* is a render for a person to look at, which `pkit visual render` draws. It uses up no version number, and is never an export (DEC-006 point 7). Where a component shows a version's number or its date, a preview shows them as this clone's next export would, where it can ([The facts of an export](components.md#the-facts-of-an-export)). The previews of a piece lie in `.pkit/capabilities/visual-communication/project/local/previews/<piece>/`, a folder local to the clone, of which no file is committed (DEC-002 point 1; [The clone's local folder](files.md#the-clones-local-folder)). Each is named `<piece>.<language>.<key>.svg`, such as `flow.en.colour-scheme.dark.svg`, where the key names the combination of modes ([Keys of combinations](files.md#keys-of-combinations)). A piece of more than one page adds the page's number, from 1: `<piece>.<language>.<key>.<n>.svg`. The scenes `pkit visual add` draws both ways take the same names ([The clone's local folder](files.md#the-clones-local-folder)).
+A *preview* is a render for a person to look at, which `pkit visual render` draws. It uses up no version number, writes nothing to the record of exports, and is never an export (DEC-006 point 7). Where a component shows a version's number or its date, a preview shows them as this clone's next export would, where it can ([The facts of an export](components.md#the-facts-of-an-export)). The previews of a piece lie in `.pkit/capabilities/visual-communication/project/local/previews/<piece>/`, a folder local to the clone, of which no file is committed (DEC-002 point 1; [The clone's local folder](files.md#the-clones-local-folder)). Each SVG preview is named `<piece>.<language>.<key>.svg`, such as `flow.en.colour-scheme.dark.svg`, where the key names the combination of modes ([Keys of combinations](files.md#keys-of-combinations)). A piece of more than one page adds the page's number, from 1: `<piece>.<language>.<key>.<n>.svg`. The scenes `pkit visual add` draws both ways take the same names ([The clone's local folder](files.md#the-clones-local-folder)).
+
+**A PDF preview, when asked.** `pkit visual render <piece> --pdf` also draws a PDF preview through [the PDF renderer](#the-pdf-renderer), for each language and each combination of modes the piece names. It lies beside the SVG previews, drawn from the same scenes, and holds every page in order, as a PDF export does (DEC-087 point 1). Any piece may draw one, whether or not it exports PDF, since a preview is not handed out (DEC-087 point 3).
+
+- **A preview, never an export.** It takes no number, writes nothing to the record of exports and makes no current copy. So no library version its lock names counts as handed out. It lies in the clone's local folder and is never committed (DEC-087 point 2).
+- **Its facts.** It shows a version's number and its date as the SVG previews of the same render do: as this clone's next export would, or the stand-ins where it cannot read the next number, and always on a final piece.
+- **Marked in its name.** It is named `<piece>.preview.<language>.<key>.pdf`, such as `deck.preview.en.default.pdf`. The word `preview` stands where an export's name holds its version's number, so it never takes an export's name or a current copy's.
+- **Marked in its own data.** The file names the piece it previews, `/Preview`, beside its language and its renderer ([The PDF renderer](#the-pdf-renderer)). Neither mark changes what is drawn, so the person reviews what the next export would draw.
+- **Its losses.** The render prints each loss the PDF renderer reports, found before it draws or while it draws, after the SVG renderer's. A loss is accepted only where its output is declared ([Accepting a loss](#accepting-a-loss)). So where the piece exports PDF, the render leaves out a loss the piece accepts, and where it does not, it prints every one. The PDF format is not read whole, so a loss of the reader's side is reported as in an export. Neither the findings record nor the check counts a preview's losses, so the same files give the same answer, whoever asked for a PDF (DEC-087 point 4).
+- **Replaced whole.** A render that succeeds replaces every file in the piece's previews folder from before, whether or not it was asked for a PDF. So a PDF preview there was drawn by the latest render that succeeded. A render that removes a PDF preview prints its path (DEC-087 point 5).
+- **A PDF renderer that fails.** Where the PDF renderer stops without drawing a preview, the render refuses whole and names the failure. It leaves the lock, the findings record and every preview as they were. A loss the renderer reports is no failure (DEC-087 point 6).
 
 ### The switching file
 
@@ -369,7 +385,7 @@ In a [switching file](#the-switching-file) of several keys, a fill, a stroke or 
 
 ## The PDF renderer
 
-The `pdf` renderer draws a scene as one PDF file for each language and each combination of modes the piece names. The file holds the scene's pages in order, one PDF page for each. It draws the exports a piece declares as `pdf` ([Exports](#exports)); previews stay SVG.
+The `pdf` renderer draws a scene as one PDF file for each language and each combination of modes the piece names. The file holds the scene's pages in order, one PDF page for each. It draws the exports a piece declares as `pdf` ([Exports](#exports)), and a piece's PDF previews when a render is asked for them ([Previews](#previews)). Every other preview stays SVG.
 
 - **Pages.** Where the scene's root holds the physical size of the piece's top ([A physical size](components.md#a-physical-size)), every page is that size, at 72 pt to 25.4 mm, and is drawn by one scale: the page's width in pt over its width in px (DEC-034 point 3). The page's height follows its width in that proportion, so the scale fits it too. So the page's width, a brand's value, sets how large the brand's type prints: a poster 640 px wide at A1, 594 by 841 mm, is drawn at about 2.63 pt to a px. Elsewhere a page is as large as its frame, each px of the scene 0.75 pt of the page, CSS's 96 px to the inch. The renderer's declaration states that mapping as its `unit` (DEC-001 point 2), and says under `physical-size` that its format has a physical page and that it maps a top's physical size onto it.
 - **The largest page.** A PDF reader holds a page of at most 14,400 pt on a side, which is 19,200 px at 0.75 pt to a px, or 5,080 mm. A larger page, such as a phone's page of a long site, is drawn smaller to fit. It keeps its proportions, and its long side is 14,400 pt. The renderer reports it ([What the PDF renderer loses](#what-the-pdf-renderer-loses)).
@@ -378,7 +394,7 @@ The `pdf` renderer draws a scene as one PDF file for each language and each comb
 - **Text.** Each line of a text is drawn as the engine broke it, at its own baseline, anchored at the start, the middle or the end of the text's width. Each run is drawn in its own font, size and paint. A run's ground and sign are drawn before the line's text, as the SVG renderer draws them, and on a line that holds either each span stands at the place the engine gave it. The renderer shapes each span again with HarfBuzz from the brand's font file in the checkout, as the engine shaped it (DEC-005 point 4). It places each glyph at the advance shaped, so kerning is kept.
 - **Fonts.** Each family a run draws in is embedded once in the file, from the brand's font file in the checkout, never from the machine's fonts. It is cut down to the glyphs the file draws in it. Each keeps a map from each glyph back to its characters, so the text can be searched and copied. A CFF font is embedded as CFF, and a TrueType font as TrueType. A font of other outlines is not embedded ([What the PDF renderer loses](#what-the-pdf-renderer-loses)).
 - **Pictures.** Each picture lies in its frame as the SVG renderer draws it ([Primitives](components.md#primitives)). A produced picture draws the variant that serves the combination drawn ([Variants](#variants)), and a picture role the file the brand gives it there. A picture file draws itself. A JPEG is embedded as its own data. A PNG keeps its transparency: an alpha channel's or a palette's as a soft mask, and one transparent colour as a colour key. A colour profile a picture carries goes into the file with it, so a PDF viewer draws its colours as a browser does (DEC-025 point 5). Each picture lies once in the file, however often it is drawn.
-- **The file** names its language, `/Lang`, and the renderer with its version, `/Producer`.
+- **The file** names its language, `/Lang`, and the renderer with its version, `/Producer`. A preview's file also names the piece it previews, `/Preview`, so a tool tells it from an export's. That changes nothing drawn, and an export's file holds no such entry (DEC-087 point 2).
 - **The same bytes.** The file holds no date. A picture keeps its file's own data, and what the renderer decodes, such as a soft mask, it writes uncompressed, as it writes its other streams. So the same scene and values give the same file on every machine.
 
 ### What the PDF renderer does not carry yet
@@ -407,7 +423,7 @@ While it draws, the renderer reports six losses of its own:
 
 ## The HTML renderer
 
-The `html` renderer draws a scene as one *page file*: the scene's pages in one web document. [Modes](#modes) says which keys a file serves, and how it holds their modes. Writing it takes no browser. It draws the exports a piece declares as `html` ([Exports](#exports)); previews stay SVG. The viewing step draws its pages through a browser ([The HTML renderer's pages](#the-html-renderers-pages)).
+The `html` renderer draws a scene as one *page file*: the scene's pages in one web document. [Modes](#modes) says which keys a file serves, and how it holds their modes. Writing it takes no browser. It draws the exports a piece declares as `html` ([Exports](#exports)); it draws no previews. The viewing step draws its pages through a browser ([The HTML renderer's pages](#the-html-renderers-pages)).
 
 The capability supports one browser, Chrome, as Google ships it in its current stable release. A page file is built for Chrome, checked through Chrome's engine and looked at in Chrome as shipped. No work tests it or looks at it in another browser, so another browser may show a fault no work looked for (DEC-074 points 1 and 2).
 
