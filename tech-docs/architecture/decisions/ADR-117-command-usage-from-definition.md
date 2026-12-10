@@ -26,7 +26,7 @@ Four things are not decided here: the capabilities' commands, how the command re
 
 Since 1 July, about 85 of the 205 commits that changed the commands' definitions also restated a usage change on the page. So each of those reviews would have had to check the restatement. The reference's coverage test (#2029) holds the page and the code to the same command and option names, and to nothing else.
 
-The design note `.pkit/scratchpad/active/2026-10-30-command-reference-generation.md` measured the page and the code, and weighed where a generated copy could sit. The critic and the architect reviewed it. It asked the maintainer one question: is a command's usage held by its definition alone, with the reference showing a generated copy? On 5 December 2026 the maintainer answered yes, with the note's option C, a folder of its own, recorded as project-kit's own architecture (#2024).
+The design note `.pkit/scratchpad/done/2026-10-30-command-reference-generation.md` measured the page and the code, and weighed where a generated copy could sit. The critic and the architect reviewed it. It asked the maintainer one question: is a command's usage held by its definition alone, with the reference showing a generated copy? On 5 December 2026 the maintainer answered yes, with the note's option C, a folder of its own, recorded as project-kit's own architecture (#2024).
 
 The note also lists the build's shape: the heading form, splitting `cli.py`, and the index's contract with living-docs. It says each comes back to the maintainer on its own. This record takes that reading. It decides where usage lives and how the copy is made and checked, and leaves the split's questions to the split's record.
 
