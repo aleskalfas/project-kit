@@ -2,9 +2,10 @@
 
 The run command names them in a confined request, so the adapter's runner lets the
 run's shell read them through the harness's block on reads outside the working
-folder. They are this interpreter's prefixes and the folder the backbone is imported
-from, resolved (`named`). None of them may open the person's files to the shell, so
-the run command refuses the run where one would (`problem`).
+folder. They are this interpreter's prefixes, the folder the backbone is imported
+from, and the methodology tree the backbone reads, resolved (`named`). None of them
+may open the person's files to the shell, so the run command refuses the run where one
+would (`problem`).
 """
 
 from __future__ import annotations
@@ -12,14 +13,20 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from project_kit.install import find_source_kit
+
 
 def named() -> tuple[Path, ...]:
     """The folders the run's `pkit` reads the backbone's code from, resolved: those
-    this interpreter runs from, its prefixes, and the one it imports the backbone
-    from. A folder inside another of them is left out."""
+    this interpreter runs from, its prefixes, the one it imports the backbone from,
+    and the methodology tree the backbone reads, as `find_source_kit` finds it. From a
+    source checkout that tree is the checkout's `.pkit/`, beside the code; an
+    installed backbone bundles it inside the folder it is imported from (ADR-033). A
+    folder inside another of them is left out."""
     imported_from = Path(__file__).resolve().parent.parent
     prefixes = (sys.prefix, sys.exec_prefix, sys.base_prefix, sys.base_exec_prefix)
-    resolved = list(dict.fromkeys(Path(folder).resolve() for folder in (*prefixes, imported_from)))
+    read = (*prefixes, imported_from, find_source_kit())
+    resolved = list(dict.fromkeys(Path(folder).resolve() for folder in read))
     return tuple(
         folder
         for folder in resolved

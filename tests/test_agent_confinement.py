@@ -49,6 +49,7 @@ from project_kit import recorded_processes as rp
 from project_kit.agent_confinement import names_git
 from project_kit.agent_runs import Request, run_agent
 from project_kit.cli import main
+from project_kit.install import find_source_kit
 from tests.adopter_repo import MakeAdopterRepo
 from tests.fake_processes import FakeSystem
 from tests.test_agent_runs import _drop_claude_code_runner, _register
@@ -1115,8 +1116,9 @@ def test_the_request_names_the_folders_the_runs_pkit_reads_the_backbone_from(
     named = [Path(folder) for folder in project.seen()["request"]["confined"]["backbone_folders"]]
     imported_from = Path(backbone_folders.__file__).resolve().parent.parent
     interpreter = Path(sys.base_prefix).resolve()
+    methodology_tree = find_source_kit().resolve()
     assert all(folder.is_absolute() and folder == folder.resolve() for folder in named)
-    for needed in (imported_from, interpreter):
+    for needed in (imported_from, interpreter, methodology_tree):
         assert any(needed.is_relative_to(folder) for folder in named), needed
 
 
