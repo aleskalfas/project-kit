@@ -38,7 +38,7 @@ in memory and read through an in-memory `Env` (`tests/visual_engine.py`):
 - fields of paths (DEC-056 points 1, 4 and 5): a list of paths shown a path to a
   paragraph, filled where it holds a path; each mark and reading of a field of paths the
   component may not hold; a list that holds no items, runs or paths, which asks the
-  component's owner for attention; the deck's documents, under its footer, in the type of
+  component's releaser for attention; the deck's documents, under its footer, in the type of
   code, with no label, a slide that gives none drawn as before.
 """
 
@@ -1925,7 +1925,7 @@ def test_a_format_1_layouts_slot_takes_no_mark_of_paths_the_field_it_names_takes
 
 
 def unmarked(schema: dict[str, Any], **fields: Any) -> list[tuple[str, str]]:
-    """What asks the owner of a component for attention, by code and key path, where its
+    """What asks the releaser of a component for attention, by code and key path, where its
     field `notes` takes `schema` beside `fields`."""
     data = top({}, fields={"notes": schema, **fields})
     component = layout.Component("lab/x", data, layout.Context(FakeEnv(), "en"))
@@ -1964,7 +1964,7 @@ def test_a_list_that_holds_no_items_is_a_finding_for_its_components_owner_never_
     assert (found.level, found.where, found.who) == (
         "attention",
         "fields.properties.notes",
-        "the component's owner",
+        "the component's releaser",
     )
     assert found.extra == {"component": "lab/top"}
 

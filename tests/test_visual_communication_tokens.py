@@ -421,7 +421,7 @@ def test_a_translucent_ground_asks_for_attention(tmp_path: Path, foundations: An
     found = tokens.read_brand(folder, foundations).findings
     assert codes(found) == {"pair-translucent"}
     assert {f.level for f in found} == {findings.ATTENTION}
-    assert {f.who for f in found} == {"the owner of the brand `test-brand`"}
+    assert {f.who for f in found} == {"the releaser of the brand `test-brand`"}
 
 
 # --- a brand built on another (DEC-004 point 6) -------------------------------------------------
@@ -1220,7 +1220,7 @@ def test_a_token_under_a_library_the_brand_does_not_name_stays_private_and_asks_
     brand = tokens.read_brand(folder, parts)
     (finding,) = brand.findings
     assert (finding.code, finding.level) == ("library-token-private", findings.ATTENTION)
-    assert finding.who == "the owner of the brand `test-brand`"
+    assert finding.who == "the releaser of the brand `test-brand`"
     assert brand.resolve("test-parts.ink", {}) == brand.resolve("text-primary", {})
     assert tokens.read_brand(folder, tokens.read_declarations(ROLES)).findings == ()
 
