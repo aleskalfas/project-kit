@@ -1,0 +1,24 @@
+{
+  // software-engineering-python's settings for pyright, the floor's type checker for Python
+  // (software-engineering-python:DEC-001 point 6). A project's pyright configuration
+  // extends this file in one line, which the floor's check prints where it is missing:
+  //
+  //   extends = ".pkit/capabilities/software-engineering-python/settings/pyright.json"
+  //
+  // in the [tool.pyright] table of pyproject.toml, or as "extends" in pyrightconfig.json.
+  // The capability keeps this path for good (software-engineering:DEC-005 point 9). The
+  // project's own settings sit over these: strict mode, or another rule, asks nothing, and
+  // a rule of these turned off, or `# type: ignore` honoured again, is a loosening, which
+  // needs its reason. A configuration that sets its own `typeCheckingMode` starts again
+  // from that mode, so it restates `enableTypeIgnoreComments` below. The oldest pyright
+  // that reads this file is 1.1.365, the first whose configuration takes `extends`, as its
+  // release notes of 29 May 2024 say: "Added support for configuration inheritance through
+  // an "extends" configuration option."
+
+  // pyright's standard mode, which reports what a run of the tests can miss without asking
+  // every function to be annotated.
+  "typeCheckingMode": "standard",
+  // `# type: ignore` names no rule, so pyright honours none; a suppression is
+  // `# pyright: ignore[<rules>]`, with its reason.
+  "enableTypeIgnoreComments": false
+}
