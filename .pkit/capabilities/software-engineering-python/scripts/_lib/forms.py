@@ -10,9 +10,11 @@ form read only alone on its line, the comment on the line directly above:
 - loosenings: ruff's `# ruff: noqa: <rules>`, and `# flake8: noqa: <rules>`, which ruff
   reads as it, the formatter's `# fmt: skip`, and its `# fmt: off` and `# yapf: disable`,
   read alone on their line; and a `# pyright:` comment alone on its line that lowers the
-  file's mode, `basic`, or the severity of a rule the bundle's settings turn on, as
-  `reportOptionalMemberAccess=warning`. A comment that sets a rule they leave off lowers
-  nothing, so `reportUnusedCallResult=warning` is a tightening, and is not reported.
+  file's mode, `basic`, or lowers a rule the bundle's settings turn on, to a lower severity,
+  as `reportOptionalMemberAccess=warning`, or, for a rule set on or off, to `false`, as
+  `analyzeUnannotatedFunctions=false`. A comment that sets a rule they leave off lowers
+  nothing, so `reportUnusedCallResult=warning` is a tightening, and is not reported; nor
+  does one that sets a rule pyright reads in no comment, which pyright reports itself.
 
 A `noqa` is read as ruff reads it: in any case, and with any text after its rules, of which
 only the text after a second `#` is its reason. Each form is reported, a `floor: allow` once
@@ -217,11 +219,15 @@ def _split(directives: str) -> list[str]:
 
 def _lowers(directive: str) -> bool:
     """Whether a directive of a `# pyright:` comment lowers what the bundle's settings set:
-    basic mode, or the severity of a rule they turn on set to a lower one."""
-    name, equals, value = directive.partition("=")
+    basic mode, a rule they turn on set to a lower severity, or one set on or off turned
+    off."""
+    name, equals, value = (part.strip() for part in directive.partition("="))
     if not equals:
-        return name.strip() == "basic"
-    return name.strip() in BUNDLE_RULES and value.strip().lower() in _LOWERED
+        return name == "basic"
+    if name not in BUNDLE_RULES or name in pyright_rules.CONFIGURATION_ONLY:
+        return False
+    lowered = ("false",) if name in pyright_rules.SWITCHES else _LOWERED
+    return value.lower() in lowered
 
 
 def excepts(allow: Allow, first: int, last: int, first_statement: int | None) -> bool:

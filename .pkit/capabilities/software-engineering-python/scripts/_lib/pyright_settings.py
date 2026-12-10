@@ -18,8 +18,10 @@ configuration it reads and those it extends (`_lib.pyright_config`), the extende
   turns strict's rules on, `standard` and `basic` take that mode's rules, and
   `<rule>=<value>` sets one rule.
 
-A rule is in force where its severity is other than `none`, since a warning counts as an
-error does (DEC-005 point 8). `enableTypeIgnoreComments` set to false, as the bundle's
+A `strict` path and a comment leave a rule only a configuration sets as it is
+(`pyright_rules.CONFIGURATION_ONLY`). A rule is in force where its severity is other than
+`none`, since a warning counts as an error does (DEC-005 point 8), or, for a rule set on or
+off, where it is on. `enableTypeIgnoreComments` set to false, as the bundle's
 settings set it, is in force as the setting `enableTypeIgnoreComments=false`. The answer's
 `settings` give, for each group of the files to check that share their rules, the
 configuration, whether it or one it extends is the bundle's `settings/pyright.json`, and those
@@ -51,6 +53,8 @@ _TYPE_IGNORE = "enableTypeIgnoreComments"
 _DIRECTIVE = re.compile(r"^#\s*pyright:(?P<directives>.*)$")
 _OFF = ("false", "none")
 _ON = ("true", "error", "warning", "information")
+_SWITCH_OFF = ("false",)
+_SWITCH_ON = ("true",)
 
 
 @dataclass(frozen=True)
@@ -134,7 +138,7 @@ def for_file(resolved: Resolved, path: Path) -> tuple[frozenset[str], bool]:
             rules = _set(rules, environment)
             break
     if any(_matches(absolute, strict) for strict in resolved.strict):
-        rules = rules | pyright_rules.in_force("strict")
+        rules = rules | _file_level("strict")
     for directives in comments(path):
         rules = _directed(rules, directives)
     return rules, resolved.type_ignore
@@ -159,18 +163,24 @@ def comments(path: Path) -> list[list[str]]:
 
 
 def _directed(rules: frozenset[str], directives: list[str]) -> frozenset[str]:
+    kept = rules & pyright_rules.CONFIGURATION_ONLY
     if "strict" in directives:
-        rules = rules | pyright_rules.in_force("strict")
+        rules = rules | _file_level("strict")
     elif "standard" in directives:
-        rules = pyright_rules.in_force("standard")
+        rules = _file_level("standard") | kept
     elif "basic" in directives:
-        rules = pyright_rules.in_force("basic")
+        rules = _file_level("basic") | kept
     values: dict[str, str] = {}
     for directive in directives:
         name, equals, value = directive.partition("=")
-        if equals:
+        if equals and name.strip() not in pyright_rules.CONFIGURATION_ONLY:
             values[name.strip()] = value.strip()
     return _set(rules, values)
+
+
+def _file_level(mode: str) -> frozenset[str]:
+    """The rules `mode` turns on that a `strict` path or a comment sets."""
+    return pyright_rules.in_force(mode) - pyright_rules.CONFIGURATION_ONLY
 
 
 def _set(rules: frozenset[str], values: Mapping[str, Any]) -> frozenset[str]:
@@ -181,9 +191,10 @@ def _set(rules: frozenset[str], values: Mapping[str, Any]) -> frozenset[str]:
         if name not in pyright_rules.RULES:
             continue
         severity = str(value).lower() if isinstance(value, (bool, str)) else ""
-        if severity in _ON:
+        switch = name in pyright_rules.SWITCHES
+        if severity in (_SWITCH_ON if switch else _ON):
             on.add(name)
-        elif severity in _OFF:
+        elif severity in (_SWITCH_OFF if switch else _OFF):
             off.add(name)
     return frozenset((rules - off) | on)
 

@@ -3,10 +3,14 @@
 command's side resolves the settings in force from them, and the project interpreter's
 side which `# pyright:` comments lower the bundle's settings.
 
-Data alone. Each mode turns on every rule the mode below it turns on, and the rules listed
-under it, at any severity other than `none`: `off`, `basic`, `standard`, then `strict`. A
-rule no mode turns on is in force only where a configuration or a comment sets it. The
-tables follow pyright's versions, as the README says.
+Data alone. pyright has two kinds of rule: one set to a severity, as
+`reportOptionalMemberAccess`, in force at any severity other than `none`, and one set on or
+off, as `analyzeUnannotatedFunctions`, in force where it is on. Each mode turns on every rule
+the mode below it turns on, and the rules listed under it: `off`, `basic`, `standard`, then
+`strict`. A rule no mode turns on is in force only where a configuration or a comment sets
+it. `enableTypeIgnoreComments`, on in every mode, checks less where it is on, so it is not
+among them: the settings in force name it where it is off. The tables follow pyright's
+versions, as the README says.
 """
 
 from __future__ import annotations
@@ -21,8 +25,12 @@ ADDED_BY = {
         "reportMissingModuleSource",
         "reportInvalidTypeForm",
         "reportUndefinedVariable",
+        "analyzeUnannotatedFunctions",
+        "strictParameterNoneValue",
+        "disableBytesTypePromotions",
     ),
     "basic": (
+        "enableReachabilityAnalysis",
         "reportGeneralTypeIssues",
         "reportWildcardImportFromLibrary",
         "reportAbstractUsage",
@@ -94,6 +102,9 @@ ADDED_BY = {
         "reportInvalidStubStatement",
         "reportIncompleteStub",
         "reportMatchNotExhaustive",
+        "strictListInference",
+        "strictSetInference",
+        "strictDictionaryInference",
     ),
 }
 
@@ -109,7 +120,28 @@ NEVER_ON = (
     "reportUnnecessaryTypeIgnoreComment",
     "reportUnreachable",
     "reportImplicitOverride",
+    "enableExperimentalFeatures",
+    "deprecateTypingAliases",
 )
+
+#: The rules set on or off, rather than to a severity.
+SWITCHES = frozenset(
+    {
+        "analyzeUnannotatedFunctions",
+        "strictParameterNoneValue",
+        "disableBytesTypePromotions",
+        "enableReachabilityAnalysis",
+        "strictListInference",
+        "strictSetInference",
+        "strictDictionaryInference",
+        "enableExperimentalFeatures",
+        "deprecateTypingAliases",
+    }
+)
+
+#: The rules only a configuration sets: pyright reads none of them in a file's comment, and a
+#: `strict` path or comment leaves them as they are.
+CONFIGURATION_ONLY = frozenset({"enableReachabilityAnalysis"})
 
 #: Every rule pyright knows.
 RULES = frozenset({*(rule for rules in ADDED_BY.values() for rule in rules), *NEVER_ON})

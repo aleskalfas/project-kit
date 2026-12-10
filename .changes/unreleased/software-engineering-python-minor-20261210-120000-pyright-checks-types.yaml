@@ -18,8 +18,9 @@ body: >
   the environment has no `pyright`, no Node runtime of its `nodejs` extra, or
   an editable install made in another clone. The settings in force for each
   touched file are resolved as pyright resolves them, so a rule of the
-  bundle's turned off is a loosening that needs its reason.
+  bundle's turned off, whether set to a severity or on or off, is a
+  loosening that needs its reason.
   `# pyright: ignore[<rules>]  # <reason>` excepts a line, one naming no rule
   is the finding `ignore-names-no-rule`, and `# pyright: basic` or a rule
-  lowered in a file's comment is a loosening whose reason is the comment on
-  the line above.
+  lowered or turned off in a file's comment is a loosening whose reason is
+  the comment on the line above.

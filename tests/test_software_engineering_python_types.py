@@ -203,24 +203,77 @@ def test_a_pyproject_read_in_the_plain_form_gives_pyrights_table(tmp_path: Path)
 
 #: Where pyright keeps the rule set of each mode, in the JavaScript its package carries.
 _RULE_SET = r"get{mode}DiagnosticRuleSet=function\(\)\{{return\{{([^}}]*)\}}"
+#: Where it lists its rules set on or off: those a comment sets, then, pushed only for a
+#: configuration, those it does not.
+_SWITCHES = (
+    r"function \w+\(\w+=!1\)\{const \w+=\[([^\]]*)\];return \w+&&\(((?:\w+\.push\([^)]*\),?)+)\)"
+)
+#: The rule set on or off that the settings in force name where it is off.
+_TYPE_IGNORE = "enableTypeIgnoreComments"
+
+
+def _installed_pyright() -> str:
+    import pyright
+
+    javascript = Path(pyright.__file__).parent / "dist" / "dist" / "pyright-internal.js"
+    return javascript.read_text(encoding="utf-8")
 
 
 def test_the_rules_of_each_mode_are_the_installed_pyrights() -> None:
     """DEC-001 point 8: the table follows pyright's version; a pyright that turns on other
-    rules in a mode fails this until the table is brought up to it."""
+    rules in a mode, of either kind, fails this until the table is brought up to it."""
     (rules,) = load("software-engineering-python", "pyright_rules")
-    import pyright
-
-    javascript = Path(pyright.__file__).parent / "dist" / "dist" / "pyright-internal.js"
-    source = javascript.read_text(encoding="utf-8")
+    source = _installed_pyright()
+    switches = re.search(_SWITCHES, source)
+    assert switches is not None
+    in_comments = set(re.findall(r"DiagnosticRule\.(\w+)", switches.group(1)))
+    configuration_only = set(re.findall(r"DiagnosticRule\.(\w+)", switches.group(2)))
+    assert (in_comments | configuration_only) - {_TYPE_IGNORE} == rules.SWITCHES
+    assert configuration_only - {_TYPE_IGNORE} == rules.CONFIGURATION_ONLY
     known: set[str] = set()
     for mode in rules.MODES:
         found = re.search(_RULE_SET.format(mode=mode.capitalize()), source)
         assert found is not None, mode
         values = dict(re.findall(r'(report\w+):"([a-z]+)"', found.group(1)))
+        on_off = dict(re.findall(r"(\w+):!([01])", found.group(1)))
+        on = {r for r in rules.SWITCHES if on_off[r] == "0"}
         known |= set(values)
-        assert {r for r, v in values.items() if v != "none"} == rules.in_force(mode), mode
-    assert known == rules.RULES
+        assert {r for r, v in values.items() if v != "none"} | on == rules.in_force(mode), mode
+        # Every mode honours `# type: ignore`, so the bundle's refusal is its own.
+        assert on_off[_TYPE_IGNORE] == "0", mode
+    assert known | rules.SWITCHES == rules.RULES
+
+
+def test_a_rule_set_on_or_off_is_in_force_where_it_is_on(tmp_path: Path) -> None:
+    """The bundle's mode turns on its rules set on or off, so one turned off in the
+    configuration or a comment leaves the settings in force, a loosening. A comment sets no
+    rule only a configuration sets, and a mode a comment names leaves it as it is."""
+    settings, _ = _settings()
+    (own,) = settings.part(Path("/nowhere"), [], REPO_ROOT).bundle_settings
+    assert {"analyzeUnannotatedFunctions", "enableReachabilityAnalysis"} <= set(own["rules"])
+    assert "strictListInference" not in own["rules"]
+    config = json.dumps(
+        {
+            "extends": PYRIGHT_SETTINGS,
+            "enableReachabilityAnalysis": False,
+            "strictListInference": True,
+            "executionEnvironments": [{"root": "scripts", "strictParameterNoneValue": False}],
+        }
+    )
+    files = {
+        "pyrightconfig.json": config,
+        "plain.py": "",
+        "scripts/run.py": "",
+        "comment.py": "# pyright: analyzeUnannotatedFunctions=false\n",
+        "basic.py": "# pyright: basic, enableReachabilityAnalysis=true\n",
+    }
+    entries = _in_force(tmp_path, files, *[f for f in files if f.endswith(".py")])
+    plain = _rules_of(entries, "plain.py")
+    assert set(own["rules"]) - plain == {"enableReachabilityAnalysis"}
+    assert plain - set(own["rules"]) == {"strictListInference"}
+    assert plain - _rules_of(entries, "scripts/run.py") == {"strictParameterNoneValue"}
+    assert plain - _rules_of(entries, "comment.py") == {"analyzeUnannotatedFunctions"}
+    assert "enableReachabilityAnalysis" not in _rules_of(entries, "basic.py")
 
 
 def test_pyright_honours_the_settings_as_they_are_resolved(tmp_path: Path) -> None:
@@ -312,6 +365,52 @@ def test_a_pyright_comment_that_sets_a_rule_the_bundle_leaves_off_lowers_nothing
         (3, ["reportOptionalMemberAccess=none"]),
     ]
     assert [(f["rule"], f["line"]) for f in read.findings] == [("reason-missing", 3)]
+
+
+def test_a_pyright_comment_that_turns_off_a_rule_the_bundle_turns_on_is_a_loosening() -> None:
+    """A rule set on or off lowers only where it is turned off; one the bundle leaves off,
+    and one pyright reads in no comment, lower nothing."""
+    read = _forms(
+        "# pyright: analyzeUnannotatedFunctions=false\n"
+        "# pyright: analyzeUnannotatedFunctions=true, strictListInference=false\n"
+        "# pyright: enableReachabilityAnalysis=false\n"
+        "x = 1\n"
+    )
+    assert [(e["kind"], e["line"], e["names"]) for e in read.reported] == [
+        ("loosening", 1, ["analyzeUnannotatedFunctions=false"]),
+    ]
+    assert [(f["rule"], f["line"]) for f in read.findings] == [("reason-missing", 1)]
+
+
+def test_pyright_reads_a_rule_set_on_or_off_as_the_settings_resolve_it(tmp_path: Path) -> None:
+    """Held to pyright itself: a comment that turns off a rule set on or off stops what it
+    checks, and one that names a rule only a configuration sets is pyright's own error."""
+    body = "def f(x):\n    y: int = 'a'\n    return y\n"
+    files = {
+        "pyrightconfig.json": json.dumps({"extends": PYRIGHT_SETTINGS}),
+        "a.py": "# pyright: analyzeUnannotatedFunctions=false\n" + body,
+        "b.py": body,
+        "c.py": "# pyright: enableReachabilityAnalysis=false\nx = 1\n",
+    }
+    entries = _in_force(tmp_path, files, "a.py", "b.py", "c.py")
+    assert "analyzeUnannotatedFunctions" not in _rules_of(entries, "a.py")
+    assert "analyzeUnannotatedFunctions" in _rules_of(entries, "b.py")
+    assert "enableReachabilityAnalysis" in _rules_of(entries, "c.py")
+    pyright = Path(sys.executable).parent / "pyright"
+    proc = subprocess.run(
+        [str(pyright), "--outputjson", "-p", str(tmp_path), "a.py", "b.py", "c.py"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"},
+    )
+    diagnostics = json.loads(proc.stdout)["generalDiagnostics"]
+    reported = {(Path(d["file"]).name, d.get("rule")) for d in diagnostics}
+    assert ("a.py", "reportAssignmentType") not in reported
+    assert ("b.py", "reportAssignmentType") in reported
+    (refused,) = [d for d in diagnostics if Path(d["file"]).name == "c.py"]
+    assert "enableReachabilityAnalysis" in refused["message"]
 
 
 def test_the_rules_a_comment_can_lower_are_those_the_bundles_settings_turn_on() -> None:

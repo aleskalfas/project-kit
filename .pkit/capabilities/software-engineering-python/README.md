@@ -81,9 +81,9 @@ pyright shows no list of the settings it applies, so the command resolves them a
 - **The configuration and what it extends,** the extended first. One that sets its own `typeCheckingMode` starts again from that mode, so it drops the bundle's `enableTypeIgnoreComments = false` unless it restates it.
 - **The execution environment** the file falls under, by its `root`, and the rules it sets.
 - **The `strict` paths,** which turn on strict mode's rules.
-- **The file's own `# pyright:` comments,** each alone on its line: `basic`, `standard`, `strict`, or a rule set to a severity.
+- **The file's own `# pyright:` comments,** each alone on its line: `basic`, `standard`, `strict`, or a rule set to a severity, or on or off.
 
-A rule is in force at any severity but `none`, since a warning counts as an error does. A rule of the bundle's that is not in force for a file is a loosening, which needs its reason in software-engineering's floor's project file, under the rule's name. `# type: ignore` honoured again is the loosening `enableTypeIgnoreComments=false`. Strict mode, or a rule the bundle does not turn on, is a tightening, and asks for nothing.
+A rule is in force at any severity but `none`, since a warning counts as an error does. A rule set on or off, such as `analyzeUnannotatedFunctions`, is in force where it is on. A rule of the bundle's that is not in force for a file is a loosening, which needs its reason in software-engineering's floor's project file, under the rule's name. `# type: ignore` honoured again is the loosening `enableTypeIgnoreComments=false`. Strict mode, or a rule the bundle does not turn on, is a tightening, and asks for nothing.
 
 ## A module loaded by its file path
 
@@ -104,7 +104,7 @@ Each form names its rules and gives its reason after it, on its line. The floor'
 - **An exception for one copy:** the finder's `# floor: allow[duplicate-code]  # the two parsers must stay apart`, on any line of the copy's block, by custom its first, or, for every copy in a file, on a line of its own before the file's first statement. The finder still reports the block, marked excepted, and the floor's check reports the form with its reason.
 - **A loosening for a whole file:** ruff's `# ruff: noqa: E501  # generated tables`.
 - **A loosening for the formatter:** `# fmt: skip  # <reason>` after a statement. `# fmt: off` and `# yapf: disable` stand alone on their line, so their reason is a comment on the line directly above.
-- **A loosening of pyright for a whole file:** a `# pyright:` comment alone on its line that lowers the file's mode, `# pyright: basic`, or the severity of a rule the bundle's settings turn on, as `# pyright: reportOptionalMemberAccess=warning`. One that sets a rule the bundle leaves off, as `# pyright: reportUnusedCallResult=warning`, is a tightening, and asks for nothing. pyright reads nothing else on that line, so its reason is a comment on the line directly above. The `# pyright:` comment also loosens the file's settings in force, whose loosened rules each need their reason in the floor's project file.
+- **A loosening of pyright for a whole file:** a `# pyright:` comment alone on its line that lowers the file's mode, `# pyright: basic`, or lowers a rule the bundle's settings turn on, to a lower severity, as `# pyright: reportOptionalMemberAccess=warning`, or, for a rule set on or off, to `false`, as `# pyright: analyzeUnannotatedFunctions=false`. One that sets a rule the bundle leaves off, as `# pyright: reportUnusedCallResult=warning`, is a tightening, and asks for nothing. pyright reads nothing else on that line, so its reason is a comment on the line directly above. The `# pyright:` comment also loosens the file's settings in force, whose loosened rules each need their reason in the floor's project file.
 
 The check reads a `noqa` as ruff reads it: in any case, such as `# NOQA: F401`, and with any text after its rules, and `# flake8: noqa` as `# ruff: noqa`. Only the text after a second `#` is a reason, so `# noqa: F401 kept for re-export` gives none. A `# noqa`, `# ruff: noqa` or `# flake8: noqa` that names no rule is ruff's PGH004.
 
