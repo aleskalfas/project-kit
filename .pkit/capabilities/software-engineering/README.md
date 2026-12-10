@@ -362,6 +362,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 - **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files the bundle covers, at the head and at the base, through the backbone's means (COR-052 point 8). `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
 - **The comparison with the base.** The check fails only on what the change added: a new finding, a new item over its limit, or one over its limit that grew. Nothing is stored between runs. The base is measured under the head's environment, so a change to a tool's settings holds what it newly finds in old code.
 - **Each line's origin at the base.** Code moved, renamed or split keeps its findings and sizes, and code copied does not (DEC-005 point 7, and [The comparison with the base](#the-comparison-with-the-base), below).
+- **A tool that reads the whole program,** such as a type checker. It runs over every file of the program, at the head and at the base, and reports findings in any file. So a change that breaks a caller it did not touch fails on that caller's file (DEC-005 point 2).
 - **The limits on size and complexity.** A bundle measures its language's files and functions. The check compares each measure with its limit, at the head and at the base (DEC-005 point 1).
 - **The floor's project file,** `.pkit/capabilities/software-engineering/project/floor.yaml`. It holds each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle ([The floor's project file](#the-floors-project-file), below).
 - **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name. It reports each exclusion, each exception and each loosening with its reason, and each touched file an exclusion leaves out (DEC-005 points 3 and 8).
@@ -474,10 +475,6 @@ project-management's landing command, `land-work`, warns at the merge with the f
 - **A longer bound.** The entry's bound holds the check and each bundle's runs inside it. A project that installs more languages, or lengthens a bundle's bound, lengthens the entry's under `landing_checks.bounds.software-engineering.floor` in project-management's project configuration.
 - **Where the project's gate runs the floor,** the landing would run it a second time. The project removes the entry, with its reason, in its filler file for the point ([project-management:DEC-089-landing-checks-slot], Costs).
 - **What it warns of.** A finding the base already had is `held`, so the warning shows only what the change added ([The comparison with the base](#the-comparison-with-the-base), above).
-
-### Not built yet
-
-- **The type checker** of each language whose bundle names one.
 
 ## Its operational rules
 

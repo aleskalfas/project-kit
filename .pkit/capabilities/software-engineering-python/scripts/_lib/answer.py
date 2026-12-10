@@ -16,6 +16,7 @@ from typing import Any
 
 #: The tools, as the bundle's entry and its findings name them.
 RUFF = "ruff"
+PYRIGHT = "pyright"
 COUNTER = "counter"
 FINDER = "finder"
 #: The project's interpreter, which runs the counter and the finder.
@@ -51,12 +52,14 @@ def finding(tool: str, rule: str, file: str, line: int | None, message: str) -> 
 @dataclass(frozen=True)
 class Part:
     """One tool's whole contribution to the full answer, which the command joins with the
-    others in one way for every part: `findings` and `missing` are added in the parts'
-    order; `exceptions` too, and the answer holds the key where any part gives a list,
-    `None` being a part that read no forms; and each key of `fields`, such as `numbers` or
-    `measures`, is given by one part alone."""
+    others in one way for every part: `findings`, `missing`, `settings` and
+    `bundle_settings` are added in the parts' order; `exceptions` too, and the answer holds
+    the key where any part gives a list, `None` being a part that read no forms; and each
+    key of `fields`, such as `numbers` or `measures`, is given by one part alone."""
 
     findings: list[dict[str, Any]] = field(default_factory=list)
     exceptions: list[dict[str, Any]] | None = None
     fields: dict[str, Any] = field(default_factory=dict)
     missing: list[dict[str, str]] = field(default_factory=list)
+    settings: list[dict[str, Any]] = field(default_factory=list)
+    bundle_settings: list[dict[str, Any]] = field(default_factory=list)

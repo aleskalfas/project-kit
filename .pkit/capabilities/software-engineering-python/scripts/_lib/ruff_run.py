@@ -36,10 +36,7 @@ from _lib import answer, plain_toml, tools
 RUFF_SETTINGS = Path(__file__).resolve().parents[2] / "settings" / "ruff.toml"
 
 #: How to install a missing tool, in the form of the most common manager.
-INSTALL = (
-    "add {tool} to the project's development packages, such as with `uv add --dev {tool}`, "
-    "and commit the lock"
-)
+INSTALL = tools.INSTALL
 
 #: The rule of a file the formatter would change.
 FORMAT = "format"
@@ -84,17 +81,8 @@ def part(
         if parsed
         else []
     )
-    fields = {"settings": ruff_settings(ruff, tree, parsed, root), "bundle_settings": own}
-    return answer.Part(findings=findings, fields=fields), parsed
-
-
-def relative(path: str, tree: Path) -> str:
-    """`path` as ruff printed it, relative to the tree under check where it lies inside."""
-    resolved = Path(path).resolve()
-    try:
-        return resolved.relative_to(tree.resolve()).as_posix()
-    except ValueError:
-        return path
+    settings = ruff_settings(ruff, tree, parsed, root)
+    return answer.Part(findings=findings, settings=settings, bundle_settings=own), parsed
 
 
 def ruff_lint(ruff: Path, tree: Path, files: list[str]) -> tuple[list[dict[str, Any]], set[str]]:
@@ -123,7 +111,7 @@ def ruff_lint(ruff: Path, tree: Path, files: list[str]) -> tuple[list[dict[str, 
     findings: list[dict[str, Any]] = []
     unparsed: set[str] = set()
     for item in reported:
-        file = relative(str(item.get("filename", "")), tree)
+        file = tools.relative(str(item.get("filename", "")), tree)
         rule = item.get("code") or answer.INVALID_SYNTAX
         if rule == answer.INVALID_SYNTAX:
             if file in unparsed:
@@ -155,7 +143,7 @@ def ruff_format(ruff: Path, tree: Path, files: list[str]) -> list[dict[str, Any]
     findings: list[dict[str, Any]] = []
     for line in proc.stdout.splitlines():
         if line.startswith(_WOULD_REFORMAT):
-            file = relative(str(tree / line[len(_WOULD_REFORMAT) :].strip()), tree)
+            file = tools.relative(str(tree / line[len(_WOULD_REFORMAT) :].strip()), tree)
             message = f"ruff's formatter would change this file: run `ruff format {file}`"
             findings.append(answer.finding(answer.RUFF, FORMAT, file, None, message))
     return findings
@@ -235,10 +223,7 @@ def extends_bundle(configuration: Path | None, tree: Path, root: Path) -> bool:
     """Whether the configuration ruff read, or one it extends, extends the bundle's settings:
     read from each file's `extend`, in `[tool.ruff]` of a `pyproject.toml` or at the top of
     a `ruff.toml`, as the tree under check holds it."""
-    try:
-        target = tree.resolve() / RUFF_SETTINGS.relative_to(root.resolve())
-    except ValueError:  # the capability lies outside the repository, as registered in place
-        target = RUFF_SETTINGS
+    target = tools.in_tree(RUFF_SETTINGS, tree, root)
     seen: set[Path] = set()
     current = configuration
     while current is not None and current not in seen and current.is_file():
@@ -265,7 +250,7 @@ def ruff_settings(ruff: Path, tree: Path, files: list[str], root: Path) -> list[
     for folder in sorted(by_folder):
         shown = _show_settings(ruff, tree, by_folder[folder][0])
         found = _SETTINGS_PATH.search(shown)
-        configuration = relative(found.group(1), tree) if found else None
+        configuration = tools.relative(found.group(1), tree) if found else None
         extends = extends_bundle(Path(found.group(1)) if found else None, tree, root)
         in_force = _in_force(shown)
         groups: dict[tuple[str, ...], list[str]] = {}
