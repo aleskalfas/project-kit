@@ -1,7 +1,8 @@
 # software-engineering-python's numbers: the counter's limits on size and complexity
-# (software-engineering-python:DEC-001 point 4), the defaults Python's linters ship, its caps
-# on comments (DEC-001 point 12), and the finder's smallest stretches (software-engineering-python:DEC-002 point 3). The bundle's
-# command reads them itself, so no configuration of the project's extends this file.
+# (software-engineering-python:DEC-001 point 4), which are the defaults Python's linters
+# ship; its caps on comments (DEC-001 point 12); and the finder's smallest stretches
+# (software-engineering-python:DEC-002 point 3). The bundle's command reads them itself, so
+# no configuration of the project's extends this file.
 # A project sets its own number in the `[tool.software-engineering-python]` table of its
 # `pyproject.toml`, under the same name, over this one:
 #
