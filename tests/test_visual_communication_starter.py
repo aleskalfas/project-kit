@@ -10,7 +10,8 @@ lies on that family's fill, and one in an order's text on a step of the order
 (`components.md`, *Values, states and colour*). A connector's
 line reaches 3:1 against what it lies on in every mode, and crosses no item but its ends;
 a strong run keeps the body's size and line height. The README names what the components
-declare. A network's ties reach, by key path, the items its groups draw (DEC-011 point 3);
+declare. A network's ties reach, by key path, the items its groups draw (DEC-011 point 3),
+and a network at the top starts each of its columns at one height;
 no part passes a field of runs on (DEC-012 point 8); a pattern placed inside another draws
 within it with no overflow; a panel's span gives its share of the row (DEC-010 point 4);
 the panels of a row end on one edge where one holds panels of its own; a code block's
@@ -1133,6 +1134,42 @@ def test_a_networks_ties_reach_the_items_its_groups_draw_by_their_key_paths(
                     owners = [drawn[owner].get("component") for owner in ancestors(reached)]
                     in_groups += "starter/group" in owners
     assert in_groups > 0
+
+
+def first_items_of_columns(scene: Mapping[str, Any]) -> Iterator[tuple[str, list[float]]]:
+    """For each network `scene` draws, its option `align` and the top of the first item of
+    each of its columns on the page, left first."""
+    for page in [each for each in elements(scene) if each.get("page")]:
+        placed = list(frames(page))
+        for network, _ in placed:
+            if network.get("component") != "starter/network":
+                continue
+            items = {
+                column: [
+                    frame[1]
+                    for element, frame in placed
+                    if ancestors(str(element["id"]))[-1] == network["id"]
+                    and str(element["id"]).startswith(f"{network['id']}/{column}[")
+                ]
+                for column in ("left", "middle", "right")
+            }
+            tops = [min(found) for found in items.values() if found]
+            yield str(network["options"]["align"]), tops
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_network_at_the_top_starts_each_column_at_one_height(
+    scenes: Mapping[tuple[str, str], Mapping[str, Any]], language: str
+) -> None:
+    """With `align: top` the first items of a network's columns share their top edge, so a
+    flow's first item stands where a reader starts; centred, columns of other heights start
+    at other heights, as the starter lays them."""
+    found = dict.fromkeys(COMPONENTS["network"]["options"]["align"], False)
+    for align, tops in first_items_of_columns(scenes[("network", language)]):
+        if align == "top":
+            assert max(tops) - min(tops) <= EPSILON, tops
+        found[align] = found[align] or max(tops) - min(tops) > EPSILON
+    assert found == {"centre": True, "top": False}
 
 
 @pytest.mark.parametrize("name", sorted(COMPONENTS))

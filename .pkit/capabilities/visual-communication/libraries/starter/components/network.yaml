@@ -4,8 +4,8 @@ schema_version: 1
 status: experimental
 about: >-
   What is connected to what: items in two columns, or three, each column centred on the
-  pattern's height, and ties between any two items below it, each drawn by the
-  connector. An item is drawn by the card unless it, or the content, names another
+  pattern's height or standing at its top, and ties between any two items below it, each
+  drawn by the connector. An item is drawn by the card unless it, or the content, names another
   component, a pattern included, so a tie may end at an item that a pattern in a column
   draws. A lane between the columns leaves room for the ties.
 
@@ -59,6 +59,10 @@ lists:
 options:
   # Two columns, the left and the right, or three, the middle between them.
   columns: [two, three]
+  # Where each column stands down the pattern's height: centred on it, or at its top, so
+  # the first items of the columns share their top edge, and a flow's first item stands
+  # where a reader starts.
+  align: [centre, top]
 
 values:
   # The lane between two columns, where the ties run, and how wide a column is.
@@ -72,7 +76,7 @@ parts:
   left:
     repeat: left
     draw: starter/card
-    y: "=(:height - left.height) / 2"
+    y: {by: align, centre: "=(:height - left.height) / 2", top: "=0 * :height"}
     width: "=column-width"
     column: {gap: "=@starter.gap", align-items: stretch}
   middle:
@@ -80,14 +84,14 @@ parts:
     repeat: middle
     draw: starter/card
     x: "=column-width + lane"
-    y: "=(:height - middle.height) / 2"
+    y: {by: align, centre: "=(:height - middle.height) / 2", top: "=0 * :height"}
     width: "=column-width"
     column: {gap: "=@starter.gap", align-items: stretch}
   right:
     repeat: right
     draw: starter/card
     x: "=:width - column-width"
-    y: "=(:height - right.height) / 2"
+    y: {by: align, centre: "=(:height - right.height) / 2", top: "=0 * :height"}
     width: "=column-width"
     column: {gap: "=@starter.gap", align-items: stretch}
   # Drawn last, over the columns.

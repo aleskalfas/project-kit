@@ -141,9 +141,11 @@ Each pattern answers one question a visual answers. Choose a pattern by its ques
 
 ### `network`: what is connected to what?
 
-- **Form:** items in two columns, or three, each column centred on the pattern's height, with a lane between the columns. Ties join any two items, drawn over the columns.
+- **Form:** items in two columns, or three, each column centred on the pattern's height or standing at its top, with a lane between the columns. Ties join any two items, drawn over the columns.
 - **Source:** Lohse, Biolsi, Walker and Rueter's network charts. Yuri Engelhardt's linking by a connector checks it.
-- **Options:** `columns`, its words `two` and `three`. With `two`, the default, the network draws `left` and `right`. With `three`, it draws `middle` between them.
+- **Options:**
+  - `columns`, its words `two` and `three`. With `two`, the default, the network draws `left` and `right`. With `three`, it draws `middle` between them.
+  - `align`, its words `centre` and `top`. With `centre`, the default, each column stands centred on the pattern's height. With `top`, each column stands at its top, so the first items of the columns share their top edge: a flow whose first item stands in a shorter column then starts at the top left, where a reader starts.
 - **Lists:**
   - `left`, `middle` and `right`, each drawn by the `card`, unless the component field `item` names another;
   - `ties`, a list of ties with the end fields `from` and `to`, each drawn by the `connector`, unless the component field `tie` names another.

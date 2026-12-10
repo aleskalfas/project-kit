@@ -61,3 +61,22 @@ slides:
         - {id: ideas-rules, from: {item: "left[ideas]"}, to: {item: "middle[rules]"}}
         - {id: decisions-work, from: {item: "middle[decisions]"}, to: {item: "right[work]"}}
         - {id: rules-work, from: {item: "middle[rules]"}, to: {item: "right[work]"}}
+
+  - id: top
+    layout: slide
+    title: Spalten oben, damit der Ablauf dort beginnt, wo man zu lesen beginnt
+    visual:
+      use: starter/network
+      columns: three
+      align: top
+      left:
+        - {id: conventions, head: Ihre Konventionen, text: "Einmal aufgeschrieben und vom Entwickler gelesen, bevor er eine Zeile schreibt."}
+      middle:
+        - {id: builder, head: Entwickler, text: Baut danach.}
+      right:
+        - {id: code, head: Codeprüfung, text: Ist er korrekt?}
+        - {id: docs, head: Doku-Prüfung, text: Stimmt die Dokumentation noch?}
+      ties:
+        - {id: conventions-builder, from: {item: "left[conventions]"}, to: {item: "middle[builder]"}}
+        - {id: builder-code, from: {item: "middle[builder]"}, to: {item: "right[code]"}}
+        - {id: builder-docs, from: {item: "middle[builder]"}, to: {item: "right[docs]"}}

@@ -1,9 +1,10 @@
 pkit_schema: visual-communication:piece
 schema_version: 1
 
-# The network's reference renders (DEC-007 point 3): each word of its option drawn once,
+# The network's reference renders (DEC-007 point 3): each word of its options drawn once,
 # ties from cards to the items of a group that a pattern of groups in a column draws, and
-# ties with corners across three columns, in English and in German, whose compound words
+# ties with corners across three columns, and three columns standing at the top of the
+# network, so their first items share their top edge, in English and in German, whose compound words
 # and diacritics stress its text. It has no field of runs. The connector routes around
 # nothing, so each tie runs in the lane between two columns, clear of every item but its
 # ends and what holds them. Pinned with the test brand, the starter and the test notation,

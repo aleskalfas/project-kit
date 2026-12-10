@@ -1,0 +1,12 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  The starter's `network` takes the option `align`, its words `centre`, the
+  default, and `top` (#3211). With `centre` each column stands centred on the
+  network's height, as before. With `top` each column stands at its top, so
+  the first items of the columns share their top edge, and a flow whose first
+  item stands in a shorter column starts at the top left, where a reader
+  starts. The network's reference renders draw `top` on a page of their own,
+  in English and in German.

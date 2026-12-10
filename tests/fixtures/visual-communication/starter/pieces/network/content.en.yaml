@@ -61,3 +61,22 @@ slides:
         - {id: ideas-rules, from: {item: "left[ideas]"}, to: {item: "middle[rules]"}}
         - {id: decisions-work, from: {item: "middle[decisions]"}, to: {item: "right[work]"}}
         - {id: rules-work, from: {item: "middle[rules]"}, to: {item: "right[work]"}}
+
+  - id: top
+    layout: slide
+    title: Columns at the top, so the flow starts where a reader does
+    visual:
+      use: starter/network
+      columns: three
+      align: top
+      left:
+        - {id: conventions, head: Your conventions, text: "Written down once, and read by the builder before it writes a line."}
+      middle:
+        - {id: builder, head: Builder, text: Builds by them.}
+      right:
+        - {id: code, head: Code review, text: Is it correct?}
+        - {id: docs, head: Docs review, text: Do the docs hold?}
+      ties:
+        - {id: conventions-builder, from: {item: "left[conventions]"}, to: {item: "middle[builder]"}}
+        - {id: builder-code, from: {item: "middle[builder]"}, to: {item: "right[code]"}}
+        - {id: builder-docs, from: {item: "middle[builder]"}, to: {item: "right[docs]"}}
