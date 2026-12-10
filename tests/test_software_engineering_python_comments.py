@@ -1,13 +1,14 @@
 """software-engineering-python's checks on comments (#3716; software-engineering-python
 DEC-001 points 6 and 12).
 
-- **The caps, in the counter,** in this process: a comment block's lines in a row, a
-  docstring's paragraphs, the comments that open a file, and the lines of a form of
-  suppression and its reason, which count toward no block.
+- **The caps, in the counter,** in this process: one finding for each line a comment block
+  counts past its cap and each paragraph of a docstring past its cap, the comments that
+  open a file, and the lines of a form of suppression and its reason, which count toward no
+  block.
 - **The check as a process** over an adopter with the Python capability installed: a block
-  or a docstring the change adds over its cap, or grows past it, fails, and one the base
-  already had over it is held; code left commented out and a TODO with no issue fail, and
-  the bundle's own form alone on its line is no code.
+  or a docstring the change adds over its cap, or grows past it or further past it, fails,
+  and one the base already had over it is held while it does not grow; code left commented
+  out and a TODO with no issue fail, and the bundle's own form alone on its line is no code.
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ def _capped(source: str, path: str = "m.py", caps: dict[str, int] | None = None)
     ]
 
 
-def test_a_comment_block_over_its_cap_is_a_finding_and_a_files_opening_comments_none() -> None:
+def test_each_line_past_a_blocks_cap_is_a_finding_and_a_files_opening_comments_none() -> None:
     source = """\
         #!/usr/bin/env python3
         # Copyright 2026 Someone
@@ -80,7 +81,7 @@ def test_a_comment_block_over_its_cap_is_a_finding_and_a_files_opening_comments_
         # four
         z = 2
     """
-    assert _capped(source) == [("comment-lines", 18, 4, None)]
+    assert _capped(source) == [("comment-lines", 21, 4, None)]
     (counter,) = load("software-engineering-python", "counter.py")
     counted = counter.count_file("m.py", textwrap.dedent(source), [], [], CAPS)["findings"]
     assert [
@@ -99,14 +100,16 @@ def test_a_suppressions_form_and_its_reason_count_toward_no_block() -> None:
         # floor: allow[file-lines]  # the parser is one table
         # The formatter would fold the rows into one line.
         # fmt: off
+        # The generated rows defeat pyright's inference.
+        # pyright: basic
         y = 2
     """
     assert _capped(held) == []
     as_prose = held.replace("# floor: allow[file-lines]  # the parser is one table", "# more")
-    assert _capped(as_prose) == [("comment-lines", 2, 4, None)]
+    assert _capped(as_prose) == [("comment-lines", 5, 4, None)]
 
 
-def test_a_docstring_over_its_cap_is_a_finding_of_its_owner() -> None:
+def test_each_paragraph_of_a_docstring_past_its_cap_is_a_finding_of_its_owner() -> None:
     source = '''\
         """The module.
 
@@ -137,9 +140,10 @@ def test_a_docstring_over_its_cap_is_a_finding_of_its_owner() -> None:
                     """
     '''
     assert sorted(_capped(source)) == [
-        ("docstring-paragraphs", 1, 2, "m.py"),
-        ("docstring-paragraphs", 13, 3, "Holder"),
-        ("docstring-paragraphs", 24, 2, "Holder.method.inner"),
+        ("docstring-paragraphs", 3, 2, "m.py"),
+        ("docstring-paragraphs", 15, 3, "Holder"),
+        ("docstring-paragraphs", 17, 3, "Holder"),
+        ("docstring-paragraphs", 26, 2, "Holder.method.inner"),
     ]
 
 
@@ -157,7 +161,7 @@ def test_a_stub_and_a_cap_the_command_gives_no_number_hold_nothing() -> None:
     '''
     assert _capped(source, path="m.pyi") == []
     assert _capped(source, caps={}) == []
-    assert _capped(source, caps={"comment-lines": 3}) == [("comment-lines", 6, 4, None)]
+    assert _capped(source, caps={"comment-lines": 3}) == [("comment-lines", 9, 4, None)]
 
 
 # --- the check as a process --------------------------------------------------------------------
@@ -208,16 +212,26 @@ def test_a_block_or_docstring_the_change_adds_or_grows_past_its_cap_fails_and_th
     code, document, _ = run_check(repo, environment=environment)
     assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
     assert _judged(document, *CAPS) == [
-        ("comment-lines", "src/a.py", 3, "held"),
-        ("docstring-paragraphs", "src/a.py", 17, "held"),
+        ("comment-lines", "src/a.py", 6, "held"),
+        ("comment-lines", "src/a.py", 7, "held"),
+        ("docstring-paragraphs", "src/a.py", 19, "held"),
     ]
     repo.write({"src/a.py": old.replace(_comment("remark", 2), _comment("remark", 4))})
     code, document, _ = run_check(repo, environment=environment)
     assert code == 1
     assert _judged(document, "comment-lines") == [
-        ("comment-lines", "src/a.py", 3, "held"),
-        ("comment-lines", "src/a.py", 10, "new"),
+        ("comment-lines", "src/a.py", 6, "held"),
+        ("comment-lines", "src/a.py", 7, "held"),
+        ("comment-lines", "src/a.py", 13, "new"),
     ]
+    repo.write({"src/a.py": old.replace(_comment("note", 5), _comment("note", 6))})
+    code, document, _ = run_check(repo, environment=environment)
+    assert code == 1
+    assert [s for *_, s in _judged(document, "comment-lines")].count("new") == 1
+    repo.write({"src/a.py": old.replace(_docstring(2), _docstring(3))})
+    code, document, _ = run_check(repo, environment=environment)
+    assert code == 1
+    assert [s for *_, s in _judged(document, "docstring-paragraphs")].count("new") == 1
     added = old + "\n\ndef g():\n" + _docstring(2) + "    return 2\n"
     repo.write({"src/a.py": added})
     code, document, _ = run_check(repo, environment=environment)

@@ -4,9 +4,11 @@ custom:
   category: Added
 body: >
   The Python bundle holds comments to what a tool can count (DEC-001 points 6
-  and 12, #3716). Its counter fails a comment block of more than three lines
-  in a row, and a docstring of more than one paragraph, where a change adds
-  one or grows one past its cap; one the base already had is held. A line
+  and 12, #3716). Its counter gives a finding for each line of a comment block
+  past three lines in a row, and for each paragraph of a docstring past its
+  first, so a change fails where it adds a block or a docstring over its cap,
+  or grows one past it or further past it; what the base already had is held
+  while it does not grow. A line
   that holds a form of suppression, the reason above one, and the comments
   that open a file count toward no block. The numbers, `comment-lines` and
   `docstring-paragraphs`, are in `settings/limits.toml`, and a project sets

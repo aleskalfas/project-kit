@@ -22,8 +22,9 @@ can compare the two (DEC-001 point 4):
   function's and a fixture's are not counted (`value` 0).
 
 **The caps on comments** (DEC-001 point 12), each in force where the input gives its number,
-are read by `_lib.comments`: a comment block over `comment-lines`, or a module's, a class's or
-a function's docstring over `docstring-paragraphs`, is a finding of that rule.
+are read by `_lib.comments`: each line a comment block counts past `comment-lines`, and each
+paragraph of a module's, a class's or a function's docstring past `docstring-paragraphs`, is
+a finding of that rule.
 
 A stub file (`.pyi`) is not measured, nor held to the caps. A function is named by its
 qualified name (DEC-001 point 5): a setter or deleter after its property, as
@@ -176,7 +177,7 @@ class _Walker:
     def __init__(self, tree: ast.Module, test_file: bool, test_functions: list[str]) -> None:
         self.items: dict[str, Item] = {}
         self.def_lines: dict[int, str] = {}
-        self.docstrings: list[tuple[str, int, str]] = []
+        self.docstrings: list[comments.Docstring] = []
         self.fixtures = _fixture_names(tree)
         self.test_file = test_file
         self.test_functions = test_functions
@@ -198,7 +199,8 @@ class _Walker:
         node = syntax.docstring(body)
         if node is not None:
             constant: Any = node.value
-            self.docstrings.append((name, node.lineno, str(constant.value)))
+            last = node.end_lineno or node.lineno
+            self.docstrings.append(comments.Docstring(name, node.lineno, last, str(constant.value)))
 
     def _function(
         self, node: ast.FunctionDef | ast.AsyncFunctionDef, prefix: list[str], in_class: bool

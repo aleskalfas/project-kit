@@ -6,18 +6,20 @@ comment blocks and docstrings ([software-engineering-python:DEC-001-python-floor
   suppression, or the reason of a form read only alone on its line: they neither count nor
   end the block. The comments in a row from a file's first line, such as a shebang, an
   encoding or a licence, are no block.
-- **A docstring's paragraphs** are its runs of lines that a blank line separates, once
-  cleaned as `inspect.cleandoc` cleans them.
+- **A docstring's paragraphs** are its runs of lines that a blank line separates, as many
+  as once cleaned as `inspect.cleandoc` cleans them, since cleaning changes no blank line.
 
-A block or a docstring over its cap is one finding of the counter, under the rule that names
-the cap, with the measure, the limit and the value a finding on a limit gives.
+A block over its cap gives one finding of the counter for each line it counts past the cap,
+on that line, and a docstring one for each paragraph past it, on the paragraph's first line,
+so a block or a docstring that grows gives more. Each is under the rule that names the cap,
+with the measure, the limit and the block's lines or the docstring's paragraphs as the value
+a finding on a limit gives, and a docstring's names its owner as the item.
 
 It reads no file and runs nothing: it is given the file's text and its docstrings.
 """
 
 from __future__ import annotations
 
-import inspect
 import io
 import tokenize
 from collections.abc import Iterable, Mapping
@@ -38,10 +40,19 @@ class Comment:
 
 @dataclass(frozen=True)
 class Block:
-    """One comment block: its first line, and how many of its lines count."""
+    """One comment block: the lines it counts, in order."""
 
+    rows: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Docstring:
+    """One docstring: its owner's name, its first and last lines, and its text."""
+
+    owner: str
     first: int
-    counted: int
+    last: int
+    text: str
 
 
 def read(source: str) -> list[Comment]:
@@ -70,53 +81,52 @@ def blocks(found: Iterable[Comment], uncounted: set[int]) -> list[Block]:
             runs.append([row])
     if runs and runs[0][0] == 1:
         runs = runs[1:]
-    return [
-        Block(run[0], sum(1 for row in run if row not in uncounted))
-        for run in runs
-        if any(row not in uncounted for row in run)
-    ]
+    counted = [tuple(row for row in run if row not in uncounted) for run in runs]
+    return [Block(rows) for rows in counted if rows]
 
 
-def paragraphs(text: str) -> int:
-    """The paragraphs of a docstring's `text`: its runs of lines a blank line separates."""
-    count = 0
+def paragraphs(docstring: Docstring) -> list[int]:
+    """The first line of each of `docstring`'s paragraphs, its runs of lines a blank line
+    separates: its first line and the line's place in its text, and never past its last
+    line, which an escaped line break in the text could reach."""
+    starts: list[int] = []
     blank = True
-    for line in inspect.cleandoc(text).splitlines():
+    for offset, line in enumerate(docstring.text.splitlines()):
         if line.strip() and blank:
-            count += 1
+            starts.append(min(docstring.first + offset, docstring.last))
         blank = not line.strip()
-    return count
+    return starts
 
 
 def over(
-    path: str,
-    found: Iterable[Block],
-    docstrings: Iterable[tuple[str, int, str]],
-    caps: Mapping[str, int],
+    path: str, found: Iterable[Block], docstrings: Iterable[Docstring], caps: Mapping[str, int]
 ) -> list[dict[str, Any]]:
-    """A finding for each comment block `found` and each docstring over its cap, a docstring
-    given by its owner's name, its first line and its text; a cap `caps` does not give is not
-    held."""
+    """A finding for each line a comment block `found` counts past its cap, and for each
+    paragraph of a docstring past its cap (module docstring); a cap `caps` does not give is
+    not held."""
     findings: list[dict[str, Any]] = []
     lines = caps.get(answer.COMMENT_LINES)
     for block in found if lines is not None else ():
-        if block.counted > lines:
+        value = len(block.rows)
+        for place, row in enumerate(block.rows[lines:], start=lines + 1):
             message = (
-                f"a comment block of {block.counted} lines in a row, over its limit of {lines}"
+                f"line {place} of a comment block of {value} lines in a row, "
+                f"over its limit of {lines}"
             )
-            finding = answer.finding(
-                answer.COUNTER, answer.COMMENT_LINES, path, block.first, message
-            )
-            findings.append(_on_limit(finding, lines, block.counted))
+            finding = answer.finding(answer.COUNTER, answer.COMMENT_LINES, path, row, message)
+            findings.append(_on_limit(finding, lines, value))
     cap = caps.get(answer.DOCSTRING_PARAGRAPHS)
-    for name, line, text in docstrings if cap is not None else ():
-        value = paragraphs(text)
-        if value > cap:
-            message = f"`{name}`: a docstring of {value} paragraphs, over its limit of {cap}"
+    for docstring in docstrings if cap is not None else ():
+        starts = paragraphs(docstring)
+        for place, line in enumerate(starts[cap:], start=cap + 1):
+            message = (
+                f"`{docstring.owner}`: paragraph {place} of a docstring of {len(starts)} "
+                f"paragraphs, over its limit of {cap}"
+            )
             finding = answer.finding(
                 answer.COUNTER, answer.DOCSTRING_PARAGRAPHS, path, line, message
             )
-            findings.append({**_on_limit(finding, cap, value), "item": name})
+            findings.append({**_on_limit(finding, cap, len(starts)), "item": docstring.owner})
     return findings
 
 
