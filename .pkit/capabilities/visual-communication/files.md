@@ -11,6 +11,12 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/status.py
         - .pkit/capabilities/visual-communication/scripts/add.py
         - .pkit/capabilities/visual-communication/scripts/release.py
+        - .pkit/capabilities/visual-communication/scripts/stage-font.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/staging.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/font_sources.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/font_licences.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/google_fonts.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/font_files.py
         - .pkit/capabilities/visual-communication/scripts/render.py
         - .pkit/capabilities/visual-communication/scripts/produce.py
         - .pkit/capabilities/visual-communication/scripts/export.py
@@ -255,6 +261,7 @@ pkit:
         - visual-communication:DEC-086#3
         - visual-communication:DEC-086#4
         - visual-communication:DEC-086#5
+        - visual-communication:DEC-088
         - ADR-057#2
       artefact:
         - .pkit/cli/README.md#validate
