@@ -298,6 +298,30 @@ def test_a_pyright_comment_that_lowers_the_file_is_a_loosening_with_its_reason_a
     assert [(f["rule"], f["line"]) for f in read.findings] == [("reason-missing", 3)]
 
 
+def test_a_pyright_comment_that_sets_a_rule_the_bundle_leaves_off_lowers_nothing() -> None:
+    """A rule the bundle's settings leave off, set at any severity, raises it or changes
+    nothing, so it asks for no reason; beside one that lowers a rule they turn on, only that
+    one is the loosening."""
+    read = _forms(
+        "# pyright: reportUnknownMemberType=warning, reportUnusedCallResult=information\n"
+        "# pyright: reportUnusedImport=false\n"
+        "# pyright: reportOptionalMemberAccess=none, reportUnusedCallResult=warning\n"
+        "x = 1\n"
+    )
+    assert [(e["line"], e["names"]) for e in read.reported] == [
+        (3, ["reportOptionalMemberAccess=none"]),
+    ]
+    assert [(f["rule"], f["line"]) for f in read.findings] == [("reason-missing", 3)]
+
+
+def test_the_rules_a_comment_can_lower_are_those_the_bundles_settings_turn_on() -> None:
+    """The forms hold the bundle's rules as its mode's, so they follow the bundle's file."""
+    settings, _ = _settings()
+    (forms,) = load("software-engineering-python", "forms")
+    (own,) = settings.part(Path("/nowhere"), [], REPO_ROOT).bundle_settings
+    assert set(own["rules"]) - {settings.NO_TYPE_IGNORE} == forms.BUNDLE_RULES
+
+
 # --- the bundle's command as a process --------------------------------------------------------
 
 

@@ -10,7 +10,9 @@ form read only alone on its line, the comment on the line directly above:
 - loosenings: ruff's `# ruff: noqa: <rules>`, and `# flake8: noqa: <rules>`, which ruff
   reads as it, the formatter's `# fmt: skip`, and its `# fmt: off` and `# yapf: disable`,
   read alone on their line; and a `# pyright:` comment alone on its line that lowers the
-  file's mode, `basic`, or a rule's severity, as `reportOptionalMemberAccess=warning`.
+  file's mode, `basic`, or the severity of a rule the bundle's settings turn on, as
+  `reportOptionalMemberAccess=warning`. A comment that sets a rule they leave off lowers
+  nothing, so `reportUnusedCallResult=warning` is a tightening, and is not reported.
 
 A `noqa` is read as ruff reads it: in any case, and with any text after its rules, of which
 only the text after a second `#` is its reason. Each form is reported, a `floor: allow` once
@@ -32,7 +34,7 @@ import tokenize
 from dataclasses import dataclass, field
 from typing import Any
 
-from _lib import answer
+from _lib import answer, pyright_rules
 
 REASON_MISSING = "reason-missing"
 NAMES_NOTHING = "exception-names-nothing"
@@ -61,6 +63,10 @@ _PYRIGHT_IGNORE = re.compile(r"#\s*pyright:\s*ignore(?:\s*\[(?P<names>[^\]]*)\])
 _PYRIGHT_DIRECTIVES = re.compile(r"^#\s*pyright:(?P<directives>.*)$")
 #: The severities that lower a rule pyright's settings set.
 _LOWERED = ("false", "none", "information", "warning")
+
+#: The rules the bundle's settings turn on: those of their mode, the `typeCheckingMode` of
+#: `settings/pyright.json`. Only a comment that lowers one of these loosens pyright.
+BUNDLE_RULES = pyright_rules.in_force("standard")
 
 #: Every name a `floor: allow` takes, in the order the tools come.
 _TAKEN = tuple(name for names in answer.ALLOW_NAMES.values() for name in names)
@@ -211,11 +217,11 @@ def _split(directives: str) -> list[str]:
 
 def _lowers(directive: str) -> bool:
     """Whether a directive of a `# pyright:` comment lowers what the bundle's settings set:
-    basic mode, or a rule's severity set to a lower one."""
+    basic mode, or the severity of a rule they turn on set to a lower one."""
     name, equals, value = directive.partition("=")
     if not equals:
         return name.strip() == "basic"
-    return name.strip().startswith("report") and value.strip().lower() in _LOWERED
+    return name.strip() in BUNDLE_RULES and value.strip().lower() in _LOWERED
 
 
 def excepts(allow: Allow, first: int, last: int, first_statement: int | None) -> bool:

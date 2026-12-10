@@ -1,5 +1,7 @@
-"""The command's interpreter: pyright's rules, and the mode from which each is in force, as
-pyright 1.1.409 ships them ([software-engineering-python:DEC-001-python-floor] point 8).
+"""Both interpreters: pyright's rules, and the mode from which each is in force, as pyright
+1.1.409 ships them ([software-engineering-python:DEC-001-python-floor] points 7 and 8). The
+command's side resolves the settings in force from them, and the project interpreter's
+side which `# pyright:` comments lower the bundle's settings.
 
 Data alone. Each mode turns on every rule the mode below it turns on, and the rules listed
 under it, at any severity other than `none`: `off`, `basic`, `standard`, then `strict`. A
