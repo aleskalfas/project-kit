@@ -1181,6 +1181,24 @@ def test_a_render_not_asked_for_a_pdf_removes_every_file_from_before_and_names_e
     ]
 
 
+def test_a_render_asked_for_a_pdf_removes_one_it_does_not_draw_again_without_the_hint(
+    tmp_path: Path,
+) -> None:
+    """A render asked for a PDF still replaces the previews whole, so it removes a PDF preview
+    it does not draw again and names it, but gives no hint to render with the flag it already
+    has (DEC-087 point 5)."""
+    root = drawing_project(tmp_path)
+    write_picture(root, framing)
+    stale = "flow.preview.de.default.pdf"
+    write(root / PREVIEWS / stale, "left by an older render")
+    shown = run(root, PIECE, "--pdf")
+    assert shown.returncode == 0, shown.stderr
+    assert sorted(pdf_previews(root)) == PDF_PREVIEWS
+    assert said(shown, "pdf preview removed: ") == [
+        f"pdf preview removed: {PREVIEWS}/{stale}, which this render did not draw"
+    ]
+
+
 def pdf_without_stroke_width() -> None:
     """The PDF renderer, declaring no `stroke-width` of a box, for the length of the test."""
     declaration = dict(seam.declaration("pdf", seam.RENDERER))

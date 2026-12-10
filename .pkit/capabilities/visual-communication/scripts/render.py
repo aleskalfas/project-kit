@@ -86,6 +86,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 _HERE = Path(__file__).parent
@@ -173,10 +174,8 @@ def _render(root: Path, name: str, given: str | None, *, pdf: bool = False) -> i
     found = checks.scene_findings(project, results)
     real = [] if previewed is results else _real(project, previewed, found)
     lost = _known(previewed, SVG)
-    previews = _draw(project, previewed, lost)
-    pdf_lost = _known(previewed, PDF) if pdf else []
-    pdfs = _draw_pdf(project, previewed, pdf_lost) if pdf else {}
-    previews.update(pdfs)
+    pdfs = _pdf_previews(project, previewed, asked=pdf)
+    previews = {**_draw(project, previewed, lost), **pdfs.files}
     # What can refuse is checked before the first write, so a refusal writes nothing: the
     # key is taken over `piece.yaml` as the render writes it.
     change = files.Change(root)
@@ -214,14 +213,8 @@ def _render(root: Path, name: str, given: str | None, *, pdf: bool = False) -> i
         for line in rebranding.said(was, now, rebranding.unfollowed(results)):
             print(line)
     print(f"previews: {len(previews)} file(s) in {PREVIEWS}/{name}/")
-    for file in pdfs:
-        print(f"pdf preview: {PREVIEWS}/{name}/{file}")
-    for old in gone:
-        if old.suffix == f".{PDF}":
-            print(
-                f"pdf preview removed: {PREVIEWS}/{name}/{old.name}, which this render did not "
-                f"draw: render with --pdf to draw it again"
-            )
+    for line in pdfs.said(f"{PREVIEWS}/{name}", gone):
+        print(line)
     said = filling.said(exports.shown_stand_ins(previewed))
     if said:
         print(f"preview: {said}")
@@ -230,12 +223,8 @@ def _render(root: Path, name: str, given: str | None, *, pdf: bool = False) -> i
     for loss in lost:
         if not checks.accepted(loss, piece.accepted_losses):
             print(f"loss: {checks.loss_finding(loss).message}")
-    # A loss is accepted only where its output is declared, so a piece that does not export PDF
-    # accepts none of the PDF renderer's (DEC-087 point 4).
-    accepts_pdf = PDF in checks.renderers(piece)
-    for loss in pdf_lost:
-        if not (accepts_pdf and checks.accepted(loss, piece.accepted_losses)):
-            print(f"loss: {checks.loss_finding(loss).message}")
+    for line in pdfs.losses_said(piece):
+        print(line)
     _print(project.brand.findings)
     _print(checks.rooted(finding, piece, held) for finding in found if finding.code != "loss")
     if record is None:
@@ -326,6 +315,52 @@ def _draw(project: pl.Project, results: Results, lost: list[seam.Loss]) -> dict[
             previews[file] = text.encode("utf-8")
         lost.extend(loss for loss in drawn.losses if loss not in lost)
     return previews
+
+
+@dataclass(frozen=True)
+class _PdfPreviews:
+    """The PDF previews a render draws, only where it is asked for them (DEC-087), and what it
+    says of them."""
+
+    asked: bool
+    #: Each PDF preview's file name and bytes.
+    files: dict[str, bytes]
+    #: What the PDF renderer loses drawing them.
+    lost: list[seam.Loss]
+
+    def said(self, shown: str, gone: Iterable[Path]) -> list[str]:
+        """The path of each PDF preview drawn, and of each from before among the files `gone`
+        that the render removes (DEC-087 point 5), under `shown`, the previews folder as
+        printed. Only a render not asked for a PDF says how to draw one again."""
+        again = "" if self.asked else ": render with --pdf to draw it again"
+        return [
+            *(f"pdf preview: {shown}/{file}" for file in self.files),
+            *(
+                f"pdf preview removed: {shown}/{old.name}, which this render did not draw{again}"
+                for old in gone
+                if old.suffix == f".{PDF}"
+            ),
+        ]
+
+    def losses_said(self, piece: pl.Piece) -> list[str]:
+        """Each loss of the PDF renderer that `piece` does not accept. A loss is accepted only
+        where its output is declared, so a piece that does not export PDF accepts none of the
+        PDF renderer's (DEC-087 point 4)."""
+        accepts = PDF in checks.renderers(piece)
+        return [
+            f"loss: {checks.loss_finding(loss).message}"
+            for loss in self.lost
+            if not (accepts and checks.accepted(loss, piece.accepted_losses))
+        ]
+
+
+def _pdf_previews(project: pl.Project, results: Results, *, asked: bool) -> _PdfPreviews:
+    """The PDF previews of `results`, none where the render is not asked for them. Raises
+    Refused where the renderer fails (DEC-087 point 6)."""
+    if not asked:
+        return _PdfPreviews(asked=False, files={}, lost=[])
+    lost = _known(results, PDF)
+    return _PdfPreviews(asked=True, files=_draw_pdf(project, results, lost), lost=lost)
 
 
 def _draw_pdf(project: pl.Project, results: Results, lost: list[seam.Loss]) -> dict[str, bytes]:
