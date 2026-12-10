@@ -36,7 +36,7 @@ The floor's check runs these tools on the Python files a change touches, pyright
 
 The command, `scripts/check.py`, runs on the bare `python3`; the counter and the finder run on the project's own interpreter, as `python -I <scripts> count` and `python -I <scripts> find`. pyright runs on Node, and is given `scripts/interpreter.py` as its interpreter, which also runs on the bare `python3`. Each reaches the code the bundle shares, under `scripts/_lib/`, by its name: the command and `interpreter.py` because their own folder is `scripts/`, the counter and the finder because the interpreter runs the `scripts/` folder itself. No script adds a folder to the import path. `_lib/__init__.py` names which modules each interpreter runs.
 
-Its starting numbers are the ones Python's linters ship as their defaults, in its `settings/limits.toml`:
+Its starting numbers, in its `settings/limits.toml`, are the ones Python's linters ship as their defaults, where a linter ships one:
 
 - **A file:** 1,000 lines, `file-lines`, counted as the file has them.
 - **A function:** 50 statements, `function-statements`, and a complexity of 10, `complexity`.
