@@ -24,6 +24,11 @@ body: >
   and reads the temp folder with `mktemp --tmpdir`. Its scratch repository
   now holds what the runner and the deploy's resolver load from the clone,
   the agents area's picker among them, so its run starts again rather than
-  being refused before it starts. No confined run starts
+  being refused before it starts. A confined run's settings also switch off
+  the built-in plugins `cc-plugin-diff` and `cc-plugin-easel` from 2.1.337
+  on, which Claude Code's documentation names as switchable: easel loads
+  only under a claude.ai subscription sign-in, so `claude plugin list` can
+  omit it, and on 2.1.341 it loaded and the run was ended at once. No
+  confined run starts
   on a released harness yet, since the runner's tested range stays empty
   until the probe passes.

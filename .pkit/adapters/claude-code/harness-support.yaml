@@ -65,11 +65,17 @@ requirements:
       `probe-confined-run.py`, has passed on no version yet, so the runner
       refuses every confined run. The built-in
       plugins the runner switches off are declared from 2.1.337 on:
-      `cc-plugin-agents-md`, `cc-plugin-plugin-authoring`,
-      `cc-plugin-privacy`, `cc-plugin-telemetry`, `cc-plugin-verbs` and
-      `cc-plugin-you-should-know`, as `claude plugin list` names them on
-      2.1.337, where a confined run's start report listed the first five
-      before the runner switched them off. With the runner switching them
+      `cc-plugin-agents-md`, `cc-plugin-diff`, `cc-plugin-easel`,
+      `cc-plugin-plugin-authoring`, `cc-plugin-privacy`,
+      `cc-plugin-telemetry`, `cc-plugin-verbs` and
+      `cc-plugin-you-should-know`. Six are those `claude plugin list` names
+      on 2.1.337, where a confined run's start report listed five of them
+      before the runner switched them off. A built-in plugin may load only in
+      some sessions, so the list also holds the two Claude Code's
+      documentation names as switchable, `cc-plugin-diff` and
+      `cc-plugin-easel`, the second loading only under a claude.ai
+      subscription sign-in, as a confined run's start report on 2.1.341 on
+      macOS listed it. With the runner switching them
       off, the probe on Claude Code 2.1.337 on macOS found the run's mode,
       tools, MCP servers, plugins and writes held, the start report listing
       no plugin. Linux is not probed for them.

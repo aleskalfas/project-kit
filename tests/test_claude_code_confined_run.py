@@ -1642,6 +1642,8 @@ def test_a_start_report_that_does_not_match_ends_the_run_at_once(
 
 BUILT_IN_2_1_337 = {
     "cc-plugin-agents-md@builtin": False,
+    "cc-plugin-diff@builtin": False,
+    "cc-plugin-easel@builtin": False,
     "cc-plugin-plugin-authoring@builtin": False,
     "cc-plugin-privacy@builtin": False,
     "cc-plugin-telemetry@builtin": False,
@@ -1656,6 +1658,7 @@ BUILT_IN_2_1_337 = {
         ("2.1.336", {}),
         ("2.1.337", BUILT_IN_2_1_337),
         ("2.1.340", BUILT_IN_2_1_337),
+        ("2.1.341", BUILT_IN_2_1_337),
     ],
 )
 def test_a_confined_runs_settings_switch_off_the_built_in_plugins_declared_for_its_release(
