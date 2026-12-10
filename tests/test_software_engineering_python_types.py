@@ -1,0 +1,494 @@
+"""Python's type checker on the floor: pyright run over the whole program by the bundle's
+command, and its findings judged against the change's base (#3636; software-engineering
+DEC-005 points 2, 6, 7 and 10, software-engineering-python DEC-001 points 2, 3, 6, 7, 8
+and 9).
+
+Three layers:
+
+- **In this process:** pyright's settings in force, resolved as pyright resolves them; the
+  rules of each mode, held to the pyright project-kit installs; and pyright's forms of
+  suppression.
+- **The bundle's command as a process,** on a tree it is given: a missing pyright, a missing
+  Node runtime, an editable entry into no checkout, and a tree with no configuration of
+  pyright's, which pyright is not run on.
+- **The floor's check as a process** over an adopter with the Python capability installed:
+  a new type finding, an old one held and one fixed; a caller the change did not touch,
+  broken by a signature change and resolved through an editable entry to the base's copy
+  at the base; a change to the environment, which holds what it newly reports in old code;
+  and a configuration that does not extend the bundle's settings.
+
+pyright runs from an environment the test lays out, whose packages are project-kit's own.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from project_kit import default_branch as db
+from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.in_process import load
+from tests.software_engineering_floor_support import (
+    EXTENDS,
+    PYRIGHT_SETTINGS,
+    install_in_place,
+    python_environment,
+    run_check,
+    site_packages,
+)
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PY = REPO_ROOT / ".pkit" / "capabilities" / "software-engineering-python"
+CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
+PROCESS = (
+    "the floor's check runs its bundles through `pkit connections run`, and the bundle's "
+    "command runs pyright, which runs on Node and asks the project's interpreter for its "
+    "import path, none of which the in-process start models"
+)
+COMMAND = "the bundle's command runs the project's interpreter and pyright as processes"
+
+
+@pytest.fixture(autouse=True)
+def no_check_base_or_head(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A base or head a pipeline names must not decide what these repositories answer."""
+    monkeypatch.delenv(db.CHECK_BASE_ENV, raising=False)
+    monkeypatch.delenv(db.CHECK_HEAD_ENV, raising=False)
+
+
+# --- pyright's settings in force, in this process -------------------------------------------
+
+
+def _settings() -> tuple[Any, Any]:
+    settings, config = load("software-engineering-python", "pyright_settings", "pyright_config")
+    return settings, config
+
+
+def _tree(tmp_path: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def _in_force(tmp_path: Path, files: dict[str, str], *checked: str) -> list[dict[str, Any]]:
+    """pyright's settings for `checked`, in a tree holding `files` and the bundle's settings
+    at their path, as a copy of a commit holds them."""
+    settings, _ = _settings()
+    bundle = (PY / "settings" / "pyright.json").read_text(encoding="utf-8")
+    tree = _tree(tmp_path, {PYRIGHT_SETTINGS: bundle, **files})
+    return settings.settings(tree, list(checked), REPO_ROOT)
+
+
+def _rules_of(entries: list[dict[str, Any]], file: str) -> set[str]:
+    (entry,) = [e for e in entries if file in e["files"]]
+    return set(entry["rules"])
+
+
+def test_the_bundles_settings_are_standard_mode_and_refuse_type_ignore() -> None:
+    settings, _ = _settings()
+    part = settings.part(Path("/nowhere"), [], REPO_ROOT)
+    (own,) = part.bundle_settings
+    assert own["tool"] == "pyright"
+    assert "reportOptionalMemberAccess" in own["rules"]
+    assert "reportPossiblyUnboundVariable" in own["rules"]
+    assert "reportUnusedImport" not in own["rules"]
+    assert settings.NO_TYPE_IGNORE in own["rules"]
+
+
+def test_a_configuration_that_extends_the_bundles_holds_its_rules(tmp_path: Path) -> None:
+    pyproject = f'[tool.pyright]\nextends = "{PYRIGHT_SETTINGS}"\nreportUnusedImport = true\n'
+    entries = _in_force(tmp_path, {"pyproject.toml": pyproject, "a.py": ""}, "a.py")
+    (entry,) = entries
+    assert (entry["configuration"], entry["extends"]) == ("pyproject.toml", True)
+    rules = set(entry["rules"])
+    # A tightening adds a rule; the bundle's own all stand.
+    assert "reportUnusedImport" in rules
+    assert "enableTypeIgnoreComments=false" in rules
+    assert "reportOptionalMemberAccess" in rules
+
+
+def test_a_configuration_with_no_line_extends_nothing(tmp_path: Path) -> None:
+    entries = _in_force(
+        tmp_path, {"pyrightconfig.json": '{"typeCheckingMode": "basic"}', "a.py": ""}, "a.py"
+    )
+    (entry,) = entries
+    assert (entry["configuration"], entry["extends"]) == ("pyrightconfig.json", False)
+    assert "reportPossiblyUnboundVariable" not in entry["rules"]
+
+
+def test_with_no_configuration_the_files_name_none(tmp_path: Path) -> None:
+    entries = _in_force(tmp_path, {"pyproject.toml": "[tool.ruff]\n", "a.py": ""}, "a.py")
+    assert entries == [
+        {"tool": "pyright", "files": ["a.py"], "configuration": None, "extends": False, "rules": []}
+    ]
+
+
+def test_a_mode_set_again_drops_what_the_extended_configuration_set(tmp_path: Path) -> None:
+    """pyright starts again from a mode a configuration sets, so a project that sets its own
+    honours `# type: ignore` again unless it restates the setting: a loosening."""
+    config = (
+        "{\n  // the project's own\n"
+        f'  "extends": "{PYRIGHT_SETTINGS}",\n  "typeCheckingMode": "standard",\n}}\n'
+    )
+    entries = _in_force(tmp_path, {"pyrightconfig.json": config, "a.py": ""}, "a.py")
+    assert "enableTypeIgnoreComments=false" not in _rules_of(entries, "a.py")
+
+
+def test_each_file_takes_its_environment_its_strict_path_and_its_comments(
+    tmp_path: Path,
+) -> None:
+    config = json.dumps(
+        {
+            "extends": PYRIGHT_SETTINGS,
+            "reportOptionalMemberAccess": "warning",
+            "strict": ["typed"],
+            "executionEnvironments": [{"root": "scripts", "reportOptionalCall": "none"}],
+        }
+    )
+    files = {
+        "pyrightconfig.json": config,
+        "plain.py": "",
+        "typed/a.py": "",
+        "scripts/run.py": "",
+        "basic.py": "# pyright: basic\n",
+        "lowered.py": "# pyright: reportArgumentType=false, reportUnusedImport=true\n",
+    }
+    entries = _in_force(tmp_path, files, *[f for f in files if f.endswith(".py")])
+    plain = _rules_of(entries, "plain.py")
+    # A warning counts: the rule is in force.
+    assert "reportOptionalMemberAccess" in plain
+    assert "reportUnusedImport" in _rules_of(entries, "typed/a.py")
+    assert plain - _rules_of(entries, "scripts/run.py") == {"reportOptionalCall"}
+    assert plain - _rules_of(entries, "basic.py") == {
+        "reportFunctionMemberAccess",
+        "reportIncompatibleMethodOverride",
+        "reportIncompatibleVariableOverride",
+        "reportOverlappingOverload",
+        "reportPossiblyUnboundVariable",
+    }
+    lowered = _rules_of(entries, "lowered.py")
+    assert plain - lowered == {"reportArgumentType"}
+    assert lowered - plain == {"reportUnusedImport"}
+
+
+def test_pyrights_json_is_read_with_its_comments_and_trailing_commas() -> None:
+    _, config = _settings()
+    text = '{\n  // a "comment"\n  "a": "x // y", /* b */ "b": [1, 2,],\n}\n'
+    assert json.loads(config.without_comments(text)) == {"a": "x // y", "b": [1, 2]}
+
+
+def test_a_pyproject_read_in_the_plain_form_gives_pyrights_table(tmp_path: Path) -> None:
+    """On a Python without tomllib, the table is read in the plain form."""
+    _, config = _settings()
+    path = tmp_path / "pyproject.toml"
+    path.write_text(
+        '[tool.ruff]\nx = 1\n\n[tool.pyright]\nextends = "s.json"\n'
+        "enableTypeIgnoreComments = false\n",
+        encoding="utf-8",
+    )
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(config, "tomllib", None)
+        plain = config.read(path)
+    assert plain == {"extends": "s.json", "enableTypeIgnoreComments": False}
+    assert config.read(path) == plain
+
+
+#: Where pyright keeps the rule set of each mode, in the JavaScript its package carries.
+_RULE_SET = r"get{mode}DiagnosticRuleSet=function\(\)\{{return\{{([^}}]*)\}}"
+
+
+def test_the_rules_of_each_mode_are_the_installed_pyrights() -> None:
+    """DEC-001 point 8: the table follows pyright's version; a pyright that turns on other
+    rules in a mode fails this until the table is brought up to it."""
+    (rules,) = load("software-engineering-python", "pyright_rules")
+    import pyright
+
+    javascript = Path(pyright.__file__).parent / "dist" / "dist" / "pyright-internal.js"
+    source = javascript.read_text(encoding="utf-8")
+    known: set[str] = set()
+    for mode in rules.MODES:
+        found = re.search(_RULE_SET.format(mode=mode.capitalize()), source)
+        assert found is not None, mode
+        values = dict(re.findall(r'(report\w+):"([a-z]+)"', found.group(1)))
+        known |= set(values)
+        assert {r for r, v in values.items() if v != "none"} == rules.in_force(mode), mode
+    assert known == rules.RULES
+
+
+def test_pyright_honours_the_settings_as_they_are_resolved(tmp_path: Path) -> None:
+    """The resolution, held to pyright itself: a rule it reads as off pyright does not
+    report, and one it reads as on pyright reports."""
+    optional = "def f(x: int | None) -> int:\n    return x.real\n"
+    unbound = "import random\n\nif random.random():\n    y = 1\nprint(y)\n"
+    files = {
+        "pyrightconfig.json": json.dumps(
+            {"extends": PYRIGHT_SETTINGS, "reportOptionalMemberAccess": "none"}
+        ),
+        "a.py": optional,
+        "b.py": "# pyright: basic\n" + unbound,
+        "c.py": unbound,
+    }
+    entries = _in_force(tmp_path, files, "a.py", "b.py", "c.py")
+    assert "reportOptionalMemberAccess" not in _rules_of(entries, "a.py")
+    assert "reportPossiblyUnboundVariable" not in _rules_of(entries, "b.py")
+    assert "reportPossiblyUnboundVariable" in _rules_of(entries, "c.py")
+    pyright = Path(sys.executable).parent / "pyright"
+    proc = subprocess.run(
+        [str(pyright), "--outputjson", "-p", str(tmp_path), "a.py", "b.py", "c.py"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "PYRIGHT_PYTHON_IGNORE_WARNINGS": "1"},
+    )
+    reported = {
+        (Path(d["file"]).name, d.get("rule")) for d in json.loads(proc.stdout)["generalDiagnostics"]
+    }
+    assert reported == {("c.py", "reportPossiblyUnboundVariable")}
+
+
+# --- pyright's forms of suppression, in this process -----------------------------------------
+
+
+def _forms(source: str) -> Any:
+    (forms,) = load("software-engineering-python", "forms")
+    return forms.read("a.py", source, None)
+
+
+def test_a_pyright_ignore_names_its_rules_and_gives_its_reason() -> None:
+    read = _forms(
+        "x: int = 'a'  # pyright: ignore[reportAssignmentType]  # the fixture is wrong on purpose\n"
+        "y: int = 'b'  # pyright: ignore[reportAssignmentType]\n"
+        "z: int = 'c'  # pyright: ignore\n"
+    )
+    assert [(e["kind"], e["names"], e["reason"]) for e in read.reported] == [
+        ("exception", ["reportAssignmentType"], "the fixture is wrong on purpose"),
+        ("exception", ["reportAssignmentType"], None),
+        ("exception", [], None),
+    ]
+    # One without a reason is `reason-missing`; one that names no rule is the bundle's own
+    # finding, and that alone.
+    assert [(f["tool"], f["rule"], f["line"]) for f in read.findings] == [
+        ("pyright", "reason-missing", 2),
+        ("pyright", "ignore-names-no-rule", 3),
+    ]
+
+
+def test_a_pyright_comment_that_lowers_the_file_is_a_loosening_with_its_reason_above() -> None:
+    read = _forms(
+        "# generated from the schema, whose types pyright cannot follow\n"
+        "# pyright: basic\n"
+        "# pyright: reportOptionalMemberAccess=warning\n"
+        "# pyright: strict, reportUnusedImport=true\n"
+        "x = 1\n"
+    )
+    loosenings = [(e["line"], e["names"], e["reason"]) for e in read.reported]
+    assert loosenings == [
+        (2, ["basic"], "generated from the schema, whose types pyright cannot follow"),
+        (3, ["reportOptionalMemberAccess=warning"], None),
+    ]
+    assert [(f["rule"], f["line"]) for f in read.findings] == [("reason-missing", 3)]
+
+
+# --- the bundle's command as a process --------------------------------------------------------
+
+
+def _command(tree: Path, environment: Path, files: list[str]) -> dict[str, Any]:
+    document = {
+        "side": "head",
+        "tree": str(tree),
+        "checkouts": [str(tree)],
+        "files": files,
+        "environment": str(environment),
+    }
+    proc = subprocess.run(
+        [sys.executable, str(PY / "scripts" / "check.py")],
+        cwd=tree,
+        input=json.dumps(document),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout)
+
+
+def _missing(answer: dict[str, Any]) -> list[str]:
+    return [m["install"] for m in answer.get("missing", []) if m["tool"] == "pyright"]
+
+
+@pytest.fixture
+def checkout(tmp_path: Path) -> Path:
+    tree = _tree(tmp_path / "checkout", {"pyproject.toml": "[tool.pyright]\n", "a.py": "x = 1\n"})
+    subprocess.run(["git", "init", "-q", str(tree)], check=True)
+    return tree
+
+
+@pytest.mark.process(COMMAND)
+def test_an_environment_without_pyright_is_missing_it(checkout: Path, tmp_path: Path) -> None:
+    environment = python_environment(tmp_path / "environment")
+    (environment / "bin" / "pyright").unlink()
+    (install,) = _missing(_command(checkout, environment, ["a.py"]))
+    assert "uv add --dev 'pyright[nodejs]'" in install
+
+
+@pytest.mark.process(COMMAND)
+def test_an_environment_without_pyrights_node_runtime_is_missing_it(
+    checkout: Path, tmp_path: Path
+) -> None:
+    """pyright's package would fetch Node from the network, so without the runtime its
+    `nodejs` extra installs, pyright is missing."""
+    environment = python_environment(tmp_path / "environment")
+    (site_packages(environment) / "_project_kit_packages.pth").unlink()
+    answer = _command(checkout, environment, ["a.py"])
+    (install,) = _missing(answer)
+    assert "nodejs extra" in install
+    assert not [f for f in answer["findings"] if f["tool"] == "pyright"]
+
+
+@pytest.mark.process(COMMAND)
+def test_an_editable_entry_into_no_checkout_is_missing_pyright(
+    checkout: Path, tmp_path: Path
+) -> None:
+    elsewhere = tmp_path / "another-clone"
+    (elsewhere / "src").mkdir(parents=True)
+    environment = python_environment(tmp_path / "environment")
+    install_in_place(environment, "demo", elsewhere, elsewhere / "src")
+    (install,) = _missing(_command(checkout, environment, ["a.py"]))
+    assert str(elsewhere / "src") in install and "no checkout of this repository" in install
+
+
+@pytest.mark.process(COMMAND)
+def test_a_tree_with_no_pyright_configuration_is_not_checked(
+    checkout: Path, tmp_path: Path
+) -> None:
+    """pyright would read a configuration from the folders above the tree, so it is not
+    run; the settings name no configuration, which the floor fails with the line."""
+    (checkout / "pyproject.toml").write_text("[tool.ruff]\n", encoding="utf-8")
+    (checkout / "b.py").write_text("x: int = 'a'\n", encoding="utf-8")
+    answer = _command(checkout, python_environment(tmp_path / "environment"), ["a.py"])
+    assert not [f for f in answer["findings"] if f["tool"] == "pyright"]
+    (entry,) = [s for s in answer["settings"] if s["tool"] == "pyright"]
+    assert (entry["configuration"], entry["extends"]) == (None, False)
+
+
+# --- the floor's check as a process ----------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return python_environment(tmp_path_factory.mktemp("environment"))
+
+
+def _project(make_adopter_repo: MakeAdopterRepo, files: dict[str, str]) -> AdopterRepo:
+    """The install, the project's settings and `files`, committed as the base."""
+    repo = make_adopter_repo(capabilities=CAPABILITIES)
+    repo.write({"pyproject.toml": EXTENDS, **files})
+    repo.commit("base", files=None)
+    return repo
+
+
+def _typed(document: dict[str, Any]) -> list[tuple[Any, ...]]:
+    """pyright's findings: their rule, file, line and standing."""
+    return [
+        (f["rule"], f["file"], f["line"], f["standing"])
+        for f in document["findings"]
+        if f.get("tool") == "pyright"
+    ]
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_new_type_finding_fails_an_old_one_is_held_and_a_fixed_one_leaves_nothing(
+    make_adopter_repo: MakeAdopterRepo, environment: Path
+) -> None:
+    repo = _project(
+        make_adopter_repo,
+        {"src/old.py": 'x: int = "a"\n', "src/ok.py": "def add(a: int) -> int:\n    return a\n"},
+    )
+    # The old finding is held where the change touches its file and leaves it.
+    repo.write({"src/old.py": 'x: int = "a"\ny = 2\n'})
+    code, document, _ = run_check(repo, environment=environment)
+    assert code == 0, [f for f in document["findings"] if f["standing"] == "new"]
+    assert _typed(document) == [("reportAssignmentType", "src/old.py", 1, "held")]
+    # A new one fails, in a file the change touched.
+    repo.write({"src/ok.py": 'def add(a: int) -> int:\n    return a\n\n\nadd("b")\n'})
+    code, document, _ = run_check(repo, environment=environment)
+    assert code == 1
+    assert ("reportArgumentType", "src/ok.py", 5, "new") in _typed(document)
+    # A fix leaves nothing to record: the next change is measured against its base.
+    fixed = "def add(a: int) -> int:\n    return a\n"
+    repo.write({"src/old.py": "x: int = 1\n", "src/ok.py": fixed})
+    code, document, _ = run_check(repo, environment=environment)
+    assert code == 0, document
+    assert _typed(document) == []
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_change_that_breaks_an_untouched_caller_fails(
+    make_adopter_repo: MakeAdopterRepo, tmp_path: Path
+) -> None:
+    """DEC-005 point 11: the caller is in a file the change did not touch, and it imports
+    the package through the project's install in place, whose entry the base's run points at
+    the base's copy. Were it the head's code at the base, the break would be held."""
+    repo = _project(
+        make_adopter_repo,
+        {
+            "lib/shapes/__init__.py": "def area(w: int, h: int) -> int:\n    return w * h\n",
+            "app/main.py": "from shapes import area\n\nprint(area(2, 3))\n",
+        },
+    )
+    environment = python_environment(tmp_path / "environment")
+    install_in_place(environment, "shapes", repo.root, repo.root / "lib")
+    repo.write({"lib/shapes/__init__.py": "def area(w: int) -> int:\n    return w * w\n"})
+    code, document, _ = run_check(repo, environment=environment)
+    assert code == 1
+    assert _typed(document) == [("reportCallIssue", "app/main.py", 3, "new")]
+    assert document["bundles"][0]["files"] == ["lib/shapes/__init__.py"]
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_change_to_the_environment_holds_what_it_newly_reports_in_old_code(
+    make_adopter_repo: MakeAdopterRepo, environment: Path
+) -> None:
+    """A tightening in the project's pyright configuration reports old code at both sides,
+    so it is held, and only the code the change writes meets it."""
+    repo = _project(make_adopter_repo, {"src/old.py": "def f(x):\n    return x\n"})
+    tightened = EXTENDS + 'reportMissingParameterType = "error"\n'
+    repo.write({"pyproject.toml": tightened, "src/new.py": "def g(y):\n    return y\n"})
+    code, document, _ = run_check(repo, environment=environment)
+    assert code == 1
+    assert _typed(document) == [
+        ("reportMissingParameterType", "src/new.py", 1, "new"),
+        ("reportMissingParameterType", "src/old.py", 1, "held"),
+    ]
+    # A tightening asks for no reason.
+    assert not [f for f in document["findings"] if f["rule"] in ("no-reason", "loosening")]
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_configuration_that_does_not_extend_the_bundles_fails_with_its_line(
+    make_adopter_repo: MakeAdopterRepo, environment: Path
+) -> None:
+    repo = make_adopter_repo(capabilities=CAPABILITIES)
+    ruff_only = EXTENDS.split("\n\n[tool.pyright]")[0] + "\n"
+    repo.write({"pyproject.toml": ruff_only, "src/a.py": "x = 1\n"})
+    repo.commit("base", files=None)
+    repo.write({"src/a.py": "x = 2\n"})
+    code, document, _ = run_check(repo, environment=environment)
+    assert code == 1
+    (finding,) = [f for f in document["findings"] if f["rule"] == "settings"]
+    assert (finding["tool"], finding["file"], finding["standing"]) == ("pyright", "src/a.py", "new")
+    (line,) = document["lines"]
+    assert line["text"] == f'extends = "{PYRIGHT_SETTINGS}"'
+    assert "[tool.pyright]" in line["place"]

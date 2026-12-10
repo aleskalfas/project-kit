@@ -39,10 +39,14 @@ from ruamel.yaml import YAML
 from project_kit import default_branch as db
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.in_process import load
-from tests.software_engineering_floor_support import python_environment, run_check
+from tests.software_engineering_floor_support import (
+    EXTENDS,
+    RUFF_SETTINGS,
+    python_environment,
+    run_check,
+)
 
 SE_REL = Path(".pkit") / "capabilities" / "software-engineering"
-RUFF_SETTINGS = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
 FLOOR = ".pkit/capabilities/software-engineering/project/floor.yaml"
 CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
 PROCESS = (
@@ -631,8 +635,7 @@ def environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def _pyproject(**numbers: int) -> str:
     table = "".join(f"{name.replace('_', '-')} = {value}\n" for name, value in numbers.items())
-    head = f'[tool.ruff]\nextend = "{RUFF_SETTINGS}"\n'
-    return head + (f"\n[tool.software-engineering-python]\n{table}" if table else "")
+    return EXTENDS + (f"\n[tool.software-engineering-python]\n{table}" if table else "")
 
 
 def _project(

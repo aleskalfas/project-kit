@@ -4,8 +4,9 @@ standard library alone, on every Python from 3.9.
 Two interpreters import it, and each module's docstring opens with the one that runs it:
 
 - **the command's,** the bare `python3` that runs `check.py` from its own folder: `tools`,
-  `plain_toml`, `limits`, `ruff_run`, `counter_run`, `finder_run`, `formatting` and
-  `program`;
+  `plain_toml`, `limits`, `ruff_run`, `pyright_run`, `pyright_config`, `pyright_settings`,
+  `pyright_rules`, `search_paths`, `counter_run`, `finder_run`, `formatting` and `program`;
+  and `search_paths` too in `interpreter.py`, which pyright runs as its interpreter;
 - **the project's,** which runs the counter and the finder as `python -I <scripts> count`
   or `python -I <scripts> find`: `syntax`, `forms`, `alike` and `stretches`.
 

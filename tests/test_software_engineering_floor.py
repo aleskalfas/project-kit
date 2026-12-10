@@ -44,7 +44,13 @@ from project_kit import slot_commands as sc
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.document_contracts import ANY, Contract, Form, check
 from tests.in_process import load, route_pkit, run_main
-from tests.software_engineering_floor_support import python_environment, run_check
+from tests.software_engineering_floor_support import (
+    EXTENDS,
+    PYRIGHT_SETTINGS,
+    RUFF_SETTINGS,
+    python_environment,
+    run_check,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SE = REPO_ROOT / ".pkit" / "capabilities" / "software-engineering"
@@ -52,9 +58,7 @@ PY = REPO_ROOT / ".pkit" / "capabilities" / "software-engineering-python"
 SE_REL = Path(".pkit") / "capabilities" / "software-engineering"
 POINT = "pkit::code-checks:bundles"
 FILLER = "docs/pkit/fillers/pkit/code-checks/bundles.yaml"
-RUFF_SETTINGS = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
 LIMITS = ".pkit/capabilities/software-engineering-python/settings/limits.toml"
-EXTENDS = f'[tool.ruff]\nextend = "{RUFF_SETTINGS}"\n'
 CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
 PROCESS = (
     "the floor's check runs its bundles through `pkit connections run`, which starts the "
@@ -133,10 +137,15 @@ def test_the_python_capability_fills_the_slot_with_a_mandatory_mark() -> None:
     bundle = _python_bundle()
     assert bundle["command"] == "check"
     assert bundle["bound"] == 300
-    ruff, counter, _finder = bundle["tools"]
+    ruff, pyright, counter, _finder = bundle["tools"]
     assert (ruff["name"], ruff["reads"], ruff["format-rule"]) == ("ruff", "file", "format")
     assert ruff["line"]["settings"] == RUFF_SETTINGS
     assert (REPO_ROOT / RUFF_SETTINGS).is_file()
+    # pyright reads the whole program, and takes the line that extends its settings.
+    assert (pyright["name"], pyright["reads"]) == ("pyright", "program")
+    assert pyright["line"]["settings"] == PYRIGHT_SETTINGS
+    assert pyright["line"]["text"] == f'extends = "{PYRIGHT_SETTINGS}"'
+    assert (REPO_ROOT / PYRIGHT_SETTINGS).is_file()
     # The counter takes no line: the command reads its numbers (DEC-001 point 9).
     assert (counter["name"], counter["reads"], counter["line"]) == ("counter", "file", None)
     assert {m["name"]: m["counts"] for m in bundle["measures"]} == {
@@ -145,7 +154,7 @@ def test_the_python_capability_fills_the_slot_with_a_mandatory_mark() -> None:
         "complexity": "complexity",
         "parameters": "parameters",
     }
-    assert bundle["settings"] == [RUFF_SETTINGS, LIMITS]
+    assert bundle["settings"] == [RUFF_SETTINGS, PYRIGHT_SETTINGS, LIMITS]
     assert (REPO_ROOT / LIMITS).is_file()
 
 
@@ -402,13 +411,15 @@ def test_a_missing_tool_fails_and_says_how_to_install_it(
     python_project.write({"src/ok.py": "x = 1\n"})
     code, document, _ = run_check(python_project, environment=empty)
     assert code == 1
-    ruff, counter, finder = document["findings"]
-    assert [(f["tool"], f["rule"], f["standing"]) for f in (ruff, counter, finder)] == [
+    ruff, pyright, counter, finder = document["findings"]
+    assert [(f["tool"], f["rule"], f["standing"]) for f in (ruff, pyright, counter, finder)] == [
         ("ruff", "missing-tool", "new"),
+        ("pyright", "missing-tool", "new"),
         ("counter", "missing-tool", "new"),
         ("finder", "missing-tool", "new"),
     ]
     assert "uv add --dev ruff" in ruff["message"]
+    assert "uv add --dev 'pyright[nodejs]'" in pyright["message"]
     assert "project's own interpreter" in counter["message"]
 
 
@@ -422,16 +433,16 @@ def test_settings_that_do_not_extend_the_bundles_fail_and_print_the_line(
     repo.write({"src/ok.py": "x = 1\n"})
     code, document, _ = run_check(repo, environment=ruff_environment)
     assert code == 1
-    (finding,) = document["findings"]
-    assert (finding["rule"], finding["file"], finding["standing"]) == (
-        "settings",
-        "src/ok.py",
-        "new",
-    )
+    finding, typed = document["findings"]
+    assert [(f["tool"], f["rule"], f["file"], f["standing"]) for f in (finding, typed)] == [
+        ("ruff", "settings", "src/ok.py", "new"),
+        ("pyright", "settings", "src/ok.py", "new"),
+    ]
     assert "B002" in finding["message"]
-    (line,) = document["lines"]
+    line, pyright_line = document["lines"]
     assert line["text"] == f'extend = "{RUFF_SETTINGS}"'
     assert "[tool.ruff]" in line["place"]
+    assert pyright_line["text"] == f'extends = "{PYRIGHT_SETTINGS}"'
     # Adding the line mends it, and a change to the configuration touches every file.
     repo.write({"pyproject.toml": EXTENDS})
     code, document, _ = run_check(repo, environment=ruff_environment)
