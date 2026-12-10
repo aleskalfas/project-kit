@@ -186,6 +186,7 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#the-clones-local-folder
         - .pkit/capabilities/visual-communication/files.md#the-sketch-in-the-agent-workspace
         - .pkit/capabilities/visual-communication/files.md#variants-of-an-open-choice-in-the-agent-workspace
+        - .pkit/capabilities/visual-communication/files.md#fonts
         - .pkit/capabilities/visual-communication/files.md#the-foundations
         - .pkit/capabilities/visual-communication/files.md#the-libraries-the-capability-ships
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
