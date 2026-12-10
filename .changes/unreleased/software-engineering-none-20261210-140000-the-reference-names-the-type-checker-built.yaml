@@ -1,0 +1,9 @@
+component: software-engineering
+kind: none
+custom:
+  category: Changed
+body: >
+  software-engineering's reference names the language's type checker among the
+  floor's checks that run today, and drops its "Not built yet" section, now that
+  the Python bundle runs pyright. Documentation only; nothing an installed
+  project depends on changes.
