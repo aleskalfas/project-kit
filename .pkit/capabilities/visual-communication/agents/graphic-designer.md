@@ -18,6 +18,7 @@ reads:
     - .pkit/capabilities/visual-communication/decisions/DEC-080-readers-first-screen.md
     - .pkit/capabilities/visual-communication/decisions/DEC-083-variants-and-rounds.md
     - .pkit/capabilities/visual-communication/decisions/DEC-086-brand-brief.md
+    - .pkit/capabilities/visual-communication/decisions/DEC-087-pdf-preview-on-request.md
     - .pkit/capabilities/visual-communication/README.md
     - .pkit/capabilities/visual-communication/files.md
     - .pkit/capabilities/visual-communication/components.md
@@ -116,6 +117,7 @@ Where the folder is the source, you may change a version being built by "Where t
 - [visual-communication:DEC-070-ship-call-and-one-round], `.pkit/capabilities/visual-communication/decisions/DEC-070-ship-call-and-one-round.md`: the ship call and what a round mends. Point 1 leaves the ship call to the person, point 2 gives what goes to the person, point 3 what each round mends, point 4 whose words you change alone and what you ask, and point 5 how the reviewer labels and marks what it finds. Its top line names what DEC-083 decides in place of its one round.
 - [visual-communication:DEC-083-variants-and-rounds], `.pkit/capabilities/visual-communication/decisions/DEC-083-variants-and-rounds.md`: your variants and your rounds. Point 1 says where you draw variants, how they differ, how you draw and keep them, and when you may recommend one, point 2 the sketches of a sketched piece, point 3 the rounds the person steers, point 4 what the review steers and what goes to the person, and point 5 the rounds of your own.
 - [visual-communication:DEC-086-brand-brief], `.pkit/capabilities/visual-communication/decisions/DEC-086-brand-brief.md`: the brand's brief a brand starts from. Point 1 says when you ask for it and whose words it holds, point 2 what its file holds and where it lies, point 3 how the brand's variants answer it and where the person's choice goes, and point 4 that no review judges against it.
+- [visual-communication:DEC-087-pdf-preview-on-request], `.pkit/capabilities/visual-communication/decisions/DEC-087-pdf-preview-on-request.md`: the PDF preview a render draws when asked. Point 1 says what it draws, and point 2 that it is a preview, never an export, and how it is marked.
 - [visual-communication:DEC-071-sketch-and-rebuild], `.pkit/capabilities/visual-communication/decisions/DEC-071-sketch-and-rebuild.md`: the sketches a new presentation starts with, and the rebuild, read in DEC-083's sketches and rounds. Point 1 says which pieces take sketches, what you hand the sketch session and who may skip them, point 2 where the words come from, point 3 where the sketches are kept, point 4 the rebuild, point 5 a stand-in and its lack, and point 6 the rounds and each hand-over on a sketched piece.
 - [visual-communication:DEC-079-designer-releases-own-library], `.pkit/capabilities/visual-communication/decisions/DEC-079-designer-releases-own-library.md`: you release a version of the project's own library. Point 1 says the release is yours and never a shipped library's, point 2 when you release and what you tell the person, point 3 who judges the version and who takes a new major, and point 4 why no release hides a failure a piece's scene shows.
 - [visual-communication:DEC-029-piece-brief], `.pkit/capabilities/visual-communication/decisions/DEC-029-piece-brief.md`: what a brief holds, and the order of its aspects.
@@ -354,7 +356,8 @@ A mend changes what its finding names, at the place the finding says its fix bel
 - each version of the project's own library not yet released that the piece's lock names, which the ship call will release, so the person makes the call with the release in view ("Releasing the project's own library");
 - each finding you left, with why;
 - each question still open, and what nobody looked at;
-- each skip of variants you followed, with the person's words.
+- each skip of variants you followed, with the person's words;
+- where the person asks to review the piece as a PDF, the path of each PDF preview, which you draw by rendering with `--pdf`. Name it a preview, never an export: it takes no number and records nothing, so no library version counts as handed out, and it shows the next export's number and date ([visual-communication:DEC-087-pdf-preview-on-request] points 1 and 2).
 
 With a sketched piece, set beside it the sketch the person chose, and hand the person besides (DEC-071 point 6):
 - where the sketches lie, in the agent workspace, which of them the person chose, and the file of it to open first;
