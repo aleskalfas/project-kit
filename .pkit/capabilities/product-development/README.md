@@ -19,6 +19,21 @@ pkit:
         - product-development:DEC-001#9
         - product-development:DEC-001#10
         - product-development:DEC-001#11
+        - product-development:DEC-002
+        - product-development:DEC-002#1
+        - product-development:DEC-002#2
+        - product-development:DEC-002#3
+        - product-development:DEC-002#4
+        - product-development:DEC-002#6
+        - product-development:DEC-002#7
+        - product-development:DEC-003
+        - product-development:DEC-003#1
+        - product-development:DEC-003#3
+        - product-development:DEC-003#5
+        - product-development:DEC-003#6
+        - product-development:DEC-004
+        - product-development:DEC-004#6
+        - product-development:DEC-004#8
 ---
 
 # product-development capability
@@ -31,12 +46,16 @@ The capability decides what is built and why. It builds nothing: the drawing, th
 
 - `decisions/` — the principles the capability fixes:
   - [product-development:DEC-001-product-development-discipline]: what it carries and leaves for later, who decides in it, its name and words, how support is worked out, a principle use, an experience test, research, its seams, and how it credits its sources.
+  - [product-development:DEC-002-product-data-model]: its data: where a project's files live, how they are laid out, ids, and what rests on what.
+  - [product-development:DEC-003-product-research]: research: where a researcher's note is saved, and how it waits on your verdicts.
+  - [product-development:DEC-004-product-guide]: the guide, the agent you start a session as to work on a product.
 
 This is a provisional release. Its data shapes may change between release candidates until its first release that is not a candidate, and a change between candidates ships no migration: a project trying a candidate moves its files by the change's notes (point 10).
 
 ## What its first release does not do yet
 
-- **It holds its record, and no commands, skill or agent yet.** Later records decide its data, its research save and its researcher (point 8, and the record's Context and Implications).
+- **It holds its records, and no commands, skill or agent yet.** Its records decide them, and later releases build them.
+- **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
 - **It guides no route of stages,** from a first mock-up to a version people use, and does not put a product live or run it. A project runs its route by its own means meanwhile, and this capability holds the chain each stage rests on (point 2).
 
@@ -47,7 +66,7 @@ For each product, in this order, though you may start anywhere (point 3):
 1. **The context:** what in the world bears on the product. Each part is a *factor*: a principle, a change under way in technology, the economy or society, a shift in what people do, or a condition true today that may not last.
 2. **The intended experience:** what the product means its people to feel, understand or be able to do, and the interaction that brings it about. Where you start from the experience you want, the capability takes it as a hypothesis, and checks it against the context once the context is built.
 3. **The qualities** the product must have for that interaction, such as calm, or forgiving.
-4. **The product choices:** each thing the product is or does, such as a habit app's home screen showing progress first, or a café's tables standing far apart. Each names the qualities it serves and the principle uses it rests on.
+4. **The product choices:** each thing the product is or does, such as a habit app's home screen showing progress first, or a café's tables standing far apart. Each names the qualities it serves, the principle uses it rests on and the factors it answers.
 5. **Experience tests** with the product's own people, each testing whether a principle use holds for them.
 
 Beside the chain sits research, which informs and never validates. A change to the product later goes through the same chain (point 1).
@@ -55,9 +74,18 @@ Beside the chain sits research, which informs and never validates. A change to t
 ## Its words
 
 - **A principle** is a stable pattern in how people behave, such as "people keep a habit going if one missed day does not wipe out their progress". It names its field and is kept across products.
-- **A principle use** is a principle in one product, with the argument that it works there: in this setting, which product choices act on people, through which mechanism, toward which outcome. It is a record of its own, and a product choice names it, never the bare principle (point 6).
+- **A principle use** is a principle in one product, with the argument that it works there: in this setting, the mechanism through which its product choices work on people, and the outcome expected. Which choices act through it is worked out from the choices that name it. It is a record of its own, and a product choice names it, never the bare principle (point 6).
 - **An experience test** is declared before it runs: the bar it must reach, the reason, naming the principle use it tests, and when the result is read. You say what the test measured, an agent records it on your word, and whether it met the bar is worked out (point 7).
-- **Support** says how sure the product can be. A principle is *assumed* or *researched*, and research counts only once you accept that a study applies. A principle use adds *borne out here* or *contradicted here*, from experience tests or from lean-business experiments you link to it, the latest decided one counting. A product choice resting on a principle use that is *assumed* or *contradicted here* shows as at risk (point 5).
+- **Support** says how sure the product can be. A principle is *assumed* or *researched*, and research counts only once you accept that a study applies. A principle use adds *borne out here* or *contradicted here*, from experience tests or from lean-business experiments you link to it, the latest decided one counting. A product choice resting on a principle use that is *assumed* or *contradicted here* shows as at risk. A verdict, test or experiment taken against an earlier version of what it judged counts for nothing until you confirm it still holds (point 5).
+
+## Your files, research and the guide
+
+- **Your files.** A project keeps its principles in a shared `principles/` folder and each product in a folder of its own under `products/`, both inside one folder at the repository's root, `product-development/` unless you record another before the first ([product-development:DEC-002-product-data-model] points 1 and 3). Every file is YAML, bound to a schema the capability ships, and written by its commands, each judgement on your word (point 2).
+- **One file for each thing something else rests on,** so a change flags only what rests on it, and an argument is kept apart from what was found about it (point 4).
+- **A principle's id carries its origin,** a short name you give the repository's principles with the first one, such as `habits-lab--pri-007`, so a copy keeps its id (point 6).
+- **Needs a look.** Each judgement keeps a fingerprint of what it rests on. Where that changes, the record shows as needing a look, and you edit it or confirm, with a reason, that it still holds (point 7).
+- **Research.** On your yes, a researcher searches the web for one question about one principle or factor, and saves a note beside it ([product-development:DEC-003-product-research] point 1). A note moves nothing until you give a verdict on each study it cites (point 3), and a researcher is given the id it serves and the question you said yes to, and nothing else of your product (point 5).
+- **The guide.** You start a session as the guide to work on a product. It has no web tools and starts only the general researcher ([product-development:DEC-004-product-guide] point 6). It commits on your word and never pushes (point 8).
 
 The capability does not use *design*, *experiment*, *check*, *decision*, *use case* or *feature* for its own things, since the methodology and the capabilities beside it use them for their own (point 4).
 
