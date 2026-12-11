@@ -1,7 +1,7 @@
 ---
 id: DEC-097
 title: A Task whose review needs another change at its base steps back, once the person confirms each act
-status: proposed
+status: accepted
 date: 2026-12-06
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
