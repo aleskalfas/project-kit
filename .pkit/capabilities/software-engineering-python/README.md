@@ -173,7 +173,9 @@ A change to one of these files changes the environment, so the check runs the bu
 
 ## Its page of good practice
 
-[`good-practice.md`](good-practice.md) is the capability's page of Python practice. It holds only what Python adds to software-engineering's page of good practice: the form one of that page's lines takes in Python, where no tool of the floor holds it, each line marked `[block]` or `[advisory]` ([software-engineering:DEC-007-page-of-good-practice] point 5).
+[`good-practice.md`](good-practice.md) is the capability's page of Python practice. It holds only what Python adds to software-engineering's page of good practice: the form one of that page's lines takes in Python, where no tool of the floor holds it, and a fault of Python's own that no line of that page covers, each line marked `[block]` or `[advisory]` ([software-engineering:DEC-007-page-of-good-practice] point 5).
+
+- **How it ties to software-engineering's page.** Its sections are that page's, in that page's order, and each line names in brackets the line of that page whose form it gives, or marks a fault of Python's own. `tests/test_software_engineering_python_page.py` fails where a bracket names no line of that page in the same section.
 
 - **How it reaches the agents.** The capability adds the page to software-engineering's point of pages under its own name, `software-engineering-python`. So the software-engineer and the code-review panel read it wherever this capability is installed, and a project drops it by that name, with its reason ([software-engineering's README, "The point of pages"](../software-engineering/README.md#the-point-of-pages)).
 - **The files it binds on.** Its entry names neither a kind nor the files it covers, so it binds on every file, beside software-engineering's page. Its lines speak to Python code alone ([pkit:ADR-116] point 4).

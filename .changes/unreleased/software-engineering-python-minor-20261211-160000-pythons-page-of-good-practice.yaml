@@ -9,13 +9,17 @@ body: >
   ADR-113). So wherever the capability is installed, the software-engineer
   builds to it and the code-review panel reviews by it, beside
   software-engineering's general page. It holds only the form a general line
-  takes in Python where no tool of the floor holds it: code a second program
-  uses in an installed package, no module state that changes after import,
-  records as dataclasses, `NamedTuple`s or `TypedDict`s, fixed sets as enums
-  or `Literal`s, only the entry point ending the process, a class that holds
-  a resource as a context manager, concurrent work in a `TaskGroup` or an
-  executor, deprecation through a `DeprecationWarning`, and interface
-  documentation from `pydoc`. Every line is `[advisory]`. The entry names
+  takes in Python where no tool of the floor holds it, and one fault of
+  Python's own, a blocking call in `async` code. Its sections are the general
+  page's, in its order, and each line names in brackets the general line whose
+  form it gives. It covers private names and `__all__`, module state, code a
+  second program uses in an installed package, `pytest.mark.parametrize`,
+  properties that change nothing, record types, enums and frozen values,
+  ending the process only at the entry point, context managers, task groups
+  and executors, settings read once at the entry point, logging configured
+  only there, `typing.Protocol`, deprecation through a `DeprecationWarning`,
+  `pydoc`, and tests that fake services, fix the clock and write under
+  `tmp_path`. Every line is `[advisory]`. The entry names
   neither a kind nor the files it covers, so it binds on every file, beside
   the general page (ADR-116 point 4). A project drops the page by its id,
   with its reason, in its file for the point.
