@@ -145,7 +145,7 @@ product-development/                    the location, unless you record another
 
 A principle's id is `<origin>--pri-<NNN>`: the origin, recorded once in the configuration, the kind `pri`, and a number of at least three digits (point 6). The origin is lower-case words of letters and digits, the first beginning with a letter, joined by single hyphens. A reference to a principle is written `[principle:<id>]`.
 
-A product's id is a word of the same form, such as `habit-app`, which you give when you start it and which never changes. Each of its records carries it: a factor's id is `<product>--fa-<NNN>`, a quality's `<product>--qu-<NNN>`, each numbered within the product, and its intended experience's `<product>--experience`. A reference to a factor is written `[factor:<id>]`.
+A product's id is a word of the same form, such as `habit-app`, which you give when you start it. Renaming a product comes in a later release, so this one keeps it as given. Each of its records carries it: a factor's id is `<product>--fa-<NNN>`, a quality's `<product>--qu-<NNN>`, each numbered within the product, and its intended experience's `<product>--experience`. A reference to a factor is written `[factor:<id>]`.
 
 ### Fingerprints
 
