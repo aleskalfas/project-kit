@@ -19,7 +19,9 @@ Two kinds of library, released on the same steps where they share them:
 - **A project's own library,** `pkit visual release <library>`: the newest version the
   location holds of a library its list names from the source `project`. It writes only
   the location: the release it needs in the version's `library.yaml`, and the version
-  marked released in the list, with its hash, every other byte of the list kept.
+  marked released in the list, with its hash, every other byte of the list kept. It
+  refuses a version that holds a font file no commit holds as it lies, naming each, which
+  the person commits or declines first (`font_files.not_committed`, DEC-088 point 5).
 - **A library the capability ships,** `pkit visual release <library> --shipped`: its
   version being built as HEAD holds it, where the capability is authored. It adds the
   released place and the entry in the library's record, and writes the change's patch
@@ -86,6 +88,7 @@ from _lib import (
     comparison,
     files,
     fingerprint,
+    font_files,
     full_read,
     libraries,
     library_folder,
@@ -323,6 +326,7 @@ def _release_own(root: Path, name: str) -> int:
             f"`released: false`"
         )
     lies = held.folders[name][version].relative_to(root).as_posix()
+    _fonts_committed(root, said, lies)
     read = _read_in_full(held, name, version, {label: (lies, lies)})
     print(f"checked {said}{_checked_on(held, read)}: no finding fails")
     previous = next((each for each in versions[1:] if held.released(name, each)), None)
@@ -377,6 +381,26 @@ def _release_own(root: Path, name: str) -> int:
     print(f"wrote the release it needs, {needs}, in {file.relative_to(root).as_posix()}")
     print(f"listed {said} released in {held.list_path}, with its hash")
     return 0
+
+
+def _fonts_committed(root: Path, said: str, folder: str) -> None:
+    """Refuse the release of the version `said` names, whose folder is `folder`, where it
+    holds a font file no commit holds as it lies, naming each (DEC-088 point 5): a released
+    version never changes, so a font released before the person judged it could no longer be
+    declined, and every checkout without it would fail."""
+    try:
+        found = font_files.not_committed(root, folder)
+    except shipped.HistoryMissing as exc:
+        raise ReleaseRefused(
+            f"{said} is not released: whether each font it holds is committed cannot be read: {exc}"
+        ) from exc
+    if found:
+        count = f"{len(found)} font file{'s' if len(found) != 1 else ''}"
+        raise ReleaseRefused(
+            f"{said} is not released: it holds {count} not committed, and a released version "
+            f"never changes. The person commits or declines each, judging its licence, before "
+            f"the release:\n" + "\n".join(f"  {rel}" for rel in found)
+        )
 
 
 # --- a library the capability ships -------------------------------------------------------------

@@ -15,6 +15,12 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/check.py
         - .pkit/capabilities/visual-communication/scripts/add.py
         - .pkit/capabilities/visual-communication/scripts/release.py
+        - .pkit/capabilities/visual-communication/scripts/stage-font.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/staging.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/font_sources.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/font_licences.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/google_fonts.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/font_files.py
         - .pkit/capabilities/visual-communication/scripts/render.py
         - .pkit/capabilities/visual-communication/scripts/produce.py
         - .pkit/capabilities/visual-communication/scripts/export.py
@@ -142,6 +148,7 @@ pkit:
         - visual-communication:DEC-086#2
         - visual-communication:DEC-086#3
         - visual-communication:DEC-086#4
+        - visual-communication:DEC-088
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#2
         - visual-communication:DEC-084#3
@@ -179,6 +186,7 @@ pkit:
         - .pkit/capabilities/visual-communication/files.md#the-clones-local-folder
         - .pkit/capabilities/visual-communication/files.md#the-sketch-in-the-agent-workspace
         - .pkit/capabilities/visual-communication/files.md#variants-of-an-open-choice-in-the-agent-workspace
+        - .pkit/capabilities/visual-communication/files.md#fonts
         - .pkit/capabilities/visual-communication/files.md#the-foundations
         - .pkit/capabilities/visual-communication/files.md#the-libraries-the-capability-ships
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -394,12 +402,23 @@ Releases a version of a project's own library, after it reads the version in ful
 - **Reads it in full,** and names each finding that refuses the release ([What each run judges](checks.md#what-each-run-judges)).
 - **Compares it** with the library's previous release, and prints what it finds ([What a release compares](files.md#what-a-release-compares)).
 - **Writes** the release the version needs into its `library.yaml` ([`library.yaml`](files.md#libraryyaml)), then lists the version released ([The list, `libraries.yaml`](files.md#the-list-librariesyaml)). It writes nothing else.
-- **Refuses** a version the list does not name, one released already, and a library the project does not own: one the capability ships, or one another repository shares.
+- **Refuses** a version the list does not name, one released already, one that holds a font file no commit holds as it lies, naming each for you to commit or decline first ([Fonts](files.md#fonts)), and a library the project does not own: one the capability ships, or one another repository shares.
 - **Exits** 0 when it released the version; 1 when it refused, with nothing written, or a write failed ([Commands](#commands)).
 
 Before you release a library for other projects, sync from a tagged install of the methodology. Then the release the version needs covers what it uses ([`library.yaml`](files.md#libraryyaml)). The advice does not apply where the capability is authored, since no sync copies into that tree.
 
 `pkit visual release <library> --shipped` releases the version being built of a library the capability ships, where the capability is authored. It reads and compares the version the same way. Each condition it holds the version to, and each file it writes, is under [The libraries the capability ships](files.md#the-libraries-the-capability-ships). Among the files it writes is a patch changeset for the capability: raise its kind where the release needs more.
+
+### `pkit visual stage-font <brand>`
+
+Stages an openly licensed font into a brand of the project's own, not yet released, so the designer can draw in it before you commit it ([visual-communication:DEC-088-designer-stages-fonts]; [Fonts](files.md#fonts)).
+
+- **Takes** a brand, by its name or its place, and one of two sources: `--google <licence folder>/<family>`, a family of the Google Fonts repository such as `ofl/inter`, with each face's file named by `--face <file>`; or `--copy <font file> --licence <licence file>`, a font and its licence that the project commits in a copy of a shipped library, a released version, or a library in the capability's own folder.
+- **Checks the licence by what a machine reads.** A Google family's folder, its `METADATA.pb`'s `license:` and each face's name table must name one of the SIL Open Font License 1.1, the Apache License 2.0 and the Ubuntu Font Licence 1.0; a copied font's name table names one of them. Each face must be static. It reads the repository through GitHub's API alone, at the default branch's head.
+- **Writes** the faces and the licence file, with an Apache family's `NOTICE`, unchanged, into `fonts/<family>/` of the brand's newest version, which must be not released and named by no final piece's lock and the lock of no kept export. It writes over no file, and commits nothing.
+- **Prints** for each file its path, its sha256, its licence and the address it came from. Commit or decline each, judging its licence: the release refuses the version while one is not committed.
+- **Refuses** any other source, a family whose licence the machine cannot confirm, a variable face, a face the family lacks, a brand that is not the project's own, a released version, one that may have gone out, and a file there of other bytes.
+- **Exits** 0 when it staged, or found each file staged already; 1 when it refused, with nothing written, when GitHub's API gave no answer, or a write failed ([Commands](#commands)); 2 on a usage error.
 
 ### `pkit visual new <piece>`
 
@@ -678,6 +697,7 @@ Writes a brand out as code, as the declaration `code/<name>.yaml` in the locatio
 - **A value the project sets is kept.** Change the line to name a folder of helpers too, or a location you moved. An empty list you set, `[]`, switches the designer off: it deploys, writes nothing, and runs no command that writes in the location.
 - **Held to the location.** `pkit visual check` fails a grant that does not cover the location the configuration records, or that names a path inside `.pkit/` ([`grant`](checks.md#files-and-binding)). So move the grant with the location: each message that says how to move the work names its line, and `pkit agents reconcile --write` moves a line still as `pkit` wrote it ([The location](files.md#the-location)).
 - **Never written, though the grant reaches them:** a released version of a library, or a copy of a library the capability ships, which only `pkit visual add` writes. What a command writes, such as a lock or a findings record, stays the command's.
+- **A font only through the command.** A brand with no base needs its fonts before it renders. The designer stages an openly licensed font with [`pkit visual stage-font`](#pkit-visual-stage-font-brand), and writes no font by other means. It lists each font it staged at its hand-over, with the command's block, and you commit or decline each: no agent commits one without your word naming it. A font the command refuses, it asks you to add ([visual-communication:DEC-088-designer-stages-fonts] points 4 and 7).
 
 Where its grant names no location yet, it asks you where the visual work goes, writes nothing, runs no command that writes in the location, and stops. You record the location with `pkit visual add foundations --location <path>`, which also brings the foundations library in ([`pkit visual add <library>`](#pkit-visual-add-library), [How a command finds it](files.md#how-a-command-finds-it)). Then you move its grant there, with `pkit agents reconcile --write` ([the agents README, "A capability's write categories"](../../agents/README.md#a-capabilitys-write-categories)). The next `pkit sync` deploys it with the grant ([Deploy mechanics](../../agents/README.md#deploy-mechanics)), and a fresh dispatch of it takes the grant.
 
@@ -715,6 +735,7 @@ The designer runs `pkit visual release` on the project's own library itself, and
 
 - **When.** At your ship call on a piece whose lock names a version not yet released, and when you ask for a release, or for a published piece's lock to move to a version, and at no other time. A draft may lock a version not yet released, so no round needs one ([visual-communication:DEC-079-designer-releases-own-library] point 2).
 - **What it tells you.** At the hand-over, each version your ship call will release. After it, each version it released.
+- **A staged font first.** Before your ship call releases a version that holds a font it staged, it asks you to commit or decline each, and releases once none is left uncommitted.
 - **Where the release refuses,** it mends what fails, or undoes a break. It never takes a new major: it asks you whether to, and says what it recommends. It changes no version that may have gone out, one a final piece's lock names or one an export was made under, and asks you instead.
 - **The bar is the capability's.** No person need judge a version of the project's own library. The checks of each piece that draws it and the reviewer's reading of every page hold it to the bar, and the release reads it in full ([`pkit visual release <library>`](#pkit-visual-release-library)). The designer marks each component's status as it writes the version ([visual-communication:DEC-079-designer-releases-own-library] point 3).
 - **Yours, where you keep it.** Where an accepted record of the project's keeps the release, or the marking of a status, for a person, the designer leaves each to you.
