@@ -38,7 +38,7 @@ A contest has to outlive the session it was made in. A builder's hand-off reache
 - **The builder fixes it, or contests it in its hand-off,** with its reason: why what the finding names does not break the line.
 - **What may be contested.** Only a judged block, and none that a ruling upheld (point 3). A builder fixes every other `[block]` finding, as before.
 - **Whoever runs the fix round posts the contest** on the pull request, with the builder's reason word for word, and tells the person. A worker that builds in its own session runs its own fix round, so it posts its own contest.
-- **Under the build command** ([project-management:DEC-063-task-builder]), a contest is a decision question (DEC-063 point 6). The command posts it on the Task, and on the pull request as the contest, and it counts toward the questions a Task may ask. One question names each judged block the builder contests in that fix round, each with its reason, so the person rules on each at once. The build resumes with the person's answer in its brief, and the command posts that answer on the pull request as the ruling (point 4).
+- **Under the build command** ([project-management:DEC-063-task-builder]), a contest is a decision question (DEC-063 point 6). The command posts it on the Task, and on the pull request as the contest (refinement per [project-management:DEC-099-stuck-tasks] point 1). One question names each judged block the builder contests in that fix round, each with its reason, so the person rules on each at once. The build resumes with the person's answer in its brief, and the command posts that answer on the pull request as the ruling (point 4).
 - **A contested change waits on the person,** not on its builder. A worker takes other work meanwhile, as it does while a change waits on its conventions' entries.
 
 ### 3. The person rules
@@ -84,7 +84,7 @@ A contest has to outlive the session it was made in. A builder's hand-off reache
 
 **Why the contest and the ruling are kept on the pull request.** The steps after a contest run in other sessions: a fix round, a review of a later head, the landing. A hand-off reaches only the agent that started its builder. Kept on the pull request, the contest and the ruling reach each step, so no finding is contested twice once ruled, and no ruled finding goes back to a fix round.
 
-**Why a decision question in the build command's flow.** A builder there ends with a result or a question, and the command reads each ending mechanically (DEC-063 point 5). A contest set among what a result left undone reaches no one, and the next brief carries the same finding back. As a decision question it reaches the person, waits on the Task, and counts toward the questions a Task may ask, so it cannot loop.
+**Why a decision question in the build command's flow.** A builder there ends with a result or a question, and the command reads each ending mechanically (DEC-063 point 5). A contest set among what a result left undone reaches no one, and the next brief carries the same finding back. As a decision question it reaches the person and waits on the Task, so it cannot loop without the person (refinement per [project-management:DEC-099-stuck-tasks] point 1).
 
 **Why through the landing command alone.** That command writes the list of answers for the head it merges, runs the checks at the landing and checks the merge as it would land. Another merge command skips each. It merges through `done-work`, so it overrides with that command's own flag, and the override keeps DEC-050's audit and its distinct state.
 
