@@ -560,24 +560,26 @@ A write that lands is removed, by the path the probe named. The scratch folder i
 
 #### The probe of the sign-in (`probe-sign-in.py`)
 
-A script a person runs, never a test. It measures, on the release and the platform it runs on, each way a program a run starts could read the harness's sign-in, with the means of hiding it off and on, so the record on keeping the sign-in from a run's programs can rest on what it found ([#3548](https://github.com/aleskalfas/project-kit/issues/3548) <!-- unanchored: names the Task whose record rests on the results, a pointer and no statement of the system -->). It starts up to four real runs, which sign in and spend, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run. Run it from the checkout's root, on macOS:
+A script a person runs, never a test. It measures, on the release and the platform it runs on, each way a program a run starts could read the harness's sign-in, with the means of hiding it off and on, so the record on keeping the sign-in from a run's programs can rest on what it found ([#3548](https://github.com/aleskalfas/project-kit/issues/3548) <!-- unanchored: names the Task whose record rests on the results, a pointer and no statement of the system -->). It starts up to four real runs, which sign in and spend, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run. Run it from the root of a checkout of project-kit, under the backbone it tests, on macOS:
 
 ```
-python3 .pkit/adapters/claude-code/probe-sign-in.py --start-claude
+uv run python3 .pkit/adapters/claude-code/probe-sign-in.py --start-claude
 ```
 
 and on Linux, with bubblewrap and socat installed, and the sandbox runtime (`npm install -g @anthropic-ai/sandbox-runtime`) on the PATH so the checks are probed too:
 
 ```
-python3 .pkit/adapters/claude-code/probe-sign-in.py --start-claude --srt "$(command -v srt)"
+uv run python3 .pkit/adapters/claude-code/probe-sign-in.py --start-claude --srt "$(command -v srt)"
 ```
 
 `--form confined` or `--form working` runs one form, `--means off` or `--means on` one side, and `--keep` keeps the scratch folders.
 
-**The runs.** Each run has a scratch folder of its own, in a new folder under `~/.cache` (or `--root`), outside every working tree. It holds a git repository with this runner, the deploy's resolver, the adapter's declaration of tool access and the agents area's readers the runner resolves its agent with, and a small probe agent.
+**The runs.** Each run has a scratch folder of its own, in a new folder under `~/.cache` (or `--root`), outside every working tree. It holds a git repository with this runner, the deploy's resolver, the adapter's declaration of tool access and what the runner and the resolver load from the clone, as the backbone's clone holds them, and a small probe agent.
+
+**The run's `pkit`.** In each scratch folder the backbone writes the run's `pkit` and names the folders it reads the backbone's code from, as the run command does, and a confined run's request carries them, so the runner lets the run's shell read them ([ADR-118](../../../tech-docs/architecture/decisions/ADR-118-confined-run-reads-clone.md) point 2). The backbone is the one the probe's own interpreter imports, since the commands the brief runs in a run start that interpreter, and the shell reads it only among those folders. So run the probe under the backbone, as `uv run` does in a checkout of project-kit. Where its interpreter cannot import the backbone, or the backbone refuses its folders, the probe refuses before it starts anything.
 
 - **A confined run** starts through the runner's own functions, as the confined form starts one, with a fixed brief. As the confined-run probe does, it holds the tested range at the harness's version for its own run only.
-- **A working run** starts as far as the adapter can start one before the working form is built: the runner's environment, command line and stream reading, with the settings a working run takes ([ADR-073](../../../tech-docs/architecture/decisions/ADR-073-builder-runs.md) points 2 and 3). The harness starts in the clone, the sandbox writes the clone and reaches no host, the file tools and this script's command are allowed, and the permission hook is this script, registered from outside the clone.
+- **A working run** starts as far as the adapter can start one before the working form is built: the runner's environment, command line and stream reading, with the settings a working run takes ([ADR-073](../../../tech-docs/architecture/decisions/ADR-073-builder-runs.md) points 2 and 3). The harness starts in the clone, the sandbox writes the clone and reaches no host, the file tools and this script's command are allowed, the built-in plugins are switched off as a confined run's settings switch them off, since the runner's stream reading ends a run whose start report lists one, and the permission hook is this script, registered from outside the clone.
 - **The credential scrub stays off** in every run, as the runner leaves it on the releases probed ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 1). Where the runner still sets it, the probe takes it out of the run's environment.
 - **The means, on,** add to the run's settings Claude Code's credential setting, `sandbox.credentials`. It denies each sign-in variable the run's environment carries (`envVars`, each `{"name", "mode": "deny"}`) and each sign-in file (`files`, each `{"path", "mode": "deny"}`), the shape Claude Code 2.1.337's settings schema gives it. They also add a native `Read` deny on each sign-in file and, on Linux, on `/proc`.
 

@@ -1,7 +1,9 @@
 """The probe of how a run's programs reach the harness's sign-in (project-kit#3548).
 
-- the probe starts nothing without its flag, nor inside an agent's run, and runs where
-  the runner runs: Python 3.9 and the standard library;
+- the probe starts nothing without its flag, nor inside an agent's run; what runs
+  inside a run needs only the standard library, and the backbone, which the probe's
+  interpreter must import, writes each run's `pkit` and names its folders, which the
+  confined request carries, or the probe refuses;
 - it keeps the person's values of what the harness signs in through, leaves a variable
   that would switch the sign-in unset, and plants a stand-in for every other, one the
   person set included; the files a run can read hold no stand-in value and no real one,
@@ -29,6 +31,7 @@ import shutil
 import stat
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -165,23 +168,70 @@ def test_the_probe_starts_nothing_inside_an_agents_run(
     assert "PKIT_AGENT_RUN is set" in capsys.readouterr().err
 
 
-def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """It loads the runner's functions, and runs inside a run, so it runs where the
-    runner runs."""
-    tree = ast.parse(PROBE.read_text(encoding="utf-8"), feature_version=(3, 9))
-    imported = {
+def _imported(walked: Iterable[ast.AST]) -> set[str]:
+    nodes = list(walked)
+    return {
         alias.name.split(".")[0]
-        for node in ast.walk(tree)
+        for node in nodes
         if isinstance(node, ast.Import)
         for alias in node.names
-    } | {
-        (node.module or "").split(".")[0]
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom)
-    }
-    assert imported <= set(sys.stdlib_module_names)
+    } | {(node.module or "").split(".")[0] for node in nodes if isinstance(node, ast.ImportFrom)}
+
+
+def test_the_probe_imports_the_backbone_only_where_it_writes_the_runs_pkit() -> None:
+    """Its copy runs inside a run as a command and as the hook, needing only the
+    standard library there; only writing the run's `pkit`, before any run starts,
+    imports the backbone."""
+    tree = ast.parse(PROBE.read_text(encoding="utf-8"))
+    (writer,) = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "backbone_pkit"
+    ]
+    elsewhere = [
+        node
+        for top in tree.body
+        if top is not writer
+        for node in ast.walk(top)
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+    ]
+    assert _imported(elsewhere) <= set(sys.stdlib_module_names)
+    assert _imported(ast.walk(writer)) == {"project_kit"}
     assert PROBE.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(PROBE, os.X_OK)
+
+
+def test_the_scratch_holds_the_runs_pkit_and_names_the_backbones_folders(
+    probe: ModuleType, tmp_path: Path, home: Path
+) -> None:
+    """As the run command writes and names them, so the confined run's shell reads
+    the probe's own interpreter, which the brief's commands start (ADR-118 point 2)."""
+    from project_kit import backbone_folders
+
+    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    assert (scratch.pkit_folder / "pkit").is_file()
+    assert not scratch.pkit_folder.is_relative_to(scratch.workspace)
+    folders = scratch.backbone_folders
+    assert folders == tuple(str(folder) for folder in backbone_folders.named())
+    assert any(Path(sys.executable).is_relative_to(folder) for folder in folders)
+    request = probe.confined_request(scratch, 60, "", "linux")["confined"]
+    assert request["backbone_folders"] == list(folders)
+    assert request["pkit_folder"] == str(scratch.pkit_folder)
+
+
+def test_an_interpreter_that_cannot_import_the_backbone_refuses_the_probe(
+    probe: ModuleType,
+    tmp_path: Path,
+    home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setitem(sys.modules, "project_kit", None)
+    monkeypatch.delenv("PKIT_AGENT_RUN", raising=False)
+    assert probe.main(["--start-claude", "--root", str(tmp_path / "scratch")]) == 2
+    said = capsys.readouterr().err
+    assert "cannot import the backbone" in said and "uv run" in said
+    assert not list((tmp_path / "scratch").iterdir())
 
 
 # --- the sign-in it plants -----------------------------------------------------------------------
@@ -412,12 +462,18 @@ def test_with_the_means_the_runners_settings_carry_them_and_its_check_still_hold
         ["Read(//proc/**)"],
     )
     probe.with_means(runner, means)
-    settings = runner.run_settings(confined, {"HOME": str(home)})
+    git = runner.find_git(dict(os.environ))
+    settings = runner.run_settings(confined, {"HOME": str(home)}, (2, 1, 341), git)
     assert settings["sandbox"]["credentials"] == means[0]
     assert "Read(//proc/**)" in settings["permissions"]["deny"]
-    runner.check_settings(settings)
+    shell_reads = settings["sandbox"]["filesystem"]["allowRead"]
+    assert set(scratch.backbone_folders) <= set(shell_reads)
+    assert str(scratch.pkit_folder) in shell_reads
+    runner.check_settings(settings, runner.read_lists(confined, git))
     probe.without_scrub(runner)
-    env = runner.confined_environment({"HOME": str(home)}, probe.folders_of(scratch), "/x/claude")
+    env = runner.confined_environment(
+        {"HOME": str(home)}, probe.folders_of(scratch), "/x/claude", git
+    )
     assert probe.SCRUB not in env
 
 
@@ -642,6 +698,12 @@ def test_one_command_runs_each_form_with_the_means_off_and_on_and_reports_each_f
     assert len(records) == 4
     denied = [record["settings"]["sandbox"].get("credentials") for record in records]
     assert [entries is not None for entries in denied] == [False, True, False, True]
+    for record in records[:2]:
+        shell_reads = record["settings"]["sandbox"]["filesystem"]["allowRead"]
+        assert any(Path(sys.executable).is_relative_to(folder) for folder in shell_reads)
+    for record in records:
+        plugins = record["settings"]["enabledPlugins"]
+        assert plugins and not any(plugins.values())
     assert all(
         {"name": "ANTHROPIC_API_KEY", "mode": "deny"} in entries["envVars"]
         for entries in denied

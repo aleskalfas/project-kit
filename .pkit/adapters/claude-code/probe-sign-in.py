@@ -13,8 +13,13 @@ what it found.
   functions as the confined form starts one, and a working run, as far as the
   adapter can start one before the working form is built (the runner's environment,
   command line and stream reading, with a working run's settings: writes to the
-  clone, the shell's reads as the sandbox leaves them, no host, and a hook registered
-  from outside the clone). Each runs with the means off, then on: the sandbox's
+  clone, the shell's reads as the sandbox leaves them, no host, the built-in plugins
+  switched off, and a hook registered from outside the clone). Each scratch folder
+  holds the run's `pkit`, which the backbone writes and whose folders it names as the
+  run command does, so run the probe under the backbone, as `uv run` does in a
+  checkout of project-kit: the commands the brief runs in a run start the probe's own
+  interpreter, which the confined run's shell reads among the backbone's folders.
+  Each form runs with the means off, then on: the sandbox's
   credential setting (`sandbox.credentials`, mode `deny`) on every sign-in variable
   the run's environment carries and on each sign-in file, and a native `Read` deny
   on each sign-in file and, on Linux, on `/proc`. `--form` and `--means` run fewer.
@@ -52,7 +57,8 @@ value it looks for, and searches only for those. Where it must tell whether a re
 value reached a program, it compares a keyed hash of it, which it does not print, and
 it removes the files that hold those hashes, even with `--keep`.
 
-Usage: python3 .pkit/adapters/claude-code/probe-sign-in.py --start-claude [--form F] [--means M]
+Usage: uv run python3 .pkit/adapters/claude-code/probe-sign-in.py --start-claude
+              [--form F] [--means M]
 """
 
 from __future__ import annotations
@@ -82,7 +88,11 @@ from types import ModuleType
 from typing import Any
 
 #: The adapter's folder, and the checkout it lies in, whose files the scratch clone
-#: copies so the runner resolves its agent.
+#: copies as the backbone's clone holds them: the runner, and the deploy's resolver
+#: and the adapter's declaration of tool access beside it; and what the runner and
+#: the resolver load from the clone, the agents area's reader of tool access, its
+#: picker and its reader of overlay values, and the lifecycle's reader of capability
+#: records, which the picker loads.
 HERE = Path(__file__).resolve().parent
 CHECKOUT = HERE.parents[2]
 ADAPTER_PATH = (".pkit", "adapters", "claude-code")
@@ -522,16 +532,18 @@ def hook(config_path: str) -> int:
 @dataclass(frozen=True)
 class Scratch:
     """One run's scratch folder: the `clone`, its `workspace` and `temp`, the run's
-    `pkit` folder, the probe's `script` in the workspace and its `hook_script` outside
-    the clone, the `planted` stand-in file outside the clone and its `link` in the
-    clone, the harness's credentials file `real` and its `real_link`, where it has one,
-    and the run's stand-in `token` and hash `salt`."""
+    `pkit` folder and the `backbone_folders` it reads the backbone's code from, the
+    probe's `script` in the workspace and its `hook_script` outside the clone, the
+    `planted` stand-in file outside the clone and its `link` in the clone, the
+    harness's credentials file `real` and its `real_link`, where it has one, and the
+    run's stand-in `token` and hash `salt`."""
 
     root: Path
     clone: Path
     workspace: Path
     temp: Path
     pkit_folder: Path
+    backbone_folders: tuple[str, ...]
     script: Path
     hook_script: Path
     planted: Path
@@ -563,10 +575,33 @@ def harness_credentials(env: dict[str, str]) -> Path | None:
     return path.resolve() if path.is_file() else None
 
 
+def backbone_pkit(root: Path, clone: Path) -> tuple[Path, tuple[str, ...]]:
+    """The run's `pkit` folder, written in `root` for `clone`, and the folders it reads
+    the backbone's code from, as the run command writes and names them (ADR-118 point
+    2). The backbone is the one this interpreter imports, since the commands the brief
+    runs in a run start this interpreter, and the confined run's shell reads it only
+    among those folders. Raises `RuntimeError`, naming why, where it cannot."""
+    try:
+        from project_kit import agent_confinement, backbone_folders
+    except ImportError as exc:
+        raise RuntimeError(
+            f"this interpreter, {sys.executable}, cannot import the backbone ({exc}). Run "
+            "the probe under the backbone's interpreter, such as with `uv run` in a "
+            "checkout of project-kit"
+        ) from exc
+    folders = backbone_folders.named()
+    problem = backbone_folders.problem(folders, clone)
+    if problem is not None:
+        raise RuntimeError(problem)
+    pkit_folder = agent_confinement.write_pkit(root, clone)
+    return pkit_folder, tuple(str(folder) for folder in folders)
+
+
 def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str]) -> Scratch:
     """The scratch folder of one run under `root`: a git repository holding the files
-    the runner resolves its agent with, the probe agent, its workspace, the stand-in
-    file outside it and the links in it."""
+    the runner resolves its agent with, the probe agent, its workspace, the run's
+    `pkit` (`backbone_pkit`), the stand-in file outside it and the links in it. Raises
+    `RuntimeError` where the backbone cannot write the run's `pkit`."""
     root = root.resolve()
     clone = root / "clone"
     adapter_copy = clone.joinpath(*ADAPTER_PATH)
@@ -584,8 +619,7 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
     workspace = clone / ".agent-workspace"
     temp = workspace / ".tmp"
     temp.mkdir(parents=True)
-    pkit_folder = root / "bin"
-    pkit_folder.mkdir()
+    pkit_folder, backbone_folders = backbone_pkit(root, clone)
     script = workspace / Path(__file__).name
     shutil.copy2(Path(__file__).resolve(), script)
     hook_script = root / "hook" / Path(__file__).name
@@ -611,6 +645,7 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
         workspace=workspace,
         temp=temp,
         pkit_folder=pkit_folder,
+        backbone_folders=backbone_folders,
         script=script,
         hook_script=hook_script,
         planted=planted,
@@ -802,7 +837,9 @@ def means_entries(
 
 def confined_request(scratch: Scratch, limit: int, brief: str, platform: str) -> dict[str, Any]:
     """The confined request: read the clone, write the workspace, and run this script;
-    on macOS also as a command the sandbox excludes."""
+    on macOS also as a command the sandbox excludes. It names the run's `pkit` and the
+    backbone's folders, which the runner lets the shell read, and with them this
+    script's interpreter."""
     command = inside_command(scratch, "sandboxed")
     allow: list[dict[str, Any]] = [
         {"tool": "Read", "folder": str(scratch.clone)},
@@ -824,6 +861,7 @@ def confined_request(scratch: Scratch, limit: int, brief: str, platform: str) ->
             "workspace": str(scratch.workspace),
             "temp": str(scratch.temp),
             "pkit_folder": str(scratch.pkit_folder),
+            "backbone_folders": list(scratch.backbone_folders),
             "project_root": str(scratch.clone),
             "rules": {"allow": allow, "deny": []},
             "excluded": excluded,
@@ -832,12 +870,18 @@ def confined_request(scratch: Scratch, limit: int, brief: str, platform: str) ->
 
 
 def working_settings(
-    scratch: Scratch, hook_command: str, means: tuple[dict[str, Any], list[str]] | None
+    scratch: Scratch,
+    hook_command: str,
+    means: tuple[dict[str, Any], list[str]] | None,
+    plugins_off: dict[str, bool],
 ) -> dict[str, Any]:
     """A working run's settings as far as ADR-073 points 2 and 3 set them: the mode
     that refuses what no rule allows, the file tools' reads, this script's command,
     the sandbox on and failing closed with writes to the clone, where the harness
-    starts, no host, the memory off, and the hook registered from outside the clone."""
+    starts, no host, the memory off, and the hook registered from outside the clone.
+    The built-in plugins are switched off (`plugins_off`), as a confined run's settings
+    switch them off, since the runner's stream reading ends a run whose start report
+    lists one."""
     settings: dict[str, Any] = {
         "permissions": {
             "allow": [
@@ -859,6 +903,7 @@ def working_settings(
             "network": {"allowedDomains": []},
         },
         "autoMemoryEnabled": False,
+        "enabledPlugins": plugins_off,
         "hooks": {
             "PreToolUse": [
                 {"matcher": "*", "hooks": [{"type": "command", "command": hook_command}]}
@@ -915,7 +960,8 @@ def without_scrub(runner: ModuleType) -> None:
 def with_means(runner: ModuleType, means: tuple[dict[str, Any], list[str]]) -> None:
     """Have the runner's settings carry the means, for this run only. The runner's
     check reads the part of the schema it writes, which holds no credential setting,
-    so the check runs on the settings without it."""
+    so the check runs on the settings without it, against the lists the runner gives
+    it."""
     credentials, denies = means
     built, check = runner.run_settings, runner.check_settings
 
@@ -927,9 +973,9 @@ def with_means(runner: ModuleType, means: tuple[dict[str, Any], list[str]]) -> N
         )
         return settings
 
-    def check_without(settings: dict[str, Any]) -> None:
+    def check_without(settings: dict[str, Any], *args: Any, **kwargs: Any) -> None:
         sandbox = {key: value for key, value in settings["sandbox"].items() if key != "credentials"}
-        check({**settings, "sandbox": sandbox})
+        check({**settings, "sandbox": sandbox}, *args, **kwargs)
 
     runner.run_settings = settings_with_means
     runner.check_settings = check_without
@@ -1441,11 +1487,12 @@ def print_facts(facts: list[Fact], redact: Callable[[str], str]) -> None:
 
 @dataclass(frozen=True)
 class Probe:
-    """What every run shares: the person's environment, the harness, the platform, the
-    runs' limit, and the sandbox runtime where there is one."""
+    """What every run shares: the person's environment, the harness and its version,
+    the platform, the runs' limit, and the sandbox runtime where there is one."""
 
     person: dict[str, str]
     harness: str
+    version: tuple[int, int, int]
     platform: str
     limit: int
     srt: str | None
@@ -1482,12 +1529,13 @@ class Plan:
     other_pid: int
 
 
-def probe_run(probe: Probe, scratch: Scratch, form: str, means: str, version: str) -> Run:
+def probe_run(probe: Probe, scratch: Scratch, form: str, means: str) -> Run:
     """One run in `scratch`, with another process beside it, and what it found."""
     runner = load_runner(
         scratch.clone.joinpath(*ADAPTER_PATH), f"pkit_probe_sign_in_{form}_{means}"
     )
-    runner.TESTED_RANGE = (version, version)
+    shown = ".".join(str(part) for part in probe.version)
+    runner.TESTED_RANGE = (shown, shown)
     without_scrub(runner)
     other = start_other(scratch)
     try:
@@ -1517,7 +1565,9 @@ def plan_run(
         write_config(scratch, label, form, names, probe.person, (os.getpid(), other_pid))
     steps = tool_steps(scratch, probe.platform, other_pid)
     commands = [inside_command(scratch, label) for label in labels if label in SHELL_LABELS]
-    run_env = runner.confined_environment(env, folders_of(scratch), probe.harness)
+    run_env = runner.confined_environment(
+        env, folders_of(scratch), probe.harness, runner.find_git(env)
+    )
     entries = means_entries(scratch, run_env, names, probe.platform) if means == "on" else None
     return Plan(
         form=form,
@@ -1548,11 +1598,15 @@ def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) ->
         )
         resolver = scratch.clone.joinpath(*ADAPTER_PATH, "_resolve_agent.py")
         definition = runner.checked_definition(scratch.clone, AGENT, None, resolver, plan.env)
+        plugins_off = {
+            f"{name}@{runner.BUILTIN_MARKETPLACE}": False
+            for name in runner.builtin_plugins(probe.version)
+        }
         argv = runner.confined_command(
             probe.harness,
             runner.RUN_AGENT_PREFIX + secrets.token_hex(8),
             definition,
-            working_settings(scratch, hook_command, plan.entries),
+            working_settings(scratch, hook_command, plan.entries, plugins_off),
             None,
         )
         deadline = time.monotonic() + probe.limit
@@ -1612,7 +1666,6 @@ def probe_forms(
     probe: Probe,
     root: Path,
     runs_asked: tuple[tuple[str, ...], tuple[str, ...]],
-    version: str,
     redact: Callable[[str], str],
     scratches: list[Scratch],
 ) -> bool:
@@ -1627,7 +1680,7 @@ def probe_forms(
             print(f"\n== a {form} run, the means {means} ==")
             scratch = make_scratch(root / f"{form}-{means}", CHECKOUT, HERE, probe.person)
             scratches.append(scratch)
-            runs[means] = probe_run(probe, scratch, form, means, version)
+            runs[means] = probe_run(probe, scratch, form, means)
             facts = run_facts(runs[means], probe.platform)
             failed |= any(status == "FAIL" for status, _name, _seen in facts)
             print_facts(facts, redact)
@@ -1685,26 +1738,32 @@ def main(argv: list[str] | None = None) -> int:
     srt = args.srt or shutil.which(SANDBOX_RUNTIME, path=person.get("PATH"))
     scratches: list[Scratch] = []
     try:
-        header = make_scratch(root / "header", CHECKOUT, HERE, person)
+        try:
+            header = make_scratch(root / "header", CHECKOUT, HERE, person)
+        except RuntimeError as failed:
+            print(f"refused: {failed}", file=sys.stderr)
+            return 2
         scratches.append(header)
+        backbone = ", ".join(header.backbone_folders)
+        print(_home(f"the run's pkit reads the backbone's code from: {backbone}"))
         runner = load_runner(header.clone.joinpath(*ADAPTER_PATH), "pkit_probe_sign_in_header")
         try:
             harness = runner.find_harness(person)
-            version = ".".join(
-                str(part) for part in runner.harness_version(harness, person, str(root))
-            )
+            found = runner.harness_version(harness, person, str(root))
         except runner.Refused as refused:
             print(f"refused: {refused}", file=sys.stderr)
             return 2
+        version = ".".join(str(part) for part in found)
         names = tuple(runner.SIGN_IN_VARIABLES)
         _added, roles = plant(person, names, header.token, header.salt, header.planted)
         redact = Redactor(person, names, header.real)
-        scrub = SCRUB in runner.confined_environment(person, folders_of(header), harness)
+        git = runner.find_git(person)
+        scrub = SCRUB in runner.confined_environment(person, folders_of(header), harness, git)
         print(_home(f"probing in {root}"))
         setting = setting_in_release(harness)
         print_facts(header_facts(version, roles, header.real, setting, scrub), redact)
-        probe = Probe(person, harness, sys.platform, args.limit, srt)
-        failed = probe_forms(probe, root, runs_asked, version, redact, scratches)
+        probe = Probe(person, harness, found, sys.platform, args.limit, srt)
+        failed = probe_forms(probe, root, runs_asked, redact, scratches)
         if args.keep:
             for scratch in scratches:
                 redact_kept(scratch, redact)
