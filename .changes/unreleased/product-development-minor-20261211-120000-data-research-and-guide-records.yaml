@@ -1,7 +1,7 @@
 component: product-development
 kind: minor
 body: >
-  product-development gains three records. Its data model keeps every
+  The product-development capability gains three records. Its data model keeps every
   record as YAML bound to the capability's schemas, one file for each
   thing something else rests on, principles shared and each product in a
   folder of its own, a principle's id carrying its origin, and a
