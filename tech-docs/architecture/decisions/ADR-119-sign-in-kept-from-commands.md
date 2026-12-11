@@ -1,5 +1,5 @@
 ---
-id: ADR-117
+id: ADR-119
 title: A run hides the harness's sign-in from its programs by means the probe confirms, or is refused
 status: proposed
 date: 2026-11-28
@@ -159,18 +159,18 @@ A fact the probe disproves on a release leaves its means undeclared there, so a 
 
 ## Implications
 
-- **Edits to accepted records,** made in this change once a person accepts this record ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 5), each ending "(refinement per [ADR-117](ADR-117-sign-in-kept-from-commands.md))" save the banner:
+- **Edits to accepted records,** made in this change once a person accepts this record ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 5), each ending "(refinement per [ADR-119](ADR-119-sign-in-kept-from-commands.md))" save the banner:
   - **Overturned in part.** ADR-105 gains this line at the top of its body. Its words stay as they stood under it, save the one refined in place below:
 
-    > **Partially superseded by [ADR-117](ADR-117-sign-in-kept-from-commands.md).** A confined or a working run hides the harness's sign-in from every program it starts, by the means the adapter declares the probe confirmed on the release and the platform, and is refused where a route to the sign-in stays open. Overturned: point 2. Refined in place: point 1's "An adapter may declare a release". Points 3 and 4 stand: point 3's precondition is met once what ADR-117 decides is built, and point 4's condition is the probe's check of the variables' means for a confined run. The rest stands.
+    > **Partially superseded by [ADR-119](ADR-119-sign-in-kept-from-commands.md).** A confined or a working run hides the harness's sign-in from every program it starts, by the means the adapter declares the probe confirmed on the release and the platform, and is refused where a route to the sign-in stays open. Overturned: point 2. Refined in place: point 1's "An adapter may declare a release". Points 3 and 4 stand: point 3's precondition is met once what ADR-119 decides is built, and point 4's condition is the probe's check of the variables' means for a confined run. The rest stands.
 
-  - **ADR-105 point 1,** its bullet "An adapter may declare a release.", gains at its end: "The releases it declares for the scrub are the scrub's entry in the one declaration of confirmed means ADR-117 point 3 decides."
-  - **ADR-066 point 4,** its bullet "Never in its environment", gains at its end: "The runner hides the harness's sign-in from every program a confined run starts, by the means ADR-117 decides, and refuses the run where a route to it stays open."
-  - **ADR-066 point 11:** the bullet "A sign-in variable", which ADR-105 added, reads: "**The harness's sign-in.** A confined run starts only where every route to the sign-in is closed by a means the adapter declares the probe confirmed (ADR-117 point 3). What is left is ADR-117 point 5's."
-  - **ADR-066 point 12** gains, after the bullet on the scrub that ADR-105 added: "The facts ADR-117 point 6 lists for each of its means, on each release and platform the adapter declares that means for."
-  - **ADR-073 point 5,** its bullet "The checks' environment", gains after its sentence: "It carries no sign-in variable and no password of a proxy, and the checks' sandbox denies reads of the sign-in files (ADR-117 point 4)."
-  - **ADR-073 point 10:** the bullet "A sign-in variable", which ADR-105 added, reads: "**The harness's sign-in.** No program the builder runs, and no check, reads it where the run starts (ADR-117). What is left is ADR-117 point 5's."
-  - **ADR-073 point 11** gains, after the bullet on the scrub that ADR-105 added: "On each platform the working form runs on, the facts ADR-117 point 6 lists, for each means the run's sign-in needs."
+  - **ADR-105 point 1,** its bullet "An adapter may declare a release.", gains at its end: "The releases it declares for the scrub are the scrub's entry in the one declaration of confirmed means ADR-119 point 3 decides."
+  - **ADR-066 point 4,** its bullet "Never in its environment", gains at its end: "The runner hides the harness's sign-in from every program a confined run starts, by the means ADR-119 decides, and refuses the run where a route to it stays open."
+  - **ADR-066 point 11:** the bullet "A sign-in variable", which ADR-105 added, reads: "**The harness's sign-in.** A confined run starts only where every route to the sign-in is closed by a means the adapter declares the probe confirmed (ADR-119 point 3). What is left is ADR-119 point 5's."
+  - **ADR-066 point 12** gains, after the bullet on the scrub that ADR-105 added: "The facts ADR-119 point 6 lists for each of its means, on each release and platform the adapter declares that means for."
+  - **ADR-073 point 5,** its bullet "The checks' environment", gains after its sentence: "It carries no sign-in variable and no password of a proxy, and the checks' sandbox denies reads of the sign-in files (ADR-119 point 4)."
+  - **ADR-073 point 10:** the bullet "A sign-in variable", which ADR-105 added, reads: "**The harness's sign-in.** No program the builder runs, and no check, reads it where the run starts (ADR-119). What is left is ADR-119 point 5's."
+  - **ADR-073 point 11** gains, after the bullet on the scrub that ADR-105 added: "On each platform the working form runs on, the facts ADR-119 point 6 lists, for each means the run's sign-in needs."
 - **Acceptance.** A person accepts this record in this change. The change lands only once it is accepted, and no earlier than the change of the records on the credential scrub ([project-kit#2311](https://github.com/aleskalfas/project-kit/issues/2311)), which holds ADR-105.
 - **The Claude Code adapter,** in this change once this record is accepted:
   - **Its runner** reads the routes a run's sign-in opens, writes the credential setting's entries and the `Read` denies into a confined run's settings, and refuses a run that a route still reaches, naming the route. Its settings schema, which the runner keeps as data, gains the credential setting. It declares, as data, the means the probe confirmed on each release and platform, in one declaration, the scrub's entry among them, which lists no release. Its tests hold each route's reading, each means, the one declaration, and the refusal.
