@@ -1747,7 +1747,7 @@ answers:
     revalidated:
       at: 2026-12-09T17:10:50Z
       outcome: unchanged
-      unchanged-because: Getting a delegated agent's result back whole rests on Claude Code's support declaration grading delegated-result-complete at-cost and on the adapters README's account of support declarations; this change adds to the declaration's unattended-confined-run note only the settings by which a confined run reads its clone, and to the README only a confined request's key, so no step, grade or cost the use case names moves.
+      unchanged-because: Getting a delegated agent's result back whole rests on Claude Code's support declaration grading delegated-result-complete at-cost and on the adapters README's account of support declarations; this change adds to the declaration's unattended-confined-run note only the settings by which a confined run reads its clone and the names of the built-in plugins it switches off, and to the README only a confined request's key, so no step, grade or cost the use case names moves.
   - artefact: docs/010-nobody-at-the-terminal.md
     read:
       - 20261111T205252Z-4cfa1660.yaml
@@ -1779,7 +1779,7 @@ answers:
     revalidated:
       at: 2026-12-09T17:10:58Z
       outcome: unchanged
-      unchanged-because: The guide cites the Claude Code runner's section only for a reviewer that project-management's review command starts through it, a nested run in the unconfined form that ends when the machine suspends; this change adds to that section only how a confined run reads its clone through the harness's read block, and the refusals that come with it, so the limit the guide states holds.
+      unchanged-because: The guide cites the Claude Code runner's section only for a reviewer that project-management's review command starts through it, a nested run in the unconfined form that ends when the machine suspends; this change adds to that section only how a confined run reads its clone through the harness's read block, the refusals that come with it, the names of the built-in plugins it switches off and the steps of its probe, so the limit the guide states holds.
   - artefact: docs/adapters/README.md
     read:
       - 20261112T153532Z-b0471fdf.yaml
@@ -1926,4 +1926,4 @@ answers:
     revalidated:
       at: 2026-12-09T17:11:10Z
       outcome: unchanged
-      unchanged-because: The guide rests on the Claude Code support declaration for delegated-result-complete, its cost and its line in pkit harness report; this change adds only to the declaration's unattended-confined-run note, the settings by which a confined run reads its clone and its own programs, so the guide's placeholders, deploy, skipped definitions and dispatching without a name hold.
+      unchanged-because: The guide rests on the Claude Code support declaration for delegated-result-complete, its cost and its line in pkit harness report; this change adds only to the declaration's unattended-confined-run note, the settings by which a confined run reads its clone and its own programs and the names of the built-in plugins it switches off, so the guide's placeholders, deploy, skipped definitions and dispatching without a name hold.
