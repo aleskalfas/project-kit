@@ -87,9 +87,16 @@ def _schema() -> dict[str, Any]:
     )
 
 
+def _bundle_contribution(package: dict[str, Any]) -> dict[str, Any]:
+    """The Python capability's contribution to the floor's slot, among its others."""
+    (contribution,) = [
+        c for c in package["connections"]["extensions"]["contributes"] if c["point"] == POINT
+    ]
+    return contribution
+
+
 def _python_bundle() -> dict[str, Any]:
-    (contribution,) = _package(PY)["connections"]["extensions"]["contributes"]
-    (bundle,) = contribution["value"]
+    (bundle,) = _bundle_contribution(_package(PY))["value"]
     return bundle
 
 
@@ -130,8 +137,8 @@ def test_the_backbone_reads_the_marks_of_a_command_an_entry_names() -> None:
 def test_the_python_capability_fills_the_slot_with_a_mandatory_mark() -> None:
     package = _package(PY)
     assert "requires_capabilities" not in package
-    (contribution,) = package["connections"]["extensions"]["contributes"]
-    assert (contribution["point"], contribution["schema_version"]) == (POINT, 1)
+    contribution = _bundle_contribution(package)
+    assert contribution["schema_version"] == 1
     assert contribution["mandatory"]["reason"].strip()
     assert package["commands"]["check"]["query-contract"] is True
     bundle = _python_bundle()
