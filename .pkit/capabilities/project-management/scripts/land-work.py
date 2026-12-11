@@ -117,7 +117,7 @@ there instead, and changes nothing else.
           and no ruling is posted, the run stops waiting on the person's
           ruling, never handing the PR back
           ([project-management:DEC-091-judged-blocks] point 5,
-          `_lib.judged_blocks`). The rulings are read afresh at each run,
+          `_lib.judged_block_landing`). The rulings are read afresh at each run,
           for the verdict that stands for the head, and a `--yes` run merges
           past one only if it found it when it started; a later head an
           earlier head's authorisation covers never merges past one. Where the review started beside
@@ -342,6 +342,7 @@ from _lib import (
     friction_answers,
     head_programs,
     issue_branch,
+    judged_block_landing,
     judged_blocks,
     landing_checks,
     merge_queue,
@@ -364,12 +365,10 @@ from _lib.agent_verdicts import (
     TAG_PERSON,
     Finding,
     Verdict,
-    all_verdicts,
     gate_candidates,
     gate_membership,
     marked_candidates,
     pr_author,
-    read_marker,
     tagged,
 )
 from _lib.audit import short_sha
@@ -612,27 +611,7 @@ class _ReviewEnd:
     required: tuple[str, ...] | None = None
     #: Each reviewer whose CHANGES_REQUESTED the person's rulings let pass, which the
     #: merge overrides through `done-work --bypass-reviewer` (DEC-091 point 5).
-    ruled: tuple[_Ruled, ...] = ()
-
-
-@dataclass(frozen=True)
-class _Ruled:
-    """A reviewer whose CHANGES_REQUESTED the person's rulings let pass: every `[block]`
-    finding of its verdict that stands for the head is a judged block a ruling for the
-    builder names (DEC-091 point 5)."""
-
-    reviewer: str
-    rulings: tuple[judged_blocks.Said, ...]
-
-
-@dataclass(frozen=True)
-class _Found:
-    """What a run authorised up front found on the PR when it started: every verdict,
-    and every contest and ruling of a judged block. A finding to judge, or a ruling,
-    that it did not find came after the authorisation (DEC-055 point 3)."""
-
-    verdicts: frozenset[Verdict]
-    said: frozenset[judged_blocks.Said]
+    ruled: tuple[judged_block_landing.Ruled, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1017,30 +996,14 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     )
 
 
-def _ruling_hold(args: argparse.Namespace, review: _ReviewEnd, found: _Found | None) -> str:
-    """Why a run authorised up front holds on a ruling for the builder, as the `ready:`
-    line says it, or "": the run did not find the ruling when it started, so the person
-    authorised without knowing it, as with a `[person]` finding (DEC-055 point 3,
-    DEC-091 point 5). An identical run can then merge."""
-    if not args.yes or args.dry_run or not review.ruled:
+def _ruling_hold(
+    args: argparse.Namespace, review: _ReviewEnd, found: judged_block_landing.Found | None
+) -> str:
+    """Why a run authorised up front holds on a ruling for the builder it did not find
+    when it started, or "" (DEC-091 point 5). An identical run can then merge."""
+    if not args.yes or args.dry_run:
         return ""
-    rulings = [ruling for one in review.ruled for ruling in one.rulings]
-    if found is None:
-        why = "the PR could not be read when this run started"
-    elif all(ruling in found.said for ruling in rulings):
-        return ""
-    else:
-        why = "a ruling came after this run's --yes was given"
-    return (
-        f"; held for the merge past {_ruled_names(review.ruled)} by a ruling for the "
-        f"builder (above): {why}, so the --yes does not cover it"
-    )
-
-
-def _ruled_names(ruled: tuple[_Ruled, ...]) -> str:
-    """`code-reviewer`, or `a and b`: the reviewers the rulings let pass."""
-    names = [friction_answers.shown(one.reviewer) for one in ruled]
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+    return judged_block_landing.unfound(review.ruled, found)
 
 
 def _unmarked_hold(args: argparse.Namespace, to_judge: _FindingsEnd) -> str:
@@ -1127,7 +1090,7 @@ def _uncovered(
     if to_judge.count:
         needs.append(f"{to_judge.count} finding{'' if to_judge.count == 1 else 's'} to judge")
     if review.ruled:
-        needs.append(f"a merge past {_ruled_names(review.ruled)} by a ruling for the builder")
+        needs.append(judged_block_landing.uncovered(review.ruled))
     if to_judge.records_moved:
         needs.append(to_judge.records_moved)
     if answers.unasked:
@@ -1942,12 +1905,12 @@ def _review(
     )
     for name in requested:
         if name in standings:
-            lines = [_standing_line(one) for one in standings[name]]
+            lines = [judged_block_landing.standing_line(one) for one in standings[name]]
         else:
             lines = _blocking_lines(verdicts[name][1], head.pr_number)
         for line in lines:
             print(f"  [{name}] {line}")
-    to_fix, waiting, ruled = _sorted_by_ruling(requested, standings)
+    to_fix, waiting, ruled = judged_block_landing.sorted_by_ruling(requested, standings)
     advisories = 0
     for name, (token, body) in verdicts.items():
         if token == APPROVED:
@@ -1969,24 +1932,9 @@ def _review(
             "started",
         )
     if waiting:
-        one = len(waiting) == 1
-        raise _Stop(
-            EXIT_RULING,
-            f"review: waiting on the person's ruling — {' and '.join(waiting)} "
-            f"{'has' if one else 'have'} a judged block the builder contested (above), with "
-            f"no ruling posted; merge not started. Show the person each finding whole with "
-            f"the builder's reason, and post their ruling with `rule-contest "
-            f"{head.pr_number}` at their word",
-        )
+        raise _Stop(EXIT_RULING, judged_block_landing.waiting(waiting, head.pr_number))
     if ruled:
-        agents = replace(
-            agents,
-            approval=(
-                f"all required verdicts approved but {_ruled_names(ruled)}'s, which a ruling "
-                "for the builder lets pass"
-            ),
-            ruled=ruled,
-        )
+        agents = replace(agents, approval=judged_block_landing.approval(ruled), ruled=ruled)
     if run.reason:
         raise _Stop(EXIT_UNREADABLE, f"review: stopped — {run.reason}")
     if run.failed:
@@ -2015,12 +1963,7 @@ def _review(
         if advisories
         else ""
     )
-    passed = (
-        f"all approved but {_ruled_names(ruled)}, which a ruling for the builder lets pass (above)"
-        if ruled
-        else "all approved"
-    )
-    _say(f"review: {kept} kept fresh, {ran} re-run — {passed}{noted}")
+    _say(f"review: {kept} kept fresh, {ran} re-run — {judged_block_landing.passed(ruled)}{noted}")
     return agents
 
 
@@ -2029,12 +1972,11 @@ def _standings(
 ) -> dict[str, tuple[judged_blocks.Standing, ...]]:
     """Each `[block]` finding of each verdict in `bodies` (reviewer → the
     CHANGES_REQUESTED that stands for the head), with where the PR's contests and
-    rulings leave it (DEC-091 point 5); none where no verdict holds a judged block, so
-    the PR's comments are read only where one does. Read afresh at each run: a ruling
-    names one finding at its verdict's head, so it counts only while that verdict
-    stands. Comments that cannot be read stop the run, since whether a contest waits
+    rulings leave it (`judged_block_landing.standings`); none where no verdict holds a
+    judged block, so the PR's comments are read only where one does. Read afresh at
+    each run. Comments that cannot be read stop the run, since whether a contest waits
     on the person cannot then be told."""
-    if not any(finding.judged for body in bodies.values() for finding in tagged(body, TAG_BLOCK)):
+    if not judged_block_landing.holds_judged_block(bodies.values()):
         return {}
     data = _view(head.pr_number, ("comments",), config)
     if isinstance(data, str):
@@ -2044,49 +1986,7 @@ def _standings(
             f"block is contested or ruled on cannot be told: {data}. Nothing was merged; run "
             f"`land-work {head.issue}` again",
         )
-    said = judged_blocks.read(data.get("comments") or [])
-    return {
-        name: judged_blocks.standing(name, read_marker(body)[1], body, said)
-        for name, body in bodies.items()
-    }
-
-
-def _standing_line(one: judged_blocks.Standing) -> str:
-    """A `[block]` finding's first line, with where a contest or a ruling leaves it."""
-    shown = friction_answers.shown
-    first = shown(one.finding.first_line)
-    reason = shown(one.said.reason) if one.said is not None else ""
-    if one.state == judged_blocks.CONTESTED:
-        return f'{first} — contested, waiting on the person\'s ruling: "{reason}"'
-    if one.state == judged_blocks.RULED_FOR_BUILDER:
-        return f'{first} — ruled for the builder: "{reason}"'
-    if one.state == judged_blocks.RULED_UPHELD:
-        return f'{first} — upheld by the person\'s ruling: "{reason}"'
-    return first
-
-
-def _sorted_by_ruling(
-    requested: list[str], standings: Mapping[str, tuple[judged_blocks.Standing, ...]]
-) -> tuple[list[str], list[str], tuple[_Ruled, ...]]:
-    """The reviewers that requested changes, by what their `[block]` findings ask: a
-    fix of the builder, where one is to fix or a ruling upheld it, or where the verdict
-    holds no `[block]` finding at all; the person's ruling, where the rest are
-    contested; nothing more, where a ruling for the builder names each (DEC-091
-    point 5)."""
-    to_fix: list[str] = []
-    waiting: list[str] = []
-    ruled: list[_Ruled] = []
-    for name in requested:
-        states = standings.get(name, ())
-        if not states or any(
-            one.state in (judged_blocks.TO_FIX, judged_blocks.RULED_UPHELD) for one in states
-        ):
-            to_fix.append(name)
-        elif any(one.state == judged_blocks.CONTESTED for one in states):
-            waiting.append(name)
-        else:
-            ruled.append(_Ruled(name, tuple(one.said for one in states if one.said is not None)))
-    return to_fix, waiting, tuple(ruled)
+    return judged_block_landing.standings(bodies, data.get("comments") or [])
 
 
 def _clash_stop(outcome: clashes.Outcome) -> str:
@@ -2744,21 +2644,17 @@ def _count(count: int, noun: str) -> str:
 # ---- findings to judge -----------------------------------------------------
 
 
-def _found_at_start(head: _Head, config: dict[str, Any]) -> _Found | None:
+def _found_at_start(head: _Head, config: dict[str, Any]) -> judged_block_landing.Found | None:
     """Every verdict on the PR as this run found it at its start, whoever
     posted it, and every contest and ruling of a judged block, or None when the
-    PR's comments could not be read.
-
-    A verdict is the one found only when every word of its comment, its
-    author's name and its time are the same, so one edited or posted since is
-    another; a ruling likewise. None finds nothing: each verdict carrying a
+    PR's comments could not be read (`judged_block_landing.Found.of` says when
+    one is the one found). None finds nothing: each verdict carrying a
     `[person]` finding, and each ruling, is then new to the run, so a read that
     fails holds the run, never lets it merge (DEC-055 point 3)."""
     data = _view(head.pr_number, ("comments",), config)
     if isinstance(data, str):
         return None
-    comments = data.get("comments") or []
-    return _Found(frozenset(all_verdicts(comments)), frozenset(judged_blocks.read(comments)))
+    return judged_block_landing.Found.of(data.get("comments") or [])
 
 
 def _view(pr_number: int, fields: tuple[str, ...], config: dict[str, Any]) -> dict[str, Any] | str:
@@ -2794,7 +2690,7 @@ def _findings(
     head: _Head,
     config: dict[str, Any],
     capability_root: Path,
-    found: _Found | None,
+    found: judged_block_landing.Found | None,
 ) -> _FindingsEnd:
     """Print each `[person]` finding whole, from each reviewer's latest verdict
     as the merge gate selects it, and say whether this run's `--yes` covers
@@ -3043,7 +2939,7 @@ def _held(
     args: argparse.Namespace,
     head: _Head,
     judged: list[_PersonVerdict],
-    found: _Found | None,
+    found: judged_block_landing.Found | None,
 ) -> str | None:
     """Why this run's `--yes` does not cover the `[person]` findings, or None
     when it does, or when there is no `--yes` to cover them (DEC-055 point 3).
@@ -3183,7 +3079,7 @@ def _merge(
     landing: landing_checks.Landing | None = None,
     *,
     builds: claim_closes.Hold | None = None,
-    ruled: tuple[_Ruled, ...] = (),
+    ruled: tuple[judged_block_landing.Ruled, ...] = (),
 ) -> int:
     """Hand over to done-work — to land the pinned head, or, with no open PR,
     only to complete a PR that has merged — and say in one line how it ended.
@@ -3435,7 +3331,7 @@ def _as_commit(pr_number: int, config: dict[str, Any]) -> str:
 
 
 def _passed_through(
-    args: argparse.Namespace, *, review: bool, ruled: tuple[_Ruled, ...] = ()
+    args: argparse.Namespace, *, review: bool, ruled: tuple[judged_block_landing.Ruled, ...] = ()
 ) -> list[str]:
     """The flags a composed verb is handed: review-pr takes the dry run, the root
     and a person's word on a clash not yet spent; done-work also takes `--yes`,
@@ -3457,28 +3353,12 @@ def _passed_through(
         argv.append("--yes")
     for point in args.close_unmarked:
         argv += [claim_closes.GO_AHEAD, point]
-    for one in ruled:
-        argv += ["--bypass-reviewer", one.reviewer]
-    if ruled:
-        argv += ["--bypass-reviewer-reason", _override_reason(ruled)]
+    argv += judged_block_landing.override_argv(ruled)
     if args.no_wait:
         argv.append("--no-wait")
     elif args.wait_minutes is not None:
         argv += ["--wait-minutes", f"{args.wait_minutes:g}"]
     return argv
-
-
-def _override_reason(ruled: tuple[_Ruled, ...]) -> str:
-    """The reason `done-work` records in each override's audit: every ruling that lets a
-    reviewer pass, with the person's reason and the comment that holds it, so the audit
-    names the ruling (DEC-091 point 5). done-work takes one reason for every reviewer it
-    overrides in a run, so each names its reviewer."""
-    return "; ".join(
-        f"{ruling.block.reviewer}'s judged block ruled for the builder (project-management "
-        f"DEC-091, {ruling.url or 'on the PR'}): {ruling.reason}"
-        for one in ruled
-        for ruling in one.rulings
-    )
 
 
 def _described(exc: BaseException) -> str:

@@ -66,6 +66,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/_lib/clashes.py
         - .pkit/capabilities/project-management/scripts/_lib/judged_blocks.py
         - .pkit/capabilities/project-management/scripts/_lib/judged_block_verbs.py
+        - .pkit/capabilities/project-management/scripts/_lib/judged_block_landing.py
         - .pkit/capabilities/project-management/scripts/contest-block.py
         - .pkit/capabilities/project-management/scripts/rule-contest.py
         - .pkit/capabilities/project-management/scripts/_lib/pull_request_checks.py
