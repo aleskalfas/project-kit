@@ -1,0 +1,218 @@
+"""How a command writes (DEC-001 point 3; DEC-002 points 2 and 10): content, such as a principle's
+words, is written with no question and no record of who or when; a judgement, such as a verdict on a
+study, only on the person's word, given by `--person-decided`, which an agent passes once the person
+answered in its own conversation, or by a yes at a terminal, and with neither nothing is done and
+the question is printed. A judgement records who made it, git's `user.name`, and the day, which the
+command's script reads where it starts and hands in, so no module here reads the clock. Each write
+is built, held to the check and the data validation, and written; then it says what it did, the
+location or origin it recorded, the warnings it adds, and each error already in the files, which it
+left."""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import TextIO
+
+from _lib import config, holding, writes
+from _lib.holding import Held
+from _lib.root import CONFIG, project_root
+from _lib.writes import Files, Refused
+
+#: The exit codes every command shares.
+DONE = 0
+REFUSED = 1
+USAGE = 2
+ASKED = 3
+
+#: The flag by which an agent says the person decided, once they answered in the session.
+PERSON_DECIDED = "--person-decided"
+
+
+class Asked(Exception):
+    """Nobody could be asked, and nothing says the person decided: the question, printed, and
+    nothing done."""
+
+    def __init__(self, question: str) -> None:
+        super().__init__(question)
+        self.question = question
+
+
+@dataclass
+class Context:
+    """What a command runs with: the project, the day it acts on, whether a person sits at the
+    terminal and how they are asked, where it prints, and who acts."""
+
+    root: Path
+    on: date
+    terminal: bool
+    ask: Callable[[str], bool]
+    out: TextIO
+    err: TextIO
+    whom: Callable[[], str | None]
+    _who: str | None = field(default=None, init=False)
+
+    @property
+    def who(self) -> str:
+        """Who acts: git's `user.name`. Raises Refused where none is set, since a judgement records
+        who made it."""
+        if self._who is None:
+            name = (self.whom() or "").strip()
+            if not name:
+                raise Refused(
+                    "a judgement records who made it, and git names nobody: set git's user.name, "
+                    "`git config user.name <your name>`"
+                )
+            self._who = name
+        return self._who
+
+    def say(self, line: str = "") -> None:
+        print(line, file=self.out)
+
+
+def git_user(root: Path) -> str | None:
+    """Git's `user.name` for the project at `root`, or None."""
+    try:
+        done = subprocess.run(
+            ["git", "config", "user.name"], cwd=root, capture_output=True, text=True, check=False
+        )
+    except OSError:
+        return None
+    return (done.stdout.strip() or None) if done.returncode == 0 else None
+
+
+def _ask_at_terminal(question: str) -> bool:
+    try:
+        answer = input(f"{question} [y/N] ")
+    except EOFError:
+        print()
+        return False
+    return answer.strip().lower() in ("y", "yes")
+
+
+def _at_terminal(stream: TextIO | None) -> bool:
+    try:
+        return stream is not None and stream.isatty()
+    except (AttributeError, ValueError, OSError):
+        return False
+
+
+def real_context(on: date) -> Context:
+    """The context a command runs in: the project it is installed in, the day `on` its script read
+    where it started, and git's user."""
+    root = project_root()
+    return Context(
+        root=root,
+        on=on,
+        terminal=_at_terminal(sys.stdin),
+        ask=_ask_at_terminal,
+        out=sys.stdout,
+        err=sys.stderr,
+        whom=lambda: git_user(root),
+    )
+
+
+Run = Callable[[argparse.Namespace, Context], None]
+
+
+def invoke(parser: argparse.ArgumentParser, run: Run, argv: Sequence[str], ctx: Context) -> int:
+    """Run the command `run` with `argv`, as `parser` reads it, in `ctx`; its exit code."""
+    args = parser.parse_args(list(argv))
+    try:
+        run(args, ctx)
+    except Asked as exc:
+        print(exc.question, file=ctx.out)
+        print(
+            f"Nothing was done: the person's word is needed. At a terminal the command asks it; "
+            f"an agent passes {PERSON_DECIDED} only once the person answered.",
+            file=ctx.err,
+        )
+        return ASKED
+    except Refused as exc:
+        print(f"{parser.prog}: refused: {exc}", file=ctx.err)
+        return REFUSED
+    return DONE
+
+
+def main(parser: argparse.ArgumentParser, run: Run, on: date) -> int:
+    """A command's entry, as `pkit` starts it, acting on the day `on`."""
+    return invoke(parser, run, sys.argv[1:], real_context(on))
+
+
+def person_decided(parser: argparse.ArgumentParser) -> None:
+    """Add the flag by which an agent says the person decided."""
+    parser.add_argument(
+        PERSON_DECIDED,
+        dest="person_decided",
+        action="store_true",
+        help="The person decided, in the session: an agent passes it only once the person "
+        "answered the question the command asks.",
+    )
+
+
+def consent(ctx: Context, question: str, decided: bool) -> None:
+    """Go on where `decided` says the person decided, or the person at the terminal answers yes.
+    Raises Refused on a no, and Asked where nobody can be asked."""
+    if decided:
+        return
+    if not ctx.terminal:
+        raise Asked(question)
+    if not ctx.ask(question):
+        raise Refused("you answered no, so nothing was written")
+
+
+def content(ctx: Context, files: Files, done: str) -> None:
+    """Write content: held, then written, with no question. `done` says what was written."""
+    held = _held(files)
+    writes.commit(ctx.root, files.written())
+    report(ctx, files, held, done)
+
+
+def act(ctx: Context, files: Files, done: str, *, question: str, decided: bool) -> None:
+    """Record a judgement of the person's: held, asked, then written. `done` says what was
+    recorded."""
+    held = _held(files)
+    consent(ctx, question, decided)
+    writes.commit(ctx.root, files.written())
+    report(ctx, files, held, done)
+
+
+def _held(files: Files) -> Held:
+    held = holding.hold(files)
+    if held.added:
+        count = len(held.added)
+        named = "\n".join(finding.text() for finding in held.added)
+        raise Refused(f"the write would add {count} error{'' if count == 1 else 's'}:\n{named}")
+    return held
+
+
+def report(ctx: Context, files: Files, held: Held, done: str) -> None:
+    """Say what a write did, the values it recorded, the warnings it adds and the errors already in
+    the files."""
+    ctx.say(done)
+    if files.target.record:
+        ctx.say(
+            f"Recorded where the principles and products live, `{files.location}/`, in `{CONFIG}`. "
+            f"To keep them elsewhere, move the folder and change its `location:` line."
+        )
+    if config.ORIGIN in files.settings:
+        ctx.say(
+            f"Recorded the origin of this repository's principles, "
+            f"`{files.settings[config.ORIGIN]}`, in `{CONFIG}`: every principle's id begins "
+            f"with it, and it never changes."
+        )
+    for finding in held.warnings:
+        ctx.say(finding.text())
+    if held.standing:
+        count = len(held.standing)
+        ctx.say(
+            f"Already in the files, and left as they were: "
+            f"{count} error{'' if count == 1 else 's'}, which `pkit product check` names:"
+        )
+        for finding in held.standing:
+            ctx.say(finding.text())

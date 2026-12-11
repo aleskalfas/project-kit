@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "numbering.schema.json",
+  "title": "The ids given — product-development capability",
+  "description": "Formal shape of `<location>/numbering.yaml` (product-development DEC-002 point 6): for each numbering, the highest number the capability has given in it, one line each, so a number is never given again once its record is deleted. A numbering is an id's part before its number, such as `habits-lab--pri` for the principles of the origin `habits-lab`. The capability gives the larger of the number kept here and the highest its files hold, plus one, so a file lost or merged by hand to a lower number gives no number twice. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "highest"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:numbering`.",
+      "const": "product-development:numbering"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "highest": {
+      "description": "The highest number given in each numbering, by the numbering's name.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--[a-z]+$(?!\\n)"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  }
+}

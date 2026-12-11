@@ -1,0 +1,30 @@
+# A principle's research file (product-development DEC-002 point 5): each study cited for
+# the principle, and the person's verdict on it.
+#
+# - `principle` — the principle it serves, `[principle:<id>]`. The file lies beside the
+#   principle and shares its name: `<location>/principles/<id>.research.yaml`.
+# - `studies` — each study, with the person's latest verdict on it:
+#   - `study` — the study, by the slug of its record in the folder's `evidence.yaml`;
+#   - `verdict` — `applies`, `does-not-apply` or `goes-against`;
+#   - `by`, `on` — who gave the verdict, and the day;
+#   - `judged` — the fingerprint of the principle the verdict judged.
+#
+# `pkit product judge-study` writes it, starting it with the first verdict. A verdict whose
+# fingerprint no longer matches the principle was given against an earlier version of it,
+# and counts for nothing until the person gives it again. The body below is the reference
+# instance: valid, the schema's self-test.
+
+pkit_schema: product-development:research
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+principle: "[principle:habits-lab--pri-007]"
+studies:
+  - study: streak-lapse-study
+    verdict: applies
+    by: A. Person
+    on: 2026-12-11
+    judged:
+      form: 1
+      sha256: "0000000000000000000000000000000000000000000000000000000000000000"

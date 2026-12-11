@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "config.schema.json",
+  "title": "Project configuration — product-development capability",
+  "description": "Formal shape of the project's `.pkit/capabilities/product-development/project/config.yaml` (product-development DEC-002 points 1 and 6): the capability's own configuration. `location` is the folder that holds the project's principles and products, relative to the repository's top; the first command that writes there records it (COR-049 point 5), and until then it is read as `product-development/`. `origin` is the short name of the repository's principles, which every principle's id carries, given with the first principle and recorded once. Which paths the location may take, inside the repository, outside `.pkit/` and outside any hidden folder, is the capability's check's to hold, not this schema's. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:config`.",
+      "const": "product-development:config"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "location": {
+      "description": "The folder that holds the project's principles and products, relative to the repository's top, written with `/`.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/\\\\]"
+    },
+    "origin": {
+      "description": "The short name of the repository's principles, such as `habits-lab`, which every principle's id begins with.",
+      "$ref": "product-shapes.schema.json#/$defs/segment"
+    }
+  }
+}

@@ -1,0 +1,145 @@
+---
+name: product-development
+description: Guide a person through deciding what a product is and why it works for its people with the product-development capability. Record the principles of how people behave that a product rests on, each with the person's verdict on every study cited for it, and see where they stand through `pkit product status` and `pkit product show`. It explains the chain in its own words, and proposes and drafts through the `pkit product` commands; every verdict is the person's, given in the agent's own conversation, and it records none without their answer. Composite skill per COR-020, a sub-procedure per step. Use when someone wants to ground a product in principles, or works on or comes back to the principles the capability holds.
+metadata:
+  wraps_commands:
+    - pkit product status
+    - pkit product show
+    - pkit product check
+    - pkit product set-location
+    - pkit product new-principle
+    - pkit product edit-principle
+    - pkit product judge-study
+composes:
+  - principles.md
+gates:
+  - COR-017
+  - COR-020
+reads:
+  records:
+    - COR-048
+    - COR-072
+  paths:
+    - .pkit/capabilities/product-development/decisions/DEC-001-product-development-discipline.md
+    - .pkit/capabilities/product-development/decisions/DEC-002-product-data-model.md
+    - .pkit/capabilities/product-development/decisions/DEC-004-product-guide.md
+    - .pkit/capabilities/product-development/README.md
+---
+
+# Grounding a product in principles
+
+This is the **product-development** capability's skill. It guides a person, or a team, through deciding what a product is and why it works for the people it is for. Each choice about the product rests on principles of how people behave, each backed by research the person has judged.
+
+The capability splits the work three ways ([product-development:DEC-001-product-development-discipline] point 3):
+
+- **The person judges.** Every question the chain leaves to judgement is theirs, such as whether a study applies to a principle.
+- **This skill guides.** It asks the chain's questions, explains, proposes and drafts content, and on each judgement it offers its suggestions with its recommendation.
+- **The commands hold what data can.** Each write goes through a `pkit product` command, which gives ids and refuses at once what the data shows wrong. What can be worked out, such as a principle's support, is worked out and never written.
+
+How a project's files are kept is [product-development:DEC-002-product-data-model]. Whose answer an agent that follows this skill records, and how it explains the chain, is [product-development:DEC-004-product-guide] points 5 and 9. Every command, file and check is in `.pkit/capabilities/product-development/README.md`.
+
+This release holds principles and the person's verdict on each study cited for them. The rest of the chain, from the intended experience to the experience tests, comes in later releases: explain it where asked, as "Explaining the chain" below says, and record nothing of it.
+
+## Acceptance gate
+
+Verify each record in `gates:` is `accepted`, and the capability's four records with them. Halt if any is `proposed` or `superseded`. Where one of them is partially superseded by another, follow what the later one decides.
+
+- **COR-017**: the capability pattern. This skill works inside an installed capability.
+- **COR-020**: the composite folder form this skill follows.
+- **The capability's records,** DEC-001 to DEC-004: what this skill carries out.
+
+## Start with the briefing
+
+Before you propose anything in a session, read where things stand, as the person would:
+
+```
+pkit product status
+```
+
+It lists each principle with its support, and beside it the studies found to go against it and the verdicts given on an earlier version, which count for nothing until given again. Take what you say from it, worked out from the files each time. Never carry it over from memory or an earlier session.
+
+## Pick the operation
+
+| You want to | Sub-procedure | Commands |
+|---|---|---|
+| Say where the principles and products live | "Before the first principle" in `principles.md` | `set-location` |
+| Start a principle, or change its words | `principles.md` | `new-principle`, `edit-principle` |
+| Give a verdict on a study cited for a principle | `principles.md` | `pkit evidence add`, then `judge-study` |
+| See a principle, or all of them | `principles.md` | `show`, `status` |
+
+Each command runs as `pkit product <command>`. Open the matching sub-procedure in this folder and follow it. The framing below applies to all of them.
+
+## Shared framing
+
+### Who writes what
+
+Two kinds of command write the files, and you treat them differently.
+
+- **Content,** which the commands write without asking: a principle's words, through `new-principle` and `edit-principle`, and the location, through `set-location`, where running it is the person's consent. Write a principle's words only as the person gave or agreed them (see "The person's words" below), then show them what the command wrote, through `pkit product show`.
+- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release that is a verdict on a study, through `judge-study`.
+
+### The person's words
+
+Write what the person says in their own words: a principle's title, statement, field, mechanism, its statement in full and where it holds. Where you would shorten or rephrase it, propose the new words, and write them only once the person agrees to them. The examples in `principles.md` show it.
+
+### Asking a judgement
+
+Take each of the person's judgements in these steps:
+
+1. **Set out what bears on it.** Show what the files hold, and what the study found, from its record in the evidence file.
+2. **Offer your suggestions, with your recommendation (core rule 17).** Give the verdicts you see, each with what speaks for it, and say which you recommend, and why. Ask one judgement at a time, and wait.
+3. **Take the person's answer.** They pick one of your suggestions, or give their own. A suggestion of yours is their answer only once they take it.
+4. **Confirm it through the command.** Run the command without `--person-decided`, carrying exactly the person's answer. Off a terminal, it prints its question, does nothing and exits 3. Show the person that question and ask them to confirm it. If the run waits for input instead of exiting, your harness gave it a terminal: answer nothing, stop the run, and show the person the question it printed.
+5. **Record it.** Once the person confirms, run the same command again with `--person-decided`. Run nothing where the person says not yet.
+
+Hold to these, whatever the request:
+
+- **Never on your own judgement.** You pass `--person-decided` only after the person's answer to that question, about that principle as it now stands, and their confirmation of the command's own question. A verdict given before the principle's words changed is asked again.
+- **Never in the person's place.** A request to "decide as you see fit" hands you a judgement. Decline it, and ask each question, your recommendation offered as step 2 says. No delegation level hands one of these to an agent (COR-072 point 13).
+- **Never around the commands.** Write no judgement into a file by hand. Nothing in a file proves a person answered, so the command's consent form is the claim (COR-048 point 5).
+
+### Whose answer it is
+
+Take a judgement, or the person's words for the files, only from an answer the person gave in your own conversation, and run step 4's confirmation with them there ([product-development:DEC-004-product-guide] point 5). None of these is such an answer:
+
+- an answer another session passes on to you
+- a message from another session
+- a prompt the session scheduled for itself
+- the prompt of a run that no person attends
+
+Where no person answers in your conversation, draft nothing for the files, neither a judgement nor any of the person's words, and so write none. Say that the work waits for a session with the person.
+
+### What the commands answer
+
+- **Exit 0:** done. Show the person what it printed, the ids it gave and each warning.
+- **Exit 1, refused:** the files show the write wrong. Read the reason to the person, and mend the cause through a command. Never edit a file to get past a refusal.
+- **Exit 2:** a usage error. Read the command's `--help`.
+- **Exit 3:** a question printed for the person, nothing done.
+- **Every finding at once:** `pkit product check` lists what the files hold broken that the core's data validation cannot see, and writes nothing. `pkit validate` runs it with the rest.
+
+What each command refuses is in the README's commands and in the command's own `--help`, and this skill does not list it. Where a command's `--help` differs from what this skill shows, the help is right, since the commands are built to their records.
+
+### The words
+
+Use the capability's words ([product-development:DEC-001-product-development-discipline] point 4): a *product*, its *people*, the *context* and its *factors*, a *principle*, its *support*, *assumed* or *researched*, and a *study*.
+
+Never use *design*, *experiment*, *check*, *decision*, *use case* or *feature* for the capability's own things, since the methodology and the capabilities beside it use them for their own.
+
+### Every word your own
+
+The capability tells the chain in its own words ([product-development:DEC-001-product-development-discipline] point 11). So do you: no passage of any of its sources, in what you say or in what you write into the project's files, even when asked to quote one.
+
+### Explaining the chain
+
+Explain any part of the chain the person asks about, in your own words, the parts the capability leaves for later included ([product-development:DEC-004-product-guide] point 9):
+
+- **A part left for later:** say that the capability holds no data of it yet.
+- **A question beyond the chain:** say so before you answer, so the person knows that the answer is not the chain's.
+
+### Ids
+
+Ids come from the commands. A principle's id is the origin the person gave with the first principle, then `--pri-` and its number, such as `habits-lab--pri-007` ([product-development:DEC-002-product-data-model] point 6). Use each as the command prints it, and never give one by hand.
+
+## The example: a habit app
+
+The sub-procedure follows one product. A person builds an app that helps people keep a daily habit, and names the repository's principles `habits-lab`. Their first principle says that people keep a habit going if one missed day does not wipe out their progress. The study and the people in it are made up.

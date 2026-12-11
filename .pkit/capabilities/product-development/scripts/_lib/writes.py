@@ -1,0 +1,230 @@
+"""Every write of the location's files, alike (DEC-002 points 1, 2 and 12): built (`Files`), each
+file whole in the one layout and only where its content changes; held to the check and the data
+validation (`holding`); then written (`commit`), each file beside its place first and moved into it,
+through no link, with an undo that takes every step back where one fails. Until a location is
+recorded, a write goes to the default and records it, running the command being the consent, unless
+the default holds files of another kind (COR-049 point 5)."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from _lib import config, emitting, layout, listing
+from _lib import location as locations
+from _lib.reading import ReadError, load_yaml
+from _lib.root import CONFIG
+
+
+class Refused(Exception):
+    """A command that writes nothing, and why."""
+
+
+@dataclass(frozen=True)
+class Target:
+    """The location a write goes to, and whether the write records it."""
+
+    path: str
+    record: bool
+
+
+def for_writing(root: Path) -> Target:
+    """The location a command writes into: the recorded one, else the default, which the write
+    records. Raises Refused where the configuration cannot be read, or nothing is recorded and the
+    default is refused or holds files of another kind."""
+    try:
+        recorded = locations.recorded(root)
+    except config.ConfigRefused as exc:
+        raise Refused(str(exc)) from exc
+    if recorded is not None:
+        return Target(recorded, record=False)
+    found = locations.problem(root, locations.DEFAULT) or _another_kind(root, locations.DEFAULT)
+    if found is not None:
+        raise Refused(
+            f"nothing records where the principles and products live, and the default, "
+            f"`{locations.DEFAULT}/`, {found}: record the folder first, "
+            f"`pkit product set-location <path>`"
+        )
+    return Target(locations.DEFAULT, record=True)
+
+
+def _another_kind(root: Path, folder: str) -> str | None:
+    """Why `folder` cannot take the capability's files unasked: it holds a file that names no schema
+    of the capability's and is no folder's evidence file."""
+    if not (root / folder).is_dir():
+        return None
+    try:
+        held = listing.files(root, folder)
+    except listing.ListingFailed as exc:
+        return f"cannot be listed: {exc}"
+    for rel in held:
+        if listing.hidden(PurePosixPath(rel).relative_to(folder).as_posix()):
+            continue
+        if PurePosixPath(rel).name != layout.EVIDENCE and layout.schema_named(root, rel) is None:
+            return f"holds `{rel}`, a file of another kind"
+    return None
+
+
+# --- built ------------------------------------------------------------------------------------
+
+
+@dataclass
+class Files:
+    """What a command writes: each file's text as it would stand, by its path relative to the
+    project root, and the values it records in the configuration."""
+
+    root: Path
+    target: Target
+    texts: dict[str, str] = field(default_factory=dict)
+    settings: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def location(self) -> str:
+        return self.target.path
+
+    def value(self, rel: str) -> Any:
+        """The value of the file `rel` as this write leaves it so far, None where none stands.
+        Raises Refused where it cannot be read."""
+        if rel in self.texts:
+            return load_yaml(self.texts[rel], rel)
+        path = self.root / rel
+        if not path.is_file():
+            return None
+        try:
+            return load_yaml(path.read_bytes().decode("utf-8"), rel)
+        except (OSError, UnicodeDecodeError, ReadError) as exc:
+            raise Refused(f"`{rel}` cannot be read: {exc}") from exc
+
+    def put(self, rel: str, data: Mapping[str, Any]) -> bool:
+        """Write the file `rel` as `data`, in the one layout, unless it holds that content already.
+        Returns whether it changes."""
+        if (self.root / rel).is_file() or rel in self.texts:
+            try:
+                if self.value(rel) == data:
+                    return False
+            except Refused:
+                pass
+        self.texts[rel] = emitting.text(data)
+        return True
+
+    def start(self, rel: str, text: str) -> None:
+        """Start the file `rel` as `text` where none stands: a file whose shape is another
+        capability's, such as a folder's evidence file."""
+        if not (self.root / rel).exists():
+            self.texts[rel] = text
+
+    def record(self, key: str, value: str) -> None:
+        """Record `value` under `key` in the configuration."""
+        self.settings[key] = value
+
+    def written(self) -> dict[str, str]:
+        """Every file the write changes, the configuration last where it records a value."""
+        values = dict(self.settings)
+        if self.target.record:
+            values[config.LOCATION] = self.location
+        out = dict(self.texts)
+        if values:
+            path = self.root / CONFIG
+            existing = path.read_text(encoding="utf-8") if path.is_file() else None
+            try:
+                out[CONFIG] = config.with_values(existing, values)
+            except config.ConfigRefused as exc:
+                raise Refused(str(exc)) from exc
+        return out
+
+
+# --- written, and undone ----------------------------------------------------------------------
+
+
+class Undo:
+    """What a write changed, so it can be taken back: each file's bytes from before, None where the
+    write created it, and each folder it created."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.saved: list[tuple[Path, bytes | None]] = []
+        self.made: list[Path] = []
+
+    def __call__(self) -> list[str]:
+        """Take every step back, the last first. Returns each file it could not put back."""
+        left: list[str] = []
+        for path, before in reversed(self.saved):
+            try:
+                if before is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    write_whole(path, before)
+            except OSError:
+                left.append(path.relative_to(self.root).as_posix())
+        for folder in reversed(self.made):
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        self.saved.clear()
+        self.made.clear()
+        return left
+
+
+def commit(root: Path, written: Mapping[str, str]) -> Undo:
+    """Write each file of `written` whole, in its order. Returns how to take the write back. Raises
+    Refused, with every step taken back, where a path is not below `root`, is reached through a
+    link, or a step fails."""
+    undo = Undo(root)
+    try:
+        for rel, text in written.items():
+            path = _writable(root, rel)
+            _make_folders(root, path.parent, undo)
+            undo.saved.append((path, path.read_bytes() if path.is_file() else None))
+            write_whole(path, text.encode("utf-8"))
+    except OSError as exc:
+        left = undo()
+        unrestored = f"; these could not be put back: {', '.join(left)}" if left else ""
+        raise Refused(f"the write failed and was taken back: {exc}{unrestored}") from exc
+    except Refused:
+        undo()
+        raise
+    return undo
+
+
+def _writable(root: Path, rel: str) -> Path:
+    """The path `rel` names below `root`. Raises Refused where it is none, or is reached through a
+    link."""
+    relative = Path(rel)
+    if relative.anchor or not relative.parts or ".." in relative.parts:
+        raise Refused(
+            f"`{rel}` is no path below the project's root, and a command writes only there"
+        )
+    path = root / relative
+    for step in (path, *path.parents):
+        if step == root:
+            break
+        if step.is_symlink():
+            raise Refused(
+                f"`{rel}` is reached through a link, and a command writes no file through one"
+            )
+    return path
+
+
+def _make_folders(root: Path, folder: Path, undo: Undo) -> None:
+    missing: list[Path] = []
+    while folder != root and not folder.exists():
+        missing.append(folder)
+        folder = folder.parent
+    for each in reversed(missing):
+        each.mkdir()
+        undo.made.append(each)
+
+
+def write_whole(path: Path, data: bytes) -> None:
+    """Write `data` to `path` whole: to a file beside it first, then moved into place."""
+    handle, staged = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
+        os.replace(staged, path)
+    except BaseException:
+        Path(staged).unlink(missing_ok=True)
+        raise
