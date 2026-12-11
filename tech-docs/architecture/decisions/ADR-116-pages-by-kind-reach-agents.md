@@ -1,7 +1,7 @@
 ---
 id: ADR-116
 title: The agents take their pages of good practice from one answer at the change's base
-status: proposed
+status: accepted
 date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 overturns:
