@@ -100,12 +100,12 @@ A brand exports its roles, the component tokens it gives values, and its axes, m
 - **Checked as drawn.** The engine also measures each text a scene draws against the fill under it, at WCAG's level for the text's size, in every combination the piece is drawn in. It measures each run of a text, a span set in one style, against the fill under that run, at the run's own size and weight (refinement per [visual-communication:DEC-012-text-runs]). It measures each sign against the fill under it, at WCAG's level for other marks (refinement per [visual-communication:DEC-036-concept-signs] point 8). Content may point a part at another role (the founding record, [visual-communication:DEC-001-visual-communication-discipline] point 6), which no declared pair foresees. A text its component marks as decorative is not measured. Nor is a text or a sign over a picture, which a reviewer judges.
 - **An order's ends.** The text on an order's steps is a declared pair with each of the order's two ends, at the level for text. In every combination, that text is lighter than both ends or darker than both, by WCAG's relative luminance. The first end contrasts with the page's ground, the shared role the foundations declare for it, at least as much as the last does, by WCAG's ratio, an end with alpha measured over it (refinement per [visual-communication:DEC-032-ordered-colour-steps] point 2).
 
-### 9. Fonts come from committed files, and a missing font refuses the render
+### 9. Fonts come from the project's files, and a missing font refuses the render (refinement per [visual-communication:DEC-088-designer-stages-fonts] point 8)
 
 - **A font role gives a list of families.** The first family measures each character it has, and the next measures the rest.
 - **Each font profile says how each font is measured:** from font files, from a table of widths, or by an estimate. The default profile measures and draws from files. A table or an estimate stands only for a font a medium holds itself, such as a whiteboard service's. That table ships with the renderer for the medium, and the scene records how each text was measured.
 - **A font file is committed unchanged with its licence,** where its licence allows. A font the brand may not ship is a file the project commits in the capability's location (the record of files and validation, [visual-communication:DEC-002-files-and-validation] point 1), which the brand names by a hash. A project that may not commit it either cannot draw in that profile.
-- **Never a font found on the machine,** since the engine reads only the project's files (the founding record, [visual-communication:DEC-001-visual-communication-discipline] point 8).
+- **Never a font found on the machine,** since the engine reads only the project's files (the founding record, [visual-communication:DEC-001-visual-communication-discipline] point 8). The render reads a brand's font in the checkout it runs in, so a font staged and not yet committed draws there, and is missing in each checkout that does not hold it (refinement per [visual-communication:DEC-088-designer-stages-fonts] point 8).
 - **A missing font refuses the render,** before anything is laid out, naming the font. Every character is checked against the families that measure it.
 
 ### 10. A notation maps concepts to roles, read with its name
@@ -152,7 +152,7 @@ Each finding below fails validation where it lies in a file the project can corr
 
 **Why contrast is checked in every combination.** Nobody looks at every combination by hand, and a dark mode with high contrast is where a palette breaks unseen.
 
-**Why fonts come only from committed files.** A font found on the machine differs between machines and continuous integration, so the same files would give different scenes. Measuring in one font and drawing in another makes every box the wrong size, so a missing font refuses.
+**Why fonts come only from the project's files.** A font found on the machine differs between machines and continuous integration, so the same files would give different scenes. A font the project commits is the same in every checkout, and a font a checkout lacks is missing there, so refused. Measuring in one font and drawing in another makes every box the wrong size, so a missing font refuses (refinement per [visual-communication:DEC-088-designer-stages-fonts] point 8).
 
 **Why a notation maps to roles.** A concept then keeps one meaning in every piece about it, and each brand gives it that brand's colour. A notation that held values would tie a subject to one brand.
 

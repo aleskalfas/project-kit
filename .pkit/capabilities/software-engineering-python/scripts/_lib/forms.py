@@ -1,5 +1,5 @@
 """The project's interpreter: the forms of suppression one file holds, and where an exception
-for a copy holds ([software-engineering-python:DEC-001-python-floor] point 7;
+for a copy holds ([software-engineering-python:DEC-001-python-floor] points 7 and 12;
 [software-engineering-python:DEC-002-duplicate-code-check] point 5).
 
 Each form is read from the file's comments, with the reason after it on its line, or for a
@@ -23,20 +23,20 @@ rest. One with no reason is one finding of the rule `reason-missing`, under the 
 first name a tool takes, and a `# floor: allow[...]` that names nothing a tool takes one of
 `exception-names-nothing`, under the counter. A `noqa` that names no rule is ruff's own
 finding, PGH004, so it is reported with no finding here. A `# pyright: ignore` that names no
-rule is a finding of the rule `ignore-names-no-rule`, under pyright, and no other.
+rule is a finding of the rule `ignore-names-no-rule`, under pyright, and no other. Each line
+that holds a form, or the reason above one, is kept, since it counts toward no comment block
+(DEC-001 point 12).
 
 It reads no file and runs nothing: it is given the file's text.
 """
 
 from __future__ import annotations
 
-import io
 import re
-import tokenize
 from dataclasses import dataclass, field
 from typing import Any
 
-from _lib import answer, pyright_rules
+from _lib import answer, comments, pyright_rules
 
 REASON_MISSING = "reason-missing"
 NAMES_NOTHING = "exception-names-nothing"
@@ -88,16 +88,18 @@ class Allow:
 @dataclass
 class Forms:
     """The forms of suppression one file holds: each entry reported, the findings on them,
-    and each `# floor: allow[...]`."""
+    each `# floor: allow[...]`, and the lines that hold a form or the reason above one."""
 
     path: str
     reported: list[dict[str, Any]] = field(default_factory=list)
     findings: list[dict[str, Any]] = field(default_factory=list)
     allows: list[Allow] = field(default_factory=list)
+    lines: set[int] = field(default_factory=set)
 
     def add(
         self, tool: str, kind: str, form: str, line: int, names: list[str], reason: str | None
     ) -> None:
+        self.lines.add(line)
         self.reported.append(
             {
                 "tool": tool,
@@ -131,9 +133,10 @@ def read(path: str, source: str, first_statement: int | None) -> Forms:
     """The forms of suppression in one file, `first_statement` the line of its first
     statement (module docstring)."""
     forms = Forms(path)
-    comments = _comments(source)
-    previous: dict[int, tuple[str, bool]] = {row: (text, alone) for row, text, alone in comments}
-    for row, text, alone in comments:
+    found = comments.read(source)
+    previous = {c.line: c for c in found}
+    for comment in found:
+        row, text, alone = comment.line, comment.text, comment.alone
         allow = _FLOOR_ALLOW.search(text)
         if allow:
             _floor_allow(forms, row, _names(allow.group("names")), allow.group("reason"), alone)
@@ -152,25 +155,28 @@ def read(path: str, source: str, first_statement: int | None) -> Forms:
         if skip:
             _ruff(forms, LOOSENING, "fmt: skip", row, [], skip.group("reason"))
         if alone and _ALONE.match(text.strip()):
-            _ruff(forms, LOOSENING, text.lstrip("#").strip(), row, [], _above(previous, row))
+            _ruff(forms, LOOSENING, text.lstrip("#").strip(), row, [], _above(forms, previous, row))
         _pyright(forms, row, text, alone, previous)
     return forms
 
 
-def _above(previous: dict[int, tuple[str, bool]], row: int) -> str | None:
+def _above(forms: Forms, previous: dict[int, comments.Comment], row: int) -> str | None:
     """The reason of a form read only alone on its line: the comment alone on the line
-    directly above it, unless that comment is itself such a form."""
+    directly above it, unless that comment is itself such a form. Its line is kept."""
     above = previous.get(row - 1)
-    if above is None or not above[1]:
+    if above is None or not above.alone:
         return None
-    text = above[0].strip()
+    text = above.text.strip()
     if _ALONE.match(text) or _PYRIGHT_DIRECTIVES.match(text):
         return None
-    return text.lstrip("#").strip() or None
+    reason = text.lstrip("#").strip() or None
+    if reason:
+        forms.lines.add(row - 1)
+    return reason
 
 
 def _pyright(
-    forms: Forms, row: int, text: str, alone: bool, previous: dict[int, tuple[str, bool]]
+    forms: Forms, row: int, text: str, alone: bool, previous: dict[int, comments.Comment]
 ) -> None:
     """pyright's forms in one comment: an exception for its line, or, alone on its line, a
     comment that lowers the file's mode or a rule's severity."""
@@ -198,7 +204,7 @@ def _pyright(
         return
     lowered = [d for d in _split(directives.group("directives")) if _lowers(d)]
     if lowered:
-        reason = _above(previous, row)
+        reason = _above(forms, previous, row)
         forms.add(answer.PYRIGHT, LOOSENING, "pyright", row, lowered, reason)
         if reason is None:
             forms.findings.append(
@@ -271,21 +277,6 @@ def _floor_allow(forms: Forms, row: int, names: list[str], reason: str | None, a
                 f"{', '.join(_TAKEN)}",
             )
         )
-
-
-def _comments(source: str) -> list[tuple[int, str, bool]]:
-    """Each comment: its line, its text, and whether it stands alone on its line."""
-    found: list[tuple[int, str, bool]] = []
-    lines = source.splitlines()
-    try:
-        for token in tokenize.generate_tokens(io.StringIO(source).readline):
-            if token.type == tokenize.COMMENT:
-                row, col = token.start
-                alone = not lines[row - 1][:col].strip()
-                found.append((row, token.string, alone))
-    except (tokenize.TokenError, IndentationError, SyntaxError):
-        pass
-    return found
 
 
 def _names(text: str | None) -> list[str]:
