@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factor.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A factor of a product's context — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--fa-<NNN>.yaml` (product-development DEC-002 point 8): a factor of the product's context other than a principle, judged for this product at this time: a change under way in technology, the economy or society, a shift in what people do, or a condition true today that may not last. It holds no list of studies: the studies and the person's verdicts on them lie in its research file beside it, as a principle's do, so a new verdict leaves this file as it is. Its support, assumed or researched, is worked out from those verdicts and never written. A factor that proves stable and general across products is a principle, and is recorded as one. That the file's name repeats its id, and that it lies in its product's folder, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `factor` namespace, each factor one entry named by its `id`, which `[factor:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "title",
+    "statement",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:factor`.",
+      "const": "product-development:factor"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The factor's id, its product's id and its number, such as `habit-app--fa-001`. It never changes, and every reference names the factor by it, never by its path.",
+      "$ref": "product-shapes.schema.json#/$defs/factor-id"
+    },
+    "title": {
+      "description": "A short name for the factor.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "statement": {
+      "description": "The factor in one sentence, for this product now.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "kind": {
+      "description": "What kind of factor it is: `change`, a change under way in technology, the economy or society; `shift`, a shift in what people do; or `condition`, a condition true today that may not last.",
+      "enum": [
+        "change",
+        "shift",
+        "condition"
+      ]
+    }
+  }
+}

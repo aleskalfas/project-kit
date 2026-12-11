@@ -1,25 +1,36 @@
 """The ids, and the references between the files (DEC-002 point 6): every id lower-case words joined
 by single hyphens, its parts by two, so each fits the core's reference token form (COR-019). A
-principle's id is its origin and its number, `<origin>--pri-<number>`, the number of three digits or
-more; the part before the number names its numbering. The schemas' shared shapes hold the same
-patterns, and a test holds the two equal."""
+principle's id is its origin and its number, `<origin>--pri-<number>`; a product's id is one part, a
+slug the person gives, and each of its records carries it: a factor and a quality as
+`<product>--<kind>-<number>`, and the one intended experience as `<product>--experience`. Each
+number has three digits or more, and the part before it names its numbering. The kinds' names are
+also the namespaces a reference names. The schemas' shared shapes hold the same patterns, and a
+test holds the two equal."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 
-#: One part of an id, such as an origin.
+#: One part of an id, such as an origin or a product's id.
 SEGMENT = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
 
-#: A principle's kind, as its ids write it.
+#: The kinds of record, each the namespace a reference to one names (COR-029).
+PRINCIPLE_NAMESPACE = "principle"
+FACTOR_NAMESPACE = "factor"
+QUALITY_NAMESPACE = "quality"
+EXPERIENCE_NAMESPACE = "experience"
+
+#: Each numbered kind, as its ids write it.
 PRINCIPLE_KIND = "pri"
+FACTOR_KIND = "fa"
+QUALITY_KIND = "qu"
+
+#: The numbered kinds of a product's records, by the namespace each is.
+PRODUCT_KINDS = {FACTOR_NAMESPACE: FACTOR_KIND, QUALITY_NAMESPACE: QUALITY_KIND}
 
 #: The fewest digits a number is written with.
 DIGITS = 3
-
-#: The namespace a reference to a principle names (COR-029).
-PRINCIPLE_NAMESPACE = "principle"
 
 #: A study's slug, the form the evidence capability gives a record's id.
 SLUG = r"[a-z0-9][a-z0-9-]*"
@@ -28,6 +39,11 @@ _SEGMENT = re.compile(rf"{SEGMENT}\Z")
 _PRINCIPLE = re.compile(
     rf"(?P<origin>{SEGMENT})--{PRINCIPLE_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z"
 )
+_RECORD = re.compile(
+    rf"(?P<product>{SEGMENT})--(?P<kind>{FACTOR_KIND}|{QUALITY_KIND})"
+    rf"-(?P<number>[0-9]{{{DIGITS},}})\Z"
+)
+_EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
 _REFERENCE = re.compile(rf"\[(?P<namespace>{SEGMENT}):(?P<id>[a-z0-9-]+)\]\Z")
 _SLUG = re.compile(rf"{SLUG}\Z")
 
@@ -40,8 +56,17 @@ class Numbered:
     number: int
 
 
+@dataclass(frozen=True)
+class Named:
+    """An id read as what it names: its kind, as a namespace, and the product it belongs to, None
+    for a principle."""
+
+    kind: str
+    product: str | None
+
+
 def is_segment(text: str) -> bool:
-    """Whether `text` is one part of an id, as an origin is."""
+    """Whether `text` is one part of an id, as an origin and a product's id are."""
     return _SEGMENT.match(text) is not None
 
 
@@ -50,24 +75,58 @@ def is_slug(text: str) -> bool:
     return _SLUG.match(text) is not None
 
 
+def numbering_of(owner: str, kind: str) -> str:
+    """The numbering of the records of `kind` that `owner`, an origin or a product, gives."""
+    return f"{owner}--{kind}"
+
+
+def numbered_id(owner: str, kind: str, number: int) -> str:
+    """The id of the record of `kind` numbered `number` within `owner`."""
+    return f"{numbering_of(owner, kind)}-{number:0{DIGITS}d}"
+
+
 def principle_numbering(origin: str) -> str:
     """The numbering of the principles of `origin`."""
-    return f"{origin}--{PRINCIPLE_KIND}"
+    return numbering_of(origin, PRINCIPLE_KIND)
 
 
 def principle_id(origin: str, number: int) -> str:
     """The id of the principle numbered `number` in `origin`."""
-    return f"{principle_numbering(origin)}-{number:0{DIGITS}d}"
+    return numbered_id(origin, PRINCIPLE_KIND, number)
 
 
-def read_principle_id(text: object) -> Numbered | None:
-    """`text` read as a principle's id, or None where it is none."""
+def experience_id(product: str) -> str:
+    """The id of `product`'s intended experience."""
+    return f"{product}--{EXPERIENCE_NAMESPACE}"
+
+
+def read_numbered(text: object) -> Numbered | None:
+    """`text` read as the id of a numbered record, a principle, a factor or a quality, or None."""
     if not isinstance(text, str):
         return None
     found = _PRINCIPLE.match(text)
-    if found is None:
+    if found is not None:
+        return Numbered(principle_numbering(found["origin"]), int(found["number"]))
+    found = _RECORD.match(text)
+    if found is not None:
+        return Numbered(numbering_of(found["product"], found["kind"]), int(found["number"]))
+    return None
+
+
+def named(text: object) -> Named | None:
+    """What the id `text` names, or None where it is no id of the capability's records."""
+    if not isinstance(text, str):
         return None
-    return Numbered(principle_numbering(found["origin"]), int(found["number"]))
+    if _PRINCIPLE.match(text) is not None:
+        return Named(PRINCIPLE_NAMESPACE, None)
+    found = _RECORD.match(text)
+    if found is not None:
+        kind = next(name for name, short in PRODUCT_KINDS.items() if short == found["kind"])
+        return Named(kind, found["product"])
+    found = _EXPERIENCE.match(text)
+    if found is not None:
+        return Named(EXPERIENCE_NAMESPACE, found["product"])
+    return None
 
 
 def reference(namespace: str, id_: str) -> str:

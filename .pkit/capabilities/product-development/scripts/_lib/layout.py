@@ -1,8 +1,10 @@
 """Where each file lies in the location (DEC-002 point 3; the README's "Your files"): the principles
-in `principles/`, each as `<id>.yaml` with its research file beside it, `<id>.research.yaml`, and
-the folder's `evidence.yaml`, the evidence capability's file; and the ids given, `numbering.yaml`,
-at the location's top. A file is known by the schema it names, and a principle by the id written in
-it, never by its path."""
+in `principles/`, each as `<id>.yaml` with its research file beside it, `<id>.research.yaml`; each
+product in a folder of its own, `products/<product>/`, its intended experience, qualities and
+factors each as `<id>.yaml`, a factor's research file beside it; each of those folders' evidence
+file, `evidence.yaml`, the evidence capability's; and the ids given, `numbering.yaml`, at the
+location's top. A file is known by the schema it names, and a record by the id written in it, never
+by its path."""
 
 from __future__ import annotations
 
@@ -14,6 +16,9 @@ from _lib.root import CAPABILITY
 
 #: The folder of the principles, shared by every product.
 PRINCIPLES = "principles"
+
+#: The folder that holds a folder for each product.
+PRODUCTS = "products"
 
 #: A folder's evidence file, the evidence capability's (DEC-002 point 8).
 EVIDENCE = "evidence.yaml"
@@ -29,9 +34,15 @@ RESEARCH_SUFFIX = ".research.yaml"
 PRINCIPLE = f"{CAPABILITY}:principle"
 RESEARCH = f"{CAPABILITY}:research"
 NUMBERED = f"{CAPABILITY}:numbering"
+EXPERIENCE = f"{CAPABILITY}:experience"
+QUALITY = f"{CAPABILITY}:quality"
+FACTOR = f"{CAPABILITY}:factor"
+
+#: The schemas of a product's own records, each in the product's folder.
+PRODUCT_SCHEMAS = (EXPERIENCE, QUALITY, FACTOR)
 
 #: The schemas whose files belong in the location, and nowhere else (DEC-002 point 1).
-LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED)
+LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED, *PRODUCT_SCHEMAS)
 
 
 def principle_path(location: str, principle_id: str) -> str:
@@ -39,10 +50,30 @@ def principle_path(location: str, principle_id: str) -> str:
     return f"{location}/{PRINCIPLES}/{principle_id}{SUFFIX}"
 
 
-def research_path(principle_rel: str) -> str:
-    """Where the research file of the principle whose file is `principle_rel` lies: beside it,
-    sharing its name."""
-    return f"{principle_rel.removesuffix(SUFFIX)}{RESEARCH_SUFFIX}"
+def product_folder(location: str, product: str) -> str:
+    """The folder of the product `product`."""
+    return f"{location}/{PRODUCTS}/{product}"
+
+
+def product_record_path(location: str, product: str, record_id: str) -> str:
+    """Where a new record of the product `product` goes: in its folder, named by its id."""
+    return f"{product_folder(location, product)}/{record_id}{SUFFIX}"
+
+
+def product_of(location: str, rel: str) -> str | None:
+    """The product whose folder holds the file `rel`, or None where it lies in none."""
+    if not rel.startswith(f"{location}/"):
+        return None
+    parts = PurePosixPath(rel).relative_to(location).parts
+    if len(parts) >= 3 and parts[0] == PRODUCTS:
+        return parts[1]
+    return None
+
+
+def research_path(record_rel: str) -> str:
+    """Where the research file of the principle or factor whose file is `record_rel` lies: beside
+    it, sharing its name."""
+    return f"{record_rel.removesuffix(SUFFIX)}{RESEARCH_SUFFIX}"
 
 
 def evidence_beside(rel: str) -> str:

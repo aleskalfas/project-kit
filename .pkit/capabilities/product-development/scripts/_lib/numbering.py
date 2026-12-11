@@ -17,6 +17,7 @@ from _lib import ids, layout
 from _lib.model import Holdings
 from _lib.reading import as_mapping
 from _lib.root import CAPABILITY_DIR
+from _lib.writes import Files
 
 
 @contextmanager
@@ -61,3 +62,11 @@ def given(held: Holdings, numbering: str, number: int) -> dict[str, object]:
         "schema_version": 1,
         "highest": dict(sorted(highest.items())),
     }
+
+
+def give(files: Files, held: Holdings, numbering: str) -> int:
+    """Give the next number in `numbering`, putting `numbering.yaml` with it given into `files`.
+    Call under `locked`."""
+    number = next_number(kept(held), held.numbered(), numbering)
+    files.put(layout.numbering_path(files.location), given(held, numbering, number))
+    return number

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "quality.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A quality — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--qu-<NNN>.yaml` (product-development DEC-002 point 8): one character or way of acting the product must have for the interaction its intended experience states, such as calm, or forgiving. It rests on that experience, and keeps its fingerprint as it stood when the quality was last written, beside its content (point 7). That the file's name repeats its id, and that it lies in its product's folder, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `quality` namespace, each quality one entry named by its `id`, which `[quality:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "title",
+    "statement"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:quality`.",
+      "const": "product-development:quality"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The quality's id, its product's id and its number, such as `habit-app--qu-001`. It never changes.",
+      "$ref": "product-shapes.schema.json#/$defs/quality-id"
+    },
+    "title": {
+      "description": "The quality in a word or a few, such as forgiving.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "statement": {
+      "description": "What it asks of the product in that interaction, in one sentence.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "rests-on": {
+      "description": "The fingerprint of the product's intended experience, by its id.",
+      "$ref": "product-shapes.schema.json#/$defs/rests-on"
+    }
+  }
+}

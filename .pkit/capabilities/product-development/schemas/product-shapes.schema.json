@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "product-shapes.schema.json",
   "title": "Shared shapes of the product-development capability's files",
-  "description": "The shapes every schema of the capability shares, so each is written once: the ids and the references between files (product-development DEC-002 point 6), a calendar day and who acted (point 10), a person's words, and a fingerprint (point 7). Each reference is marked with the namespace it names, so the core's data validation resolves it (COR-029). The capability's Python reads the same patterns (`scripts/_lib/ids.py`), and a test holds the two equal. Each pattern that matches a whole value ends `$(?!\\n)`, so a validator that runs it with Python's regular expressions lets no final line feed through.",
+  "description": "The shapes every schema of the capability shares, so each is written once: the ids and the references between files (product-development DEC-002 point 6), a product's among them, a calendar day and who acted (point 10), a person's words, and a fingerprint (point 7). Each reference is marked with the namespace it names, so the core's data validation resolves it (COR-029). The capability's Python reads the same patterns (`scripts/_lib/ids.py`), and a test holds the two equal. Each pattern that matches a whole value ends `$(?!\\n)`, so a validator that runs it with Python's regular expressions lets no final line feed through.",
   "$defs": {
     "segment": {
       "description": "One part of an id: words of lower-case letters and digits, the first beginning with a letter, joined by single hyphens (DEC-002 point 6). An origin is one segment.",
@@ -19,6 +19,32 @@
       "x-pkit-reference-namespace": "principle",
       "type": "string",
       "pattern": "^\\[principle:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--pri-[0-9]{3,}\\]$(?!\\n)"
+    },
+    "product-id": {
+      "description": "A product's id: one part, the slug the person gives the product, which its folder and each of its records carry (DEC-002 point 6).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+    },
+    "experience-id": {
+      "description": "A product's intended experience's id: the product's id and `--experience`, such as `habit-app--experience` (DEC-002 point 6).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--experience$(?!\\n)"
+    },
+    "quality-id": {
+      "description": "A quality's id: its product's id and its number within the product, joined by `--qu-`, the number of three digits or more, such as `habit-app--qu-001` (DEC-002 point 6).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--qu-[0-9]{3,}$(?!\\n)"
+    },
+    "factor-id": {
+      "description": "A factor's id: its product's id and its number within the product, joined by `--fa-`, the number of three digits or more, such as `habit-app--fa-001` (DEC-002 point 6).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--fa-[0-9]{3,}$(?!\\n)"
+    },
+    "factor-ref": {
+      "description": "A reference to a factor, by its id: `[factor:<id>]` (COR-019; DEC-002 point 6). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029); that it names a factor of the same product is the capability's check's to hold.",
+      "x-pkit-reference-namespace": "factor",
+      "type": "string",
+      "pattern": "^\\[factor:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--fa-[0-9]{3,}\\]$(?!\\n)"
     },
     "study-slug": {
       "description": "A study, by the slug of its record in the evidence file of the folder that holds the research file, the form the evidence capability gives a record's id (DEC-002 point 8; evidence DEC-001). That the slug is a record there is the capability's check's to hold.",
@@ -61,6 +87,16 @@
           "type": "string",
           "pattern": "^[0-9a-f]{64}$(?!\\n)"
         }
+      }
+    },
+    "rests-on": {
+      "description": "The fingerprint of each record a record rests on, by that record's id, taken as the record was last written (DEC-002 point 7). It is kept beside the record's content, so no fingerprint of the record covers it.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:pri-[0-9]{3,}|fa-[0-9]{3,}|experience)$(?!\\n)"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/fingerprint"
       }
     }
   }

@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: Guide a person through deciding what a product is and why it works for its people with the product-development capability. Record the principles of how people behave that a product rests on, each with the person's verdict on every study cited for it, and see where they stand through `pkit product status` and `pkit product show`. It explains the chain in its own words, and proposes and drafts through the `pkit product` commands; every verdict is the person's, given in the agent's own conversation, and it records none without their answer. Composite skill per COR-020, a sub-procedure per step. Use when someone wants to ground a product in principles, or works on or comes back to the principles the capability holds.
+description: Guide a person through deciding what a product is and why it works for its people with the product-development capability. Record the principles of how people behave that a product rests on, and set up a product with its context, its intended experience and its qualities, each principle and factor with the person's verdict on every study cited for it, and see where they stand through `pkit product status` and `pkit product show`. It explains the chain in its own words, and proposes and drafts through the `pkit product` commands; every verdict is the person's, given in the agent's own conversation, and it records none without their answer. Composite skill per COR-020, a sub-procedure per step. Use when someone wants to ground a product in principles, sets up a product's context and intended experience, or works on or comes back to what the capability holds.
 metadata:
   wraps_commands:
     - pkit product status
@@ -10,8 +10,15 @@ metadata:
     - pkit product new-principle
     - pkit product edit-principle
     - pkit product judge-study
+    - pkit product new-product
+    - pkit product state-experience
+    - pkit product new-quality
+    - pkit product edit-quality
+    - pkit product new-factor
+    - pkit product edit-factor
 composes:
   - principles.md
+  - context-and-experience.md
 gates:
   - COR-017
   - COR-020
@@ -38,7 +45,7 @@ The capability splits the work three ways ([product-development:DEC-001-product-
 
 How a project's files are kept is [product-development:DEC-002-product-data-model]. Whose answer an agent that follows this skill records, and how it explains the chain, is [product-development:DEC-004-product-guide] points 5 and 9. Every command, file and check is in `.pkit/capabilities/product-development/README.md`.
 
-This release holds principles and the person's verdict on each study cited for them. The rest of the chain, from the intended experience to the experience tests, comes in later releases: explain it where asked, as "Explaining the chain" below says, and record nothing of it.
+This release holds principles, and products with their context, intended experience and qualities, with the person's verdict on each study cited for a principle or a factor. The rest of the chain, the product choices, principle uses and experience tests, comes in later releases: explain it where asked, as "Explaining the chain" below says, and record nothing of it.
 
 ## Acceptance gate
 
@@ -56,7 +63,7 @@ Before you propose anything in a session, read where things stand, as the person
 pkit product status
 ```
 
-It lists each principle with its support, and beside it the studies found to go against it and the verdicts given on an earlier version, which count for nothing until given again. Take what you say from it, worked out from the files each time. Never carry it over from memory or an earlier session.
+It lists each principle with its support, and beside it the studies found to go against it and the verdicts given on an earlier version, which count for nothing until given again; then each product, whether it states its intended experience, its qualities and factors, and each factor's support. Take what you say from it, worked out from the files each time. Never carry it over from memory or an earlier session.
 
 ## Pick the operation
 
@@ -66,6 +73,11 @@ It lists each principle with its support, and beside it the studies found to go 
 | Start a principle, or change its words | `principles.md` | `new-principle`, `edit-principle` |
 | Give a verdict on a study cited for a principle | `principles.md` | `pkit evidence add`, then `judge-study` |
 | See a principle, or all of them | `principles.md` | `show`, `status` |
+| Start a product | `context-and-experience.md` | `new-product` |
+| Add or change a factor of its context, or give a verdict on a factor's study | `context-and-experience.md` | `new-factor`, `edit-factor`, `pkit evidence add`, `judge-study` |
+| State or change its intended experience | `context-and-experience.md` | `state-experience` |
+| Add or change a quality | `context-and-experience.md` | `new-quality`, `edit-quality` |
+| See a product, or what it holds | `context-and-experience.md` | `show`, `status` |
 
 Each command runs as `pkit product <command>`. Open the matching sub-procedure in this folder and follow it. The framing below applies to all of them.
 
@@ -75,12 +87,12 @@ Each command runs as `pkit product <command>`. Open the matching sub-procedure i
 
 Two kinds of command write the files, and you treat them differently.
 
-- **Content,** which the commands write without asking: a principle's words, through `new-principle` and `edit-principle`, and the location, through `set-location`, where running it is the person's consent. Write a principle's words only as the person gave or agreed them (see "The person's words" below), then show them what the command wrote, through `pkit product show`.
+- **Content,** which the commands write without asking: a principle's, a factor's and a quality's words, a product's id and its intended experience, through `new-principle`, `edit-principle`, `new-product`, `new-factor`, `edit-factor`, `state-experience`, `new-quality` and `edit-quality`, and the location, through `set-location`, where running it is the person's consent. Write these only as the person gave or agreed them (see "The person's words" below), then show them what the command wrote, through `pkit product show`.
 - **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release that is a verdict on a study, through `judge-study`.
 
 ### The person's words
 
-Write what the person says in their own words: a principle's title, statement, field, mechanism, its statement in full and where it holds. Where you would shorten or rephrase it, propose the new words, and write them only once the person agrees to them. The examples in `principles.md` show it.
+Write what the person says in their own words: a principle's title, statement, field, mechanism, its statement in full and where it holds; a factor's title, statement and kind; the intended experience and what it answers; and a quality's title and statement. Where you would shorten or rephrase it, propose the new words, and write them only once the person agrees to them. The examples in `principles.md` and `context-and-experience.md` show it.
 
 ### Asking a judgement
 
@@ -94,7 +106,7 @@ Take each of the person's judgements in these steps:
 
 Hold to these, whatever the request:
 
-- **Never on your own judgement.** You pass `--person-decided` only after the person's answer to that question, about that principle as it now stands, and their confirmation of the command's own question. A verdict given before the principle's words changed is asked again.
+- **Never on your own judgement.** You pass `--person-decided` only after the person's answer to that question, about that principle or factor as it now stands, and their confirmation of the command's own question. A verdict given before its words changed is asked again.
 - **Never in the person's place.** A request to "decide as you see fit" hands you a judgement. Decline it, and ask each question, your recommendation offered as step 2 says. No delegation level hands one of these to an agent (COR-072 point 13).
 - **Never around the commands.** Write no judgement into a file by hand. Nothing in a file proves a person answered, so the command's consent form is the claim (COR-048 point 5).
 
@@ -121,7 +133,7 @@ What each command refuses is in the README's commands and in the command's own `
 
 ### The words
 
-Use the capability's words ([product-development:DEC-001-product-development-discipline] point 4): a *product*, its *people*, the *context* and its *factors*, a *principle*, its *support*, *assumed* or *researched*, and a *study*.
+Use the capability's words ([product-development:DEC-001-product-development-discipline] point 4): a *product*, its *people*, the *context* and its *factors*, a *principle*, the *intended experience*, a *quality*, *support*, *assumed* or *researched*, and a *study*.
 
 Never use *design*, *experiment*, *check*, *decision*, *use case* or *feature* for the capability's own things, since the methodology and the capabilities beside it use them for their own.
 
@@ -138,8 +150,8 @@ Explain any part of the chain the person asks about, in your own words, the part
 
 ### Ids
 
-Ids come from the commands. A principle's id is the origin the person gave with the first principle, then `--pri-` and its number, such as `habits-lab--pri-007` ([product-development:DEC-002-product-data-model] point 6). Use each as the command prints it, and never give one by hand.
+Ids come from the commands. A principle's id is the origin the person gave with the first principle, then `--pri-` and its number, such as `habits-lab--pri-007` ([product-development:DEC-002-product-data-model] point 6). A product's id is the one the person agreed when it was started, such as `habit-app`; its factors are `habit-app--fa-001` and on, its qualities `habit-app--qu-001` and on, and its intended experience `habit-app--experience`. Use each as the command prints it, and never give one by hand.
 
 ## The example: a habit app
 
-The sub-procedure follows one product. A person builds an app that helps people keep a daily habit, and names the repository's principles `habits-lab`. Their first principle says that people keep a habit going if one missed day does not wipe out their progress. The study and the people in it are made up.
+The sub-procedures follow one product. A person builds an app that helps people keep a daily habit, names the repository's principles `habits-lab`, and the product `habit-app`. Their first principle says that people keep a habit going if one missed day does not wipe out their progress. The studies and the people in them are made up.

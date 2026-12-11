@@ -128,8 +128,8 @@ pkit_schema: product-development:principle
 
 
 def test_a_change_of_layout_order_quoting_or_comments_keeps_the_fingerprint() -> None:
-    one = fingerprint.of_principle(reading.load_yaml(PRINCIPLE))
-    two = fingerprint.of_principle(reading.load_yaml(SAME_CONTENT))
+    one = fingerprint.of_record("principle", reading.load_yaml(PRINCIPLE))
+    two = fingerprint.of_record("principle", reading.load_yaml(SAME_CONTENT))
     assert one == two
     assert one.form == 1
 
@@ -137,26 +137,26 @@ def test_a_change_of_layout_order_quoting_or_comments_keeps_the_fingerprint() ->
 def test_a_change_of_meaning_changes_the_fingerprint() -> None:
     before = reading.load_yaml(PRINCIPLE)
     after = {**before, "statement": "People keep a habit going when a lapse is forgiven."}
-    assert fingerprint.of_principle(before) != fingerprint.of_principle(after)
+    assert fingerprint.of_record("principle", before) != fingerprint.of_record("principle", after)
 
 
 def test_the_fingerprint_covers_no_binding() -> None:
     data = reading.load_yaml(PRINCIPLE)
     rebound = {**data, "schema_version": 2}
-    assert fingerprint.of_principle(data) == fingerprint.of_principle(rebound)
+    assert fingerprint.of_record("principle", data) == fingerprint.of_record("principle", rebound)
 
 
 def test_a_kept_fingerprint_is_compared_under_the_form_it_names() -> None:
     data = reading.load_yaml(PRINCIPLE)
-    kept = fingerprint.of_principle(data).as_data()
+    kept = fingerprint.of_record("principle", data).as_data()
 
     def again(form: int) -> object:
-        return fingerprint.of_principle(data, form)
+        return fingerprint.of_record("principle", data, form)
 
     assert fingerprint.compare(kept, again) == fingerprint.MATCHES
     assert fingerprint.compare({**kept, "form": 9}, again) == fingerprint.UNKNOWN_FORM
     assert fingerprint.compare({"form": 1}, again) == fingerprint.UNREADABLE
     changed = {**data, "title": "Other"}
-    assert fingerprint.compare(kept, lambda form: fingerprint.of_principle(changed, form)) == (
-        fingerprint.DIFFERS
-    )
+    assert fingerprint.compare(
+        kept, lambda form: fingerprint.of_record("principle", changed, form)
+    ) == (fingerprint.DIFFERS)

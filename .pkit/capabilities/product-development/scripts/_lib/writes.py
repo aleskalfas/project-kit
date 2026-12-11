@@ -19,6 +19,10 @@ from _lib import location as locations
 from _lib.reading import ReadError, load_yaml
 from _lib.root import CONFIG
 
+#: The evidence file a folder starts with: the evidence capability's shape, with no record yet
+#: (DEC-002 point 8).
+EMPTY_EVIDENCE = "schema_version: 1\nrecords: []\n"
+
 
 class Refused(Exception):
     """A command that writes nothing, and why."""
@@ -110,6 +114,13 @@ class Files:
                 pass
         self.texts[rel] = emitting.text(data)
         return True
+
+    def put_new(self, rel: str, data: Mapping[str, Any]) -> None:
+        """Write a new record's file `rel` as `data`. Raises Refused where a file lies there
+        already."""
+        if (self.root / rel).exists() or rel in self.texts:
+            raise Refused(f"`{rel}` exists already, and holds another record: move it")
+        self.texts[rel] = emitting.text(data)
 
     def start(self, rel: str, text: str) -> None:
         """Start the file `rel` as `text` where none stands: a file whose shape is another
