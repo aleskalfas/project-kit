@@ -1,7 +1,7 @@
 ---
 id: DEC-089
 title: A design reaches code as design tokens and a catalogue
-status: proposed
+status: accepted
 date: 2026-12-11
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 nothing-to-carry-out:
