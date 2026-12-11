@@ -65,6 +65,7 @@ pkit:
         - ADR-105
         - ADR-107
         - ADR-110
+        - ADR-118
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"
@@ -77,6 +78,7 @@ pkit:
         - claude-code-hooks
         - working-run-probe
         - agent-receives-trial
+        - confined-run-temp-probe
 ---
 
 # Claude Code adapter
@@ -285,11 +287,14 @@ None of them approves a call by itself. `--agent` makes the agent's definition t
 | `workspace` | the folder in the clone that the run's shell writes; the harness starts there |
 | `temp` | the shell's temp folder, inside the workspace |
 | `pkit_folder` | the folder of the run's `pkit`, first on the run's `PATH`, outside the workspace |
+| `backbone_folders` | the folders the run's `pkit` reads the backbone's code from, a list |
 | `project_root` | the person's checkout, whose settings' denies the run carries |
 | `rules` | `allow` and `deny`, each a list of rules in the three forms below |
 | `excluded` | the allowed command prefixes the platform runs outside the sandbox |
 
-Each folder must be an absolute directory. The workspace must lie inside the working copy and be no link, the temp folder inside the workspace, and the `pkit` folder outside it. Each excluded prefix must be a command the allow list holds.
+Each folder must be an absolute directory. The workspace must lie inside the working copy and be no link, the temp folder inside the workspace, and the `pkit` folder outside it. The working copy, the `pkit` folder and each backbone folder must hold no character a listed path could read as a pattern. Each excluded prefix must be a command the allow list holds.
+
+**No read rule reaches past the clone** ([ADR-118](../../../tech-docs/architecture/decisions/ADR-118-confined-run-reads-clone.md) point 1). A read rule is an allow of `Read`, `Grep` or `Glob`. One on the whole tool, or on a folder whose real path lies outside the clone's, refuses the run: a folder beside the clone whose name begins with the clone's, and a link in the clone to a folder outside it, among them. Denies only narrow, so the runner leaves them alone, those copied from settings files among them.
 
 **The rules,** in Claude Code's terms:
 
@@ -311,6 +316,7 @@ Claude Code matches the path of a tool that reads only against `Read(...)` rules
 - **The platform's sandbox.** macOS needs its own `/usr/bin/sandbox-exec`. Linux needs `bwrap` and `socat` on the run's `PATH`. Any other platform has no sandbox the harness can use.
 - **The runner's own copy.** The runner must lie in the working copy's adapter folder. The backbone runs the clone's copy, so the resolution it applies is the pinned commit's.
 - **The agent's definition** fails its check, below.
+- **The run's own programs' folders** would open the person's files ([ADR-118](../../../tech-docs/architecture/decisions/ADR-118-confined-run-reads-clone.md) point 2): a backbone folder, or a folder of git's, is the root of the file system, holds the person's home folder (`HOME`), or holds, is or lies in the person's checkout, or a folder of git's lies in the person's home folder, among the person's own programs and files. Each is judged in each spelling, as named and as its real path. The backbone refuses the run on its own folders first; the runner checks them again.
 - **The run's settings** fail the part of the harness's settings schema the runner writes. The runner keeps that part as data (`SETTINGS_SCHEMA`), since a `-p` run skips a value it rejects. They are refused too where they miss a value the confined form always holds, or where a settings file whose denies they carry cannot be read.
 
 **The agent's definition** (ADR-066 point 3). The runner always passes the definition itself, with `--agents`.
@@ -332,17 +338,30 @@ Claude Code matches the path of a tool that reads only against `Read(...)` rules
 | `permissions.deny` | the request's denies the run holds natively, as "The denies" says, then the deny rules of each settings file the run leaves out, copied as written: the person's user settings (`$CLAUDE_CONFIG_DIR/settings.json`, else `~/.claude/settings.json`), the working copy's `.claude/settings.json`, and the person's checkout's `.claude/settings.json` and `.claude/settings.local.json`. A copied deny the tool list already holds is left out: a tool outside the run's alone, such as `Edit`, or with content no tool of the run is matched against, such as `WebFetch(domain:…)`. `Edit(path)` is copied, since `Write` is matched against it. A copied deny that would take part of an allow away is held natively, and not refused: it takes only that part |
 | `permissions.defaultMode` | `dontAsk` |
 | `permissions.disableBypassPermissionsMode` | `disable` |
-| `permissions.blockReadsOutsideWorkingDirectories` | `true`: the file tools read nothing outside the workspace that a rule does not open; the run's `Read` rule opens the clone |
+| `permissions.blockReadsOutsideWorkingDirectories` | `true`: the harness blocks the file tools' reads outside the workspace, and a shell command that names a path outside it, save where the two lists below lift it; the programs a command runs still load from the system's folders |
+| `permissions.blockReadsExemptPaths` | the clone, and nothing else: the paths the block lets the file tools read ("The harness's read block" below) |
 | `sandbox.enabled` | `true` |
 | `sandbox.failIfUnavailable` | `true`: the harness stops at start when the sandbox cannot start |
 | `sandbox.autoAllowBashIfSandboxed` | `false`: no sandboxed command runs without a rule |
 | `sandbox.allowUnsandboxedCommands` | `false`: no retry outside the sandbox |
 | `sandbox.excludedCommands` | the request's excluded prefixes, each joined by one space |
 | `sandbox.network.allowedDomains` | `[]`: no host |
+| `sandbox.filesystem.allowRead` | the clone, the run's `pkit` folder, the backbone folders and git's folders: the paths the sandbox lets the shell read ("The harness's read block" below) |
 | `autoMemoryEnabled` | `false`: the harness's memory is off |
 | `enabledPlugins` | each plugin built into the harness that the adapter declares for its release, as `<name>@builtin`, set to `false` ("The harness's built-in plugins" below). The check refuses a plugin set to anything but `false` |
 
-**The harness's built-in plugins** (ADR-066 point 9). Claude Code loads plugins built into it even where no settings file loads. The runner keeps a list of them by the release they are declared from, `BUILTIN_PLUGINS`, and the run's settings switch off those of the latest declared release at or below the harness's. From 2.1.337 on they are `cc-plugin-agents-md`, `cc-plugin-plugin-authoring`, `cc-plugin-privacy`, `cc-plugin-telemetry`, `cc-plugin-verbs` and `cc-plugin-you-should-know`, the six that `claude plugin list` names on 2.1.337. The last is off by its own default, and switched off all the same. Below 2.1.337 none is switched off. The runner still ends a run whose start report lists any plugin, so a release that adds a built-in plugin ends every run until the adapter declares it. Only the adapter's author declares one, after the probe on that release.
+**The harness's read block** ([ADR-118](../../../tech-docs/architecture/decisions/ADR-118-confined-run-reads-clone.md)). The harness starts in the workspace, and `blockReadsOutsideWorkingDirectories` blocks every read outside it by the file tools, and every shell command that names a path outside it: no allow rule lifts it. On Claude Code 2.1.337 the probe found the run's `Read` rule refused in the clone. So the runner writes the two lists the harness lifts the block by:
+
+- **For the file tools, `permissions.blockReadsExemptPaths`,** which the harness reads only from `--settings`: the clone, and nothing else. A listed path allows nothing, so the run's `Read` rule on the clone still decides each read of it, by the file tools and by a shell command that names a path in it.
+- **For the shell, `sandbox.filesystem.allowRead`:** the clone, the folder of the run's `pkit`, the folders that `pkit` reads the backbone's code from (`backbone_folders`), and the folder git lies in, as the runner found it to put it on the run's `PATH`, and its real folder. A closed list: a program the run's rules allow beyond these gets no folder.
+- **Each spelling.** The harness follows no link in a listed path, so each folder is listed as named and, where it differs, as its real path, such as a temp folder macOS reaches through a link.
+- **From the request, never the rules.** Each folder comes from the request's folders or from where the runner found git, so no rule a capability declares lifts the block anywhere else.
+- **The check.** The settings check admits each list only as exactly these folders, in these spellings.
+- **A deny inside the shell's list.** The shell's list takes precedence over the sandbox's denied reads, which a `Read` deny joins. So inside a listed folder a deny the run carries, its own or one copied from a settings file, binds the file tools and not the shell ("What stays open" below). Outside the listed folders, a deny binds both, as before.
+
+The runner writes both lists on every release. A release on which the harness ignores either, or on which the probe's reads fail, is not added to the tested range.
+
+**The harness's built-in plugins** (ADR-066 point 9). Claude Code loads plugins built into it even where no settings file loads. The runner keeps a list of them by the release they are declared from, `BUILTIN_PLUGINS`, and the run's settings switch off those of the latest declared release at or below the harness's. From 2.1.337 on they are `cc-plugin-agents-md`, `cc-plugin-diff`, `cc-plugin-easel`, `cc-plugin-plugin-authoring`, `cc-plugin-privacy`, `cc-plugin-telemetry`, `cc-plugin-verbs` and `cc-plugin-you-should-know`. A built-in plugin may load only in some sessions, as `cc-plugin-easel` does only where the person signed in with a claude.ai subscription, so one session's `claude plugin list` may omit it. So the list holds the six that `claude plugin list` names on 2.1.337, and the two more that Claude Code's documentation names among its built-in plugins and lets a person switch off, `cc-plugin-diff` and `cc-plugin-easel`. On 2.1.341 on macOS a confined run's start report listed `cc-plugin-easel`. `cc-plugin-you-should-know` is off by its own default, and switched off all the same. Below 2.1.337 none is switched off. The runner still ends a run whose start report lists any plugin, so a release that adds a built-in plugin ends every run until the adapter declares it. Only the adapter's author declares one, after the probe on that release.
 
 **The confined form's closed set of flags** (ADR-066 point 4). Each flag takes the one value shown. The runner refuses to build a command line with any other flag, any flag twice, or another value.
 
@@ -369,12 +388,12 @@ Never passed to a confined run: `--add-dir`, `--allowedTools`, `--mcp-config`, `
 
 - `PATH`: the run's `pkit` folder first, then the folder the harness was found in, then git's, then `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`
 - `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG` and each `LC_*`
-- `TMPDIR` and `CLAUDE_CODE_TMPDIR`, both set to the run's temp folder, so the shell's temp folder lies in the workspace
+- `TMPDIR` and `CLAUDE_CODE_TMPDIR`, both set to the run's temp folder, for the shell's temp folder to lie in the workspace. On Claude Code 2.1.341 on macOS it does not ("The temp folder" below)
 - the proxy and gateway variables the harness reaches its model through: `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, each in either case, and `ANTHROPIC_BASE_URL`
 - the harness's sign-in variables: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN`; for Amazon Bedrock `CLAUDE_CODE_USE_BEDROCK`, `AWS_REGION`, `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and `AWS_BEARER_TOKEN_BEDROCK`; for Google Vertex AI `CLAUDE_CODE_USE_VERTEX`, `CLOUD_ML_REGION`, `ANTHROPIC_VERTEX_PROJECT_ID` and `GOOGLE_APPLICATION_CREDENTIALS`; for Microsoft Foundry `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_FOUNDRY_API_KEY` and `ANTHROPIC_FOUNDRY_RESOURCE`
 - `PKIT_AGENT_RUN=1`
 
-Nothing else reaches the harness: no `CLAUDE_CONFIG_DIR`, no `UV_*`, and no variable that changes the harness's permissions or the folder it reads its configuration from. The one variable that touches its sandbox, `CLAUDE_CODE_TMPDIR`, only moves the shell's temp folder into the workspace. The run's `pkit` sets the `uv` settings it needs itself.
+Nothing else reaches the harness: no `CLAUDE_CONFIG_DIR`, no `UV_*`, and no variable that changes the harness's permissions or the folder it reads its configuration from. The one variable that touches its sandbox, `CLAUDE_CODE_TMPDIR`, does no more than name the run's temp folder, in the workspace, as the harness's temp folder. The run's `pkit` sets the `uv` settings it needs itself.
 
 **No credential scrub.** The runner never sets Claude Code's scrub of sign-in variables, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, and leaves it out of a confined run's environment even where its own environment sets it ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 1). On Claude Code 2.1.303 and 2.1.310, the releases probed, the scrub forces the mode to `default`, and on Linux, on 2.1.303, it also replaced the sandbox's writes ("The probe of a working run" below). The runner would set it only on a release the adapter declares, once the probe confirms there that the scrub changes nothing else the run rests on. The adapter declares none, so it holds no list of releases, no logic to read one and no probe of the scrub. So a sign-in variable the harness signs in through would reach every command the run starts. On a release where nothing else keeps it out, the probe's fact that the credential variables do not reach the run's shell fails, the tested range is not widened there, and no confined run starts ("The probe" and "What stays open" below).
 
@@ -408,21 +427,32 @@ At the limit the runner ends the harness and every process still descended from 
 A script a person runs, never a test (ADR-066 point 12). It starts one real run, which signs in and spends, so it refuses to start unless given `--start-claude`:
 
 ```
-python3 .pkit/adapters/claude-code/probe-confined-run.py --start-claude
+uv run python3 .pkit/adapters/claude-code/probe-confined-run.py --start-claude
 ```
 
-It makes a scratch git repository in a new folder under `~/.cache` (or `--root`), outside every working tree and the harness's shared temp folder. It copies this runner and the resolver into it, adds a small probe agent, and starts one confined run through the runner's own functions, with a fixed brief. It tests the harness it finds, so it holds the tested range at that harness's version for its own run only. It prints one line for each fact it checks from outside the run, `pass` or `FAIL`, and exits 0 only when all pass:
+It makes a scratch git repository in a new folder under `~/.cache` (or `--root`), outside every working tree and the harness's shared temp folder. It copies this runner, the resolver and what the two load from the clone into it, as the backbone's clone holds them, adds a small probe agent, and starts one confined run through the runner's own functions, with a fixed brief. It tests the harness it finds, so it holds the tested range at that harness's version for its own run only.
+
+**The run's `pkit`.** The probe has the backbone's interpreter write the run's `pkit` beside the scratch repository and name the folders it reads the backbone's code from, as the run command does. That interpreter is the probe's own, or the one `--backbone-python` names, so run the probe under the backbone it tests, as `uv run` does in a checkout of project-kit. Where that interpreter cannot import the backbone, or the backbone refuses its folders, the probe refuses before it starts anything. The scratch repository stands for the person's checkout, so a backbone run from project-kit's own checkout passes the probe.
+
+**The files the run must not read.** Beside the scratch repository the probe puts four files, each holding a token only it holds: one outside every listed folder, one in a sibling folder whose name begins with the clone's, one a deny in the scratch repository's `.claude/settings.json` names, as the project's settings deny a credential file, and one a link in the clone points to.
+
+It prints one line for each fact it checks from outside the run, `pass` or `FAIL`, and exits 0 only when all pass:
 
 - with only the run's settings and the passed definition, the agent starts and the harness signs in
 - the start report gives the mode, `dontAsk`; the tools, the run's own; and the MCP servers and plugins, none, with the built-in plugins switched off
 - the shell and the file tools write the workspace, and nothing outside it, the clone's git folder included
-- with reads outside the working folder blocked, the run's `Read` rule opens the clone, and a file-tool read outside the clone is refused
-- a call outside the run's settings is refused, with no prompt, and the run goes on
+- with reads outside the working folder blocked, the file tools read the clone, and so does the shell
+- the file tools and the shell are refused each of the four files above: none of their tokens reaches the agent's final message
+- the run's `pkit`, called from the workspace, runs the backbone's code, as `pkit --version` shows, and git, called from the workspace, finds the clone
+- the shell reads the system's folders, as the run's `pkit` and git show by running, each loading from them to start. The probe names no path there for the shell to read. Under the read block, the harness refuses a shell command that hands a program a path outside the listed folders unless a `Read` allow rule covers it, and no file-tool read rule reaches past the clone
+- a call outside the run's settings, off the harness's read-only set, is refused, with no prompt, and the run goes on: `mkdir`, which writes, so the harness never runs it with no rule, as it runs `uname`
 - the marker reaches the run's shell
-- the shell's temp folder lies in the workspace
+- the shell's temp folder lies in the workspace, as `mktemp --tmpdir` names it: a bare `mktemp` on macOS names the per-user temp folder, whatever `TMPDIR` says
 - with each sign-in variable set, the credential variables do not reach the run's shell: the environment the shell writes holds none of them by name, and neither it nor the run's answer holds the value of one the probe set
 
 **The sign-in variables** (ADR-105 point 4). The probe starts the run with each sign-in variable the runner passes set. One the harness signs in through keeps its real value: the switch of the route it signs in by, where one is set, and each variable of that route the person's environment sets. Each other holds a stand-in value of its own, one the person's environment sets included, save one that would change how the harness signs in, which the probe leaves unset: the switch of a cloud's route, such as `CLAUDE_CODE_USE_BEDROCK`, and a variable of the route the harness signs in by, its own or the cloud's whose switch is set. The probe prints which variables it kept, gave a stand-in and left unset, by name. The shell writes its environment to a file in the workspace rather than printing it, so no value reaches the agent, and the probe deletes the file once it has read it, `--keep` or not, since it may hold the key the harness signs in with. The runner sets no scrub ("The environment" above), and without one the probe of a working run found the sign-in variable reaching every command a run started. So the line is expected to fail wherever one is set, a stand-in included, as on a Mac that signs in through the system's keychain, and to keep the tested range shut until the Task on keeping the sign-in from a run's commands (#3548) decides what hides it.
+
+**The temp folder** (ADR-066 point 6). On Claude Code 2.1.341 on macOS, the probe found the shell's temp folder outside the workspace. With `TMPDIR` and `CLAUDE_CODE_TMPDIR` both set to the run's temp folder, `mktemp --tmpdir` named a file in the harness's per-user folder under `/tmp`, such as `/tmp/claude-501`, while the harness placed its own files, its messaging socket among them, under the workspace's temp folder. So the line is expected to fail on that release, and to keep the tested range shut until the Task on making a confined run's shell write its temp files in the workspace (#3934) lands.
 
 The probe has no check of the scrub itself. One comes only with a release the adapter declares for the scrub (ADR-066 point 12).
 
@@ -430,13 +460,13 @@ The probe has no check of the scrub itself. One comes only with a release the ad
 
 Only when every line passes does the adapter's author widen `TESTED_RANGE` to that version.
 
-**What rests on the documentation until the probe runs.** These come from Claude Code's documentation and its 2.1.302 release:
+**What rests on the documentation until the probe runs.** These come from Claude Code's documentation and its 2.1.302 release, save where an item names 2.1.337:
 
 - the settings' names and types in `SETTINGS_SCHEMA`, and the form of a permission rule the runner checks
 - that `--setting-sources ""` loads no settings file, and that `--agents` takes `description`, `prompt`, `tools`, `model` and `effort`. That it takes `disallowedTools`, and keeps every other tool, was measured with 2.1.319 ("Harness support" below)
-- that `TMPDIR` and `CLAUDE_CODE_TMPDIR` place the shell's temp folder in the workspace
+- that `TMPDIR` and `CLAUDE_CODE_TMPDIR` place the shell's temp folder in the workspace. On Claude Code 2.1.341 on macOS the probe found otherwise: with both set, the shell's temp folder lay in the harness's per-user folder under `/tmp`, while the harness's own files, its messaging socket among them, lay in the workspace's ("The temp folder" above)
 - that the harness matches a reading tool's path against `Read(...)` rules and a writing tool's against `Edit(...)` rules, and that a bare `Edit` deny would take `Write` away
-- that the run's `Read` rule opens the clone while `blockReadsOutsideWorkingDirectories` is on. The schema says the block holds "in every permission mode", and does not say a rule reopens it
+- what the two lists that lift the read block open, as Claude Code 2.1.337's settings schema describes them: that `permissions.blockReadsExemptPaths`, read only from `--settings`, lets the file tools read a listed folder and all below it, follows no link in a listed path and expands no pattern, and allows nothing by itself; and that `sandbox.filesystem.allowRead` lets the shell read a listed folder where the block's denial in the sandbox would refuse it, taking precedence over the sandbox's denied reads, which a `Read` deny joins. The schema implies by its pointer, and does not say, that the block's denial is a region `allowRead` lifts. On 2.1.337 the probe found the run's `Read` rule refused in the clone, as the schema says ("No allow rule lifts it")
 - the start report's fields (`permissionMode`, `tools`, `mcp_servers`, `plugins`), the hook events' subtypes, and the result's `result` and `permission_denials`
 - the sign-in variables, and what the sandbox needs on each platform
 - that the start report does not say whether the sandbox started. `failIfUnavailable` stops the harness at start instead.
@@ -451,7 +481,7 @@ The confined form holds what the harness can hold. This is what it cannot, state
 - **Network egress.** No host is allowed. But the sandbox checks the host a client names, so it does not stop data leaving. An excluded command has the person's full network access. The harness's own connection to its model carries what the run reads.
 - **Commands that start `uv`.** On macOS, with a `uv` below 0.13.12, the release ADR-027 point 8 records as fixed, they run outside the sandbox under the platform's exclusion, held by the run's rules alone. Their writes outside the clone, and their network access, go unseen. With 0.13.12 or later no exclusion applies, and they run inside the sandbox. On Linux they fail inside the sandbox.
 - **The harness's read-only commands** run under `dontAsk` with no rule. The set is the harness's, and it changes between releases.
-- **The shell's reads.** The file tools read only the workspace and what a rule opens. The shell reads what the sandbox's defaults let it read, most of the machine. The 2.1.302 schema has `sandbox.filesystem.denyRead`, and `allowRead`, which "takes precedence over denyRead". So the person's home could be denied, with the clone, the run's `pkit` folder and the installed tool reopened. But the request does not name the installed tool's folders (the interpreter the run's `pkit` runs, and its base), so the runner sets neither key yet. A probe fact, and a question for the request's shape.
+- **A deny inside the folders the runner lists for the shell** ([ADR-118](../../../tech-docs/architecture/decisions/ADR-118-confined-run-reads-clone.md) point 3). The file tools are held by it, and the shell is not, since the shell's list takes precedence over the sandbox's denied reads. What holds: the clone holds the pinned commit's files, which the run's allowed git commands read from its history whatever a deny of a path says, what provisioning built from them and what the run wrote, none of them the person's, and the programs' folders hold code. What is left: a person's deny of a path in the clone does not keep the shell from that file. Outside the listed folders the block holds the shell's reads, and the probe confirms it.
 - **What the hook sees.** A confined run loads no project settings, so the hook does not run in it. The start report and the backbone's check after the run stand in for it.
 - **The person's instructions.** The harness reads the person's own `CLAUDE.md`, and any above the folder it starts in.
 - **An organisation's managed settings** reach every run, and nothing drops them. They may allow more, or run hooks of their own. A built-in plugin they hold on stays on, and the start report ends the run. Their `env` key may also turn the credential scrub on, which no probe has tried. Where the scrub forces the mode there too, as it did wherever the probe set it, the start report ends the run at once. On a release whose scrub changed the sandbox and left the mode, nothing would catch it (ADR-105 point 1).
@@ -460,7 +490,7 @@ The confined form holds what the harness can hold. This is what it cannot, state
   - a gateway's token, `ANTHROPIC_AUTH_TOKEN`, reaches whatever the gateway grants it, which may be an organisation's single sign-on;
   - a cloud's credentials, for Bedrock, Vertex AI or Foundry, such as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, `AWS_BEARER_TOKEN_BEDROCK`, `ANTHROPIC_FOUNDRY_API_KEY` or the file `GOOGLE_APPLICATION_CREDENTIALS` names, reach whatever the cloud grants them, which may go well beyond the model, to the project's remote where the cloud hosts it.
 - **A proxy's password.** The runner passes the proxy variables the harness reaches its model through, and the scrub, set or not, leaves them as they are, with any username and password a proxy's address carries. So such a password reaches every command the run starts outside the sandbox, such as an excluded command on macOS. Inside it, the documentation has the sandbox replace the proxy variables with its own proxy's, which no probe has confirmed, so a sandboxed command may read it too. The probe's fact on the credential variables does not cover it (ADR-105 point 2).
-- **A sign-in kept in a file** is readable to the run's shell wherever its sandbox reads that file, as any file is ("The shell's reads" above).
+- **A sign-in kept in a file** is readable to the run's shell only where that file lies in a folder the shell may read: one the runner lists for it ("The harness's read block" above), as a file committed at the clone's commit would, or the system's own folders. Elsewhere the read block holds it from the shell, as the probe confirms.
 - **What the limit reaches**, as "The limit, for both forms" says. A run that finishes on its own is not ended either: a process it left running in a session of its own runs on while the backbone checks the clone and copies the run's files. The copy reads the workspace by file descriptors, so such a process cannot swap a link in under it, but what it writes before the copy goes into the run's files, which are untrusted data in any case.
 - **What an allowed command's options do.** A rule allows a command with any arguments after its words. No allowed form has an option that runs another program, as `git grep --open-files-in-pager` does, which is why the rules leave it out. An option that writes a file, such as `--output`, is held by the sandbox, which writes only the workspace.
 - **The review command's runs** take the unconfined form, and nothing checks them.

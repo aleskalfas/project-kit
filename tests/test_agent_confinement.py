@@ -44,11 +44,12 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
-from project_kit import agent_confinement, agent_runs, permissions, provisioning
+from project_kit import agent_confinement, agent_runs, backbone_folders, permissions, provisioning
 from project_kit import recorded_processes as rp
 from project_kit.agent_confinement import names_git
 from project_kit.agent_runs import Request, run_agent
 from project_kit.cli import main
+from project_kit.install import find_source_kit
 from tests.adopter_repo import MakeAdopterRepo
 from tests.fake_processes import FakeSystem
 from tests.test_agent_runs import _drop_claude_code_runner, _register
@@ -236,6 +237,7 @@ def test_a_confined_run_reaches_the_clones_runner_in_the_confined_form(
         "workspace": str(workspace),
         "temp": str(workspace / ".tmp"),
         "pkit_folder": str(clone.parent / "bin"),
+        "backbone_folders": confined["backbone_folders"],
         "project_root": str(project.root.resolve()),
         "rules": {
             "allow": [
@@ -1102,6 +1104,59 @@ def test_the_runs_pkit_runs_this_backbone(tmp_path: Path) -> None:
     from project_kit import __version__
 
     assert done.stdout.split()[-1] == __version__
+
+
+# --- the backbone's folders (ADR-118 point 2) -----------------------------------------
+
+
+def test_the_request_names_the_folders_the_runs_pkit_reads_the_backbone_from(
+    project: _Project,
+) -> None:
+    run_agent(project.root, _confined(project))
+    named = [Path(folder) for folder in project.seen()["request"]["confined"]["backbone_folders"]]
+    imported_from = Path(backbone_folders.__file__).resolve().parent.parent
+    interpreter = Path(sys.base_prefix).resolve()
+    methodology_tree = find_source_kit().resolve()
+    assert all(folder.is_absolute() and folder == folder.resolve() for folder in named)
+    for needed in (imported_from, interpreter, methodology_tree):
+        assert any(needed.is_relative_to(folder) for folder in named), needed
+
+
+def _backbone_in_the_checkout(project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(backbone_folders.sys, "prefix", str(project.root / ".venv"))
+
+
+def _backbone_holding_the_home_folder(_project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(Path(sys.base_prefix) / "a-home"))
+
+
+def _backbone_holding_the_checkout(project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(backbone_folders.sys, "exec_prefix", str(project.root.parent))
+
+
+@pytest.mark.parametrize(
+    ("place", "says"),
+    [
+        (_backbone_in_the_checkout, "holds, is or lies in the person's checkout"),
+        (_backbone_holding_the_checkout, "holds, is or lies in the person's checkout"),
+        (_backbone_holding_the_home_folder, "holds the person's home folder"),
+    ],
+    ids=["in-the-checkout", "holding-the-checkout", "holding-the-home-folder"],
+)
+def test_a_backbone_whose_folders_open_the_persons_files_refuses_the_run_before_anything_is_made(
+    project: _Project,
+    monkeypatch: pytest.MonkeyPatch,
+    place: Callable[[_Project, pytest.MonkeyPatch], None],
+    says: str,
+) -> None:
+    place(project, monkeypatch)
+    run = run_agent(project.root, _confined(project))
+    assert run.ending == agent_runs.REFUSED
+    assert "the backbone's code lies in" in run.reason
+    assert says in run.reason
+    assert "ADR-118 point 2" in run.reason
+    assert not project.state.exists()
+    assert not project.record.exists()
 
 
 # --- the command ------------------------------------------------------------------
