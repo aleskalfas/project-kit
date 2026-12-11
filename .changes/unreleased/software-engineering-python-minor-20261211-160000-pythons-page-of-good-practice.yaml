@@ -1,0 +1,21 @@
+component: software-engineering-python
+kind: minor
+custom:
+  category: Added
+body: >
+  The capability ships its page of Python practice, `good-practice.md`, and
+  adds it to software-engineering's point of pages under the id
+  `software-engineering-python` (software-engineering DEC-007 point 5,
+  ADR-113). So wherever the capability is installed, the software-engineer
+  builds to it and the code-review panel reviews by it, beside
+  software-engineering's general page. It holds only the form a general line
+  takes in Python where no tool of the floor holds it: code a second program
+  uses in an installed package, no module state that changes after import,
+  records as dataclasses, `NamedTuple`s or `TypedDict`s, fixed sets as enums
+  or `Literal`s, only the entry point ending the process, a class that holds
+  a resource as a context manager, concurrent work in a `TaskGroup` or an
+  executor, deprecation through a `DeprecationWarning`, and interface
+  documentation from `pydoc`. Every line is `[advisory]`. The entry names
+  neither a kind nor the files it covers, so it binds on every file, beside
+  the general page (ADR-116 point 4). A project drops the page by its id,
+  with its reason, in its file for the point.
