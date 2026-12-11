@@ -4103,6 +4103,30 @@ def test_a_person_finding_found_at_the_start_for_the_head_merges(world, capsys) 
     assert [merge[-1] for merge in run.github.merges] == [head]
 
 
+_FOUND_VERDICT_CLASS = """
+import sys
+sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+from _lib import agent_verdicts, judged_block_landing
+print(judged_block_landing.Verdict is agent_verdicts.Verdict)
+"""
+
+
+def test_the_verdicts_found_at_the_start_are_of_the_class_land_work_compares() -> None:
+    """With `_lib/` itself on the path, as a test loading a module of it by its path
+    leaves it, the verdicts a run found when it started are still `_lib.agent_verdicts`'
+    own, so a verdict found then equals the same verdict read later (DEC-055 point 3)."""
+    scripts = CAPABILITY / "scripts"
+    completed = subprocess.run(
+        [sys.executable, "-c", _FOUND_VERDICT_CLASS, str(scripts), str(scripts / "_lib")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "True"
+
+
 def test_a_person_finding_posted_while_the_run_ran_stops_it_ready(world, capsys) -> None:
     run = world()
     head = run.github.head

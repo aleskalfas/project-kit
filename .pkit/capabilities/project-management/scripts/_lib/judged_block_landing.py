@@ -24,26 +24,12 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-try:
-    import judged_blocks  # type: ignore[import-not-found]
-    from agent_verdicts import (  # type: ignore[import-not-found]
-        TAG_BLOCK,
-        Verdict,
-        all_verdicts,
-        read_marker,
-        tagged,
-    )
-    from friction_answers import shown  # type: ignore[import-not-found]
-except ImportError:  # pragma: no cover
-    from _lib import judged_blocks  # type: ignore[no-redef]
-    from _lib.agent_verdicts import (  # type: ignore[no-redef]
-        TAG_BLOCK,
-        Verdict,
-        all_verdicts,
-        read_marker,
-        tagged,
-    )
-    from _lib.friction_answers import shown  # type: ignore[no-redef]
+# Package form only, as `land-work` imports `_lib`: a verdict `Found` holds must be
+# of the class `land-work` compares it with, so this module never loads a second,
+# standalone copy of `agent_verdicts`, even where `_lib/` is on sys.path.
+from _lib import judged_blocks
+from _lib.agent_verdicts import TAG_BLOCK, Verdict, all_verdicts, read_marker, tagged
+from _lib.friction_answers import shown
 
 
 @dataclass(frozen=True)
