@@ -1,7 +1,7 @@
 ---
 id: DEC-100
 title: The escalation label's name, and the mirror off where it cannot be made
-status: proposed
+status: accepted
 date: 2026-12-07
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
