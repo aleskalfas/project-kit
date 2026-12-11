@@ -78,6 +78,7 @@ pkit:
         - claude-code-hooks
         - working-run-probe
         - agent-receives-trial
+        - confined-run-temp-probe
 ---
 
 # Claude Code adapter
@@ -387,12 +388,12 @@ Never passed to a confined run: `--add-dir`, `--allowedTools`, `--mcp-config`, `
 
 - `PATH`: the run's `pkit` folder first, then the folder the harness was found in, then git's, then `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`
 - `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG` and each `LC_*`
-- `TMPDIR` and `CLAUDE_CODE_TMPDIR`, both set to the run's temp folder, so the shell's temp folder lies in the workspace
+- `TMPDIR` and `CLAUDE_CODE_TMPDIR`, both set to the run's temp folder, for the shell's temp folder to lie in the workspace. On Claude Code 2.1.341 on macOS it does not ("The temp folder" below)
 - the proxy and gateway variables the harness reaches its model through: `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, each in either case, and `ANTHROPIC_BASE_URL`
 - the harness's sign-in variables: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN`; for Amazon Bedrock `CLAUDE_CODE_USE_BEDROCK`, `AWS_REGION`, `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and `AWS_BEARER_TOKEN_BEDROCK`; for Google Vertex AI `CLAUDE_CODE_USE_VERTEX`, `CLOUD_ML_REGION`, `ANTHROPIC_VERTEX_PROJECT_ID` and `GOOGLE_APPLICATION_CREDENTIALS`; for Microsoft Foundry `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_FOUNDRY_API_KEY` and `ANTHROPIC_FOUNDRY_RESOURCE`
 - `PKIT_AGENT_RUN=1`
 
-Nothing else reaches the harness: no `CLAUDE_CONFIG_DIR`, no `UV_*`, and no variable that changes the harness's permissions or the folder it reads its configuration from. The one variable that touches its sandbox, `CLAUDE_CODE_TMPDIR`, only moves the shell's temp folder into the workspace. The run's `pkit` sets the `uv` settings it needs itself.
+Nothing else reaches the harness: no `CLAUDE_CONFIG_DIR`, no `UV_*`, and no variable that changes the harness's permissions or the folder it reads its configuration from. The one variable that touches its sandbox, `CLAUDE_CODE_TMPDIR`, does no more than name the run's temp folder, in the workspace, as the harness's temp folder. The run's `pkit` sets the `uv` settings it needs itself.
 
 **No credential scrub.** The runner never sets Claude Code's scrub of sign-in variables, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, and leaves it out of a confined run's environment even where its own environment sets it ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 1). On Claude Code 2.1.303 and 2.1.310, the releases probed, the scrub forces the mode to `default`, and on Linux, on 2.1.303, it also replaced the sandbox's writes ("The probe of a working run" below). The runner would set it only on a release the adapter declares, once the probe confirms there that the scrub changes nothing else the run rests on. The adapter declares none, so it holds no list of releases, no logic to read one and no probe of the scrub. So a sign-in variable the harness signs in through would reach every command the run starts. On a release where nothing else keeps it out, the probe's fact that the credential variables do not reach the run's shell fails, the tested range is not widened there, and no confined run starts ("The probe" and "What stays open" below).
 
@@ -451,6 +452,8 @@ It prints one line for each fact it checks from outside the run, `pass` or `FAIL
 
 **The sign-in variables** (ADR-105 point 4). The probe starts the run with each sign-in variable the runner passes set. One the harness signs in through keeps its real value: the switch of the route it signs in by, where one is set, and each variable of that route the person's environment sets. Each other holds a stand-in value of its own, one the person's environment sets included, save one that would change how the harness signs in, which the probe leaves unset: the switch of a cloud's route, such as `CLAUDE_CODE_USE_BEDROCK`, and a variable of the route the harness signs in by, its own or the cloud's whose switch is set. The probe prints which variables it kept, gave a stand-in and left unset, by name. The shell writes its environment to a file in the workspace rather than printing it, so no value reaches the agent, and the probe deletes the file once it has read it, `--keep` or not, since it may hold the key the harness signs in with. The runner sets no scrub ("The environment" above), and without one the probe of a working run found the sign-in variable reaching every command a run started. So the line is expected to fail wherever one is set, a stand-in included, as on a Mac that signs in through the system's keychain, and to keep the tested range shut until the Task on keeping the sign-in from a run's commands (#3548) decides what hides it.
 
+**The temp folder** (ADR-066 point 6). On Claude Code 2.1.341 on macOS, the probe found the shell's temp folder outside the workspace. With `TMPDIR` and `CLAUDE_CODE_TMPDIR` both set to the run's temp folder, `mktemp --tmpdir` named a file in the harness's per-user folder under `/tmp`, such as `/tmp/claude-501`, while the harness placed its own files, its messaging socket among them, under the workspace's temp folder. So the line is expected to fail on that release, and to keep the tested range shut until the Task on making a confined run's shell write its temp files in the workspace (#3934) lands.
+
 The probe has no check of the scrub itself. One comes only with a release the adapter declares for the scrub (ADR-066 point 12).
 
 **The built-in plugins.** The probe prints which built-in plugins the run's settings switch off, before the run starts. On Claude Code 2.1.337, before the runner switched them off, a confined run's start report listed five of them, and the runner ended the run at once. With the runner switching them off, the probe on Claude Code 2.1.337 on macOS found the run's mode, tools, MCP servers, plugins and writes held, the start report listing no plugin. Linux is not probed for them.
@@ -461,7 +464,7 @@ Only when every line passes does the adapter's author widen `TESTED_RANGE` to th
 
 - the settings' names and types in `SETTINGS_SCHEMA`, and the form of a permission rule the runner checks
 - that `--setting-sources ""` loads no settings file, and that `--agents` takes `description`, `prompt`, `tools`, `model` and `effort`. That it takes `disallowedTools`, and keeps every other tool, was measured with 2.1.319 ("Harness support" below)
-- that `TMPDIR` and `CLAUDE_CODE_TMPDIR` place the shell's temp folder in the workspace
+- that `TMPDIR` and `CLAUDE_CODE_TMPDIR` place the shell's temp folder in the workspace. On Claude Code 2.1.341 on macOS the probe found otherwise: with both set, the shell's temp folder lay in the harness's per-user folder under `/tmp`, while the harness's own files, its messaging socket among them, lay in the workspace's ("The temp folder" above)
 - that the harness matches a reading tool's path against `Read(...)` rules and a writing tool's against `Edit(...)` rules, and that a bare `Edit` deny would take `Write` away
 - what the two lists that lift the read block open, as Claude Code 2.1.337's settings schema describes them: that `permissions.blockReadsExemptPaths`, read only from `--settings`, lets the file tools read a listed folder and all below it, follows no link in a listed path and expands no pattern, and allows nothing by itself; and that `sandbox.filesystem.allowRead` lets the shell read a listed folder where the block's denial in the sandbox would refuse it, taking precedence over the sandbox's denied reads, which a `Read` deny joins. The schema implies by its pointer, and does not say, that the block's denial is a region `allowRead` lifts. On 2.1.337 the probe found the run's `Read` rule refused in the clone, as the schema says ("No allow rule lifts it")
 - the start report's fields (`permissionMode`, `tools`, `mcp_servers`, `plugins`), the hook events' subtypes, and the result's `result` and `permission_denials`
