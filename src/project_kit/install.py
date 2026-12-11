@@ -672,6 +672,7 @@ def install_kit(target_root: Path, dry_run: bool = False, refuse_proposals: bool
     7, ADR-064 point 3). The candidate's upgrade through the bypass finishes such
     an install cut short.
     """
+    from project_kit import harness_support
     from project_kit.candidates import is_candidate, refuse_init
     from project_kit.manifest import read_kit_version
 
@@ -727,6 +728,10 @@ def install_kit(target_root: Path, dry_run: bool = False, refuse_proposals: bool
     _record_install_completion(ctx)
     if is_candidate(version):
         _pin_the_candidate(ctx, version)
+    if not dry_run:
+        # What the harness leaves unmet, from the files just installed: a warning,
+        # never a failure (COR-047 point 8). A dry run installed none to read.
+        click.echo(harness_support.report_at_boundary(target_root), nl=False)
     _print_next_steps(ctx, settings_backed_up=settings_backed_up, pkit_found=pkit_on_path())
     warn_if_session_elsewhere(target_root, command="init")
 

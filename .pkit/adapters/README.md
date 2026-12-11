@@ -395,7 +395,9 @@ The methodology depends on properties of the harness that hosts it, which it can
 - **No `satisfied` yet:** the report gives none until a pass can read what the harness does. That needs an adapter to give the pass a way to observe it, which none does yet.
 - **Its exit and its JSON** are [the CLI reference's, "`harness report`"](../cli/README.md#harness-report---adapter-name---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 
-**What the layer does not do.** It detects, and never alters the harness's configuration or copies a value the harness owns into the methodology's state. It runs when asked, never on each operation.
+**When the report runs.** It runs when asked, and where an adopter already reads output (COR-047 point 8). `pkit init`, and a `pkit upgrade` that moves the project, print what it leaves unmet once they are done. That is a warning, which fails neither. It never runs on each operation.
+
+**What the layer does not do.** It detects, and never alters the harness's configuration or copies a value the harness owns into the methodology's state.
 
 **What validation checks.** `pkit validate` checks each declaration against its schema. Validation also warns of an answer to a requirement the core does not declare: one retired, or one newer than the backbone.
 
