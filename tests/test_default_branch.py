@@ -766,6 +766,124 @@ def test_the_human_view_says_which_branch_and_which_base(
     )
 
 
+def _topic_behind_main(tmp_path: Path) -> tuple[GitRepo, str, str]:
+    """`main`, checked out, moved on past where `topic` left it: the repository, the fork
+    and `main`'s tip."""
+    repo = _repo(tmp_path)
+    fork = repo.head()
+    repo.checkout("topic", create=True)
+    repo.commit("topic", {"topic.md": "t\n"})
+    repo.checkout("main")
+    tip = repo.commit("main moved on", {"main.md": "m\n"})
+    return repo, fork, tip
+
+
+def test_the_reading_says_where_a_named_head_left_the_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--head` names the commit whose fork the reading takes, so a script reads where a
+    change left its base without checking it out; `head` stays HEAD at hand."""
+    repo, fork, tip = _topic_behind_main(tmp_path)
+    monkeypatch.chdir(repo.root)
+    on_head = json.loads(_repository_base("--json").stdout)
+    assert (on_head["base"]["fork"], on_head["base"]["outdated"]) == (tip, False)
+    result = _repository_base("--json", "--head", "topic")
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.stdout)
+    assert document["base"] == {**on_head["base"], "fork": fork, "outdated": True}
+    assert document["head"] == {"commit": tip, "unborn": False, "problem": None}
+    human = _repository_base("--head", "topic")
+    assert human.exit_code == 0, human.output
+    assert f"Base: main (the default branch) at {tip[:12]}; topic left it at {fork[:12]} " in (
+        human.stdout
+    )
+
+
+def test_a_named_base_and_a_named_head_read_together(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--base` names the base as given, and `--head` the commit it is compared with."""
+    repo, _, _ = _topic_behind_main(tmp_path)
+    repo.checkout("topic")
+    branched = repo.commit("topic again", {"again.md": "a\n"})
+    repo.checkout("other", create=True)
+    other = repo.commit("other", {"other.md": "o\n"})
+    repo.checkout("topic")
+    repo.commit("topic moved on", {"more.md": "m\n"})
+    repo.checkout("main")
+    monkeypatch.chdir(repo.root)
+    result = _repository_base("--json", "--base", "other", "--head", "topic")
+    assert result.exit_code == 0, result.output
+    found = json.loads(result.stdout)["base"]
+    assert found == {
+        "ref": "other",
+        "source": db.OPTION,
+        "tip": other,
+        "fork": branched,
+        "outdated": True,
+        "resolved": db.RESOLVED_LOCAL,
+        "problem": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("args", "ref", "source", "problem"),
+    [
+        (
+            ("--head", "nowhere"),
+            "main",
+            db.DEFAULT_BRANCH,
+            "the head 'nowhere' does not resolve to a commit in this repository: fetch it "
+            "(e.g. `git fetch origin nowhere`), or name another with --head.",
+        ),
+        (
+            ("--base", "main", "--head", "nowhere"),
+            "main",
+            db.OPTION,
+            "the head 'nowhere' does not resolve to a commit in this repository: fetch it "
+            "(e.g. `git fetch origin nowhere`), or name another with --head.",
+        ),
+        (("--head=-x",), "main", db.DEFAULT_BRANCH, "the head '-x' is not a revision name."),
+    ],
+    ids=["default-branch", "named-base", "not-a-revision"],
+)
+def test_a_head_the_clone_does_not_hold_is_the_base_s_problem(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    args: tuple[str, ...],
+    ref: str,
+    source: str,
+    problem: str,
+) -> None:
+    """The reading names the head it cannot read and computes nothing: no tip, no fork,
+    no merge-base asked; the default branch and HEAD read as without it."""
+    repo, _, _ = _topic_behind_main(tmp_path)
+    monkeypatch.chdir(repo.root)
+    without = json.loads(_repository_base("--json").stdout)
+    started = _counting_git(tmp_path_factory, monkeypatch)
+    result = _repository_base("--json", *args)
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.stdout)
+    assert document["base"] == {
+        "ref": ref,
+        "source": source,
+        "tip": None,
+        "fork": None,
+        "outdated": None,
+        "resolved": None,
+        "problem": problem,
+    }
+    assert (document["default_branch"], document["head"]) == (
+        without["default_branch"],
+        without["head"],
+    )
+    ran = started.read_text(encoding="utf-8").splitlines()
+    assert not [line for line in ran if line.startswith("merge-base ")], ran
+    human = _repository_base(*args)
+    assert f"Base: {ref} " in human.stdout and problem in human.stdout
+
+
 def test_the_artefacts_document_names_no_base(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
