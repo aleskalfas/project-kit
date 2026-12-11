@@ -110,6 +110,20 @@ ruff matches a call by its name, also where it is imported under another, and pr
 
 ruff refuses both, with `ERA001` and `TD003`. A `TODO`, `FIXME` or `XXX` names its issue, as a link or a number such as `#123`, on its line or the line after: `# TODO: handle an empty table (#123)`. ERA001 reads some forms of suppression alone on their line as code, such as `# floor: allow[file-lines]  # <reason>`, so the check drops its findings on a line that holds a form.
 
+## The rule families its lint selects
+
+Beyond ruff's own defaults, ruff's lint selects the families of rules below, each less the rules its settings turn off, with each rule's reason beside it in `settings/ruff.toml`:
+
+- **Likely bugs,** `B`, all but B008, which refuses a call in an argument's default that frameworks such as FastAPI ask for.
+- **Security,** `S`: a command run through a shell, data from outside evaluated or unpickled, a URL opened in any scheme, a certificate check switched off, a weak hash or cipher, an archive extracted unchecked, a request with no timeout. Not an `assert`, a process started without a shell or by a program's name, a string given to a name such as `token`, read as a password, a path under `/tmp`, a draw from `random`, nor a parse by the standard library's XML parsers.
+- **An error caught whole,** `BLE`: `except Exception`, `except BaseException` or a bare `except`, neither raised again nor logged. A handler that only passes or continues is found by BLE001 alone.
+- **A date and time with no zone,** `DTZ`, such as `datetime.now()`. Not `date.today()`, a local date.
+- **Async code,** `ASYNC`, such as a blocking call that holds up every task. Not an async function that takes a timeout.
+- **A test that can pass without its behaviour,** `PT`, such as an assertion in an `except` the code never reaches, or a `pytest.raises` that holds more than the call it tests. Not how a fixture, a mark or a parametrized case is written, nor unittest's assertions.
+- **Of `SIM`,** a file opened outside a `with` block, `SIM115`, and a condition always true or always false, `SIM220` to `SIM223`.
+
+It selects no print rule, `T20`, no rule that asks for `pathlib`, `PTH`, and no other rule of `SIM`. Code already in the project is held under a rule the capability adds, while a change writes no more of it: say a file holds a blind `except` before the change, and the change adds a second, the second fails.
+
 ## Exceptions and loosenings in the code
 
 Each form names its rules and gives its reason after it, on its line. The floor's check reports each with its reason. One with no reason is a finding of the rule `reason-missing`, which fails where the change wrote it.
@@ -150,7 +164,7 @@ The check reads a `noqa` as ruff reads it: in any case, such as `# NOQA: F401`, 
 
 ## The versions it is written for
 
-- **ruff:** its settings are written for ruff 0.15.12, the version its decision's probes used. The bundle's tests run ruff from project-kit's own development packages. They name the oldest ruff that reads them and knows each rule they select, 0.2.0, in ruff's `required-version`, so an older ruff says which version it needs. The check reads the settings in force from ruff's `--show-settings`, a form ruff does not promise to keep, as 0.15.12 prints it, its `per-file-ignores` and its banned-api table among them. It names the files to ruff with `--no-force-exclude`, so a path ruff's own settings leave out is checked all the same: the floor's exclusions are the floor's project file's.
+- **ruff:** its settings are written for ruff 0.15.12, the version its decision's probes used. The bundle's tests run ruff from project-kit's own development packages. They name the oldest ruff that knows each rule they name, 0.5.0, in ruff's `required-version`. An older ruff stops as it reads them, naming the rule it does not know. The check reads the settings in force from ruff's `--show-settings`, a form ruff does not promise to keep, as 0.15.12 prints it, its `per-file-ignores` and its banned-api table among them. It names the files to ruff with `--no-force-exclude`, so a path ruff's own settings leave out is checked all the same: the floor's exclusions are the floor's project file's.
 - **pyright:** its settings, and the rules each of its modes turns on, are written for pyright 1.1.409, and the bundle's tests hold the table of rules to the pyright project-kit installs. The oldest pyright that reads them is 1.1.365, the first whose configuration takes `extends`. The command passes the files to check on pyright's standard input and reads its `--outputjson`.
 - **Python:** the bundle's command, its counter and its finder run on Python 3.9 or newer, with the standard library alone. The counter and the finder run on the project's own interpreter, so they read the syntax of the Python the project writes. The tools run from the project's environment, whatever Python it holds.
 
