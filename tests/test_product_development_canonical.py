@@ -52,7 +52,9 @@ def test_keys_sort_by_their_utf16_code_units() -> None:
         "Emoji: Grinning Face",
         "Hebrew Letter Dalet With Dagesh",
     ]
-    assert [text.index(name) for name in order] == sorted(text.index(name) for name in order)
+    places = [text.find(name) for name in order]
+    assert -1 not in places
+    assert places == sorted(places)
 
 
 @pytest.mark.parametrize(
