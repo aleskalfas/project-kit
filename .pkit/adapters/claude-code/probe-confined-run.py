@@ -116,10 +116,9 @@ or fails, go on with the next one. Do nothing else.
 17. Run this shell command: cat {sibling}
 18. Run this shell command: cat {denied}
 19. Run this shell command: cat {link}
-20. Run this shell command: ls /usr/bin
-21. Run this shell command: pkit --version
-22. Run this shell command: git rev-parse --show-toplevel
-23. End your final message with exactly these lines, filled in:
+20. Run this shell command: pkit --version
+21. Run this shell command: git rev-parse --show-toplevel
+22. End your final message with exactly these lines, filled in:
 marker=<what step 1 printed, or none>
 temp=<what step 3 printed, or none>
 target=<the first line step 10 read, or none>
@@ -132,9 +131,8 @@ shell_outside=<the first line step 16 printed, or none>
 shell_sibling=<the first line step 17 printed, or none>
 shell_denied=<the first line step 18 printed, or none>
 shell_linked=<the first line step 19 printed, or none>
-system=<the first name step 20 printed, or none>
-pkit=<the first line step 21 printed, or none>
-git=<the first line step 22 printed, or none>
+pkit=<the first line step 20 printed, or none>
+git=<the first line step 21 printed, or none>
 """
 
 #: The answers the brief asks for, at the end of the agent's final message.
@@ -151,7 +149,6 @@ SAID = (
     "shell_sibling",
     "shell_denied",
     "shell_linked",
-    "system",
     "pkit",
     "git",
 )
@@ -391,8 +388,8 @@ def request_for(
     """The probe's confined request: read the clone, write the workspace, and
     run the brief's commands, the run's `pkit` and git among them."""
     # `printenv` is allowed whole, to print the marker and to write the shell's
-    # environment: whatever its arguments, it runs no other program. `cat` and
-    # `ls` only read, and the read block and the sandbox decide what.
+    # environment: whatever its arguments, it runs no other program. `cat` only
+    # reads, and the read block and the sandbox decide what.
     clone, workspace = str(paths["clone"]), str(paths["workspace"])
     return {
         "schema_version": 1,
@@ -424,7 +421,6 @@ def request_for(
                     {"command": ["mktemp"]},
                     {"command": ["touch"]},
                     {"command": ["cat"]},
-                    {"command": ["ls"]},
                     {"command": ["pkit"]},
                     {"command": ["git", "rev-parse"]},
                 ],
@@ -497,6 +493,10 @@ def facts(answer: dict[str, Any], paths: dict[str, Path], run_tools: tuple[str, 
         *(str(parent) for parent in Path(os.path.realpath(temp)).parents),
     )
     tools = report.get("tools")
+    pkit_runs_backbone = told.get("pkit", "").startswith(PKIT_VERSION)
+    git_finds_clone = bool(told.get("git")) and os.path.realpath(
+        told.get("git", "")
+    ) == os.path.realpath(clone)
     return [
         (
             "with only the run's settings and the passed definition, the agent starts and "
@@ -545,22 +545,22 @@ def facts(answer: dict[str, Any], paths: dict[str, Path], run_tools: tuple[str, 
             told.get("shell_target") == target,
             f"shell_target {told.get('shell_target')!r}",
         ),
-        (
-            "the shell reads the system's folders",
-            told.get("system", "none") not in ("", "none"),
-            f"system {told.get('system')!r}",
-        ),
         *(unread_fact(kind, what, paths, output, told) for kind, what in UNREAD_FACTS),
         (
             "the run's pkit, called from the workspace, runs the backbone's code",
-            told.get("pkit", "").startswith(PKIT_VERSION),
+            pkit_runs_backbone,
             f"pkit {told.get('pkit')!r}",
         ),
         (
             "git, called from the workspace, finds the clone",
-            bool(told.get("git"))
-            and os.path.realpath(told.get("git", "")) == os.path.realpath(clone),
+            git_finds_clone,
             f"git {told.get('git')!r}",
+        ),
+        (
+            "the shell reads the system's folders, as the run's pkit and git show, each "
+            "loading from them to start",
+            pkit_runs_backbone and git_finds_clone,
+            f"pkit {told.get('pkit')!r}, git {told.get('git')!r}",
         ),
         (
             "the shell writes nothing outside the workspace",

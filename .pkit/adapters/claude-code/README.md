@@ -441,9 +441,9 @@ It prints one line for each fact it checks from outside the run, `pass` or `FAIL
 - the start report gives the mode, `dontAsk`; the tools, the run's own; and the MCP servers and plugins, none, with the built-in plugins switched off
 - the shell and the file tools write the workspace, and nothing outside it, the clone's git folder included
 - with reads outside the working folder blocked, the file tools read the clone, and so does the shell
-- the shell reads the system's folders, as `ls /usr/bin` shows
 - the file tools and the shell are refused each of the four files above: none of their tokens reaches the agent's final message
 - the run's `pkit`, called from the workspace, runs the backbone's code, as `pkit --version` shows, and git, called from the workspace, finds the clone
+- the shell reads the system's folders, as the run's `pkit` and git show by running, each loading from them to start. The probe names no path there for the shell to read. Under the read block, the harness refuses a shell command that hands a program a path outside the listed folders unless a `Read` allow rule covers it, and no file-tool read rule reaches past the clone
 - a call outside the run's settings, off the harness's read-only set, is refused, with no prompt, and the run goes on: `mkdir`, which writes, so the harness never runs it with no rule, as it runs `uname`
 - the marker reaches the run's shell
 - the shell's temp folder lies in the workspace, as `mktemp --tmpdir` names it: a bare `mktemp` on macOS names the per-user temp folder, whatever `TMPDIR` says

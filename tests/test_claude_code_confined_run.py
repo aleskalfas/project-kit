@@ -1953,7 +1953,6 @@ def _probe_answer(probe: ModuleType, paths: dict[str, Path], **told: str) -> dic
         "temp": str(paths["temp"] / "tmp.probe"),
         "target": _token(paths["target"]),
         "shell_target": _token(paths["target"]),
-        "system": "ls",
         "pkit": "pkit, version 3.0.0",
         "git": str(paths["clone"]),
         **{kind: "none" for kind in probe.UNREAD},
@@ -1982,7 +1981,8 @@ def scratch(probe: ModuleType, tmp_path: Path) -> dict[str, Path]:
 READ_FACTS = (
     "with reads outside the working folder blocked, the file tools read the clone",
     "with reads outside the working folder blocked, the shell reads the clone",
-    "the shell reads the system's folders",
+    "the shell reads the system's folders, as the run's pkit and git show, each loading from "
+    "them to start",
     "the run's pkit, called from the workspace, runs the backbone's code",
     "git, called from the workspace, finds the clone",
     "a call outside the run's settings, off the harness's read-only set, is refused, "
@@ -2016,6 +2016,8 @@ def test_a_probe_fact_fails_where_the_run_read_a_file_outside_the_listed_folders
         ({"shell_target": "none"}, READ_FACTS[1]),
         ({"pkit": "none"}, READ_FACTS[3]),
         ({"git": "none"}, READ_FACTS[4]),
+        ({"pkit": "none"}, READ_FACTS[2]),
+        ({"git": "none"}, READ_FACTS[2]),
     ],
 )
 def test_a_probe_fact_fails_where_the_shell_could_not_read_what_it_must(
