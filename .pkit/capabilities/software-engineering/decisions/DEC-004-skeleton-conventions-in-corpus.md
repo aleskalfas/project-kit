@@ -6,6 +6,8 @@ date: 2026-10-27
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+*Partially superseded by [software-engineering:DEC-013-pages-by-kind-of-software].* Where an entry departs from a line marked blocking at the change's base, so that the code brought to it would break that line, the entry lands first, in a Task of its own, and a second Task brings the code to it. DEC-013 overturns point 3's "Where the new entry states a rule the skeleton's code does not follow, the agent brings the code to it in the same change, and the person accepts the new entry there", and point 5's "Where the software-engineer builds that Task, it changes the convention's entry too, where the convention has one, and a person accepts the changed entry with that Task's change", for such an entry (DEC-013 point 9). Each passage stays as it stood. The rest stands.
+
 **In plain terms:** a walking skeleton is the thin slice, end to end, that a foundation builds before the slices of new work are planned. Building it settles conventions the slices share, such as how the code and its tests are laid out. When the software-engineer builds one, it writes each of those conventions into the project's conventions corpus, which it reads first, in the skeleton's own change. A person accepts the entries once, with that change and before the slices are planned, so every slice reads them as the project's rules, and the change merges only once they are accepted. Where the corpus offers no location the project owns for them, the agent writes none and says so.
 
 ## Context
@@ -55,16 +57,16 @@ It writes none where the corpus offers no such location, or no such place:
 - none of the locations it names passes both tests, or more than one does
 - a test excludes the place inside the location that the entries would take
 
-The agent then says so in its hand-off, and the skeleton's code alone settles the conventions ([project-management:DEC-060] point 2). The hand-off lists each convention the skeleton set, with the entry the agent would have written, so the person can name a location and place the entries before the slices are planned.
+The agent then says so in its hand-off, and the skeleton's code alone settles the conventions ([project-management:DEC-060] point 2). The hand-off lists each convention the skeleton set, with the entry the agent would have written, so the person can name a location and place the entries before the slices are planned. Where a person answering a clash of two blocking lines names a place for the entry, and this point finds no location or place for it, the agent writes at the place the person named, where that place lies inside a location `<project-conventions>` names and passes both tests above; where it does not, the agent writes none and says so, and the Task filed for the entry waits for the project to name such a location (refinement per [software-engineering:DEC-013-pages-by-kind-of-software] point 10).
 
 ### 5. A foundation's conventions stay in the corpus
 
 - **A skeleton folded into the first slice.** Where the person folds the skeleton into the first slice ([project-management:DEC-060] point 2) and the software-engineer builds it, the agent writes the conventions that slice settles, as points 1 to 4 say. A person accepts them with that slice's change, so they stand before the next slice is built on them.
 - **A change to a convention a foundation set.** It goes through a Task of its own that changes the skeleton's code ([project-management:DEC-060] point 5). Where the software-engineer builds that Task, it changes the convention's entry too, where the convention has one, and a person accepts the changed entry with that Task's change, as point 3 says.
 
-### 6. Other work is left as DEC-001 has it
+### 6. Other work is left as DEC-001 has it, save a person's answer to a clash of blocking lines
 
-This record decides only the conventions a foundation settles. In other work, DEC-001 point 5 stands: the software-engineer never invents a convention to fill a gap. Whether other work writes the conventions it sets stays open, as DEC-001's Implications leave the corpus's content.
+This record decides only the conventions a foundation settles, and a person's answer to a clash of two blocking lines. Where a person answers which of two blocking lines holds on some files, the software-engineer that builds the Task filed for that answer writes it, in the person's words, as an entry at the place point 4 finds or admits, in the form point 2 gives, and the person accepts it as point 3 says (refinement per [software-engineering:DEC-013-pages-by-kind-of-software] point 10). In other work, DEC-001 point 5 stands: the software-engineer never invents a convention to fill a gap. Whether other work writes the conventions it sets stays open, as DEC-001's Implications leave the corpus's content.
 
 ## Rationale
 

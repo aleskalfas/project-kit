@@ -109,7 +109,7 @@ So no new build takes a slot that a waiting review could use. The first review t
   - Its seat may take it, by the seat's scope (DEC-059 point 7), and by its pools where the topology declares them ([project-management:DEC-061-pools-of-workers] point 5).
   - For a worker, it carries no discipline, since a Task that carries one is built where the person is at hand (refinement per [project-management:DEC-096-builder-by-discipline] point 3).
 - **Nearest first.** The agent takes first the Tasks that share the Feature of the Task whose work freed the slot, then those that share its EPIC, then those in its Milestone, each where it has one, and then the rest of what it may take. Within each, the Tasks rank by priority, the highest first. Where no Task's work freed the slot, as at the start of a session, priority alone orders them. So a Task of higher priority elsewhere waits until the nearer Tasks are taken.
-- **A Task that waits on a question** keeps its claim and holds no slot (DEC-063 point 6). The agent tells the person, and goes on with its other work within its pace. A later session's first step finds the open question before it takes other work.
+- **A Task that waits on a question** keeps its claim and holds no slot (DEC-063 point 6). The agent tells the person, or leaves the telling to the seat that looks at the Task's escalation, as [project-management:DEC-099-stuck-tasks] point 1 decides, and goes on with its other work within its pace. A later session's first step finds the open question before it takes other work.
 
 ### 6. A worker's directing seat may set its pace, and a person may set any seat's
 
