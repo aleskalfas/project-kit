@@ -8,7 +8,7 @@ Two interpreters import it, and each module's docstring opens with the one that 
   `search_paths`, `counter_run`, `finder_run`, `formatting` and `program`; and
   `search_paths` too in `interpreter.py`, which pyright runs as its interpreter;
 - **the project's,** which runs the counter and the finder as `python -I <scripts> count`
-  or `python -I <scripts> find`: `syntax`, `forms`, `alike` and `stretches`.
+  or `python -I <scripts> find`: `syntax`, `comments`, `forms`, `alike` and `stretches`.
 
 `answer`, the vocabulary both sides share, and `pyright_rules`, pyright's rules of each
 mode, are the only modules of this package that the command's side shares with the
