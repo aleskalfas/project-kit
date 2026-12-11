@@ -1,7 +1,7 @@
 ---
 id: DEC-014
 title: A design's rounds stop for the person at a limit of their own, or at once where a round mends nothing
-status: proposed
+status: accepted
 date: 2026-12-07
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
