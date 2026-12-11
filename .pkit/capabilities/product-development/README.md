@@ -80,11 +80,11 @@ Beside the chain sits research, which informs and never validates. A change to t
 
 ## Your files, research and the guide
 
-- **Your files.** A project keeps its principles in a shared `principles/` folder and each product in a folder of its own under `products/`, both inside one folder at the repository's root, `product-development/` unless you record another before the first ([product-development:DEC-002-product-data-model] points 1 and 3). Every file is YAML, bound to a schema the capability ships, and written by its commands on your word (point 2).
+- **Your files.** A project keeps its principles in a shared `principles/` folder and each product in a folder of its own under `products/`, both inside one folder at the repository's root, `product-development/` unless you record another before the first ([product-development:DEC-002-product-data-model] points 1 and 3). Every file is YAML, bound to a schema the capability ships, and written by its commands, each judgement on your word (point 2).
 - **One file for each thing something else rests on,** so a change flags only what rests on it, and an argument is kept apart from what was found about it (point 4).
 - **A principle's id carries its origin,** a short name you give the repository's principles with the first one, such as `habits-lab--pri-007`, so a copy keeps its id (point 6).
 - **Needs a look.** Each judgement keeps a fingerprint of what it rests on. Where that changes, the record shows as needing a look, and you edit it or confirm, with a reason, that it still holds (point 7).
-- **Research.** On your yes, a researcher searches the web for one question about one principle or factor, and saves a note beside it ([product-development:DEC-003-product-research] point 1). A note moves nothing until you give a verdict on each study it cites (point 3), and a researcher is given the question you said yes to and nothing else of your product (point 5).
+- **Research.** On your yes, a researcher searches the web for one question about one principle or factor, and saves a note beside it ([product-development:DEC-003-product-research] point 1). A note moves nothing until you give a verdict on each study it cites (point 3), and a researcher is given the id it serves and the question you said yes to, and nothing else of your product (point 5).
 - **The guide.** You start a session as the guide to work on a product. It has no web tools and starts only the general researcher ([product-development:DEC-004-product-guide] point 6). It commits on your word and never pushes (point 8).
 
 The capability does not use *design*, *experiment*, *check*, *decision*, *use case* or *feature* for its own things, since the methodology and the capabilities beside it use them for their own (point 4).
