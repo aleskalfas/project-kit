@@ -1,7 +1,7 @@
 ---
 id: DEC-013
 title: A project declares the kinds of its software once, and only those kinds' pages of good practice reach its agents
-status: proposed
+status: accepted
 date: 2026-12-04
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
