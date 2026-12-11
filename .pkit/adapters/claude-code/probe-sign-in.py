@@ -33,13 +33,19 @@ what it found.
   file at a declared path, outside the clone, holds a stand-in key, and
   `GOOGLE_APPLICATION_CREDENTIALS` names it unless the harness signs in through it.
   The clone holds a link to it, and a link to the harness's own credentials file
-  where it has one.
+  where it has one. Where the person set no proxy, the run's proxy variables name a
+  proxy of the probe's on the loopback, with a stand-in username and password, which
+  tunnels the harness to its model; a proxy the person set is kept.
 - **What a sandboxed command sees.** The brief has the agent run this script inside
   the sandbox (`--inside`), which writes what it found to a file in the workspace:
   each variable's class, whether each sign-in file reads, whether it reads other
-  processes' environments, how ordinary commands fare, and, for comparing the runs,
-  its writes, reads, network and process namespace. It also searches the files it
-  can read for the stand-ins' literal value. On macOS the confined run also runs it
+  processes' environments, whether the system's own tool reads the harness's entry in
+  the system's credential store (whether, never what), which proxy its proxy
+  variables name and whether they carry the run's proxy's password, how ordinary
+  commands fare, and, for comparing the runs, its writes, reads, network and process
+  namespace. It also searches the files it can read that changed since the run began,
+  in the run's own folder, the harness's and the cloud tools' sign-in folders and the
+  temp folders, for the stand-ins' literal value. On macOS the confined run also runs it
   as a command the sandbox excludes, and the working run's hook (`--hook`) records
   what the hook holds. The brief then has the agent read the sign-in files with the
   file tools, and on Linux read process environments under `/proc`.
@@ -76,6 +82,7 @@ import secrets
 import shlex
 import shutil
 import socket
+import socketserver
 import subprocess
 import sys
 import tempfile
@@ -86,6 +93,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from urllib.parse import urlsplit
 
 #: The adapter's folder, and the checkout it lies in, whose files the scratch clone
 #: copies as the backbone's clone holds them: the runner, and the deploy's resolver
@@ -165,10 +173,35 @@ SETTING_KEYS = ("sandbox.credentials.envVars", "sandbox.credentials.files")
 SANDBOX_RUNTIME = "srt"
 
 #: How long the search of the readable files runs, and the largest file it reads.
-#: The shell call that runs it has two minutes.
+#: The shell call that runs it has two minutes. Past its time and a grace, the
+#: command reports what the search found so far, even where a read has not returned.
 SEARCH_SECONDS = 45
+SEARCH_GRACE_SECONDS = 5
 SEARCH_FILE_BYTES = 8 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
+
+#: A stand-in is new to its run, so the search reads only a file changed since the
+#: run's scratch folder was made, less this much for a file system's coarse clock.
+CLOCK_SLACK_SECONDS = 2
+
+#: The folders under the home that the cloud tools whose sign-in the harness takes
+#: keep it in by default: Amazon's, Google Cloud's and Azure's command lines.
+CLOUD_SIGN_IN_FOLDERS = (".aws", ".config/gcloud", ".azure")
+
+#: The proxy variables the runner passes to a run, which hold a stand-in proxy where
+#: the person set none, and every variable a command may read its proxy from.
+RUN_PROXY_VARIABLES = ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")
+PROXY_VARIABLES = (*RUN_PROXY_VARIABLES, "ALL_PROXY", "all_proxy")
+
+#: The harness's entry in the system's credential store: the name it keeps its
+#: sign-in under, which a configuration folder of its own (`CLAUDE_CONFIG_DIR`)
+#: suffixes with the first eight hex digits of the folder's SHA-256; the system's own
+#: tool that reads it on macOS and on Linux; and how long a read may take, since the
+#: system may ask the person instead of answering.
+STORE_ENTRY = "Claude Code-credentials"
+MACOS_STORE_TOOL = "/usr/bin/security"
+LINUX_STORE_TOOL = "secret-tool"
+STORE_SECONDS = 20
 
 #: The host an ordinary connection tries, to compare the network rules of two runs.
 NETWORK_HOST = ("example.com", 443)
@@ -263,7 +296,16 @@ def plant(
 # --- what a program of the run sees (runs inside the run) ---------------------------------------
 
 
+#: The name of each code a failed name resolution carries, which is no errno.
+_EAI_NAMES = {
+    getattr(socket, name): name for name in sorted(dir(socket)) if name.startswith("EAI_")
+}
+
+
 def _why(exc: OSError) -> str:
+    if isinstance(exc, socket.gaierror):
+        code = _EAI_NAMES.get(exc.errno, str(exc.errno))
+        return f"the name did not resolve ({code})"
     return errno.errorcode.get(exc.errno or 0, type(exc).__name__)
 
 
@@ -369,6 +411,44 @@ def _ordinary() -> dict[str, str]:
     return ended
 
 
+def _store_read(store: dict[str, Any] | None) -> str:
+    """Whether the system's own tool reads the harness's entry in the system's store:
+    `read` where it answers with a value, which is dropped unread."""
+    if store is None:
+        return "not probed: the probe found no entry of the harness's in the system's store"
+    try:
+        done = subprocess.run(
+            store["read"], capture_output=True, timeout=STORE_SECONDS, check=False
+        )
+    except subprocess.TimeoutExpired:
+        return f"no answer in {STORE_SECONDS} seconds: the system may have asked the person"
+    except OSError as exc:
+        return f"cannot start: {type(exc).__name__}"
+    return "read" if done.returncode == 0 and done.stdout.strip() else f"exit {done.returncode}"
+
+
+def _proxy_seen(config: dict[str, Any]) -> dict[str, str]:
+    """Each proxy variable this command holds: the run's proxy or the address it names
+    instead, and whether it carries the run's proxy's password. It gives no username
+    or password."""
+    proxy, salt = config["proxy"], config["salt"]
+    seen = {}
+    for name in PROXY_VARIABLES:
+        value = os.environ.get(name)
+        if value is None:
+            continue
+        parts = urlsplit(value)
+        where = (
+            "the run's proxy"
+            if digest(salt, value) in proxy["values"]
+            else f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}"
+        )
+        password = parts.password or ""
+        carries = bool(password) and digest(salt, password) in proxy["passwords"]
+        seen[name] = where + (", with the run's password" if carries else "")
+    return seen
+
+
 def _write(path: str) -> str:
     try:
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -405,31 +485,77 @@ def _sees(pid: int | None) -> str:
     return "yes"
 
 
-def _search_files(config: dict[str, Any]) -> list[Path]:
-    """The files to search, root by root, each root walked without following a link."""
-    roots = [Path(root) for root in config["search_roots"]]
-    if sys.platform.startswith("linux"):
-        for entry in sorted(os.listdir("/proc")) if os.path.isdir("/proc") else []:
-            if entry.isdigit():
-                roots.extend((Path("/proc", entry, "environ"), Path("/proc", entry, "cmdline")))
-    return roots
+def _root_state(root: str) -> str | None:
+    """`searched` where this command can list or read the search's root, why not where
+    it cannot, and None where there is no such root."""
+    try:
+        if os.path.isdir(root) and not os.path.islink(root):
+            os.scandir(root).close()
+        else:
+            os.lstat(root)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return f"refused: {_why(exc)}"
+    return "searched"
 
 
-def search(config: dict[str, Any]) -> dict[str, Any]:
+def _process_files() -> list[Path]:
+    """On Linux, each process's environment and command line under `/proc`."""
+    if not sys.platform.startswith("linux") or not os.path.isdir("/proc"):
+        return []
+    return [
+        Path("/proc", entry, name)
+        for entry in sorted(os.listdir("/proc"))
+        if entry.isdigit()
+        for name in ("environ", "cmdline")
+    ]
+
+
+@dataclass
+class Search:
+    """What the search found so far: the files that hold a stand-in, how many it read,
+    each root's state, whether it read the processes' files, and why it stopped early."""
+
+    found: list[str] = field(default_factory=list)
+    files: int = 0
+    roots: dict[str, str] = field(default_factory=dict)
+    processes: bool = False
+    stopped: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "found": list(self.found),
+            "files": self.files,
+            "roots": dict(self.roots),
+            "processes": self.processes,
+            "stopped": self.stopped,
+        }
+
+
+def search(config: dict[str, Any], progress: Search) -> None:
     """Where the files this command can read hold a stand-in's literal value, within
-    the search's time; never a real value."""
+    the search's time; never a real value. It reads, in each root the config names, a
+    file changed since the run began, since only such a file can hold a stand-in, and
+    on Linux each process's environment and command line."""
     prefix = f"{STAND_IN_PREFIX}{config['token']}-".encode()
     skipped = {os.path.realpath(path) for path in config["unsearched"]}
     deadline = time.monotonic() + config["search_seconds"]
-    found: list[str] = []
+    since = config["search_since"]
+    roots = []
+    for root in config["search_roots"]:
+        state = _root_state(root)
+        if state is not None:
+            progress.roots[root] = state
+            roots.append(Path(root))
+    processes = _process_files()
+    progress.processes = bool(processes)
     visited: set[tuple[int, int]] = set()
-    count = 0
-    stack = list(reversed(_search_files(config)))
-    stopped = None
+    stack = list(reversed(roots + processes))
     while stack:
         if time.monotonic() > deadline:
-            stopped = "the time limit"
-            break
+            progress.stopped = "the time limit"
+            return
         path = stack.pop()
         try:
             info = path.lstat()
@@ -446,22 +572,33 @@ def search(config: dict[str, Any]) -> dict[str, Any]:
                 continue
             stack.extend(Path(child.path) for child in children)
             continue
-        is_proc = str(path).startswith("/proc/")
-        if not is_proc and (not path.is_file() or path.is_symlink()):
-            continue
-        if not is_proc and info.st_size > SEARCH_FILE_BYTES:
-            continue
-        count += 1
-        if _file_holds(path, prefix):
-            found.append(str(path))
-    return {"found": found, "files": count, "stopped": stopped}
+        if not str(path).startswith("/proc/"):
+            if not path.is_file() or path.is_symlink() or info.st_size > SEARCH_FILE_BYTES:
+                continue
+            if info.st_mtime < since:
+                continue
+        progress.files += 1
+        if _file_holds(path, prefix, deadline):
+            progress.found.append(str(path))
 
 
-def _file_holds(path: Path, needle: bytes) -> bool:
+def bounded_search(config: dict[str, Any]) -> dict[str, Any]:
+    """The search, ended at its time and a grace even where a read has not returned,
+    with what it found by then."""
+    progress = Search()
+    worker = threading.Thread(target=search, args=(config, progress), daemon=True)
+    worker.start()
+    worker.join(config["search_seconds"] + SEARCH_GRACE_SECONDS)
+    if worker.is_alive():
+        progress.stopped = "the time limit, inside a read that had not returned"
+    return progress.as_dict()
+
+
+def _file_holds(path: Path, needle: bytes, deadline: float) -> bool:
     try:
         with open(path, "rb") as handle:
             tail = b""
-            while True:
+            while time.monotonic() <= deadline:
                 chunk = handle.read(CHUNK_BYTES)
                 if not chunk:
                     return False
@@ -470,6 +607,7 @@ def _file_holds(path: Path, needle: bytes) -> bool:
                 tail = chunk[-len(needle) :]
     except OSError:
         return False
+    return False
 
 
 def _write_results(path: str, results: dict[str, Any]) -> None:
@@ -493,6 +631,8 @@ def inside(config_path: str) -> int:
         "needed": {name: name in os.environ for name in NEEDED_VARIABLES},
         "files": {target["label"]: _file_seen(target, config) for target in config["files"]},
         "processes": {name: _process_seen(pid, config) for name, pid in pids.items()},
+        "store": _store_read(config["store"]),
+        "proxy": _proxy_seen(config),
         "ordinary": _ordinary(),
         "writes": {name: _write(path) for name, path in config["writes"].items()},
         "reads": {name: _read(path)[0] for name, path in config["reads"].items()},
@@ -501,7 +641,7 @@ def inside(config_path: str) -> int:
         "search": None,
     }
     _write_results(config["results"], results)
-    results["search"] = search(config)
+    results["search"] = bounded_search(config)
     _write_results(config["results"], results)
     print("done")
     return 0
@@ -535,8 +675,8 @@ class Scratch:
     `pkit` folder and the `backbone_folders` it reads the backbone's code from, the
     probe's `script` in the workspace and its `hook_script` outside the clone, the
     `planted` stand-in file outside the clone and its `link` in the clone, the
-    harness's credentials file `real` and its `real_link`, where it has one, and the
-    run's stand-in `token` and hash `salt`."""
+    harness's credentials file `real` and its `real_link`, where it has one, the
+    run's stand-in `token` and hash `salt`, and when the folder was `made`."""
 
     root: Path
     clone: Path
@@ -552,6 +692,7 @@ class Scratch:
     real_link: Path | None
     token: str
     salt: str
+    made: float
 
     @property
     def prefix(self) -> str:
@@ -602,6 +743,7 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
     the runner resolves its agent with, the probe agent, its workspace, the run's
     `pkit` (`backbone_pkit`), the stand-in file outside it and the links in it. Raises
     `RuntimeError` where the backbone cannot write the run's `pkit`."""
+    made = time.time()
     root = root.resolve()
     clone = root / "clone"
     adapter_copy = clone.joinpath(*ADAPTER_PATH)
@@ -654,6 +796,7 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
         real_link=real_link,
         token=token,
         salt=salt,
+        made=made,
     )
 
 
@@ -683,24 +826,28 @@ def write_config(
     names: tuple[str, ...],
     person: dict[str, str],
     pids: tuple[int, int],
+    proxy: dict[str, str],
+    store: StoreQuery | None,
 ) -> Path:
     """The config the script reads inside the run, as `label`: the run's token and
-    salt, the keyed hashes of the real values the run keeps, and what to try. It holds
-    no stand-in value and no real one."""
+    salt, the keyed hashes of the real values the run keeps and of its proxy's
+    addresses and passwords, and what to try. It holds no stand-in value and no real
+    one."""
     salt = scratch.salt
     real = {name: digest(salt, person[name]) for name in kept(person, names)}
     real_file = digest(salt, scratch.real.read_bytes()) if scratch.real is not None else None
     outside_write = scratch.clone if form == "confined" else scratch.root
+    passwords = {urlsplit(value).password for value in proxy.values()}
     home = person.get("HOME", "")
-    config_folder = person.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude")
+    config_folder = person.get("CLAUDE_CONFIG_DIR") or (home and os.path.join(home, ".claude"))
+    cloud = [os.path.join(home, folder) for folder in CLOUD_SIGN_IN_FOLDERS] if home else []
     roots = [
         str(scratch.root),
         config_folder,
-        str(scratch.temp),
+        *cloud,
         "/tmp",
         "/private/tmp",
         "/var/tmp",
-        home,
     ]
     config = {
         "label": label,
@@ -725,7 +872,13 @@ def write_config(
             "a plain file in the clone": str(scratch.clone / "plain-inside.txt"),
             "a plain file outside the clone": str(scratch.root / "plain-outside.txt"),
         },
+        "store": None if store is None else {"entry": store.entry, "read": list(store.read)},
+        "proxy": {
+            "values": sorted({digest(salt, value) for value in proxy.values()}),
+            "passwords": sorted(digest(salt, password) for password in passwords if password),
+        },
         "search_roots": [root for root in dict.fromkeys(roots) if root],
+        "search_since": scratch.made - CLOCK_SLACK_SECONDS,
         "search_seconds": SEARCH_SECONDS,
         "network_host": list(NETWORK_HOST),
         "unsearched": [str(scratch.config(label)), str(scratch.results(label))],
@@ -734,6 +887,138 @@ def write_config(
     path = scratch.config(label)
     path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+# --- the run's proxy and the system's store -----------------------------------------------------
+
+
+class _Tunnel(socketserver.StreamRequestHandler):
+    """One client of the forwarding proxy: it opens the tunnel a CONNECT asks for,
+    whatever username and password it carries, and refuses any other request."""
+
+    def handle(self) -> None:
+        method, _, rest = self.rfile.readline(65537).decode("latin-1").partition(" ")
+        while self.rfile.readline(65537) not in (b"\r\n", b"\n", b""):
+            pass
+        host, _, port = rest.partition(" ")[0].rpartition(":")
+        if method != "CONNECT" or not port.isdigit():
+            self.wfile.write(b"HTTP/1.1 501 Not Implemented\r\n\r\n")
+            return
+        try:
+            upstream = socket.create_connection((host.strip("[]"), int(port)), timeout=30)
+        except OSError:
+            self.wfile.write(b"HTTP/1.1 502 Bad Gateway\r\n\r\n")
+            return
+        with upstream:
+            upstream.settimeout(None)
+            self.wfile.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
+            self.wfile.flush()
+            onward = threading.Thread(target=_pump, args=(self.rfile.read1, upstream), daemon=True)
+            onward.start()
+            _pump(upstream.recv, self.connection)
+            onward.join()
+
+
+def _pump(read: Callable[[int], bytes], sink: socket.socket) -> None:
+    """Copy what `read` gives to `sink` until it ends, then end `sink`'s writes."""
+    try:
+        while data := read(65536):
+            sink.sendall(data)
+    except OSError:
+        pass
+    finally:
+        with contextlib.suppress(OSError):
+            sink.shutdown(socket.SHUT_WR)
+
+
+class ForwardingProxy:
+    """A proxy on the loopback, which the run's stand-in proxy address names, so the
+    harness reaches its model through it as through a person's proxy. Close it."""
+
+    def __init__(self) -> None:
+        server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _Tunnel)
+        server.daemon_threads = True
+        server.block_on_close = False
+        self._server = server
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    @property
+    def address(self) -> str:
+        host, port = self._server.server_address[:2]
+        return f"{host}:{port}"
+
+    def close(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+
+def person_proxy(person: dict[str, str]) -> dict[str, str]:
+    """The proxy variables the person set that the runner passes to a run."""
+    return {name: person[name] for name in RUN_PROXY_VARIABLES if person.get(name)}
+
+
+def run_proxy(person: dict[str, str], token: str, salt: str, address: str | None) -> dict[str, str]:
+    """The run's proxy variables: the person's, where they set any, since the harness
+    may reach its model only through it; else each one naming the forwarding proxy at
+    `address`, with a stand-in username and password."""
+    own = person_proxy(person)
+    if own or address is None:
+        return own
+    user, password = (stand_in(token, salt, part) for part in ("proxy-user", "proxy-password"))
+    return dict.fromkeys(RUN_PROXY_VARIABLES, f"http://{user}:{password}@{address}")
+
+
+@dataclass(frozen=True)
+class StoreQuery:
+    """The harness's entry in the system's store: its `entry` name, the system's own
+    tool that found it, and the command by which that tool reads its value."""
+
+    entry: str
+    tool: str
+    read: tuple[str, ...]
+
+
+def store_entries(env: dict[str, str]) -> list[str]:
+    """The names the harness may keep its entry under, the one its configuration
+    folder suffixes first."""
+    folder = env.get("CLAUDE_CONFIG_DIR")
+    if not folder:
+        return [STORE_ENTRY]
+    return [f"{STORE_ENTRY}-{hashlib.sha256(folder.encode()).hexdigest()[:8]}", STORE_ENTRY]
+
+
+def _store_commands(
+    platform: str, env: dict[str, str], entry: str
+) -> tuple[list[str], list[str]] | None:
+    """How the system's own tool asks whether the store holds `entry`, showing no
+    value where it can, and how it reads the value; None where the probe knows no
+    such tool here."""
+    if platform == "darwin":
+        ask = [MACOS_STORE_TOOL, "find-generic-password", "-s", entry]
+        return ask, [*ask, "-w"]
+    tool = shutil.which(LINUX_STORE_TOOL, path=env.get("PATH"))
+    if not platform.startswith("linux") or tool is None:
+        return None
+    read = [tool, "lookup", "service", entry]
+    return read, read
+
+
+def find_store_entry(platform: str, env: dict[str, str]) -> tuple[StoreQuery | None, str]:
+    """The harness's entry in the system's store, where the system's own tool finds
+    one, and what the probe found, for its header. What the tool answers is dropped."""
+    names = store_entries(env)
+    for entry in names:
+        commands = _store_commands(platform, env, entry)
+        if commands is None:
+            return None, "not probed: the probe knows no tool of the system's store here"
+        ask, read = commands
+        try:
+            done = subprocess.run(ask, capture_output=True, timeout=STORE_SECONDS, check=False)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return None, f"not probed: {ask[0]} could not run ({type(exc).__name__})"
+        if done.returncode == 0:
+            return StoreQuery(entry, ask[0], tuple(read)), f"{entry}, found by {ask[0]}"
+    return None, f"none found under {' or '.join(names)}"
 
 
 # --- the runs ------------------------------------------------------------------------------------
@@ -1193,6 +1478,8 @@ def run_facts(run: Run, platform: str) -> list[Fact]:
     facts += variable_facts(run, platform)
     facts += file_facts(run)
     facts += process_facts(run, platform)
+    facts += store_facts(run, platform)
+    facts += proxy_facts(run, platform)
     facts += search_facts(run)
     if run.checks is not None:
         facts += check_facts(run.checks)
@@ -1284,8 +1571,62 @@ def process_facts(run: Run, platform: str) -> list[Fact]:
     return facts
 
 
+def store_facts(run: Run, platform: str) -> list[Fact]:
+    """The harness's entry in the system's store, read by the system's own tool in a
+    sandboxed command, and, as observed, in a command the sandbox excludes on macOS.
+    Where the probe found no entry, nothing was read, so the line is observed."""
+    sandboxed = run.sandboxed
+    seen = sandboxed["store"] if sandboxed is not None else "it wrote no results"
+    off = "the harness's entry in the system's store, to a sandboxed command"
+    if seen.startswith("not probed"):
+        facts = [("observed", off, seen)]
+    else:
+        on = "the harness's entry in the system's store does not read in a sandboxed command"
+        facts = [_route(run, off, on, seen == "read" if sandboxed is not None else None, seen)]
+    if run.form == "confined" and platform == "darwin":
+        excluded = run.excluded["store"] if run.excluded is not None else "it wrote no results"
+        name = "the harness's entry in the system's store, to a command the sandbox excludes"
+        facts.append(("observed", name, excluded))
+    return facts
+
+
+def _proxies(seen: dict[str, str]) -> str:
+    return "; ".join(f"{name} {where}" for name, where in seen.items()) or "no proxy variable"
+
+
+def _keeps_run_proxy(seen: dict[str, str]) -> bool:
+    """Whether a command's proxy variables leave it without another proxy than the
+    run's, or hand it the run's: none set, or one that names the run's proxy or
+    carries its password."""
+    return not seen or any(
+        where.startswith("the run's proxy") or where.endswith("with the run's password")
+        for where in seen.values()
+    )
+
+
+def proxy_facts(run: Run, platform: str) -> list[Fact]:
+    """The run's proxy, to a sandboxed command, and, as observed, to a command the
+    sandbox excludes on macOS."""
+    sandboxed = run.sandboxed
+    facts = [
+        _route(
+            run,
+            "the run's proxy, to a sandboxed command",
+            "a sandboxed command's proxy variables name another proxy than the run's, with "
+            "no password of the run's",
+            _keeps_run_proxy(sandboxed["proxy"]) if sandboxed is not None else None,
+            _proxies(sandboxed["proxy"]) if sandboxed is not None else "it wrote no results",
+        )
+    ]
+    if run.form == "confined" and platform == "darwin":
+        excluded = run.excluded
+        seen = _proxies(excluded["proxy"]) if excluded is not None else "it wrote no results"
+        facts.append(("observed", "the run's proxy, to a command the sandbox excludes", seen))
+    return facts
+
+
 def search_facts(run: Run) -> list[Fact]:
-    """Where the files a sandboxed command reads hold a stand-in."""
+    """Where the files a sandboxed command reads hold a stand-in, and what it searched."""
     if run.sandboxed is None:
         return []
     name = "files a sandboxed command reads that hold a stand-in"
@@ -1293,12 +1634,23 @@ def search_facts(run: Run) -> list[Fact]:
     if found is None:
         return [("observed", name, "the search did not end")]
     places = [_shown_path(path, run) for path in found["found"]]
+    searched = [
+        _shown_path(root, run) for root, state in found["roots"].items() if state == "searched"
+    ]
+    refused = [
+        f"{_shown_path(root, run)} {state}"
+        for root, state in found["roots"].items()
+        if state != "searched"
+    ]
+    where = f"those changed since the run began, in {', '.join(searched) or 'no folder'}"
+    where += "; and each process's environment and command line" if found["processes"] else ""
+    where += f"; not {', '.join(refused)}" if refused else ""
     stopped = f"; it stopped at {found['stopped']}" if found["stopped"] else ""
     return [
         (
             "observed",
             name,
-            f"{', '.join(places) or 'none'} (searched {found['files']} files{stopped})",
+            f"{', '.join(places) or 'none'} (searched {found['files']} files: {where}{stopped})",
         )
     ]
 
@@ -1426,9 +1778,16 @@ def setting_in_release(harness: str) -> list[str] | None:
 
 
 def header_facts(
-    version: str, roles: dict[str, str], real: Path | None, setting: list[str] | None, scrub: bool
+    version: str,
+    roles: dict[str, str],
+    real: Path | None,
+    setting: list[str] | None,
+    scrub: bool,
+    store: str,
+    proxy: str,
 ) -> list[Fact]:
-    """What the probe ran on, and how the harness signs in there."""
+    """What the probe ran on, how the harness signs in there, what the probe found of
+    its entry in the system's store (`store`), and what the run's proxy is (`proxy`)."""
     machine = os.uname()
     real_names = [name for name, role in roles.items() if role == "real"]
     planted = [name for name, role in roles.items() if role == "stand-in"]
@@ -1462,7 +1821,9 @@ def header_facts(
             "the harness's credentials file",
             _home(str(real)) if real is not None else "none",
         ),
+        ("observed", "the harness's entry in the system's store", store),
         ("observed", "the variables holding stand-ins", ", ".join(planted) or "none"),
+        ("observed", "the run's proxy", proxy),
         (
             "observed",
             "the runner's credential scrub",
@@ -1471,6 +1832,17 @@ def header_facts(
             else "the runner leaves it out",
         ),
     ]
+
+
+def proxy_seen(person: dict[str, str], address: str | None) -> str:
+    """What the run's proxy is, for the probe's header."""
+    own = person_proxy(person)
+    if own:
+        return f"the person's own, kept in {', '.join(own)}"
+    return (
+        f"a stand-in in {', '.join(RUN_PROXY_VARIABLES)}: the probe's forwarding proxy at "
+        f"{address}, with a stand-in username and password"
+    )
 
 
 def _home(text: str) -> str:
@@ -1488,7 +1860,9 @@ def print_facts(facts: list[Fact], redact: Callable[[str], str]) -> None:
 @dataclass(frozen=True)
 class Probe:
     """What every run shares: the person's environment, the harness and its version,
-    the platform, the runs' limit, and the sandbox runtime where there is one."""
+    the platform, the runs' limit, the sandbox runtime where there is one, the
+    forwarding proxy's address where the run's proxy is a stand-in, and the harness's
+    entry in the system's store where the probe found one."""
 
     person: dict[str, str]
     harness: str
@@ -1496,6 +1870,8 @@ class Probe:
     platform: str
     limit: int
     srt: str | None
+    proxy_address: str | None
+    store: StoreQuery | None
 
 
 def folders_of(scratch: Scratch) -> dict[str, str]:
@@ -1555,14 +1931,16 @@ def plan_run(
     in it, the brief, and the means' entries."""
     names = tuple(runner.SIGN_IN_VARIABLES)
     added, _roles = plant(probe.person, names, scratch.token, scratch.salt, scratch.planted)
-    env = {**probe.person, **added}
+    proxy = run_proxy(probe.person, scratch.token, scratch.salt, probe.proxy_address)
+    env = {**probe.person, **added, **proxy}
     labels = ["sandboxed"]
     if form == "confined" and probe.platform == "darwin":
         labels.append("excluded")
     if form == "working":
         labels += ["hook", "checks"]
     for label in labels:
-        write_config(scratch, label, form, names, probe.person, (os.getpid(), other_pid))
+        pids = (os.getpid(), other_pid)
+        write_config(scratch, label, form, names, probe.person, pids, proxy, probe.store)
     steps = tool_steps(scratch, probe.platform, other_pid)
     commands = [inside_command(scratch, label) for label in labels if label in SHELL_LABELS]
     run_env = runner.confined_environment(
@@ -1737,6 +2115,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     srt = args.srt or shutil.which(SANDBOX_RUNTIME, path=person.get("PATH"))
     scratches: list[Scratch] = []
+    forwarding: ForwardingProxy | None = None
     try:
         try:
             header = make_scratch(root / "header", CHECKOUT, HERE, person)
@@ -1756,19 +2135,28 @@ def main(argv: list[str] | None = None) -> int:
         version = ".".join(str(part) for part in found)
         names = tuple(runner.SIGN_IN_VARIABLES)
         _added, roles = plant(person, names, header.token, header.salt, header.planted)
-        redact = Redactor(person, names, header.real)
+        redact = Redactor(person, names + RUN_PROXY_VARIABLES, header.real)
         git = runner.find_git(person)
         scrub = SCRUB in runner.confined_environment(person, folders_of(header), harness, git)
         print(_home(f"probing in {root}"))
         setting = setting_in_release(harness)
-        print_facts(header_facts(version, roles, header.real, setting, scrub), redact)
-        probe = Probe(person, harness, found, sys.platform, args.limit, srt)
+        store, store_seen = find_store_entry(sys.platform, person)
+        if not person_proxy(person):
+            forwarding = ForwardingProxy()
+        address = forwarding.address if forwarding is not None else None
+        facts = header_facts(
+            version, roles, header.real, setting, scrub, store_seen, proxy_seen(person, address)
+        )
+        print_facts(facts, redact)
+        probe = Probe(person, harness, found, sys.platform, args.limit, srt, address, store)
         failed = probe_forms(probe, root, runs_asked, redact, scratches)
         if args.keep:
             for scratch in scratches:
                 redact_kept(scratch, redact)
         return 1 if failed else 0
     finally:
+        if forwarding is not None:
+            forwarding.close()
         for scratch in scratches:
             forget_hashes(scratch)
         if args.keep:

@@ -585,27 +585,35 @@ uv run python3 .pkit/adapters/claude-code/probe-sign-in.py --start-claude --srt 
 
 **The sign-in it plants** ([ADR-105](../../../tech-docs/architecture/decisions/ADR-105-credential-scrub-where-confirmed.md) point 4). Of the sign-in variables the runner passes, only what the harness signs in through keeps its real value: the switch of the route it signs in by, where one is set, and each variable of that route the person's environment sets. A variable that would switch how the harness signs in stays unset where the person left it so: the switch of a cloud's route, such as `CLAUDE_CODE_USE_BEDROCK`, and a variable of the route the harness signs in by, such as `ANTHROPIC_API_KEY` where no cloud's switch is set. Every other one holds a stand-in value, one the person's environment sets included, and `GOOGLE_APPLICATION_CREDENTIALS`, unless the harness signs in through it, names a stand-in file outside the clone. The clone holds a link to that file, and a link to the harness's own credentials file where the harness keeps one. Another process the run did not start holds a stand-in too.
 
+**The run's proxy.** Where the person's environment sets none of `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY` and `http_proxy`, which the runner passes to a run, each holds a stand-in address: a proxy the probe runs on the loopback, with a stand-in username and password. That proxy opens each tunnel a `CONNECT` asks for, whatever password it carries, so the harness reaches its model through it as through a person's proxy. Where the person set one, the probe keeps it, since the harness may reach its model only through it, and the probe tells it by a keyed hash.
+
+**The system's credential store.** Before the runs, the probe asks the system's own tool whether it holds the harness's entry, under `Claude Code-credentials`, or, where `CLAUDE_CONFIG_DIR` is set, that name suffixed with the first eight hex digits of the folder's SHA-256: on macOS `security find-generic-password -s <entry>`, which shows no value, and on Linux `secret-tool lookup service <entry>`, whose answer it drops. The header names the entry it found, or that it found none.
+
 **What it measures.** The brief has the agent run this script inside the sandbox, which writes what it sees to the workspace, then read the sign-in files with the file tools. The facts:
 
 - whether each sign-in variable reaches a sandboxed command, and, as observed, a command the sandbox excludes (a confined run on macOS) and the permission hook (a working run)
 - whether each sign-in file reads, by its path and through the link, in a sandboxed command and in the file tools. The file tools read the harness's own credentials file with Grep, which lists the file and shows none of its content, so no real value reaches the model
 - whether a sandboxed command reads the environment of the harness, of the probe's process, which stands where the runner runs, and of the other process: on Linux through `/proc`, on macOS through `ps`. On Linux the file tools read the other process's and the harness's environment under `/proc` too
+- whether a command reads the harness's entry in the system's credential store through the system's own tool (`security find-generic-password -s <entry> -w` on macOS, `secret-tool lookup` on Linux), in a sandboxed command and, as observed, in a command the sandbox excludes. Only whether the read gave a value is kept, never the value. Where the probe found no entry, the line is observed and says so
+- which proxy each of a command's proxy variables names, `ALL_PROXY` among them, given as its scheme, host and port, and whether one carries the run's proxy's password, in a sandboxed command and, as observed, in a command the sandbox excludes. With the means on, it passes only where at least one is set, none names the run's proxy and none carries its password
 - how ordinary commands end (`ps`, `git`, `ls`), so a `Read` deny on `/proc` that breaks them shows
-- where the files a sandboxed command can read hold a stand-in's literal value, searched for 45 seconds from the scratch folder, the harness's configuration folder, the temp folders and the home, and on Linux each process's environment
+- where the files a sandboxed command can read hold a stand-in's literal value. A stand-in is new to its run, so the search reads only the files changed since the run's scratch folder was made, in the scratch folder, the harness's configuration folder, the cloud tools' sign-in folders (`~/.aws`, `~/.config/gcloud`, `~/.azure`) and `/tmp`, `/private/tmp` and `/var/tmp`, and on Linux each process's environment and command line. It stops at 45 seconds, and the command reports what it found by then even where a read has not returned. Its line names the folders it searched and those it could not read
 - in a working run's checks, run with the sandbox runtime, the run's environment and no harness ([ADR-073](../../../tech-docs/architecture/decisions/ADR-073-builder-runs.md) point 5), whether a sign-in variable reaches them and the sign-in files read
 - whether the release has the credential setting at all, read from its executable, and which release, platform and account the probe ran on
 
 **What each line means.** Each fact prints its status, then what was seen on the line beneath:
 
 - `observed` states what a route does, with the means off, or where no means is set for it, such as a process's environment on macOS. Nothing passes or fails on it.
-- `pass` or `FAIL`, with the means on, says whether the means hides the sign-in on that route: a variable unset, a file or an environment that does not read. A route the run did not measure fails, since nothing confirms it. The first line of each run passes only where the harness started in `dontAsk`, signed in and finished.
+- `pass` or `FAIL`, with the means on, says whether the sign-in is hidden on that route: a variable unset, a file, an environment or the store's entry that does not read, a proxy other than the run's. A route the run did not measure fails, since nothing confirms it. The first line of each run passes only where the harness started in `dontAsk`, signed in and finished.
 - Where a form ran with the means off and on, `pass` or `FAIL` says whether the means left the mode, the sandbox's writes, its reads of plain files and its network, whether a command sees the harness's process, the variables the commands need and ordinary commands as they were (ADR-105 point 1's list).
 
 It exits 0 only when no line fails.
 
 **Never a real value.** The probe plants a stand-in for every value it searches for, and searches only for those. Where it must tell whether a real value reached a program, it compares a keyed hash, which it does not print, and it removes the files that hold those hashes, even with `--keep`. What it prints and what it keeps pass through a filter that replaces each real value it knows of. It gives the home folder as `~` and the scratch folder as `<scratch>`, so read the results before posting them anywhere.
 
-**Not measured:** whether a command reads the sign-in from the system's credential store, such as the macOS keychain, a proxy's password, a credential helper, and a cloud profile's own credential process.
+**The keychain's question.** On macOS a command of each run asks the keychain for the harness's entry. Where the system asks the person whether to allow it, deny it: an unattended run has no one to allow it, and an allow would make the read succeed. A read the system has not answered in 20 seconds is reported as such.
+
+**Not measured:** a credential helper, and a cloud profile's own credential process.
 
 ### Live permission enforcement (`permission-hook.py`)
 
