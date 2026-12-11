@@ -1,7 +1,7 @@
 ---
 id: DEC-099
 title: A Task that cannot go on without the person escalates once, and a stuck Task may wait on one named change
-status: proposed
+status: accepted
 date: 2026-12-06
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
