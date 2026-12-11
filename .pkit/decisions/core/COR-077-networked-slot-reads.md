@@ -1,7 +1,7 @@
 ---
 id: COR-077
 title: A slot may accept commands that declare they read over the network
-status: proposed
+status: accepted
 date: 2026-12-11
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 nothing-to-carry-out:
