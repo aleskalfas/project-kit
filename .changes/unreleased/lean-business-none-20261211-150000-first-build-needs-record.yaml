@@ -1,5 +1,5 @@
 component: lean-business
-kind: minor
+kind: none
 body: >
   The lean-business capability gains a record deciding that, before a
   variant is handed over to build the product, each open assumption says
