@@ -516,6 +516,8 @@ def test_find_pr_for_branch_reads_the_base_branch(rpr, monkeypatch) -> None:
 _REVIEWED = "a" * 40
 _MOVED_TO = "b" * 40
 _BASE = "c" * 40
+#: The change's base, the merge base of `_REVIEWED` and `_BASE` (DEC-098 point 1).
+_FORK = "d" * 40
 
 
 def _wire_main(
@@ -617,6 +619,7 @@ def _wire_main(
         confined=False,
         clone=None,
         issue=None,
+        base_read=None,
     ):
         invoked.append(name)
         if briefed is not None:
@@ -633,6 +636,15 @@ def _wire_main(
         return True
 
     monkeypatch.setattr(rpr, "_post_comment", fake_post)
+    # The code host answers the change's base the briefs name (DEC-098 point 1), and
+    # nothing else a run might ask of it.
+    monkeypatch.setattr(
+        rpr,
+        "gh_run",
+        lambda argv, config, check=False: (
+            _Proc(0, f"{_FORK}\n") if "/compare/" in " ".join(argv) else _Proc(1, "", "no host")
+        ),
+    )
     head_reads = iter(heads) if heads is not None else None
     monkeypatch.setattr(
         rpr,
@@ -1021,6 +1033,141 @@ def test_read_tips(rpr, monkeypatch) -> None:
         )
         assert rpr._read_tips(99, {}) == ("", "")
     assert rpr._read_tips(None, {}) == ("", "")
+
+
+# ---- the change's base in each brief (DEC-098 point 1) -------------------
+#
+# Each brief names the change's base beside the head: the merge base of that head
+# and the base branch's head the command read. The verdict's marker keeps the base
+# branch's head.
+
+
+def _moved_on(rpr, monkeypatch, tmp_path, *, host=None):
+    """A review of a change whose base branch moved on after it branched: `main`
+    gained a commit the change does not hold. The code host answers the PR's tips
+    and the comparison of two commits from a real repository, or as `host` says;
+    each reviewer runs through the real invocation, its brief kept. Returns the
+    branch point, the change's head, the base branch's head, the briefs and the
+    posted comments."""
+    from tests.clash_repo import Repo
+
+    repo = Repo(tmp_path / "repo")
+    fork = repo.tip()
+    head = repo.edit("feat/147-x", "a.txt", 1, "the change")
+    tip = repo.edit("main", "b.txt", 1, "landed after the change branched")
+    posted: list[str] = []
+    real_invoke, real_tips = rpr._invoke_agent, rpr._read_tips
+    _wire_main(
+        rpr,
+        monkeypatch,
+        tmp_path,
+        resolution=rpr.Resolution(required_local=("reviewer", "code-reviewer")),
+        invoked=[],
+        posted=posted,
+    )
+    monkeypatch.setattr(rpr, "_invoke_agent", real_invoke)
+    monkeypatch.setattr(rpr, "_read_tips", real_tips)
+
+    def code_host(argv, config, check=False):
+        if argv[:3] == ["gh", "pr", "view"]:
+            return _Proc(0, _json.dumps({"headRefOid": head, "baseRefOid": tip}))
+        if host is not None:
+            return host(argv)
+        compared = argv[2].split("/compare/")[1].split("?")[0]
+        left, right = compared.split("...")
+        return _Proc(0, repo.git("merge-base", left, right) + "\n")
+
+    monkeypatch.setattr(rpr, "gh_run", code_host)
+    briefs: list[str] = []
+
+    def run_agent(name, brief, **_kwargs):
+        briefs.append(brief)
+        return rpr.agent_runs.AgentRun(
+            rpr.agent_runs.FINISHED,
+            exit_code=0,
+            output=f"Reviewer agent (local, {name}): APPROVED\n",
+        )
+
+    monkeypatch.setattr(rpr.agent_runs, "run_agent", run_agent)
+    return fork, head, tip, briefs, posted
+
+
+def test_each_brief_names_the_merge_base_where_the_base_branch_moved_on(
+    rpr, monkeypatch, tmp_path
+) -> None:
+    """The base branch moved on after the change branched, so its head is not the
+    change's base: every reviewer's brief names the merge base beside the head, and
+    has a judged block read its document there (DEC-091 point 1)."""
+    fork, head, tip, briefs, _posted = _moved_on(rpr, monkeypatch, tmp_path)
+    assert fork != tip
+    assert rpr.main() == 0
+    assert len(briefs) == 2
+    for brief in briefs:
+        assert f"You are reviewing its head commit {head}" in brief
+        assert (
+            f"The change's base is commit {fork}, the merge base of that head and "
+            f"`main`'s head {tip}, which this review read." in brief
+        )
+        assert f"`git show {fork}:<path>`" in brief
+        assert f"The change's base is commit {tip}" not in brief
+
+
+def test_the_verdicts_marker_keeps_the_base_branchs_head(rpr, monkeypatch, tmp_path) -> None:
+    """The marker keeps the base branch's head the command read, not the change's
+    base: by it a verdict finds its base retargeted or rewritten (DEC-028)."""
+    fork, head, tip, _briefs, posted = _moved_on(rpr, monkeypatch, tmp_path)
+    assert rpr.main() == 0
+    assert len(posted) == 2
+    for comment in posted:
+        assert comment.endswith(f"<!-- pkit-verdict sha={head} base={tip} -->\n")
+        assert fork not in comment
+
+
+def test_a_base_the_code_host_does_not_give_is_named_how_to_take(
+    rpr, monkeypatch, tmp_path, capsys
+) -> None:
+    """Where the code host gives no merge base, the run warns and every reviewer
+    still runs, its brief naming the two commits and how to take their merge base."""
+    _fork, head, tip, briefs, posted = _moved_on(
+        rpr, monkeypatch, tmp_path, host=lambda argv: _Proc(1, "", "HTTP 502: Bad Gateway")
+    )
+    assert rpr.main() == 0
+    assert len(briefs) == 2 and len(posted) == 2
+    for brief in briefs:
+        assert "could not be read from the code host" in brief
+        assert f"`git merge-base {head} {tip}`" in brief
+    err = capsys.readouterr().err
+    assert "the change's base could not be read: HTTP 502: Bad Gateway" in err
+
+
+def test_the_base_is_asked_of_the_code_host_for_the_two_commits_read(rpr, monkeypatch) -> None:
+    """The change's base is the code host's comparison of the base branch's head the
+    command read with the head reviewed; a value that is no commit id is never put in
+    the request, and an answer that names no commit is no base."""
+    asked: list[list[str]] = []
+
+    def run(argv, config, check=False):
+        asked.append(list(argv))
+        return _Proc(0, f"{_FORK}\n")
+
+    found = rpr.change_base.read(_REVIEWED, _BASE, {}, run=run)
+    assert found == rpr.change_base.BaseRead(_BASE, commit=_FORK)
+    assert asked == [
+        [
+            "gh",
+            "api",
+            f"repos/{{owner}}/{{repo}}/compare/{_BASE}...{_REVIEWED}?per_page=1",
+            "--jq",
+            ".merge_base_commit.sha",
+        ]
+    ]
+    asked.clear()
+    unread = rpr.change_base.read("main", _BASE, {}, run=run)
+    assert not unread.commit and unread.problem
+    assert asked == []
+    garbled = rpr.change_base.read(_REVIEWED, _BASE, {}, run=lambda *a, **k: _Proc(0, "null\n"))
+    assert not garbled.commit
+    assert garbled.problem == "the code host's answer names no commit"
 
 
 # ---- fresh-verdict skip and --force (#1178) --------------------------
