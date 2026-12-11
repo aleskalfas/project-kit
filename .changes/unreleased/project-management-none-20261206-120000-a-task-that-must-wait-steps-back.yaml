@@ -37,15 +37,11 @@ body: >
   `escalation` by default, marked by bootstrap, which creates it unasked
   in a project with no substrate map where the name is free; otherwise
   another name or none, as the person answers at a terminal when
-  bootstrap or migrate asks, which no flag answers, written into the
-  project's committed configuration and counted once landed, an answer
-  typed in a checkout and not yet landed only sparing that checkout the
-  question and the hold; and while one of project-management's upgrade
-  steps is not recorded, the label's among them until that question is
-  answered, the existing check that bootstrap has run refuses
-  project-management's commands that can change something, a declined
-  change counting as handled, bootstrap recording a step whose work it
-  sees done, and a step known by its version folder and file name. Together they refine DEC-006, DEC-017,
+  bootstrap asks, which no flag answers, written into the project's
+  committed configuration and counted once landed; and that where no
+  such label can be made the mirror is off, pre-check warns and says
+  how to set a name, escalations work and are listed as before, and no
+  command refuses for the label. Together they refine DEC-006, DEC-017,
   DEC-026, DEC-028, DEC-035, DEC-042, DEC-059, DEC-063,
   DEC-064, DEC-081, DEC-082, DEC-086, DEC-091, DEC-092 and DEC-094 in
   place; DEC-097 overturns DEC-060 in part, and DEC-099 overturns
