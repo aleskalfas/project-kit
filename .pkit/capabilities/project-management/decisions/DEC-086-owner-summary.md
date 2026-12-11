@@ -35,7 +35,7 @@ The maintainer decided on 28 November that a summary written at each change of o
 
 ### 1. A write on one issue folds that issue's comments
 
-Whatever allows or refuses a write on one issue folds that issue's comment log, and its verdict never turns on the summary: the clash guard (DEC-035 point 6), the check before writing as the owner (DEC-059 point 9), the release that a close or a move back from In Progress makes, a handoff (DEC-035 point 4), and a take's checks (point 5). This holds in every project with a topology, whether or not it keeps summaries.
+Whatever allows or refuses a write on one issue folds that issue's comment log, and its verdict never turns on the summary: the clash guard (DEC-035 point 6), the check before writing as the owner (DEC-059 point 9), the release that a close or a move back from In Progress or Review makes (refinement per [project-management:DEC-097-step-back] point 3), a handoff (DEC-035 point 4), and a take's checks (point 5). This holds in every project with a topology, whether or not it keeps summaries.
 
 - **Judged as the fold judges.** The comments are folded in the order of their ids. Each claim is judged against the seats' holders, which come from folding each seat's state issue, never from a summary or a seat's region. A handoff to a seat counts as that seat's claim, made when the handoff was posted. An end event, a release or an abandon, ends the claims of its number made before it, in every clone's fold, though it names too the seat, the number and the clone's key of the claim it ends, read from that claim's event, as a handoff names its target's ("Why end events name the seat and key, and end claims by number"). An end event for a claim that names no seat names none. The lower number breaks a tie among the claims that count or cannot be judged (DEC-035 point 6).
 - **The whole log.** The read takes the whole log, paged to its end, as DEC-059's Implications have every fold do: one call for most issues, which hold fewer comments than one call returns. So it holds every claim, with its renewals, its handoffs and its build's wait events ([project-management:DEC-063-task-builder] point 6), and every claim the fold cannot judge, wherever it lies ("Why a write reads the whole log").
@@ -56,7 +56,7 @@ The topology holds the summaries' place among the settings its seats share (DEC-
 Each issue of work that an instance owns carries a summary that names the owner's seat. pkit writes it whenever the owner changes:
 
 - a claim, at the issue's creation or at a take, and a handoff to another seat
-- a release, an abandon, a close and a move back from In Progress
+- a release, an abandon, a close and a move back from In Progress or Review (refinement per [project-management:DEC-097-step-back] point 3)
 - a change of assignee made through pkit, which strips the owner (DEC-035 point 5)
 
 A renewal changes no owner, and writes no summary. An issue that no instance owns carries none.
