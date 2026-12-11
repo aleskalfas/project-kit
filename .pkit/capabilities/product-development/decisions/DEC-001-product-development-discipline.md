@@ -38,7 +38,7 @@ This record decides what the capability carries and leaves out, who decides in i
   - the product's *context*: what in the world bears on it, its principles among them;
   - the *intended experience*: what the product means its people to feel, understand or be able to do, and the interaction between them and the product that brings it about;
   - the *qualities* the product must have for that interaction;
-  - each *product choice*, naming the qualities it serves and the principle uses it rests on;
+  - each *product choice*, naming the qualities it serves, the principle uses it rests on and the factors it answers (refinement per [product-development:DEC-002-product-data-model]);
   - *experience tests* with the product's own people, which test whether a principle use holds for them.
 - **For the product's whole life.** A change to the product goes through the same chain: a new product choice names what it rests on, and a product choice whose principle use loses its support shows as at risk (point 5). The chain is no first phase that ends when building starts.
 - **Beside the chain, research,** which informs and never validates (point 8).
@@ -82,7 +82,7 @@ Until then a project runs its route by its own means, and this capability holds 
 
 ### 5. Support is worked out, never written
 
-Support is worked out from what is attached, and nobody writes it.
+Support is worked out from what is attached, and nobody writes it. A verdict, a test or an experiment taken against an earlier version of what it judged counts for nothing until the person confirms that it still holds, so the latest that judged what it serves as it now stands is the one that counts (refinement per [product-development:DEC-002-product-data-model] point 7).
 - **A principle's support** comes from research alone, since it is kept across products:
   - **assumed:** no research cited for it;
   - **researched:** research the person accepted as applying to it. A note a researcher saved waits on the person, and research the person found against the principle is shown beside it, for them to judge.
@@ -95,9 +95,9 @@ The person's judgement stays where it is needed: whether a study applies, what a
 ### 6. A principle use is a record of its own
 
 Each principle use is a record of its own, "this principle, in this product":
-- **its argument:** in this product's setting, which product choices act on people, the mechanism through which they work, and the outcome expected;
+- **its argument:** in this product's setting, the mechanism through which its product choices work on people, and the outcome expected. Which product choices act on people through it is worked out from the choices that name the principle use, never written in the argument (refinement per [product-development:DEC-002-product-data-model] point 9);
 - **its tests:** the experience tests run in this product, and the lean-business experiments linked to it, so its support is this product's. A test that fails in one product contradicts the principle *there*, and leaves another product's principle use as it was;
-- **what it rests on:** its principle and the product's intended experience, so a change to either asks for the principle use to be looked at again (COR-050);
+- **what it rests on:** its principle and the product's intended experience, each kept as a fingerprint, so a change to either asks for the principle use to be looked at again (refinement per [product-development:DEC-002-product-data-model] point 7);
 - **what rests on it:** a product's choices name the principle use, never the bare principle.
 
 A principle carried into a new product is a new principle use, with the argument that its mechanism holds there.
@@ -128,8 +128,8 @@ A later record decides the save, the researcher and the point.
 - **Back to lean-business.** A principle that bears on the business model may be written into a canvas entry by the person and tested there. The capability writes nothing of lean-business's.
 - **Out to the capabilities that build.** By a later record (point 2). How a visual brief refers to a principle is visual-communication's to decide.
 - **Work tracking.** Where a work tracker is installed, the capability meets it only through the work-tracking role, never by a capability's name (COR-053). The form is a later record's (point 2).
-- **Others rest on it.** A page or an analysis artefact may anchor on a principle or a principle use as on any artefact (COR-050). The capability names none of them.
-- **Within one repository, by the person's choice.** A product keeps the principles it uses in its own repository, and a principle use anchors on a principle there: an anchor is read within its own repository, and an anchor kind a capability registers must resolve without the network (COR-050 point 2). A principle reaches another repository only as a copy, copied by hand or pulled whole from a component pinned to the repository that keeps it (COR-041). A synced copy is never a place (COR-050 point 14), so there a principle use could anchor it only by its path, and each sync that brings a change would flag it. Whether to share principles that way is open, by a record of its own.
+- **Others rest on it.** A page or an analysis artefact may anchor on a principle or a principle use through the anchor kind the capability registers (COR-050 point 2; refinement per [product-development:DEC-002-product-data-model] point 12). The capability names none of them.
+- **Within one repository, by the person's choice.** A product keeps the principles it uses in its own repository, and a principle use names its principle there by its id, since the check resolves a reference only within the folder it validates (COR-029 point 3). A principle reaches another repository only as a copy, copied by hand or pulled whole from a component pinned to the repository that keeps it (COR-041). Whether to share principles that way is open, by a record of its own; a principle's id carries its origin, so a copy keeps its id (refinement per [product-development:DEC-002-product-data-model] point 6).
 
 ### 10. Shipped with the methodology, and a project's knowledge stays the project's
 
@@ -167,7 +167,7 @@ A later record decides the save, the researcher and the point.
 
 **Why one general researcher.** It makes research work from a product's first day. A researcher of one field is sharper, and is added where the general one is not enough.
 
-**Why within one repository.** It is the simplest arrangement the anchors support with no further record, and the person's first product needs no more. Sharing principles across repositories as a synced library is open, by a record of its own, when several products want it.
+**Why within one repository.** It is the simplest arrangement the check resolves with no further record, and the person's first product needs no more. Sharing principles across repositories as a synced library is open, by a record of its own, when several products want it (refinement per [product-development:DEC-002-product-data-model]).
 
 **Why the later parts wait.** The route, the hand-on and running a product have run for no product yet, and building them before a real product needs them guesses at what it will need (COR-007).
 
@@ -188,5 +188,5 @@ A later record decides the save, the researcher and the point.
 - **The capability is stamped** through the capability-author skill, on a base that holds lean-business, so that this record's references to lean-business's records resolve. Its package declares the alias `product` and requires the evidence capability.
 - **This record lands no earlier than lean-business's records,** which it rests on (core rule 2).
 - **Its README** credits its sources (point 11), says what the name means, that the capability builds nothing and what its first release does not do, and gives the chain in order.
-- **Later records** decide its data: the places of the context, factors, principles, principle uses, the intended experience, qualities, product choices and experience tests; how evidence is kept for a factor; the anchors between them, and whether research against a principle reaches its principle uses, since a principle use is asked to be looked at again only when its principle's text changes (COR-050 point 6); a principle's identity, which must not depend on its path or its repository, so that a copy or a later shared library needs no change of ids; and whether only a committed specification counts toward a principle use. They also decide its research save, its researcher and the point that accepts researchers, and each part point 2 leaves for later, each before it is built.
+- **[product-development:DEC-002-product-data-model] decides its data:** the places of the context, factors, principles, principle uses, the intended experience, qualities, product choices and experience tests; how evidence is kept for a factor; what rests on what, and whether research against a principle reaches its principle uses; a principle's identity, which depends neither on its path nor on its repository; and whether only a committed specification counts toward a principle use (refinement per [product-development:DEC-002-product-data-model]). Later records decide its research save, its researcher and the point that accepts researchers, and each part point 2 leaves for later, each before it is built.
 - **No accepted record is edited.** This record decides nothing against a record the project receives from elsewhere.
