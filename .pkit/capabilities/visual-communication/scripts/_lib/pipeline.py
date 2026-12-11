@@ -1356,7 +1356,7 @@ def brand_findings(
       brand's among the versions read (`drawing-unnamed`). Where no version read holds the
       top, it takes the place of the engine's finding that the drawing draws no layout of a
       top. And each of two drawings or more of one layout (`drawing-twice`).
-    - **Asks the brand's owner for attention, never failing:** a drawing of a top that a
+    - **Asks the brand's releaser for attention, never failing:** a drawing of a top that a
       brand nearer the root of its chain serves, to remove it (`drawing-base-serves`); and
       each thing a drawing that draws does not take of what its top declares
       (`drawing-lacks`, `layout.Component.untaken`).
@@ -1369,7 +1369,7 @@ def brand_findings(
     (`held_top_findings`), of no layout of a top, unnamed or twice, takes none of the
     others. A file that cannot be read is the engine's to report."""
     label, said = brand.label, brand.said
-    who = f"the owner of {brand.scope.said(brand.name)}"
+    who = f"the releaser of {brand.scope.said(brand.name)}"
     declared, held = _declared(brand)
     kept = brand_drawings(brand).kept
     found: list[Finding] = []

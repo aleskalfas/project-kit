@@ -18,7 +18,7 @@ DEC-012).
   or passes it on, and a text part shows it as one text, a path to a paragraph (DEC-056
   points 1 and 2). A field or a slot whose schema admits a list of entries that are not
   mappings, and carries neither mark, holds no items, runs or paths, which asks the
-  component's owner for attention (`list-unmarked`, point 5);
+  component's releaser for attention (`list-unmarked`, point 5);
 - `options`: each a list of words, the first the default; or `{item: <list field>}`,
   which names an item of that list by its id; or `{item: <list field>, point: true}`,
   which names an item and one of its exposed points, `{item: <id>, point: <name>}`. Such
@@ -1254,7 +1254,7 @@ class Component:
         # In a brand's drawing, each option or field of runs a switch of it reads, with each
         # word a switch on it leaves out, by the key path of the first such switch; and each
         # field of runs a part passes on, by the key path where it does (DEC-009 point 9,
-        # DEC-012 point 8). Each asks the brand's owner for attention, never failing.
+        # DEC-012 point 8). Each asks the brand's releaser for attention, never failing.
         self.switch_gaps: dict[str, dict[str, str]] = {}
         self.runs_passed: dict[str, str] = {}
         # The one layout of a top whose one layout is the whole top.
@@ -1296,7 +1296,7 @@ class Component:
         # point 1).
         self.paths = paths_of(self.fields)
         self.path_lists = frozenset(name for name in self.paths if name in self.lists)
-        # What asks the component's owner for attention, never failing, as `(code, key
+        # What asks the component's releaser for attention, never failing, as `(code, key
         # path, message)`: a list that holds no items, runs or paths (DEC-056 point 5).
         self.attention: list[tuple[str, str, str]] = []
         # The parts each part names under `lies-over` that it lies over, by its name, each
@@ -2092,7 +2092,7 @@ class Component:
                     )
                 elif ours in self.runs and self.draws is not None:
                     # A brand's drawing that passes it on takes none of its runs, which asks
-                    # the brand's owner for attention (DEC-012 points 2 and 8).
+                    # the brand's releaser for attention (DEC-012 points 2 and 8).
                     self.runs_passed.setdefault(ours, f"{where}.fields.{theirs}")
                 elif ours in self.runs:
                     self._shape(
@@ -2843,7 +2843,7 @@ class Component:
         `$ref` leads to a marked schema; a marked field holds a path or a list of paths
         (`paths_problem`). Each field or such slot whose schema admits a list of entries that
         are not mappings, and that carries neither the mark of runs nor that of paths, asks
-        the component's owner for attention (`LIST_UNMARKED`): such a list holds no items,
+        the component's releaser for attention (`LIST_UNMARKED`): such a list holds no items,
         runs or paths. A field that holds a top's pages holds pages, which the check reads
         as mappings, so it takes none. A top's own drawing of a layout, and a brand's, leave
         all of this to the top that declares it."""
@@ -2922,7 +2922,7 @@ class Component:
         them (DEC-012 point 2), and its runs' signs and grounds (DEC-036 point 3). It names
         each of their words and no other. In a brand's
         drawing, a word it leaves out is one the drawing does not take, which asks the
-        brand's owner for attention and never fails (`switch_gaps`, DEC-009 point 9, DEC-012
+        brand's releaser for attention and never fails (`switch_gaps`, DEC-009 point 9, DEC-012
         point 8); a word the top does not declare still fails."""
         if not (isinstance(value, Mapping) and SWITCH in value):
             check(where, value)
@@ -3288,12 +3288,12 @@ def unread_token_findings(
     """A finding for each component token `component` declares that its file reads nowhere
     (DEC-035 point 9), in its file `file` of the library version `library`. A brand's value
     for it is only wasted, so none fails. In an experimental component it asks the
-    library's owner for attention, since the component may drop the token at once; in a
+    library's releaser for attention, since the component may drop the token at once; in a
     stable or deprecated one it states a fact, since the token stays until the library's
     next major (DEC-035 point 6). A brand's drawing carries no status, so one of its tokens
     is kept only where it is among `kept`, the tokens its brand gives a value or opens,
-    which it states as a fact, and asks the brand's owner for attention otherwise (DEC-034
-    point 8, DEC-044 point 4). The owner is named by `said`, the library as a message names
+    which it states as a fact, and asks the brand's releaser for attention otherwise (DEC-034
+    point 8, DEC-044 point 4). The releaser is named by `said`, the library as a message names
     it, by its name and its place (DEC-084 point 4), else by its name."""
     name = component.use.partition("/")[0]
     said = said or f"`{name}`"
@@ -3321,7 +3321,7 @@ def unread_token_findings(
                 where=f"{TOKENS}.{path.rpartition('.')[2]}",
                 fix="" if promised else "read it where a part draws, or take it out of `tokens`",
                 library=library,
-                who="" if promised else f"the owner of {said}",
+                who="" if promised else f"the releaser of {said}",
             )
         )
     return found
@@ -3366,7 +3366,7 @@ def own_drawing_findings(component: Component, *, file: str, library: str) -> li
     """A call for attention for each break, in a top's own drawing of a layout, of the rule
     that names what shows a field after the field (`Component.field_breaks`, DEC-034 point
     5), in its file `file` of the version `library`: what the field shows would take
-    another trace id under a brand's drawing. It names the top's owner, and never fails,
+    another trace id under a brand's drawing. It names the top's releaser, and never fails,
     since the drawing was accepted before the rule."""
     drawings = [("", component)] if component.drawn is not None else []
     drawings += [(f"layouts.{name}.", each) for name, each in sorted(component.drawings.items())]
@@ -3378,7 +3378,7 @@ def own_drawing_findings(component: Component, *, file: str, library: str) -> li
             file=file,
             where=f"{at}{where}",
             fix="name the part that shows each field after the field, in a version of its own",
-            who="the top's owner",
+            who="the top's releaser",
             library=library,
         )
         for at, drawing in drawings
@@ -3580,7 +3580,7 @@ class Context:
                         fix=f"mark the field `{PATHS}: true` where its entries are paths, or "
                         "give its `items` the type `object`, where they are items",
                         library=self.library(use),
-                        who="the component's owner",
+                        who="the component's releaser",
                         extra={"component": use},
                     )
                 )
