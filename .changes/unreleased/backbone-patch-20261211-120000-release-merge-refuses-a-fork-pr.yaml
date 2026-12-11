@@ -1,0 +1,10 @@
+component: backbone
+kind: patch
+custom:
+  category: Security
+body: >
+  `pkit release merge` refuses a release PR whose head is in another
+  repository, a fork, before anything is merged or deleted, since release PRs
+  come only from the repository itself. A PR for which `gh` does not say where
+  its head is is refused the same way. A release PR from the repository
+  itself merges as before.

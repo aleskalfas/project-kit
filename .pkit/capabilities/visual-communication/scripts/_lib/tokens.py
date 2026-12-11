@@ -87,7 +87,7 @@ format may add:
 - *A typography role set tight on purpose* (DEC-053 point 4): its token holds
   `tight-lines: true` alone in the capability's extension key, and any other key or value
   there, or `tight-lines` on a token of another type, is refused as `tokens-shape`. In a
-  group's `$extensions` it says nothing, and asks the brand's owner for attention,
+  group's `$extensions` it says nothing, and asks the brand's releaser for attention,
   `tight-lines-refused`. `Brand.step_of` reads where a role's line height comes from, and
   whether its token carries the word, for the check of letters across lines.
 - *A picture role's value* is an empty group at the role's path, with no `$type`, since
@@ -2508,7 +2508,7 @@ class _BrandReader:
 
     def _group_word(self, node: Mapping[str, Any], prefix: str, file: str) -> None:
         """`tight-lines` in a group's `$extensions` says nothing, since the word speaks for
-        one role's step: it asks the owner of the brand for attention, naming the role's
+        one role's step: it asks the releaser of the brand for attention, naming the role's
         token as where the word lies, and fails nothing (DEC-053 point 4). A picture role's
         group is read as its value instead (`_picture`)."""
         extensions = node.get("$extensions")
@@ -2525,7 +2525,7 @@ class _BrandReader:
             ATTENTION,
             fix=f"take `{TIGHT_LINES}` out of {group}'s `$extensions`, and write it on the token "
             f"of each role whose lines are set tight on purpose",
-            who=f"the owner of the brand {self.scope.said(self.name)}",
+            who=f"the releaser of the brand {self.scope.said(self.name)}",
         )
 
     def _token(self, node: Mapping[str, Any], path: str, inherited: str | None, file: str) -> None:
@@ -3039,7 +3039,7 @@ class _BrandReader:
                         ATTENTION,
                         fix=f"move `{path}` to a group of the brand's own: only {said} and "
                         f"the brands built on it give {theirs} values",
-                        who=f"the owner of the brand {self.scope.said(self.name)}",
+                        who=f"the releaser of the brand {self.scope.said(self.name)}",
                     )
                 elif library not in self.reached:
                     self._keep(
@@ -3052,7 +3052,7 @@ class _BrandReader:
                         ATTENTION,
                         fix=f"name {said} in `builds-on` to give {theirs} values, or move "
                         f"`{path}` to a group of the brand's own",
-                        who=f"the owner of the brand {self.scope.said(self.name)}",
+                        who=f"the releaser of the brand {self.scope.said(self.name)}",
                     )
                 elif role is None and declared.brand and not under_tokens:
                     self._keep(
@@ -3437,7 +3437,7 @@ class _BrandReader:
                         level=ATTENTION,
                         fix=f"give `{pair.under}` an opaque colour in `{key}`, or judge the "
                         f"contrast where it is drawn",
-                        who=f"the owner of the brand {self.scope.said(self.name)}",
+                        who=f"the releaser of the brand {self.scope.said(self.name)}",
                     )
                     continue
                 ratio = contrast_ratio(text, under)
