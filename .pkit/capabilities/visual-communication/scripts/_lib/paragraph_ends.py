@@ -55,13 +55,13 @@ FIX = (
 def kept_word_ends(
     scene: Mapping[str, Any],
     added: Mapping[str, Collection[int]],
-    owner: Callable[[str], str],
+    releaser: Callable[[str], str],
 ) -> list[Finding]:
     """For each text `scene` holds, a finding for each of its paragraphs that a line feed
     written in the text ends on a word the rules of the scene's language keep off a line's
     end, where the text goes on after the line feed, in drawing order. `added` gives, for
     each text by its trace, the places of the paragraphs that a line feed the engine added
-    ends, which are not read; `owner`, who corrects a library version, `<name>@<version>`,
+    ends, which are not read; `releaser`, who corrects a library version, `<name>@<version>`,
     for a text no content gives that a library's component shows."""
     language = str(scene.get("language", ""))
     rules = rules_of(language)
@@ -80,7 +80,7 @@ def kept_word_ends(
             start, word = kept
             said = _said(index + 1, word, language)
             run = _run_at(paragraphs[index], start)
-            found.append(_finding(said, run, trace, language, shows, owner))
+            found.append(_finding(said, run, trace, language, shows, releaser))
     return found
 
 
@@ -131,13 +131,13 @@ def _finding(
     trace: str,
     language: str,
     shows: Mapping[str, Any],
-    owner: Callable[[str], str],
+    releaser: Callable[[str], str],
 ) -> Finding:
     """The call for attention `said`, where the run `run` of the text `trace` is written
     (DEC-075 point 2): the content file of `language`, at the run's key path, where the
     content gives its text; else the file of the component the group `shows` names, at the
     text's trace: the piece's own, for its author, or a library version's, for whoever
-    `owner` names."""
+    `releaser` names."""
     source = str((run.get("sources") or {}).get("text", ""))
     place = {"place": trace}
     if source.startswith(CONTENT):
@@ -161,6 +161,6 @@ def _finding(
         trace,
         FIX,
         library=held,
-        who=owner(held),
+        who=releaser(held),
         extra=place,
     )

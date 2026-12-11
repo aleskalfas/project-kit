@@ -121,8 +121,10 @@ def test_a_brand_brief_of_no_binding_in_a_released_brand_asks_its_owner_for_atte
     root = drawing_project(tmp_path, picture=False)
     brief_in(brand(root), WORDS)
     list_drawing_libraries(root, released=True)
-    owner = "the owner of `test-brand` (at `test-brand/brand`), who corrects it in a new release"
-    assert on_briefs(root) == [("binding", "attention", owner)]
+    releaser = (
+        "the releaser of `test-brand` (at `test-brand/brand`), who corrects it in a new release"
+    )
+    assert on_briefs(root) == [("binding", "attention", releaser)]
 
 
 def test_a_brand_brief_of_no_binding_in_a_shipped_brands_copy_names_whoever_maintains_it(
