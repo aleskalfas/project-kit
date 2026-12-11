@@ -90,12 +90,12 @@ Beside the chain sits research, which informs and never validates. A change to t
 
 ## Your files, research and the guide
 
-- **Your files.** A project keeps its principles in a shared `principles/` folder and each product in a folder of its own under `products/`, both inside one folder at the repository's root, `product-development/` unless you record another before the first ([product-development:DEC-002-product-data-model] points 1 and 3). Every file is YAML, bound to a schema the capability ships, and written by its commands, each judgement on your word (point 2).
+- **Your files.** A project keeps its principles in a shared `principles/` folder and each product in a folder of its own under `products/`, both inside one folder: `product-development/` at the repository's root, unless you record another before the first ([product-development:DEC-002-product-data-model] points 1 and 3). Every file is YAML, bound to a schema the capability ships, and written by its commands, each judgement on your word (point 2).
 - **One file for each thing something else rests on,** so a change flags only what rests on it, and an argument is kept apart from what was found about it (point 4).
 - **A principle's id carries its origin,** a short name you give the repository's principles with the first one, such as `habits-lab--pri-007`, so a copy keeps its id (point 6).
-- **Needs a look.** Each judgement keeps a fingerprint of what it rests on. Where that changes, the record shows as needing a look, and you edit it or confirm, with a reason, that it still holds (point 7).
-- **Research.** On your yes, a researcher searches the web for one question about one principle or factor, and saves a note beside it ([product-development:DEC-003-product-research] point 1). A note moves nothing until you give a verdict on each study it cites (point 3), and a researcher is given the id it serves and the question you said yes to, and nothing else of your product (point 5).
-- **The guide.** You start a session as the guide to work on a product. It has no web tools and starts only the general researcher ([product-development:DEC-004-product-guide] point 6). It commits on your word and never pushes (point 8).
+- **Needs a look,** in a later release. Each judgement keeps a fingerprint of what it rests on. Where that changes, the record shows as needing a look, and you edit it or confirm, with a reason, that it still holds (point 7).
+- **Research.** In a later release, on your yes, a researcher searches the web for one question about one principle or factor, and saves a note beside it ([product-development:DEC-003-product-research] point 1). A note moves nothing until you give a verdict on each study it cites (point 3), and a researcher is given the id it serves and the question you said yes to, and nothing else of your product (point 5).
+- **The guide,** in a later release. You start a session as the guide to work on a product. It has no web tools and starts only the general researcher ([product-development:DEC-004-product-guide] point 6). It commits on your word and never pushes (point 8).
 
 The capability does not use *design*, *experiment*, *check*, *decision*, *use case* or *feature* for its own things, since the methodology and the capabilities beside it use them for their own (point 4).
 
@@ -112,7 +112,7 @@ Its commands answer to `pkit product` (point 4). Start with `pkit product status
 
 ## The location's files
 
-Every file is YAML, written by the commands in one fixed layout, so a command changes a file only where its content changes, and names the schema it is bound to in `pkit_schema` ([product-development:DEC-002-product-data-model] points 2 and 12):
+A command writes each file in one fixed layout, so it changes a file only where its content changes, and names in `pkit_schema` the schema the file is bound to ([product-development:DEC-002-product-data-model] points 2 and 12):
 
 ```
 product-development/                  the location, unless you record another
@@ -125,16 +125,16 @@ product-development/                  the location, unless you record another
 
 - **The location** is recorded by `pkit product set-location <path>`, or by the first command that writes, in the capability's configuration, `.pkit/capabilities/product-development/project/config.yaml`, bound to `product-development:config`. It lies inside the repository, below its top, outside `.pkit/` and any hidden folder, and is reached through no link. It moves only while it holds none of the capability's files: move the folder first. The first write is refused where the default folder already holds files of another kind.
 - **A principle,** `product-development:principle`, holds its id, title, statement, field and mechanism, and may hold its statement in full and where it holds.
-- **Its research file,** `product-development:research`, names the principle it serves and lists each study's verdict: `applies`, `does-not-apply` or `goes-against`, with who gave it, the day and the fingerprint of the principle it judged. The study is the slug of a record of the evidence file in the same folder. A verdict whose fingerprint no longer matches the principle counts for nothing until you give it again (point 7).
-- **The ids given,** `product-development:numbering`, keep the highest number each numbering has given, so a number is never given again, even once its file is gone. A new number is one past the larger of the one kept and the highest the files hold, so a file lost or merged by hand to a lower number gives no number twice (point 6). A write takes a lock on the capability's folder while it numbers.
+- **Its research file,** `product-development:research`, names the principle it serves and lists each study's verdict: `applies`, `does-not-apply` or `goes-against`, with who gave it, the day and the fingerprint of the principle it judged. The study is the slug of a record of the evidence file in the same folder. A verdict whose fingerprint no longer matches the principle counts for nothing until you confirm it still holds (point 7). This release confirms one only by giving the verdict again, which replaces the earlier one.
+- **The ids given,** `product-development:numbering`, keep the highest number each numbering has given, so a number is never given again, even once its file is gone. A new number is one past the larger of the one kept and the highest the files hold, so a file lost or merged by hand to a lower number gives no number twice (point 6). Two commands run at once never give the same number.
 
 ### Ids
 
-A principle's id is `<origin>--pri-<NNN>`, such as `habits-lab--pri-007`: the origin you give with the first principle, recorded once in the configuration, the kind `pri`, and a number of at least three digits (point 6). The origin is lower-case words of letters and digits, the first beginning with a letter, joined by single hyphens. A reference to a principle is written `[principle:<id>]`.
+A principle's id is `<origin>--pri-<NNN>`: the origin, recorded once in the configuration, the kind `pri`, and a number of at least three digits (point 6). The origin is lower-case words of letters and digits, the first beginning with a letter, joined by single hyphens. A reference to a principle is written `[principle:<id>]`.
 
 ### Fingerprints
 
-A verdict keeps the fingerprint of the principle it judged: `{form, sha256}`, the SHA-256 of the canonical text of the principle's content, its binding left out (point 7). Form 1 first drops each key whose value is null, an empty list or an empty mapping, then writes the canonical text of the JSON Canonicalization Scheme, RFC 8785. So a change of layout, key order, quoting or comments leaves a fingerprint as it was, and a change of words does not.
+A verdict keeps the fingerprint of the principle it judged: `{form, sha256}`, a hash of the principle's content, its binding left out (point 7). A change of layout, key order, quoting or comments leaves a fingerprint as it was, and a change of words does not.
 
 ## Commands
 
