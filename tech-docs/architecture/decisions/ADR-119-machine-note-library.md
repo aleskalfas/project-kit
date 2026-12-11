@@ -48,7 +48,7 @@ Say the trip planner's build of "Cache flight prices" ends and its hand-back is 
 
 - **Where.** The capability's audit-log schema, extended additively through the schema procedure, with no change of its version and no rename. The comment house style's schema stays about presentation alone.
 - **What it holds,** for each kind: its name and version, its reader category (DEC-101 point 6), the hidden lines a released writer of the kind writes after its stamp, which the frame check accepts, and the readers that match it, a prompt that names its marker among them. It also holds the bare markers the comment commands let through (DEC-101 point 7), each with the reader of it, if any, and when that reader ends.
-- **Read by tests, not by the seams.** The seams keep deciding in code; the registry is what a test reads to fail a seam whose reader does not behave as its declared category says.
+- **Read at run time by the library alone, and by tests.** The library's frame check reads from it each granting kind's released hidden lines, and the comment commands' refusal, through the library, its bare markers let through, so no command keeps a copy of either. The seams never read it and keep deciding in code; a test reads it to fail a seam whose reader does not behave as its declared category says.
 - **A kind another capability declares** is declared in that capability's own files and collected by project-management, as label contributions are ([ADR-038](ADR-038-contribution-collector.md)), its type carrying the declaring capability's prefix.
 
 ### 4. Nothing below the provenance footer
@@ -62,9 +62,9 @@ The region helper writes nothing after a body's provenance footer, and reads not
 
 ### 6. Old notes are the tests' input, and today's readers their oracle
 
-- **A corpus of real old notes,** one or more of each form a released pkit wrote, each with where it came from, every tail a granting kind was ever posted with among them. The registry's list of each granting kind's released hidden lines is generated from it, so the frame check accepts every tail ever released.
-- **Today's readers frozen as oracles.** Each reader's present pattern is kept in the tests. A reader moved onto the library gives the oracle's answer on the whole corpus, save for the three moves DEC-101 point 3 names as behaviour changes, whose tests name each case they now treat otherwise. Each writer moved onto the library writes the oracle's bytes, save DEC-101 point 3's two additions, listed by writer.
-- **Every literal is registered.** A test over every capability's scripts, agent definitions and prompts finds each hidden pkit literal and each prefix a reader matches by, and fails where one is missing from the registry, where one is written outside the library save named exceptions, or where a copy of the decision-author check or of the write check appears outside it.
+- **A corpus of real old notes,** one or more of each form a released pkit wrote, every tail a granting kind was ever posted with among them. It is gathered from the writers' own history in the repository, each form taken from the code of the released tags that wrote it and kept with that tag and writer, never scraped from a tracker. The registry's list of each granting kind's released hidden lines is generated from it, so the frame check accepts every tail ever released.
+- **Today's readers frozen as oracles.** Each reader's present pattern is kept in the tests. A reader moved onto the library gives the oracle's answer on the whole corpus, save for the four DEC-101 point 3 names as behaviour changes, whose tests name each case they now treat otherwise. Each writer moved onto the library writes the oracle's bytes, save DEC-101 point 3's two additions, listed by writer.
+- **Every literal is registered.** A test over every capability's scripts, agent definitions and prompts finds each hidden pkit literal and each prefix a reader matches by, and fails where one is missing from the registry, where one is written outside the library save named exceptions, or where code outside it calls GitHub's endpoint for an account's permission on the repository, which only the write check calls.
 
 ## Rationale
 
@@ -76,7 +76,7 @@ The region helper writes nothing after a body's provenance footer, and reads not
 
 **Why an unreadable value, not nothing.** A reader that restricts must know an unreadable note is there, and of its kind, to hold on it; nothing reads the same as no note, which is what leaves two readers open today.
 
-**Why a registry the tests read.** A kind's category and released lines are facts a test can hold the seams to, and a new kind registered there is seen by the test that finds every literal, so a reader cannot quietly grow outside the mechanism.
+**Why a registry the library and the tests read.** A kind's category and released lines are facts a test can hold the seams to, and a new kind registered there is seen by the test that finds every literal, so a reader cannot quietly grow outside the mechanism. The frame check and the refusal need the released lines and the markers let through when they run; reading them from the registry, through the library, keeps one list where a second copy could drift.
 
 **The cost.** Every existing reader and writer is touched once, with a test corpus to gather and keep. A component outside project-management that one day needs a note's parser waits for the library to move, through a record of its own.
 
