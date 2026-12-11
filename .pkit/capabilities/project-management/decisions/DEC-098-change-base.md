@@ -1,7 +1,7 @@
 ---
 id: DEC-098
 title: A change's base is the merge base of its head and its base branch, and the briefs name it
-status: proposed
+status: accepted
 date: 2026-12-06
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
