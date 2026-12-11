@@ -554,11 +554,15 @@ class Finding:
       continuation lines and sub-items kept under it, unindented to the
       item's own text, joined by newlines; the tag stays where it was written.
     * `tagged` — whether the item began with a tag, or with an alias of one.
+    * `judged` — for a judged block, written `[block] (judged: <the line>)`,
+      the line it judges, as its document words it; "" for any other finding
+      ([project-management:DEC-091-judged-blocks] point 1).
     """
 
     tag: str
     text: str
     tagged: bool
+    judged: str = ""
 
     @property
     def first_line(self) -> str:
@@ -599,6 +603,32 @@ def _tag_of(text: str, token: str | None) -> str | None:
     if word == _BY_VERDICT:
         return TAG_ADVISORY if token == APPROVED else TAG_BLOCK
     return TAG_ALIASES.get(word)
+
+
+#: What follows a judged block's tag: `(judged: <the line>)`, its parentheses
+#: balanced, so a line that holds parentheses of its own is read whole.
+_JUDGED_OPENING = re.compile(r"\s*\(judged:\s*", re.IGNORECASE)
+
+
+def _judged_of(text: str) -> str:
+    """The line a judged block's first line `text` judges, or "": only a
+    `[block]` tag itself, never an alias of it, followed by `(judged: …)`
+    makes one (DEC-091 point 1)."""
+    match = _TAG_RE.match(text)
+    if match is None or match["word"].lower() != TAG_BLOCK:
+        return ""
+    opening = _JUDGED_OPENING.match(text, match.end())
+    if opening is None:
+        return ""
+    depth = 1
+    for at in range(opening.end(), len(text)):
+        if text[at] == "(":
+            depth += 1
+        elif text[at] == ")":
+            depth -= 1
+            if depth == 0:
+                return text[opening.end() : at].strip()
+    return ""
 
 
 def _columns(line: str) -> int:
@@ -691,6 +721,7 @@ def findings(body: str) -> list[Finding]:
                 tag=tag or TAG_ADVISORY,
                 text="\n".join([first, *under]),
                 tagged=tag is not None,
+                judged=_judged_of(first) if tag == TAG_BLOCK else "",
             )
         )
     return found

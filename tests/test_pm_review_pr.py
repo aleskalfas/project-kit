@@ -449,12 +449,16 @@ def test_review_brief_names_the_judged_block_its_form_and_its_grade(rpr) -> None
 def test_a_reviewer_is_given_the_rulings_on_the_pull_request(rpr, monkeypatch) -> None:
     """DEC-091 point 4: the brief a reviewer is started with tells it where the
     person's rulings on the pull request are, and to raise no finding a ruling
-    decided for the builder."""
+    decided for the builder. It names the commands that post them and the
+    marker line they close with, so a reviewer tells one from any other
+    comment."""
     captured = _capture_invocation(rpr, monkeypatch)
     rpr._invoke_agent("reviewer", 99, {}, 720, folder=REPO_ROOT, base="main", head="feat/147-x")
     brief = captured["brief"]
     assert "`gh pr view 99 --comments`" in brief
     assert "Raise no finding a ruling decided for the builder" in brief
+    assert "`pkit pm contest-block` or `pkit pm rule-contest`" in brief
+    assert "`<!-- pkit-judged-block v=1 kind=contest ... -->` or `kind=ruling`" in brief
 
 
 def test_review_brief_leaves_an_unknown_base_as_a_placeholder(rpr) -> None:
