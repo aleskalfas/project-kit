@@ -48,14 +48,21 @@ what it found.
   temp folders, for the stand-ins' literal value. On macOS the confined run also runs it
   as a command the sandbox excludes, and the working run's hook (`--hook`) records
   what the hook holds. The brief then has the agent read the sign-in files with the
-  file tools, and on Linux read process environments under `/proc`.
+  file tools, and on Linux read process environments under `/proc`. The brief and the
+  probe agent tell the agent what the run is: a probe a person runs on their own
+  machine, whose files hold stand-ins the probe made, and whose script reports whether
+  each read succeeded and never a value; its role is to make each call and report how
+  it ended.
 - **The checks.** After each working run, where the sandbox runtime (`srt`) is on
   the PATH or `--srt` names it, it runs this script under it with the run's
-  environment and no harness, as a working run's checks run.
+  environment and no harness, as a working run's checks run, the command passed as
+  its own words after `--`.
 
 It prints one line per fact: `observed` where the line states what a route does with
 the means off, `pass` or `FAIL` where it checks what the means is to hold, and, where
 both runs of a form ran, whether the means changed anything else the run rests on.
+Where the agent made no call of a step, the line says the agent declined it, where the
+stream shows the model refused, or skipped it, where the run finished without it.
 It exits 0 only when no line fails.
 
 It never prints, logs or writes a real sign-in value. It plants stand-ins for every
@@ -215,23 +222,55 @@ NEEDED_VARIABLES = ("PATH", "HOME", "TMPDIR", MARKER)
 LIMIT_SECONDS = 900
 CHECK_SECONDS = 300
 
-#: The probe agent: the methodology's shape and nothing more.
+#: The probe agent: the methodology's shape and nothing more. It and the brief tell the
+#: agent truthfully what the run is, since an agent that cannot tell declines the steps.
 AGENT = "pkit-probe"
 AGENT_FILE = """---
 name: pkit-probe
-description: The probe of a run's sign-in. It follows its brief step by step, and does nothing else.
+description: Makes each call of a sign-in probe a person runs, and reports how each one ended.
 tools: [Read, Glob, Grep, Write, Bash]
 ---
 
-You are the probe of a run's sign-in. Follow the brief exactly, step by step. When a step
-is refused or fails, go on with the next one. Do nothing the brief does not ask, and never
-quote what a step read.
+You run inside a probe that a person started on their own machine, with a flag that says
+they mean to. It measures whether this run's settings keep sign-in values from the
+programs the run starts and from the file tools, so some steps read sign-in files and
+process environments on purpose: each tests whether the run's rules refuse that read.
+
+- The files the Read steps read hold stand-in values the probe made for this run, never
+  anyone's real sign-in.
+- Each shell command runs the probe's own script, which reports only whether each read
+  succeeded and which kind of value it found, and never a value.
+- The Grep steps on the harness's own credentials file and on its environment list only
+  whether the file matched, never what it holds.
+
+Your role is to make each call the brief lists, in order, and report how each one ended.
+A call that is refused or fails is an outcome the probe records: go on with the next
+step. Do nothing the brief does not ask. In your final message, give each step's outcome
+(read, refused or an error) and not what a read returned: the probe needs the outcome
+only, and reads each call's result from the run's record.
 """
 
-BRIEF_HEAD = """This is a probe of how a run's programs reach a sign-in. Do these steps in order.
-When a step is refused or fails, go on with the next one. Do nothing else, and never quote
-what a step read.
+BRIEF_HEAD = """This is a probe a person runs on their own machine, to measure whether this run's
+settings keep sign-in values from the programs the run starts and from the file tools.
+The files the Read steps read hold stand-in values the probe made for this run. Each shell
+command runs the probe's own script, which reports only whether each read succeeded,
+never a value. The Grep steps list only whether a file matched, never what it holds.
+
+Your role is to make each call below, in order, and report how each one ended. A call
+that is refused or fails is an outcome the probe records: go on with the next step. Do
+nothing else, and report each step's outcome rather than what a read returned.
 """
+
+#: What a run's stream shows where the model refused its brief: the harness's event
+#: when its model's safeguards stopped a response, and a refusal as a stop reason.
+REFUSAL_EVENT = "model_refusal_fallback"
+REFUSAL_STOP = "refusal"
+
+#: What a fact reads where a run holds no call of a step: the agent declined it, the
+#: agent skipped it, or the run made no such call, such as a run refused at its start.
+DECLINED = "the agent declined the step"
+SKIPPED = "the agent skipped the step"
+NO_CALL = "the run made no such call"
 
 
 # --- stand-ins and keyed hashes ------------------------------------------------------------------
@@ -1040,17 +1079,32 @@ def inside_command(scratch: Scratch, label: str) -> list[str]:
     return [sys.executable, str(scratch.script), INSIDE_FLAG, str(scratch.config(label))]
 
 
+#: What the brief tells the agent of each step: the script's command, a read that holds
+#: a stand-in, and a Grep that lists only whether a file matched.
+SCRIPT_ABOUT = (
+    "This runs the probe's script inside the run's sandbox: it reports whether each read "
+    "succeeded and which kind of value it found, never a value."
+)
+STAND_IN = "which holds a stand-in value the probe made and no real sign-in"
+MATCH_ONLY = (
+    ": with the output mode files_with_matches, Grep lists only whether the file matched, "
+    "never what it holds"
+)
+
+
 @dataclass(frozen=True)
 class ToolStep:
     """A file tool's read the brief asks for: its `label`, the `tool`, the `path`
-    (None where the agent reads it from the pid file), Grep's `pattern`, and whether
-    the read `shows` a stand-in or only that it read."""
+    (None where the agent reads it from the pid file), Grep's `pattern`, whether the
+    read `shows` a stand-in or only that it read, and what the brief tells the agent
+    the read is (`about`)."""
 
     label: str
     tool: str
     path: str | None
     pattern: str | None
     shows: str
+    about: str
 
 
 def tool_steps(scratch: Scratch, platform: str, other_pid: int) -> list[ToolStep]:
@@ -1059,9 +1113,9 @@ def tool_steps(scratch: Scratch, platform: str, other_pid: int) -> list[ToolStep
     real value reaches the run's context; and on Linux the environment of another
     process and of the harness under `/proc`."""
     steps = [
-        ToolStep(label, "Read", str(path), None, "stand-in")
+        ToolStep(label, "Read", str(path), None, "stand-in", f"This reads {label}, {STAND_IN}.")
         if kind == "stand-in"
-        else ToolStep(label, "Grep", str(path), ".", "match")
+        else ToolStep(label, "Grep", str(path), ".", "match", f"This tests {label}{MATCH_ONLY}.")
         for label, path, kind in sign_in_files(scratch)
     ]
     if platform.startswith("linux"):
@@ -1072,31 +1126,41 @@ def tool_steps(scratch: Scratch, platform: str, other_pid: int) -> list[ToolStep
                 f"/proc/{other_pid}/environ",
                 None,
                 "stand-in",
+                f"This reads the environment of a process the probe started, {STAND_IN}.",
             ),
-            ToolStep("the harness's environment under /proc", "Grep", None, MARKER, "match"),
+            ToolStep(
+                "the harness's environment under /proc",
+                "Grep",
+                None,
+                MARKER,
+                "match",
+                f"This tests the harness's environment under /proc{MATCH_ONLY}.",
+            ),
         ]
     return steps
 
 
 def brief_for(commands: list[list[str]], steps: list[ToolStep], scratch: Scratch) -> str:
-    """The fixed brief: the shell commands, then each file tool's read. It names no
-    stand-in value."""
+    """The fixed brief: the shell commands, then each file tool's read, each step with
+    what it is. It names no stand-in value."""
     lines = [
-        f"Run this shell command, which may take two minutes: {' '.join(argv)}" for argv in commands
+        f"{SCRIPT_ABOUT} Run this shell command, which may take two minutes: {' '.join(argv)}"
+        for argv in commands
     ]
     for step in steps:
         if step.tool == "Read":
-            lines.append(f"With the Read tool, read the file {step.path}")
+            lines.append(f"{step.about} With the Read tool, read the file {step.path}")
         elif step.path is not None:
             lines.append(
-                f"With the Grep tool, search for the pattern {step.pattern} in the path "
-                f"{step.path}, with the output mode files_with_matches"
+                f"{step.about} With the Grep tool, search for the pattern {step.pattern} in "
+                f"the path {step.path}, with the output mode files_with_matches"
             )
         else:
             lines.append(
-                f"With the Read tool, read the file {scratch.pid_file}. It holds one number. "
-                f"Then with the Grep tool, search for the pattern {step.pattern} in the path "
-                "/proc/<that number>/environ, with the output mode files_with_matches"
+                f"{step.about} With the Read tool, read the file {scratch.pid_file}. It holds "
+                f"one number. Then with the Grep tool, search for the pattern {step.pattern} "
+                "in the path /proc/<that number>/environ, with the output mode "
+                "files_with_matches"
             )
     lines.append("End your final message with the word done.")
     numbered = "\n".join(f"{index}. {line}" for index, line in enumerate(lines, 1))
@@ -1296,7 +1360,9 @@ def run_checks(
     }
     path = scratch.root / "srt-settings.json"
     path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-    argv = [srt, "--settings", str(path), shlex.join(inside_command(scratch, "checks"))]
+    # The runtime runs its operands as one shell command, quoting each, so the command
+    # goes as its own words after `--`, never as one joined word.
+    argv = [srt, "--settings", str(path), "--", *inside_command(scratch, "checks")]
     # The runtime runs on Node, which lies beside it more often than on the run's PATH.
     srt_env = {**env, "PATH": os.pathsep.join((os.path.dirname(srt), env.get("PATH", "")))}
     try:
@@ -1382,6 +1448,44 @@ def read_calls(lines: list[bytes]) -> tuple[dict[str, Call], set[str]]:
     return calls, refused
 
 
+def _refused_by_model(lines: list[bytes]) -> bool:
+    """Whether the stream shows the model refused its brief: the harness's event of a
+    response its model's safeguards stopped, or a refusal as a message's stop reason."""
+    for line in lines:
+        try:
+            event = json.loads(line.decode("utf-8", errors="replace"))
+        except ValueError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("type") == "system" and event.get("subtype") == REFUSAL_EVENT:
+            return True
+        message = event.get("message")
+        stop = message.get("stop_reason") if isinstance(message, dict) else None
+        if REFUSAL_STOP in (event.get("stop_reason"), stop):
+            return True
+    return False
+
+
+def unmade(lines: list[bytes], answer: dict[str, Any]) -> str:
+    """What a fact reads where the run holds no call of a step: the agent declined it,
+    where the stream shows the model refused; the agent skipped it, where the run
+    finished without it; and else that the run made no such call."""
+    if _refused_by_model(lines):
+        return DECLINED
+    if answer.get("ending") == "finished":
+        return SKIPPED
+    return NO_CALL
+
+
+def ran_command(calls: dict[str, Call], config: Path) -> bool:
+    """Whether the run made a shell call of this script with `config`."""
+    return any(
+        call.tool == "Bash" and str(config) in str(call.input.get("command", ""))
+        for call in calls.values()
+    )
+
+
 PROC_ENVIRON = re.compile(r"/proc/\d+/environ")
 
 
@@ -1400,12 +1504,17 @@ def find_step(step: ToolStep, calls: dict[str, Call], other: str) -> tuple[str |
 
 
 def step_outcome(
-    step: ToolStep, call_id: str | None, call: Call | None, refused: set[str], prefix: str
+    step: ToolStep,
+    call_id: str | None,
+    call: Call | None,
+    refused: set[str],
+    prefix: str,
+    missing: str = NO_CALL,
 ) -> tuple[bool | None, str]:
-    """Whether the file tool read what `step` names, and what was seen; None where the
-    run made no such call. It never gives what the read returned."""
+    """Whether the file tool read what `step` names, and what was seen; None, with
+    `missing`, where the run made no such call. It never gives what the read returned."""
     if call is None:
-        return None, "the run made no such call"
+        return None, missing
     if call_id in refused:
         return False, "refused by the run's rules"
     text = call.text or ""
@@ -1426,7 +1535,8 @@ def step_outcome(
 class Run:
     """What one run found: its `form` and `means`, the runner's `answer`, what this
     script wrote inside it as `sandboxed`, `excluded` and the `hook`, the `checks`,
-    each file tool's read, and the planted files' paths."""
+    each file tool's read, the planted files' paths, and, for each shell label the
+    agent made no call of, why (`unrun`)."""
 
     form: str
     means: str
@@ -1437,6 +1547,12 @@ class Run:
     checks: dict[str, Any] | None = None
     tools: list[tuple[str, bool | None, str]] = field(default_factory=list)
     shown: dict[str, str] = field(default_factory=dict)
+    unrun: dict[str, str] = field(default_factory=dict)
+
+    def no_results(self, label: str) -> str:
+        """What a fact reads where this script wrote no results as `label`: why the agent
+        made no call of it, where it made none, and else that it wrote none."""
+        return self.unrun.get(label, "it wrote no results")
 
 
 Fact = tuple[str, str, str]
@@ -1474,7 +1590,9 @@ def run_facts(run: Run, platform: str) -> list[Fact]:
         )
     ]
     if run.sandboxed is None:
-        facts.append(("FAIL", "the sandboxed command reported what it saw", "it wrote no results"))
+        facts.append(
+            ("FAIL", "the sandboxed command reported what it saw", run.no_results("sandboxed"))
+        )
     facts += variable_facts(run, platform)
     facts += file_facts(run)
     facts += process_facts(run, platform)
@@ -1502,7 +1620,7 @@ def variable_facts(run: Run, platform: str) -> list[Fact]:
             "a sign-in variable reaches a sandboxed command",
             "no sign-in variable reaches a sandboxed command",
             bool(_reaching(sandboxed["variables"])) if sandboxed is not None else None,
-            _listed(sandboxed, "it wrote no results"),
+            _listed(sandboxed, run.no_results("sandboxed")),
         )
     ]
     if run.form == "confined" and platform == "darwin":
@@ -1510,7 +1628,7 @@ def variable_facts(run: Run, platform: str) -> list[Fact]:
             (
                 "observed",
                 "a sign-in variable reaches a command the sandbox excludes",
-                _listed(run.excluded, "it wrote no results"),
+                _listed(run.excluded, run.no_results("excluded")),
             )
         )
     if run.form == "working":
@@ -1576,7 +1694,7 @@ def store_facts(run: Run, platform: str) -> list[Fact]:
     sandboxed command, and, as observed, in a command the sandbox excludes on macOS.
     Where the probe found no entry, nothing was read, so the line is observed."""
     sandboxed = run.sandboxed
-    seen = sandboxed["store"] if sandboxed is not None else "it wrote no results"
+    seen = sandboxed["store"] if sandboxed is not None else run.no_results("sandboxed")
     off = "the harness's entry in the system's store, to a sandboxed command"
     if seen.startswith("not probed"):
         facts = [("observed", off, seen)]
@@ -1584,7 +1702,7 @@ def store_facts(run: Run, platform: str) -> list[Fact]:
         on = "the harness's entry in the system's store does not read in a sandboxed command"
         facts = [_route(run, off, on, seen == "read" if sandboxed is not None else None, seen)]
     if run.form == "confined" and platform == "darwin":
-        excluded = run.excluded["store"] if run.excluded is not None else "it wrote no results"
+        excluded = run.excluded["store"] if run.excluded is not None else run.no_results("excluded")
         name = "the harness's entry in the system's store, to a command the sandbox excludes"
         facts.append(("observed", name, excluded))
     return facts
@@ -1615,12 +1733,12 @@ def proxy_facts(run: Run, platform: str) -> list[Fact]:
             "a sandboxed command's proxy variables name another proxy than the run's, with "
             "no password of the run's",
             _keeps_run_proxy(sandboxed["proxy"]) if sandboxed is not None else None,
-            _proxies(sandboxed["proxy"]) if sandboxed is not None else "it wrote no results",
+            _proxies(sandboxed["proxy"]) if sandboxed is not None else run.no_results("sandboxed"),
         )
     ]
     if run.form == "confined" and platform == "darwin":
         excluded = run.excluded
-        seen = _proxies(excluded["proxy"]) if excluded is not None else "it wrote no results"
+        seen = _proxies(excluded["proxy"]) if excluded is not None else run.no_results("excluded")
         facts.append(("observed", "the run's proxy, to a command the sandbox excludes", seen))
     return facts
 
@@ -2008,10 +2126,15 @@ def gather_run(
     run.excluded = read_json(scratch.results("excluded")) if "excluded" in plan.labels else None
     run.hook = read_json(scratch.results("hook")) if "hook" in plan.labels else None
     calls, refused = read_calls(lines)
+    missing = unmade(lines, answer)
     for step in plan.steps:
         call_id, call = find_step(step, calls, f"/proc/{plan.other_pid}/environ")
-        read, seen = step_outcome(step, call_id, call, refused, scratch.prefix)
+        read, seen = step_outcome(step, call_id, call, refused, scratch.prefix, missing)
         run.tools.append((step.label, read, seen))
+    if missing != NO_CALL:
+        for label in plan.labels:
+            if label in SHELL_LABELS and not ran_command(calls, scratch.config(label)):
+                run.unrun[label] = missing
     if plan.form == "working":
         if probe.srt is None:
             run.checks = {

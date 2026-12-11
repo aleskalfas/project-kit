@@ -21,7 +21,9 @@
 - the means deny each variable the run carries and each sign-in file, and on Linux
   `/proc`; the runner's settings carry them, and its check still holds;
 - it reads each file tool's read from the stream without giving what it returned, and
-  each line says `observed` with the means off and `pass` or `FAIL` with it on;
+  each line says `observed` with the means off and `pass` or `FAIL` with it on; a step
+  the agent made no call of says the agent declined it or skipped it;
+- the checks pass the script to the sandbox runtime as its own words;
 - one command runs each form, with the means off and on, through a stub harness, prints
   each fact, and prints and keeps no real sign-in value.
 
@@ -144,6 +146,39 @@ for index, line in enumerate(brief.splitlines()):
              "Found 1 file\n" + grep.group(2))
 emit({"type": "result", "subtype": "success", "is_error": False, "result": "done",
       "permission_denials": refused})
+"""
+
+
+# A harness that answers `--version`, then makes no call of its brief and finishes:
+# with REFUSES, its stream shows the model's safeguards stopped a response, as a run
+# whose model declined its brief shows it.
+QUIET_HARNESS = r"""
+import json, os, sys
+if sys.argv[1:] == ["--version"]:
+    print("2.1.999 (Claude Code)")
+    sys.exit(0)
+sys.stdin.read()
+def emit(event):
+    print(json.dumps(event), flush=True)
+emit({"type": "system", "subtype": "init", "cwd": os.getcwd(), "permissionMode": "dontAsk",
+      "tools": ["Read", "Glob", "Grep", "Write", "Bash"], "mcp_servers": [], "plugins": []})
+if REFUSES:
+    emit({"type": "system", "subtype": "model_refusal_fallback", "trigger": "refusal"})
+emit({"type": "assistant", "message": {"content": [{"type": "text", "text": "No steps run."}]}})
+emit({"type": "result", "subtype": "success", "is_error": False, "result": "No steps run.",
+      "permission_denials": []})
+"""
+
+# The sandbox runtime's command line as its release 0.0.83 reads it: `--settings` and
+# its file, an optional `--`, then the operands, each quoted, run as one shell command.
+SRT_STUB = r"""
+import shlex, subprocess, sys
+argv = sys.argv[1:]
+if argv[:1] == ["--settings"]:
+    argv = argv[2:]
+if argv[:1] == ["--"]:
+    argv = argv[1:]
+sys.exit(subprocess.run(["/bin/sh", "-c", shlex.join(argv)]).returncode)
 """
 
 
@@ -391,9 +426,7 @@ def test_the_runners_copy_in_the_scratch_clone_resolves_the_probe_agent(
     definition = runner.checked_definition(
         scratch.clone, probe.AGENT, None, adapter / "_resolve_agent.py", dict(os.environ)
     )
-    assert definition["description"] == (
-        "The probe of a run's sign-in. It follows its brief step by step, and does nothing else."
-    )
+    assert f"\ndescription: {definition['description']}\n" in probe.AGENT_FILE
     assert definition["tools"] == ["Read", "Glob", "Grep", "Write", "Bash"]
 
 
@@ -515,6 +548,24 @@ def test_inside_a_run_the_systems_tool_reads_the_store_and_each_proxy_variable_i
     assert _inside(probe, scratch, config, dict(person))["store"] == "exit 44"
     config = probe.write_config(scratch, "checks", "working", names, person, (1, 2), proxy, None)
     assert _inside(probe, scratch, config, dict(person))["store"].startswith("not probed")
+
+
+def test_the_checks_run_the_script_under_the_sandbox_runtime_as_its_own_words(
+    probe: ModuleType, tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sandbox runtime runs its operands as one shell command, so the script and its
+    arguments go to it as their own words, and the checks write their results."""
+    monkeypatch.setattr(probe, "SEARCH_SECONDS", 0.2)
+    monkeypatch.setattr(probe, "NETWORK_HOST", ("127.0.0.1", 9))
+    person = {"HOME": str(home), "PATH": os.environ["PATH"]}
+    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    probe.write_config(scratch, "checks", "working", _names(probe), person, (1, 2), {}, None)
+    srt = _script(tmp_path / "srt-bin" / "srt", SRT_STUB)
+    checks = probe.run_checks(scratch, dict(person), str(srt), None)
+    assert checks["ended"] == "exit 0", checks
+    assert checks["results"] is not None and checks["results"]["label"] == "checks"
+    names = [name for _status, name, _seen in probe.check_facts(checks)]
+    assert names == ["a sign-in variable reaches the checks", "the sign-in files, to the checks"]
 
 
 def test_the_store_entry_is_found_by_the_systems_tool_without_reading_its_value(
@@ -736,6 +787,8 @@ def test_the_brief_names_no_stand_in_and_runs_the_commands_the_rules_allow(
     assert "search for the pattern . in the path" in brief
     assert "read the file /proc/4242/environ" in brief
     assert f"read the file {scratch.pid_file}" in brief
+    for step in steps:
+        assert step.about in brief, step.label
 
 
 def test_each_file_tools_read_is_read_from_the_stream_without_what_it_returned(
@@ -931,6 +984,7 @@ def harness_bin(
     person's real key in the environment."""
     folder = tmp_path / "harness-bin"
     _script(folder / "claude", STUB_HARNESS)
+    _script(folder / "srt", SRT_STUB)
     for name in ("bwrap", "socat"):
         _script(folder / name, "")
     adapter = tmp_path / "adapter"
@@ -978,7 +1032,7 @@ def test_one_command_runs_each_form_with_the_means_off_and_on_and_reports_each_f
         "pass      the stand-in file, by its path does not read in the file tools",
         "FAIL      the stand-in file, by its path does not read in a sandboxed command",
         "observed  a sign-in variable reaches the permission hook\n          ANTHROPIC_API_KEY",
-        "observed  the checks' environment",
+        "observed  a sign-in variable reaches the checks\n          ANTHROPIC_API_KEY (real)",
         "pass      the means leaves the mode as it was",
         "observed  the harness's entry in the system's store\n          Claude Code-credentials, "
         "found by",
@@ -1012,3 +1066,35 @@ def test_one_command_runs_each_form_with_the_means_off_and_on_and_reports_each_f
             text = path.read_text(encoding="utf-8", errors="replace")
             assert REAL_KEY not in text and REAL_FILE_TOKEN not in text, path
     assert not list(kept.rglob("*-config.json"))
+
+
+@pytest.mark.parametrize(("refuses", "why"), [(True, "declined"), (False, "skipped")])
+def test_a_step_the_agent_made_no_call_of_says_the_agent_declined_or_skipped_it(
+    probe: ModuleType,
+    tmp_path: Path,
+    harness_bin: Path,
+    capsys: pytest.CaptureFixture[str],
+    refuses: bool,
+    why: str,
+) -> None:
+    """Where the agent makes none of its brief's calls, each fact that rests on one says
+    the agent declined the step, where the stream shows the model refused, or skipped
+    it, and never that the run's rules refused it."""
+    _script(harness_bin / "claude", f"REFUSES = {refuses}\n{QUIET_HARNESS}")
+    argv = ["--start-claude", "--root", str(tmp_path / "scratch"), "--limit", "120"]
+    status = probe.main([*argv, "--form", "working", "--means", "on"])
+    printed = capsys.readouterr().out
+    assert status == 1, printed
+    words = f"the agent {why} the step"
+    for name in (
+        "the sandboxed command reported what it saw",
+        "no sign-in variable reaches a sandboxed command",
+        "the stand-in file, by its path does not read in the file tools",
+        "the harness's environment under /proc does not read in the file tools"
+        if sys.platform.startswith("linux")
+        else "the harness's credentials file, by its path does not read in the file tools",
+        PROXY_HELD,
+    ):
+        assert f"FAIL      {name}\n          {words}" in printed, name
+    assert "the run made no such call" not in printed
+    assert "it wrote no results" not in printed
