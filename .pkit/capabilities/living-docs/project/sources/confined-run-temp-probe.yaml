@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../schemas/source.schema.json
+title: The probe of a confined run on Claude Code 2.1.341, its temp folder result on project-kit#3934
+url: https://github.com/aleskalfas/project-kit/issues/3934
+version: "the issue's body as filed on 2026-12-11, unedited"
