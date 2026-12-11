@@ -21,6 +21,7 @@ pkit:
         - scripts/friction_report_body.py
         - scripts/friction_tracking_issue.py
         - tests/README.md
+        - scripts/suite_selection/switch.json
         - src/project_kit/router.py
         - src/project_kit/__init__.py
         - .pkit/rules/project.md
