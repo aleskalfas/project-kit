@@ -9,6 +9,7 @@ pkit:
         - .pkit/capabilities/software-engineering-python/scripts/**
         - .pkit/capabilities/software-engineering-python/settings/**
         - .pkit/capabilities/software-engineering-python/package.yaml
+        - .pkit/capabilities/software-engineering-python/good-practice.md
         - .pkit/capabilities/software-engineering/scripts/check.py
         - .pkit/capabilities/software-engineering/scripts/_lib/**
         - tests/test_software_engineering_floor.py
@@ -19,11 +20,16 @@ pkit:
         - "software-engineering-python:DEC-001"
         - "software-engineering-python:DEC-002"
         - "software-engineering:DEC-005"
+        - "software-engineering:DEC-007#1"
+        - "software-engineering:DEC-007#5"
+        - "ADR-116#4"
+      artefact:
+        - .pkit/capabilities/software-engineering/README.md#the-point-of-pages
 ---
 
 # software-engineering-python capability
 
-This capability brings Python's checks to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]). A project that writes Python and has software-engineering installed installs it.
+This capability brings Python's checks to software-engineering's floor of checks, the checks that tools run on every change to a project's code ([software-engineering:DEC-005-floor-of-checks]), and its page of Python practice to software-engineering's pages of good practice ("Its page of good practice" below). A project that writes Python and has software-engineering installed installs it.
 
 ## What it holds
 
@@ -164,6 +170,15 @@ A change to one of these files changes the environment, so the check runs the bu
 - `.python-version`, at any depth
 - the locks: `uv.lock`, `poetry.lock` and `pdm.lock`, at any depth
 - the capability's own settings, under `settings/`
+
+## Its page of good practice
+
+[`good-practice.md`](good-practice.md) is the capability's page of Python practice. It holds only what Python adds to software-engineering's page of good practice: the form one of that page's lines takes in Python, where no tool of the floor holds it, and a fault of Python's own that no line of that page covers, each line marked `[block]` or `[advisory]` ([software-engineering:DEC-007-page-of-good-practice] point 5).
+
+- **How it ties to software-engineering's page.** Its sections are that page's, in that page's order, and each line names in brackets the line of that page whose form it gives, or marks a fault of Python's own. `tests/test_software_engineering_python_page.py` fails where a bracket names no line of that page in the same section.
+
+- **How it reaches the agents.** The capability adds the page to software-engineering's point of pages under its own name, `software-engineering-python`. So the software-engineer and the code-review panel read it wherever this capability is installed, and a project drops it by that name, with its reason ([software-engineering's README, "The point of pages"](../software-engineering/README.md#the-point-of-pages)).
+- **The files it binds on.** Its entry names neither a kind nor the files it covers, so it binds on every file, beside software-engineering's page. Its lines speak to Python code alone ([pkit:ADR-116] point 4).
 
 ## Its decisions
 
