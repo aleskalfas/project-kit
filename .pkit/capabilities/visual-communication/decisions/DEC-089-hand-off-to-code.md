@@ -14,14 +14,14 @@ nothing-to-carry-out:
 
 The founding record keeps live views outside the capability, and lets one read a brand's values, which a code writer writes out as code ([visual-communication:DEC-001-visual-communication-discipline] point 9). A brand keeps its values as DTCG design tokens ([visual-communication:DEC-004-brands-and-notations] point 1). The code writers write them out as CSS, which gives sizes only at the default ([visual-communication:DEC-021-size-and-shape] point 8), or as a JSON document of the capability's own form ([visual-communication:DEC-005-engine-and-plugins] point 7), which a design-token tool does not read. And a developer who builds a button gets values, but no picture of how the button must look in each of its options and states. So code builds what its developer reads off a picture of a page, and the design and the code drift apart.
 
-The first project to meet this is a platform for online board games, designed with this capability and built as code, whose look varies by colour scheme, contrast and device (DEC-004, Context). The Feature this record serves asks that code build what was designed ([project-kit#3953](https://github.com/aleskalfas/project-kit/issues/3953)).
+The first project to meet this is a platform for online board games, to be designed with this capability and built as code, whose look varies by colour scheme, contrast and device (DEC-004, Context). The Feature this record serves asks that code build what was designed ([project-kit#3953](https://github.com/aleskalfas/project-kit/issues/3953)).
 
 Terms:
 - A *live view* is a view that draws itself while it runs (DEC-001 point 9), such as a website as it runs in a browser, or an application's screens.
 - A *code capability* is a capability that builds a project's code, such as software-engineering.
 - A *built component* is a component as code builds it, such as a button in a website's code. A *component* alone is the capability's, data in a library (DEC-001 points 4 and 6).
 - A *value mode* is a mode of a value axis, such as dark (DEC-004 point 2), and a *size* is a mode of a size axis, such as phone (DEC-021). A component's small or large form is one of its *options* (DEC-001 point 6).
-- The *hand-off* is what a design gives code: its tokens and its catalogue. It is no agent's report on its work, which other records call a handoff or a hand-over ([visual-communication:DEC-071-sketch-and-rebuild] point 1; [visual-communication:DEC-088-designer-stages-fonts] point 4).
+- The *hand-off* is what a design gives code: its tokens and its catalogue. It is no agent's report on its work, which other records call a handoff or a hand-over ([visual-communication:DEC-071-sketch-and-rebuild] point 1; [visual-communication:DEC-083-variants-and-rounds], Context; [visual-communication:DEC-088-designer-stages-fonts] point 4).
 
 ## Decision
 
@@ -30,11 +30,11 @@ Terms:
 ### 1. The capability designs, code builds
 
 - **The live view is code,** and so are its built components. The project's code capability, such as software-engineering, builds them from the visual design.
-- **The capability designs them,** in its pieces and libraries as for any other piece, and hands the design off to code (points 2 and 3). It writes no code of the live view.
+- **The capability designs them,** in its pieces and libraries as for any other piece, and hands the design off to code (points 2 and 3). It writes none of the live view's own code, only the brand's values written out as code (point 2).
 
 ### 2. A brand's values go to code as DTCG design tokens
 
-- **In the DTCG format,** the format the brand's own files take (DEC-004 point 1), so code reads the colours, type, spacing and sizes the pieces are drawn with, by the names the brand exports (DEC-004 point 4).
+- **In the DTCG format,** the format the brand's own files take (DEC-004 point 1), so code reads the colours, type, spacing and sizes the pieces are drawn with, by the names the brand exports (DEC-004 point 5).
 - **In every mode the brand has,** value modes and sizes alike, and in each combination of them, such as dark at high contrast on a phone.
 - **As written code.** A code writer writes them, under a declaration whose lock a person moves (DEC-005 point 7), so the values code reads change only when that person moves it. The CSS and JSON writers stay as they are.
 - **How the files lie is open,** such as how many there are, how they give the modes and where they go.
@@ -42,7 +42,7 @@ Terms:
 ### 3. A catalogue piece draws each component, as the picture code builds to
 
 - **A piece,** drawn by the engine like any other, under the brand the tokens come from, so the tokens and the catalogue show one design.
-- **What it draws:** each component the live view uses, in each of its states, options, sizes, value modes and languages.
+- **What it draws:** each component of the design that code builds a built component from, in each of its states, options, sizes, value modes and languages.
 - **The picture code builds to,** in each of those cases.
 - **Its form is open:** its layout, its content, and whether it crosses a component's options one at a time or in every combination.
 
@@ -65,8 +65,8 @@ Terms:
 ## Implications
 
 - **Edits to accepted records,** made in place once this record is accepted, each citing it:
-  - **DEC-001 point 9, its bullet "Live views".** Its last sentence comes to read: "It is code, and so are the components built for it, which code builds from the visual design: it reads a brand's values, which a code writer writes out as code (point 2), and builds each component to the picture the capability draws of it, so it shares the brand with the pieces (refinement per [visual-communication:DEC-089-hand-off-to-code])."
-  - **DEC-001 Rationale, "Why live views stay outside".** Its last sentence comes to read: "Such a view reads the brand's values, which the brand written out as code gives, and builds its components to the picture a catalogue piece draws of them (refinement per [visual-communication:DEC-089-hand-off-to-code])."
+  - **DEC-001 point 9, its bullet "Live views".** Its last sentence comes to read: "It may read a brand's values, which a code writer writes out as code (point 2), so it shares the brand with the pieces; where the capability designs it, the code that builds it and its components builds them to the pictures the capability draws of them (refinement per [visual-communication:DEC-089-hand-off-to-code])."
+  - **DEC-001 Rationale, "Why live views stay outside".** Its last sentence comes to read: "Such a view needs only what the design decides, the brand's values, which the brand written out as code gives, and, where the capability designs it, the pictures of its components that a catalogue piece draws, to which its code builds them (refinement per [visual-communication:DEC-089-hand-off-to-code])."
 - **Left as they stand:** DEC-005 point 7, since tokens a code writer writes are a brand written out by a code writer, which is what written code is; and [visual-communication:DEC-022-web-site-and-parts] point 6, since hover, focus and pressed stay undesigned (below).
 - **The builds that carry out points 2 and 3** follow this record's acceptance, under the Feature it serves: a code writer of DTCG tokens, and the catalogue piece. The capability's pages on written code and its README change with them.
 - **Left open, until the first component is handed to code:**
