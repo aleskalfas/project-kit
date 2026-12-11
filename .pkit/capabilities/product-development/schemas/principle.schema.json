@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "principle.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A principle — product-development capability",
+  "description": "Formal shape of `<location>/principles/<id>.yaml` (product-development DEC-002 point 5): what a principle says, a stable pattern in how people behave, kept across products. It holds its id, its title, the principle in one sentence, its field, the mechanism through which it acts on people, and, where the person has written them, the principle stated in full and where it holds and where it does not. It holds no product's example and no list of studies: the studies and the person's verdicts on them lie in its research file beside it, so a new verdict leaves this file as it is. Its support, assumed or researched, is worked out from those verdicts and never written. That the file's name repeats its id is the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `principle` namespace, each principle one entry named by its `id`, which `[principle:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "title",
+    "statement",
+    "field",
+    "mechanism"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:principle`.",
+      "const": "product-development:principle"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The principle's id, its origin and its number, such as `habits-lab--pri-007`. It never changes, and every reference names the principle by it, never by its path.",
+      "$ref": "product-shapes.schema.json#/$defs/principle-id"
+    },
+    "title": {
+      "description": "A short name for the principle.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "statement": {
+      "description": "The principle in one sentence.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "field": {
+      "description": "The field the principle belongs to, such as the psychology of habits.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "in-full": {
+      "description": "The principle stated in full.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "mechanism": {
+      "description": "Why it works: the mechanism through which it acts on people.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "where-it-holds": {
+      "description": "Where it holds and where it does not: the people, settings and times it is known to hold for.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    }
+  }
+}

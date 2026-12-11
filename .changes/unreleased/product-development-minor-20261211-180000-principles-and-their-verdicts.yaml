@@ -1,0 +1,26 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+  requires_backbone: release
+body: >
+  A person records a principle and their verdict on each study cited for it,
+  and sees them back, through `pkit product` (#3937, DEC-002). `new-principle`
+  starts a principle, its id the origin given with the first one and the next
+  number never given, such as `habits-lab--pri-001`, in `principles/` under
+  the location, `product-development/` unless `set-location` records another;
+  the folder starts with its `evidence.yaml`. `edit-principle` changes its
+  words and names each verdict that then counts for nothing. `judge-study`
+  records the person's verdict on a study the evidence file holds, applies,
+  does not apply or goes against, with who gave it, the day and the
+  fingerprint of the principle it judged, over canonical form 1, RFC 8785
+  after the capability's normalisation; it asks at a terminal and needs
+  `--person-decided` off one. `show` gives a principle with its studies and
+  verdicts, and `status` lists the principles with their support, assumed or
+  researched. Each file is bound to its schema, format 1:
+  `product-development:principle`, `research`, `numbering` and `config`; a
+  principle schema owns the `principle` namespace, so `pkit data validate`
+  finds a reference that names nothing, which needs the backbone that lets a
+  document schema own a namespace. `check` joins `pkit validate` as the
+  `product-development:check` member, reporting only what that cannot see.
+  The capability's skill ships, with its sub-procedure for principles.

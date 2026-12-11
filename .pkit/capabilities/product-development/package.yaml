@@ -12,3 +12,29 @@ requires_capabilities:
     version: ">=0.5.2,<1.0.0"
 aliases:
   - product
+commands:
+  check:
+    script: scripts/check.py
+    help: "Check the files of the location the capability's configuration records, or the default, `product-development/`, until one is (DEC-002 point 11), reporting only what the core's data validation cannot see, each as an error: a configuration it cannot read, a file of the capability's data outside the location, a file whose name and id differ, a study a research file names that the evidence file of its folder does not hold, and a research file serving a principle where the location holds none. Each file's shape, a reference that names nothing and an id given twice are the `data` member's of `pkit validate`. With no location and no default folder, it answers with no finding. The `product-development:check` member of `pkit validate`; --json prints the findings document validation reads. A query: read-only, offline; `pkit sync` provisions its dependencies. Exit 1 when a finding is an error."
+    query-contract: true
+  set-location:
+    script: scripts/set_location.py
+    help: "Record the folder that holds the project's principles and products, relative to the repository's top, in the capability's configuration (DEC-002 point 1). Running it is the consent. Refused for a folder the location's rules refuse, and while the location in use holds files of the capability: move its folder first. Naming the location in use records it as it stands."
+  new-principle:
+    script: scripts/new_principle.py
+    help: "Start a principle, --title --statement --field --mechanism [--in-full] [--where-it-holds] [--origin] (DEC-002 points 5 and 6): its id the origin and the next number never given, `<origin>--pri-<NNN>`, written to `principles/<id>.yaml`, the folder starting with its `evidence.yaml`. The first principle needs --origin, the short name of this repository's principles, recorded once; the first write records the location. Content: asks nothing. Prints the id it gives."
+  edit-principle:
+    script: scripts/edit_principle.py
+    help: "Change a principle's words, <id> with any of new-principle's fields, each replacing its words whole, or --clear in-full|where-it-holds (DEC-002 point 5). Its id never changes, and the file is written only where its content changes. Names each verdict that judged the principle as it stood, which now counts for nothing until given again (point 7). Content: asks nothing."
+  judge-study:
+    script: scripts/judge_study.py
+    help: "Record your verdict on a study cited for a principle, <principle> <study> applies|does-not-apply|goes-against, with who gave it, the day and the fingerprint of the principle it judged, in the principle's research file, `principles/<id>.research.yaml`, which the first verdict starts (DEC-002 points 5 and 7). A verdict given again replaces the study's earlier one. Refused for a study the evidence file beside the principle does not hold: add it with `pkit evidence add` first. The person's judgement: asks at a terminal, needs --person-decided off one."
+  show:
+    script: scripts/show.py
+    help: "Show a principle, <id>: its words, its support worked out from your verdicts, assumed or researched, and each study cited for it with your verdict, who gave it and when, a verdict given on an earlier version of the principle shown apart, since it counts for nothing (DEC-001 point 5; DEC-002 point 7). Read-only."
+  status:
+    script: scripts/status.py
+    help: "List the principles, each with its support, beside it the studies found to go against it and the verdicts given on an earlier version (DEC-002 point 11). Read-only."
+validators:
+  check:
+    command: check

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "research.schema.json",
+  "title": "A principle's research file — product-development capability",
+  "description": "Formal shape of `<location>/principles/<id>.research.yaml` (product-development DEC-002 point 5): beside a principle and sharing its name, each study cited for it and the person's verdict on it. A study is a record of the evidence file of the folder that holds the research file, named by its slug (DEC-002 point 8). Each verdict says whether the study applies, does not apply or goes against the principle, who gave it and when, and the fingerprint of the principle it judged (point 7), so a verdict given before the principle's meaning changed counts for nothing until the person gives it again. A study holds one verdict, the latest. Whether the principle is assumed or researched is worked out from the verdicts that judged it as it now stands, and never written. That each slug is a record of the folder's evidence file, and that the file's name repeats the principle's id, are the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "principle",
+    "studies"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:research`.",
+      "const": "product-development:research"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "principle": {
+      "description": "The principle the research serves, `[principle:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/principle-ref"
+    },
+    "studies": {
+      "description": "Each study cited for the principle, with the person's latest verdict on it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/study"
+      }
+    }
+  },
+  "$defs": {
+    "study": {
+      "type": "object",
+      "required": [
+        "study",
+        "verdict",
+        "by",
+        "on",
+        "judged"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "study": {
+          "description": "The study, by its record's slug in the folder's `evidence.yaml`.",
+          "$ref": "product-shapes.schema.json#/$defs/study-slug"
+        },
+        "verdict": {
+          "description": "The person's verdict: the study `applies` to the principle, `does-not-apply` to it, or `goes-against` it.",
+          "enum": [
+            "applies",
+            "does-not-apply",
+            "goes-against"
+          ]
+        },
+        "by": {
+          "description": "Who gave the verdict.",
+          "$ref": "product-shapes.schema.json#/$defs/person"
+        },
+        "on": {
+          "description": "The day the verdict was given.",
+          "$ref": "product-shapes.schema.json#/$defs/day"
+        },
+        "judged": {
+          "description": "The fingerprint of the principle the verdict judged.",
+          "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+        }
+      }
+    }
+  }
+}

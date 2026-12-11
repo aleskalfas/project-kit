@@ -1,0 +1,23 @@
+# The product-development capability's own configuration (product-development DEC-002 points
+# 1 and 6).
+#
+# - `location` — the folder that holds the project's principles and products, relative to
+#   the repository's top. The first command that writes there records it, and says what it
+#   recorded and where to change it (COR-049 point 5); until then the location is read as
+#   `product-development/`. A project that wants another folder records it with
+#   `pkit product set-location` before its first principle or product.
+# - `origin` — the short name of the repository's principles, which every principle's id
+#   begins with, such as `habits-lab` in `habits-lab--pri-007`. The person gives it with the
+#   first principle, and it is recorded once: a principle's id never changes.
+#
+# The file lies in the capability's `project/` tier. A file of the capability names its
+# schema at its top (COR-023); no path binds it. The body below is the reference instance:
+# valid, the schema's self-test.
+
+pkit_schema: product-development:config
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+location: product-development
+origin: habits-lab

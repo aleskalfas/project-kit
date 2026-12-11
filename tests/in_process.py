@@ -373,6 +373,7 @@ def answer_accounts_everywhere() -> None:
 ROUTES: Mapping[str, Callable[[Callable[..., Any], Runner], Callable[..., Any]]] = {
     "lean-business": _living_docs,
     "living-docs": _living_docs,
+    "product-development": _living_docs,
     "project-management": _project_management,
     "software-analysis": _software_analysis,
     "software-engineering": _living_docs,

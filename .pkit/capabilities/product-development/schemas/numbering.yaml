@@ -1,0 +1,20 @@
+# The ids given (product-development DEC-002 point 6): for each numbering, the highest number
+# the capability has given in it, one line each.
+#
+# - `highest` — by a numbering's name, the part of an id before its number, such as
+#   `habits-lab--pri` for the principles of the origin `habits-lab`, the highest number given.
+#
+# The file is `<location>/numbering.yaml`, and the commands write it under the capability's
+# lock as they give an id. A record deleted leaves no file, so this file is what keeps its
+# number from being given again. A command gives the larger of the number kept here and the
+# highest the files hold, plus one, so a file lost, or merged by hand to a lower number,
+# gives no number twice. The body below is the reference instance: valid, the schema's
+# self-test.
+
+pkit_schema: product-development:numbering
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+highest:
+  habits-lab--pri: 7

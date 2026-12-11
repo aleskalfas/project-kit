@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "product-shapes.schema.json",
+  "title": "Shared shapes of the product-development capability's files",
+  "description": "The shapes every schema of the capability shares, so each is written once: the ids and the references between files (product-development DEC-002 point 6), a calendar day and who acted (point 10), a person's words, and a fingerprint (point 7). Each reference is marked with the namespace it names, so the core's data validation resolves it (COR-029). The capability's Python reads the same patterns (`scripts/_lib/ids.py`), and a test holds the two equal. Each pattern that matches a whole value ends `$(?!\\n)`, so a validator that runs it with Python's regular expressions lets no final line feed through.",
+  "$defs": {
+    "segment": {
+      "description": "One part of an id: words of lower-case letters and digits, the first beginning with a letter, joined by single hyphens (DEC-002 point 6). An origin is one segment.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+    },
+    "principle-id": {
+      "description": "A principle's id: its origin and its number within the origin, joined by `--pri-`, the number of three digits or more, such as `habits-lab--pri-007` (DEC-002 point 6).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--pri-[0-9]{3,}$(?!\\n)"
+    },
+    "principle-ref": {
+      "description": "A reference to a principle, by its id: `[principle:<id>]` (COR-019; DEC-002 point 6). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029).",
+      "x-pkit-reference-namespace": "principle",
+      "type": "string",
+      "pattern": "^\\[principle:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--pri-[0-9]{3,}\\]$(?!\\n)"
+    },
+    "study-slug": {
+      "description": "A study, by the slug of its record in the evidence file of the folder that holds the research file, the form the evidence capability gives a record's id (DEC-002 point 8; evidence DEC-001). That the slug is a record there is the capability's check's to hold.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$(?!\\n)"
+    },
+    "day": {
+      "description": "A calendar day, `YYYY-MM-DD`.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?!\\n)"
+    },
+    "person": {
+      "description": "Who made a judgement, in words: a name, as version control names them.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "text": {
+      "description": "Words a person wrote.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "fingerprint": {
+      "description": "A digest of what a judgement judged (DEC-002 point 7): the version of the canonical form it was taken with, and the SHA-256 of the covered content's canonical text, in lower-case hexadecimal.",
+      "type": "object",
+      "required": [
+        "form",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "form": {
+          "description": "The version of the canonical form the fingerprint was taken with.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "description": "The digest, 64 lower-case hexadecimal digits.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?!\\n)"
+        }
+      }
+    }
+  }
+}

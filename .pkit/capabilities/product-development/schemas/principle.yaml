@@ -1,0 +1,33 @@
+# A principle (product-development DEC-002 point 5): a stable pattern in how people behave,
+# kept across products.
+#
+# - `id` — the principle's origin and its number, `<origin>--pri-<number>`, which the file's
+#   name repeats: `<location>/principles/<id>.yaml`.
+# - `title` — a short name for it.
+# - `statement` — the principle in one sentence.
+# - `field` — the field it belongs to.
+# - `in-full` — the principle stated in full, where the person has written it.
+# - `mechanism` — why it works: the mechanism through which it acts on people.
+# - `where-it-holds` — the people, settings and times it is known to hold for, and where it
+#   does not, where the person has written them.
+#
+# The file changes only when the principle's meaning changes. The studies cited for it, and
+# the person's verdict on each, lie in its research file beside it, `<id>.research.yaml`.
+# `pkit product new-principle` writes it, and `pkit product edit-principle` changes it. The
+# body below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:principle
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: habits-lab--pri-007
+title: A missed day keeps progress
+statement: People keep a habit going when one missed day does not wipe out what they built.
+field: psychology of habits
+mechanism: |
+  A record that survives a lapse keeps the effort already made in view, so a missed day
+  reads as a pause rather than as a failure that resets everything.
+where-it-holds: |
+  Shown for daily habits people chose for themselves. Less clear for habits imposed by
+  others, and for habits kept weekly or less often.
