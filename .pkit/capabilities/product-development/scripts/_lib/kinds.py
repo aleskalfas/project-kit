@@ -1,7 +1,10 @@
 """The fields of each kind of record the person writes in words, in their files' order (DEC-002
 points 5 and 8; DEC-001 point 4): a principle; a product's intended experience, which also names the
 factors and principles it answers; a quality the product must have for that interaction; and a
-factor of the product's context other than a principle, of one of three kinds."""
+factor of the product's context other than a principle, of one of three kinds. Which factors bear on
+the product, and the intended experience, are the person's judgements (DEC-001 point 3): a factor's
+statement is marked as such, and the intended experience is one whole, which its command takes the
+person's word for on each change."""
 
 from __future__ import annotations
 
@@ -64,7 +67,9 @@ FACTOR = Words(
     layout.FACTOR,
     {
         "title": Field("title", "A short name for the factor."),
-        "statement": Field("in one sentence", "The factor in one sentence, for this product now."),
+        "statement": Field(
+            "in one sentence", "The factor in one sentence, for this product now.", judged=True
+        ),
         "kind": Field(
             "kind",
             "What kind of factor it is: "

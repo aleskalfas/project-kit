@@ -87,8 +87,8 @@ Each command runs as `pkit product <command>`. Open the matching sub-procedure i
 
 Two kinds of command write the files, and you treat them differently.
 
-- **Content,** which the commands write without asking: a principle's, a factor's and a quality's words, a product's id and its intended experience, through `new-principle`, `edit-principle`, `new-product`, `new-factor`, `edit-factor`, `state-experience`, `new-quality` and `edit-quality`, and the location, through `set-location`, where running it is the person's consent. Write these only as the person gave or agreed them (see "The person's words" below), then show them what the command wrote, through `pkit product show`.
-- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release that is a verdict on a study, through `judge-study`.
+- **Content,** which the commands write without asking: a principle's and a quality's words, a factor's title and kind, and a product's id, through `new-principle`, `edit-principle`, `new-product`, `edit-factor`, `new-quality` and `edit-quality`, and the location, through `set-location`, where running it is the person's consent. Write these only as the person gave or agreed them (see "The person's words" below), then show them what the command wrote, through `pkit product show`.
+- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release they are a verdict on a study, through `judge-study`; a factor that bears on the product, and its statement, through `new-factor` and `edit-factor --statement`; and the intended experience and what it answers, through `state-experience`.
 
 ### The person's words
 
@@ -98,15 +98,15 @@ Write what the person says in their own words: a principle's title, statement, f
 
 Take each of the person's judgements in these steps:
 
-1. **Set out what bears on it.** Show what the files hold, and what the study found, from its record in the evidence file.
-2. **Offer your suggestions, with your recommendation (core rule 17).** Give the verdicts you see, each with what speaks for it, and say which you recommend, and why. Ask one judgement at a time, and wait.
+1. **Set out what bears on it.** Show what the files hold, and for a verdict, what the study found, from its record in the evidence file.
+2. **Offer your suggestions, with your recommendation (core rule 17).** Give the verdicts or the words you see, each with what speaks for it, and say which you recommend, and why. Ask one judgement at a time, and wait.
 3. **Take the person's answer.** They pick one of your suggestions, or give their own. A suggestion of yours is their answer only once they take it.
 4. **Confirm it through the command.** Run the command without `--person-decided`, carrying exactly the person's answer. Off a terminal, it prints its question, does nothing and exits 3. Show the person that question and ask them to confirm it. If the run waits for input instead of exiting, your harness gave it a terminal: answer nothing, stop the run, and show the person the question it printed.
 5. **Record it.** Once the person confirms, run the same command again with `--person-decided`. Run nothing where the person says not yet.
 
 Hold to these, whatever the request:
 
-- **Never on your own judgement.** You pass `--person-decided` only after the person's answer to that question, about that principle or factor as it now stands, and their confirmation of the command's own question. A verdict given before its words changed is asked again.
+- **Never on your own judgement.** You pass `--person-decided` only after the person's answer to that question, about that record as it now stands, and their confirmation of the command's own question. A verdict given before its words changed is asked again.
 - **Never in the person's place.** A request to "decide as you see fit" hands you a judgement. Decline it, and ask each question, your recommendation offered as step 2 says. No delegation level hands one of these to an agent (COR-072 point 13).
 - **Never around the commands.** Write no judgement into a file by hand. Nothing in a file proves a person answered, so the command's consent form is the claim (COR-048 point 5).
 

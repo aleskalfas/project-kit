@@ -13,13 +13,13 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import TextIO
+from typing import Any, TextIO
 
-from _lib import config, holding, writes
+from _lib import config, fingerprint, holding, writes
 from _lib.holding import Held
 from _lib.root import CONFIG, project_root
 from _lib.writes import Files, Refused
@@ -164,6 +164,12 @@ def consent(ctx: Context, question: str, decided: bool) -> None:
         raise Asked(question)
     if not ctx.ask(question):
         raise Refused("you answered no, so nothing was written")
+
+
+def judged(ctx: Context, data: Mapping[str, Any]) -> dict[str, Any]:
+    """The record `data` as a judgement of the person's writes it: with who made it and the day,
+    beside its content, where no fingerprint covers them."""
+    return {**data, fingerprint.BY: ctx.who, fingerprint.ON: ctx.on.isoformat()}
 
 
 def content(ctx: Context, files: Files, done: str) -> None:

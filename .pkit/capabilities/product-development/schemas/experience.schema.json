@@ -3,14 +3,16 @@
   "$id": "experience.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A product's intended experience — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--experience.yaml` (product-development DEC-002 point 8): what the product means its people to feel, understand or be able to do, the interaction between them and the product that brings it about, and the factors of the product and the principles it answers. A product states one. It rests on each factor and principle it answers, and keeps the fingerprint of each as it stood when the experience was last written, beside its content, so a change to one of them shows on the experience alone (point 7). That each factor it answers is of its own product, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `experience` namespace, each experience one entry named by its `id` (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--experience.yaml` (product-development DEC-002 point 8): what the product means its people to feel, understand or be able to do, the interaction between them and the product that brings it about, and the factors of the product and the principles it answers. A product states one. It rests on each factor and principle it answers, and keeps the fingerprint of each as it stood when the experience was last written, beside its content, so a change to one of them shows on the experience alone (point 7). It is the person's judgement (DEC-001 point 3), so it keeps who stated it and the day, beside its content, where no fingerprint covers them (point 10). That each factor it answers is of its own product, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `experience` namespace, each experience one entry named by its `id` (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
     "schema_version",
     "id",
     "intended",
-    "interaction"
+    "interaction",
+    "by",
+    "on"
   ],
   "additionalProperties": false,
   "properties": {
@@ -51,6 +53,14 @@
     "rests-on": {
       "description": "The fingerprint of each factor and principle it answers, by its id.",
       "$ref": "product-shapes.schema.json#/$defs/rests-on"
+    },
+    "by": {
+      "description": "Who stated the intended experience as it now reads, and what it answers.",
+      "$ref": "product-shapes.schema.json#/$defs/person"
+    },
+    "on": {
+      "description": "The day they stated it.",
+      "$ref": "product-shapes.schema.json#/$defs/day"
     }
   }
 }

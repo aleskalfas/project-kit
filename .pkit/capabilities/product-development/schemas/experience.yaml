@@ -10,9 +10,11 @@
 #   by a reference, where the person has named any.
 # - `rests-on` — the fingerprint of each factor and principle it answers, by its id, taken as
 #   the experience was last written. No fingerprint of the experience covers it.
+# - `by`, `on` — who stated it, as it now reads, and the day: the person's judgement, kept
+#   beside the content, where no fingerprint covers them.
 #
-# A product states one. `pkit product state-experience` writes it, and changes it. The body
-# below is the reference instance: valid, the schema's self-test.
+# A product states one. `pkit product state-experience` writes it, and changes it, each time on
+# the person's word. The body below is the reference instance: valid, the schema's self-test.
 
 pkit_schema: product-development:experience
 schema_version: 1
@@ -35,3 +37,5 @@ rests-on:
   habits-lab--pri-007:
     form: 1
     sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+by: A. Person
+on: 2026-12-11

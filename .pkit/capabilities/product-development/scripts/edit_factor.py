@@ -6,10 +6,13 @@
 # ]
 # ///
 """product-development capability — edit-factor, `pkit product edit-factor <id> [--title]
-[--statement] [--kind]`: change the words of a factor of a product's context, each given field
-replacing its words whole, its id never changing (DEC-002 points 7 and 8); the file is written only
-where its content changes, and each verdict that judged it as it stood then counts for nothing until
-the person gives it again, which the command says; content, so it asks nothing."""
+[--statement] [--kind] [--person-decided]`: change the words of a factor of a product's context,
+each given field replacing its words whole, its id never changing (DEC-002 points 7 and 8); the file
+is written only where its content changes, and each verdict that judged it as it stood then counts
+for nothing until the person gives it again, which the command says; a change to its statement is
+the person's judgement (DEC-001 point 3), asked at a terminal and needed off one, and records who
+gave it and the day (DEC-002 points 2 and 10), and a change to its title or kind alone is content,
+so it asks nothing."""
 
 from __future__ import annotations
 

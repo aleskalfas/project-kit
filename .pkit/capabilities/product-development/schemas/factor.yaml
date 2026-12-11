@@ -7,11 +7,14 @@
 # - `statement` — the factor in one sentence, for this product now.
 # - `kind` — `change`, a change under way in technology, the economy or society; `shift`, a
 #   shift in what people do; or `condition`, a condition true today that may not last.
+# - `by`, `on` — who judged that it bears on the product, as its statement now reads, and the
+#   day: the person's judgement, kept beside the content, where no fingerprint covers them.
 #
 # The studies cited for it, and the person's verdict on each, lie in its research file beside
 # it, `<id>.research.yaml`, citing the evidence file of the product's folder. `pkit product
-# new-factor` writes it, and `pkit product edit-factor` changes it. The body below is the
-# reference instance: valid, the schema's self-test.
+# new-factor` writes it, and `pkit product edit-factor` changes it, each on the person's word
+# where it records their judgement. The body below is the reference instance: valid, the
+# schema's self-test.
 
 pkit_schema: product-development:factor
 schema_version: 1
@@ -22,3 +25,5 @@ id: habit-app--fa-001
 title: Phones nudge less
 statement: People silence more of their phones' notifications than they did a few years ago.
 kind: shift
+by: A. Person
+on: 2026-12-11

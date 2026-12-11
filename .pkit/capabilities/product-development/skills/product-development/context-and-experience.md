@@ -24,9 +24,11 @@ A *factor* is a part of the context. The principles are factors kept across prod
 
 Ask the person for each factor, field by field, in their words: a **title**, the **statement**, the factor in one sentence for this product now, and its **kind**. Propose the kind where they leave it open, and use it only once they agree. Where a factor would hold across products as a stable pattern in how people behave, say that it is a principle, and record it as one.
 
+That a factor bears on the product is the person's judgement (DEC-001 point 3). So adding a factor, and changing its statement, is asked as the dispatcher's "Asking a judgement" says: run the command without `--person-decided`, show the person the question it prints, and on their yes run it again with the flag. It records who gave the statement and the day. A change to the title or the kind alone is content, and asks nothing.
+
 ```
-pkit product new-factor <product> --title "<title>" --statement "<statement>" --kind change|shift|condition
-pkit product edit-factor <id> [--title ...] [--statement ...] [--kind ...]
+pkit product new-factor <product> --title "<title>" --statement "<statement>" --kind change|shift|condition --person-decided
+pkit product edit-factor <id> [--title ...] [--statement ...] [--kind ...] [--person-decided]
 ```
 
 A factor's support is worked out as a principle's: *assumed* until a study the person accepts applies, then *researched*. Its studies are records of the product's own evidence file, `products/<product>/evidence.yaml`. Add a study there, and take the person's verdict on it, as step 4 of `principles.md` says, with the factor's id in place of the principle's:
@@ -46,8 +48,10 @@ Ask the person, in their words:
 - **The interaction** between them and the product that brings it about (`--interaction`).
 - **What it answers:** the factors of this product, and the principles, it responds to (`--answers`, by their ids). They may name none yet, where they start from the experience.
 
+The intended experience, and what it answers, are the person's judgement (DEC-001 point 3). So each statement, and each change to it, is asked as the dispatcher's "Asking a judgement" says, and records who stated it and the day:
+
 ```
-pkit product state-experience <product> --intended "<words>" --interaction "<words>" [--answers <id> ...]
+pkit product state-experience <product> --intended "<words>" --interaction "<words>" [--answers <id> ...] --person-decided
 ```
 
 Run again, it changes only what it is given: each text given replaces its words, and `--answers` replaces the whole list, with no id for none. It refuses a factor of another product: each product answers its own factors and the shared principles. It keeps a fingerprint of each factor and principle it answers, taken again each time its content changes.
@@ -84,10 +88,12 @@ The person builds the habit app, and agrees the id `habit-app`. You run `pkit pr
 pkit product new-factor habit-app --title "Phones nudge less" --statement "People silence more of their phones' notifications than they did." --kind shift
 ```
 
-It prints `habit-app--fa-001`. They state what the app means people to feel: that a habit they chose is theirs, and keeps going on a bad day. The interaction: opening the app shows what they built before anything they missed. It answers the factor and the principle `habits-lab--pri-001`. You run:
+It prints its question, whether the factor `habit-app--fa-001` bears on the product as it says, and does nothing. You show it to them, they say yes, and you run the same command again with `--person-decided`. It prints `habit-app--fa-001`. They state what the app means people to feel: that a habit they chose is theirs, and keeps going on a bad day. The interaction: opening the app shows what they built before anything they missed. It answers the factor and the principle `habits-lab--pri-001`. You run:
 
 ```
 pkit product state-experience habit-app --intended "People feel a habit they chose is theirs, and keep it going on a bad day." --interaction "Opening the app shows what they built before anything they missed." --answers habit-app--fa-001 habits-lab--pri-001
 ```
+
+It prints its question, with the experience's words and what it answers. You show it to them, and on their yes run it again with `--person-decided`.
 
 They name one quality, forgiving: a missed day costs nothing they built. You run `pkit product new-quality habit-app --title forgiving --statement "A missed day costs nothing the person built."`, and show them the product through `pkit product show habit-app`.

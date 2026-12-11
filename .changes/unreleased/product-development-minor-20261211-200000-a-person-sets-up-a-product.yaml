@@ -17,6 +17,11 @@ body: >
   once the experience is stated. The experience keeps the fingerprint of
   each factor and principle it answers, and a quality that of the
   experience, under `rests-on`, taken again whenever its content changes.
+  A factor that bears on the product, a new statement of one, and the
+  intended experience with what it answers are your judgements: `new-factor`,
+  `edit-factor --statement` and `state-experience` ask at a terminal, need
+  `--person-decided` off one, and record who gave them and the day under
+  `by` and `on`, which no fingerprint covers.
   `show` covers a product, its experience, a quality and a factor with its
   support, and `status` lists each product with each factor's support. New
   schemas, format 1: `product-development:experience`, `quality` and

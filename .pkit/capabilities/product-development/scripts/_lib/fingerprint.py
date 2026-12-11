@@ -3,10 +3,10 @@ rested on, kept with the judgement (DEC-002 point 7). Form 1 takes it in two ste
 capability's normalisation, which drops each key whose value is null, an empty list or an empty
 mapping, so a field left out and one written empty are one content; then the canonical text
 (`canonical`). It covers what the person wrote and never the file's binding, nor what is kept beside
-the content, such as the fingerprints a record keeps of what it rests on: a fingerprint of a
-principle, a factor or an intended experience covers its file but those, under `of: <kind>`, so one
-kind's fingerprint never stands for another's. The form's version fixes what each kind covers, and
-every form the capability shipped stays here."""
+the content, such as the fingerprints a record keeps of what it rests on and who judged it and
+when: a fingerprint of a principle, a factor or an intended experience covers its file but those,
+under `of: <kind>`, so one kind's fingerprint never stands for another's. The form's version fixes
+what each kind covers, and every form the capability shipped stays here."""
 
 from __future__ import annotations
 
@@ -26,9 +26,11 @@ FORMS = (1,)
 BINDING = ("pkit_schema", "schema_version")
 
 #: What a record keeps beside its content, which no fingerprint covers: the fingerprints of what it
-#: rests on.
+#: rests on, and who made the judgement it holds and the day.
 RESTS_ON = "rests-on"
-BESIDE = (RESTS_ON,)
+BY = "by"
+ON = "on"
+BESIDE = (RESTS_ON, BY, ON)
 
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 

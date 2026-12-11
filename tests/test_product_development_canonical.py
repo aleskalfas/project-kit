@@ -146,6 +146,20 @@ def test_the_fingerprint_covers_no_binding() -> None:
     assert fingerprint.of_record("principle", data) == fingerprint.of_record("principle", rebound)
 
 
+def test_the_fingerprint_covers_no_who_or_when_of_the_judgement() -> None:
+    factor = {
+        "id": "habit-app--fa-001",
+        "title": "Phones nudge less",
+        "statement": "People silence more of their phones' notifications.",
+        "kind": "shift",
+    }
+    judged = {**factor, "by": "A. Person", "on": "2026-12-11"}
+    again = {**factor, "by": "B. Other", "on": "2026-12-14"}
+    taken = fingerprint.of_record("factor", factor)
+    assert fingerprint.of_record("factor", judged) == taken
+    assert fingerprint.of_record("factor", again) == taken
+
+
 def test_a_kept_fingerprint_is_compared_under_the_form_it_names() -> None:
     data = reading.load_yaml(PRINCIPLE)
     kept = fingerprint.of_record("principle", data).as_data()

@@ -10,7 +10,8 @@ say it (DEC-001 point 5; DEC-002 points 7, 8 and 10): a principle or a factor wi
 worked out from the verdicts in its research file, and each study cited for it with the person's
 verdict, who gave it and when, a verdict given on an earlier version shown apart since it counts for
 nothing; a product, with its intended experience, its qualities and its factors; the intended
-experience, with what it answers; or a quality; read-only."""
+experience, with what it answers; or a quality; with who judged a factor or the experience and when;
+read-only."""
 
 from __future__ import annotations
 
@@ -87,6 +88,7 @@ def _judged(ctx: Context, held: Holdings, of: str, record_id: str, record: Recor
     beside = views.apart(verdicts)
     ctx.say(f"  support: {support.support(verdicts)}{'; ' if beside else ''}{'; '.join(beside)}")
     _fields(ctx, _WORDS[of], record, "  ")
+    _who(ctx, record, "  ")
     ctx.say("  studies:" if verdicts else "  studies: none yet")
     for each in verdicts:
         ctx.say(f"    {each.study}  {each.verdict}  ({each.by}, {each.on})")
@@ -98,6 +100,7 @@ def _experience(ctx: Context, held: Holdings, record: Record, indent: str = "") 
     """An intended experience: its words, and each factor and principle it answers."""
     ctx.say(f"{indent}{record.data.get('id', '')}  the intended experience")
     _fields(ctx, kinds.EXPERIENCE, record, f"{indent}  ")
+    _who(ctx, record, f"{indent}  ")
     answers = recording.answers(dict(record.data))
     ctx.say(f"{indent}  answers:" if answers else f"{indent}  answers: none yet")
     for answer_id in answers:
@@ -130,6 +133,13 @@ def _fields(ctx: Context, words: Words, record: Record, indent: str) -> None:
     for name, each in words.fields.items():
         if name != "title" and record.data.get(name):
             ctx.say(f"{indent}{each.label}: {_indented(str(record.data[name]), indent)}")
+
+
+def _who(ctx: Context, record: Record, indent: str) -> None:
+    """Who judged `record` as it now reads, and the day, where its file keeps them."""
+    by, on = record.data.get(fingerprint.BY), record.data.get(fingerprint.ON)
+    if by:
+        ctx.say(f"{indent}judged by: {by}, {on}")
 
 
 def _indented(text: str, indent: str) -> str:
