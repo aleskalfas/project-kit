@@ -1,0 +1,92 @@
+schema_version: 1
+component:
+  kind: capability
+  name: software-engineering-python
+  version: 0.1.0
+description: Python's checks for software-engineering's floor of checks — ruff lints and formats the Python a change touches, pyright checks the types of the whole program, a counter of its own holds files and functions to limits on size and complexity and comments to caps on their length, and a finder of its own reports code alike other code across the program, from the project's own environment, under settings a project extends in one line.
+# The floor reads this capability's mandatory mark on its contribution at install,
+# upgrade and uninstall, which the backbone does from the release this capability
+# first ships with; its changeset raises the floor to it (`requires_backbone:
+# release`).
+requires_backbone: ">=2.2.0,<3.0.0"
+commands:
+  check:
+    script: scripts/check.py
+    help: "Python's bundle of the floor of checks (DEC-001): the command the floor's check runs through the backbone's means, one call for one side, with the point's input document on standard input; prints the point's answer. Runs ruff's lint and its formatter, and the counter on the project's interpreter, on the files to check, and pyright, and the finder of copies on the project's interpreter, over the whole program, from the environment the check names as active or `.venv` at the root. Gives each item's measures with its limit, each comment block and docstring over its cap as a finding, each block of code alike other code as a copy finding, the forms of suppression the files hold, ruff's and pyright's settings in force beside the bundle's own, and the numbers in force beside the bundle's. Asked for the files formatted, prints each as ruff's formatter writes it; asked for its copy findings alone, runs only the finder. A tool not in the environment is missing, with how to install it. A query: read-only, offline, standard library only; it installs nothing and writes no cache."
+    query-contract: true
+
+# Connection points (COR-053): the bundle this capability brings to
+# software-engineering's floor of checks (software-engineering:DEC-005 point 4).
+connections:
+  extensions:
+    contributes:
+      - point: pkit::code-checks:bundles
+        schema_version: 1
+        description: Python's bundle — ruff's lint and format, pyright's types, the counter's limits on size and complexity and its caps on comments, and the finder's copies, on `.py` and `.pyi` files.
+        # A bundle does nothing without the floor's check, so the contribution needs
+        # the point at the version whose contract it keeps (COR-053 point 6), in
+        # place of a dependency on software-engineering (software-engineering:DEC-005
+        # point 4).
+        mandatory:
+          reason: A bundle of checks does nothing without the floor's check, which runs it through this point at the version whose contract the bundle keeps.
+        value:
+          - id: python
+            description: Python's checks — ruff's lint and format, pyright's types across the program, the counter's limits on size and complexity and its caps on comments, and the finder's copies across the program.
+            covers: ["**/*.py", "**/*.pyi"]
+            tools:
+              - name: ruff
+                reads: file
+                line:
+                  settings: .pkit/capabilities/software-engineering-python/settings/ruff.toml
+                  configuration: [pyproject.toml, ruff.toml, .ruff.toml]
+                  text: extend = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
+                  place: in the [tool.ruff] table of pyproject.toml, or at the top of ruff.toml
+                format-rule: format
+              # pyright reads the whole program, so a change answers for a caller it
+              # broke and did not touch (software-engineering-python:DEC-001 point 2).
+              - name: pyright
+                reads: program
+                line:
+                  settings: .pkit/capabilities/software-engineering-python/settings/pyright.json
+                  configuration: [pyrightconfig.json, pyproject.toml]
+                  text: extends = ".pkit/capabilities/software-engineering-python/settings/pyright.json"
+                  place: in the [tool.pyright] table of pyproject.toml, or as "extends" in pyrightconfig.json
+              # The counter's numbers take no line: the bundle's command reads them, and
+              # the project's own from [tool.software-engineering-python] (DEC-001 point 9).
+              - name: counter
+                reads: file
+                line: null
+              # The finder reads every file the bundle covers, whatever the change
+              # touches, and its numbers take no line, as the counter's
+              # (software-engineering-python:DEC-002 points 1 and 5).
+              - name: finder
+                reads: program
+                line: null
+            measures:
+              - name: file-lines
+                counts: file-lines
+              - name: function-statements
+                counts: function-lines
+              - name: complexity
+                counts: complexity
+              - name: parameters
+                counts: parameters
+            settings:
+              - .pkit/capabilities/software-engineering-python/settings/ruff.toml
+              - .pkit/capabilities/software-engineering-python/settings/pyright.json
+              - .pkit/capabilities/software-engineering-python/settings/limits.toml
+            environment:
+              - "**/pyproject.toml"
+              - "**/ruff.toml"
+              - "**/.ruff.toml"
+              - "**/pyrightconfig.json"
+              - "**/pytest.ini"
+              - "**/tox.ini"
+              - "**/setup.cfg"
+              - "**/.python-version"
+              - "**/uv.lock"
+              - "**/poetry.lock"
+              - "**/pdm.lock"
+              - .pkit/capabilities/software-engineering-python/settings/**
+            command: check
+            bound: 300

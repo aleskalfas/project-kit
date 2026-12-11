@@ -33,7 +33,7 @@ on merge. This module realises that outcome in three steps a verb composes:
   4. :func:`clone_cleanup` — last, the backbone's unattended cleanup of the
      clone (`pkit workspace clean --unattended`), waited for up to
      :data:`CLEANUP_WAIT_SECONDS` and never stopped; what it prints is printed,
-     and a failure is one warning (project-management DEC-090).
+     and a failure is one warning (project-management DEC-101).
 
 A verb runs its own irreversible-merge follow-up (done-work's issue
 transition, merge-pr's after-merge hooks) between 1 and 2, so no best-effort
@@ -1036,7 +1036,7 @@ def cleanup_local(
 
 
 #: How long a verb waits for the clone's cleanup: the bound the backbone states for
-#: a lander, longer than the cleanup's own 60 seconds (pkit:ADR-113 point 9).
+#: a lander, longer than the cleanup's own 60 seconds (pkit:ADR-120 point 9).
 CLEANUP_WAIT_SECONDS = 300
 
 #: The backbone's unattended cleanup of the clone, as the verbs run it.
@@ -1046,7 +1046,7 @@ CLEANUP_ARGV = ("pkit", "workspace", "clean", "--unattended")
 def clone_cleanup() -> None:
     """Run the backbone's unattended cleanup of the clone, last, and print what it
     prints: the consent's words where the clone shows them first, its one line, and its
-    warning where the clone passes its size limit (project-management DEC-090 point 2).
+    warning where the clone passes its size limit (project-management DEC-101 point 2).
     It passes no consent and no list: the backbone reads the consent itself."""
     run_cleanup(CLEANUP_ARGV, wait_seconds=CLEANUP_WAIT_SECONDS)
 
@@ -1055,7 +1055,7 @@ def run_cleanup(argv: Sequence[str], *, wait_seconds: float) -> None:
     """Run `argv` as :func:`clone_cleanup` runs the cleanup, in a session of its own,
     writing to a file rather than a pipe, so the verb may stop waiting at
     `wait_seconds` and leave it to finish, never stopping it. A failure, a refusal or
-    no answer within the bound is one warning, and fails nothing (DEC-090 point 3)."""
+    no answer within the bound is one warning, and fails nothing (DEC-101 point 3)."""
     try:
         handle, path = tempfile.mkstemp(prefix="pkit-clone-cleanup-", suffix=".txt")
     except OSError as exc:

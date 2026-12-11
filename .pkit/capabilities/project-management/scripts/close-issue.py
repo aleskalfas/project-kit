@@ -3,6 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = [
 #   "ruamel.yaml>=0.18",
+#   "pathspec>=0.12",
 # ]
 # ///
 """Project-management capability — close-issue (verb-subject per DEC-020).
@@ -52,6 +53,19 @@ that is missing (DEC-006), as ``move-issue`` holds such a move: ``--yes``
 authorises the close, a terminal asks, and with neither the close is refused
 before anything is written (#1936, #1968). A dry run writes nothing and asks
 for no authorisation.
+
+A completed close of an issue that claims a deferred build, through ``--pr``, as
+completed or as a container's, is held for the person unless an artefact marks
+each point it claims ([project-management:DEC-087-deferred-builds-claimed] point
+5, ``_lib.claim_closes``). The backbone is asked at the default branch's tip, and
+for a close through ``--pr`` at the merged head too. Each point held is shown,
+with its start and the other open issues that claim it. The person's go-ahead is
+``--close-unmarked <point>`` for each, or a yes at a terminal to a question that
+names them; a ``--yes`` without it, or a run off a terminal, was authorised
+before the hold was shown, and is refused (exit 1), naming the run that goes
+ahead. The close comment records the go-ahead: the duty to claim the point ends,
+and it stays owed a mark. A won't-do close holds nothing, and names each point
+the issue claimed that no other open issue claims.
 
 Every path reconciles the issue's ``state:*`` labels after closing: any
 non-terminal label (``state:todo``, ``state:backlog``, ``state:in-progress``,
@@ -154,6 +168,7 @@ Or via the dispatcher (per COR-021):
 Exit codes:
   0  closed (or cascade reported)
   1  membership refusal / authorisation refusal / checkbox close-gate refusal /
+     a completed close held for a deferred build with no go-ahead on it /
      `--pr` names a PR that is not merged or does not relate to the issue /
      pr-merge mode without `--pr` on an open issue / completed mode on a Task
      in Review, or on one whose card's Status places it nowhere where the
@@ -169,6 +184,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -184,13 +200,16 @@ from _lib import (
     axis_carriage,
     axis_labels,
     bootstrap_gate,
+    claim_closes,
     composed_move,
     containment,
     engine_said,
     instance_claims,
     issue_branch,
     issue_position,
+    pr_head,
     session_guard,
+    sync_switch,
 )
 from _lib import lifecycle_inference as infer
 
@@ -354,6 +373,7 @@ def main() -> int:
             "terminal to ask at, they are refused without --yes."
         ),
     )
+    claim_closes.add_argument(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args()
 
@@ -415,6 +435,9 @@ def main() -> int:
     # label on close (the open/closed substrate carries terminal state). Loaded
     # once here and threaded into every reconcile call below (RF-1, #265).
     substrate_map = axis_labels.load_substrate_map(capability_root)
+    # Where the backbone is asked whether an artefact marks a deferred build the
+    # issue claims (DEC-087 point 5).
+    root = sync_switch.repo_root(capability_root)
 
     issue = _gh_get_issue(args.issue_number, config)
     if issue is None:
@@ -537,6 +560,13 @@ def main() -> int:
             return 3
         close_move.record(f"wont-do close: {args.reason}")
         print(f"\n[ok] closed #{args.issue_number} (wont-do).")
+        # A close as not planned ends no duty to claim a deferred build: each point
+        # it leaves that no other open issue claims is said (DEC-087 point 5).
+        for line in claim_closes.left_unclaimed(
+            claim_closes.Closing(args.issue_number, body),
+            lambda: claim_closes.open_claimants(config),
+        ):
+            print(line)
 
     elif args.mode == "pr-merge" and args.pr is not None and state != "closed":
         # The work landed in a merged PR that did not name this issue, so
@@ -549,6 +579,7 @@ def main() -> int:
             config=config,
             substrate_map=substrate_map,
             close_move=close_move,
+            root=root,
         )
         if rc is not None:
             return rc
@@ -565,6 +596,7 @@ def main() -> int:
             config=config,
             substrate_map=substrate_map,
             close_move=close_move,
+            root=root,
         )
         if rc is not None:
             return rc
@@ -703,6 +735,12 @@ def main() -> int:
         if not fold.get("opened"):
             return _refuse_held(args.issue_number, fold, config)
 
+        # A container that claims a deferred build is held for the person unless an
+        # artefact marks it (DEC-087 point 5).
+        close = f"closing container #{args.issue_number} as completed"
+        builds = _builds_held(args, body, close=close, root=root, config=config)
+        if isinstance(builds, int):
+            return builds
         if args.dry_run:
             print(
                 "\n[dry-run] eligible (all children closed, checkboxes ticked); "
@@ -712,7 +750,7 @@ def main() -> int:
         held = _authorise(
             args.yes,
             close=f"closing container #{args.issue_number}",
-            prompt="Close cascade-eligible container? [y/N] ",
+            prompt=_prompt(args, builds, "Close cascade-eligible container? [y/N] "),
         )
         if held is not None:
             return held
@@ -723,6 +761,7 @@ def main() -> int:
             "Closed via `pkit project-management close-issue "
             "--mode=cascade-eligibility-close` "
             "(per [project-management:DEC-006-state-machine-and-cascade])."
+            f"{_went_ahead(builds)}"
         )
         if not _gh_comment(args.issue_number, comment_body, config):
             return 3
@@ -831,6 +870,7 @@ def _close_leaf_through_pr(
     config: dict,
     substrate_map: axis_labels.SubstrateMap | None,
     close_move: _CloseMove,
+    root: Path,
 ) -> int | None:
     """Close an open leaf as completed through merged PR ``args.pr``.
 
@@ -900,6 +940,16 @@ def _close_leaf_through_pr(
         return 1
 
     print(f"\ncompleted by: PR #{args.pr} (merged), {relation}")
+    # A leaf that claims a deferred build is held for the person unless an artefact
+    # marks it, asked at the merged head and at the default branch's tip, as a merge
+    # asks (DEC-087 point 5).
+    head, source = _merged_head(args.pr, issue_number, body, config)
+    close = f"closing #{issue_number} as completed through PR #{args.pr}"
+    builds = _builds_held(
+        args, body, close=close, root=root, config=config, head=head, source=source
+    )
+    if isinstance(builds, int):
+        return builds
     if args.dry_run:
         print(
             "\n[dry-run] would comment the reference, close "
@@ -907,15 +957,11 @@ def _close_leaf_through_pr(
             "written."
         )
         return 0
-    held = _authorise(
-        args.yes,
-        close=f"closing #{issue_number} as completed through PR #{args.pr}",
-        prompt="Proceed? [y/N] ",
-    )
+    held = _authorise(args.yes, close=close, prompt=_prompt(args, builds, "Proceed? [y/N] "))
     if held is not None:
         return held
 
-    key, comment_body = _pr_merge_close_comment(args.pr, relation)
+    key, comment_body = _pr_merge_close_comment(args.pr, relation, _went_ahead(builds))
     if not post_audit_once("issue", issue_number, key, comment_body, config, run=gh_run):
         return 3
     if not _gh_close_issue(issue_number, reason="completed", config=config):
@@ -957,9 +1003,10 @@ def _relation(pr: dict, issue_number: int) -> str | None:
     return " and ".join(found) or None
 
 
-def _pr_merge_close_comment(pr_number: int, relation: str) -> tuple[str, str]:
-    """The reference comment a `--pr` close posts, naming the relation found,
-    and its idempotency key.
+def _pr_merge_close_comment(pr_number: int, relation: str, note: str = "") -> tuple[str, str]:
+    """The reference comment a `--pr` close posts, naming the relation found and
+    ``note``, the go-ahead on each deferred build not shown built, and its
+    idempotency key.
 
     The key makes the comment retry-safe: a run that posted it and then failed
     to close finds it on the re-run and does not post it again.
@@ -969,7 +1016,8 @@ def _pr_merge_close_comment(pr_number: int, relation: str) -> tuple[str, str]:
         f"[pr-merge close] completed by merged PR #{pr_number}, {relation}.\n\n"
         "Closed via `pkit project-management close-issue --mode=pr-merge "
         f"--pr {pr_number}` "
-        "(per [project-management:DEC-006-state-machine-and-cascade]).\n"
+        "(per [project-management:DEC-006-state-machine-and-cascade])."
+        f"{note}\n"
         f"{key}"
     )
     return key, body
@@ -998,6 +1046,7 @@ def _close_completed(
     config: dict,
     substrate_map: axis_labels.SubstrateMap | None,
     close_move: _CloseMove,
+    root: Path,
 ) -> int | None:
     """Close a Task whose work was not a pull request as completed.
 
@@ -1066,6 +1115,12 @@ def _close_completed(
 
     result = str(args.result).strip()
     print(f"\nresult: {result}")
+    # A Task that claims a deferred build is held for the person unless an artefact
+    # marks it (DEC-087 point 5).
+    close = f"closing #{issue_number} as completed without a pull request"
+    builds = _builds_held(args, body, close=close, root=root, config=config)
+    if isinstance(builds, int):
+        return builds
     if args.dry_run:
         print(
             "\n[dry-run] would comment where the result lives, close "
@@ -1073,15 +1128,11 @@ def _close_completed(
             "ancestors level; nothing written."
         )
         return 0
-    held = _authorise(
-        args.yes,
-        close=f"closing #{issue_number} as completed without a pull request",
-        prompt="Proceed? [y/N] ",
-    )
+    held = _authorise(args.yes, close=close, prompt=_prompt(args, builds, "Proceed? [y/N] "))
     if held is not None:
         return held
 
-    key, comment_body = _completed_close_comment(result)
+    key, comment_body = _completed_close_comment(result, _went_ahead(builds))
     if not post_audit_once("issue", issue_number, key, comment_body, config, run=gh_run):
         return 3
     if not _gh_close_issue(issue_number, reason="completed", config=config):
@@ -1099,9 +1150,10 @@ def _close_completed(
     return None
 
 
-def _completed_close_comment(result: str) -> tuple[str, str]:
+def _completed_close_comment(result: str, note: str = "") -> tuple[str, str]:
     """The comment a completed close posts, naming where the work's result
-    lives, and its idempotency key.
+    lives and ``note``, the go-ahead on each deferred build not shown built, and
+    its idempotency key.
 
     The key makes the comment retry-safe: a run that posted it and then failed
     to close finds it on the re-run and does not post it again.
@@ -1111,10 +1163,96 @@ def _completed_close_comment(result: str) -> tuple[str, str]:
         f"[completed close] the work's result: {result}\n\n"
         "Closed as completed without a pull request via `pkit project-management "
         'close-issue --mode=completed --result "<where>"` '
-        "(per [project-management:DEC-006-state-machine-and-cascade]).\n"
+        "(per [project-management:DEC-006-state-machine-and-cascade])."
+        f"{note}\n"
         f"{key}"
     )
     return key, body
+
+
+# ---- the hold on a claimed deferred build (DEC-087 point 5) -----------
+
+
+def _builds_held(
+    args: argparse.Namespace,
+    body: str,
+    *,
+    close: str,
+    root: Path,
+    config: dict,
+    head: str | None = None,
+    source: pr_head.Source | None = None,
+) -> claim_closes.Hold | int:
+    """The points this completed close of a claiming issue is held for, each shown
+    to the person, or the exit code to stop with.
+
+    An issue that claims a deferred build closes as completed only where an
+    artefact marks the point, or on the person's go-ahead (`claim_closes`). A
+    point ``--close-unmarked`` names has it; at a terminal with no ``--yes``, the
+    question that follows asks for it. A ``--yes`` given, or a run off a
+    terminal, without the go-ahead on each point held was authorised before the
+    hold was shown, so it stops (exit 1), naming the run that goes ahead. A dry
+    run shows the hold and stops nothing. ``head`` and ``source`` are a merged
+    pull request's head and where it is fetched from, for a close through it."""
+    hold = claim_closes.find(
+        [claim_closes.Closing(args.issue_number, body)],
+        root=root,
+        claimants=lambda: claim_closes.open_claimants(config),
+        head=head,
+        source=source,
+    )
+    if not hold.held:
+        return hold
+    print()
+    for line in hold.lines():
+        print(line)
+    uncovered = hold.uncovered(args.close_unmarked)
+    if uncovered.held and not args.dry_run and (args.yes or not sys.stdin.isatty()):
+        again = f"pkit pm close-issue {shlex.join(sys.argv[1:])}"
+        if not args.yes:
+            again += " --yes"
+        print("\n" + uncovered.refusal(close, again), file=sys.stderr)
+        return 1
+    return hold
+
+
+def _merged_head(
+    pr_number: int, issue_number: int, body: str, config: dict
+) -> tuple[str | None, pr_head.Source | None]:
+    """The head merged PR ``pr_number`` merged at, and where it is fetched from, by
+    the ref the base repository keeps for it, read only where the issue claims a
+    deferred build. None for both where it claims none, or the head cannot be
+    read: the hold then asks at the default branch's tip alone."""
+    if not claim_closes.claims([claim_closes.Closing(issue_number, body)]):
+        return None, None
+    pr = gh_get_pr(pr_number, config, fields="headRefOid,baseRefName")
+    head = str((pr or {}).get("headRefOid") or "")
+    if not head:
+        return None, None
+    base = str((pr or {}).get("baseRefName") or "")
+    return head, pr_head.Source(pr_head.base_remote(base), f"refs/pull/{pr_number}/head")
+
+
+def _prompt(args: argparse.Namespace, builds: claim_closes.Hold, asked: str) -> str:
+    """The question that authorises the close: ``asked``, or, where a deferred
+    build is held with no go-ahead given, one that asks for it."""
+    uncovered = builds.uncovered(args.close_unmarked)
+    if not uncovered.held:
+        return asked
+    return f"Close as completed, though nothing shows {', '.join(uncovered.points)} built? [y/N] "
+
+
+def _went_ahead(builds: claim_closes.Hold) -> str:
+    """What the close comment says of the go-ahead on each deferred build held, or
+    "" where none was."""
+    if not builds.held:
+        return ""
+    points = ", ".join(builds.points)
+    return (
+        f"\n\nClosed as completed though nothing shows {points} built, on the "
+        "person's go-ahead: the duty to claim it ends, and it stays owed a mark "
+        "(per [project-management:DEC-087-deferred-builds-claimed] point 5)."
+    )
 
 
 def _bring_ancestors_level(args: argparse.Namespace) -> None:

@@ -12,7 +12,16 @@ pkit:
         - src/project_kit/connections.py
         - .pkit/skills/core/process/process.md
         - .pkit/agents/core/process-author.md
-      record: [COR-031, COR-033, COR-035, COR-036, COR-037, COR-038, COR-042, COR-044, COR-053]
+      record:
+        - COR-031
+        - COR-033
+        - COR-035
+        - COR-036
+        - COR-037
+        - COR-038
+        - COR-042
+        - COR-044
+        - COR-053
       artefact:
         - ACT-component-author
         - ACT-ai-agent

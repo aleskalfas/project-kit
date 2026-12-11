@@ -131,7 +131,7 @@ def test_a_concept_that_maps_no_sign_asks_its_owner_and_one_whose_shape_is_unkno
         "concept-unsigned",
         "attention",
         "concepts.plain",
-        "the owner of `sys`",
+        "the releaser of `sys`",
     )
     assert unsigned.message == (
         "the concept `plain` maps no sign, neither an `icon` nor a `shape`, so a piece tells "
@@ -394,7 +394,7 @@ def test_a_concept_left_to_its_colour_asks_once_for_each_version_naming_its_owne
             "attention",
             "parts",
             "lab@1.0.0",
-            "the owner of `lab`",
+            "the releaser of `lab`",
             {"component": "lab/card", "place": "top/items[store]"},
         )
     ]
@@ -432,7 +432,7 @@ def test_a_run_painted_from_its_concepts_family_with_no_sign_for_its_style_asks_
         "run-sign-missing",
         "attention",
         "parts.says.text",
-        "the owner of `lab`",
+        "the releaser of `lab`",
         {"component": "lab/top", "place": "top/says"},
     )
     assert found.message == (
@@ -484,8 +484,8 @@ def test_two_concepts_whose_signs_are_one_outline_ask_the_author_once_in_each_la
         ("sign-shared", "attention", "content/de.yaml", "items[crate].concept", findings.AUTHOR),
     ]
     assert found[0].message == (
-        "the concepts `sys/store`, of the notation sys and `sys/crate`, of the notation sys "
-        "have one sign, so their signs do not tell them apart"
+        "the concepts `sys/store`, of the notation `sys` and `sys/crate`, of the notation "
+        "`sys` have one sign, so their signs do not tell them apart"
     )
 
 

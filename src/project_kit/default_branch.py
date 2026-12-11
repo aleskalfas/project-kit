@@ -341,7 +341,7 @@ def _default_branch(
 def resolve_strict(target_root: Path) -> DefaultBranch:
     """The default branch in the stricter mode (point 5, refinement per COR-077), for
     a reader that must not rest on a branch nobody reviewed, such as the cleanup's
-    reading of the standing consents (ADR-113 point 8).
+    reading of the standing consents (ADR-120 point 8).
 
     It resolves as `resolve` does, a standing value's reading, but never answers with
     the local branch: where only that names a commit, the answer carries none and says

@@ -26,7 +26,10 @@ pkit:
   friction:
     anchors:
       path: ["<code at a seam between two steps>"]   # --path
-      artefact: [ACT-actor, UC-000, UC-001]          # its actor, the use cases of steps and relies-on, and its requirements
+      artefact:                                      # its actor, the use cases of steps and relies-on, and its requirements
+        - ACT-actor
+        - UC-000
+        - UC-001
 ---
 
 # JRN-000 — <Title>

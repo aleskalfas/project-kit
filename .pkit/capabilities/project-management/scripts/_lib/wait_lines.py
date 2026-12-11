@@ -3,15 +3,22 @@
 [project-management:DEC-085-issue-waits] keeps three kinds of line in an issue's
 ``## Dependencies`` section, and this module is the one place that builds them:
 
-- **a typed line,** ``- Blocked by: #N``, a wait in the form a project selects with
+- **a typed line,** ``Blocked by: #N``, a wait in the form a project selects with
   ``waits: textual`` (DEC-085 point 1)
-- **the declaration** that a Task waits for nothing, ``- Blocked by: nothing``
+- **the declaration** that a Task waits for nothing, ``Blocked by: nothing``
   (DEC-085 point 6), which it writes only where its caller passes it
 - **a line of prose** that names an awaited issue, ``- Waits for #N, recorded as a
   blocked-by link``, which the writer adds beside each link it writes while the key
   is off in a project that selects links, since only the section holds a Task then
   (DEC-085 point 11). Its label is no typed line's, so the section reader never takes
   it for one.
+
+It writes the typed line and the declaration plain, with no list marker, the one
+form ``schemas/body-format.yaml``'s ``typed_lines`` gives every typed line. A line
+of either that opens with a list marker, as one typed by hand may, is read the
+same, so it is found, kept and removed as one written plain. A plain line written
+directly under a list item takes a blank line before it, so it does not read as
+part of the item.
 
 :func:`write` makes every change to a body in one rewrite. It rewrites only the
 lines it writes and the typed lines and declarations of the waits it removes, each
@@ -27,6 +34,7 @@ does (ADR-109 point 8).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from _lib import body_sections, provenance
@@ -39,6 +47,8 @@ NOTHING = "nothing"
 #: The words that open the writer's line of prose, and those that close it.
 PROSE = "Waits for"
 PROSE_TAIL = "recorded as a blocked-by link"
+#: A line that opens a list item, bulleted or numbered.
+_LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s")
 
 
 def typed_text(reference: str) -> str:
@@ -52,13 +62,13 @@ def declaration_text() -> str:
 
 
 def typed_line(number: int) -> str:
-    """The typed line the writer writes for issue ``number``."""
-    return f"- {typed_text(f'#{number}')}"
+    """The typed line the writer writes for issue ``number``: its words, plain."""
+    return typed_text(f"#{number}")
 
 
 def declaration_line() -> str:
-    """The declaration as the writer writes it."""
-    return f"- {declaration_text()}"
+    """The declaration as the writer writes it: its words, plain."""
+    return declaration_text()
 
 
 def prose_line(number: int) -> str:
@@ -158,7 +168,9 @@ def _with_added(
     added: list[str],
 ) -> list[str]:
     """``kept`` with ``added`` placed after the last non-blank line of the first
-    section, or in a section of their own at the end."""
+    section, or in a section of their own at the end. A plain line placed directly
+    under a list item takes a blank line before it, since Markdown would read it as
+    part of the item."""
     if not places:
         while kept and not kept[-1].strip():
             kept.pop()
@@ -174,4 +186,6 @@ def _with_added(
     if last == place.heading:
         apart = [""] if after and after[0].strip() else []
         return [*kept[:at], "", *added, *apart, *after]
+    if _LIST_ITEM.match(lines[last]) and not _LIST_ITEM.match(added[0]):
+        return [*kept[:at], "", *added, *after]
     return [*kept[:at], *added, *after]

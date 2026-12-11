@@ -1574,11 +1574,11 @@ def test_a_dequeue_the_backbones_guard_refused_names_the_command_that_takes_it_o
     assert f"`pkit pull-request dequeue 42 --allow-foreign-repo` from {os.getcwd()}" in err
 
 
-# --- the clone's cleanup, last (DEC-090) --------------------------------
+# --- the clone's cleanup, last (DEC-101) --------------------------------
 
 
 def test_the_verbs_run_the_clone_cleanup_last_with_nothing_passed(lib) -> None:
-    """DEC-090 point 2: the cleanup is the backbone's unattended route, with no list
+    """DEC-101 point 2: the cleanup is the backbone's unattended route, with no list
     and no consent passed, and both verbs run it after their local clean-up."""
     assert lib.CLEANUP_ARGV == ("pkit", "workspace", "clean", "--unattended")
     assert lib.CLEANUP_WAIT_SECONDS == 300
@@ -1606,7 +1606,7 @@ def test_a_cleanup_that_fails_is_one_warning(lib, capsys: pytest.CaptureFixture[
 def test_a_verb_past_its_bound_leaves_the_cleanup_running(
     lib, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """DEC-090 point 2: the verb stops waiting, warns, and never stops the run."""
+    """DEC-101 point 2: the verb stops waiting, warns, and never stops the run."""
     done = tmp_path / "done"
     script = f"import time, pathlib; time.sleep(2); pathlib.Path({str(done)!r}).write_text('x')"
     lib.run_cleanup([sys.executable, "-c", script], wait_seconds=0.2)

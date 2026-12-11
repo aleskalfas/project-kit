@@ -1,5 +1,5 @@
 """The documents `pkit workspace usage`, `clean`, `restore`, `pause` and `resume` print
-hold their contracts (ADR-097 point 7; ADR-113).
+hold their contracts (ADR-097 point 7; ADR-120).
 
 Each command runs in the test's own process, in a clone of a bare remote with linked
 worktrees beside it, as `tests/test_workspace_cleanup.py` builds one. The forms and keys
@@ -24,7 +24,7 @@ from tests.backbone_documents import JSON_OPTION, document_of, invoke
 from tests.document_contracts import Contract, Form, check
 from tests.test_workspace_cleanup import _clone, _later, _read, _worktree
 
-#: Every kind of keep the code gives (ADR-113 points 3 and 4).
+#: Every kind of keep the code gives (ADR-120 points 3 and 4).
 _KEEP_KINDS = frozenset(
     {
         usage.LARGE,

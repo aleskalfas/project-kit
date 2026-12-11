@@ -22,6 +22,21 @@ bypassable-with-audit / warning).
 The body's required sections and universal rules are read by
 `_lib/body_rules`, the reader create-issue and edit-issue share.
 
+The issue's parent is held to issue-types.yaml's containment graph
+([project-management:DEC-005-linking-and-containment]), under either hierarchy
+mode: an issue already under a parent its type may not sit under is reported —
+never rewritten — at a hard-reject in either phase, since `move-issue` refuses
+to move it, and the finding names the re-parent that mends it
+(`containment_graph.existing_parent`, `containment_graph.parent_findings`). The
+parent judged is the one the containment seam resolves
+(`containment.resolve_parent`, one read of the issue's record): the native parent
+wherever one was read, else the one the first line asserts under an issue
+type's own label. Its type is read once more, only where there is a parent to
+judge; both types are told as every check tells them
+(`containment_graph.issue_type`). A parent that cannot be read, or one in
+another repository, is reported at warning as not checked, never as a
+violation; an issue or a parent whose type cannot be told draws nothing.
+
 Which substrate carries each classification axis — and therefore what the
 presence gate may demand — is asked of `_lib/axis_carriage`, never of the board
 flag directly ([project-management:DEC-051-axis-carriage-activation] decision
@@ -79,7 +94,9 @@ from _lib import (
     body_parent_ref,
     body_rules,
     bootstrap_gate,
+    build_claims,
     classification_rules,
+    containment_graph,
     decision_ids,
     missing_card,
     title_rules,
@@ -235,6 +252,7 @@ def main() -> int:
         phase=args.phase,
         hierarchy=hierarchy,
         substrate_map=substrate_map,
+        issue_number=args.issue_number,
         # The use-case point (DEC-054): read only for a Feature or Task body
         # that cites a use case.
         use_cases=use_case_citations.read_point,
@@ -282,11 +300,16 @@ def _validate_issue(
     phase: str = PHASE_TRANSITION,
     hierarchy: str = axis_labels.HIERARCHY_GATED,
     substrate_map: axis_labels.SubstrateMap | None = None,
+    issue_number: int | None = None,
     use_cases: use_case_citations.Reader | None = None,
     records: decision_ids.Reader | None = None,
     membership: MembershipReader | None = None,
     wait_hints: WaitHints | None = None,
 ) -> list[Finding]:
+    """The issue's findings. ``issue_number`` given, the containment check is
+    made — the one check that reads the tracker: the issue's record, for its
+    native parent, and its parent's, for the parent's type; omitted, it is
+    not."""
     findings: list[Finding] = []
     title = str(issue.get("title", ""))
     body = str(issue.get("body") or "")
@@ -743,7 +766,12 @@ def _validate_issue(
         # Parent-ref first line.
         type_entry = (issue_types.get("types") or {}).get(structural_type)
         if isinstance(type_entry, dict):
-            parent_ref_optional = bool(type_entry.get("parent_ref_optional", False))
+            # A watch issue sits under no parent (DEC-087 point 2), so none is
+            # required of it: `_lib/claim_filing` refuses one given.
+            parent_ref_optional = (
+                bool(type_entry.get("parent_ref_optional", False))
+                or build_claims.read(body).is_watch
+            )
             parent_ref_form = str(type_entry.get("parent_ref_form", ""))
             # Skip when the marker is malformed — the marker finding above already
             # names the real problem; a parent-ref finding here would be misleading.
@@ -813,6 +841,27 @@ def _validate_issue(
                                 f"parent-refs are recorded but not required.",
                             )
                         )
+
+        # The issue's parent, held to the containment graph (DEC-005) whatever
+        # the hierarchy mode, since the graph carries no knob to soften
+        # (DEC-036 D4), and not rewritten. The parent judged is the one the
+        # containment seam resolves — the native parent wherever one was read,
+        # else the one the first line asserts — and both types are told as every
+        # check tells them, by `containment_graph.issue_type`, so the writers,
+        # `move-issue` and this report cannot type a pair two ways.
+        if issue_number is not None:
+            existing = containment_graph.existing_parent(
+                config,
+                issue_number,
+                title=title,
+                labels=labels,
+                body=body,
+                issue_types=issue_types,
+                classification=classification,
+                substrate_map=substrate_map,
+            )
+            for severity, label, detail in containment_graph.parent_findings(existing, issue_types):
+                findings.append(Finding(severity, label, detail))
 
         # Residual-placeholder detection per DEC-031.
         if capability_root is not None:

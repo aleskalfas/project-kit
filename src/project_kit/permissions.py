@@ -68,7 +68,7 @@ def _decide_mod(target_root: Path):
     path = target_root / ".pkit" / "permissions" / "decide.py"
     if not path.is_file():
         raise PermissionsError(f"decision core not found at {path}.")
-    spec = importlib.util.spec_from_file_location("pkit_perm_decide", path)
+    spec = importlib.util.spec_from_file_location("pkit_perm_decide", path)  # noqa: TID251  # the tree's own decision core, the code the hook runs (ADR-002)
     if spec is None or spec.loader is None:
         raise PermissionsError(f"decision core could not be loaded from {path}.")
     mod = importlib.util.module_from_spec(spec)
@@ -84,7 +84,7 @@ def _projection_mod(target_root: Path):
     path = target_root / ".pkit" / "permissions" / "projection.py"
     if not path.is_file():
         raise PermissionsError(f"projection core not found at {path}.")
-    spec = importlib.util.spec_from_file_location("pkit_perm_projection", path)
+    spec = importlib.util.spec_from_file_location("pkit_perm_projection", path)  # noqa: TID251  # the tree's own projector, the code the hook's core uses (ADR-002)
     if spec is None or spec.loader is None:
         raise PermissionsError(f"projection core could not be loaded from {path}.")
     mod = importlib.util.module_from_spec(spec)
@@ -4035,22 +4035,19 @@ def _widening_required_on_platform(tool: str, cmd: str) -> bool:
 
 # The macOS uv Seatbelt panic (ADR-014): a fixed SCDynamicStore mach-service
 # denial that no narrowing accommodation fixes, so the command must run OUTSIDE
-# the box. The panic is present in EVERY current uv release until an upstream fix
-# ships — so the auto-apply carve-out (ADR-027 condition 1) is gated on the
-# FIXED release, not on a known-bad ceiling: an installed uv is still affected
-# whenever it is BELOW the known-fixed release (and, while no fix is known, ALL
-# readable versions are affected). Gating on a known-bad ceiling would be wrong —
-# the day a still-broken uv ships above the first known-bad release, a ceiling
-# test would (incorrectly) stop auto-applying.
+# the box. The auto-apply carve-out (ADR-027 condition 1) is gated on the
+# known-FIXED release, not on a known-bad ceiling: an installed uv is still
+# affected whenever it is BELOW the known-fixed release. Gating on a known-bad
+# ceiling would be wrong — a still-broken uv above the first known-bad release
+# (0.9.8) would (incorrectly) stop auto-applying.
 #
-# There is no known-FIXED release yet (`None`) — when one ships, set
-# `_UV_KNOWN_FIXED_RELEASE` to it; a uv at or above it leaves the box able to
-# host the command, so auto-apply self-disables (and self-heal removes any entry
-# it previously applied). `_UV_KNOWN_BAD_FLOOR` records the FIRST observed
-# known-bad release for documentation/provenance only — it does NOT gate
-# auto-apply (see `_uv_required_exclusion`).
-_UV_KNOWN_BAD_FLOOR = "0.9.8"  # informational: first observed known-bad
-_UV_KNOWN_FIXED_RELEASE: str | None = None
+# `_UV_KNOWN_FIXED_RELEASE` is the release ADR-027 point 8 records: run under the
+# Seatbelt rules Claude Code sets up, it does not panic at the probe. A uv at or
+# above it leaves the box able to host the command, so auto-apply self-disables
+# (and self-heal removes any entry it previously applied). Earlier releases may
+# be fixed too, but none was run, so they keep the exclusion; to move the gate,
+# change ADR-027 point 8 and this value together.
+_UV_KNOWN_FIXED_RELEASE = "0.13.12"
 
 # Distinct provenance tag for the auto-applied platform-REQUIRED exclusion
 # (ADR-027 condition 3). NOT `_manual` (operator-set) — so status, teardown, and
@@ -4107,13 +4104,12 @@ def _uv_required_exclusion(target_root: Path) -> bool:
         where uv runs confined once its cache is accommodated — condition 2);
       - a uv repo marker is present (real project use — `uv.lock` / `pyproject`
         via the toolkit's own detect globs — condition 3, not bare PATH);
-      - the installed uv is BELOW the known-fixed release — i.e. the
-        SystemConfiguration panic still occurs. The panic is in every release
-        until a fix ships, so while `_UV_KNOWN_FIXED_RELEASE is None` EVERY
-        readable version qualifies (we do NOT gate on a known-bad ceiling — an
-        above-ceiling still-unfixed uv must keep auto-applying).
+      - the installed uv is BELOW the known-fixed release,
+        `_UV_KNOWN_FIXED_RELEASE` — i.e. the SystemConfiguration panic still
+        occurs (we do NOT gate on a known-bad ceiling — an above-ceiling
+        still-unfixed uv must keep auto-applying).
 
-    A uv at/above a known-fixed release returns False → the box can host the
+    A uv at/above the known-fixed release returns False → the box can host the
     command again, so auto-apply self-disables and self-heal (condition 6)
     removes any entry it previously applied. The looser platform+name predicate
     (`_widening_required_on_platform`) stays for the NUDGE path; this is the
@@ -4131,9 +4127,8 @@ def _uv_required_exclusion(target_root: Path) -> bool:
         # NOT auto-apply (the keystone is verified-not-believed). The nudge path
         # still surfaces the gesture for the operator to run by hand.
         return False
-    # Gate on the FIXED release: no fix known (None) → every readable version is
-    # affected → required; otherwise required iff still below the fix.
-    return _UV_KNOWN_FIXED_RELEASE is None or installed < Version(_UV_KNOWN_FIXED_RELEASE)
+    # Gate on the FIXED release: required iff still below the fix.
+    return installed < Version(_UV_KNOWN_FIXED_RELEASE)
 
 
 def uv_required_exclusion(target_root: Path) -> bool:
@@ -4773,12 +4768,13 @@ def _required_apply_lines(cmd: str) -> list[str]:
             "  ⚠ REQUIRED exclusion auto-applied: `uv` (and `pkit`, which runs "
             "via `uv run`) now runs OUTSIDE the OS box — UNCONFINED, with full "
             "host filesystem and network reach.",
-            "    macOS-mandatory and necessity-verified: uv "
-            f"{_UV_KNOWN_BAD_FLOOR}-class hits a fixed Seatbelt panic the box "
+            "    macOS-mandatory and necessity-verified: uv below "
+            f"{_UV_KNOWN_FIXED_RELEASE} hits a fixed Seatbelt panic the box "
             "cannot host (ADR-014/ADR-027). NOT recorded in any committed file "
             "(per-machine only); reported by `sandbox status` and counted by "
-            "`probe`; still gated by the permission hook. A fixed uv "
-            "self-disables this on the next setup run.",
+            "`probe`; still gated by the permission hook. A uv at "
+            f"{_UV_KNOWN_FIXED_RELEASE} or later self-disables this on the next "
+            "setup run.",
         ]
     if cmd == "gh":
         return [

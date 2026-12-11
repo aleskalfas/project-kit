@@ -4,6 +4,8 @@ title: macOS autonomy is supported via a zero-dep hook plus an OS-box exclusion 
 status: accepted
 date: 2026-06-15
 author: Aleš Kalfas <kalfas.ales@gmail.com>
+deferred-builds:
+  "4": "once a uv release newer than 0.9.8 is known to fix or avoid the SystemConfiguration probe under Seatbelt"
 ---
 
 ## Context

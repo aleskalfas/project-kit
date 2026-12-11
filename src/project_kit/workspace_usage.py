@@ -1,4 +1,4 @@
-"""The one reading of a clone's leftovers (ADR-113 points 1 to 4, 10, 12 and 13).
+"""The one reading of a clone's leftovers (ADR-120 points 1 to 4, 10, 12 and 13).
 
 `pkit workspace usage` shows it, and `pkit workspace clean` removes by it, so the
 cleanup lists as removable exactly what the statistics show as removable at that

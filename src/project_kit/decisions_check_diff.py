@@ -122,9 +122,12 @@ shows the list, such as a landing command.
 **Which record is which across a change** is this module's one home (ADR-057
 point 2), and the landing check calls it too. `read_records` reads what a state
 holds and names each record file it cannot read, which the numbering check
-leaves to validation. `pair_records` pairs a record at its path, else by its
-id-space and id. `adr_folder_at` gives the ADR folder at a state, with why it may
-not read, and `accepted_change` reads how an accepted record's points changed.
+leaves to validation. `state_records` reads a state so too, the working tree or a commit, for
+the list of deferred builds, and `own_records` leaves out what the project
+receives by sync (ADR-112 point 3). `pair_records` pairs a record at its path,
+else by its id-space and id. `adr_folder_at` gives the ADR folder at a state, with
+why it may not read, and `accepted_change` reads how an accepted record's points
+changed.
 """
 
 from __future__ import annotations
@@ -247,8 +250,9 @@ class ChangedRecord:
     - `fields`: those of `GROUND_FIELDS` that changed, by name.
     - `shared`: the text its points stand on changed (`RecordPoints.shared_extents`).
     - `other`: its other text changed, such as its Rationale or Implications.
-    - `list_form`: it is in list form at one state or both, so its points are not
-      told apart and it is listed whole.
+    - `list_form`: it is listed whole, since it is in list form at one state or both,
+      so its points are not told apart, and its text or a field of `GROUND_FIELDS`
+      changed. False for such a record whose only edits are to its names.
     - `removed`: the head holds no state of it.
     - `names`: each of its names the change adds, alters or removes, apart from
       its other edits, since a person accepts a name (ADR-112 point 3)."""
@@ -307,20 +311,29 @@ class Report:
 def head_records(target_root: Path, commit: str | None = None) -> dict[str, Record]:
     """The records the working tree holds, or the commit `commit` names, read from git
     objects, a record the project receives by sync left out."""
-    return _own(target_root, held_records(target_root, commit))
+    return own_records(target_root, held_records(target_root, commit))
 
 
 def held_records(target_root: Path, commit: str | None = None) -> dict[str, Record]:
     """Every record the working tree holds, or the commit `commit` names, read from git
     objects, those the project receives by sync among them: what a record's standing
     reads at the head (`record_standing`)."""
+    return state_records(target_root, commit).records
+
+
+def state_records(target_root: Path, commit: str | None = None) -> RecordsRead:
+    """Every record the working tree holds, or the commit `commit` names, read from git
+    objects, those the project receives by sync among them, with each record file that
+    could not be read: what the list of deferred builds reads (`deferred_builds`; ADR-112
+    point 3). The ADR folder is the working tree's either way."""
     adr = decisions_validate.adr_folder(target_root)
     if commit is None:
-        return _read(working_tree.working_tree(target_root), adr)
-    return _read_at(target_root, commit, adr)
+        return read_records(working_tree.working_tree(target_root), adr)
+    with CommitTree(target_root, commit) as tree:
+        return read_records(tree, adr)
 
 
-def _own(target_root: Path, records: Mapping[str, Record]) -> dict[str, Record]:
+def own_records(target_root: Path, records: Mapping[str, Record]) -> dict[str, Record]:
     """`records` without those the project receives by sync, which are refined where they
     are authored (`is_synced_copy`)."""
     ownership = lifecycle_ownership.load_ownership(target_root)
@@ -373,7 +386,7 @@ def check(
         if altered is not None:
             changed.append(altered)
     paired = {before.rel for before in pairs.values()}
-    for rel, before in sorted(_own(target_root, at_fork).items()):
+    for rel, before in sorted(own_records(target_root, at_fork).items()):
         if rel not in paired and before.points.front_matter.get("status") == ACCEPTED:
             changed.append(ChangedRecord(rel, before.name, removed=True))
     errors = [finding for finding in found if finding.severity.fails]

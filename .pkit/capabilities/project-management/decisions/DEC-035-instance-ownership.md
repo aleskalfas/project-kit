@@ -15,8 +15,8 @@ the clones step on each other. This decision adds an **opt-in** mechanism so eac
 clone marks the issues it owns, sees whose-is-whose at a glance, can hand work
 between clones, and is guarded (advisorily) against acting on another clone's
 work. A clone that does not opt in behaves as if the facility were not there,
-except that it cannot move back from In Progress an issue an instance owns, since
-it cannot release that owner (point 4).
+except that it cannot move back from In Progress or Review an issue an instance owns, since
+it cannot release that owner (point 4) (refinement per [project-management:DEC-097-step-back] point 3).
 
 The mechanism is deliberately small: a per-clone identity the clone sets for
 itself, a marker on the issue that records ownership, and ownership side-effects layered
@@ -57,11 +57,15 @@ A clone sets its own identity with a
 git-ignored runtime file (declared via the capability's `runtime_ignore:`
 key per [pkit:ADR-009] rule 7, so it is never committed). A clone with
 no instance id set behaves as if the facility were not there — no marking, no guard, no
-signing — with one exception: it cannot move back from In Progress an issue an
-instance owns, since it cannot release that owner (point 4). The presence of the
+signing — with one exception: it cannot move back from In Progress or Review an issue an
+instance owns, since it cannot release that owner (point 4) (refinement per [project-management:DEC-097-step-back] point 3). The presence of the
 id is the sole activation gate. The same runtime file
 keeps a key the clone generates the first time it claims on a state issue (refinement
-per [project-management:DEC-058-state-issues]).
+per [project-management:DEC-058-state-issues]). A linked worktree of the clone that keeps
+no such file of its own reads and writes the clone's, its instance id and its key included.
+So a session in the worktree acts as the clone. A worktree that keeps a file of its own
+reads and writes that one alone, as [project-management:DEC-059-topology-of-seats] point 6
+has it for a clone that holds a seat.
 
 A clone's identity may also carry a
 human-readable **name**, such as `data` or `map`, on top of its number. An issue's
@@ -100,8 +104,8 @@ creating clone's instance label; the clone owns the entire filed arc
 owner, the *commons*. An issue has none where it was filed with none, such as
 before this facility or by a person. It has none too where its owner was
 released or its claim stopped counting (point 4), and where it was assigned to
-another person (point 5). An issue moved back from In Progress loses its owner
-(point 4). In a project with no topology, it is then unowned while the rest of
+another person (point 5). An issue moved back from In Progress or Review loses its owner
+(point 4) (refinement per [project-management:DEC-097-step-back] point 3). In a project with no topology, it is then unowned while the rest of
 its tree stays owned from creation.
 
 ### 4. Ownership releases when the work ends or stops, and transfers on reclaim
@@ -123,8 +127,8 @@ per [project-management:DEC-059-topology-of-seats]). A Task its owner releases
 without moving it back is left In Progress with no owner, which the move back
 below mends.
 
-The owner is also released when a person moves the issue back from In Progress,
-for every issue type and in every project. The move back is refused, naming the
+The owner is also released when a person moves the issue back from In Progress or Review,
+for every issue type and in every project (refinement per [project-management:DEC-097-step-back] point 3). The move back is refused, naming the
 owner, where the clone making it cannot release that owner. That is any owner
 where the clone takes no part in instance ownership, and a claim another account
 made on the comment log, which only that account's clone can release
@@ -147,7 +151,7 @@ An *ordinary*
 lifecycle verb (`start-work`, `done-work`, `edit-issue`, `move-issue`) acting
 on an issue already owned by another instance is refused with
 `[validation-severity:bypassable-with-audit]` — overridable with a reason
-that posts an audit comment; reclaim is the clean alternative. This catches
+that posts an audit comment; reclaim is the clean alternative. The landing command is not refused, nor `done-work`'s merge and the moves after it: whether they merge is decided by the person's authorisation. `done-work`'s other writes stay guarded (refinement per [project-management:DEC-093-landing-anywhere-without-ci]). This catches
 the everyday clash. For the *same-instant* clash (two clones claim the same
 commons issue before either label is visible — unpreventable, as GitHub has
 no atomic claim), the claiming verb **re-reads after stamping**; if two
@@ -253,8 +257,8 @@ principle — noted so a future maintainer does not re-derive it as a COR.
   trips no migration).
 - **`create-issue`, `start-work`, `done-work`, `close-issue`, `edit-issue`,
   `move-issue` gain ownership side-effects** (stamp / claim-commons / strip /
-  guard, and on a move back from In Progress a release through the release a
-  close uses, point 4) as wrapper-level behaviour — additive, the same class as
+  guard, and on a move back from In Progress or Review a release through the release a
+  close uses, point 4; refinement per [project-management:DEC-097-step-back] point 3) as wrapper-level behaviour — additive, the same class as
   branch-creation; the engine is untouched.
 - **`handoff-issue` gains `--to-instance <N>`, `--to-instance self`,
   `--recursive`** and a same-assignee, marker-only transfer mode — a contract

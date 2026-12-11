@@ -297,7 +297,7 @@ def test_a_site_of_one_page_and_one_of_three_pass_the_check_under_neutral(locati
     ]
     assert sorted(found) == [
         ("fact", "picture-role-unvalued", f"visual/libraries/{name}/", "picture.logo")
-        for name in (f"neutral/{built}", "test-brand/1.1.0")
+        for name in (f"standard/brand/{built}", "test-brand/brand/1.1.0")
     ]
     assert {
         (level, finding.file, finding.where)
@@ -431,7 +431,7 @@ def sized_location(root: Path, devices: tuple[str, ...] = ("desktop", "phone")) 
     """The site location with the test brand that gives sizes, its phone giving no site's
     width, and a site `wide` in it, the portal drawn on `devices`."""
     site_location(root)
-    narrowing_nothing(root / "visual" / "libraries" / "test-brand" / "1.1.0")
+    narrowing_nothing(root / "visual" / "libraries" / "test-brand/brand" / "1.1.0")
     portal = pl.read_piece(root, "visual", "portal")
     write_piece(
         root,
@@ -465,6 +465,8 @@ def test_a_size_at_which_the_top_is_as_wide_as_on_a_desktop_asks_for_attention(
     assert message.startswith("`device.phone`: the top is 1440 px wide, as at the default size")
     assert "test-brand@1.1.0" in message
     assert "foundations/" not in message
+    [fix] = [f.fix for f, _ in report.judged if f.code == checks.SIZE_WIDTH]
+    assert "or ask the brand's releaser to;" in fix
     assert not report.failed()
 
 
@@ -640,7 +642,8 @@ def test_a_slides_documents_draw_in_every_renderer_as_the_lines_its_scene_holds(
 ) -> None:
     """The deck's own drawing shows a slide's documents under its footer, a path to a line,
     and no word before them, and each renderer draws the lines the scene holds, adding
-    nothing (DEC-056 point 4)."""
+    nothing (DEC-056 point 4). The slide's number closes the foot, its box's foot on the
+    documents' (#3677)."""
     importable(monkeypatch, svg, pdf, html)
     root = project(tmp_path)
     copy_library(root, TEST_BRAND, "test-brand", "1.0.0")
@@ -667,7 +670,7 @@ def test_a_slides_documents_draw_in_every_renderer_as_the_lines_its_scene_holds(
         if renderer == "pdf":
             file = pdf_file.read(files[0].encode("latin-1"))
             [page] = file.pages()
-            assert file.lines(page) == ["A claim", "In project-kit.", *documents]
+            assert file.lines(page) == ["A claim", "In project-kit.", *documents, "1"]
         else:
             assert all("".join(files).count(path) == 1 for path in documents), renderer
 
@@ -679,9 +682,9 @@ def test_the_deck_and_the_figure_draw_as_before_in_every_renderer(
     the foundations being built as on their release 1.0.0, a piece that names no size draws
     byte for byte the same, in each renderer (DEC-022 point 3, DEC-021 point 2): the deck of
     the card's reference piece, in two languages and four combinations, and a figure. The
-    deck being built places its lead and its visual otherwise, and stands a page's ends by a
-    margin of its own, which the comparison of the foundations takes back
-    (`starter.DECK_PLACES`). The starter being built reads the
+    deck being built places its lead and its visual otherwise, stands a page's ends by a
+    margin of its own, and numbers its slides, which the comparison of the foundations takes
+    back (`starter.DECK_PLACES`, `starter.DECK_NUMBER`). The starter being built reads the
     foundations' gap after a sign, which their release lacks, so the two foundations draw
     the starter's newest release. The starter's and the neutral brand's tests draw every
     reference piece so in SVG."""

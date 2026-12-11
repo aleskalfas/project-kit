@@ -1,4 +1,4 @@
-"""The clone's cleanup: `pkit workspace clean`, `pause` and `resume` (ADR-113 points 5
+"""The clone's cleanup: `pkit workspace clean`, `pause` and `resume` (ADR-120 points 5
 to 9 and 12; COR-077).
 
 Three kinds of removal, each consented to apart in the project's configuration

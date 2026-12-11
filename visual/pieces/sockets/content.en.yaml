@@ -4,16 +4,16 @@ schema_version: 1
 body:
   use: starter/network
   item: {use: starter/card, fill: tint}
-  tie: {use: starter/connector, concept: pkit/core}
+  tie: {use: starter/connector, concept: pkit-notation/core}
   left:
-    - {id: living-docs, concept: pkit/capability, head: living-docs, tag: "pkit::documentation", text: docs for each reader}
-    - {id: software-analysis, concept: pkit/capability, head: software-analysis, tag: "pkit::analysis", text: what the software must do}
+    - {id: living-docs, concept: pkit-notation/capability, head: living-docs, tag: "pkit::documentation", text: docs for each reader}
+    - {id: software-analysis, concept: pkit-notation/capability, head: software-analysis, tag: "pkit::analysis", text: what the software must do}
   right:
     - id: slots
       use: starter/groups
       groups:
         - id: project-management
-          concept: pkit/capability
+          concept: pkit-notation/capability
           head: project-management
           tag: plays pkit::work-tracking
           items:

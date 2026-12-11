@@ -139,13 +139,15 @@ confined-run:
     read-only-commands:
       layer: out-of-harness
       enforcement: none
-    # The file tools read only the workspace and what a rule opens
-    # (`blockReadsOutsideWorkingDirectories`). The shell's reads are not
-    # narrowed yet: it reads what the sandbox's defaults let it read, since the
-    # request names no folders of the installed tool to reopen under a denyRead.
+    # The harness's block on reads outside the working folder holds the file
+    # tools and the shell; the run's settings lift it for the clone alone for
+    # the file tools (`blockReadsExemptPaths`), and for the clone and the run's
+    # own programs for the shell (`sandbox.filesystem.allowRead`), as ADR-118
+    # decides. Inside those folders a deny binds the file tools, not the shell.
     shell-reads:
-      layer: out-of-harness
-      enforcement: none
+      layer: sandbox
+      enforcement: native
+      granularity: per-run
     # An organisation's managed settings reach every run, and nothing drops
     # them. The person's own CLAUDE.md, and any above the workspace, load too.
     managed-configuration:

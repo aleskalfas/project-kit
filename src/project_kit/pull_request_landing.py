@@ -1180,7 +1180,7 @@ class BranchDeletion:
     #: has; empty when the PR was not read.
     merged_head: str = ""
     #: Whether the merged head was recorded in the clone (`merged_heads`), so its
-    #: cleanup can tell the branch's worktree finished (ADR-113 point 2): only
+    #: cleanup can tell the branch's worktree finished (ADR-120 point 2): only
     #: where the reading found the PR merged at the head named; False otherwise.
     #: Neither it nor the warning is part of the outcome, so neither compares.
     recorded: bool = field(default=False, compare=False)
@@ -1306,7 +1306,7 @@ def delete_branch(
     if refused is not None:
         return refused
     # Read merged at the head named: the clone records it, whatever becomes of the
-    # branch, so its cleanup can tell the branch's worktree finished (ADR-113 point 2).
+    # branch, so its cleanup can tell the branch's worktree finished (ADR-120 point 2).
     warning = merged_heads.record(cwd, head.name, head.head_oid)
     return replace(
         _deleted_at(pr_number, head, expect, run),

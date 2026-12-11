@@ -58,7 +58,7 @@ def a_sound_release(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def recorded_heads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, str, str]]:
-    """The merged heads the deletion records (ADR-113 point 2), kept here rather than
+    """The merged heads the deletion records (ADR-120 point 2), kept here rather than
     run as git, which the tests that list the clean-up's git commands would count."""
     recorded: list[tuple[Path, str, str]] = []
 
@@ -71,7 +71,7 @@ def recorded_heads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, str, str
 
 @pytest.fixture(autouse=True)
 def clone_cleanups(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    """The clone's cleanup at the landing's end (ADR-113 point 9), kept here rather than
+    """The clone's cleanup at the landing's end (ADR-120 point 9), kept here rather than
     run on whatever clone a test lands in; each call's root is listed."""
     ran: list[Path] = []
 
@@ -306,6 +306,15 @@ def test_evaluate_refuses_non_release_title() -> None:
     decision = release.evaluate_release_pr(release.parse_release_pr(_raw(title="feat: something")))
     assert decision.action == "refuse"
     assert "not a release title" in decision.message
+
+
+def test_evaluate_refuses_a_release_pr_from_a_fork() -> None:
+    """A fork's author chooses its head's name and its title, so a fork PR
+    can look like a release PR; release PRs come from this repository alone
+    (#944)."""
+    decision = release.evaluate_release_pr(release.parse_release_pr(_raw(isCrossRepository=True)))
+    assert decision.action == "refuse"
+    assert "must come from this repository" in decision.message
 
 
 # --- no message names a capability's command (#1918) -----------------
@@ -743,6 +752,37 @@ def test_merge_release_pr_refuses_non_release(monkeypatch: pytest.MonkeyPatch) -
     assert "`pkit pull-request land 42 " in str(exc.value)
     assert "merge-pr" not in str(exc.value)
     assert host.commands == []
+
+
+def test_merge_release_pr_refuses_a_release_pr_from_a_fork(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Security (#944): a fork can name its branch `release/*` and title its PR
+    `chore(release):`, and a green one would otherwise land as a release. It is
+    refused before the landing reads or asks anything, and nothing is deleted."""
+    host = _Host(queue=False, isCrossRepository=True)
+    seen = _fake_run(monkeypatch)
+    with pytest.raises(click.ClickException) as exc:
+        _land(monkeypatch, host, isCrossRepository=True)
+    assert "release PRs must come from this repository" in str(exc.value)
+    assert host.commands == [] and seen == []
+
+
+def test_merge_release_pr_refuses_a_release_pr_gh_does_not_place(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fail safe (#944): a reading without `isCrossRepository` cannot show the
+    head is in this repository, so it is refused as a fork's would be."""
+    raw = _raw()
+    del raw["isCrossRepository"]
+    host = _Host(queue=False)
+    seen = _fake_run(monkeypatch)
+    monkeypatch.setattr(release, "_gh_pr_view", lambda n, r: raw)
+    monkeypatch.setattr(release.pull_request_landing, "gh_runner", lambda cwd: host)
+    with pytest.raises(click.ClickException) as exc:
+        release.merge_release_pr(Path("/repo"), 42, clearance=_cleared(Path("/repo")))
+    assert "release PRs must come from this repository" in str(exc.value)
+    assert host.commands == [] and seen == []
 
 
 def test_a_merged_release_pr_has_only_its_clean_up_run(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1543,10 +1583,19 @@ def test_fork_release_pr_never_deletes_a_base_repo_or_local_branch(
     """Security (PR #896 review): a fork author chooses the head name —
     `release/*` included, so the head guard does not cover it. The backbone
     refuses to delete it, asking nothing more than its reading, and no local
-    `branch -D` runs."""
-    host = _Host(queue=False, isCrossRepository=True)
+    `branch -D` runs. `merge_release_pr` refuses a fork's PR before it merges
+    (#944), so the clean-up after a merge is called here directly: it keeps
+    this guard for any caller that reaches it."""
+    host = _Host(queue=False, isCrossRepository=True, state="MERGED")
     seen = _fake_run(monkeypatch)
-    message = _merge_green(monkeypatch, host, isCrossRepository=True)
+    monkeypatch.setattr(release.pull_request_landing, "gh_runner", lambda cwd: host)
+    message = release._after_the_merge(
+        release.parse_release_pr(_raw(isCrossRepository=True, state="MERGED")),
+        Path("/repo"),
+        "Merged release PR #42",
+        merged_head=HEAD,
+        clearance=_cleared(Path("/repo")),
+    ).text
     assert host.deletions == []
     assert not any(argv[:3] == ["git", "branch", "-D"] for argv in seen)
     assert seen[2] == ["git", "checkout", "main"]
@@ -2246,7 +2295,7 @@ def test_a_release_pr_is_not_enqueued_behind_another_pull_request(
 def test_the_landing_ends_with_the_clone_cleanup_and_a_dry_run_runs_none(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clone_cleanups: list[Path]
 ) -> None:
-    """ADR-113 point 9: `release merge` runs the clone's cleanup after its local clean-up,
+    """ADR-120 point 9: `release merge` runs the clone's cleanup after its local clean-up,
     in its own process, and prints its line; its dry run runs none."""
     monkeypatch.setattr(release, "_git_cleanup_local", lambda *a, **k: [])
     monkeypatch.setattr(release, "_deletion_note", lambda *a, **k: "")

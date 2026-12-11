@@ -31,6 +31,14 @@ asked about, from the tracker alone, with no list kept by hand:
   seam's one reader, whose answer that is not whole, or a Task that declares
   nothing, leaves the step unknown. Where the key cannot be read, both readings
   count, so a step is ready only where both would take it.
+- **Held.** A running step whose change, an open pull request that closes it, is
+  held behind a change ahead of it in line, which it clashes with, says so, and by
+  which change ([project-management:DEC-090-clashes-caught-before-review] point 6).
+  The caller makes the test as the commands make it, and hands the holds in
+  :attr:`Facts.held`. A running step whose change is idle and holds another says
+  so, since the next test of the change it holds returns it to draft
+  ([project-management:DEC-092-idle-changes-leave-line] point 2), from
+  :attr:`Facts.idle`.
 - **Side by side.** A step ready now that touches no file another open step
   touches can run beside the others. A step touches each file its
   ``## Implementation notes`` section names, and, where an open pull request closes
@@ -86,6 +94,14 @@ SIDE_BY_SIDE = (
 IN_TURN = (
     "a ready step that touches a file another ready or running step touches, so the two "
     "run one after the other"
+)
+HELD = (
+    "a running step whose change clashes with a change ahead of it in line, so its review "
+    "and merge wait until that change lands"
+)
+IDLE = (
+    "a running step whose change has had no work for days and holds a change behind it, "
+    "so the next test of that change returns it to draft"
 )
 
 #: The lifecycle states of an open Task that run now, and those the ladder reads.
@@ -155,7 +171,10 @@ class Facts:
     ``prs`` are the open pull requests, each with the issues it closes and its
     files, or why they could not be read. ``records`` gives, for a step's issue,
     the reader of the status of the records the step cites, as filing reads them for
-    that issue, None where nothing reads them."""
+    that issue, None where nothing reads them. ``held`` gives, for a step whose
+    change is held behind a change ahead of it in line, what holds it, in words.
+    ``idle`` gives, for a step whose change is idle and holds another, what follows
+    for it, in words."""
 
     source: Source
     key: str
@@ -163,6 +182,8 @@ class Facts:
     still_open: Collection[int]
     prs: Sequence[Mapping[str, Any]] | str = ()
     records: RecordsFor | None = None
+    held: Mapping[int, str] = field(default_factory=dict)
+    idle: Mapping[int, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -191,6 +212,10 @@ class Step:
     shares: tuple[tuple[int, str], ...] = ()
     #: The open issues a running step waits on, read only to order it.
     ordered_after: tuple[int, ...] = ()
+    #: What holds a running step's change behind a change ahead of it, in words.
+    held: str = ""
+    #: What follows for a running step's change that is idle and holds another.
+    idle: str = ""
 
     @property
     def side_by_side(self) -> bool:
@@ -407,7 +432,11 @@ def _step(number: int, facts: Facts, prs: _Prs) -> Step | None:
     if lifecycle in RUNNING_STATES or number in prs.closing:
         # A running step's waits only order it: its state is its issue's.
         ordered = tuple(dict.fromkeys(a.number for a in after if a.number is not None))
-        return Step(number, words, RUNNING, files=files, ordered_after=ordered)
+        held = facts.held.get(number, "")
+        idle = facts.idle.get(number, "")
+        return Step(
+            number, words, RUNNING, files=files, ordered_after=ordered, held=held, idle=idle
+        )
     if lifecycle == TODO:
         decide.append("it is not scheduled yet")
     elif lifecycle != BACKLOG:
@@ -638,9 +667,10 @@ def _add(reasons: list[str], reason: str) -> None:
 # ---- rendering ---------------------------------------------------------------------
 
 
-def render(view: View, *, numbers: bool = False) -> str:
+def render(view: View, *, numbers: bool = False, before_legend: Sequence[str] = ()) -> str:
     """The view for a person: each EPIC, each group and each step in plain words,
-    its state marked, then the legend. ``numbers`` adds each issue's number."""
+    its state marked, then ``before_legend``, such as the deferred builds
+    (``_lib/build_listing``), then the legend. ``numbers`` adds each issue's number."""
     places: dict[int, tuple[int, int]] = {}
     for ladder in view.ladders:
         for group in ladder.groups:
@@ -650,7 +680,8 @@ def render(view: View, *, numbers: bool = False) -> str:
     if not view.whole:
         out.append("")
         out.append(
-            "[partial] some of the tracker could not be read, so a step it touches is unknown:"
+            "[partial] some reads were not whole, so what they touch is unknown or could "
+            "not be told:"
         )
         out.extend(f"  - {reason}" for reason in view.reasons)
     if not view.ladders:
@@ -676,10 +707,15 @@ def render(view: View, *, numbers: bool = False) -> str:
                 line = f"    {index:>2}. {tag} {_named(step.words, step.number, numbers)}"
                 detail = _detail(step, group.number, places, view.words, numbers)
                 out.append(line + (f" — {detail}" if detail else ""))
+    if before_legend:
+        out.append("")
+        out.extend(before_legend)
     legend = [
         *((f"[{state}]", MEANINGS[state]) for state in STATES),
         ("side by side", SIDE_BY_SIDE),
         ("in turn", IN_TURN),
+        ("held", HELD),
+        ("idle", IDLE),
     ]
     column = max(len(label) for label, _meaning in legend)
     out.append("")
@@ -700,6 +736,10 @@ def _detail(
     numbers: bool,
 ) -> str:
     parts: list[str] = []
+    if step.state == RUNNING and step.held:
+        parts.append(f"held: {step.held}")
+    if step.state == RUNNING and step.idle:
+        parts.append(f"idle: {step.idle}")
     if step.state == READY:
         if step.shares:
             parts.append(

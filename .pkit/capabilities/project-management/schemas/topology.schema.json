@@ -33,7 +33,12 @@
         "owner_summary": {
           "type": "string",
           "enum": ["seat-label", "description"],
-          "description": "Optional. Where owner summaries live (DEC-086 point 2): on a label for each seat (`seat-label`), or in a block of each issue's description (`description`). pkit then writes a summary of each issue's owner at each change of owner, which the listings read in the one call that lists the issues; no summary allows or refuses a write. `pkit pm create-seats --owner-summaries` tries the seats' labels and records it. Absent: pkit writes no summary, and the listings fold each issue's comments. Code that does not know the key takes no work from a topology that records it (DEC-061 point 9)."
+          "description": "Optional. Where owner summaries live (DEC-086 point 2): on a label for each seat (`seat-label`), or in a block of each issue's description (`description`). pkit then writes a summary of each issue's owner at each change of owner, which the listings read in the one call that lists the issues; no summary allows or refuses a write. `pkit pm create-seats --owner-summaries` records the place the person chooses (DEC-095 point 2). Absent: pkit writes no summary, and the listings fold each issue's comments. Code that does not know the key takes no work from a topology that records it (DEC-061 point 9)."
+        },
+        "claim_lapse_hours": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Optional. The limit, in whole hours, after which a claim on a Task In Progress that its work has not renewed lapses, so the Task returns to the pool (DEC-059 point 9). A claim on a Task in Review, in Backlog or on a container never lapses. Default 24, which outlasts a session paused at a usage limit or overnight. `check-topology` reports a value it cannot read, and the limit is then the default. Code that does not know the key takes no work from a topology that sets it (DEC-061 point 9)."
         }
       }
     },

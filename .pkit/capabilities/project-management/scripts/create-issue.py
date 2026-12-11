@@ -17,7 +17,14 @@ An issue parent — `--parent`, or when that is absent the EPIC / Feature /
 Umbrella the body's first line names — is also set as GitHub's native
 sub-issue parent (DEC-005), subject to the substrate-map's `containment`
 selector (DEC-039). `--parent` and a first line naming a different issue are
-refused before anything is filed.
+refused before anything is filed. So is a parent whose type the new issue's
+type may not sit under (the containment graph in `issue-types.yaml`, DEC-005,
+checked through `_lib/containment_graph`), a parent that cannot be read to
+tell, and a number that names a pull request or an issue transferred elsewhere;
+a parent whose type cannot be told is filed under with a warning. The parent
+is `--parent`, or the one the first line asserts under an issue type's own
+label. An EPIC's container is a milestone, never an issue: `--parent` on an
+EPIC is refused before anything is read, and `--milestone` schedules it.
 
 Before anything is written, `--dry-run` included, the body is checked against
 `body-format.yaml` (DEC-010) by the reader validate-issue shares
@@ -41,6 +48,17 @@ the filing goes on and says so. Text that places a Task after an open issue no w
 names, or cites a record the branch it merges into does not hold as accepted, is
 reported. A wait whose link is not written once the issue is filed is a later step
 that failed, exit 5.
+
+What the issue claims of deferred builds, and what it watches
+([project-management:DEC-087-deferred-builds-claimed] points 1 to 3): the body's
+`## Deferred builds` section is read through `_lib/build_claims` and checked by
+`_lib/claim_filing` before anything is filed. A `Builds:` line whose point is not
+in the form `PRJ-NNN#N`, `COR-NNN#N`, `ADR-NNN#N` or `<capability>:DEC-NNN#N`, a
+`Watches:` line with no start or beside a `Builds:` line, and a watch issue filed
+under a parent, an issue or a milestone, are refused, exit 2. A watch issue needs no
+parent, so none is required of it. A claim of a point the default branch does not
+hold as a deferred build owed, where the issue records no open wait on another
+issue, and a claim that records no wait on a watch issue, are reported.
 
 A Feature or Task body given with `--body-file` that cites use cases in its
 `## Use cases` section is read against the use-case point (DEC-054): a cited
@@ -144,9 +162,12 @@ Exit codes:
      for the state the issue is filed into (nothing filed)
   2  usage error / validation refusal / an assignee refused, as a bot's account
      or one GitHub did not confirm as a user's (DEC-079 point 1) / --for-workers
-     from a clone that holds neither a lead's nor a planner's seat (nothing filed)
-  3  gh failure (auth, network, repo not found, ...), or the board the filing
-     adds the issue to did not answer (nothing filed)
+     from a clone that holds neither a lead's nor a planner's seat / a parent the
+     new issue's type may not sit under, or a parent number that names no issue
+     here (nothing filed)
+  3  gh failure (auth, network, repo not found, ...), the read of the parent
+     included, or the board the filing adds the issue to did not answer (nothing
+     filed)
   4  issue created, but --from-report link failed, and every write the filing
      requires was made (issue NOT rolled back; remediation command printed)
   5  issue created, but a later step its filing requires failed: its card was
@@ -181,8 +202,11 @@ from _lib import (
     body_parent_ref,
     body_rules,
     bootstrap_gate,
+    build_claims,
+    claim_filing,
     classification_rules,
     containment,
+    containment_graph,
     decision_ids,
     instance_claims,
     missing_card,
@@ -215,7 +239,6 @@ from _lib.placeholder_detection import (
     PHASE_CREATE,
     detect_placeholder_residuals,
 )
-from _lib.structural_type import infer_structural_type
 from _lib.substrate_writes import milestone_create_args
 
 VALID_STRUCTURAL_TYPES = ("epic", "feature", "umbrella", "task")
@@ -280,12 +303,16 @@ def main() -> int:
             "When omitted, the issue parent the body's first line names "
             "(an EPIC / Feature / Umbrella ref) is linked instead; a "
             "Milestone first line links nothing. Refused when it and the "
-            "body's first line name different issues. create-issue enforces "
-            "parent-*requiredness* "
-            "only (whether a parent-ref is required for this type, degradable "
-            "via the hierarchy mode); it does NOT gate issue-types.yaml's "
-            "containment graph at filing — the containment_invariants are a "
-            "prose invariant, not a create-time gate."
+            "body's first line name different issues, and — before anything "
+            "is written, --dry-run included — when the parent's type is not "
+            "one this --type may sit under (issue-types.yaml's "
+            "parent_issue_types, DEC-005; no --bypass, and no --force), when "
+            "the number names a pull request, or when the parent cannot be "
+            "read to tell (exit 3); a parent whose type cannot be told is "
+            "accepted with a warning. Whether a parent is required at all "
+            "degrades with the hierarchy mode; the containment check does "
+            "not. Refused for an EPIC, whose container is a milestone: pass "
+            "--milestone."
         ),
     )
     parser.add_argument(
@@ -314,7 +341,9 @@ def main() -> int:
             "Milestone to attach. Accepts the milestone number "
             "(e.g. `6`) or its exact title (e.g. "
             "`Milestone 1: Self-host project-kit pm capability cleanly`). "
-            "Matches `gh issue create --milestone`'s permissive behaviour."
+            "Matches `gh issue create --milestone`'s permissive behaviour. The "
+            "way to place an EPIC, whose container is a milestone: its body "
+            "opens `Milestone: [#N](../milestone/N)`."
         ),
     )
     parser.add_argument(
@@ -486,6 +515,21 @@ def main() -> int:
         )
         return 2
 
+    # A type whose first-line forms name no issue — an EPIC, whose container is
+    # a milestone (DEC-004) — takes no issue parent, so its `--parent` is refused
+    # before anything is read. Not aliased to `--milestone`: issue and milestone
+    # numbers are separate spaces, and a guess between them files under the
+    # wrong one.
+    takes_an_issue_parent = containment_graph.takes_an_issue_parent(issue_types, args.type)
+    if args.parent is not None and not takes_an_issue_parent:
+        print(
+            f"error: --parent does not apply to an {args.type}: its container is a "
+            "milestone, never an issue, and issue and milestone numbers are separate. "
+            "Pass --milestone <number|title> to schedule it. Nothing was filed.",
+            file=sys.stderr,
+        )
+        return 2
+
     # Refuse the kind/structural mismatch DEC-011 declares a hard-reject, up
     # front before any gh mutation. An epic/feature/umbrella carries kind
     # `feature` by definition, so filing one with a non-feature `--kind` would
@@ -562,7 +606,12 @@ def main() -> int:
     # requiredness; the containment invariants stay hard (they carry no knob —
     # the no-knob-stays-hard fail-safe).
     parent_issue_types = type_entry.get("parent_issue_types") or []
-    parent_ref_optional = bool(type_entry.get("parent_ref_optional", False))
+    # A watch issue, whose body states a deferred build's start in a `Watches:`
+    # line, sits under no parent (DEC-087 point 2): none is required of it, the
+    # check of its claims refuses one given, and no parent of it is read to be held
+    # to the containment graph.
+    files_a_watch = _files_a_watch(args.body_file)
+    parent_ref_optional = bool(type_entry.get("parent_ref_optional", False)) or files_a_watch
     milestone_is_valid_parent = "milestone" in parent_issue_types
     parent_ref_missing = (
         args.parent is None
@@ -710,17 +759,25 @@ def main() -> int:
     #
     # For path 2 the parent-ref label is made faithful to the parent's REAL
     # structural type (#356): a Task under EPIC #128 opens `EPIC: #128`, not the
-    # first label in parent_ref_form. The parent type is detected from its title
-    # prefix via the same `_infer_structural_type` the validator / show / tree
-    # scripts use; on any detection failure the label degrades to parent_ref_form's
-    # first option (the prior behaviour), and a parent whose label is not one of
-    # the type's forms is named in the first option with a warning
-    # (`body_parent_ref.issue_parent_line`, the writer set-field shares).
+    # first label in parent_ref_form. The parent is read once, through the
+    # containment seam, and held to the containment graph before the body is
+    # composed (`_checked_parent`): a parent this type may not sit under, a
+    # number that names no issue here, or a parent that cannot be read to tell
+    # is refused here, before anything is written (DEC-005, hard-reject); an
+    # untyped one is named in parent_ref_form's first option, with a warning.
+    # The line itself is written by `body_parent_ref.issue_parent_line`, the
+    # writer set-field shares. (An EPIC's `--parent` was refused above.)
     parent_label = None
-    if args.parent is not None:
-        parent_type = _detect_parent_structural_type(args.parent, config, issue_types)
-        if parent_type is not None:
-            parent_label = _parent_ref_label(issue_types, parent_type)
+    checked_parent: int | None = None
+    if args.parent is not None and not files_a_watch:
+        refused, parent_read = _checked_parent(
+            args.parent, args.type, config, issue_types, classification, substrate_map
+        )
+        if refused:
+            return refused
+        checked_parent = args.parent
+        if parent_read.structural_type is not None:
+            parent_label = _parent_ref_label(issue_types, parent_read.structural_type)
     parent_line = _parent_line(
         type_entry,
         parent_num=args.parent,
@@ -728,8 +785,6 @@ def main() -> int:
         parent_label=parent_label,
     )
     expected_parent_ref = parent_line.line
-    if parent_line.warning is not None and args.body_file is None:
-        print(f"[warn] {parent_line.warning}.", file=sys.stderr)
     if args.body_file is not None:
         if not args.body_file.is_file():
             print(
@@ -822,6 +877,19 @@ def main() -> int:
         )
         return 2
     parent_number = args.parent if args.parent is not None else first_line_parent
+    # Without `--parent`, the parent the first line asserts — under an issue
+    # type's own label, in a form this type allows or not — is held to the
+    # containment graph the same way, before anything is filed. A line under any
+    # other word (`Related: #45`, an EPIC's `Supersedes: #120`) asserts no parent
+    # and is refused nowhere, though the loose reading above still holds it
+    # against `--parent`.
+    asserted = containment_graph.asserted_parent(body, args.type, issue_types)
+    if asserted is not None and asserted != checked_parent and not files_a_watch:
+        refused, _read = _checked_parent(
+            asserted, args.type, config, issue_types, classification, substrate_map
+        )
+        if refused:
+            return refused
 
     # What the issue waits on (DEC-085, ADR-109 point 8): each `--waits-on` checked
     # before anything is filed, the body carrying it as the project's form asks, and
@@ -840,6 +908,7 @@ def main() -> int:
         classification=classification,
         substrate_map=substrate_map,
         parent_number=parent_number,
+        milestone=args.milestone,
     )
     if isinstance(planned, int):
         return planned
@@ -1263,9 +1332,11 @@ def _plan_waits(
     substrate_map: axis_labels.SubstrateMap | None,
     parent_number: int | None,
     records: decision_ids.Reader,
+    milestone: int | str | None = None,
 ) -> PlannedWaits | int:
     """Check each `--waits-on`, write what the body carries of the waits, and report
-    what the body's waits say (``_lib/wait_filing``). The exit code where the filing
+    what the body's waits say (``_lib/wait_filing``) and what its claims on deferred
+    builds and its watch say (``_lib/claim_filing``). The exit code where the filing
     is refused, nothing filed."""
     selection = axis_labels.waits_selection(substrate_map)
     key = waits_key.read(capability_root)
@@ -1315,20 +1386,28 @@ def _plan_waits(
             declare=args.waits_on_nothing,
         )
     body = wait_lines.write(body, change)
+    given = wait_filing.Body(
+        body=body,
+        before=None,
+        issue=None,
+        task=args.type == "task",
+        parents=parents,
+        waits_on=tuple(targets),
+        declares=args.waits_on_nothing,
+    )
+    root = sync_switch.repo_root(capability_root)
     findings = wait_filing.check(
-        wait_filing.Body(
-            body=body,
-            before=None,
-            issue=None,
-            task=args.type == "task",
-            parents=parents,
-            waits_on=tuple(targets),
-            declares=args.waits_on_nothing,
-        ),
+        given,
         writer=writer,
         reader=reader,
         key=key,
-        records=wait_filing.record_states(sync_switch.repo_root(capability_root), lookup=records),
+        records=wait_filing.record_states(root, lookup=records),
+    )
+    findings += claim_filing.check(
+        given,
+        reader=reader,
+        parents=_parents_named(body, parent_number, milestone),
+        owed=lambda: build_claims.owed_on_default_branch(root),
     )
     refusals = body_rules.blocking(findings)
     for severity, label, detail in findings:
@@ -1360,6 +1439,35 @@ def _write_waits(planned: PlannedWaits, number: int) -> list[str]:
                 f"`pkit pm edit-issue {number} --add-wait {awaited}` writes it"
             )
     return failed
+
+
+def _files_a_watch(body_file: Path | None) -> bool:
+    """Whether the body given with `--body-file` is a watch issue's: its `## Deferred
+    builds` section holds a `Watches:` line (DEC-087 point 2). A file that cannot be
+    read is none here; reading the body reports it."""
+    if body_file is None:
+        return False
+    try:
+        text = body_file.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return build_claims.read(text).is_watch
+
+
+def _parents_named(
+    body: str, parent_number: int | None, milestone: int | str | None
+) -> tuple[str, ...]:
+    """Each parent the issue is filed under, named for a refusal: the issue parent,
+    and the milestone `--milestone` or the body's first line names."""
+    named: list[str] = []
+    if parent_number is not None:
+        named.append(f"#{parent_number}")
+    first_line = body_parent_ref.first_line_milestone(body)
+    if milestone is not None:
+        named.append(f"milestone {milestone}")
+    elif first_line is not None:
+        named.append(f"milestone {first_line}")
+    return tuple(named)
 
 
 #: The record a refusal of `--board` cites; one that rests on the board holding
@@ -1902,38 +2010,53 @@ def _parent_ref_label(issue_types: dict, parent_type: str) -> str | None:
     return body_parent_ref.type_label(issue_types, parent_type)
 
 
-def _detect_parent_structural_type(parent_num: int, config: dict, issue_types: dict) -> str | None:
-    """Best-effort read of a parent issue's structural type from its title (#356).
+# The exit code a parent that refuses the filing ends it with: a tracker that
+# could not be read is a gh failure; a parent of a type the new issue's may not
+# sit under, or a number naming no issue here, is a refusal of the request.
+_REFUSAL_EXIT = {
+    containment_graph.Verdict.REFUSED: 2,
+    containment_graph.Verdict.NOT_AN_ISSUE: 2,
+    containment_graph.Verdict.UNREAD: 3,
+}
 
-    Reads the parent's title via ``gh issue view`` and infers the structural type
-    so the body's parent-ref label matches the parent's REAL type. Returns ``None``
-    on any failure (gh absent, non-zero exit, non-JSON, missing/unknown title
-    prefix); the caller then degrades to the ``parent_ref_form``'s first option.
-    Quiet by design — a failed detection is a graceful degrade, not an error.
+
+def _checked_parent(
+    number: int,
+    child_type: str,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+    substrate_map: axis_labels.SubstrateMap | None,
+) -> tuple[int, containment_graph.ParentRead]:
+    """Read parent ``number`` through the containment seam and hold it to the
+    containment graph for a new issue of ``child_type``
+    ([project-management:DEC-005-linking-and-containment]).
+
+    Returns the exit code the filing ends with — 0 to go on — and the read.
+    Going on, a warning is printed where the parent's type cannot be told, an
+    untyped issue being outside the graph. Refused, the error says why: the
+    parent's type is one ``child_type`` may not sit under, or the number names a
+    pull request or a transferred issue (2), or the parent could not be read to
+    tell (3). The type is told as every check tells it
+    (``containment_graph.issue_type``): through ``substrate_map``'s title-prefix
+    binding where a map is present, else with the kind-driven Task prefixes and
+    the ``type:*`` label, so a Task under any Task is refused, as set-field
+    reads it.
     """
-    try:
-        proc = gh_run(
-            ["gh", "issue", "view", str(parent_num), "--json", "title"],
-            config,
-            check=False,
-        )
-    except (FileNotFoundError, OSError):
-        return None
-    if proc.returncode != 0:
-        return None
-    try:
-        payload = json.loads(proc.stdout)
-    except (json.JSONDecodeError, ValueError):
-        return None
-    title = payload.get("title") if isinstance(payload, dict) else None
-    if not isinstance(title, str):
-        return None
-    # Prefix-only BY DESIGN: this infers a *parent's* structural type, and
-    # containers (EPIC/Feature/Umbrella) never carry kind prefixes. Passing
-    # `classification` here would resolve a kind-prefixed Task as a candidate
-    # parent, which the containment graph then rejects anyway — a behaviour
-    # change, not a fix. Do not "align" this in a future parity pass (#793).
-    return infer_structural_type(title, issue_types)
+    parent = containment_graph.read_parent(
+        number,
+        config,
+        issue_types,
+        classification=classification,
+        substrate_map=substrate_map,
+    )
+    check = containment_graph.check_parent(issue_types, child_type, parent)
+    if check.refuses:
+        print(f"error: {check.message}. Nothing was filed.", file=sys.stderr)
+        return _REFUSAL_EXIT[check.verdict], parent
+    if check.message is not None:
+        print(f"[warn] {check.message}.", file=sys.stderr)
+    return 0, parent
 
 
 def _parent_ref_form_matchers(parent_ref_form: str) -> list[re.Pattern[str]]:
@@ -1966,9 +2089,10 @@ def _parent_line(
 ) -> body_parent_ref.ParentLine:
     """The parent-ref line that goes at the top of the body, and what to warn of.
 
-    When ``milestone_num`` is given (and the type permits milestone as a
-    parent), emits the markdown-link form so the rendered link points to
-    the actual milestone rather than auto-linking to an issue:
+    When ``milestone_num`` is given (and the type's ``parent_ref_form`` offers
+    a milestone parent — an EPIC's only form does), emits the markdown-link
+    form so the rendered link points to the actual milestone rather than
+    auto-linking to an issue:
         ``Milestone: [#<N>](../milestone/<N>)``
 
     When ``parent_num`` is given, emits the plain ``<Label>: #<N>`` form
@@ -1981,11 +2105,11 @@ def _parent_line(
     ``parent_ref_form`` (the prior behaviour), as it does, with a warning, for a
     parent whose label the type's forms do not offer.
     """
-    if milestone_num is not None and "milestone" in (type_entry.get("parent_issue_types") or []):
+    form = str(type_entry.get("parent_ref_form", "Parent: #<N>"))
+    if milestone_num is not None and body_parent_ref.form_allows_milestone(form):
         return body_parent_ref.ParentLine(body_parent_ref.milestone_line(milestone_num))
     if parent_num is None:
         return body_parent_ref.ParentLine("")
-    form = str(type_entry.get("parent_ref_form", "Parent: #<N>"))
     return body_parent_ref.issue_parent_line(form, parent_num, parent_label)
 
 

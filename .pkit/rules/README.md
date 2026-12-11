@@ -12,7 +12,18 @@ pkit:
         - src/project_kit/install.py
         - src/project_kit/loaded_rule_sets.py
         - src/project_kit/loaded_rules.py
-      record: [COR-001, COR-014, "COR-051#5", "COR-051#6", "COR-066#1", COR-068, COR-069, COR-070, ADR-075, ADR-076, ADR-077]
+      record:
+        - COR-001
+        - COR-014
+        - "COR-051#5"
+        - "COR-051#6"
+        - "COR-066#1"
+        - COR-068
+        - COR-069
+        - COR-070
+        - ADR-075
+        - ADR-076
+        - ADR-077
       artefact:
         - .pkit/schemas/README.md#rule-set-files
         - .pkit/schemas/backbone-files.md#rule-set-files

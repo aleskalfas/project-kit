@@ -4,6 +4,7 @@
 # dependencies = [
 #   "ruamel.yaml>=0.18",
 #   "pathspec>=0.12",
+#   "jsonschema>=4.20",
 # ]
 # ///
 """Project-management capability — land-work (#1203).
@@ -28,8 +29,8 @@ tell what changed and what is left out of date, as information. It prints each
 `[person]` finding whole, and a `--yes` run merges only on verdicts carrying
 them that it found when it started, standing for the head it merges.
 
-    land-work <N> [--yes --expect-head SHA] [--wait-minutes M | --no-wait]
-                  [--dry-run]
+    land-work <N> [--yes --expect-head SHA [--expect-warning DIGEST]]
+                  [--wait-minutes M | --no-wait] [--dry-run]
 
 `--yes` is the authorisation to merge, and it is for a named head
 ([project-management:DEC-055-pr-lists-answers] point 3): `--yes` without
@@ -69,11 +70,24 @@ there instead, and changes nothing else.
           check runs here, from git objects, before the run waits for checks or
           starts a reviewer. Where it needs a resolver, the person at a terminal
           can name the head for this run. Off a terminal, under `--yes` or in a
-          dry run, the run stops (exit 9), and no flag goes on.
-  ci      The PR's checks on the pinned head, read with the head they belong
+          dry run, the run stops (exit 9), and no flag goes on. Where the point
+          of the checks at the landing holds a check, the person at a terminal is
+          asked there too, whether or not the change check needs a resolver, so one
+          word covers both; with nobody to ask, the run goes on and runs no such
+          check (DEC-089 point 3).
+  ci    The PR's checks on the pinned head, read with the head they belong
           to and judged by the CI gate `done-work` applies, waited for up to
           `--wait-minutes` (default 30; `--no-wait` reads once). No check
-          reported yet is never green. A failed check, and a PR that conflicts
+          reported yet is never green, save where the project declares that
+          its pull requests run no checks (`pull_request_checks: false`, as
+          the default branch holds it, `_lib.pull_request_checks`): the step
+          then confirms it three ways, none of which waits — the head's own
+          files hold no workflow the host runs on a pull request, the base
+          requires no check, and the first reading shows none — and, where
+          all three hold, says so and goes on. Where one fails, a `warn:`
+          line names it and the step waits as without the key
+          ([project-management:DEC-093-landing-anywhere-without-ci] points 2
+          and 3). A failed check, and a PR that conflicts
           with its base (on which no `pull_request` workflow runs), stop the
           run before the review. So does a PR the host reads as behind a base
           it merges only up to date, with the merge of the base to make,
@@ -95,7 +109,18 @@ there instead, and changes nothing else.
           verdict judged fresh for that head is kept, a stale or missing one
           re-run. A CHANGES_REQUESTED, kept or new, stops the run before the
           merge with the first line of each `[block]` finding; a reviewer
-          that could not be run stops it too. Where the review started beside
+          that could not be run stops it too. Where every `[block]` finding
+          of a reviewer's verdict is a judged block a ruling for the builder
+          names, kept on the PR, the run goes on, and the merge passes
+          `done-work` that command's own `--bypass-reviewer` for that
+          reviewer, with each ruling's reason; where the rest are contested
+          and no ruling is posted, the run stops waiting on the person's
+          ruling, never handing the PR back
+          ([project-management:DEC-091-judged-blocks] point 5,
+          `_lib.judged_block_landing`). The rulings are read afresh at each run,
+          for the verdict that stands for the head, and a `--yes` run merges
+          past one only if it found it when it started; a later head an
+          earlier head's authorisation covers never merges past one. Where the review started beside
           checks still running, that last line also names each that has failed
           by then, so one fix round carries both. The advisories of the approvals
           are printed (DEC-028's finding tags, read by
@@ -132,11 +157,24 @@ there instead, and changes nothing else.
           that the change alters, with each point it adds, alters or retires,
           as the backbone lists them at the pinned head
           (`_lib.accepted_records`, `pkit decisions check-diff --json`,
-          #2161), counted among the findings to judge. They stand for the
+          #2161), counted among the findings to judge. Each name the change
+          adds, alters or removes in such a record is a line of its own,
+          `[accepted record's name]`, since a person accepts it and the
+          delegate never does alone (COR-067 point 2, COR-076 point 3). They stand for the
           head, so a `--yes` for it covers them. At a later head an earlier
           head's authorisation covers, a list other than the one at the head
           authorised, or one that cannot be read there, stops a `--yes` run
-          at `ready:`. A list that cannot be read stops the run.
+          at `ready:`. A list that cannot be read stops the run. Then a line
+          each, `[deferred build not shown built]`: each deferred build an
+          open issue the merge closes claims that no artefact marks at the
+          pinned head or at the default branch's tip, with its start and the
+          other open issues that claim it, counted among the findings to judge
+          (`_lib.claim_closes`, DEC-087 point 5). The close is held for the
+          person: a `--yes` run stops at `ready:` unless `--close-unmarked`
+          names each point, the go-ahead the `ready:` line's command carries,
+          and at a terminal done-work's question names them. A description
+          that cannot be read stops the run, since which issues close is then
+          unknown.
   answers The answers the change wrote, and the friction settings it alters,
           derived from the change check at the pinned head against the PR's
           base (`_lib.friction_answers`, DEC-065 point 2). Its line begins
@@ -182,6 +220,25 @@ there instead, and changes nothing else.
           change check did not ask for does. So does a document or a target left
           out of date that the head authorised did not leave, or an answer the
           run cannot read at that head.
+  landing checks
+          The checks a capability or the project asks the landing to run, the
+          entries of `pkit::work-tracking:landing-checks`
+          ([project-management:DEC-089-landing-checks-slot], `_lib.landing_checks`).
+          Each runs through the backbone's means, `pkit connections run`, from the
+          tree this command runs in, with the base's tip the answers step read and
+          the pinned head as its input, under the longer of its entry's bound and
+          `landing_checks.bounds.<id>` in this capability's project configuration.
+          What a check finds that the change added, a check that gives no answer
+          and a point that does not resolve are a warning, kept for the lines above
+          the `ready:` line, the prompt or the merge: the tree the checks were read
+          from, every failing finding whole, the held and reported ones counted,
+          and the sentence that says the warning only slows this merge and the
+          project's own gate holds one. Its digest names it: a run authorised up
+          front merges past it only where `--expect-warning` names that digest, and
+          otherwise stops at `ready:`, whose command names it. It refuses nothing.
+          With no check the step says so in one line; a dry run names each check and
+          runs none; a head from elsewhere nobody named runs none, each warned of as
+          not run. It reads no branch protection. Its line begins `landing checks:`.
   merge check
           The change check on the merge as it would land: the PR's base
           fetched, the merge of the pinned head with its tip built as a commit
@@ -231,9 +288,21 @@ there instead, and changes nothing else.
           base to make, unless the base merges through a queue.
 
 There is no flag that skips the checks or the review: the bypasses are
-`done-work`'s, with their audit. Run again, land-work resumes: green checks on
+`done-work`'s, with their audit. The one override land-work passes `done-work`
+itself is a person's ruling for the builder on a judged block, kept on the PR and
+read at each run (DEC-091 point 5). Run again, land-work resumes: green checks on
 the same head are not waited for, fresh verdicts are not re-run, and a PR that
 merged is completed through `done-work`.
+
+The clash guard ([project-management:DEC-035-instance-ownership] point 6) refuses
+no step of a run, on an issue another instance owns, since the person's
+authorisation decides the merge
+([project-management:DEC-093-landing-anywhere-without-ci] point 1). So the person
+lands a seat's PR from any clone, the run that stops ready and names the head
+included: `done-work` runs as composed, outside the guard, its move ahead of the
+merge and after it included. Where this clone takes part in instance ownership
+and another instance owns the issue, the merge posts the merge comment, which
+names the seat this clone holds, or that it holds none.
 
 Exit codes: the table in the capability README, "Landing a pull request in
 one command", is the one list of them; `EXIT_*` below name them.
@@ -266,15 +335,21 @@ from _lib import (
     accepted_records,
     answers_told,
     bootstrap_gate,
+    claim_closes,
+    clashes,
     drift_queue,
     fixers,
     friction_answers,
     head_programs,
     issue_branch,
+    judged_block_landing,
+    judged_blocks,
+    landing_checks,
     merge_queue,
     pr_head,
     pr_merge,
     provenance,
+    pull_request_checks,
     required_reviewers,
     ruled_artefacts,
     session_guard,
@@ -290,7 +365,6 @@ from _lib.agent_verdicts import (
     TAG_PERSON,
     Finding,
     Verdict,
-    all_verdicts,
     gate_candidates,
     gate_membership,
     marked_candidates,
@@ -317,6 +391,7 @@ from _lib.membership import (
     resolve_invoker_identity,
 )
 from _lib.pr_review import REVIEW_VIEW_FIELDS, remote_baseline
+from _lib.pr_validation import extract_closing_issues
 from _lib.review_contributions import FLOOR_TOUCHES_RULED_ARTEFACT
 from _lib.review_mode import resolve_mode
 from _lib.review_opt_outs import read_opt_outs
@@ -366,6 +441,24 @@ EXIT_READY = 8
 #: A head from elsewhere needs a person at a terminal: nothing was merged, and a second
 #: run off a terminal changes nothing (DEC-067 point 3).
 EXIT_PERSON = 9
+#: Held: the change clashes with a change ahead of it in line, so its review or its
+#: merge waits until that change lands (DEC-090 points 3, 4 and 6).
+EXIT_HELD = 10
+#: Not tested: the test of clashes before the merge could not be made, so nothing
+#: was merged (DEC-090 point 4).
+EXIT_UNTESTED = 11
+#: A third clash, after two merges of the base that each resolved one: the person
+#: decides (DEC-090 point 8).
+EXIT_CLASHED_TWICE = 12
+#: Waiting on the person's ruling: a judged block is contested, and no ruling on it is
+#: posted, so nothing was merged ([project-management:DEC-091-judged-blocks] point 5).
+EXIT_RULING = 13
+#: The exit of each stop a clash makes in the review, by how the check ended.
+_CLASH_EXITS = {
+    clashes.HELD: EXIT_HELD,
+    clashes.BASE: EXIT_NEEDS_CHANGE,
+    clashes.ASK: EXIT_CLASHED_TWICE,
+}
 
 #: How long the checks are waited for when `--wait-minutes` does not say.
 DEFAULT_WAIT_MINUTES = 30.0
@@ -516,6 +609,9 @@ class _ReviewEnd:
     #: None in human review mode, where the merge gate requires no reviewer agent
     #: ([project-management:DEC-064-base-merge-named] point 8).
     required: tuple[str, ...] | None = None
+    #: Each reviewer whose CHANGES_REQUESTED the person's rulings let pass, which the
+    #: merge overrides through `done-work --bypass-reviewer` (DEC-091 point 5).
+    ruled: tuple[judged_block_landing.Ruled, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -615,18 +711,23 @@ class _FindingsEnd:
     #: Why this run's `--yes` does not cover them, or None when it does — or
     #: when there is no `--yes`, or nothing for it to cover (DEC-055 point 3).
     held: str | None = None
-    #: How many accepted decision records the change alters it printed (#2161).
+    #: How many lines on the accepted decision records the change alters it printed: one
+    #: for a record's edits beside its names, and one for each edit to its names (#2161).
     records: int = 0
     #: Why an earlier head's authorisation does not cover those records at the pinned
     #: head, as the `ready:` line says it, or "": the list differs from the one at the
     #: head authorised, or that one could not be read.
     records_moved: str = ""
+    #: Each deferred build an issue the merge closes claims that no artefact marks,
+    #: which the close is held for until the person goes ahead (DEC-087 point 5).
+    builds: claim_closes.Hold = field(default_factory=claim_closes.Hold)
 
     def phrase(self) -> str:
-        """What the `ready:` line asks the person to judge — the `[person]` findings
-        and the accepted records the change alters — with why a `--yes` does not
-        cover it: `, 1 finding to judge above (…)`, or ""."""
-        shown = self.count + self.records
+        """What the `ready:` line asks the person to judge — the `[person]` findings,
+        the accepted records the change alters and the deferred builds the closes are
+        held for — with why a `--yes` does not cover it: `, 1 finding to judge above
+        (…)`, or ""."""
+        shown = self.count + self.records + len(self.builds.held)
         if not shown:
             return ""
         noun = "finding" if shown == 1 else "findings"
@@ -639,6 +740,9 @@ _CI_PASSED = "passed"
 _CI_FIRST_PASSED = "first-passed"
 _CI_WOULD_WAIT = "would-wait"
 _CI_PR_MERGED = "merged"
+#: The project declares that its pull requests run no checks, and the head, the base
+#: and one read of the checks confirm it (DEC-093 point 3).
+_CI_NONE = "none"
 
 
 @escaping
@@ -750,6 +854,30 @@ def _parser() -> argparse.ArgumentParser:
             "merge of the base counting as none. The `ready:` line names it."
         ),
     )
+    claim_closes.add_argument(parser)
+    parser.add_argument(
+        clashes.FLAG,
+        default=None,
+        metavar="REASON",
+        help=(
+            "A person's word on a clash (DEC-090 points 7 and 8): a change held behind a "
+            "change ahead goes ahead of it, and a change stopped on a third clash goes on. "
+            "Posted on the PR as an audit comment, once, by the review or else the merge."
+        ),
+    )
+    parser.add_argument(
+        "--expect-warning",
+        type=_digest,
+        default=None,
+        metavar="DIGEST",
+        help=(
+            "The digest of the warning of the checks at the landing that the authorisation "
+            "was given after (DEC-089 point 7). A --yes run merges past such a warning only "
+            "where its digest is this one, and otherwise stops ready (exit 8), naming the "
+            "digest. A run whose checks at the landing all pass needs none. The `ready:` "
+            "line names it."
+        ),
+    )
     parser.add_argument(
         "--capability-root",
         type=Path,
@@ -768,6 +896,16 @@ def _commit(value: str) -> str:
     return commit
 
 
+def _digest(value: str) -> str:
+    """`--expect-warning`: a warning's digest, as the `ready:` line names it."""
+    digest = value.strip().lower()
+    if not re.fullmatch(f"[0-9a-f]{{{landing_checks.DIGEST_LENGTH}}}", digest):
+        raise argparse.ArgumentTypeError(
+            f"{value!r} is not a warning's digest ({landing_checks.DIGEST_LENGTH} hex digits)"
+        )
+    return digest
+
+
 def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Path) -> int:
     # The issue's branch, read once for the run and handed to the verbs it
     # composes (#1608).
@@ -775,11 +913,15 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     head = _pin_head(args, config, reading)
     if head is None:
         return _merge(args, None, config, reading)
+    # The checks at the landing, read once a run: at the start for a head from elsewhere,
+    # where the person is asked about them, else at their step (DEC-089 point 3).
+    point = functools.cache(landing_checks.read_point)
     # Before any wait, review or temporary checkout: a head from elsewhere that needs
     # a person stops here, with nothing spent on it (DEC-067 point 3).
-    head = _take_test(args, head, config, capability_root)
+    head = _take_test(args, head, config, capability_root, point)
     # What a run authorised up front found when it started: the hold on the
-    # `[person]` findings is what it found then (DEC-055 point 3).
+    # `[person]` findings, and on a ruling for the builder, is what it found then
+    # (DEC-055 point 3).
     found = _found_at_start(head, config) if args.yes and not args.dry_run else None
     wait_for_checks = functools.partial(
         _wait_for_checks,
@@ -790,7 +932,10 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
         # Whether a PR read as behind stops here, read once a run: the queue is the base's.
         behind_stops=functools.cache(lambda: _behind_stops(head, config)),
     )
-    ci = wait_for_checks(first=_checks_that_start_review(args, config))
+    ci = wait_for_checks(
+        first=_checks_that_start_review(args, config),
+        declared=_no_checks_declared(head, config, capability_root),
+    )
     if ci == _CI_PR_MERGED:
         return _merge(args, None, config, reading)
     beside_checks = ci == _CI_FIRST_PASSED
@@ -814,7 +959,9 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     # here has written nothing.
     to_judge = _findings(args, head, config, capability_root, found)
     answers = _answers(args, head, config, capability_root)
-    if args.dry_run and (ci != _CI_PASSED or not review.clear):
+    # After the review, before the check of the merge, which stays last (DEC-089 point 3).
+    landing = _landing_checks(args, head, answers, config, point())
+    if args.dry_run and (ci not in (_CI_PASSED, _CI_NONE) or not review.clear):
         _end(
             f"merge: (dry-run) would hand PR #{head.pr_number} at {short_sha(head.oid)} to "
             "done-work once the checks pass and the review approves"
@@ -824,17 +971,73 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     # with the base as it stands now (DEC-055 point 6).
     _merge_check(args, head, answers, review, config, capability_root)
     if args.dry_run:
-        return _merge(args, head, config, reading, answers)
+        return _merge(
+            args, head, config, reading, answers, builds=to_judge.builds, ruled=review.ruled
+        )
     holds = (
-        _uncovered(head, to_judge, answers)
+        _uncovered(head, to_judge, answers, review)
+        + _ruling_hold(args, review, found)
         + _unlisted_hold(head, answers)
         + _unsaid_hold(head, answers)
+        + _unmarked_hold(args, to_judge)
+        + _warning_hold(args, landing)
     )
+    checked = _NO_CHECKS if ci == _CI_NONE else "CI passed"
     if args.yes and (to_judge.held is not None or holds or answers.switch.held):
-        return _ready(args, head, review, config, answers, to_judge, reading, holds)
+        return _ready(
+            args, head, review, config, answers, to_judge, reading, holds, landing, checked=checked
+        )
     if not args.yes and not _interactive():
-        return _ready(args, head, review, config, answers, to_judge, reading)
-    return _merge(args, head, config, reading, answers)
+        return _ready(
+            args, head, review, config, answers, to_judge, reading, landing=landing, checked=checked
+        )
+    return _merge(
+        args, head, config, reading, answers, landing, builds=to_judge.builds, ruled=review.ruled
+    )
+
+
+def _ruling_hold(
+    args: argparse.Namespace, review: _ReviewEnd, found: judged_block_landing.Found | None
+) -> str:
+    """Why a run authorised up front holds on a ruling for the builder it did not find
+    when it started, or "" (DEC-091 point 5). An identical run can then merge."""
+    if not args.yes or args.dry_run:
+        return ""
+    return judged_block_landing.unfound(review.ruled, found)
+
+
+def _unmarked_hold(args: argparse.Namespace, to_judge: _FindingsEnd) -> str:
+    """Why a run authorised up front holds on a deferred build, as the `ready:` line
+    says it, or "": an issue the merge closes claims a point no artefact marks, and
+    `--close-unmarked` does not name it. The `--yes` was given before the hold was
+    shown, so the run stops ready, and the command the line names goes ahead on each
+    point (DEC-087 point 5)."""
+    unmarked = to_judge.builds.uncovered(args.close_unmarked)
+    if not unmarked.held:
+        return ""
+    points = ", ".join(unmarked.points)
+    return (
+        f"; held for {points}, which nothing shows built (above): on the person's "
+        "go-ahead, the command below closes it"
+    )
+
+
+def _warning_hold(args: argparse.Namespace, landing: landing_checks.Landing) -> str:
+    """Why a run authorised up front holds on the warning of the checks at the landing,
+    as the `ready:` line says it, or "": the authorisation was given before the run found
+    the warning, so it covers one only where it names its digest (DEC-089 point 7). At a
+    later head an authorisation covers, the same holds."""
+    if not landing.digest or args.expect_warning == landing.digest:
+        return ""
+    named = (
+        f"names the warning {args.expect_warning}, not this one"
+        if args.expect_warning
+        else "names no warning"
+    )
+    return (
+        f"; held for the warning of the checks at the landing (above), since the "
+        f"authorisation {named}"
+    )
 
 
 def _unlisted_hold(head: _Head, answers: _AnswersEnd) -> str:
@@ -870,19 +1073,24 @@ def _unsaid_hold(head: _Head, answers: _AnswersEnd) -> str:
     )
 
 
-def _uncovered(head: _Head, to_judge: _FindingsEnd, answers: _AnswersEnd) -> str:
+def _uncovered(
+    head: _Head, to_judge: _FindingsEnd, answers: _AnswersEnd, review: _ReviewEnd
+) -> str:
     """Why the authorisation for an earlier head does not cover the pinned head after
     all, as the `ready:` line says it, or "": the later head holds what needs the
     person — a reviewer's `[person]` finding, an answer the change check did not ask
     for (DEC-055 point 3), what it leaves out of date beyond the head authorised
     (`_left_moved`), a change to the fixers' grant list other than the one at the head
-    authorised (DEC-056 point 2), or a list of the accepted records the change alters
-    other than the one at the head authorised (`_records_moved`)."""
+    authorised (DEC-056 point 2), a list of the accepted records the change alters
+    other than the one at the head authorised (`_records_moved`), or a merge past a
+    ruling for the builder, which no such authorisation covers (DEC-091 point 5)."""
     if not head.authorised:
         return ""
     needs: list[str] = []
     if to_judge.count:
         needs.append(f"{to_judge.count} finding{'' if to_judge.count == 1 else 's'} to judge")
+    if review.ruled:
+        needs.append(judged_block_landing.uncovered(review.ruled))
     if to_judge.records_moved:
         needs.append(to_judge.records_moved)
     if answers.unasked:
@@ -926,8 +1134,10 @@ def _pin_head(
         )
         return None
     if branch is None:
+        _refuse_open_elsewhere(issue, config)
         _say(
-            f"head: no local branch */{issue}-* — done-work completes a PR that has merged already"
+            f"head: no local branch */{issue}-*, and no open PR closes #{issue} — done-work "
+            "completes a PR that has merged already"
         )
         return None
     lookup = done_work._lookup_prs(branch, "open", done_work._OPEN_PR_FIELDS, config)
@@ -975,13 +1185,59 @@ def _pin_head(
     return head
 
 
+def _refuse_open_elsewhere(issue: int, config: dict[str, Any]) -> None:
+    """Stops the run where the host links an open PR to the issue as closing it, though
+    this clone has no local branch to find it through: the PR is open, so no merged one
+    is completed in its place (#3795). Where the PR's branch is the issue's by its
+    shape, the line names the fetch that makes it here, after which a run lands it. A
+    reading gh does not answer stops the run too, and is never read as "none open"."""
+    found = done_work._read_issue_merges(issue, config)
+    if found.problem:
+        raise _Stop(
+            EXIT_UNREADABLE,
+            f"head: no local branch */{issue}-*, and whether an open PR closes #{issue} "
+            f"could not be read: {found.problem}. Nothing was done; run `land-work {issue}` "
+            "again once gh answers",
+        )
+    if not found.open_prs:
+        return
+    named = ", ".join(f"#{pr['number']} ({pr.get('headRefName') or '?'})" for pr in found.open_prs)
+    one = len(found.open_prs) == 1
+    line = (
+        f"head: stopped — {'PR' if one else 'PRs'} {named} {'closes' if one else 'close'} "
+        f"#{issue} and {'is' if one else 'are'} open, and this clone has no local branch "
+        f"*/{issue}-* to land {'it' if one else 'them'} through."
+    )
+    pr = found.open_prs[0]
+    branch = str(pr.get("headRefName") or "")
+    if one and issue_branch.is_issue_branch(branch, issue):
+        source = pr_head.pull_request_source(
+            branch,
+            int(pr["number"]),
+            cross_repository=bool(pr.get("isCrossRepository")),
+            base=str(pr.get("baseRefName") or ""),
+        )
+        line += (
+            f" Make it here with no checkout (`git fetch {source.remote} "
+            f"{source.ref}:refs/heads/{branch}`), then run `land-work {issue}` again."
+        )
+    raise _Stop(EXIT_UNREADABLE, line + " Nothing was done")
+
+
 def _take_test(
-    args: argparse.Namespace, head: _Head, config: dict[str, Any], capability_root: Path
+    args: argparse.Namespace,
+    head: _Head,
+    config: dict[str, Any],
+    capability_root: Path,
+    point: Callable[[], landing_checks.Point],
 ) -> _Head:
     """The pinned head with what the test of DEC-067 found of it. A head that passes
     runs as it always has, and nothing is said of it. For a head from elsewhere the
     change check runs now, from git objects, before the run waits for checks or starts
-    a reviewer: where it needs a resolver, a person names the head or the run stops."""
+    a reviewer: where it needs a resolver, a person names the head or the run stops.
+    Where the point of the checks at the landing holds one, the person at a terminal is
+    asked here too, whether or not the change check needs a resolver, so one word covers
+    both; with nobody to ask, the run goes on and runs none of them (DEC-089 point 3)."""
     standing = head_programs.take_test(
         head.oid,
         head.placed,
@@ -1001,9 +1257,40 @@ def _take_test(
     found = friction_answers.checked(
         head.oid, head.base_branch, source=head.source, from_checkout=False
     )
+    held = point().holds_a_check
     if found.needs_checkout:
-        return _named_or_stopped(args, head, config, capability_root, step="head")
+        return _named_or_stopped(args, head, config, capability_root, step="head", landing=held)
+    if held and _may_ask(args):
+        named = _ask(head, config, capability_root, change_check=False, landing=True)
+        return replace(head, standing=named)
     return head
+
+
+def _may_ask(args: argparse.Namespace) -> bool:
+    """Whether this run may ask the person to name a head: at a terminal, and only on a
+    run nobody authorised up front, since no flag gives that word (DEC-067 point 4)."""
+    return _interactive() and not args.yes and not args.dry_run
+
+
+def _ask(
+    head: _Head,
+    config: dict[str, Any],
+    capability_root: Path,
+    *,
+    change_check: bool,
+    landing: bool,
+) -> head_programs.Standing:
+    """The person's word on a head from elsewhere, for this run of land-work."""
+    return head_programs.ask(
+        head.standing,
+        command="land-work",
+        number=head.pr_number,
+        source_repository=head.repository,
+        capability_root=capability_root,
+        config=config,
+        change_check=change_check,
+        landing_checks=landing,
+    )
 
 
 def _named_or_stopped(
@@ -1013,19 +1300,14 @@ def _named_or_stopped(
     capability_root: Path,
     *,
     step: str,
+    landing: bool = False,
 ) -> _Head:
     """A head from elsewhere whose check needs a resolver, named by the person at this
     terminal, or the stop: no flag gives that word, so a dry run and a run authorised
-    up front stop here, even at a terminal (DEC-067 points 3 and 4)."""
-    if _interactive() and not args.yes and not args.dry_run:
-        named = head_programs.ask(
-            head.standing,
-            command="land-work",
-            number=head.pr_number,
-            source_repository=head.repository,
-            capability_root=capability_root,
-            config=config,
-        )
+    up front stop here, even at a terminal (DEC-067 points 3 and 4). `landing` says the
+    word covers the checks at the landing too (DEC-089 point 3)."""
+    if _may_ask(args):
+        named = _ask(head, config, capability_root, change_check=True, landing=landing)
         if named.may_start:
             return replace(head, standing=named)
     raise _person_stop(head, step)
@@ -1201,18 +1483,25 @@ def _wait_for_checks(
     behind_stops: Callable[[], bool],
     first: tuple[str, ...] = (),
     reviewed: bool = False,
+    declared: bool = False,
 ) -> str:
     """Wait for the checks on the pinned head, as long as `wait_seconds`.
 
     Returns how it ended when the run goes on — the checks passed, each of `first`
-    passed and none failed, a dry run would wait for them, or the PR merged
-    meanwhile — and stops the run otherwise. The checks are read with the head they
-    belong to, so a run on another head never counts: a head that moved stops the
-    run. `reviewed` says the review has ended, as a stop then says.
+    passed and none failed, a dry run would wait for them, the PR merged meanwhile,
+    or no check runs on it — and stops the run otherwise. The checks are read with
+    the head they belong to, so a run on another head never counts: a head that
+    moved stops the run. `reviewed` says the review has ended, as a stop then says.
 
     Every check reported can pass before one of `first` has started, so that reading
     is read once more. A name still unreported then is warned of, and the run reads
     the checks again once the review has ended.
+
+    `declared` says the project declares that its pull requests run no checks, and
+    the head's files and the base confirmed it (`_no_checks_declared`). The first
+    reading is then the third confirmation: a head that shows no check goes on at
+    once, and one that shows a check is warned of and waited for as without the key
+    (DEC-093 point 3).
     """
     issue, number = head.issue, head.pr_number
     started = _monotonic()
@@ -1251,6 +1540,11 @@ def _wait_for_checks(
         else:
             gate = checks.gate
             assert gate is not None
+            if declared and gate.state == NO_RUN:
+                return _none_run(head)
+            if declared:
+                _warn_checks_shown(head, gate)
+            declared = False
             missing = unreported_checks(checks.rollup, first)
             if gate.state == PASSED and (not missing or read_again or dry_run):
                 return _all_passed(head, checks.rollup, missing)
@@ -1281,6 +1575,67 @@ def _wait_for_checks(
             print(f"  ci: {progress}", flush=True)
             said = progress
         _sleep(max(0.0, min(POLL_SECONDS, wait_seconds - (_monotonic() - started))))
+
+
+#: What the `ready:` line says of the checks where none runs on pull requests.
+_NO_CHECKS = "no checks run on pull requests here"
+
+
+def _no_checks_declared(head: _Head, config: dict[str, Any], capability_root: Path) -> bool:
+    """Whether the project declares that its pull requests run no checks
+    (`pull_request_checks: false`, as the default branch holds it), and the head's
+    own files and the base confirm it: the head holds no workflow the host runs on a
+    pull request, and the base requires no check. The third confirmation, that the
+    head shows no check, is the `ci` step's first reading (DEC-093 points 2 and 3).
+
+    A key that cannot be read, and a declaration that does not hold, are warned of,
+    each way it fails named, and the run waits for the checks as it would without the
+    key. Absent, or `true`, nothing more is read or said."""
+    key = pull_request_checks.read_key(capability_root)
+    if key.unread:
+        print(f"  warn: {key.said}, so the run waits for the checks", flush=True)
+        return False
+    if key.on:
+        return False
+    missing = pr_head.fetch_head(head.oid, head.source)
+    confirmation = pull_request_checks.confirm(
+        head.oid, head.base_branch, config, gh=gh_run, missing=missing
+    )
+    if confirmation.holds:
+        return True
+    print(
+        f"  warn: `{pull_request_checks.KEY}: false` declares that pull requests here run no "
+        f"checks, and it does not hold for {short_sha(head.oid)}: "
+        f"{'; '.join(confirmation.failed)}. The run waits for the checks as it would "
+        "without the key",
+        flush=True,
+    )
+    return False
+
+
+def _none_run(head: _Head) -> str:
+    """Say that no check runs on the pinned head, as the project declares and the head,
+    the base and this reading confirm, and that the run goes on (DEC-093 point 3)."""
+    _say(
+        f"ci: none on {short_sha(head.oid)} — `{pull_request_checks.KEY}: false` declares that "
+        f"pull requests here run no checks, and the head holds no workflow that runs on one, "
+        f"{head.base} requires none and none is reported; the run goes on"
+    )
+    return _CI_NONE
+
+
+def _warn_checks_shown(head: _Head, gate: CiGateResult) -> None:
+    """Warn that the head shows checks though the project declares that its pull
+    requests run none: the run waits for them as it would without the key (DEC-093
+    point 3)."""
+    shown = [*gate.running, *(f"{check.name} ({check.outcome})" for check in gate.failed)]
+    named = f": {', '.join(shown)}" if shown else ""
+    print(
+        f"  warn: `{pull_request_checks.KEY}: false` declares that pull requests here run no "
+        f"checks, and {short_sha(head.oid)} shows checks{named}. The run waits for them as "
+        "it would without the key",
+        flush=True,
+    )
 
 
 def _all_passed(head: _Head, rollup: list[dict[str, Any]], missing: tuple[str, ...]) -> str:
@@ -1423,11 +1778,10 @@ def _ran_out(head: _Head, gate: CiGateResult, waited: float, wait_seconds: float
             "none will — no workflow runs on pull requests here, the workflows skip the "
             "paths this PR changes, its head commit asks to skip CI ([skip ci]), or a run "
             f"from a fork awaits approval. Run `land-work {issue}` again to keep waiting. "
-            "Only in a project that runs no checks on pull requests — never because a "
-            f"wait ran out — review it with `review-pr {issue}` and merge it, on the "
-            f"person's authorisation, with `done-work {issue} --yes`: `done-work` does "
-            "not wait for a check nobody reported, and passes a head with none wherever "
-            "the base requires no check"
+            "Only a project that runs no checks on pull requests — never because a wait "
+            f"ran out — declares it with `{pull_request_checks.KEY}: false` in this "
+            "capability's project configuration, on its default branch: land-work then "
+            "confirms it and does not wait"
         )
     return (
         f"ci: still running on {sha} {after}: {', '.join(gate.running)}. "
@@ -1491,9 +1845,12 @@ def _review(
     """Have the reviewers whose verdicts are not fresh review the pinned head.
 
     Returns how the review ended when the run goes on, and stops it otherwise.
-    The stop is chosen in this order: the head moved; a CHANGES_REQUESTED;
+    The stop is chosen in this order: the head moved; a CHANGES_REQUESTED
+    holding a block to fix; one whose blocks wait on the person's ruling;
     something could not be read; a reviewer could not be run — so one
-    reviewer's block is reported even when another timed out. `review-pr` is
+    reviewer's block is reported even when another timed out. A
+    CHANGES_REQUESTED whose every block a ruling for the builder names stops
+    nothing: the review ends naming it in `ruled` (DEC-091 point 5). `review-pr` is
     handed the issue's branch as this run read it (`reading`). `beside_checks`
     says checks still ran as the review started, so a CHANGES_REQUESTED's stop
     names each that has failed by then.
@@ -1512,7 +1869,11 @@ def _review(
     argv = [str(issue), *_passed_through(args, review=True)]
     try:
         run = review_pr.review(
-            argv, pinned_head=head.oid, branch_reading=reading, standing=head.standing
+            argv,
+            pinned_head=head.oid,
+            branch_reading=reading,
+            standing=head.standing,
+            again=f"pkit pm land-work {issue}",
         )
     except (Exception, SystemExit) as exc:
         raise _Stop(
@@ -1520,6 +1881,15 @@ def _review(
             f"review: stopped — review-pr failed ({_described(exc)}), so the review is not "
             f"complete. Run `land-work {issue}` again once it can run",
         ) from exc
+    if run.clash is not None and run.clash.bypassed:
+        # The person's word was spent on the review's clash: the merge reads it from
+        # the line, and is handed none to spend again.
+        args.bypass_clash = None
+    if run.clash is not None and run.clash.stops:
+        raise _Stop(
+            _CLASH_EXITS[run.clash.kind],
+            f"review: {_clash_stop(run.clash)}; the lines above say what to run",
+        )
     # The set as resolved at the head, which the check of the merge compares with what
     # the merge requires (DEC-064 point 8).
     agents = _ReviewEnd(
@@ -1528,9 +1898,19 @@ def _review(
     verdicts = {name: (token, run.kept_bodies.get(name, "")) for name, token in run.kept.items()}
     verdicts.update(run.posted)
     requested = [name for name, (token, _) in verdicts.items() if token == CHANGES_REQUESTED]
+    standings = (
+        _standings(head, {name: verdicts[name][1] for name in requested}, config)
+        if requested and run.moved_to is None
+        else {}
+    )
     for name in requested:
-        for line in _blocking_lines(verdicts[name][1], head.pr_number):
+        if name in standings:
+            lines = [judged_block_landing.standing_line(one) for one in standings[name]]
+        else:
+            lines = _blocking_lines(verdicts[name][1], head.pr_number)
+        for line in lines:
             print(f"  [{name}] {line}")
+    to_fix, waiting, ruled = judged_block_landing.sorted_by_ruling(requested, standings)
     advisories = 0
     for name, (token, body) in verdicts.items():
         if token == APPROVED:
@@ -1544,13 +1924,17 @@ def _review(
             f"not {short_sha(head.oid)}, the head this run pinned. Nothing was merged; "
             f"`land-work {issue}` checks and reviews the new head",
         )
-    if requested:
+    if to_fix:
         raise _Stop(
             EXIT_NEEDS_CHANGE,
-            f"review: changes requested by {', '.join(requested)} — the blocking findings "
+            f"review: changes requested by {', '.join(to_fix)} — the blocking findings "
             f"are above{_failed_meanwhile(head, config) if beside_checks else ''}; merge not "
             "started",
         )
+    if waiting:
+        raise _Stop(EXIT_RULING, judged_block_landing.waiting(waiting, head.pr_number))
+    if ruled:
+        agents = replace(agents, approval=judged_block_landing.approval(ruled), ruled=ruled)
     if run.reason:
         raise _Stop(EXIT_UNREADABLE, f"review: stopped — {run.reason}")
     if run.failed:
@@ -1579,8 +1963,40 @@ def _review(
         if advisories
         else ""
     )
-    _say(f"review: {kept} kept fresh, {ran} re-run — all approved{noted}")
+    _say(f"review: {kept} kept fresh, {ran} re-run — {judged_block_landing.passed(ruled)}{noted}")
     return agents
+
+
+def _standings(
+    head: _Head, bodies: Mapping[str, str], config: dict[str, Any]
+) -> dict[str, tuple[judged_blocks.Standing, ...]]:
+    """Each `[block]` finding of each verdict in `bodies` (reviewer → the
+    CHANGES_REQUESTED that stands for the head), with where the PR's contests and
+    rulings leave it (`judged_block_landing.standings`); none where no verdict holds a
+    judged block, so the PR's comments are read only where one does. Read afresh at
+    each run. Comments that cannot be read stop the run, since whether a contest waits
+    on the person cannot then be told."""
+    if not judged_block_landing.holds_judged_block(bodies.values()):
+        return {}
+    data = _view(head.pr_number, ("comments",), config)
+    if isinstance(data, str):
+        raise _Stop(
+            EXIT_UNREADABLE,
+            f"review: PR #{head.pr_number}'s comments could not be read, so whether a judged "
+            f"block is contested or ruled on cannot be told: {data}. Nothing was merged; run "
+            f"`land-work {head.issue}` again",
+        )
+    return judged_block_landing.standings(bodies, data.get("comments") or [])
+
+
+def _clash_stop(outcome: clashes.Outcome) -> str:
+    """The words of a stop a clash makes (DEC-090 points 3, 4 and 8)."""
+    clash = outcome.clash
+    if outcome.kind == clashes.HELD and clash is not None and clash.ahead is not None:
+        return f"held behind PR #{clash.ahead.number}, ahead of it in line, which it clashes with"
+    if outcome.kind == clashes.ASK:
+        return "stopped on a third clash, which asks the person"
+    return "stopped — the change clashes with its base"
 
 
 def _failed_meanwhile(head: _Head, config: dict[str, Any]) -> str:
@@ -1985,6 +2401,66 @@ def _write_body(head: _Head, body: str, config: dict[str, Any]) -> str:
 # ---- the merge as it would land ----------------------------------------------
 
 
+def _landing_checks(
+    args: argparse.Namespace,
+    head: _Head,
+    answers: _AnswersEnd,
+    config: dict[str, Any],
+    point: landing_checks.Point,
+) -> landing_checks.Landing:
+    """The checks at the landing, each run through the backbone's means from the tree
+    this command runs in, on the base's tip the answers step read and the pinned head,
+    said in one line ([project-management:DEC-089-landing-checks-slot] points 2 to 8).
+    What fails, and each check with no answer, is a warning kept for the lines above the
+    `ready:` line, the prompt or the merge, with its digest; it stops nothing here. With
+    no check the step says so in one line, and a dry run names each check and runs none.
+    A head from elsewhere nobody named runs none: each shows as not run. Nothing here
+    reads the host's branch protection (point 6)."""
+    if point.resolved and not point.checks and not point.set_aside:
+        landing = landing_checks.no_check(point)
+    elif args.dry_run:
+        landing = landing_checks.would_run(point)
+    else:
+        landing = _run_landing_checks(head, answers, config, point)
+    _say(landing.line)
+    return landing
+
+
+def _run_landing_checks(
+    head: _Head, answers: _AnswersEnd, config: dict[str, Any], point: landing_checks.Point
+) -> landing_checks.Landing:
+    """Each check's result, and the warning they give."""
+    tip = str(_mapping((answers.checked or {}).get("base")).get("tip") or "")
+    longer = landing_checks.bounds(config)
+    if not head.standing.may_start:
+        why = (
+            f"PR #{head.pr_number}'s head is from elsewhere ({head.standing.elsewhere}), and "
+            "nobody named it at a terminal, so no check at the landing ran"
+        )
+
+        def run_one(check: landing_checks.Check) -> landing_checks.Result:
+            return landing_checks.not_run(check, why)
+
+    elif not tip:
+
+        def run_one(check: landing_checks.Check) -> landing_checks.Result:
+            return landing_checks.not_run(check, "the base's tip the run read is not known")
+
+    else:
+
+        def run_one(check: landing_checks.Check) -> landing_checks.Result:
+            sys.stdout.flush()
+            return landing_checks.run_check(check, tip, head.oid, bound=longer.get(check.id))
+
+    results = landing_checks.results_of(point, run_one) if point.resolved else []
+    tree = landing_checks.read_tree(point, _git)
+    return landing_checks.warned(results, point, tree, head=head.oid)
+
+
+def _mapping(value: object) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
 def _merge_check(
     args: argparse.Namespace,
     head: _Head,
@@ -2168,19 +2644,17 @@ def _count(count: int, noun: str) -> str:
 # ---- findings to judge -----------------------------------------------------
 
 
-def _found_at_start(head: _Head, config: dict[str, Any]) -> frozenset[Verdict] | None:
+def _found_at_start(head: _Head, config: dict[str, Any]) -> judged_block_landing.Found | None:
     """Every verdict on the PR as this run found it at its start, whoever
-    posted it, or None when the PR's comments could not be read.
-
-    A verdict is the one found only when every word of its comment, its
-    author's name and its time are the same, so one edited or posted since is
-    another. None finds nothing: each verdict carrying a `[person]` finding is
-    then new to the run, so a read that fails holds the run, never lets it
-    merge (DEC-055 point 3)."""
+    posted it, and every contest and ruling of a judged block, or None when the
+    PR's comments could not be read (`judged_block_landing.Found.of` says when
+    one is the one found). None finds nothing: each verdict carrying a
+    `[person]` finding, and each ruling, is then new to the run, so a read that
+    fails holds the run, never lets it merge (DEC-055 point 3)."""
     data = _view(head.pr_number, ("comments",), config)
     if isinstance(data, str):
         return None
-    return frozenset(all_verdicts(data.get("comments") or []))
+    return judged_block_landing.Found.of(data.get("comments") or [])
 
 
 def _view(pr_number: int, fields: tuple[str, ...], config: dict[str, Any]) -> dict[str, Any] | str:
@@ -2216,13 +2690,14 @@ def _findings(
     head: _Head,
     config: dict[str, Any],
     capability_root: Path,
-    found: frozenset[Verdict] | None,
+    found: judged_block_landing.Found | None,
 ) -> _FindingsEnd:
     """Print each `[person]` finding whole, from each reviewer's latest verdict
     as the merge gate selects it, and say whether this run's `--yes` covers
     them (DEC-055 point 3). A verdict that no longer stands for the pinned
     head, by the gate's freshness rule, is printed marked stale. Then print
-    each accepted decision record the change alters, a line each (#2161).
+    each accepted decision record the change alters, a line each, and each
+    edit to such a record's names, a line of its own (#2161).
 
     `found` is what the run found at its start, None when it read nothing or
     holds nothing. A run with neither prints nothing, and goes on as it would
@@ -2247,14 +2722,50 @@ def _findings(
         _print_findings(one)
     altered = _accepted_records(head)
     moved = _records_moved(head, altered)
-    if not judged and not altered:
+    builds = _builds(head, config, capability_root)
+    if not judged and not altered and not builds.held:
         return _FindingsEnd(records_moved=moved)
-    for line in accepted_records.lines(altered):
+    listed = accepted_records.lines(altered)
+    for line in [*listed, *builds.lines()]:
         print(f"  {line}")
     count = _findings_in(judged)
     held = _held(args, head, judged, found) if judged else None
-    _say(_findings_line(count + len(altered), judged))
-    return _FindingsEnd(count, held, records=len(altered), records_moved=moved)
+    _say(_findings_line(count + len(listed) + len(builds.held), judged))
+    return _FindingsEnd(count, held, records=len(listed), records_moved=moved, builds=builds)
+
+
+def _builds(head: _Head, config: dict[str, Any], capability_root: Path) -> claim_closes.Hold:
+    """Each deferred build an open issue the merge closes claims that no artefact
+    marks, at the pinned head or at the default branch's tip (DEC-087 point 5,
+    `_lib.claim_closes`). The issues are the one land-work runs for and each the
+    PR's description closes, as done-work reads them. Stops the run when the
+    description cannot be read, since which issues close is then unknown. An issue
+    whose body cannot be read asks nothing here: done-work's checkbox gate refuses
+    it."""
+    data = _view(head.pr_number, ("body",), config)
+    if isinstance(data, str):
+        raise _Stop(
+            EXIT_UNREADABLE,
+            f"{FINDINGS}: PR #{head.pr_number}'s description could not be read, so the "
+            f"deferred builds the issues it closes claim cannot be shown: {data}. Nothing "
+            f"was merged; run `land-work {head.issue}` again",
+        )
+    numbers = dict.fromkeys([head.issue, *extract_closing_issues(str(data.get("body") or ""))])
+    closing: list[claim_closes.Closing] = []
+    for number in numbers:
+        issue = gh_get_issue(number, config, fields="body,state")
+        if issue is None or str(issue.get("state") or "").lower() == "closed":
+            continue
+        closing.append(claim_closes.Closing(number, str(issue.get("body") or "")))
+    if not claim_closes.claims(closing):
+        return claim_closes.Hold()
+    return claim_closes.find(
+        closing,
+        root=sync_switch.repo_root(capability_root),
+        claimants=lambda: claim_closes.open_claimants(config),
+        head=head.oid,
+        source=head.source,
+    )
 
 
 def _findings_at_review_stop(head: _Head, config: dict[str, Any], capability_root: Path) -> None:
@@ -2428,7 +2939,7 @@ def _held(
     args: argparse.Namespace,
     head: _Head,
     judged: list[_PersonVerdict],
-    found: frozenset[Verdict] | None,
+    found: judged_block_landing.Found | None,
 ) -> str | None:
     """Why this run's `--yes` does not cover the `[person]` findings, or None
     when it does, or when there is no `--yes` to cover them (DEC-055 point 3).
@@ -2460,7 +2971,7 @@ def _held(
             f"the verdicts could not be read when this run started, so its --yes does not "
             f"cover {_them(judged)}"
         )
-    new = [one for one in judged if one.verdict not in found]
+    new = [one for one in judged if one.verdict not in found.verdicts]
     if new:
         return (
             f"{_whose(new)} came after this run's --yes was given, so the --yes does not "
@@ -2496,6 +3007,9 @@ def _ready(
     to_judge: _FindingsEnd,
     reading: issue_branch.Reading,
     uncovered: str = "",
+    landing: landing_checks.Landing | None = None,
+    *,
+    checked: str = "CI passed",
 ) -> int:
     """No authorisation to merge — none given, a `--yes` the findings to judge above
     hold, or one for an earlier head that does not cover this one after all
@@ -2509,10 +3023,22 @@ def _ready(
     a link are left out of date, with each revisit entry's words, each answer the
     change check did not ask for, the friction settings changed, each revalidation
     the merge would leave answered apart, and each grant and refusal the change
-    adds to the fixers' grant list or removes."""
-    argv = [str(head.issue), *_passed_through(args, review=False), "--dry-run"]
+    adds to the fixers' grant list or removes. Below them, the warning of the checks at
+    the landing, whose digest the command that merges names (DEC-089 points 4 and 7)."""
+    landing = landing or landing_checks.Landing("")
+    argv = [
+        str(head.issue),
+        *_passed_through(args, review=False, ruled=review.ruled),
+        "--dry-run",
+    ]
     try:
-        end = done_work.run(argv, pinned_head=head.oid, branch_reading=reading)
+        end = done_work.run(
+            argv,
+            pinned_head=head.oid,
+            branch_reading=reading,
+            builds=to_judge.builds,
+            again=f"pkit pm land-work {head.issue}",
+        )
     except (Exception, SystemExit) as exc:
         failure = _described(exc)
         raise _Stop(*_done_work_failed(failure, head.issue, head, config, merging=False)) from exc
@@ -2522,7 +3048,13 @@ def _ready(
         return code
     for line in answers.told:
         print(f"  {line}")
-    merge = f"with: pkit pm land-work {head.issue} --yes --expect-head {head.oid}"
+    for line in landing.warning:
+        print(line)
+    go_ahead = "".join(f" {word}" for word in to_judge.builds.flags())
+    warning = f" --expect-warning {landing.digest}" if landing.digest else ""
+    merge = (
+        f"with: pkit pm land-work {head.issue} --yes --expect-head {head.oid}{go_ahead}{warning}"
+    )
     if answers.switch.held:
         # No authorisation given up front covers it (DEC-072 point 3).
         print(f"  {answers.switch.said()}")
@@ -2532,8 +3064,8 @@ def _ready(
         )
         merge = f"at a terminal, authorising it yourself, with: pkit pm land-work {head.issue}"
     _end(
-        f"ready: {short_sha(head.oid)} — CI passed, {review.approval}{answers.phrase()}"
-        f"{to_judge.phrase()}{uncovered}; merge {merge}"
+        f"ready: {short_sha(head.oid)} — {checked}, {review.approval}{answers.phrase()}"
+        f"{to_judge.phrase()}{landing.phrase()}{uncovered}; merge {merge}"
     )
     return EXIT_READY
 
@@ -2544,16 +3076,29 @@ def _merge(
     config: dict[str, Any],
     reading: issue_branch.Reading,
     answers: _AnswersEnd | None = None,
+    landing: landing_checks.Landing | None = None,
+    *,
+    builds: claim_closes.Hold | None = None,
+    ruled: tuple[judged_block_landing.Ruled, ...] = (),
 ) -> int:
     """Hand over to done-work — to land the pinned head, or, with no open PR,
     only to complete a PR that has merged — and say in one line how it ended.
     What the person who authorises the merge is told (`answers.told`) is printed
-    first, before done-work asks or merges (DEC-065 point 4)."""
+    first, before done-work asks or merges (DEC-065 point 4), and the warning of the
+    checks at the landing after it, so a prompt asks after the warning (DEC-089 point 7).
+    `builds` is what the findings step found of the deferred builds the closes are held
+    for, handed on so done-work neither asks again nor shows them twice. `ruled` names
+    the reviewers the person's rulings let pass, each overridden through done-work's
+    own `--bypass-reviewer` (DEC-091 point 5)."""
     for line in answers.told if answers is not None else ():
         print(f"  {line}")
-    argv = [str(args.issue_number), *_passed_through(args, review=False)]
+    for line in landing.warning if landing is not None else ():
+        print(line)
+    argv = [str(args.issue_number), *_passed_through(args, review=False, ruled=ruled)]
     switch = answers.switch if answers is not None else None
-    end = _run_done_work(argv, head, config, reading, merging=not args.dry_run, switch=switch)
+    end = _run_done_work(
+        argv, head, config, reading, merging=not args.dry_run, switch=switch, builds=builds
+    )
     if end.kind == done_work.PLANNED:
         _end("merge: (dry-run) done-work's plan is above")
         return EXIT_MERGED
@@ -2572,14 +3117,23 @@ def _run_done_work(
     *,
     merging: bool,
     switch: sync_switch.Hold | None = None,
+    builds: claim_closes.Hold | None = None,
 ) -> Any:
     """How done-work's run ended (`done_work.DoneWorkRun`), handed the issue's
-    branch as this run read it, and what this run found of the sync's switch.
+    branch as this run read it, what this run found of the sync's switch, and the
+    deferred builds the closes are held for.
     When it raised, the run stops, with what GitHub reports of the PR."""
     try:
         if head is None:
             return done_work.run(argv, merged_only=True, branch_reading=reading)
-        return done_work.run(argv, pinned_head=head.oid, branch_reading=reading, switch=switch)
+        return done_work.run(
+            argv,
+            pinned_head=head.oid,
+            branch_reading=reading,
+            switch=switch,
+            builds=builds,
+            again=f"pkit pm land-work {head.issue}",
+        )
     except (Exception, SystemExit) as exc:
         issue = int(argv[0])
         failed = _done_work_failed(_described(exc), issue, head, config, merging=merging)
@@ -2667,6 +3221,14 @@ def _judged(
         return EXIT_HEAD_MOVED, f"merge: stopped — {reason}"
     if kind == done_work.UNREADABLE:
         return EXIT_UNREADABLE, f"merge: stopped — {reason}"
+    if kind == done_work.HELD:
+        return EXIT_HELD, f"merge: held — PR #{number} was not merged; the lines above say why"
+    if kind == done_work.UNTESTED:
+        return EXIT_UNTESTED, f"merge: not tested — PR #{number} was not merged: {reason}"
+    if kind == done_work.CLASHED_TWICE:
+        return EXIT_CLASHED_TWICE, (
+            f"merge: stopped on a third clash — PR #{number} was not merged; ask the person"
+        )
     if kind == done_work.REFUSED and end.retry and not args.dry_run:
         return _request_failed(head, reason, config)
     if kind == done_work.REFUSED and end.retry:
@@ -2768,9 +3330,13 @@ def _as_commit(pr_number: int, config: dict[str, Any]) -> str:
 # ---- composing the verbs ---------------------------------------------------
 
 
-def _passed_through(args: argparse.Namespace, *, review: bool) -> list[str]:
-    """The flags a composed verb is handed: review-pr takes the dry run and
-    the root; done-work also takes `--yes` and the wait for a queue."""
+def _passed_through(
+    args: argparse.Namespace, *, review: bool, ruled: tuple[judged_block_landing.Ruled, ...] = ()
+) -> list[str]:
+    """The flags a composed verb is handed: review-pr takes the dry run, the root
+    and a person's word on a clash not yet spent; done-work also takes `--yes`,
+    the go-ahead on each deferred build, the wait for a queue and, for each reviewer
+    `ruled` names, `--bypass-reviewer` with the rulings' reasons (DEC-091 point 5)."""
     argv: list[str] = []
     if args.dry_run:
         argv.append("--dry-run")
@@ -2778,10 +3344,16 @@ def _passed_through(args: argparse.Namespace, *, review: bool) -> list[str]:
         argv += ["--capability-root", str(args.capability_root)]
     if args.allow_foreign_repo:
         argv.append("--allow-foreign-repo")
+    bypass = getattr(args, "bypass_clash", None)
+    if bypass:
+        argv += [clashes.FLAG, bypass]
     if review:
         return argv
     if args.yes:
         argv.append("--yes")
+    for point in args.close_unmarked:
+        argv += [claim_closes.GO_AHEAD, point]
+    argv += judged_block_landing.override_argv(ruled)
     if args.no_wait:
         argv.append("--no-wait")
     elif args.wait_minutes is not None:

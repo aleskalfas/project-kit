@@ -33,9 +33,10 @@ from project_kit import data_points as dp
 from project_kit import decisions_check_diff as numbering
 from project_kit import decisions_landing as landing
 from project_kit import default_branch as db
-from project_kit import docs_roots, path_records
+from project_kit import deferred_builds, docs_roots, path_records, record_standing
 from project_kit import friction_check as fc
 from project_kit import friction_discovery as fd
+from project_kit import friction_marks_lookup as marks_lookup
 from project_kit import friction_move as fmove
 from project_kit import friction_prune as fprune
 from project_kit import friction_report as frep
@@ -2467,6 +2468,177 @@ def test_the_lookup_and_records_for_documents_hold_their_contracts(
     check(RECORDS_FOR, {"answer": [records, _records_for()]})
 
 
+# --- `pkit decisions deferred-builds --json` ------------------------------------------------
+
+DEFERRED_BUILDS = Contract(
+    name="pkit decisions deferred-builds --json",
+    version=1,
+    forms={
+        "answer": Form(
+            keys={
+                "schema_version": "int",
+                "whole": "bool",
+                "unread": "list",
+                "unread[]": "object",
+                "unread[].path": "str",
+                "unread[].field": "str|null",
+                "unread[].why": "str",
+                "builds": "list",
+                "builds[]": "object",
+                "builds[].record": "str",
+                "builds[].key": "str",
+                "builds[].path": "str",
+                "builds[].point": "str",
+                "builds[].start": "str|null",
+                "builds[].status": "str|null",
+                "builds[].owed": "bool",
+                "builds[].ended": "list",
+                "builds[].ended[]": "object",
+                "builds[].ended[].by": "str",
+                "builds[].ended[].records": "list",
+                "builds[].ended[].records[]": "str",
+                "builds[].notes": "list",
+                "builds[].notes[]": "str",
+            }
+        )
+    },
+    sets={
+        "builds[].ended[].by": frozenset({"replaced", "overturned", "taken-up"}),
+        "builds[].notes[]": frozenset({"not-live", "unsettled", "out-of-shape"}),
+    },
+)
+
+_DEFERRING = 'deferred-builds:\n  "1": "once it is needed"\n'
+
+
+def _deferred_builds() -> dict[str, Any]:
+    """A listing holding every key: a build owed with each note, one ended in each way,
+    one with no start or status, and a file unread whole and by one field."""
+    ended = tuple(
+        record_standing.Ending(by, ("PRJ-002",)) for by in sorted(record_standing.ENDINGS)
+    )
+    builds = (
+        deferred_builds.Build(
+            "PRJ-001",
+            "PRJ-001#1",
+            _RECORD,
+            "1",
+            "once it is needed",
+            "accepted",
+            owed=True,
+            notes=(
+                deferred_builds.NOT_LIVE,
+                deferred_builds.UNSETTLED,
+                deferred_builds.OUT_OF_SHAPE,
+            ),
+        ),
+        deferred_builds.Build(
+            "PRJ-001", "PRJ-001#2", _RECORD, "2", None, None, owed=False, ended=ended
+        ),
+    )
+    unread = (
+        deferred_builds.Unread(_RECORD, None, "its front matter does not read"),
+        deferred_builds.Unread(_RECORD, "status", "it is none of the statuses"),
+    )
+    return deferred_builds.as_json(deferred_builds.Listing(builds, unread))
+
+
+def test_the_deferred_builds_document_holds_its_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = GitRepo.init(tmp_path / "work")
+    monkeypatch.chdir(repo.root)
+    deferring = _record("accepted").replace("author: t\n", f"author: t\n{_DEFERRING}")
+    repo.commit("start", {_RECORD: deferring})
+    printed = document_of(invoke("decisions", "deferred-builds", JSON_OPTION))
+    at_commit = document_of(invoke("decisions", "deferred-builds", "--at", "HEAD", JSON_OPTION))
+    check(
+        DEFERRED_BUILDS,
+        {"answer": [printed, at_commit, _deferred_builds()]},
+        enumerations={"builds[].ended[].by": record_standing.ENDINGS},
+    )
+
+
+# --- `pkit friction marks --json` -----------------------------------------------------------
+
+#: A mark that counts, as `friction_marks_lookup` builds it in `marks` and `whole_marks`.
+_MARKING = Form(
+    keys={
+        "artefact": "str",
+        "path": "str",
+        "type": "str|null",
+        "anchors": "object",
+        "anchors{}": "list",
+        "anchors{}[]": "str",
+    }
+)
+
+FRICTION_MARKS = Contract(
+    name="pkit friction marks --json",
+    version=1,
+    forms={
+        "answer": Form(
+            keys={
+                "schema_version": "int",
+                "unread": "list",
+                "unread[]": "object",
+                "unread[].path": "str",
+                "unread[].why": "str",
+                "points": "list",
+                "points[]": "object",
+                "points[].point": "str",
+                "points[].verdict": "str",
+                "points[].marks": "list",
+                "points[].marks[]": "object",
+                "points[].whole_marks": "list",
+                "points[].whole_marks[]": "object",
+                "points[].not_counted": "list",
+                "points[].not_counted[]": "object",
+                "points[].not_counted[].artefact": "str",
+                "points[].not_counted[].path": "str",
+                "points[].not_counted[].why": "str",
+            }
+        )
+    },
+    shapes={"marking": _MARKING},
+    refs={"points[].marks[]": "marking", "points[].whole_marks[]": "marking"},
+    data=frozenset({"marking:anchors"}),
+    sets={
+        "points[].verdict": frozenset({"marked", "not-marked", "cannot-tell"}),
+        "points[].not_counted[].why": frozenset({"fails-check", "excluded", "decision-record"}),
+    },
+)
+
+_GUIDE = "docs/guide.md"
+
+
+def _friction_marks() -> dict[str, Any]:
+    """An answer holding every key: a point marked, its record marked whole, a mark of
+    each kind that does not count, a point that cannot be told, and a file unread."""
+    typed = marks_lookup.Marking("guide", _GUIDE, "guide", {"path": ("src/**",)})
+    untyped = marks_lookup.Marking("notes", "docs/notes.md", None, {})
+    not_counted = tuple(
+        marks_lookup.NotCounted("other", "docs/other.md", why)
+        for why in (marks_lookup.FAILS_CHECK, marks_lookup.EXCLUDED, marks_lookup.DECISION_RECORD)
+    )
+    points = (
+        marks_lookup.PointMarks("PRJ-001#1", marks_lookup.MARKED, (typed,), (untyped,)),
+        marks_lookup.PointMarks("PRJ-001#2", marks_lookup.CANNOT_TELL, (), (), not_counted),
+        marks_lookup.PointMarks("PRJ-001#3", marks_lookup.NOT_MARKED),
+    )
+    return marks_lookup.as_json(
+        marks_lookup.Lookup(points, (("docs/broken.md", "it does not read"),))
+    )
+
+
+def test_the_friction_marks_document_holds_its_contract(make_adopter_repo: Any) -> None:
+    repo: AdopterRepo = make_adopter_repo()
+    repo.commit("configure", {FRICTION_CONFIG: friction_config()})
+    printed = document_of(invoke("friction", "marks", "PRJ-001#1", JSON_OPTION))
+    at_commit = document_of(invoke("friction", "marks", "PRJ-001#1", "--at", "HEAD", JSON_OPTION))
+    check(FRICTION_MARKS, {"answer": [printed, at_commit, _friction_marks()]})
+
+
 # --- every command that prints a document has its contracts ---------------------------------
 
 #: The contracts of the commands this module pins, by the command's words.
@@ -2488,6 +2660,8 @@ PINNED_HERE: Mapping[str, tuple[Contract, ...]] = {
     "friction explain": (FRICTION_EXPLAIN,),
     "refs lookup": (REFS_LOOKUP,),
     "refs records-for": (RECORDS_FOR,),
+    "decisions deferred-builds": (DEFERRED_BUILDS,),
+    "friction marks": (FRICTION_MARKS,),
 }
 
 #: The contracts of each command, by the module that pins them.

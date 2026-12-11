@@ -93,7 +93,7 @@ _BACKBONE_RUNTIME_IGNORE: tuple[str, ...] = (
 )
 
 # How the clone's cleanup disposes of the core seam's runtime files in a worktree it
-# removes (ADR-009 point 7, refinement per ADR-113): each pattern above not named here
+# removes (ADR-009 point 7, refinement per ADR-120): each pattern above not named here
 # reads `park`. The permissions surface lets its diagnose marker and log go, since the
 # log may carry a token and the marker's time to live has ended in a worktree left long
 # enough to remove; the migration runner's folder is removed on every exit, and one a
@@ -105,7 +105,7 @@ _BACKBONE_CLEANUP: dict[str, str] = {
 }
 
 # The folders the backbone declares as rebuilt by a tool (ADR-009 point 7, refinement
-# per ADR-113): a `__pycache__` folder that holds only `.pyc` files is Python's
+# per ADR-120): a `__pycache__` folder that holds only `.pyc` files is Python's
 # bytecode cache, unambiguous whoever wrote it.
 _BACKBONE_REBUILT: tuple[tuple[str, tuple[str, ...]], ...] = (("__pycache__", ("*.pyc",)),)
 
@@ -186,7 +186,7 @@ def _read_runtime_ignore_decl(package_yaml: Path) -> list[str]:
 
 def _entry_pattern(entry: object) -> str:
     """The glob of a `runtime_ignore:` entry: the entry itself, or a mapping's
-    `pattern` (ADR-009 point 7, refinement per ADR-113); "" for neither."""
+    `pattern` (ADR-009 point 7, refinement per ADR-120); "" for neither."""
     if isinstance(entry, dict):
         entry = cast(dict[str, object], entry).get("pattern")
     return entry.strip() if isinstance(entry, str) else ""
@@ -195,7 +195,7 @@ def _entry_pattern(entry: object) -> str:
 @dataclass(frozen=True)
 class CleanupDeclarations:
     """What the clone's cleanup reads of a checkout's components and the backbone
-    (ADR-009 point 7, refinement per ADR-113): each runtime-ignore glob with its
+    (ADR-009 point 7, refinement per ADR-120): each runtime-ignore glob with its
     disposition, the folders declared rebuilt by a tool with the files each may hold,
     and why a declaration could not be read, which keeps the worktree."""
 

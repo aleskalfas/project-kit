@@ -51,11 +51,12 @@ events:
       the seat, the seat's number and the clone's key.
   handoff:
     family: ownership
-    fields: [instance, to, seat, seat_number, clone, name, id]
+    fields: [instance, to, seat, seat_number, clone, name, reason, id]
     required: [instance, to]
     summary: >-
-      An instance hands an issue to another. In a project with a topology it
-      names the target seat, its number and the key of its holder.
+      An instance hands an issue to another, with the reason it was handed. In
+      a project with a topology it names the target seat, its number and the
+      key of its holder.
   abandon:
     family: ownership
     fields: [instance, seat, seat_number, clone, name, id]
@@ -66,6 +67,15 @@ events:
     fields: [instance, seat, seat_number, clone, name, id]
     required: [instance]
     summary: An instance releases an issue once it is done.
+  renew:
+    family: ownership
+    fields: [instance, seat, seat_number, clone, name, id]
+    required: [instance]
+    summary: >-
+      In a project with a topology, the owner's work renews its claim on a Task,
+      naming the claim's seat, its number and the clone's key, so the claim does
+      not lapse (project-management DEC-059 point 9). It changes no owner, and
+      reads as one line.
   state-claim:
     family: state-issue
     fields: [key, clone, place, id]

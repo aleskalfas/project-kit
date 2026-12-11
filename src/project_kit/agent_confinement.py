@@ -35,6 +35,11 @@ checks it after the run, hands back the run's files and takes it all down.
   changes to the clone's root, points git at the clone's own git folder, starts `uv`
   with no configuration file, and runs this backbone's code under this interpreter, as
   the migration runner's `pkit` does (ADR-065 point 14).
+- **The backbone's folders.** The folders that `pkit` reads the backbone's code from,
+  as `backbone_folders` names and judges them. The request names them, so the runner
+  lets the run's shell read them through the harness's read block (ADR-118 point 2).
+  The run is refused, before anything is made, where one would open the person's
+  files, as where the backbone runs from a checkout's own source.
 - **The check.** Before the run, the clone's state is recorded by reading the file
   system, never git: each entry of the working tree outside `.git` and the workspace,
   ignored ones included, git's configuration, hooks and `info` folder, and the
@@ -74,7 +79,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol
 
-from project_kit import harness_session
+from project_kit import backbone_folders, harness_session
 from project_kit import recorded_processes as rp
 
 #: Where the run root lies, under the user's state folder.
@@ -227,6 +232,7 @@ class Confinement:
     workspace: Path
     temp: Path
     pkit_folder: Path
+    backbone_folders: tuple[Path, ...]
     warnings: tuple[str, ...] = ()
 
 
@@ -620,10 +626,16 @@ def write_pkit(folder: Path, clone: Path) -> Path:
 def confinement(project_root: Path, commit: str) -> Generator[Confinement]:
     """The folders of one confined run at `commit`, for the length of the block.
 
-    Makes the run root and removes the folders of runs whose process the backbone
+    Judges the backbone's folders first (`backbone_folders`, ADR-118 point 2), then
+    makes the run root and removes the folders of runs whose process the backbone
     reads as ended, then makes the run's folder, the clone, its provisioning, its
-    workspace and the run's `pkit`. Raises `Refused` when any of these cannot be made.
-    The run's folder, the clone with it, is removed on every exit."""
+    workspace and the run's `pkit`. Raises `Refused` when the backbone's folders
+    would open the person's files, or when any of these cannot be made. The run's
+    folder, the clone with it, is removed on every exit."""
+    backbone = backbone_folders.named()
+    problem = backbone_folders.problem(backbone, project_root)
+    if problem is not None:
+        raise Refused(problem)
     root = run_root(project_root)
     system = rp.this_system()
     asking = reader(project_root, system)
@@ -643,6 +655,7 @@ def confinement(project_root: Path, commit: str) -> Generator[Confinement]:
             workspace=workspace,
             temp=temp,
             pkit_folder=pkit_folder,
+            backbone_folders=backbone,
             warnings=warnings,
         )
     finally:
@@ -679,12 +692,14 @@ def request_block(
     made: Confinement, projection: Projection, excluded: Sequence[Sequence[str]]
 ) -> dict[str, Any]:
     """The request's `confined` block, as the runner reads it (ADR-066 point 2): the
-    run's folders, the person's checkout, the run's rules and its exclusions."""
+    run's folders, the folders its `pkit` reads the backbone's code from (ADR-118
+    point 2), the person's checkout, the run's rules and its exclusions."""
     return {
         "working_copy": str(made.clone),
         "workspace": str(made.workspace),
         "temp": str(made.temp),
         "pkit_folder": str(made.pkit_folder),
+        "backbone_folders": [str(folder) for folder in made.backbone_folders],
         "project_root": str(made.project_root),
         "rules": {
             "allow": [dict(rule) for rule in projection.allow],

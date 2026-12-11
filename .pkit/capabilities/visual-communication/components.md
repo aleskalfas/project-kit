@@ -9,6 +9,7 @@ pkit:
         - .pkit/capabilities/visual-communication/schemas/component.yaml
         - .pkit/capabilities/visual-communication/schemas/defs.schema.json
         - .pkit/capabilities/visual-communication/scripts/_lib/names.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/places.py
         - .pkit/capabilities/visual-communication/scripts/_lib/colour_steps.py
         - .pkit/capabilities/visual-communication/scripts/_lib/formula.py
         - .pkit/capabilities/visual-communication/scripts/_lib/layout.py
@@ -39,6 +40,7 @@ pkit:
       record:
         - visual-communication:DEC-001#4
         - visual-communication:DEC-001#6
+        - visual-communication:DEC-003#6
         - visual-communication:DEC-003#7
         - visual-communication:DEC-004#2
         - visual-communication:DEC-004#3
@@ -160,8 +162,12 @@ pkit:
         - visual-communication:DEC-082#2
         - visual-communication:DEC-082#3
         - visual-communication:DEC-082#5
+        - visual-communication:DEC-084#1
+        - visual-communication:DEC-084#4
+        - visual-communication:DEC-085#3
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
+        - .pkit/capabilities/visual-communication/files.md#the-library-folder
         - .pkit/capabilities/visual-communication/files.md#shapes
         - .pkit/capabilities/visual-communication/files.md#the-binding
         - .pkit/capabilities/visual-communication/files.md#pieceyaml
@@ -202,7 +208,18 @@ One model binds every component. A pattern, an item component and a block are ro
 - **An item component** draws one item of a list. The pattern names its default in `draw`. Content may name another for the whole list, in a field the pattern declares for the list ([Lists](#lists)). An item may name its own in `use`, a pattern included. Which of them draws an item is in [Repeating over a list](#repeating-over-a-list-row-and-column).
 - **A block** is a small component, such as a card, that a pattern draws its items with, or that content places alone (DEC-007 point 1). `tests/card` and `tests/picture` are blocks.
 - **A top component** declares `layouts`. A piece names one as its top ([`piece.yaml`](files.md#pieceyaml)). The foundations' `figure` is one, with one layout. Their `deck` is one whose layouts are the forms its pages take, a cover and a slide. Their `site` is one too, whose pages are web pages ([The foundations](files.md#the-foundations), [Layouts](#layouts)).
-- **A local component** belongs to one piece. Its `use` is `piece/<component>`, and a library component's is `<library>/<component>` ([Shapes](files.md#shapes)). The lock alone says which version of a library is read ([The lock](files.md#the-lock)).
+- **A local component** belongs to one piece. Its `use` is `piece/<component>`, and a library component's is `<library>/<component>` ([Shapes](files.md#shapes)), or in a piece its place's, below ([A part by its place](#a-part-by-its-place)). The lock alone says which version of a library is read ([The lock](files.md#the-lock)).
+
+### A part by its place
+
+A piece names each library it uses by its place, its owners then its kind word, as the library folder holds it ([The library folder](files.md#the-library-folder)), or by its name (DEC-084 point 4). A reference is told by its segments:
+
+- **Two segments, `<library>/<component>`,** read by the library's name, as before, such as `starter/card`; `piece/<component>` still names a component of the piece itself.
+- **Three segments or more, `<place>/<component>`,** read by the library's place, whose owners end at its first kind word: `standard/parts/card` is the starter's `card`, and `boardgame/chess/parts/piece` the `piece` of the parts of the owner `chess` in `boardgame`.
+- **A brand or a notation named alone** is a name where it is one segment, such as `neutral`, and a place where it holds a `/`, such as `standard/brand`. A brand's place ends in `brand`, and a notation's in `notation`.
+- **No component takes a kind word as its name,** so a reference that ends in one, such as `starter/parts`, is refused, and so is a place that holds no library.
+
+This holds for a piece's `top`, `brand` and `notations` and for each `use` its content gives. Everything a command writes or a release fixes names the library by its name: the lock, a library's own files, a declaration of written code and the list. A piece written by place locks and draws as the same piece written by name. Every message names a library by both, as in `` `starter@1.2.0` (at `standard/parts`) ``.
 
 ## A component's file
 
@@ -257,6 +274,7 @@ The file takes these keys and no other:
 | `tokens` | Its component tokens, by name, each with its type and default ([Tokens](#tokens)). |
 | `physical-size` | On a page alone, or a top whose layouts are its pages' forms: the size its pages print at, `{width, height}` in millimetres ([A physical size](#a-physical-size)). |
 | `smallest-text` | On a top component only: the smallest text size of each medium its pages are made for, by the medium's word, each a fixed length in px or a share of the page ([A smallest text size](#a-smallest-text-size)). |
+| `copy-carries-position` | On a top component only: `true` where the current copy of a piece it starts carries the piece's position in its series, `false` where it does not ([A copy that carries the position](#a-copy-that-carries-the-position)). |
 | `layouts` | On a top component only: its layouts and their slots, and, where they are its pages' forms, each layout's own drawing. |
 | `draws` | On a brand's component only: `{top: <library>/<component>, layout: <layout>}`, the top and the one layout it draws, which makes the component a drawing ([A brand's drawing](#a-brands-drawing)). A drawing holds none of `fields`, `options`, `states`, `colour`, `lists`, `layouts` and `ends`. |
 
@@ -278,7 +296,7 @@ The status says what the component's library promises (DEC-003 point 7), which a
 - **`$ref`:** a reference that starts with `#/`, read within the component's own `fields`.
 - **`additionalProperties`:** only `false`. Leaving it out means the same.
 
-A field whose `type` is `array`, or a list of types that holds it, such as `[array, null]`, is a *list field*. A `repeat` part draws its items, and an option may name one of them. How content is judged against `fields` is in *checks*. A list field whose schema admits entries that are not mappings, such as texts, and that carries neither `x-pkit-runs` nor `x-pkit-paths`, holds no items, runs or paths: content that gives one is read against the field's schema alone, so nothing the format gives a list, such as an item's id or a path's check, reaches it. The check asks the component's owner for attention (`list-unmarked`, DEC-056 point 5).
+A field whose `type` is `array`, or a list of types that holds it, such as `[array, null]`, is a *list field*. A `repeat` part draws its items, and an option may name one of them. How content is judged against `fields` is in *checks*. A list field whose schema admits entries that are not mappings, such as texts, and that carries neither `x-pkit-runs` nor `x-pkit-paths`, holds no items, runs or paths: content that gives one is read against the field's schema alone, so nothing the format gives a list, such as an item's id or a path's check, reaches it. The check asks the component's releaser for attention (`list-unmarked`, DEC-056 point 5).
 
 A *field of runs* is a field of text whose content may give it as *runs*: spans of its text, each set in a style of its own, such as the prompt, the command and the comment of a terminal's line (DEC-012 points 1 and 2). How content gives runs is in [content files](files.md#content-files).
 
@@ -316,7 +334,7 @@ An option takes a value from what the component declares, never a free number or
 - **An instance's family** is the family its concept maps to, where the content names one as `concept: <notation>/<concept>` ([content files](files.md#content-files)). Else it is the family, or the step of an order, that the `repeat` part that draws it as an item gives its place, which may differ from place to place ([Repeating over a list](#repeating-over-a-list-row-and-column)), else its component's `colour`, else the family of the component that places it. A state with a `colour` then replaces it. A concept the piece's notations do not hold is reported, and the instance takes its family as if it named none.
 - **An order's steps** (DEC-032 points 3 and 4). Under a word of an option, a pattern may give the places of a list colour steps instead of a family. Place k of the n places the list draws takes the colour (k − 1) / (n − 1) of the way from the order's first end to its last, and a list of one place the first end. Every item drawn counts, one that names its own component included, and an item left out counts for nothing. The foundations declare which roles are the ends and which the text on every step ([`roles.yaml`](files.md#rolesyaml)). A step paints as a family: `:colour.fill` and `:colour.line` paint with the step's colour, and `:colour.text` with the order's text. An item's concept, and a state with a `colour`, still come before its step, and an item passes its step on to what sits in it, as it would a family. Under foundations that declare no ends, a place takes no step, its item takes its family as if the pattern gave none, and the piece's check states it at the lock.
 - **How the engine spreads a step.** In Oklab, along the straight line between the two ends, each end's components multiplied by its alpha before the spread and divided by the step's alpha after, as CSS Color 4 interpolates. A step that falls outside sRGB, the range format 1 gives every colour in, comes back by CSS Color 4's gamut mapping: its lightness and hue stay, and its chroma is lowered until clipping it moves it by less than a difference anyone sees. The first and the last share are the ends exactly as given. Every step between is computed in one fixed order, and each component and its alpha are rounded to 1/10 000, half away from zero, as the scene's lengths are rounded, so the same ends give the same step on every machine. The engine spreads each combination's own ends: a step's value differs by mode, and its name does not ([What a scene holds](#what-a-scene-holds)).
-- **What shows a step, and what may fail on one** (DEC-032 point 8). A step shows where a part paints its family's fill, or its family's line where that lies on another fill than the step. A mark painted from its family's line over its own fill, such as an edge round a box on `:colour.fill`, lies in the step's colour on the step, so it shows nothing there. A part that takes its family from its own component, such as a tag that declares one, keeps it inside a stepped item. A step may lie far in lightness from every family's fill, so two kinds of part may fall below their contrast on one, measured as drawn (*checks*, `contrast-drawn`): a part painted with a role from outside its family over the step, such as a text in `text-secondary` on `:colour.fill`, and a part painted in the order's text, `:colour.text`, over a fill from outside its family, such as a card's text on the surface. A pattern's owner audits the library's own item components for both before a release that makes the steps its default; an item component of another library is caught at the draft's next render, as any change of look is. The starter's audit is in its README, under [*An order's steps*](libraries/starter/README.md#an-orders-steps) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
+- **What shows a step, and what may fail on one** (DEC-032 point 8). A step shows where a part paints its family's fill, or its family's line where that lies on another fill than the step. A mark painted from its family's line over its own fill, such as an edge round a box on `:colour.fill`, lies in the step's colour on the step, so it shows nothing there. A part that takes its family from its own component, such as a tag that declares one, keeps it inside a stepped item. A step may lie far in lightness from every family's fill, so two kinds of part may fall below their contrast on one, measured as drawn (*checks*, `contrast-drawn`): a part painted with a role from outside its family over the step, such as a text in `text-secondary` on `:colour.fill`, and a part painted in the order's text, `:colour.text`, over a fill from outside its family, such as a card's text on the surface. A pattern's releaser audits the library's own item components for both before a release that makes the steps its default; an item component of another library is caught at the draft's next render, as any change of look is. The starter's audit is in its README, under [*An order's steps*](libraries/starter/README.md#an-orders-steps) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 - **Only a place takes a step** (DEC-032 point 6). A component's `colour`, a state's and a `repeat` part's family never name `order`, the key the foundations declare the order's roles under, nor one of those roles. No part of a library's component paints with an order's role by its name, which a brand tunes for steps alone. A piece's own component, and content's `override`, may point a part at one, such as a legend's swatch of the first end. Each is found when the component is read (*checks*).
 - **A run's family.** A run of a field of runs that names a concept takes that concept's family, before its instance's own. A run that names none takes its instance's family. A state with a `colour` replaces the family of each run of the instance too, a run's concept included (DEC-012 point 3).
 - **A paint `:colour.<member>`** paints with the role the foundations map that member of the instance's family to, or, for a run, of the run's family. Where the instance has no family, its family is none the foundations declare, or the family has no such member, the part paints nothing there, and is reported.
@@ -395,7 +413,7 @@ The figure draws its caption only when the content gives one:
     width: "=body.width"
 ```
 
-A text part may show a fact of the export it is drawn for, where it would show a field. It names the fact by `fact`, in place of `content`:
+A text part may show a fact of the export it is drawn for, or the number of the page it lies on, where it would show a field. It names the fact by `fact`, in place of `content`:
 
 ```yaml
   line:
@@ -403,7 +421,7 @@ A text part may show a fact of the export it is drawn for, where it would show a
     width: "=:width"
 ```
 
-- **`fact`** takes `version`, the version's number, `date`, its date, `language`, or `state`, the piece's state. It takes no switch.
+- **`fact`** takes `version`, the version's number, `date`, its date, `language`, `state`, the piece's state, or `page`, the number of the page it lies on. It takes no switch.
 - **One of the two.** A text part names `content` or `fact`, never both and never neither.
 - **A fact's text** is one run, in the role `style` names. It takes no run styles.
 - **What a scene shows for each fact** is in [The facts of an export](#the-facts-of-an-export).
@@ -561,6 +579,15 @@ layouts:
         width: "=:width - 2 * margin"
 ```
 
+The slide's drawing closes each slide's foot with the slide's number, at the right end of its last line, the margin at the page's foot below it ([The foundations](files.md#the-foundations)). A text part shows it by `fact: page` ([Parts](#parts)), so no slide's content writes it. The footer and the documents stop a large space before it, and on a slide with neither the picture's room ends a large space above it. The cover's drawing shows none, and the cover still counts as page 1 ([The facts of an export](#the-facts-of-an-export)):
+
+```yaml
+      number:
+        text: {fact: page, style: type.body, fill: text-secondary}
+        x: "=:width - margin - number.width"
+        y: "=:height - end-margin - number.height"
+```
+
 - **The top draws nothing around its pages.** It has no `parts` of its own. Each page is a page of its own, drawn by its layout's drawing at the top's origin. The top is not a page.
 - **A page names its form.** It names its layout with `layout`, and fills that layout's slots, or names the component that draws it with `use` ([content files](files.md#content-files)).
 - **A page gets the top's width** (DEC-022 point 3). It gets the top's height where the top asks for one, as the deck does, by its `preferred` or through its [physical size](#a-physical-size). Otherwise it gets the height it asks for: its layout's `preferred`, or the component that draws it.
@@ -606,7 +633,7 @@ A brand may hold a drawing of its own of a layout of a top, as a component of th
 - **Along a chain of brands** (DEC-009 point 4). A brand *serves* a top where it holds a drawing of one of the top's layouts, or holds the top itself. Under a brand built on a base, the brand nearest the root that serves a top keeps its form: its drawings draw, and the top's own drawing draws each layout it leaves. A brand built on it draws none of that top, and each piece under it states each drawing of it that draws nothing ([Checks](checks.md)). A brand built on a base that serves no layout of a top draws the top by its own drawings.
 - **A top a brand holds** is drawn by its own drawing alone (DEC-034 point 4). The holding brand serves it so, and lacks none of its layouts, and each brand built on it keeps that form. No brand declares a drawing of it. Under a brand that is neither the holding brand nor built on it, it is drawn by its own drawing in that brand's values, and the check asks the piece's author to look ([Checks](checks.md)).
 - **Where it draws nothing.** Two drawings of one layout in one brand draw neither, and a drawing of a top whose library its own brand does not name draws nothing (DEC-009 points 2 and 3). Nor does a drawing of a top a brand nearer the root serves, or of a top a brand holds.
-- **What the check judges of it** (DEC-009 point 9). Each finding on a drawing lies in its brand's version, judged where the brand is checked alone, over its base and against the newest version the project holds of each major the brand names, and where a release reads the version. A drawing fails where it takes a field, an option or a word its top does not declare, where it is one of two drawings of a layout, and where its top's library is one its brand does not name. In a released version, each asks the brand's owner for attention instead (DEC-034 point 10). What it does not take of what its top declares asks the brand's owner for attention, and never fails, and so does a drawing of a top a brand nearer the root serves, to take it out (DEC-034 point 8). The version states each top the brand serves, with the layouts it leaves to the top's own drawing ([Checks](checks.md)). A piece states each instance the top's own drawing draws in its place.
+- **What the check judges of it** (DEC-009 point 9). Each finding on a drawing lies in its brand's version, judged where the brand is checked alone, over its base and against the newest version the project holds of each major the brand names, and where a release reads the version. A drawing fails where it takes a field, an option or a word its top does not declare, where it is one of two drawings of a layout, and where its top's library is one its brand does not name. In a released version, each asks the brand's releaser for attention instead (DEC-034 point 10). What it does not take of what its top declares asks the brand's releaser for attention, and never fails, and so does a drawing of a top a brand nearer the root serves, to take it out (DEC-034 point 8). The version states each top the brand serves, with the layouts it leaves to the top's own drawing ([Checks](checks.md)). A piece states each instance the top's own drawing draws in its place.
 
 The test brand's drawing of the deck's cover, trimmed to its title:
 
@@ -644,6 +671,20 @@ physical-size: {width: 594, height: 841}
 - **Its pages.** In a top whose layouts are its pages' forms, each page gets the top's width and that height, so its pages are fixed pages. A layout may still say its page's height, and a page that asks for more than it gets is reported.
 - **The width sets the scale.** An export whose format has a physical page, as PDF has, draws each page at the size, so the page's width, a brand's value, sets how large the brand's type and spacing print.
 - **Placed elsewhere,** in another component's slot or as a page of another top, it asks for its size as it does alone, its height in the proportion, and gets what its placer gives. Only the piece's top prints at its size.
+
+### A copy that carries the position
+
+A top declares under `copy-carries-position` whether the current copy of a piece it starts carries the piece's position in its series, such as `01-pkit.en.default.pdf` for the deck `pkit` at the first place of its series (DEC-085 point 3; [The current copy](outputs.md#the-current-copy) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A deck:
+
+```yaml
+copy-carries-position: true
+```
+
+- **`true` for pieces read in order.** A top whose pieces are opened from their folder and read in order, as a deck's are, declares `true`, so a folder of their copies sorts in reading order, as their numbered exports do. The foundations' deck declares it.
+- **`false` for pieces other pages link.** A top whose pieces other pages link or embed, as a figure's or a web page's are, declares `false`, since a link cannot follow a name that moves. The foundations' figure and site declare it.
+- **Left out, no position.** A top that declares nothing leaves the position out, so a copy keeps its name for the pages that link it unless the top's author chose otherwise. A piece in no series has no position to carry, whatever its top declares.
+- **The top's alone.** Only the piece's top is read for it, under the piece's lock, when an export runs. No brand gives it a value, and a brand's drawing declares none. A value that is neither `true` nor `false` is refused, and leaves the position out.
+- **A change renames copies.** A top that changes what it declares renames the current copy of each piece it starts at that piece's next export, so a page that links the old name loses it. The change breaks, so a stable top makes it only in a major release of its library (DEC-003 points 6 and 7). A released version of a library is fixed, so a library's top comes to declare it in a new version, which a piece takes when its lock moves to it. A piece's own top takes it at the piece's next export.
 
 ### A smallest text size
 
@@ -773,7 +814,7 @@ A `repeat` part draws a component for each item of a list field, in the content'
 
 **A family for each place** (DEC-010 point 6). `colour` may be a list of families, one for each place in turn: the item at place k, counted among the items drawn as `:place` counts them, takes the k-th. A place past the last takes no family from the pattern, so its item takes its family as at a place the pattern names none for, its component's, else its container's: the list never starts again from the first. Each place keeps the order of DEC-010 point 6, so an item's concept, and a state with a `colour`, still come before its place's family. One family for every place is the case where each takes the same, written as one name.
 
-**A switch of the places' families.** `colour` may switch on an option of words, naming each word, as any switch does ([Switches](#switches)). Each branch names a family, a list of them, one for each place, `null` for no family from the pattern, or `:steps`, the order's steps. So the steps are always a person's choice: the content's author by the word, or the pattern's owner by the option's default. `:steps` lies in a branch alone, never in a list, and the switch reads no size and holds no switch again. Where a word gives a list the steps, no other part over the list that may be drawn under that word may name a family for its places (*checks*). A row of cards that shows an order under `shade: steps`:
+**A switch of the places' families.** `colour` may switch on an option of words, naming each word, as any switch does ([Switches](#switches)). Each branch names a family, a list of them, one for each place, `null` for no family from the pattern, or `:steps`, the order's steps. So the steps are always a person's choice: the content's author by the word, or the pattern's releaser by the option's default. `:steps` lies in a branch alone, never in a list, and the switch reads no size and holds no switch again. Where a word gives a list the steps, no other part over the list that may be drawn under that word may name a family for its places (*checks*). A row of cards that shows an order under `shade: steps`:
 
 ```yaml
 options:
@@ -949,6 +990,7 @@ A component may show the facts of its export ([Parts](#parts)). A scene takes th
 
 - **`language` and `state`** come from the piece's files. A scene shows them as the files hold them, such as `en` and `draft`.
 - **`version` and `date`** come from no file. A scene shows what the command that computes it fills them with.
+- **`page`** comes from the files too: the order of the scene's pages. It is the number of the page the text lies on, its place among the scene's `pages`, from 1, the first page counted whether or not it shows a number. So a deck's first slide after its cover shows 2, the number a PDF viewer gives its page, and a reordered deck shows each page's new place. A text in a component placed inside a page shows that page's number. A text that lies on no page, as a part of a top whose slot holds its pages, is not drawn. It takes no stand-in, so the check, a preview and an export measure and show the same text, and an export never stops on it.
 
 Each fact takes one form in every language. A *stand-in* is a fixed text for a fact that no file holds. Each stand-in is wide enough that a usual real value fits:
 
@@ -973,7 +1015,7 @@ The scene's root holds `piece`, its `lock`, the `language`, the `size-key`, its 
 
 A placed component's group adds `component` (its `use`), `version` (its library's, none for a local component), `options` (the value each option takes) and, on a page, `page: true`. An element whose part names parts under `lies-over` adds `lies-over`, of any type (DEC-066 point 2): `ids`, the trace ids of the elements those parts draw in the scene, in the order the part names them, and `library`, the version that holds the part, as `<library>@<version>`, none for a local component. A part it names that draws nothing in the scene, such as a slot left empty or a part whose `when` does not hold, adds no id, and where none of them draws, the element holds no `lies-over`. It holds no mark of whether that version is released, which is read where a finding is read. It names no source, a fact of its own, which being a property no element draws does not decide (DEC-078 point 1). A top whose layouts are its pages' forms holds no `page`. Its group holds its pages, each a group with `page: true`, whose `component` is the top's where its layout's drawing draws it, else the one the page names. A `repeat` part is a group too, holding its items.
 
-**What no element draws.** A property of an element is *drawn* where it describes what an output shows its reader, or what it gives a reader's tools: its frame, its paints and lengths, its text, its lines and how far they reach, the picture it shows and the places in that picture, its route and its ends, that a group is a page, and what a reader who does not see the piece gets. Every other property is one *no element draws*, whatever it says: which element it is, where it and its values came from, which component drew a group, at which version and under which options, or what the owner of its part says of it to a check (DEC-078 point 1). So a group's `page` is drawn, since each page is drawn as a page of its own. A scene holds these properties that no element draws, each on the types it may stand on:
+**What no element draws.** A property of an element is *drawn* where it describes what an output shows its reader, or what it gives a reader's tools: its frame, its paints and lengths, its text, its lines and how far they reach, the picture it shows and the places in that picture, its route and its ends, that a group is a page, and what a reader who does not see the piece gets. Every other property is one *no element draws*, whatever it says: which element it is, where it and its values came from, which component drew a group, at which version and under which options, or what the releaser of the part that drew it, or the piece's author for a part of its own, says of it to a check (DEC-078 point 1). So a group's `page` is drawn, since each page is drawn as a page of its own. A scene holds these properties that no element draws, each on the types it may stand on:
 
 | Property | The types it may stand on |
 |---|---|
@@ -1046,7 +1088,7 @@ Every element carries its *trace*, an id that comes from the path of instances, 
 Each drawn property names its source in `sources`:
 
 - **`content:<field path>`:** a field of the content, such as `content:body.steps[plan].head`. The path names the keys the content file writes, joined by `.`, an item of a list as `[<id>]`, or as `#<place>` from 1 where it has no id. It names the list field, where a trace id names the `repeat` part. Under a `use` part that passes a field on under another name, at any depth, it keeps the name the content file writes. A value an item takes from its list's component field names that field, such as `content:body.kind.tone`. A run of a list of runs is named by its place among its field's runs, as an item with no id: `content:body.say#2`. The run's style comes from `<its source>.style` where it names one, and its family from `<its source>.concept`.
-- **`fact:<word>`:** a fact of the export a text shows, such as `fact:version`, whether a stand-in or real text fills it ([The facts of an export](#the-facts-of-an-export)).
+- **`fact:<word>`:** a fact a text shows, such as `fact:version`, whether a stand-in or real text fills it, or `fact:page`, the number of the page it lies on ([The facts of an export](#the-facts-of-an-export)).
 - **`option:<name>`:** a value a switch on that option chose.
 - **`size:<axis>`:** a value a switch on that size axis chose, such as `size:device`.
 - **`:as`:** a value a switch on `:as` chose, by whether its instance is a page ([Switches](#switches)). It is a kind of its own, and names neither value.
@@ -1056,12 +1098,12 @@ Each drawn property names its source in `sources`:
 
 ## Text
 
-- **The default font profile.** The engine measures every text from the committed font files that the brand names for each family, never from a font found on the machine. Each run records this as `measured: file`. How a brand names its files is in [Fonts](files.md#fonts).
+- **The default font profile.** The engine measures every text from the project's font files that the brand names for each family, read in the checkout it runs in, never from a font found on the machine. A font staged and not yet committed draws there, and is missing in each checkout that does not hold it ([Fonts](files.md#fonts)). Each run records this as `measured: file`. How a brand names its files is in [Fonts](files.md#fonts).
 - **Runs.** A text is one or more runs, joined in order. A text whose field takes no runs, or is given as text, is one run. Each run is measured in the typography role its style chooses (DEC-012 point 4).
 - **The typography role** that `style` names gives `fontFamily`, one family or a list, `fontSize` in px, `lineHeight` as a ratio of the size, `fontWeight`, and a `letterSpacing` of zero, if any. A role that names no family, gives another letter spacing, a size in another unit or no line height as a number is reported, and the text is not drawn.
 - **Several families.** The first family measures each character it has, the next the rest, and so on.
 - **One file a family.** A family's one file measures the text, whatever its weight. A brand that gives a weight a family of its own, as the test brand's heading is, has that weight measured and drawn from its own file.
-- **Refused before layout.** A family with no committed file, a file the engine cannot measure from, or a character no family measures refuses the scene. The message names it.
+- **Refused before layout.** A family with no file in the checkout, a file the engine cannot measure from, or a character no family measures refuses the scene. The message names it.
 - **Shaped from the file.** Each piece of a run in one family is shaped with HarfBuzz, with the font's default features. A line's width is the sum of its advances, each at its own run's font size, and of the signs, their gaps and the grounds' room it holds. Spaces at its end do not count.
 - **The line height** is the font size times `lineHeight`. A text takes the greatest line height among the roles its runs take, so its lines lie evenly, and **the measured height** is the number of lines times that line height.
 - **The baseline** of each line lies below the line's top. Where the line's runs take one role, the space above and below its letters is split evenly, from the first family's metrics, as a text of one run is placed. Where they take several, it is split evenly around the greatest ascent and the greatest descent among their first families, so the line's runs stand on one baseline.

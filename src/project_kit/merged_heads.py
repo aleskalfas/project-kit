@@ -1,4 +1,4 @@
-"""The merged heads a clone recorded as it landed them (ADR-113 point 2; ADR-061 point 1).
+"""The merged heads a clone recorded as it landed them (ADR-120 point 2; ADR-061 point 1).
 
 When the backbone's deletion of a merged pull request's head branch reads the pull
 request merged at the head its caller names, it records that head in the clone it runs

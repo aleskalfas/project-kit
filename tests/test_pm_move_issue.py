@@ -1112,6 +1112,19 @@ def test_the_clash_guard_refuses_a_move_of_another_instances_issue(monkeypatch, 
     assert 'pass --bypass-owner "<reason>"' in err
 
 
+def test_for_merge_names_only_a_move_that_lands_a_pr(monkeypatch, capsys) -> None:
+    """`--for-merge` takes a move out of the guard only where done-work lands a PR
+    with it, to Review or to Done (DEC-093 point 1): on any other move it is refused
+    before anything is read or written."""
+    github = _owned_by_instance_3()
+    assert _move_42(monkeypatch, github, "--for-merge", "496") == 2
+    assert github.calls == []
+    assert (
+        "error: --for-merge applies to --to review and --to done only (got --to in-progress)."
+        in capsys.readouterr().err
+    )
+
+
 def test_bypass_owner_posts_the_reason_and_moves(monkeypatch, capsys) -> None:
     github = _owned_by_instance_3()
     assert _move_42(monkeypatch, github, "--bypass-owner", "its session is gone") == 0
@@ -1771,3 +1784,54 @@ def test_starting_a_task_is_its_move_from_backlog_to_in_progress(mi) -> None:
     assert mi._starts_task("backlog", "in-progress", "task")
     assert not mi._starts_task("backlog", "in-progress", "feature")
     assert not mi._starts_task("todo", "backlog", "task")
+
+
+# --- a watch issue stays in todo (DEC-087 point 2) ---------------------------------
+
+_WATCH_BODY = (
+    "## What\nWatch for the reads to repeat.\n\n## Deferred builds\n\n"
+    "Watches: once the reads repeat\n"
+)
+
+
+def _check_watch_move(mi, workflow, current: str, target: str, body: str):
+    from types import SimpleNamespace
+
+    args = SimpleNamespace(
+        issue_number=30, to=target, reason=None, yes=True, bypass=True, bypass_reason="planned"
+    )
+    read = mi._IssueRead(
+        record={},
+        title="[Task] Watch",
+        body=body,
+        labels=[],
+        state="open",
+        milestone={},
+        structural_type="task",
+    )
+    transition = mi._find_transition(workflow, current, target, "task")
+    return mi._check_move(
+        args,
+        transition,
+        current,
+        read,
+        move_back=False,
+        workflow=workflow,
+        body_format={},
+        capability_root=CAPABILITY_ROOT,
+    )
+
+
+@pytest.mark.parametrize(("current", "target"), [("todo", "backlog"), ("backlog", "in-progress")])
+def test_a_watch_issue_is_refused_a_move_out_of_todo(
+    mi, workflow, capsys, current: str, target: str
+) -> None:
+    assert _check_watch_move(mi, workflow, current, target, _WATCH_BODY) == 1
+    err = capsys.readouterr().err
+    assert "[hard-reject]" in err and "#30 is a watch issue" in err
+
+
+def test_an_issue_that_only_claims_a_build_moves_as_any_other(mi, workflow) -> None:
+    body = "## What\nBuild it.\n\n## Deferred builds\n\nBuilds: PRJ-012#4\n"
+    checked = _check_watch_move(mi, workflow, "todo", "backlog", body)
+    assert not isinstance(checked, int)

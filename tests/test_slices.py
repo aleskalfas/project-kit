@@ -13,7 +13,11 @@
   and what it ran.
 - **The table** is written from the times the slices of a run in CI kept, by a
   command that reads the run through `gh`, and that says how far apart the run's
-  runners were. Here `gh` is a fake.
+  runners were, by the tests it shares with other runs that kept their times, or
+  that it cannot tell. Here `gh` is a fake.
+- **The selection** (ADR-114) leaves its tests out before the cut, where it selected:
+  a share it emptied passes. One that is off leaves nothing out, and the report names
+  each failing test it would have left out. One that cannot be read is a usage error.
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from scripts.suite_selection import document
+from scripts.suite_selection.document import Selection
 
 from tests import slices
 
@@ -291,6 +297,100 @@ def test_a_shard_that_is_no_shard_is_a_usage_error(tmp_path: Path) -> None:
     assert "i/N" in done.stderr
 
 
+# --- the selection (ADR-114) ---------------------------------------------------------
+
+
+def _selection(path: Path, *, selected: bool, left_out: Sequence[str]) -> Path:
+    document.write(path, Selection(selected, "why", tuple(left_out), "c" * 40, "run"))
+    return path
+
+
+@pytest.mark.parametrize("workers", [[], ["-n", "2"]], ids=["one-process", "xdist"])
+def test_a_selection_that_selected_leaves_its_tests_out_before_the_cut(
+    tmp_path: Path, workers: list[str]
+) -> None:
+    suite = Suite(tmp_path)
+    left_out = [f"test_a.py::test_{n}" for n in range(1, 6)]
+    chosen = _selection(tmp_path / "selection.json", selected=True, left_out=left_out)
+    ran: list[str] = []
+
+    for index in (1, 2):
+        report = tmp_path / f"report-{index}"
+        done = suite.run(
+            *workers,
+            "-m",
+            "not serial",
+            f"--shard={index}/2",
+            f"--test-selection={chosen}",
+            report=report,
+        )
+
+        assert done.returncode == 0, done.stdout + done.stderr
+        cut = _read(report / slices.CUT_REPORT)
+        assert (cut["collected"], cut["left_out"]) == (5, 5)
+        ran += list(_read(report / slices.RAN_REPORT)["tests"])
+        assert "the selection left out 5 more" in done.stdout
+
+    assert sorted(ran) == [f"test_b.py::test_{n}" for n in range(1, 6)]
+
+
+@pytest.mark.parametrize("workers", [[], ["-n", "2"]], ids=["one-process", "xdist"])
+def test_a_share_the_selection_emptied_passes_and_one_empty_without_it_still_exits_5(
+    tmp_path: Path, workers: list[str]
+) -> None:
+    suite = Suite(tmp_path)
+    kept = "test_b.py::test_3"
+    every = [f"test_{m}.py::test_{n}" for m in "ab" for n in range(1, 6)]
+    chosen = _selection(
+        tmp_path / "selection.json", selected=True, left_out=[t for t in every if t != kept]
+    )
+    report = tmp_path / "report"
+
+    # One test kept, of two shares: the cut puts it in the second.
+    done = suite.run(
+        *workers, "-m", "not serial", "--shard=1/2", f"--test-selection={chosen}", report=report
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _read(report / slices.CUT_REPORT)["held"] == 0
+    empty = suite.run(
+        *workers, "-m", "not serial", "-k", "test_a and test_3", "--shard=1/2", report=report
+    )
+    assert empty.returncode == 5
+
+
+def test_a_selection_that_is_off_runs_every_test_and_names_a_would_be_miss(
+    tmp_path: Path,
+) -> None:
+    suite = Suite(tmp_path)
+    (suite.root / "test_c.py").write_text(
+        "def test_fails():\n    assert False\n\ndef test_also_fails():\n    assert False\n"
+    )
+    chosen = _selection(
+        tmp_path / "selection.json",
+        selected=False,
+        left_out=["test_c.py::test_fails", "test_a.py::test_1"],
+    )
+    report = tmp_path / "report"
+
+    done = suite.run("-m", "not serial", f"--test-selection={chosen}", report=report)
+
+    assert done.returncode == 1
+    ran = _read(report / slices.RAN_REPORT)
+    assert len(ran["tests"]) == 12
+    assert ran["would_be_missed"] == ["test_c.py::test_fails"]
+
+
+def test_a_selection_that_cannot_be_read_is_a_usage_error(tmp_path: Path) -> None:
+    (tmp_path / "selection.json").write_text("{}")
+
+    done = Suite(tmp_path).run(f"--test-selection={tmp_path / 'selection.json'}")
+
+    assert done.returncode == 4
+    assert "--test-selection: " in done.stderr
+    assert "is not a selection" in done.stderr
+
+
 # --- the command that writes the table ----------------------------------------------
 
 REPOSITORY = "owner/project"
@@ -358,9 +458,12 @@ def test_the_table_is_written_from_every_slice_of_the_newest_run_that_kept_them(
     gh.kept[80]["test-times-1-of-2"] = gh.kept[80].pop("test-times-1-of-1")
     out = tmp_path / "times.json"
 
-    address, tests, _apart = slices.write_table(gh, REPOSITORY, None, out)
+    written = slices.write_table(gh, REPOSITORY, None, out)
 
-    assert (address, tests) == (f"https://github.com/{REPOSITORY}/actions/runs/{RUN}", 2)
+    assert (written.address, written.tests) == (
+        f"https://github.com/{REPOSITORY}/actions/runs/{RUN}",
+        2,
+    )
     document = _read(out)
     assert document["tests"] == {
         "tests/test_a.py": {"test_x": 2.5},
@@ -424,30 +527,69 @@ def test_the_command_says_what_it_wrote_or_why_not(
     assert "did not keep" in capsys.readouterr().err
 
 
+FAST = {"tests/test_a.py::test_x": 1.0, "tests/test_a.py::test_y": 1.0}
+SLOW = {"tests/test_b.py::test_z": 1.0, "tests/test_b.py::test_w": 1.0}
+
+
 @pytest.mark.parametrize(
-    ("summed", "apart"),
+    ("ran", "apart"),
     [
-        ([2.0, 2.0], 0.0),
-        ([3.0, 2.0], 0.5),
-        ([2.0, 3.0], 0.5),
-        ([4.0, 2.0, 3.0], 1.0),
-        ([2.0], 0.0),
-        ([2.0, 0.0], float("inf")),
+        (
+            _kept(
+                {"tests/test_a.py::test_x": 1.0},
+                {"tests/test_a.py::test_y": 1.0, **SLOW},
+            ),
+            "about 0% apart",
+        ),
+        (
+            _kept(
+                {"tests/test_a.py::test_x": 1.5},
+                {"tests/test_a.py::test_y": 1.0, **SLOW},
+            ),
+            "about 50% apart",
+        ),
     ],
-    ids=["level", "the-first-slower", "the-second-slower", "three-slices", "one-slice", "no-time"],
+    ids=["an-uneven-cut-on-equal-runners", "an-uneven-cut-on-runners-apart"],
 )
-def test_the_runners_are_as_far_apart_as_the_slowest_slice_passes_the_fastest(
-    summed: list[float], apart: float
+def test_the_command_says_how_far_apart_the_run_s_runners_were_by_the_tests_other_runs_ran(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    ran: dict[str, Any],
+    apart: str,
 ) -> None:
-    assert slices.runners_apart(summed) == apart
+    monkeypatch.setattr(slices, "TABLE", tmp_path / "times.json")
+    gh = Gh({RUN: ran, 76: _kept(FAST, SLOW), 75: _kept({**FAST, **SLOW})}, runs=(RUN, 76, 75))
+
+    assert slices.main(["table", "--repository", REPOSITORY, "--run", str(RUN)], gh) == 0
+    said = capsys.readouterr().out
+    assert f"runners were {apart}" in said
+    assert "in 2 other runs" in said
 
 
-def test_the_command_says_how_far_apart_the_run_s_runners_were(
+def test_the_command_compares_with_at_most_ten_other_runs_and_passes_over_those_it_cannot_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(slices, "TABLE", tmp_path / "times.json")
-    first = {"tests/test_a.py::test_x": 1.0, "tests/test_a.py::test_y": 2.0}
-    gh = Gh({RUN: _kept(first, {"tests/test_b.py::test_z": 2.0})})
+    others = range(1, 13)
+    kept = {other: _kept(FAST, SLOW) for other in others}
+    kept[1] = _kept(FAST, FAST)  # a test in two slices: no one cut
+    gh = Gh({RUN: _kept(FAST, SLOW), **kept}, runs=(RUN, *others))
 
     assert slices.main(["table", "--repository", REPOSITORY, "--run", str(RUN)], gh) == 0
-    assert "runners were about 50% apart" in capsys.readouterr().out
+    assert "about 0% apart" in capsys.readouterr().out
+    downloaded = {int(asked[2]) for asked in gh.asked if asked[0] == "run"}
+    assert downloaded == {RUN, *range(1, 12)}
+
+
+def test_the_command_says_when_it_cannot_tell_how_far_apart_the_runners_were(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(slices, "TABLE", tmp_path / "times.json")
+    alone = Gh({RUN: _kept(FAST, SLOW)})
+    unshared = Gh({RUN: _kept(FAST, SLOW), 76: _kept(FAST)}, runs=(RUN, 76))
+
+    assert slices.main(["table", "--repository", REPOSITORY, "--run", str(RUN)], alone) == 0
+    assert "could not tell how far apart" in capsys.readouterr().out
+    assert slices.main(["table", "--repository", REPOSITORY, "--run", str(RUN)], unshared) == 0
+    assert "a slice shares no test with the 1 other run that" in capsys.readouterr().out

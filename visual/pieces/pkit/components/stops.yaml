@@ -1,0 +1,31 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+# The roles on the page of one piece of work, and who sees it: the stops a piece of work
+# makes from its draft to its merge, read left to right, each drawn by the piece's stop, an
+# arrow in the lane between two, as the states of the issue workflow stand on the page of
+# how a capability uses a process.
+status: experimental
+about: >-
+  A row of stops, each drawn by the piece's stop, as tall as the tallest, an arrow in the
+  secondary text in the lane between two.
+
+fields:
+  type: object
+  required: [stops]
+  properties:
+    stops:
+      type: array
+      minItems: 2
+      description: The stops, in their order, each with the fields of the stop.
+      items: {type: object}
+
+parts:
+  stops:
+    repeat: stops
+    draw: piece/stop
+    width: "=:width"
+    row: {gap: "=@space.4", sizes: equal, align-items: stretch}
+
+preferred:
+  height: "=stops.height"

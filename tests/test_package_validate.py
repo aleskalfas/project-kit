@@ -951,7 +951,7 @@ def test_a_runtime_ignore_entry_that_is_not_a_journal_is_not_warned(
 def test_a_runtime_ignore_mapping_and_a_rebuilt_folder_are_valid(
     schema: dict[str, Any], component_dir: Path
 ) -> None:
-    """ADR-009 point 7, refinement per ADR-113: an entry may say how the cleanup
+    """ADR-009 point 7, refinement per ADR-120: an entry may say how the cleanup
     disposes of its files, and a component may declare folders a tool rebuilds."""
     raw = _package(
         runtime_ignore=[{"pattern": ".pkit/capabilities/demo/project/a.log", "cleanup": "go"}],

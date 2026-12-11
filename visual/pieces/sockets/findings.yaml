@@ -8,18 +8,18 @@ key:
   form: 1
   hash: sha256
   format: 1
-  value: b992764deb78b17b5fcadab47f48d63a531252fde648766eaca3ba5cb50a8bdb
+  value: cb8a62254c9d53a0f767e159e530ae69993fada52b1919fb66a5df49b332ebd4
   inputs:
     - file: content.cs.yaml
-      sha256: 151dbbc838ad85baf0f8703cafe19def90ec17fc6641c7f79ebdffe2cf01cdf9
+      sha256: d2e2f1d687827f9250f895ca6638f1e44a06ab723a1c71ebaf9824d4f6108b51
     - file: content.en.yaml
-      sha256: 8b5adb91af26a2cd4c564376d3e025adf6da6b3ef78521554a9e8c030a567b84
+      sha256: b63d71c0552da4e918caba5591ab68a4329696b4d947a405fdc8861f4c23c71f
     - file: piece.yaml
-      sha256: fe4d6ea05647feec88304f405e2fa6599058b86719c0041d76abd9e9717b70f3
+      sha256: 6a190935339839b6c3b480c8a7e02ec444abb7fe2983fa19da36c213998482c7
     - library: foundations
       version: 1.2.0
       path: components/deck.yaml
-      sha256: 3c9bcac8a032986e50d75785ec0157934430c5cdf03acfec23d6254eae284863
+      sha256: cd91efbeba9726101242b550d6e4e3ec143ba92045b80d80db26ecd017db8cb5
     - library: foundations
       version: 1.2.0
       path: components/figure.yaml
@@ -92,14 +92,14 @@ key:
       version: 1.1.0
       path: tokens/tablet.tokens.json
       sha256: b364b75494770b5bf79728f4226ccad1f57c8e37306daba4336ed1726a2e5c99
-    - library: pkit
+    - library: pkit-notation
       version: 1.0.0
       path: library.yaml
-      sha256: 35fa0fd64c692720c8fa2e3e597fd59c0af3d28c1691e0444209195ce2b292f6
-    - library: pkit
+      sha256: e08282af3b2568f36ce9050649e348783a994c6737ea7dcd07a94cbd7ccf60f0
+    - library: pkit-notation
       version: 1.0.0
       path: notation.yaml
-      sha256: 827cf3018d7fafc3341621d526ae410531ec2df5e4edd7969d1616a27d309665
+      sha256: c4dc6bc74a7fedef6c6afdc4775842a543677d111c21d576e7ecc37415044aff
     - library: starter
       version: 1.1.0
       path: README.md

@@ -1,15 +1,21 @@
 ---
 rule-set: SWE
 loaded: true
-budget: 241
-version: 2.0.0
+budget: 334
+version: 3.1.0
 rules:
   RS-SWE-001:
     status: accepted
-    origin: {date: 2026-10-30, by: "Aleš Kalfas", why: "A builder that runs the whole suite on its change waits on what the project's own gate reports anyway, and builders working side by side each wait on it, so a builder runs the tests of what it changes and the project's fast checks, and leaves the full suite to that gate where the project has one (decided on project-kit#2269, with project-kit#1182 as the evidence)."}
+    origin: {date: 2026-12-06, by: "Aleš Kalfas", why: "A builder that runs the whole suite on its change waits on what the project's own runs report anyway, as does each builder beside it. So a builder runs the tests of what it changes and the project's fast checks. It leaves the full suite to a gate before each landing. Or it leaves it to a run on the default branch after each landing, where each change runs the tests it reaches before it lands. While that run has failed, or on doubt, each change runs the full suite first. Decided on project-kit#2269 and project-kit#3845, with project-kit#1182 as the evidence."}
     pkit:
       friction:
         anchors: {record: ["software-engineering:DEC-005#9"]}
+  RS-SWE-002:
+    status: accepted
+    origin: {decision: "software-engineering:DEC-006"}
+    pkit:
+      friction:
+        anchors: {record: ["software-engineering:DEC-006#5", "software-engineering:DEC-006#6"]}
 ---
 
 ## Operational rules of the software-engineering capability
@@ -18,4 +24,8 @@ rules:
 
 ### RS-SWE-001 — While building, run the tests of what you changed
 
-**While you build a change, run the tests of what it changes and the checks the project names as its fast checks.** Where the project runs its full suite in a gate on each change before it lands, you need not run it yourself. Where it runs it nowhere, run it once before you hand the change over, or say that you could not ([project-kit#2269](https://github.com/aleskalfas/project-kit/issues/2269)). Where a language's capability fills the floor of checks, also run its check, and add in your change any tool or setting it finds missing ([software-engineering:DEC-005-floor-of-checks] point 9).
+**While you build a change, run the tests of what it changes and the checks the project names as its fast checks.** Where the project runs its full suite in a gate on each change before it lands, you need not run it yourself. The same holds where it runs the full suite on the default branch after each landing, and a narrower run before each landing. That narrower run holds the tests the change reaches, or the full suite on doubt or while the latest run after a landing has failed. Where it runs it nowhere, run it once before you hand the change over, or say that you could not ([project-kit#2269](https://github.com/aleskalfas/project-kit/issues/2269)). Where a language's capability fills the floor of checks, also run its check, and add in your change any tool or setting it finds missing ([software-engineering:DEC-005-floor-of-checks] point 9).
+
+### RS-SWE-002 — Test a change of behaviour, or say why not
+
+**When you change the behaviour of the project's code, ship a test of its real path that fails without your change, or say in the change why it has none, as [software-engineering:DEC-006-development-process] decides.**

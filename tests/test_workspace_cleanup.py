@@ -1,4 +1,4 @@
-"""The clone's cleanup of its worktrees and workspace entries (ADR-113; COR-077).
+"""The clone's cleanup of its worktrees and workspace entries (ADR-120; COR-077).
 
 Each test builds a clone of a bare remote, so the default branch resolves to its
 remote-tracking reference, as the cleanup's strict reading needs, and adds linked

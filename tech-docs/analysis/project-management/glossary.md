@@ -113,6 +113,24 @@ TERM-batch-plan:
           - project-management:DEC-029
           - project-management:DEC-054#5
           - project-management:DEC-061#6
+TERM-build-claim:
+  name: build claim
+  noun-forms: [build claims]
+  status: active
+  definition: "typed line in an issue's `## Deferred builds` section, naming a point a decision record leaves for later that the issue's work carries out"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/build_claims.py
+          - .pkit/capabilities/project-management/scripts/_lib/claim_filing.py
+        record:
+          - project-management:DEC-087#1
+          - COR-076#4
+          - COR-006
+          - COR-025
+          - COR-058#1
+          - COR-066#1
 TERM-builder-agent:
   name: builder agent
   noun-forms: [builder agents]
@@ -152,6 +170,22 @@ TERM-cascade:
         record:
           - project-management:DEC-006
           - project-management:DEC-034
+TERM-check-at-the-landing:
+  name: check at the landing
+  noun-forms: [checks at the landing]
+  status: active
+  definition: "test a capability or a project has project-management's merge command run on each change, whose failures warn before a merge and never refuse it"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/landing_checks.py
+          - .pkit/capabilities/project-management/schemas/landing-checks.schema.json
+        record:
+          - project-management:DEC-089#1
+          - project-management:DEC-089#3
+          - project-management:DEC-089#4
+          - project-management:DEC-089#7
 TERM-checkbox:
   name: checkbox
   noun-forms: [checkboxes]
@@ -257,6 +291,24 @@ TERM-completed-close:
           - COR-009#2
           - COR-009#3
           - COR-009#5
+TERM-deferred-build:
+  name: deferred build
+  noun-forms: [deferred builds]
+  status: active
+  definition: "point of a decision record committing to alter the system once a condition outside the planned work holds, which the record's front matter names"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - src/project_kit/deferred_builds.py
+          - .pkit/capabilities/project-management/scripts/_lib/build_claims.py
+        record:
+          - COR-076#1
+          - COR-076#2
+          - COR-006
+          - COR-025
+          - COR-058#1
+          - COR-066#1
 TERM-directing-seat:
   name: directing seat
   noun-forms: [directing seats]
@@ -354,6 +406,23 @@ TERM-hint-of-a-wait:
           - COR-009#5
           - COR-050#3
           - COR-050#6
+TERM-idle-change:
+  name: idle change
+  noun-forms: [idle changes]
+  status: active
+  definition: "pull request ready for review, untouched for the days the project sets, waiting on no person and clashing ahead only with its own kind"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/idle_changes.py
+        record:
+          - project-management:DEC-092#1
+          - project-management:DEC-090#1
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
 TERM-instance:
   name: instance
   noun-forms: [instances]
@@ -440,6 +509,22 @@ TERM-journal:
           - COR-059#1
           - COR-001
           - COR-010
+TERM-judged-block:
+  name: judged block
+  noun-forms: [judged blocks]
+  status: active
+  definition: "finding that withholds an approval where, on a reading, what it names on the diff breaks a line its document marks as stopping the merge"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/judged_blocks.py
+        record:
+          - project-management:DEC-091#1
+          - COR-050#12
+          - COR-055#4
+          - COR-055#5
+          - COR-057#3
 TERM-kind-of-work:
   name: kind of work
   noun-forms: [kinds of work]
@@ -867,6 +952,20 @@ TERM-wait:
           - .pkit/capabilities/project-management/scripts/_lib/wait_writes.py
         record:
           - project-management:DEC-085#1
+TERM-watch-issue:
+  name: watch issue
+  noun-forms: [watch issues]
+  status: active
+  definition: "Task with no parent, kept in Todo, stating a condition that starts a deferred build, until a completed close records that the condition holds"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/build_claims.py
+          - .pkit/capabilities/project-management/scripts/_lib/claim_filing.py
+          - .pkit/capabilities/project-management/scripts/move-issue.py
+        record:
+          - project-management:DEC-087#2
 TERM-wont-do-close:
   name: won't-do close
   noun-forms: [won't-do closes]
@@ -988,6 +1087,17 @@ Explained in [VIEW-batch-planning](domain-model/050-batch-planning.md#batch-plan
 - **The `batch-plan` procedure:** the sub-procedure of the `pm` [skill](../core/glossary.md#term-skill--skill) that the agent follows to draft a batch plan, ask for its approval and file it ([DEC-029](../../../.pkit/capabilities/project-management/decisions/DEC-029-project-manager-agent-shape.md)).
 - **Filing:** what the agent does once the person approves the batch plan. It files each [issue](#term-issue--issue) through the [capability](../core/glossary.md#term-capability--capability)'s own commands, which check it as they file it (DEC-029).
 
+## TERM-build-claim — build claim
+
+**Example:** the record `PRJ-104` names its point 4 a [deferred build](#term-deferred-build--deferred-build), a cache for the read path. #1712's `## Deferred builds` section holds `Builds: PRJ-104#4`, a build claim on that point. #1712 also waits on #1700, whose [change](../core/glossary.md#term-change--change) proposes `PRJ-104`, and on the [watch issue](#term-watch-issue--watch-issue) #1705 (DEC-087 points [1](../../../.pkit/capabilities/project-management/decisions/DEC-087-deferred-builds-claimed.md#1-an-issue-claims-a-deferred-build-with-a-typed-builds-line) and [2](../../../.pkit/capabilities/project-management/decisions/DEC-087-deferred-builds-claimed.md#2-the-claiming-issue-waits-on-the-records-issue-and-on-a-watch-issue)).
+
+**Distinctions:**
+
+- **Wait:** the relation that keeps the claiming [issue](#term-issue--issue)'s work from starting. A build claim plans the work and holds nothing back. The issue's waits on the record's issue and on a watch issue hold it (DEC-087 point 2).
+- **Ownership:** an [instance](#term-instance--instance)'s hold on an issue, which the code calls a claim. A build claim ties an issue to a deferred build, never to an instance (DEC-087 point 1).
+- **A `Builds:` line elsewhere in the body:** such as one a description quotes. Only a line of the `## Deferred builds` section is a build claim, outside comments, fenced code and code spans (DEC-087 point 1).
+- **A bare `DEC-NNN#N`:** a [capability](../core/glossary.md#term-capability--capability)'s record named without its capability. It is no build claim, and filing refuses it (DEC-087 points 1 and [3](../../../.pkit/capabilities/project-management/decisions/DEC-087-deferred-builds-claimed.md#3-one-reader-reads-the-lines-and-the-writer-checks-them)).
+
 ## TERM-builder-agent — builder agent
 
 Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#builder-agent).
@@ -1021,6 +1131,15 @@ Explained in [VIEW-the-issue-lifecycle](domain-model/030-the-issue-lifecycle.md#
 - **A move asked for directly:** a move of the [issue](#term-issue--issue) named, which its [authorisation](#term-authorisation--authorisation) governs. A move of the cascade asks for none, since the person gave it on the issue below ([DEC-006](../../../.pkit/capabilities/project-management/decisions/DEC-006-state-machine-and-cascade.md)).
 - **Downward cascade:** a parent's move changing its children. The [issue lifecycle](#term-issue-lifecycle--issue-lifecycle) never makes one (DEC-006).
 - **Closing a parent:** the cascade never closes one. It makes the parent eligible to close, and a person authorises the close (DEC-006 and [DEC-034](../../../.pkit/capabilities/project-management/decisions/DEC-034-cascade-slot-binding.md)).
+
+## TERM-check-at-the-landing — check at the landing
+
+**Example:** a [project](../core/glossary.md#term-project--project) fills the point `pkit::work-tracking:landing-checks` with an entry of its own, `project.licence-headers` ([DEC-089 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#1-the-slot)). Its script checks that each new file opens with the licence's header. #1712's [change](../core/glossary.md#term-change--change) adds a file without one. `land-work 1712` runs the script on the [base](../core/glossary.md#term-base--base)'s tip and the [head](../core/glossary.md#term-head--head), and warns of that file above its `ready:` line (DEC-089 points [3](../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#3-how-the-landing-command-runs-it) and [4](../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#4-what-the-warning-shows)).
+
+**Distinctions:**
+
+- **Change check:** the core's check that asks for what a change owes its documents. A check at the landing is neither the [change check](../core/glossary.md#term-change-check--change-check) nor that check run on the merge as it would land (DEC-089 point 1).
+- **Merge gate:** the conditions a [pull request](../core/glossary.md#term-pull-request--pull-request) must meet before project-management lands it. No check at the landing is among the [merge gate](#term-merge-gate--merge-gate)'s conditions, since what it finds only slows the merge ([DEC-089 point 7](../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md#7-how-it-slows-the-merge)).
 
 ## TERM-checkbox — checkbox
 
@@ -1064,7 +1183,7 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#clone).
 
 - **Instance:** a clone with a number, typed into it or taken from its seat. A clone with no number is no [instance](#term-instance--instance) ([DEC-035 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#1-activation-is-per-clone-and-opt-in)).
 - **Session:** one run of an AI agent in a clone. A session ends or dies, and the clone keeps its number, its key and its seat.
-- **Linked worktree:** a further working tree of a clone. Whether a linked worktree reads its clone's identity is not decided yet ([DEC-059 point 6](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology) and #1140).
+- **Linked worktree:** a further working tree of a clone. A linked worktree that keeps no identity of its own shares its clone's number, key and seat. One that keeps its own reads that one alone (DEC-035 point 1 and [DEC-059 point 6](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology)).
 - **Git's clone:** the same working copy, by git's name for it. The term adds what the [system](../core/glossary.md#term-system--system) keeps in the copy: a number, a key and a seat.
 
 ## TERM-clone-key — clone key
@@ -1099,6 +1218,17 @@ Explained in [VIEW-issues-and-their-hierarchy](domain-model/010-issues-and-their
 - **Won't-do close:** the end of dropped work. A completed close ends finished work, so it brings each [issue](#term-issue--issue) above that is behind up to In Progress ([DEC-006](../../../.pkit/capabilities/project-management/decisions/DEC-006-state-machine-and-cascade.md)).
 - **A close through a merge:** a [Task](#term-task--task) whose [pull request](../core/glossary.md#term-pull-request--pull-request) merges closes through that merge, and takes no completed close (DEC-006).
 - **Close trigger:** the line on a [Milestone](#term-milestone--milestone) that says when the Milestone closes. A completed close ends a Task, and no Milestone takes one ([DEC-016](../../../.pkit/capabilities/project-management/decisions/DEC-016-time-bound-containers.md)).
+
+## TERM-deferred-build — deferred build
+
+**Example:** the record `PRJ-104` names its point 4 a deferred build, a cache for the read path built once measurements show the same reads repeating. From before `PRJ-104` is accepted, an open [issue](#term-issue--issue)'s [build claim](#term-build-claim--build-claim) names the point (COR-076 points [2](../../../.pkit/decisions/core/COR-076-deferred-builds-named.md#2-a-deferred-build-is-a-point-of-its-own-named-in-the-front-matter-with-its-start) and [4](../../../.pkit/decisions/core/COR-076-deferred-builds-named.md#4-an-open-issue-claims-each-deferred-build-and-the-record-names-none)).
+
+**Distinctions:**
+
+- **Work ordered after other work:** a part a record means to be built now, once another [change](../core/glossary.md#term-change--change) lands. No condition outside the planned work starts it, so it is no deferred build ([COR-076 point 1](../../../.pkit/decisions/core/COR-076-deferred-builds-named.md#1-a-deferred-build-is-a-change-the-record-commits-to-make-once-a-condition-outside-the-planned-work-holds)).
+- **A question left open:** what a record leaves undecided commits to nothing. It owes no build claim (COR-076 point 1).
+- **Built:** a deferred build counts as built only once an [artefact](../core/glossary.md#term-artefact--artefact) marks its point as carried out. A closed issue, or an [anchor](../core/glossary.md#term-anchor--anchor) on the point, shows nothing built ([COR-076 point 5](../../../.pkit/decisions/core/COR-076-deferred-builds-named.md#5-a-deferred-build-is-built-only-once-an-artefact-marks-its-point)).
+- **Build claim:** the line by which an open issue says that its work carries a deferred build out. The record names no issue (COR-076 point 4).
 
 ## TERM-directing-seat — directing seat
 
@@ -1166,6 +1296,17 @@ Explained in [VIEW-batch-planning](domain-model/050-batch-planning.md#foundation
 - **A record the Task's own change carries:** a record whose file the Task's own branch changes. It is no hint of a wait, while a superseded record is a hint of a wait (DEC-085 point 7).
 - **A decision id no record holds:** an id the body cites that no [decision record](../core/glossary.md#term-decision-record--decision-record) holds at all, which the check of the ids a body cites reports ([DEC-010](../../../.pkit/capabilities/project-management/decisions/DEC-010-issue-body-minimum-structure.md)). A hint of a wait cites a record that exists, though not as accepted on the branch the Task's [change](../core/glossary.md#term-change--change) merges into.
 
+## TERM-idle-change — idle change
+
+**Example:** #1698 was marked ready for review on 2026-11-02, when its [reviewer](../core/glossary.md#term-reviewer--reviewer) asked for changes, and has had no commit, review or [verdict](#term-verdict--verdict) since. No review of it is asked of a person, and no [pull request](../core/glossary.md#term-pull-request--pull-request) ahead of it clashes with it. So on 2026-11-10, with the default of seven days, #1698 is an idle change. `land-work 1712`, for a pull request behind it that clashes with it, turns #1698 back into a draft (DEC-092 points [1](../../../.pkit/capabilities/project-management/decisions/DEC-092-idle-changes-leave-line.md#1-an-idle-change) and [2](../../../.pkit/capabilities/project-management/decisions/DEC-092-idle-changes-leave-line.md#2-a-change-held-by-an-idle-change-sends-it-back-to-draft)).
+
+**Distinctions:**
+
+- **A held pull request:** one that a pull request ahead of it clashes with, where that one is no idle change itself. It waits because the line tells it to, and is no idle change however long it waits ([DEC-090 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-090-clashes-caught-before-review.md#1-each-open-change-has-a-place-in-line) and DEC-092 point 1).
+- **A pull request that waits on a person:** one whose review is asked of a person, or whose verdict at its [head](../core/glossary.md#term-head--head) carries a [finding](../core/glossary.md#term-finding--finding) for a person. So is one whose verdicts the [merge gate](#term-merge-gate--merge-gate) requires all approve its head, which waits on the person who authorises the merge. None is an idle change, however long since its last commit (DEC-092 point 1).
+- **A comment:** a commit, a review, a verdict or a mark as ready touches a pull request. Any other comment, such as an author's "still on it" or a bot's notice, does not. So a comment neither keeps a pull request from becoming an idle change nor hides one (DEC-092 point 1).
+- **A draft:** a draft pull request is outside the line, so it is never an idle change. An idle change turned back into a draft keeps its commits, reviews and verdicts. Marked ready again, it takes a new place at the end of the line ([DEC-092 point 3](../../../.pkit/capabilities/project-management/decisions/DEC-092-idle-changes-leave-line.md#3-how-it-returns-and-what-it-keeps)).
+
 ## TERM-instance — instance
 
 Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#instance).
@@ -1176,7 +1317,7 @@ Explained in [VIEW-parallel-work](domain-model/060-parallel-work.md#instance).
 
 - **Session:** one run of an AI agent in a clone. A session ends or dies, and the instance's number stays, held by a file in the clone ([DEC-035 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-035-instance-ownership.md#1-activation-is-per-clone-and-opt-in)).
 - **A clone with no number:** a clone that never set a number. Such a clone marks nothing and is guarded by nothing, as before instances existed, with two exceptions. It cannot move back from In Progress an [issue](#term-issue--issue) an instance owns, since it cannot release the [owner](#term-owner--owner) (DEC-035 point 1). Under a credential that names no user's account, the clash guard reads the owner for every clone, this one among them ([DEC-076 point 4](../../../.pkit/capabilities/project-management/decisions/DEC-076-app-credentials.md#4-start-work-keeps-its-refusal-against-the-person-the-agent-works-for)).
-- **A linked worktree:** a further working tree of a clone. Whether a linked worktree reads the clone's identity, or may set a separate identity, is not decided yet ([DEC-059 point 6](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology) and #1140).
+- **A linked worktree:** a further working tree of a clone. A linked worktree that keeps no identity of its own reads and writes the clone's. So a session in it works as the clone's instance. One that keeps an identity of its own reads and writes that one alone (DEC-035 point 1 and [DEC-059 point 6](../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#6-a-clones-identity-is-its-seats-name-and-its-number-comes-from-the-topology)).
 - **Seat:** a place in a [topology](#term-topology--topology), taken by a clone. The clone's name and number are then the [seat](#term-seat--seat)'s, and never typed (DEC-059 point 6).
 
 ## TERM-integration-branch — integration branch
@@ -1223,6 +1364,16 @@ Explained in [VIEW-the-issue-lifecycle](domain-model/030-the-issue-lifecycle.md#
 - **Audit comment:** a comment on GitHub that carries a reason, or the [versions](../core/glossary.md#term-version--version) of a write. Where the journal is kept, the journal is the canonical record, and the comments project it ([DEC-049 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-049-audit-journal-model.md#1-where-the-canonical-audit-trail-lives-follows-the-projects-journal-setting)).
 - **The timeline:** GitHub's own record of each label added or removed. Where no journal is kept, the timeline is the canonical record (DEC-049 point 1).
 - **A journal kept in one clone:** one the project does not commit. It records only the moves made from that [clone](#term-clone--clone), and goes with the clone (DEC-049 point 1).
+
+## TERM-judged-block — judged block
+
+**Example:** a [reviewer](../core/glossary.md#term-reviewer--reviewer) judges by a page whose blocking line reads "a function does one job". Its [verdict](#term-verdict--verdict) on #1712's [pull request](../core/glossary.md#term-pull-request--pull-request) holds `[block] (judged: a function does one job)`, naming the CSV export the [change](../core/glossary.md#term-change--change) adds as the function's third job ([DEC-091 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#1-a-judged-block)).
+
+**Distinctions:**
+
+- **Any other `[block]` finding:** one not written in the judged block's form, `[block] (judged: <the line>)`. Only a judged block may be contested (DEC-091 point 1).
+- **A `[person]` finding:** one that cites an accepted [rule](../core/glossary.md#term-rule--rule) of a rule set. A judged block judges a line of another document, such as a page of good practice, and never a rule (DEC-091 point 1).
+- **An `[advisory]` finding on a blocking line:** one that names nothing on the diff it sees break the line (DEC-091 point 1).
 
 ## TERM-kind-of-work — kind of work
 
@@ -1524,6 +1675,16 @@ Explained in [VIEW-reviews-and-the-merge](domain-model/040-reviews-and-the-merge
 - **Dependency:** an issue the prose of a Task's `## Dependencies` section names. The prose records no wait. Until the [project](../core/glossary.md#term-project--project) turns the [checks of waits](#term-checks-of-waits--checks-of-waits) on, readiness is still reckoned from the issues the section names (DEC-085 points [5](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#5-the-prose-of-the--dependencies-section-explains) and [11](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#11-a-project-turns-the-checks-on-with-a-key)).
 - **Waiting, as a dictionary has it:** a command, a [pull request](../core/glossary.md#term-pull-request--pull-request) or a person waiting for something, such as `land-work` waiting for checks to finish. That is no relation the [system](../core/glossary.md#term-system--system) records between two issues.
 - **Hint of a wait:** text in a Task's body that places the Task after an open issue, or cites a record not yet accepted. The system flags it, save where a wait names its issue, and never counts it as a wait ([DEC-085 point 7](../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#7-a-hint-of-a-wait-with-no-wait-is-flagged)).
+
+## TERM-watch-issue — watch issue
+
+**Example:** #1705 is a [Task](#term-task--task) with no parent, whose `## Deferred builds` section holds only `Watches: once measurements show the same reads repeating`. It stays in Todo, and #1712, whose [build claim](#term-build-claim--build-claim) names `PRJ-104#4`, waits on it. Once a person finds that the reads repeat, `pkit pm close-issue 1705 --mode=completed --result "<evidence>"` ends it, and #1712 may start ([DEC-087 point 2](../../../.pkit/capabilities/project-management/decisions/DEC-087-deferred-builds-claimed.md#2-the-claiming-issue-waits-on-the-records-issue-and-on-a-watch-issue)).
+
+**Distinctions:**
+
+- **Build claim:** the line of the [issue](#term-issue--issue) whose work carries the [deferred build](#term-deferred-build--deferred-build) out. A watch issue holds none, and filing refuses a `Watches:` line beside a `Builds:` line (DEC-087 points 2 and [3](../../../.pkit/capabilities/project-management/decisions/DEC-087-deferred-builds-claimed.md#3-one-reader-reads-the-lines-and-the-writer-checks-them)).
+- **Ready Task:** a Task whose work may start. A watch issue holds no work to start, so `move-issue` refuses to move it into Backlog or In Progress (DEC-087 point 2).
+- **Won't-do close:** the end of dropped work. A watch issue that takes one leaves each [wait](#term-wait--wait) on it open, and the reader of waits reports such a wait. So a condition nobody watches for any more is seen (DEC-087 point 2).
 
 ## TERM-wont-do-close — won't-do close
 

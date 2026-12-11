@@ -38,7 +38,7 @@ in memory and read through an in-memory `Env` (`tests/visual_engine.py`):
 - fields of paths (DEC-056 points 1, 4 and 5): a list of paths shown a path to a
   paragraph, filled where it holds a path; each mark and reading of a field of paths the
   component may not hold; a list that holds no items, runs or paths, which asks the
-  component's owner for attention; the deck's documents, under its footer, in the type of
+  component's releaser for attention; the deck's documents, under its footer, in the type of
   code, with no label, a slide that gives none drawn as before.
 """
 
@@ -1925,7 +1925,7 @@ def test_a_format_1_layouts_slot_takes_no_mark_of_paths_the_field_it_names_takes
 
 
 def unmarked(schema: dict[str, Any], **fields: Any) -> list[tuple[str, str]]:
-    """What asks the owner of a component for attention, by code and key path, where its
+    """What asks the releaser of a component for attention, by code and key path, where its
     field `notes` takes `schema` beside `fields`."""
     data = top({}, fields={"notes": schema, **fields})
     component = layout.Component("lab/x", data, layout.Context(FakeEnv(), "en"))
@@ -1964,7 +1964,7 @@ def test_a_list_that_holds_no_items_is_a_finding_for_its_components_owner_never_
     assert (found.level, found.where, found.who) == (
         "attention",
         "fields.properties.notes",
-        "the component's owner",
+        "the component's releaser",
     )
     assert found.extra == {"component": "lab/top"}
 
@@ -2025,7 +2025,11 @@ def test_a_slides_documents_close_its_foot_under_its_footer_in_the_type_of_code(
     _, footer_y, _, footer_height = frame(result, "deck/slides[s]/footer")
     margin = 2 * 32
     x, y, width, height = frame(result, "deck/slides[s]/documents")
-    assert (x, width) == (margin, 1280 - 2 * margin)
+    # The documents stop a large space before the slide's number, at the right end of the
+    # foot's last line.
+    number_x, _, number_width, _ = frame(result, "deck/slides[s]/number")
+    assert round(number_x + number_width, 6) == 1280 - margin
+    assert (x, width) == (margin, round(1280 - 2 * margin - number_width - 32, 2))
     assert round(y + height, 6) == 720 - margin
     # A small space parts the footer from the documents under it.
     assert round(footer_y + footer_height + 8, 6) == round(y, 6)
@@ -2037,7 +2041,7 @@ def test_a_slides_documents_close_its_foot_under_its_footer_in_the_type_of_code(
         for element in result.scene.find("deck/slides[s]").children
         if "text" in element.properties
     ]
-    assert texts == ["A claim", "In project-kit.", "\n".join(documents)]
+    assert texts == ["A claim", "1", "In project-kit.", "\n".join(documents)]
 
 
 def test_a_slide_that_gives_no_documents_draws_its_foot_as_before() -> None:

@@ -78,6 +78,55 @@ in.
 - **By hand:** `uv run pytest -n auto -m "not serial" --shard=1/2` runs a slice's
   tests alone. The option takes one token.
 
+**A pull request's run may hold only the tests its change can reach** (ADR-114).
+Selection is on, since planted faults proved the selector (#3853). So a pull
+request's full run runs, in its slices and its remainder, each test its change can
+reach, and every test the map does not know. While the switch is off, every run
+runs the whole suite. A run on `main`, a merge queue's run and the hook always do.
+
+- **The map** says which files each test reaches. On each push to `main`, a
+  workflow of its own, `.github/workflows/test-reach.yml`, runs the whole suite
+  with a recorder in every Python process (`tests/reach/`). Each test reaches what
+  its processes ran, read, looked for, listed or copied, and what a fixture of a
+  wider scope, its module's collection or an adopter template did once for it. A
+  process the trace loses, such as a Python one started without the recorder in
+  its environment, makes its test reach every file. Only a run whose five parts
+  all passed keeps a map, the artifact `test-reach-map`, never in the tree. By
+  hand: `uv run python -m tests.reach run --out DIR -- <pytest arguments>`, then
+  `uv run python -m tests.reach map --records DIR --parts 1 --out FILE`.
+- **The selection.** The deciding job of `checks` runs the base's selector,
+  `uv run python -m scripts.suite_selection select`, once per run. It reads the
+  newest map of a passing traced run on a push to `main`, and the change from the
+  map's commit to the merge the run tests (`scripts/suite_selection/`). A changed
+  file keeps each test that reaches it; an added file each test that looked for its
+  path or listed its folder; a removed file both. It keeps the selection as the
+  artifact `test-selection`, which every part reads, `--test-selection FILE`
+  (`tests/slices.py`). A slice whose share it emptied passes; one that collects no
+  test still fails.
+- **What runs the whole suite.** The selector keeps the paths of each role ADR-114
+  point 4 names in `scripts/suite_selection/run_all.py`: what sets up or runs the
+  tests, an added file at a path of such a role, the backbone's code, and a kind of
+  file only untraced programs read. So does a file the map cannot place, a red
+  `main`, the switch off, and every doubt. The deciding job's summary says which,
+  and what share of the tests and of their time the selection holds. While `main`'s
+  newest run on a push failed, a pull request takes neither the selection nor the
+  short check.
+- **The switch** is `scripts/suite_selection/switch.json`, read from the base. It
+  is on only with the digest of the selector, its run-all cases, the recorder and
+  the traced workflow that planted faults proved, so a change to any of them turns
+  selection off. `uv run python -m scripts.suite_selection proof FAULTS` plants
+  each fault the JSON file FAULTS lists in a recent merged change, places the
+  change as CI would have, and checks the selection holds a test that catches it.
+  Where every fault is caught, in three changes at least, covering a capability's
+  script, a capability's library and a core file the templates copy, it prints
+  the switch to commit.
+- **A miss** is a test that fails on `main` and again when run once more, which the
+  landing's last full run selected and left out. After a push to `main` whose tests
+  did not pass, the job `misses` looks for one and keeps it as the artifact
+  `selection-miss`, which turns selection off for every pull request until a change
+  sets the switch on anew. While selection is off, each part names a failing test
+  the selection would have left out, a *would-be miss*, and fails nothing for it.
+
 **Keeping the table.** The project's maintainer refreshes it, from CI's own times,
 never a contributor's machine.
 
@@ -93,9 +142,15 @@ never a contributor's machine.
 - **Which run:** each slice's times come from that slice's own runner, and one
   runner can take half as long again as another. So a run whose runners differ
   bakes that difference into the cut, and the slices of later runs end further
-  apart. The command says how far apart the run's runners were. It reads that from
-  the test time each slice summed, since the cut gave the slices equal shares. Over
-  a tenth apart, run `git restore tests/test_times.json` and name another run. By
+  apart. The command says how far apart the run's runners were. It compares each
+  slice's tests with the same tests in up to ten other full runs on `main` that
+  kept their times: a slice's pace is the time its tests took over the median time
+  each took in those runs, and the runners are as far apart as the slowest pace
+  passes the fastest. A slice's summed time cannot tell it, since the table the run
+  was cut by may have given the slices unequal shares (#3690). Over a tenth apart,
+  run `git restore tests/test_times.json` and name another run. Where the command
+  cannot tell, as when no other run kept its times, restore the table too, and
+  refresh it from a run the command can tell for once there is one. By
   #2677's estimate, tables from runs 3%, 15% and 39% apart leave the slices 27, 69
   and 172 s apart on equal runners.
 

@@ -115,14 +115,15 @@ def unfollowed(results: Sequence[tuple[str, SceneResult]]) -> tuple[Unfollowed, 
 
 
 def said(was: str, now: str, found: Sequence[Unfollowed], why: str = "") -> list[str]:
-    """What a move from the brand `was` onto `now` says, a line each: the move, then each of
+    """What a move from the brand `was` onto `now`, each as a message names it, by its name
+    and its place (`Held.said`, DEC-084 point 4), says, a line each: the move, then each of
     `found`. Where the scenes under the new lock cannot be computed, it says `why` instead."""
-    head = f"another brand: `{was}` to `{now}`"
+    head = f"another brand: {was} to {now}"
     if why:
         return [f"{head}, and what does not follow it cannot be told: {why}"]
     if not found:
         return [
-            f"{head}: no picture file of the piece shows, and `{now}` gives each picture role a "
+            f"{head}: no picture file of the piece shows, and {now} gives each picture role a "
             f"part shows"
         ]
     lines = [head]
@@ -131,10 +132,8 @@ def said(was: str, now: str, found: Sequence[Unfollowed], why: str = "") -> list
         if each.file:
             what = f"the picture file `{each.file}` of the piece, which stays as it was"
         else:
-            what = (
-                f"the picture role `{each.role}`, which `{now}` gives no file, so it is not drawn"
-            )
-        lines.append(f"not following `{now}`: `{each.language}`: `{each.trace}`: {what}{at}")
+            what = f"the picture role `{each.role}`, which {now} gives no file, so it is not drawn"
+        lines.append(f"not following {now}: `{each.language}`: `{each.trace}`: {what}{at}")
     return lines
 
 

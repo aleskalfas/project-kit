@@ -130,7 +130,7 @@ def test_runtime_ignore_aggregates_component_declaration(repo: Path) -> None:
 
 def test_a_runtime_ignore_mapping_renders_its_glob_and_declares_its_cleanup(repo: Path) -> None:
     """An entry may be a mapping of `pattern` and `cleanup` (ADR-009 point 7, refinement
-    per ADR-113): the render reads only the glob, the cleanup reads both, and a bare
+    per ADR-120): the render reads only the glob, the cleanup reads both, and a bare
     glob reads `park`."""
     cdir = repo / ".pkit" / "capabilities" / "demo"
     _install_capability_with_runtime_ignore(repo, "demo", [".pkit/capabilities/demo/a.log"])

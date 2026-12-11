@@ -494,6 +494,14 @@ def run_upgrade(
     click.echo()
     click.echo("Upgrade complete.")
 
+    # What the harness leaves unmet, from the files the transition left: a warning,
+    # never a failure, before the questions (COR-047 point 8). A dry run left the
+    # project's files at the release it leaves, so it reads none.
+    if not dry_run:
+        from project_kit import harness_support
+
+        click.echo(harness_support.report_at_boundary(target_root), nl=False)
+
     # After the transition (COR-061; ADR-065 point 4): every question a data
     # point declares, once the transition is complete and the pin written, asked
     # where a person can answer and named otherwise. No step of the transition.
@@ -2404,7 +2412,7 @@ def _check_capability_dep_conflicts_for_upgrade(
 
     That set holds every shipped capability the transition moves at the version
     its bundle ships, with that version's `requires_capabilities` and
-    mandatory process connections, and every other capability at its installed
+    mandatory connections, and every other capability at its installed
     version. Within one release the moving capabilities agree, so a conflict
     involves a capability that does not move: an incubated, externally-sourced
     or no-longer-shipped one. The gates run as `pkit capabilities upgrade` runs
@@ -2503,7 +2511,7 @@ def _check_capability_dep_conflicts_for_upgrade(
             click.echo(f"    - {line}")
     if left:
         click.echo(
-            f"  {heading} {len(left)} mandatory process connection(s) of a capability this "
+            f"  {heading} {len(left)} mandatory connection(s) of a capability this "
             "upgrade does not move would be left unmet (COR-053 point 6):"
         )
         for unmet in left:
@@ -2517,7 +2525,7 @@ def _check_capability_dep_conflicts_for_upgrade(
         return
     raise click.ClickException(
         "refusing to upgrade: a capability this upgrade moves would leave a capability "
-        "that does not move out of range, or its mandatory process connection unmet.\n"
+        "that does not move out of range, or its mandatory connection unmet.\n"
         "Upgrade or uninstall those capabilities first, or pass --force to proceed anyway "
         "(the deadlock-free override, COR-030 and COR-053 point 6)."
     )
@@ -2525,6 +2533,7 @@ def _check_capability_dep_conflicts_for_upgrade(
 
 def _mandatory_line(unmet: MandatoryUpstream, *, carrier: bool = False) -> str:
     """One unmet mandatory mark: the capability carrying it where it is not the one
-    the line is about, the upstream, why it is not met, and the mark's reason."""
-    who = f"{unmet.capability!r} depends on " if carrier else f"capability {unmet.capability!r}: "
-    return f"{who}{unmet.process!r}: {unmet.problem} (mandatory: {unmet.reason})"
+    the line is about, its target, why it is not met, and the mark's reason."""
+    link = "contributes to" if unmet.contributes else "depends on"
+    who = f"{unmet.capability!r} {link} " if carrier else f"capability {unmet.capability!r}: "
+    return f"{who}{unmet.target!r}: {unmet.problem} (mandatory: {unmet.reason})"

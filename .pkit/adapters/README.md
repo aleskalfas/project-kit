@@ -32,7 +32,33 @@ pkit:
         - src/project_kit/schemas_validate.py
         - src/project_kit/sync.py
         - src/project_kit/upgrade.py
-      record: [COR-001, COR-002, COR-005, COR-006, "COR-013#1", "COR-013#7", "COR-013#8", COR-028, COR-047, COR-070, ADR-066, ADR-073, ADR-076, ADR-083, ADR-085, ADR-086, ADR-087, "ADR-100#9", "ADR-103#4", "ADR-103#5", ADR-102, "ADR-095#3", "project-management:DEC-084#1", COR-075, "ADR-110#7"]
+      record:
+        - COR-001
+        - COR-002
+        - COR-005
+        - COR-006
+        - "COR-013#1"
+        - "COR-013#7"
+        - "COR-013#8"
+        - COR-028
+        - COR-047
+        - COR-070
+        - ADR-066
+        - ADR-073
+        - ADR-076
+        - ADR-083
+        - ADR-085
+        - ADR-086
+        - ADR-087
+        - "ADR-100#9"
+        - "ADR-103#4"
+        - "ADR-103#5"
+        - ADR-102
+        - "ADR-095#3"
+        - "project-management:DEC-084#1"
+        - COR-075
+        - "ADR-110#7"
+        - "ADR-118#2"
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -246,9 +272,8 @@ An unconfined request may also hold this key:
 - `local_settings_from`: the absolute path of the person's checkout. The runner then copies the file its harness keeps for one checkout, out of git, from there into `folder` before the harness starts. It copies nothing where `folder` already holds that file, and refuses the run where a link lies on the way. Only the runner knows which file it is, so no capability names a harness's file.
 - `seat_permissions`: for a run in a reviewer's clone, an object of two absolute folders.
   - `seat_clone`: the seat's clone, the checkout the review command runs in.
-  - `settings_folder`: a folder beside the reviewer's clone that the run does not work in.
-  - The runner reads the allow, ask and deny rules of the settings file the seat's clone keeps in git. It passes them to the harness as the run's settings, and nothing else of that file: no mode, sandbox setting, added folder, hook or server. It writes them in `settings_folder`.
-  - It refuses the run where it cannot read that file, or where `settings_folder` is a link or lies in or around `folder`.
+  - `settings_folder`: a folder beside the reviewer's clone that the run does not work in. The runner writes the run's settings there, and refuses the run where it is a link or lies in or around `folder`.
+  - The runner passes as the run's settings only the allow, ask and deny rules of the settings file the seat's clone keeps in git. A seat's clone with no such file gives no rules, and a file the runner cannot read refuses the run. [The Claude Code adapter's README, "The unconfined form"](claude-code/README.md#the-unconfined-form) says in full what that adapter's runner reads, writes and passes, and when it refuses.
   - Where a snapshot of a realized model binds the seat's clone, the runner also registers the hook from the copy. The runner names that snapshot as the hook's bound. Realizing keeps no snapshot yet, so none binds. The runner names none, and the reviewer is held as it would be in the seat's clone.
 
 When the drift command starts a fixer, and in which form, is project-management's ([its README, "Starting the fixers"](../capabilities/project-management/README.md#starting-the-fixers--fix-drift)).
@@ -259,6 +284,7 @@ A confined request's `confined` holds these keys:
 - `workspace`: the one folder below the clone that the run writes, where the harness starts.
 - `temp`: the shell's temp folder, inside the workspace.
 - `pkit_folder`: the folder that holds the run's `pkit`, to put first on the run's path.
+- `backbone_folders`: the folders the run's `pkit` reads the backbone's code from, resolved: its interpreter's, the one it imports the backbone from, and its methodology tree. A runner whose harness blocks the shell's reads outside its working folder lets the shell read these. The backbone has already refused a run where one would open the person's files. Such a folder is the file system's root, holds their home folder, or holds, is or lies in their checkout.
 - `project_root`: the person's checkout, whose settings files the run leaves out.
 - `rules`: the run's rules, projected through the shared decision core. `allow` is the whole allow list, and `deny` holds the denies to keep as native rules.
 - `excluded`: each allowed command the platform requires outside the sandbox, as its words. It is empty off macOS.
@@ -281,12 +307,13 @@ What else a runner takes from a confined request:
 | `timed-out` | the harness was ended at the limit, as "The limit" below says | `null` |
 | `refused` | the run was refused, with the reason, as the list below says | `null` |
 
-A run is `refused` for one of these reasons. The first four refuse it before it starts:
+A run is `refused` for one of these reasons. The first five refuse it before it starts:
 
 - the harness or the agent is not found
 - the request is one the runner does not run
 - the marker of a run is set
 - the harness cannot confine a confined run
+- in a reviewer's clone, the runner cannot read the seat's settings file (`seat_permissions` above)
 - the harness's start report did not match the run's settings
 
 What the answer's three texts hold, in either form of request unless an item names one:
@@ -368,7 +395,9 @@ The methodology depends on properties of the harness that hosts it, which it can
 - **No `satisfied` yet:** the report gives none until a pass can read what the harness does. That needs an adapter to give the pass a way to observe it, which none does yet.
 - **Its exit and its JSON** are [the CLI reference's, "`harness report`"](../cli/README.md#harness-report---adapter-name---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 
-**What the layer does not do.** It detects, and never alters the harness's configuration or copies a value the harness owns into the methodology's state. It runs when asked, never on each operation.
+**When the report runs.** It runs when asked, and where an adopter already reads output (COR-047 point 8). `pkit init`, and a `pkit upgrade` that moves the project, print what the harness leaves unmet once they are done. That is a warning, which fails neither. It never runs on each operation.
+
+**What the layer does not do.** It detects, and never alters the harness's configuration or copies a value the harness owns into the methodology's state.
 
 **What validation checks.** `pkit validate` checks each declaration against its schema. Validation also warns of an answer to a requirement the core does not declare: one retired, or one newer than the backbone.
 
@@ -386,4 +415,4 @@ The methodology depends on properties of the harness that hosts it, which it can
 - `session-messaging-address`: a session reads its own messaging address, which its messages carry as the address to reply to. No other session holds it while the session's process runs. project-management's check of a message between seats depends on it. It is observed inside a session.
 - `agent-holds-instructions`: a running agent holds the whole of its deployed instructions from its start, however its harness starts it from a deployed definition. The statement of what the overlay names for the agent reaches it only so ([COR-075](../decisions/core/COR-075-agent-told-overlay.md) point 3). It is observed from outside a session, in what the harness records of the instructions it gave a run.
 
-The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` unanswered until Claude Code is measured against that requirement, so the report resolves the requirement `indeterminate`. The report surfaces at no lifecycle boundary yet, such as install or upgrade (COR-047 point 8), and runs only when asked.
+The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` unanswered until Claude Code is measured against that requirement, so the report resolves the requirement `indeterminate`.

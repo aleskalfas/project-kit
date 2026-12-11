@@ -3363,8 +3363,8 @@ def parse_release_pr(raw: Mapping[str, Any]) -> ReleasePrState:
         head_ref=str(raw.get("headRefName", "")),
         head_oid=str(raw.get("headRefOid", "")),
         base_ref=str(raw.get("baseRefName", "")),
-        # Absent reads as a fork: the unsafe default for the delete guard is
-        # "same repository", so a missing field must not grant it.
+        # Absent reads as a fork: the unsafe default for the merge and the
+        # delete guards is "same repository", so a missing field must not grant it.
         cross_repository=bool(raw.get("isCrossRepository", True)),
         url=str(raw.get("url", "")),
         mergeable=str(raw.get("mergeable", "")).upper(),
@@ -4112,9 +4112,12 @@ def _messages_between(repo_root: Path, base: str, head: str) -> list[tuple[str, 
 
 def release_pr_refusal(pr: ReleasePrState) -> ReleaseMergeDecision | None:
     """The refusal of a PR that is not a release PR — a `release/*` head under
-    a `chore(release):` title — else None. A PR on another head branch is
-    pointed at the backbone's own landing, `pkit pull-request land`, never at
-    a capability's command, which a project may not have installed (COR-014)."""
+    a `chore(release):` title, in this repository — else None. A PR on another
+    head branch is pointed at the backbone's own landing, `pkit pull-request
+    land`, never at a capability's command, which a project may not have
+    installed (COR-014). A fork's author chooses its head's name and its
+    title, so a PR whose head is in another repository, or that `gh` did not
+    place (`parse_release_pr` reads that as a fork), is refused too (#944)."""
     if not pr.head_ref.startswith(RELEASE_BRANCH_PREFIX):
         return ReleaseMergeDecision(
             "refuse",
@@ -4129,6 +4132,13 @@ def release_pr_refusal(pr: ReleasePrState) -> ReleaseMergeDecision | None:
             f"PR #{pr.number} title {pr.title!r} is not a release title (expected a "
             f"{RELEASE_TITLE_PREFIX!r} prefix). Refusing to merge a non-release PR "
             f"through `pkit release merge`.",
+        )
+    if pr.cross_repository:
+        return ReleaseMergeDecision(
+            "refuse",
+            f"PR #{pr.number}'s head is in another repository, a fork, or `gh pr view` did not "
+            "say where it is: release PRs must come from this repository. Refusing to merge it "
+            "through `pkit release merge`; nothing was merged or deleted.",
         )
     return None
 
@@ -4299,7 +4309,7 @@ def _after_the_merge(
 
 
 def _clone_cleanup(repo_root: Path) -> list[str]:
-    """The clone's cleanup at the landing's end, in this process (ADR-113 point 9): its
+    """The clone's cleanup at the landing's end, in this process (ADR-120 point 9): its
     words where it showed them, its line, and its warning where the clone passes its size
     limit. It waits for the run up to 5 minutes and never fails the landing."""
     from project_kit import workspace_cleanup

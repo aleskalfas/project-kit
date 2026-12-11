@@ -861,7 +861,7 @@ def test_with_the_key_on_the_last_wait_goes_only_with_the_declaration(
     )
     assert rc == 0
     assert world.writes == [("body", 10), ("unlink", 10, 20)]
-    assert "- Blocked by: nothing" in world.issues[10].body
+    assert "Blocked by: nothing" in world.issues[10].body.splitlines()
 
 
 def test_a_removal_refused_after_another_writes_nothing_of_the_edit(
@@ -1100,3 +1100,72 @@ def test_with_the_key_unread_the_edit_goes_on_and_warns(ei, monkeypatch, tmp_pat
     assert rc == 0 and writes
     assert "[warning] body.integration-branch.leave" in out
     assert "the checks, once on, refuse it" in out
+
+
+# --- claims on deferred builds and watch issues (DEC-087 points 1 to 3) --------------
+
+_WATCH_SECTION = "\n## Deferred builds\n\nWatches: once the reads repeat\n"
+
+
+def test_validate_requires_no_parent_ref_of_a_watch_issue(
+    ei, issue_types, titles, body_format
+) -> None:
+    findings = ei._validate(
+        title="[Task] Install the Claude Code CLI inside the sandbox",
+        body="## What\nx\n## Acceptance criteria\n- [ ] x\n## Doc impact\nnone.\n" + _WATCH_SECTION,
+        issue_types=issue_types,
+        titles=titles,
+        body_format=body_format,
+    )
+    assert "body.parent-ref" not in [f.label for f in findings]
+
+
+def test_an_edit_making_a_task_under_a_parent_a_watch_issue_is_refused(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    before = _TASK_BODY + _DECLARED
+    rc, writes = _body_edit(
+        ei, monkeypatch, tmp_path, before + _WATCH_SECTION, key="off", before=before
+    )
+    assert rc == 1 and writes == []
+    out = capsys.readouterr().out
+    assert "[hard-reject] body.deferred-builds.watch-parent" in out
+    assert "#5 (its first line)" in out and "#5 (its native parent)" in out
+
+
+def test_an_edit_adding_a_claim_not_in_form_is_refused(ei, monkeypatch, tmp_path, capsys) -> None:
+    before = _TASK_BODY + _DECLARED
+    after = before + "\n## Deferred builds\n\nBuilds: DEC-004#2\n"
+    rc, writes = _body_edit(ei, monkeypatch, tmp_path, after, key="off", before=before)
+    assert rc == 1 and writes == []
+    assert "[hard-reject] body.deferred-builds.no-claim" in capsys.readouterr().out
+
+
+def test_an_edit_adding_a_claim_with_no_watch_is_written_and_warned(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    builds = (ei.build_claims.Build("PRJ-012#4", "PRJ-012", "4", "once", "accepted", True),)
+    monkeypatch.setattr(
+        ei.build_claims, "owed_on_default_branch", lambda _root: ei.build_claims.Owed(builds)
+    )
+    before = _TASK_BODY + _DECLARED
+    after = before + "\n## Deferred builds\n\nBuilds: PRJ-012#4\n"
+    rc, writes = _body_edit(ei, monkeypatch, tmp_path, after, key="off", before=before)
+    assert rc == 0 and writes
+    out = capsys.readouterr().out
+    assert "[warning] body.deferred-builds.no-watch" in out
+    assert "body.deferred-builds.not-owed" not in out
+
+
+def test_a_milestone_given_to_a_watch_issue_is_refused(ei, monkeypatch, capsys) -> None:
+    from tests.pm_waits_world import Issue
+
+    watch = Issue(10, body="## What\nx\n" + _WATCH_SECTION)
+    target = ei.Milestone(number=6, title="Sprint 6")
+    monkeypatch.setattr(
+        ei, "_plan_milestone", lambda *_a, **_k: ei.MilestoneEdit(current=None, target=target)
+    )
+    rc, world = _edit_waits(ei, monkeypatch, ["--milestone", "6", "--reason", "plan"], issue=watch)
+    assert rc == 1
+    assert world.writes == []
+    assert "#10 is a watch issue" in capsys.readouterr().err

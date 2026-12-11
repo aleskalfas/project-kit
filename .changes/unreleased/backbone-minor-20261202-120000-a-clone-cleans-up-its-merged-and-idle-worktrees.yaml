@@ -3,7 +3,7 @@ kind: minor
 custom:
   category: Added
 body: >
-  A clone can now clean up its own leftovers (COR-077, ADR-113). `pkit
+  A clone can now clean up its own leftovers (COR-077, ADR-120). `pkit
   workspace usage` shows what its worktrees and agent workspaces take, largest
   first, each worktree with its branch, the branch's state, size, age, whether
   its work merged and what keeps it. `pkit workspace clean` removes finished

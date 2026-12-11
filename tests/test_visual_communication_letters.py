@@ -9,7 +9,7 @@
   Legacy Computing does. Two texts' lines are never compared.
 - **The finding** (point 2) asks for attention at the text, in the piece, naming the lines,
   the letters that meet, their reach and the step, with the role it comes from, the file
-  and the field that give it, and the owner of that version. The engine keeps the step
+  and the field that give it, and the releaser of that version. The engine keeps the step
   (point 3).
 - **The word** (point 4). A typography role's token says `tight-lines: true` alone, else
   format 1 refuses it, and on a group it says nothing and asks for attention. Where the
@@ -77,7 +77,7 @@ BARS = "Bars"
 #: The text the tests draw, in the figure.
 TRACE = "top/t"
 #: The test brand's file of typography, as findings name it, in the project.
-BRAND = "visual/libraries/test-brand/1.0.0"
+BRAND = "visual/libraries/test-brand/brand/1.0.0"
 BASE = f"{BRAND}/tokens/base.tokens.json"
 #: The word, in the capability's extension key.
 WORD = {"$extensions": {"pkit.visual-communication": {"tight-lines": True}}}
@@ -398,11 +398,13 @@ def test_a_role_whose_step_an_alias_gives_names_the_token_that_holds_the_number(
     assert f"the `lineHeight` of `type.body` in {BASE} gives" in message
 
 
-def test_the_owner_of_a_version_from_another_repository_is_asked(tmp_path: Path) -> None:
+def test_the_releaser_of_a_version_from_another_repository_is_asked(tmp_path: Path) -> None:
     root = piece_with(tmp_path, word=False)
     release(root, "test-brand", **ELSEWHERE)
     [(_, _, _, _, who, _)] = judged(root)
-    assert who == findings.owner_of("test-brand@1.0.0")
+    assert who == findings.releaser_of(
+        "test-brand@1.0.0", said="`test-brand` (at `test-brand/brand`)"
+    )
 
 
 def test_a_word_in_a_released_version_that_gives_the_step_makes_the_letters_a_fact(
@@ -563,7 +565,7 @@ def test_tight_lines_on_a_group_says_nothing_and_asks_for_attention(
         findings.ATTENTION,
         "type",
     )
-    assert refused.who == "the owner of the brand test-brand"
+    assert refused.who == "the releaser of the brand `test-brand`"
     assert "token of each role" in refused.fix
     assert held.step_of("type.body", {}).word is False
 

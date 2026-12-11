@@ -18,7 +18,7 @@ A concept with no sign is its notation's to mend (`notations`), so neither reads
 What the checks of signs find, each in the scenes it reads (`LEFT_TO_COLOUR`, `ONE_SIGN`,
 DEC-063 point 1):
 
-- **A concept left to its colour** asks for attention, naming the owner of the component, or
+- **A concept left to its colour** asks for attention, naming the releaser of the component, or
   of the brand's drawing, that draws it so: `sign-missing` for an instance, `run-sign-missing`
   for a run. It lies in the component's file. `left_to_colour` gives one in each scene for
   each instance or run found so, naming it, and compares no scenes. The render gives it once
@@ -63,8 +63,8 @@ ONE_SIGN = SceneCheck("concepts of one language whose signs are one outline", fr
 class Shown:
     """A concept with a sign that an instance or a run names, as one scene shows it.
 
-    - `concept`, `<notation>/<concept>`; `notation`, its notation's `<name>@<version>`; and
-      `outline`, its sign.
+    - `concept`, `<notation>/<concept>`; `notation`, its notation's version, as a message
+      names it, by its name and its place (DEC-084 point 4); and `outline`, its sign.
     - `named`: the key path in the content file that names it; "" where no content does, as
       where a component's part gives it.
     - `component`: the component that draws the instance or the run; `library`, the
@@ -73,6 +73,8 @@ class Shown:
     - `alone`: only its colour tells it apart there.
     - `part`, `run` and `style`: for a run, its text part, its place and its word; "" for an
       instance.
+    - `library_said`: the library `library` lies in, as a message names it, by its name and its
+      place (DEC-084 point 4); "" for the piece's own.
     """
 
     concept: str
@@ -86,6 +88,7 @@ class Shown:
     part: str = ""
     run: str = ""
     style: str = ""
+    library_said: str = ""
 
 
 def shown(top: Instance) -> list[Shown]:
@@ -125,13 +128,14 @@ def shown(top: Instance) -> list[Shown]:
         found.append(
             Shown(
                 concept,
-                instance.ctx.library(concept),
+                _notation(instance, concept),
                 outline,
                 source[len(CONTENT) :] if source.startswith(CONTENT) else "",
                 instance.component.use,
                 instance.library,
                 instance.trace,
                 id(instance) in coloured and id(instance) not in signed,
+                library_said=_library_said(instance),
             )
         )
     return found
@@ -142,7 +146,7 @@ def _run(instance: Instance, name: str, run: TextRun, outline: Outline, alone: b
     concept = str(run.concept)
     return Shown(
         concept,
-        instance.ctx.library(concept),
+        _notation(instance, concept),
         outline,
         run.place if run.source.startswith(CONTENT) else "",
         instance.component.use,
@@ -152,7 +156,21 @@ def _run(instance: Instance, name: str, run: TextRun, outline: Outline, alone: b
         part=name,
         run=run.place,
         style=run.word or "",
+        library_said=_library_said(instance),
     )
+
+
+def _notation(instance: Instance, concept: str) -> str:
+    """The version of the notation of `concept` that `instance` reads, as a message names it."""
+    return instance.ctx.said(concept.partition("/")[0])
+
+
+def _library_said(instance: Instance) -> str:
+    """The library `instance`'s component lies in, as a message names it; "" for the piece's
+    own."""
+    if not instance.library:
+        return ""
+    return instance.ctx.said(instance.library.partition("@")[0], version=False)
 
 
 def findings(scenes: Sequence[tuple[str, Sequence[Shown]]]) -> list[Finding]:
@@ -203,7 +221,7 @@ def one_sign(scenes: Sequence[tuple[str, Sequence[Shown]]]) -> list[tuple[str, F
 
 def _alone(one: Shown) -> Finding:
     """The call for attention on a concept left to its colour, in the component that draws
-    it so, naming its owner."""
+    it so, naming its releaser."""
     use = one.component
     if one.part:
         code, where = RUN_SIGN_MISSING, f"parts.{one.part}.text"
@@ -224,7 +242,7 @@ def _alone(one: Shown) -> Finding:
         fix = f"give `{use}` a sign part, which draws the sign of its instance's concept"
     if one.library:
         fix = f"{fix}, in a version of its own"
-    who = f"the owner of `{one.library.partition('@')[0]}`" if one.library else AUTHOR
+    who = f"the releaser of {one.library_said}" if one.library else AUTHOR
     return Finding(
         code,
         ATTENTION,
@@ -249,6 +267,6 @@ def _shared(content: str, concepts: Sequence[Shown]) -> Finding:
         file=content,
         where=concepts[1].named,
         fix="map one of them to another icon or shape in its notation, or ask the notation's "
-        "owner to; or name only one of them in this piece",
+        "releaser to; or name only one of them in this piece",
         who=AUTHOR,
     )

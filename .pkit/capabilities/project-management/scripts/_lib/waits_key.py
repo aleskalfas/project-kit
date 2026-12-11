@@ -74,13 +74,15 @@ class Key:
         return self.state == UNREAD
 
 
-def state_in(config: Mapping[str, Any]) -> State:
-    """What the configuration ``config`` says of the key: on for ``true``, off for
-    ``false`` or no key, and unread for any other value. No I/O."""
-    value = config.get(KEY)
-    if value is None or value is False:
-        return OFF
-    return ON if value is True else UNREAD
+def state_in(config: Mapping[str, Any], key: str = KEY, *, absent: State = OFF) -> State:
+    """What the configuration ``config`` says of ``key``: on for ``true``, off for
+    ``false``, ``absent`` for no key, and unread for any other value. No I/O."""
+    value = config.get(key)
+    if value is None:
+        return absent
+    if isinstance(value, bool):
+        return ON if value else OFF
+    return UNREAD
 
 
 def read(
@@ -92,35 +94,86 @@ def read(
     """The key as the default branch holds it, read from git objects at the commit
     the backbone resolves that branch to. Nothing is raised: a key that cannot be
     read is :data:`UNREAD`, with why."""
+    return read_held(capability_root, KEY, absent=OFF, run=run, git=git)
+
+
+def read_held(
+    capability_root: Path,
+    key: str,
+    *,
+    absent: State,
+    run: Callable[..., Any] = backbone.run,
+    git: sync_switch.Git | None = None,
+) -> Key:
+    """A boolean ``key`` of this capability's project configuration as the default
+    branch holds it, read as :func:`read` reads :data:`KEY`, with ``absent`` where
+    the configuration holds no such key. Another switch read as the default branch
+    holds it, such as the one that turns off the checks of clashes between changes
+    ([project-management:DEC-090-clashes-caught-before-review] point 11), reads
+    here."""
+    found = held_config(capability_root, key, run=run, git=git)
+    if found.config is None:
+        return Key(UNREAD, found.said)
+    if found.unborn:
+        return Key(
+            absent,
+            f"the default branch `{found.unborn}` has no commit yet, so it holds no "
+            f"`{key}`, and the checks are {absent}",
+        )
+    held, at = found.config, found.said
+    state = state_in(held, key, absent=absent)
+    if state == UNREAD:
+        return Key(
+            UNREAD,
+            f"`{key}` could not be read at {at}: it is {held.get(key)!r}, neither `true` "
+            "nor `false`",
+        )
+    return Key(state, f"`{key}` is {state}, as {at} holds it")
+
+
+@dataclass(frozen=True)
+class Held:
+    """This capability's project configuration as the default branch holds it.
+
+    ``config`` is None where it could not be read, and ``said`` then says why, naming
+    ``key``. Read, ``said`` names where: the branch and its commit. ``unborn`` names
+    the default branch where it has no commit yet, which holds nothing, so
+    ``config`` is empty."""
+
+    config: Mapping[str, Any] | None
+    said: str
+    unborn: str = ""
+
+
+def held_config(
+    capability_root: Path,
+    key: str,
+    *,
+    run: Callable[..., Any] = backbone.run,
+    git: sync_switch.Git | None = None,
+) -> Held:
+    """The configuration as the default branch holds it, read from git objects at the
+    commit the backbone resolves that branch to, for a reader of ``key``, which a
+    problem names. A key that is no switch, such as a number of days
+    ([project-management:DEC-092-idle-changes-leave-line] point 1), reads here."""
     try:
         branch = default_branch.read(
             cwd=sync_switch.repo_root(capability_root), run=run
         ).default_branch
     except default_branch.Unanswered as exc:
-        return Key(UNREAD, f"`{KEY}` could not be read: {exc}")
+        return Held(None, f"`{key}` could not be read: {exc}")
     if branch.commit is None:
         if branch.unborn:
-            return Key(
-                OFF,
-                f"the default branch `{branch.name}` has no commit yet, so it holds no "
-                f"`{KEY}`, and the checks are off",
-            )
+            return Held({}, "", unborn=branch.name)
         problem = f": {branch.problem}" if branch.problem else ""
-        return Key(
-            UNREAD,
-            f"`{KEY}` could not be read: the default branch `{branch.name}` resolves to no "
+        return Held(
+            None,
+            f"`{key}` could not be read: the default branch `{branch.name}` resolves to no "
             f"commit{problem}; {FIXES} (COR-054 point 4)",
         )
     at = f"{branch.ref or branch.name} at {branch.commit[:7]}"
     try:
         held = sync_switch.config_of(sync_switch.text_at(capability_root, branch.commit, git=git))
     except sync_switch.Unread as exc:
-        return Key(UNREAD, f"`{KEY}` could not be read at {at}: {exc}")
-    state = state_in(held)
-    if state == UNREAD:
-        return Key(
-            UNREAD,
-            f"`{KEY}` could not be read at {at}: it is {held.get(KEY)!r}, neither `true` "
-            "nor `false`",
-        )
-    return Key(state, f"`{KEY}` is {state}, as {at} holds it")
+        return Held(None, f"`{key}` could not be read at {at}: {exc}")
+    return Held(held, at)

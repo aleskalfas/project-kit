@@ -72,7 +72,6 @@ pkit ships nothing for any one host, and meets what hosts vary through facts it 
 - **Nothing else keyed to one host.** pkit ships no area, no variant inside a capability and no deployed file that differs by host.
 - **No test of which host it runs under.** pkit never tells one host from another, by a name, a variable, a path or a file. A host's owner may change these without telling pkit, and a test by name would miss the next host with the same property.
 - **A host as an example only.** pkit's text may name a host as an example, as this page names DAM. No step pkit takes or requires depends on one.
-- **A second host.** Once project-kit writes a second host's setup for pkit, or one is brought to project-kit's issue tracker, the two setups are compared. What both need, and a property or a requirement can state, moves into pkit.
 
 ### Where each need of a host goes
 

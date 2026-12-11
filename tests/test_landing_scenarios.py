@@ -690,6 +690,10 @@ _FORK_REFUSED = (
     "the backbone refuses: the head is in a fork, whose owner keeps its branches; the reading "
     "says so, and nothing more is asked"
 )
+_FORK_RELEASE_REFUSED = (
+    "by design: release PRs come only from the repository itself, so release refuses a fork's "
+    "before its landing reads or asks anything, and nothing is merged or deleted (#944)"
+)
 _PROTECTED_KEPT = (
     "kept, with what the service said: it answers the compare-and-delete with an error that says "
     "only that something went wrong, and a second reading finds the branch still at the head "
@@ -1920,14 +1924,7 @@ SCENARIOS: tuple[Scenario, ...] = (
                 deletion="refused cross-repository",
                 note=_FORK_REFUSED,
             ),
-            RELEASE: merged(
-                "0",
-                "read×2 merge read branch",
-                remote="none",
-                local="kept",
-                deletion="refused cross-repository",
-                note=f"{_FORK_REFUSED}; {_PLANNED}",
-            ),
+            RELEASE: stopped("1", note=_FORK_RELEASE_REFUSED),
             LAND_WORK: merged(
                 "0 merge: merged",
                 "read×2 merge read branch",
@@ -2690,6 +2687,15 @@ def land(
         # sync's switch off (DEC-072 point 3).
         monkeypatch.setattr(lw.fixers, "change_between", lambda *args: ())
         monkeypatch.setattr(lw, "_switch_hold", lambda *args: lw.sync_switch.NOT_HELD)
+        # Nothing fills the point for checks at the landing, so the step runs none
+        # (project-management DEC-089).
+        nothing = lw.landing_checks.Point(resolved=True)
+        monkeypatch.setattr(lw.landing_checks, "read_point", lambda *args, **kwargs: nothing)
+        # The project never declares that its pull requests run no checks, so the run
+        # waits for them (project-management DEC-093 point 2).
+        held = lw.pull_request_checks.waits_key
+        undeclared = held.Key(held.ON, "`pull_request_checks` is absent in a scenario")
+        monkeypatch.setattr(lw.pull_request_checks, "read_key", lambda root: undeclared)
         monkeypatch.setattr(lw, "_sleep", clock.sleep)
         monkeypatch.setattr(lw, "_monotonic", clock)
 
@@ -2899,6 +2905,8 @@ def test_a_branch_kept_gone_or_refused_never_fails_the_landing(row: str) -> None
     for caller in CALLERS:
         if (row, caller) == ("branch-used-by-another-open-pr", LAND_WORK):
             continue  # Two open pull requests on a branch's name stop it first (DEC-067).
+        if (row, caller) == ("fork", RELEASE):
+            continue  # Release refuses a fork's PR before it merges (#944).
         cell, deleted = _BY_ID[row].expected(caller), _BY_ID["remote-tip-equals"].expected(caller)
         assert isinstance(cell, Cell) and isinstance(deleted, Cell)
         assert (cell.outcome, cell.after) == (deleted.outcome, True), (row, caller)

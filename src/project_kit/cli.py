@@ -323,11 +323,23 @@ def agents(ctx: click.Context) -> None:
     else the front matter's, else `inherit`. An `UNKNOWN OVERRIDES` section warns
     of each `overrides:` entry the deploy ignores, naming its key: a block for an
     agent no source ships, or a category the agent's definition does not reference.
-    Deployment itself happens via `pkit sync`; configuration is
-    `.pkit/agents/project/overlay.yaml`.
+    It names each deployed copy out of date with the overlay, and each overlay path
+    an agent reads that matches no file. Deployment itself happens via `pkit sync`;
+    configuration is `.pkit/agents/project/overlay.yaml`. No subcommand = `status`.
     """
     if ctx.invoked_subcommand is not None:
         return
+    _agents_report()
+
+
+@agents.command("status")
+def agents_status() -> None:
+    """The same report as `pkit agents` with no subcommand."""
+    _agents_report()
+
+
+def _agents_report() -> None:
+    """Print the `pkit agents` read-view for the project."""
     from project_kit import agents_overlay as ao
 
     target_root = find_target_root()
@@ -1261,7 +1273,7 @@ def workspace() -> None:
 
     `pkit init` and `pkit sync` create it; `remove` takes files out of it.
     `usage`, `clean`, `restore`, `pause` and `resume` read and clean up the
-    clone's worktrees and workspace entries (ADR-113).
+    clone's worktrees and workspace entries (ADR-120).
     Reference: `.pkit/cli/README.md`, "Workspace commands".
     """
 
@@ -2020,7 +2032,7 @@ def pull_request_delete_branch(
     known (unconfirmed); 2 when SHA is not a full commit id. Where the PR
     reads merged at SHA, the clone records SHA as `refs/pkit/merged/<branch>`,
     whatever becomes of the branch, so its cleanup can tell the branch's
-    worktree finished; a record git refuses is a warning (ADR-113 point 2).
+    worktree finished; a record git refuses is a warning (ADR-120 point 2).
     """
     expected = pull_request_landing.full_object_id(expect)
     if not expected:
@@ -2054,7 +2066,7 @@ def pull_request_delete_branch(
     if deletion.record_warning and not as_json:
         click.echo(
             f"warning: the merged head was not recorded in this clone ({deletion.record_warning}); "
-            "its worktree waits as one with no record (ADR-113 point 2).",
+            "its worktree waits as one with no record (ADR-120 point 2).",
             err=True,
         )
     if deletion.outcome in (pull_request_landing.REFUSED, pull_request_landing.UNCONFIRMED):
@@ -3424,6 +3436,70 @@ def friction_artefacts_command(at: str | None, as_json: bool) -> None:
         click.echo(friction_discovery.render_artefacts_json(document), nl=False)
     else:
         click.echo(friction_discovery.render_artefacts_human(document), nl=False)
+
+
+@friction.command("marks")
+@click.argument("points", metavar="POINT...", nargs=-1, required=True)
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the state of commit REV — its configuration, its places and its files — "
+    "from git objects instead of the working tree. Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def friction_marks_command(points: tuple[str, ...], at: str | None, as_json: bool) -> None:
+    """Which artefacts mark each POINT, or that it cannot tell (COR-076 point 5, ADR-112
+    point 5).
+
+    POINT is a point of a record, such as `PRJ-002#3` or `<capability>:DEC-001#2`
+    without the record's slug, or a record's id alone for a record tracked whole. For
+    each, in the order given, the verdict: `marked` where a mark counts — keyed by
+    the point, on an artefact a place walks under no excluded path, whose file is no
+    decision record, which the one judgement of a mark does not fail; else
+    `cannot-tell` where some file a place matches could not be read; else
+    `not-marked`. A mark of the point's record whole is listed apart and never makes
+    the point marked, and a mark keyed by the point that does not count is listed
+    apart with why. Reads no friction state, answer file or history, so a stale mark
+    still marks. Read-only. Exit 0 when answered, a point that cannot be told among
+    them; 1 when the configuration cannot be read or REV names no commit, with
+    nothing on standard output; 2 on a usage error, such as a POINT in no such form.
+    """
+    from project_kit import friction_discovery, friction_marks_lookup, validators
+    from project_kit.record_points import is_point_key
+
+    for point in points:
+        if not is_point_key(point):
+            raise click.BadParameter(
+                f"{point!r} names no point: write a record's id, `#` and the point's id, "
+                f"such as `PRJ-002#3`, a capability's record without its slug, such as "
+                f"`living-docs:DEC-001#2`, or a record's id alone.",
+                param_hint="POINT",
+            )
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    with contextlib.ExitStack() as reading:
+        tree = None
+        if at is not None:
+            commit = (
+                None if not at or at.startswith("-") else friction_check.commit_of(target_root, at)
+            )
+            if commit is None:
+                raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+            tree = reading.enter_context(friction_check.CommitTree(target_root, commit))
+        problem = friction_discovery.unreadable_configuration(target_root, tree)
+        if problem is not None:
+            raise click.ClickException(f"{problem}; `pkit validate` reports it.")
+        found = validators.as_one_run(lambda: friction_marks_lookup.read(target_root, points, tree))
+    if as_json:
+        document = friction_marks_lookup.as_json(found)
+        click.echo(friction_marks_lookup.render_json(document), nl=False)
+    else:
+        click.echo(friction_marks_lookup.render_human(found), nl=False)
 
 
 @friction.command("since")
@@ -6213,7 +6289,7 @@ def merge(targets: tuple[str, ...], dry_run: bool) -> None:
     default=False,
     help="Proceed when a capability this upgrade moves would fall outside the range a "
     "capability that does not move declares for it (COR-030), or leave that "
-    "capability's mandatory process connection unmet (COR-053 point 6). It overrides "
+    "capability's mandatory connection unmet (COR-053 point 6). It overrides "
     "those two warnings and nothing else. A pinned project's upgrade passes it to the "
     "newer release it hands over to. Per ADR-065 points 6 and 9.",
 )
@@ -6493,7 +6569,7 @@ def visibility_untrack(dry_run: bool) -> None:
     default=False,
     help="Proceed even when upgrading this capability would desync an installed "
     "dependent's declared version range (COR-030) or leave another capability's "
-    "mandatory process connection unmet (COR-053 point 6). Mirrors the uninstall "
+    "mandatory connection unmet (COR-053 point 6). Mirrors the uninstall "
     "--force shape; use when cascade-upgrading dependents manually.",
 )
 @click.option(
@@ -6634,7 +6710,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
             f"unsatisfied dependencies:\n" + "\n".join(lines) + "\n"
             "Install or upgrade the required capabilities first, then retry."
         )
-    # The same direction for its mandatory process connections (COR-053 point 6):
+    # The same direction for its mandatory connections (COR-053 point 6):
     # the new version's generated `depends-on` against the wiring it would leave.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
@@ -6652,7 +6728,7 @@ def upgrade_capability_cmd(name: str, interactive: bool, force: bool, dry_run: b
         moving="the new version",
         force=force,
     )
-    # The same direction for mandatory process connections aimed at this
+    # The same direction for mandatory connections aimed at this
     # capability (COR-053 point 6): warn, naming each, and proceed under --force.
     _warn_mandatory_counterparts(
         target_root,
@@ -8135,6 +8211,52 @@ def decisions_check_diff(base_ref: str | None, head_rev: str | None, as_json: bo
         raise click.ClickException(f"{report.errors} error(s) in the change's numbering found.")
 
 
+@decisions.command("deferred-builds")
+@click.option(
+    "--at",
+    "at",
+    metavar="REV",
+    default=None,
+    help="Read the records of commit REV from git objects instead of the working tree. "
+    "Nothing is checked out.",
+)
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
+)
+def decisions_deferred_builds(at: str | None, as_json: bool) -> None:
+    """List the deferred builds of the project's own records, and whether each is owed
+    (COR-076 point 4, ADR-112 point 4).
+
+    Each name in `deferred-builds` of a record the project authors, at the working
+    tree or, with --at, commit REV: its record, point and start, the record's status,
+    and whether the build is owed there. A build is owed where its record is not
+    proposed and no record that stands ends it, by replacing its record, overturning
+    it or its record, or taking it up; where it is not, the records that end it are
+    given. Every record counts for what ends a build, those received by sync too, and
+    a name ends one only while its record stands. The tracking key, marks and any
+    issue tracker are not read. A record file that does not read, gives no id, or
+    has a field standing reads out of shape is named, and the answer is then not
+    whole. Read-only. Exit 0 when answered, whole or not; 1 when which folder holds
+    the ADR records cannot be told or REV names no commit, with nothing on standard
+    output; 2 on a usage error.
+    """
+    from project_kit import deferred_builds
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    commit: str | None = None
+    if at is not None:
+        commit = default_branch.commit_of(target_root, at)
+        if commit is None:
+            raise click.ClickException(f"--at {at!r} names no commit of this repository.")
+    found = deferred_builds.read(target_root, commit)
+    if as_json:
+        click.echo(deferred_builds.render_json(deferred_builds.as_json(found)), nl=False)
+    else:
+        click.echo(deferred_builds.render_human(found), nl=False)
+
+
 @decisions.command("check-landing")
 @click.option(
     "--base",
@@ -8237,8 +8359,11 @@ def schemas_validate(path: Path | None, shape_only: bool) -> None:
       resolve to a real id in the named namespace (per COR-019)?
 
     With `--shape-only`, only the shape pass runs. Targets must declare
-    where their ids live via an `x-pkit-id-collection` annotation in the
-    JSON Schema companion (a JSON Pointer into the data YAML).
+    where their ids live in the JSON Schema companion: an
+    `x-pkit-id-collection` annotation (a JSON Pointer to the collection in
+    the data YAML), or, for a document schema whose file is itself one
+    entry, `x-pkit-entry-id` (a JSON Pointer to the document's own id). A
+    companion that declares both is an error (COR-029 point 6).
     """
     from project_kit import schemas_validate as schemas_mod
 
@@ -8261,9 +8386,9 @@ def schemas_list() -> None:
     """List every schema in the core area and installed capabilities, grouped by owner.
 
     For each schema, shows whether it owns a namespace (companion declares
-    `x-pkit-id-collection`) and, if so, how many entries the namespace
-    holds plus a preview of the ids. Consumer schemas (no own namespace)
-    are marked.
+    `x-pkit-id-collection`, or `x-pkit-entry-id` for a document schema) and,
+    if so, how many entries the namespace holds plus a preview of the ids.
+    Consumer schemas (no own namespace) are marked.
     """
     from project_kit import schemas_validate as schemas_mod
 
@@ -8315,7 +8440,9 @@ def schemas_add(namespace: str, entry_id: str, from_path: Path | None) -> None:
     restores the prior file if validation fails.
 
     Refuses if the entry id is already in use (use a different id, or
-    edit the existing entry directly).
+    edit the existing entry directly). Refuses a document namespace
+    (`x-pkit-entry-id`), which holds no collection: each document is an
+    entry (COR-029 point 6).
     """
     from project_kit import schemas_authoring as authoring
 
@@ -8348,7 +8475,8 @@ def schemas_rename(namespace: str, old_id: str, new_id: str) -> None:
     Updates three reference classes in one atomic operation:
 
     \b
-    1. The namespace owner's collection (mapping key or list item id).
+    1. The namespace owner's collection (mapping key or list item id),
+       or a document namespace's example document's own id.
     2. Every value-position typed token `[<namespace>:<old_id>]` in
        any YAML under the core schemas area or installed capabilities.
     3. Every mapping-key reference in fields whose companion declares
@@ -9075,7 +9203,7 @@ def _install_from(
         force=force,
     )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6). Refuse when an
+    # Pre-flight: mandatory connections (COR-053 point 6). Refuse when an
     # upstream the capability marks mandatory is missing or incompatible.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
@@ -9608,7 +9736,7 @@ def register_capability_cmd(name: str, dry_run: bool, force: bool) -> None:
             force=force,
         )
 
-    # Pre-flight: mandatory process connections (COR-053 point 6), as install.
+    # Pre-flight: mandatory connections (COR-053 point 6), as install.
     _refuse_unmet_mandatory_upstreams(target_root, capability_source)
 
     if adopt_in_place:
@@ -9866,7 +9994,7 @@ def _check_backbone_satisfied(target_root: Path, capability_source: CapabilitySo
 def _refuse_unmet_mandatory_upstreams(
     target_root: Path, capability_source: CapabilitySource
 ) -> None:
-    """Refuse the capability carrying a mandatory process connection its upstream
+    """Refuse the capability carrying a mandatory connection its upstream
     would not meet — missing, or at another interface version (COR-053 point 6).
 
     The carrier's side of COR-030's direction split, shared by `install`,
@@ -9881,7 +10009,7 @@ def _refuse_unmet_mandatory_upstreams(
         return
     raise click.ClickException(
         f"capability {capability_source.name!r} v{capability_source.package.version} has "
-        f"{len(unmet)} unmet mandatory process connection(s):\n"
+        f"{len(unmet)} unmet mandatory connection(s):\n"
         + "\n".join(_mandatory_line(u, carrier=False) for u in unmet)
         + "\nInstall or upgrade the upstream first, then retry (COR-053 point 6)."
     )
@@ -9927,7 +10055,7 @@ def _warn_mandatory_counterparts(
     replacement: CapabilitySource | None = None,
 ) -> None:
     """Warn, naming each counterpart, when uninstalling `name` — or upgrading it to
-    `replacement` — would leave another capability's mandatory process connection
+    `replacement` — would leave another capability's mandatory connection
     unmet; proceed only under `--force` (COR-053 point 6).
 
     The targeted side of COR-030's direction split: never a hard block, since a
@@ -9942,15 +10070,13 @@ def _warn_mandatory_counterparts(
     header = f"Warning (--force): {action} leaves" if force else f"Warning: {action} would leave"
     click.echo(
         "\n  "
-        + cli_render.style(
-            "strong", f"{header} {len(broken)} mandatory process connection(s) unmet:"
-        )
+        + cli_render.style("strong", f"{header} {len(broken)} mandatory connection(s) unmet:")
     )
     for counterpart in broken:
         click.echo(_mandatory_line(counterpart, carrier=True))
     if not force:
         raise click.ClickException(
-            f"refusing to {verb}: another capability's mandatory process connection "
+            f"refusing to {verb}: another capability's mandatory connection "
             "would be left unmet.\nUninstall or upgrade the dependent capabilities first, "
             "or pass --force to proceed anyway (the deadlock-free override, COR-053 point 6)."
         )
@@ -9958,10 +10084,11 @@ def _warn_mandatory_counterparts(
 
 
 def _mandatory_line(unmet: MandatoryUpstream, *, carrier: bool) -> str:
-    """One unmet mark: the upstream, why it is not met, and the mark's reason —
+    """One unmet mark: its target, why it is not met, and the mark's reason —
     prefixed by the capability carrying it when that is not the one operated on."""
-    who = f"{unmet.capability!r} depends on " if carrier else ""
-    return f"    - {who}{unmet.process!r}: {unmet.problem} (mandatory: {unmet.reason})"
+    link = "contributes to" if unmet.contributes else "depends on"
+    who = f"{unmet.capability!r} {link} " if carrier else ""
+    return f"    - {who}{unmet.target!r}: {unmet.problem} (mandatory: {unmet.reason})"
 
 
 def _find_desynced_dependents(
@@ -10066,7 +10193,7 @@ def _gate_desynced_dependents(
     default=False,
     help="Override the safety checks; remove even if references exist, other "
     "installed capabilities declare a required dependency on this one (COR-030), or a "
-    "mandatory process connection would be left unmet (COR-053 point 6).",
+    "mandatory connection would be left unmet (COR-053 point 6).",
 )
 @click.option(
     "--purge",

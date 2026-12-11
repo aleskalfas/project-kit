@@ -187,3 +187,94 @@ def test_a_name_ends_a_point_only_while_its_record_stands_and_never_its_own() ->
     assert (
         record_standing.standing([_held("PRJ-001"), proposed]).naming("PRJ-001#1", "takes-up") == ()
     )
+
+
+# --- what ends a point -------------------------------------------------------------------
+
+
+def test_ending_names_the_records_that_stand_and_end_a_point_by_how() -> None:
+    x = _held("PRJ-001", status="superseded")
+    y = _held("PRJ-002", status="superseded", extra="supersedes: PRJ-001\n")
+    z = _held("PRJ-003", extra="supersedes: PRJ-002\n" + "takes-up:\n  - PRJ-001#2\n")
+    standing = record_standing.standing([x, y, z])
+    assert standing.ending("PRJ-001", "2") == (
+        record_standing.Ending("replaced", ("PRJ-003",)),
+        record_standing.Ending("taken-up", ("PRJ-003",)),
+    )
+    assert standing.ending("PRJ-003", "1") == ()
+
+
+def test_a_proposed_record_s_point_is_ended_by_nothing() -> None:
+    proposed = _held("PRJ-001", status="proposed")
+    taking = _held("PRJ-002", extra="takes-up:\n  - PRJ-001#2\n")
+    assert record_standing.standing([proposed, taking]).ending("PRJ-001", "2") == ()
+
+
+def test_a_record_settled_only_by_a_replacer_out_of_shape_turns_on_it() -> None:
+    """A replacer whose status is out of shape is read as not standing, so the record it
+    replaces stands, and whether its points are ended turns on that replacer."""
+    x = _held("PRJ-001", status="superseded")
+    odd = _held("PRJ-002", status="draft", extra="supersedes: PRJ-001\n")
+    standing = record_standing.standing([x, odd])
+    assert standing.of["PRJ-001"] is Stand.STANDS
+    assert standing.ending("PRJ-001", "2") == ()
+    assert standing.unsettled_for("PRJ-001", "2") == ("PRJ-002",)
+
+
+def test_a_point_of_a_record_another_overturns_in_part_turns_on_nothing() -> None:
+    a = _held("PRJ-001", extra=_overturns("PRJ-002#1", "PRJ-002#2"))
+    b = _held("PRJ-002", extra=_overturns("PRJ-001#1", "PRJ-001#2"))
+    c = _held("PRJ-003", extra=_overturns("PRJ-004#1"))
+    standing = record_standing.standing([a, b, c, _held("PRJ-004")])
+    assert standing.unsettled_for("PRJ-001", "2") == ("PRJ-001", "PRJ-002")
+    assert standing.unsettled_for("PRJ-004", "2") == ()
+
+
+def test_records_are_ordered_by_namespace_then_number() -> None:
+    keys = ["PRJ-010", "alpha:DEC-002", "COR-076", "PRJ-002", "ADR-112"]
+    assert sorted(keys, key=record_standing.record_order) == [
+        "ADR-112",
+        "COR-076",
+        "PRJ-002",
+        "PRJ-010",
+        "alpha:DEC-002",
+    ]
+
+
+# --- the fields standing reads out of shape -------------------------------------------------
+
+
+def test_fields_in_shape_are_none_out_of_shape() -> None:
+    held = _held(
+        "PRJ-003",
+        status="superseded",
+        extra="supersedes:\n  - DEC-042\n  - alpha:DEC-001-old\nsuperseded_by: PRJ-004\n",
+    )
+    assert record_standing.out_of_shape(held.points) == ()
+
+
+def test_each_field_out_of_shape_is_named() -> None:
+    held = _held(
+        "PRJ-003",
+        status="draft",
+        extra=(
+            "supersedes: 7\n"
+            'deferred-builds:\n  "x": "once"\n'
+            "takes-up: PRJ-001#1\n"
+            'nothing-to-carry-out:\n  "1": ""\n'
+        ),
+    )
+    found = [(shape.field, shape.why) for shape in record_standing.out_of_shape(held.points)]
+    assert found == [
+        ("status", "its status 'draft' is none of accepted, superseded and proposed"),
+        ("supersedes", "`supersedes` names no record's id in 7"),
+        ("deferred-builds", "`x` is no point id"),
+        ("takes-up", "`takes-up` is not a list of points"),
+    ]
+
+
+def test_front_matter_that_does_not_read_is_named_alone() -> None:
+    points = record_points.read_points("---\nid: PRJ-001\ntitle: [x\n---\n\n## Decision\n")
+    (shape,) = record_standing.out_of_shape(points)
+    assert shape.field is None
+    assert shape.why.startswith("its front matter does not read: ")

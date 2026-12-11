@@ -1,4 +1,4 @@
-"""The merged heads a clone records as it lands them (ADR-113 point 2; ADR-061 point 1).
+"""The merged heads a clone records as it lands them (ADR-120 point 2; ADR-061 point 1).
 
 The backbone's deletion of a merged pull request's head branch records the head the
 pull request merged at, as `refs/pkit/merged/<branch>`, whenever its reading finds the

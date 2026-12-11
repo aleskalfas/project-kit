@@ -570,7 +570,7 @@ def standing_consent_refusal(key: ResolvedKey, *, yes: bool) -> str | None:
 
     A standing consent is given only by a person: the command takes no `--yes` for it,
     and asks only at a terminal, so nothing writes it with nobody to ask (COR-077 point
-    4; ADR-113 point 8). The edit, in a change the person authorises, is the other way."""
+    4; ADR-120 point 8). The edit, in a change the person authorises, is the other way."""
     if key.segments[: len(STANDING_CONSENTS)] != STANDING_CONSENTS:
         return None
     if not yes and stdin_is_tty():
