@@ -194,6 +194,7 @@ remove:
 - **What it commits.** It stages and commits only the paths its change touched, each by name, the answer files it wrote among them. It never stages the whole working tree, so another repository cloned inside the tree, or a file someone else left there, stays out. It may find a path changed that its change did not touch. It leaves that path unaltered and out of the commit, and names it in its hand-off.
 - **Judgement of the design** is its change's reviewers', and the `architect`'s where the work touches the big picture ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). They read the short design in the change's description. The agent invokes no reviewer, and merges nothing.
 - **Findings on its work.** It fixes each one its reviewer tags `[block]`. It records each `[advisory]` one in the pull request, with how it was answered, rather than widen the fix to take it in.
+- **A judged block** it fixes, or contests in its hand-off with its reason: why what the finding names does not break the line. It contests no other block, and none a ruling upheld. Whoever runs the fix round posts the contest on the pull request. The person who authorises the merge then rules on it ([project-management:DEC-091-judged-blocks] point 2, and "How a finding is tagged" below).
 - **What it does not do.** It gives no verdict and owns no corpus. It files no issue, opens no pull request as a step of the process, and starts no other agent.
 
 ### The answers it writes
@@ -281,9 +282,14 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 ### How a finding is tagged
 
-Each reviewer withholds `APPROVED` only on an objective failure of the change, in its remit ([software-engineering:DEC-002-code-review-panel] point 3). Each finding opens with one of three tags, which say what it does to the merge ([project-management:DEC-028-agent-as-approver-paths]):
+Each reviewer withholds `APPROVED` only on a failure of the change, in its remit. That is an objective failure ([software-engineering:DEC-002-code-review-panel] point 3). For `code-reviewer`, it may also be a judged block on a structural line of the general page ([software-engineering:DEC-009-structure-lines-block] points 2 and 3). Each finding opens with one of three tags, which say what it does to the merge ([project-management:DEC-028-agent-as-approver-paths]):
 
-- **`[block]`** marks an objective failure of the change in the reviewer's remit. It withholds `APPROVED`.
+- **`[block]`** marks a failure of the change in the reviewer's remit. It withholds `APPROVED`. It is one of two kinds:
+  - **An objective failure,** one the reviewer's remit settles with no reading left to choose.
+  - **A judged block,** written `[block] (judged: <the line>)` ([project-management:DEC-091-judged-blocks]). It judges the change against a `[block]` line of a page of good practice whose break takes a reading to see.
+    - **The lines.** A function, a module or a file does one job. No change adds work to one already doing several. A function is never copied whole between modules.
+    - **What it names.** It names on the diff what it sees: the second job, the jobs already there and the work the change adds, or both copies. A finding on such a line that names nothing is `[advisory]`.
+    - **Its contest.** The builder fixes it, or contests it with its reason, and the person who authorises the merge rules on the contest. A ruling for the builder lets that finding pass, only through project-management's landing command ([project-management's README, "Findings a person judges"](../project-management/README.md#findings-a-person-judges-per-project-managementdec-028-agent-as-approver-paths-project-managementdec-055-pr-lists-answers-point-3-and-project-managementdec-091-judged-blocks)).
 - **`[person]`** marks a finding on a passage the change owns. It cites by id an accepted rule of the `<project-conventions>` corpus that binds on an artefact the change alters or brings under a rule. Judging the passage against that rule needs a reading the rule does not settle, or a fact the rule does not name. It withholds no approval, and it is shown to the person who authorises the merge.
 - **`[advisory]`** marks every other finding: everything softer, and every defect the change merely sits beside. It withholds nothing.
 
