@@ -416,6 +416,56 @@ def test_the_command_refuses_an_unknown_adapter(
     assert done.exit_code == 1 and "ONE — " in done.stdout
 
 
+# --- at a lifecycle boundary (COR-047 point 8; #1864) ------------------------------------
+
+
+def _rows(text: str) -> list[list[str]]:
+    return [line.split()[:2] for line in text.splitlines() if line.startswith("  ")]
+
+
+def test_the_boundary_report_lists_each_unmet_requirement_under_its_adapter(
+    tmp_path: Path,
+) -> None:
+    root = _project(tmp_path, {"one": ANSWERED, "two": None})
+    text = harness_support.report_at_boundary(root)
+    assert text.startswith("\nHarness requirements — 4 unmet of 4")
+    assert "⚠ a warning: it stops nothing" in text
+    assert "ONE — .pkit/adapters/one/harness-support.yaml" in text
+    assert "TWO — no support declaration" in text
+    assert [row for row in _rows(text) if row[1] in ("outside", "inside")] == [
+        ["unsatisfied", "outside"],
+        ["indeterminate", "inside"],
+        ["indeterminate", "outside"],
+        ["indeterminate", "inside"],
+    ]
+    assert "pkit harness report" in text.split("Commands\n")[1]
+
+
+def test_the_boundary_report_with_no_adapter_lists_every_requirement(tmp_path: Path) -> None:
+    text = harness_support.report_at_boundary(_project(tmp_path, {}))
+    assert "NO ADAPTER — none is registered" in text
+    assert [row for row in _rows(text) if row[1] in ("outside", "inside")] == [
+        ["indeterminate", "outside"],
+        ["indeterminate", "inside"],
+    ]
+
+
+def test_the_boundary_report_says_nothing_where_nothing_is_unmet(tmp_path: Path) -> None:
+    root = _project(tmp_path, {"one": ANSWERED})
+    (root / ".pkit" / "schemas" / "harness-requirements.yaml").write_text(
+        "schema_version: 1\nrequirements: {}\n", encoding="utf-8"
+    )
+    assert harness_support.report_at_boundary(root) == ""
+
+
+def test_a_boundary_report_it_cannot_make_is_a_warning_and_never_raises(tmp_path: Path) -> None:
+    root = _project(tmp_path, {"one": "schema_version: 1\nrequirements:\n  outside: yes\n"})
+    text = harness_support.report_at_boundary(root)
+    assert text.startswith("\n⚠ WARNING: the harness requirements were not reported (")
+    assert ".pkit/adapters/one/harness-support.yaml" in text
+    assert "It stops nothing" in text
+
+
 def test_validate_reports_a_shape_the_schema_refuses_and_passes_silence(tmp_path: Path) -> None:
     root = _project(
         tmp_path,
