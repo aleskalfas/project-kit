@@ -1,5 +1,6 @@
-"""Marking a piece final: the version handed out named, its lock put back, and its files kept
-with the piece (visual-communication DEC-017 points 1, 2 and 8).
+"""Marking a piece final: the version handed out named, its lock put back, its files kept
+with the piece, and its position pinned in its series (visual-communication DEC-017 points 1,
+2 and 8, DEC-085 point 4).
 
 - **It takes the version named, whatever changed since.** A file that went out is a fact, so
   no change of the piece stops the run, and the piece is read from its own file alone
@@ -21,15 +22,27 @@ with the piece (visual-communication DEC-017 points 1, 2 and 8).
   8). It reads the piece's content as it lies, under that brand, and where no scene can be
   computed, says why and stops nothing.
 - **One version, whole.** Every file of the version moves from the clone's local folder into
-  the piece's `handed-out/`, under the name it carries. One field of the record of exports
-  names the version, at the record's end, so two branches that mark two versions conflict on
-  merge. A piece with a version handed out refuses a second.
+  the piece's `handed-out/`, under the name it carries. It moves from the folder its run
+  wrote it into, the series' where the record keeps the series the version was made under,
+  whatever series the piece lies in now (`exports.folder_of`, DEC-085 point 3). One field of
+  the record of exports names the version, at the record's end, so two branches that mark two
+  versions conflict on merge. A piece with a version handed out refuses a second.
 - **A current copy stays.** The run says so where the version named did not write it.
+- **The pin.** The version's files carry the position it was made under, which the record of
+  exports keeps with its series. Where it differs from the position the piece takes today, a
+  number, or none where it lies in no series, the run refuses and names the export that
+  makes the version anew. Only the position compares, never the series (DEC-085 point 4):
+  the files carry the number alone, so a version made at 2 in one series is pinned at 2 in
+  the series the piece lies in today. Positions compare as numbers, so a version made as
+  `05` passes once the series has widened past 99. It refuses too while a series that
+  lists the piece fails the check (`series_standing`). Otherwise it writes that position
+  into the series as the piece's pin (`series_writing.pin`), so no position moves.
 - **Refused before any write.** Everything that can refuse is checked by `plan`.
-- **Written as one change** (`write`): the files, then `piece.yaml`, then the record. Where a
-  write fails, every file is put back as it was before the run, or each it could not put
-  back is named. In the piece's own file only `state` and `lock` change, and in the record
-  only its last line is new.
+- **Written as one change** (`write`): the files, then `piece.yaml`, then the record, then the
+  series. Where a write fails, every file is put back as it was before the run, or each it
+  could not put back is named, so a final piece never stands without its pin. In the piece's
+  own file only `state` and `lock` change, in the record only its last line is new, and in
+  the series only `pieces`.
 """
 
 from __future__ import annotations
@@ -39,30 +52,45 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import checks, copies, current_copy, exports, fingerprint, rebranding, records, tokens
+from _lib import (
+    checks,
+    copies,
+    current_copy,
+    exports,
+    fingerprint,
+    rebranding,
+    records,
+    series_pins,
+    series_standing,
+    tokens,
+)
 from _lib import pipeline as pl
+from _lib import series_writing as sw
 from _lib.env import MissingFont
 from _lib.files import Change
 from _lib.fingerprint import HANDED_OUT
 from _lib.libraries import Held
+from _lib.names import name_problem
 from _lib.reading import sha256
 
 
 @dataclass(frozen=True)
 class Planned:
     """A mark checked and not yet written: the version's number and its lock; the name of each
-    of its files; the bytes of `piece.yaml`, None where it stays as it is, and of the record of
-    exports; each input that still does not verify; each file the version read whole, of those
-    an export now reads in part; what no longer holds of the lock, a line each; the version
-    that wrote the piece's current copy, where another did; each number or date the version
-    let through, in words; where the lock put back names another brand, what does not
-    follow it, a line each; and each element of a switching file the version let through, in
-    words."""
+    of its files, and the folder of the clone's local folder they lie in; the bytes of
+    `piece.yaml`, None where it stays as it is, and of the record of exports; each input that
+    still does not verify; each file the version read whole, of those an export now reads in
+    part; what no longer holds of the lock, a line each; the version that wrote the piece's
+    current copy, where another did; each number or date the version let through, in words;
+    where the lock put back names another brand, what does not follow it, a line each; each
+    element of a switching file the version let through, in words; and the series file that
+    takes the piece's pin, None where the version carries no position."""
 
     piece: pl.Piece
     number: int
     lock: dict[str, str]
     files: tuple[str, ...]
+    local: Path
     piece_file: bytes | None
     record: bytes
     changed: tuple[str, ...]
@@ -72,6 +100,7 @@ class Planned:
     let_through: tuple[str, ...]
     rebranded: tuple[str, ...] = ()
     differing: tuple[str, ...] = ()
+    pin: sw.Planned | None = None
 
 
 def plan(piece: pl.Piece, held: Held, number: int) -> Planned:
@@ -81,7 +110,9 @@ def plan(piece: pl.Piece, held: Held, number: int) -> Planned:
     versions = exports.recorded_versions(piece, record)
     version = _version(piece, versions, number)
     lock = _lock(piece, version)
-    files = _files(piece, version)
+    local = _local(piece, version)
+    pin = _pin(piece, version)
+    files = _files(piece, version, local)
     folder = piece.folder / HANDED_OUT
     if folder.exists() or folder.is_symlink():
         raise pl.Refused(
@@ -96,6 +127,7 @@ def plan(piece: pl.Piece, held: Held, number: int) -> Planned:
         number,
         lock,
         files,
+        local,
         None if marked == before else marked,
         _record_with(piece, number),
         tuple(_changed(piece, held, lock, version["fingerprint"], locked)),
@@ -105,39 +137,86 @@ def plan(piece: pl.Piece, held: Held, number: int) -> Planned:
         tuple(current_copy.let_through_said(each) for each in current_copy.let_through(version)),
         _rebranded(piece, held, lock),
         tuple(current_copy.differing_said(each) for each in current_copy.differing(version)),
+        pin,
     )
     _writable(planned)
     return planned
 
 
-def _local(piece: pl.Piece) -> Path:
-    """The clone's local folder a version's files lie in."""
-    return piece.root / exports.FOLDER / piece.name
+def _local(piece: pl.Piece, version: Mapping[str, Any]) -> Path:
+    """The folder of the clone's local folder that `version`'s files lie in, the one its run
+    wrote them into: the series' where the record keeps the series it was made under
+    (`exports.folder_of`). Raises Refused where the record names that series by no series'
+    name, since the folder lies under it."""
+    recorded = version.get("recorded")
+    named = recorded.get("series") if isinstance(recorded, Mapping) else None
+    problem = None if named is None else name_problem(named, "a series'")
+    if problem is not None:
+        raise pl.Refused(
+            f"{piece.file(pl.EXPORTS_FILE)} names `{named}` as the series of version "
+            f"{version['version']}, which is not a series' name: {problem}. Mend it, or name "
+            f"another version"
+        )
+    return piece.root / exports.FOLDER / exports.folder_of(piece.name, named)
+
+
+def _pin(piece: pl.Piece, version: Mapping[str, Any]) -> sw.Planned | None:
+    """The series file that takes the piece's pin, the position `version` carries; None where
+    it carries none. Raises Refused where the position it was made under differs from the one
+    the piece takes today, whatever series each lies in, since the files carry the number
+    alone; or a series that lists the piece fails the check, or the series cannot take the
+    pin (DEC-085 point 4)."""
+    made = series_pins.carried(version)
+    number = version["version"]
+    if made is None:
+        raise pl.Refused(
+            f"{piece.file(pl.EXPORTS_FILE)} keeps the series and the position of version "
+            f"{number} in no shape it reads: mend it, or name another version"
+        )
+    today = series_standing.position(piece)
+    now = series_pins.Carried()
+    if today is not None:
+        now = series_pins.Carried(today.series, today.number)
+    if made.position != now.position:
+        raise pl.Refused(
+            f"version {number} of `{piece.name}` was made {made.said()}, and `{piece.name}` "
+            f"stands {now.said()} today, so its files would not carry its pin: run "
+            f"`pkit visual export {piece.name}`, which makes the version anew, and mark that one"
+        )
+    if today is None:
+        return None
+    try:
+        return sw.pin(sw.Held.read(piece.root, piece.location), today.series, piece.name)
+    except sw.SeriesRefused as exc:
+        raise pl.Refused(str(exc)) from exc
 
 
 def write(planned: Planned, change: Change) -> None:
     """Write a planned mark as the next steps of `change`, and take it: the version's files
     into their folder, then each removed from the clone's local folder, then `piece.yaml`, then
-    the record. Raises WriteFailed where a write fails, every file then as it was before the
-    run, or named."""
+    the record, then the series that takes the pin. Raises WriteFailed where a write fails,
+    every file then as it was before the run, or named."""
     piece = planned.piece
-    local = {name: _local(piece) / name for name in planned.files}
+    local = {name: planned.local / name for name in planned.files}
     change.add_folder(piece.folder / HANDED_OUT, local)
     for path in local.values():
         change.remove(path)
     if planned.piece_file is not None:
         change.write(piece.folder / pl.PIECE_FILE, planned.piece_file)
     change.write(piece.folder / pl.EXPORTS_FILE, planned.record)
+    if planned.pin is not None:
+        sw.stage([planned.pin], change)
     change.commit()
 
 
-def report(planned: Planned) -> list[str]:
+def report(planned: Planned, held: Held) -> list[str]:
     """What a mark says, a line each: each file kept, the lock put back, what does not follow
     its brand where it names another, what else changed, each text and each element of a
-    switching file let through, what no longer holds of the lock, the current copy, and the
-    version recorded."""
+    switching file let through, what no longer holds of the lock, the current copy, the pin
+    written, and the version recorded. `held` names each version the lock puts back by its
+    place too."""
     piece, number = planned.piece, planned.number
-    locked = ", ".join(f"{library} {planned.lock[library]}" for library in sorted(planned.lock))
+    locked = held.lock_said(planned.lock)
     said = [f"handed out: {piece.file(f'{HANDED_OUT}/{name}')}" for name in planned.files]
     said.append(f"lock of version {number} put back: {locked}")
     said.extend(planned.rebranded)
@@ -163,9 +242,13 @@ def report(planned: Planned) -> list[str]:
             f"current copy: version {planned.copy_writer} wrote it, not version {number}. It "
             f"stays, a page goes on showing it, and no export mends it"
         )
+    commit = "commit the piece's folder, which holds its files"
+    if planned.pin is not None:
+        said.append(f"pinned: wrote {planned.pin.series.file}: {planned.pin.did}")
+        commit = f"{commit}, and {planned.pin.series.file}"
     said.append(
         f"final: `{piece.name}`, version {number} named as handed out in "
-        f"{piece.file(pl.EXPORTS_FILE)}: commit the piece's folder, which holds its files"
+        f"{piece.file(pl.EXPORTS_FILE)}: {commit}"
     )
     return said
 
@@ -211,19 +294,18 @@ def _lock(piece: pl.Piece, version: Mapping[str, Any]) -> dict[str, str]:
         ) from exc
 
 
-def _files(piece: pl.Piece, version: Mapping[str, Any]) -> tuple[str, ...]:
+def _files(piece: pl.Piece, version: Mapping[str, Any], folder: Path) -> tuple[str, ...]:
     """The name of each file of `version`. Raises Refused, naming each, where a file is missing
-    from the clone's local folder, or its hash differs from the record's: a version is marked
-    where its files lie as they were made."""
+    from `folder`, the folder of the clone's local folder they lie in, or its hash differs from
+    the record's: a version is marked where its files lie as they were made."""
     held = version.get("files")
     if not isinstance(held, Mapping) or not held:
         raise pl.Refused(
             f"{piece.file(pl.EXPORTS_FILE)} names no file of version {version['version']}"
         )
-    folder = _local(piece)
     faults = []
     for name, hashed in held.items():
-        shown = f"{exports.FOLDER}/{piece.name}/{name}"
+        shown = f"{exports.FOLDER}/{folder.name}/{name}"
         if "/" in name or name in (".", ".."):
             faults.append(f"`{name}` names no file of that folder")
         elif not (folder / name).is_file():
@@ -274,7 +356,7 @@ def _changed(
     fonts = pl.recorded_fonts(piece.root, piece.location, kept)
     sources = pl.findings_key_sources(piece.root, held, piece, lock, fonts)
     written = {piece.folder / pl.PIECE_FILE: locked}
-    return fingerprint.verify(kept, "export", **sources, written=written)
+    return fingerprint.verify(kept, "export", said=held.said, **sources, written=written)
 
 
 def _lock_faults(piece: pl.Piece, held: Held, lock: Mapping[str, str]) -> list[str]:
@@ -294,6 +376,7 @@ def _rebranded(piece: pl.Piece, held: Held, lock: Mapping[str, str]) -> tuple[st
     brands = rebranding.moved(held, piece.lock, lock)
     if brands is None:
         return ()
+    was, now = (held.said(brand) for brand in brands)
     try:
         read = pl.read_piece(piece.root, piece.location, piece.name)
         under = pl.Piece(
@@ -301,8 +384,8 @@ def _rebranded(piece: pl.Piece, held: Held, lock: Mapping[str, str]) -> tuple[st
         )
         results = pl.Project(under, lock, held).scenes(facts=under.stand_ins)
     except (pl.Refused, tokens.TokenError, MissingFont) as exc:
-        return tuple(rebranding.said(*brands, (), why=str(exc)))
-    return tuple(rebranding.said(*brands, rebranding.unfollowed(results)))
+        return tuple(rebranding.said(was, now, (), why=str(exc)))
+    return tuple(rebranding.said(was, now, rebranding.unfollowed(results)))
 
 
 def _copy_writer(piece: pl.Piece, record: Mapping[str, Any], number: int) -> int | None:
@@ -317,8 +400,9 @@ def _writable(planned: Planned) -> None:
     piece = planned.piece
     for path in (
         *(piece.folder / HANDED_OUT / name for name in planned.files),
-        *(_local(piece) / name for name in planned.files),
+        *(planned.local / name for name in planned.files),
         piece.folder / pl.PIECE_FILE,
         piece.folder / pl.EXPORTS_FILE,
+        *(() if planned.pin is None else (piece.root / planned.pin.series.file,)),
     ):
         pl.writable(piece.root, path)

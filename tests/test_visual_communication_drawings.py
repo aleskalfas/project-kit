@@ -30,11 +30,11 @@ it draws.
   declare, of a top whose library the brand does not name, or one of two drawings of a
   layout, fails; so does one whose list of ties is drawn by default by a component that
   takes no ends or declares an end field's name. What a drawing does not take of what its
-  top declares, and a drawing of a top its base serves, ask the brand's owner for
+  top declares, and a drawing of a top its base serves, ask the brand's releaser for
   attention; and the version states each top it serves, with the layouts it leaves. In a
   released version each failure asks for attention instead, and a release reads them all.
   A drawing's own token whose default does not hold fails in its file, and one its file
-  reads nowhere asks the brand's owner for attention, or is stated as a fact where the
+  reads nowhere asks the brand's releaser for attention, or is stated as a fact where the
   brand gives it a value or opens it (DEC-044 point 4).
 
 The engine's rules are drawn from components written as mappings in memory (`FakeEnv`);
@@ -622,7 +622,7 @@ def test_a_tops_own_drawing_that_breaks_the_rule_asks_for_attention() -> None:
     assert (finding.code, finding.level, finding.who) == (
         layout.FIELD_PART,
         findings.ATTENTION,
-        "the top's owner",
+        "the top's releaser",
     )
 
 
@@ -1011,8 +1011,8 @@ def test_where_a_base_serves_a_top_the_brand_built_on_it_draws_none_of_it_and_th
     found = [(f, level) for f, level in stated(root, layout.DRAWING_BASE_SERVES) if level == "fact"]
     assert [(f.file, f.where) for f, _ in found] == [(PIECE_FILE, "lock")] * 2
     assert [f.message for f, _ in found] == [
-        f"the drawing `test-edition/{name}` draws nothing under this lock: test-brand@1.1.0, "
-        "which its brand builds on, serves `foundations/deck`, and keeps its form"
+        f"the drawing `test-edition/{name}` draws nothing under this lock: {BRAND}, which its "
+        "brand builds on, serves `foundations/deck`, and keeps its form"
         for name in ("cover", "slide")
     ]
 
@@ -1097,7 +1097,7 @@ def test_no_drawing_of_a_top_a_brand_holds_draws_and_the_check_fails_it(
     assert group(result, "poster")["component"] == "test-brand/poster"
     [(finding, level)] = stated(root, layout.DRAWING_HELD_TOP)
     assert (level, finding.file, finding.where) == ("fails", f"{into}/look.yaml", "draws")
-    assert "a top the brand test-brand@1.1.0 holds" in finding.message
+    assert f"a top the brand {BRAND} holds" in finding.message
     # It takes no other finding of a drawing that draws nothing, nor of what it lacks.
     others = (layout.DRAWING_BASE_SERVES, layout.DRAWING_UNNAMED, layout.DRAWING_LACKS)
     assert [f for f, _ in checks.check(root).judged if f.code in others] == []
@@ -1150,17 +1150,22 @@ def test_a_top_a_brand_holds_under_another_brand_asks_its_author_for_attention(
         "the piece's author",
     )
     assert finding.message == (
-        "the top `test-edition/poster` is the form of the brand test-edition@1.0.0, and the "
-        "piece's brand test-brand@1.1.0 is neither that brand nor built on it: the top is "
-        "drawn by its own drawing, in the values of test-brand@1.1.0"
+        "the top `test-edition/poster` is the form of the brand `test-edition@1.0.0` (at "
+        "`test-brand/test-edition/brand`), and the "
+        "piece's brand `test-brand@1.1.0` (at `test-brand/brand`) is neither that brand nor built "
+        "on it: the top is "
+        "drawn by its own drawing, in the values of `test-brand@1.1.0` (at `test-brand/brand`)"
     )
 
 
 # --- the brand checked alone -------------------------------------------------------------------
 
 
-#: The test brand's version, its folder, and the file of its drawing of the deck's cover.
-BRAND = "test-brand@1.1.0"
+#: The test brand's version as a message names it, its folder, and the file of its drawing of
+#: the deck's cover.
+BRAND = "`test-brand@1.1.0` (at `test-brand/brand`)"
+#: Who a finding of the test brand asks.
+RELEASER = "the releaser of `test-brand` (at `test-brand/brand`)"
 BRAND_FOLDER = "visual/libraries/test-brand/brand/1.1.0"
 COVER_FILE = f"{BRAND_COMPONENTS}/cover.yaml"
 
@@ -1221,7 +1226,7 @@ def test_what_a_drawing_does_not_take_asks_the_brands_owner_for_attention(
     tmp_path: Path,
 ) -> None:
     """The drawing leaves the cover's link out: an instance that gives it is drawn by the
-    deck's own drawing, so the brand's owner is asked, and nothing fails (DEC-009 point 9)."""
+    deck's own drawing, so the brand's releaser is asked, and nothing fails (DEC-009 point 9)."""
     root = deck(tmp_path, drawing=without_link())
     assert alone(root, layout.DRAWING_LACKS) == [
         (layout.DRAWING_LACKS, "attention", COVER_FILE, "parts")
@@ -1231,7 +1236,7 @@ def test_what_a_drawing_does_not_take_asks_the_brands_owner_for_attention(
         "test-brand/cover: does not take the field `link`, of what `foundations/deck` gives "
         "`cover`: the top's own drawing draws each instance that gives it"
     )
-    assert finding.who == "the owner of `test-brand`"
+    assert finding.who == RELEASER
 
 
 def test_a_drawing_of_a_top_whose_library_the_brand_does_not_name_fails_once(
@@ -1245,7 +1250,7 @@ def test_a_drawing_of_a_top_whose_library_the_brand_does_not_name_fails_once(
     assert alone(root, layout.DRAWING_UNNAMED) == [(layout.DRAWING_UNNAMED, "fails", file, "draws")]
     assert ("fails", file, "draws") not in judged(root, layout.DRAWING_SHAPE)
     [message] = messages(root, layout.DRAWING_UNNAMED)
-    assert "test-brand@1.1.0 does not name `lab` among the libraries it builds on" in message
+    assert f"{BRAND} does not name `lab` among the libraries it builds on" in message
     codes_read = [f.code for f in read_in_full(root).findings if f.file == file]
     assert codes_read == [layout.DRAWING_UNNAMED]
 
@@ -1284,11 +1289,11 @@ def test_a_drawing_of_a_top_its_base_serves_asks_the_brands_owner_to_remove_it(
     ) in alone(root, layout.DRAWING_BASE_SERVES)
     [finding] = [f for f, _ in stated(root, layout.DRAWING_BASE_SERVES) if f.file == edition_cover]
     assert finding.message == (
-        "test-edition/cover: draws `cover` of `foundations/deck`, which test-brand@1.1.0, a "
-        "brand test-edition@1.0.0 builds on, serves: the brand nearest the root that serves a "
-        "top keeps its form, so the drawing draws nothing"
+        f"test-edition/cover: draws `cover` of `foundations/deck`, which {BRAND}, a brand "
+        "`test-edition@1.0.0` (at `test-brand/test-edition/brand`) builds on, serves: the brand "
+        "nearest the root that serves a top keeps its form, so the drawing draws nothing"
     )
-    assert finding.who == "the owner of `test-edition`"
+    assert finding.who == "the releaser of `test-edition` (at `test-brand/test-edition/brand`)"
     assert [f.file for f, _ in stated(root, layout.BRAND_SERVES)] == [
         f"{BRAND_FOLDER}/library.yaml"
     ]
@@ -1313,14 +1318,14 @@ def released(root: Path, name: str, version: str) -> None:
 def test_in_a_released_brand_a_drawing_that_would_fail_asks_its_owner_for_attention(
     tmp_path: Path,
 ) -> None:
-    """Only the brand's owner corrects a released version, in a new release (DEC-034 point
+    """Only the brand's releaser corrects a released version, in a new release (DEC-034 point
     10, DEC-002 point 7)."""
     root = deck(tmp_path)
     hold(root, cover(draws={"top": "lab/top", "layout": "frame"}), "lab")
     released(root, "test-brand", "1.1.0")
     [(finding, level)] = stated(root, layout.DRAWING_UNNAMED)
     assert level == "attention"
-    assert finding.who == "the owner of `test-brand`, who corrects it in a new release"
+    assert finding.who == f"{RELEASER}, who corrects it in a new release"
 
 
 #: A top of the foundations' copy whose one layout is the whole top, with a list of ties
@@ -1385,7 +1390,7 @@ def edged(default: str = "{surface}") -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("kept", "level", "who"),
     [
-        ("", "attention", "the owner of `test-brand`"),
+        ("", "attention", RELEASER),
         ("given", "fact", ""),
         ("opened", "fact", ""),
     ],

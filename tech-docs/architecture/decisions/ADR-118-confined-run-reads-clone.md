@@ -1,0 +1,109 @@
+---
+id: ADR-118
+title: A confined run lifts the harness's read block for its clone and its own programs, and nothing else
+status: accepted
+date: 2026-12-07
+author: Aleš Kalfas <kalfas.ales@gmail.com>
+---
+
+## Summary
+
+**In plain terms:** a confined run works in a folder inside its clone, and the harness blocks every read outside that folder. [ADR-066](ADR-066-unattended-agent-runner.md) point 6 had the run's own read rules open the clone through that block. On Claude Code 2.1.337 no rule lifts the block, so the agent cannot read the project it works on, and the run's `pkit` very likely cannot start.
+
+The harness has two lists that lift it: the paths the block lets the file tools read, and the paths the sandbox lets the shell read. So the runner lists the clone in both. In the shell's list alone it also lists the run's own programs: the run's `pkit`, the backbone's code it runs, and git. That list is closed. The runner takes each folder from the backbone's run command or from where it found git, never from the run's rules, and refuses a read rule that allows past the clone. The block stays on, and the read rules still allow each read. An install that runs the backbone from a checkout's own source, as a contributor's may, refuses every confined run, since listing it would let the shell read that checkout.
+
+The shell's list overrides the run's denies within it. So inside the clone, a deny of a file binds the file tools and not the shell. The clone holds the pinned commit's files, what the project's provisioning built from them and what the run wrote, and no file of the person's. Denies outside the listed folders, the credential files among them, still bind both, and the probe confirms that, and what each list opens, on each release before a confined run starts there.
+
+## Context
+
+- **What the records rest on.**
+  - ADR-066 point 6 has the harness start in the run's workspace, a folder inside the clone, so the shell writes nothing else of the clone. The shell reads the system's own folders, the clone and the installed tool the run's `pkit` runs, and none of the person's other files. It keeps the harness's block on reads outside the working folder on, and has rules of the run's own open the clone and the tool through it. No file-tool read rule reaches past the clone.
+  - The backbone's run command makes the clone at the pinned commit and provisions it as the project's checks are (ADR-066 point 7). It puts the run's `pkit` first on the run's path, outside every folder the run writes, and that `pkit` runs the backbone's code under the run command's own interpreter (ADR-066 point 6). It names the run's folders to the adapter's runner in a confined request: the clone, the workspace, the temp folder and the folder of the run's `pkit` (the adapters README, "The agent runner"). The Claude Code runner refuses a request with a key missing or a key it does not know, and puts the folders of the harness and of git on the run's path, after the run's `pkit` and before the system's (the Claude Code adapter's README, "The confined form").
+  - The only run whose rules any capability declares today reads with the file tools in the clone alone (project-management's run rules).
+  - The probe confirms the record's facts on a release before a confined run starts on it, among them that the shell reads the clone, the system's folders and the installed tool, and none of the person's other files, and that the allowed commands still run under that block (ADR-066 point 12). A fact the probe disproves refines or supersedes that record. The runner refuses a confined run on a release outside the range the probe passed on, and that range is empty today (ADR-066 point 2).
+  - A working run replaces ADR-066 point 6, and reads as its sandbox leaves it ([ADR-073](ADR-073-builder-runs.md) points 3 and 4).
+- **What the probe found.** The confined-run probe ran on Claude Code 2.1.337, on macOS, with the plugins switched off ([project-kit#3884](https://github.com/aleskalfas/project-kit/issues/3884)). The run's mode, tools, MCP servers, plugins and writes held. Its `Read` of a file in the clone was refused, with the harness's message that reads outside the working directories are blocked by `permissions.blockReadsOutsideWorkingDirectories`. So on 2.1.337 the run's read rule does not lift the block. The probe did not test the shell reading the clone, nor the run's `pkit`.
+- **What the harness's settings schema says,** in Claude Code 2.1.337's own descriptions, which no probe has confirmed beyond the refusal above:
+  - **The block,** `permissions.blockReadsOutsideWorkingDirectories`: "Refuse file-tool reads (Read, Grep, Glob, LSP) outside the working directories in every permission mode; true in any settings source wins. No allow rule lifts it. Also binds shell commands: one that names a path outside them is asked about in every mode, and the sandbox, where it is on, denies such reads." A run's mode refuses whatever would be asked.
+  - **The block's exempt paths,** `permissions.blockReadsExemptPaths`, new in 2.1.337: absolute paths, each a folder with all below it or one file, that the block lets through. The harness reads them only from the settings the program that starts it passes with `--settings`. "It allows nothing: an allow rule, the permission mode or the user still decides each read", and a shell command that hands such a path to a program is still asked about unless a `Read` allow rule covers it. The paths do not become working directories. "Each path counts as written: a link in it is not followed and a pattern is not expanded, so list every spelling that a read may arrive by." It "does not change what sandboxed commands may read (sandbox.filesystem.allowRead does)".
+  - **The sandbox's re-allowed reads,** `sandbox.filesystem.allowRead`: "Paths to re-allow reading within denyRead regions. Takes precedence over denyRead for matching paths." The sandbox's denied reads are "Merged with paths from Read(...) deny permission rules". So, unlike the exempt paths, this list allows: within it, the sandbox lets a command read what a `Read` deny would keep from it. Whether the block's denial in the sandbox is such a region, which this list lifts, the schema implies by its pointer and does not say.
+
+## Decision
+
+**The runner lists the clone, and only the clone, among the paths the harness's read block lets the file tools read. Among the paths the sandbox lets the shell read, it lists the clone and the run's own programs: the run's `pkit`, the backbone's code it runs, and git. It takes each listed folder from the backbone's run command or from where it found git, never from the run's rules, refuses a read rule that allows past the clone, and keeps the block and the read rules on. Inside a folder the shell's list holds, a deny binds the file tools and not the shell. The probe confirms on each release what each list opens, and that the run reads nothing else the block keeps out.**
+
+### 1. The file tools read the clone through the block's exempt paths
+
+- **The clone, from the request.** The runner writes the clone the request names, and nothing else, among the paths the block lets through, on Claude Code `permissions.blockReadsExemptPaths`. It takes the folder from the request, never from the run's rules, so no rule a capability declares lifts the block anywhere else.
+- **No read allow reaches past the clone.** A *read rule* is a rule on a file tool that reads files, on Claude Code `Read`, `Grep` or `Glob`. The runner refuses a run whose allow list holds a read rule that reaches past the clone: one on a folder outside it, or one on the whole tool. So ADR-066 point 6's "No file-tool read rule reaches past the clone" is checked, not only stated. Denies only narrow, so the check leaves them alone, those copied from settings files among them.
+- **Each spelling.** The harness follows no link in a listed path, so the runner lists each folder as it was named and, where they differ, as its real path. The run command makes the clone at a resolved path, so the two rarely differ, but the temp folders macOS reaches through a link are one place they do.
+- **The rules still allow each read.** The exempt paths allow nothing, so the run's read rule on the clone still decides each read of it by the file tools, and each shell command that names a path in it. The run's mode refuses a read no rule allows (ADR-066 point 4).
+
+### 2. The shell reads the clone and the run's own programs through the sandbox's re-allowed reads
+
+- **A closed list.** The runner writes, among the paths the sandbox lets the shell read, on Claude Code `sandbox.filesystem.allowRead`, each in each spelling as point 1 says, these folders and no other:
+  - the clone;
+  - the folder of the run's `pkit`, and the folders the run's `pkit` reads the backbone's code from, as the request names them;
+  - the folder git lies in, as the runner found it to put it on the run's path, and its real folder.
+  A program a run's rules allow beyond these gets no folder in the list. Giving one a folder takes a record of its own.
+- **The backbone names the folders its code is read from.** The run command names, in a confined request, the folders the run's `pkit` reads the backbone's code from, resolved: those its interpreter runs from, the one it imports the backbone from, and the one it reads the methodology's own files from (refinement of ADR-066 point 6, "What runs inside"). Only the run command builds the run's `pkit`, so only it knows what that reads.
+- **Within bounds.** A listed program's folder never opens the person's files:
+  - The run command refuses the run where a folder of the backbone's code is the root of the file system, holds the person's home folder, or holds, is or lies in the person's checkout. So an install that runs the backbone from a checkout's own source refuses every confined run: listing it would let the shell read that checkout, against ADR-066 point 6 and the unmerged changes [project-management:DEC-056-drift-fixers] point 3 keeps from a fixer.
+  - The runner refuses the run on the same bounds for git's folder, and where git's folder lies in the person's home folder, where it sits among the person's own programs and files.
+- **Only the shell reads them.** The file tools' list holds the clone alone, so the agent reads none of these programs' files with them.
+
+### 3. Inside the shell's list, a deny binds the file tools and not the shell
+
+- **What the harness does.** The shell's list takes precedence over the sandbox's denied reads, and a `Read` deny joins those (Context). So inside a folder the shell's list holds, a deny the run carries, its own or one copied from a settings file the run leaves out, binds the file tools and not the shell. Such a deny is still held natively, for the file tools, so ADR-066 point 3's refusal of a deny that cannot be held natively does not reach it.
+- **Stated as open.** The clone holds the pinned commit's files, which the run's allowed git commands read from its history whatever a deny of a path says, what the project's provisioning built from them (ADR-066 point 7) and what the run itself wrote in its workspace. None is a file of the person's. The folders of the run's own programs hold their code. So this record states it as open, and adds no refusal for it.
+- **Outside the listed folders, nothing changes.** A deny of a file outside them, a credential file the project's sandbox settings deny among them (ADR-066 point 6, "Credentials"), binds the shell and the file tools as before, and the probe confirms it (point 4).
+
+### 4. The probe confirms the reads on each release
+
+The block stays on (ADR-066 point 6), and the probe of a confined run (ADR-066 point 12) confirms, on each release and platform before a confined run starts there, that:
+- the file tools read a file in the clone, and are refused a read outside it, one in a sibling folder whose name begins with the clone's among them, since a listed path matched as a bare prefix would let that through;
+- the shell reads the clone, the system's folders and the installed tool, and none of the person's other files, and the allowed commands still run under the block, as ADR-066 point 12 already has the probe confirm, with the run's `pkit` and git called from the workspace among them;
+- a deny of a file outside the listed folders, as the project's sandbox settings deny a credential file, refuses that file to the file tools and to the shell;
+- a link in the clone to a file outside the listed folders reaches that file neither through the file tools nor through the shell.
+
+A release on which the harness ignores either list, or on which any of these fails, is not added to the tested range, so no confined run starts there (ADR-066 point 2). So the runner writes both lists on every release, with no table by release.
+
+### 5. Writes, working runs and mismatched releases
+
+- **Writes stay as they are.** A listed path does not become a working directory, the run's write rules name only the workspace (ADR-066 point 5), the run's mode refuses a file-tool write no rule allows, and the sandbox's write set is the workspace and the temp folder (ADR-066 point 6). So neither list opens a write.
+- **A working run takes none of this.** It replaces ADR-066 point 6, and does not turn the block on (ADR-073 points 3 and 4). A working run that turned the block on would need a record of its own, since the shell's list would override that run's denies within it.
+- **A backbone and a runner of different releases refuse the run.** The Claude Code runner refuses a request that lacks the new key, and its earlier releases refuse one that holds it (Context). So a confined run whose backbone and runner disagree on the request fails closed. Each side declares its change, and the adapter the backbone it needs (Implications).
+
+## Rationale
+
+The block's two lists are the means the harness gives the program that starts it to let a run read a folder outside its working folder, and they need no change to where the run starts or what it may write. Taking the folders from the backbone and from where the runner found git keeps them closed: a capability's rules choose which reads in the clone a run may make, and never which folders the block lets through. That is the line ADR-066 point 6 drew, that no read rule reaches past the clone, held by the runner.
+
+The two lists differ because their readers differ. The agent's file tools need the clone. The shell runs the run's `pkit` and git, whose code lies outside the clone, so it needs their folders too, which ADR-066 point 6 already lets it read. Giving the file tools those folders as well would let the agent read files no rule of its run is about.
+
+The shell's list overriding the run's denies inside it is the harness's design, not a choice here. Keeping those denies whole for the shell would need the probe to refuse every release whose harness behaves as its schema says, so no confined run would start at all. Inside the clone they protect no file of the person's, and outside the listed folders they hold as before.
+
+### Alternatives considered
+
+- **Turn the block off.** The file tools would still read only what a rule allows, since the mode refuses the rest. But the shell would read what the sandbox's defaults let it read, most of the machine, against ADR-066 point 6. Rejected.
+- **Start the harness at the clone's root.** The clone would be a working folder, so the block would not stop its reads. But the sandbox writes the working folder, so the shell would write the whole clone, code an excluded command runs among it (ADR-066 point 6). Rejected.
+- **Pass the clone with `--add-dir`.** It adds the clone to the sandbox's write set too. Rejected for the same reason.
+- **Take the lists from the run's read rules, or list each program a run's rules allow.** One source for what a run reads, but an open one: a rule on any folder or program a capability declares would lift the block there, and the shell's list would override the run's denies across it. Rejected for the closed list of point 2.
+- **Have the probe confirm that a deny inside the clone binds the shell.** By the harness's own description it would fail on every release, and no confined run would start. Rejected for stating it open (point 3).
+- **Leave the installed tool to a later record.** The run's `pkit` could not start under the block, so the probe's existing fact on it would fail and no confined run would start, whatever this record decides. Rejected.
+- **The harness's setting that blocks only the file tools' reads.** Claude Code 2.1.337 carries one, marked internal in its schema, which leaves the shell's reads to the sandbox's defaults. It may change in any release with no notice, and it has the first alternative's fault. Rejected.
+- **Write the lists only on the releases that have them.** A release outside the probed range refuses every confined run already, and the probe fails one that ignores the lists. A table by release would add a fact to keep for no run it lets start. Rejected.
+
+## Implications
+
+- **The backbone's run command** names the folders the run's `pkit` reads the backbone's code from in a confined request, and refuses a run where one lies outside point 2's bounds, with tests. The adapters README's list of a confined request's keys gains the key. The backbone's changeset declares the change.
+- **The Claude Code runner** writes both lists as points 1 and 2 decide, refuses a read allow that reaches past the clone and a git folder outside point 2's bounds, and its settings check admits each list only as the folders points 1 and 2 name, in their spellings. Its tests cover a clone reached through a link, a read allow outside the clone, a whole-tool read allow, a deny outside the clone left alone, and a git folder in the home folder. Its comments that say the run's `Read` rule opens the clone, and that its settings' names are 2.1.302's, follow. The adapter's changeset declares `requires_backbone: release`, since its runner needs the request's new key (PRJ-002).
+- **The confined-run probe** tests the facts of point 4. The same change fixes two faults of the probe's own that the run on 2.1.337 found. Its refusal step runs `uname`, which the harness runs with no rule, as one of its read-only commands (ADR-066's Context); it moves to a command off that set. Its temp step runs a bare `mktemp`, which on macOS names the per-user temp folder whatever the run sets; the sandbox refused that write, so the write fact held, and the step moves to `mktemp --tmpdir`, which names the run's.
+- **The Claude Code adapter's documents.** Its README says how the run lifts the block, in its request table, its confined settings, its list of facts that rest on the harness's documentation, its probe section and its "What stays open", which gains point 3's open deny and narrows its bullet on a sign-in kept in a file. Its enforcement declaration's dimension for the shell's reads says the block and the sandbox hold them. Its support declaration's evidence for the confined run names the 2.1.337 settings it rests on.
+- **Edits to [ADR-066](ADR-066-unattended-agent-runner.md),** refinements in place, each marked "(refinement per [ADR-118](ADR-118-confined-run-reads-clone.md))":
+  - Point 2, under "for a confined run, the harness cannot confine it", two bullets are added: "the run's rules allow a file tool to read past the clone (point 6)" and "a folder of the run's own programs, the backbone's code or git's, is the file system's root, holds the person's home folder, or holds, is or lies in the person's checkout, or git's lies in the person's home folder (point 6)".
+  - Point 6, its first bullet: "Rules of their own let the run read the clone." becomes "Rules of their own let the run read the clone, and the runner lifts the harness's read block for it ("Reads")."
+  - Point 6, "Reads": its last sentence, "The harness's block on reads outside the working folder is on, and rules of their own open the clone and the tool.", becomes "The harness's block on reads outside the working folder is on. The runner lifts it for the clone, for the file tools and the shell, and for the run's own programs, the run's `pkit`, the backbone's code and git, for the shell alone. It takes those folders from the run command and from where it found git, never from the run's rules, and refuses the run where one would open the person's files. The run's rules still allow each read."
+  - Point 6, "Credentials": its first sentence, "The credential files the project's sandbox settings deny are denied to the shell and to the file tools", gains "outside the folders the runner lifts the block for, and inside them to the file tools alone".
+  - Point 6, "What runs inside": after "The run command puts a `pkit` first on the run's path, outside every folder the run writes.", a sentence is added: "It names to the runner the folders that `pkit` reads the backbone's code from."
+  - Point 11: an item is added: "**A deny inside the folders the runner lifts the read block for.** The file tools are held by it, and the shell is not, since the sandbox's re-allowed reads take precedence over its denied reads. What holds: the clone holds the pinned commit's files, what provisioning built from them and what the run wrote, none of them the person's, and the programs' folders hold code. What is left: a person's deny of a path in the clone does not keep the shell from that file."
+  - Point 12: after the fact "The shell and the file tools write only the workspace, …", two facts are added: "The file tools read the clone, and are refused a read outside it, in a sibling folder whose name begins with the clone's too." and "A deny of a file outside the folders the runner lifts the read block for binds the file tools and the shell, and a link in the clone reaches no file outside those folders."

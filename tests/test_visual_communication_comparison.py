@@ -533,7 +533,10 @@ CASES: dict[str, tuple[Change, list[str], str | None]] = {
     ),
     "a library it builds on at a new major": (
         lambda s: put(s, "builds_on", {"foundations": 2}),
-        ["`parts`, builds on `foundations`: major 2, where it built on major 1 (DEC-003 point 6)"],
+        [
+            "`parts` (at `ours/parts`), builds on `foundations` (at `standard/foundations`): "
+            "major 2, where it built on major 1 (DEC-003 point 6)"
+        ],
         None,
     ),
     # DEC-003 point 7: what each status promises.
@@ -980,6 +983,79 @@ def test_a_physical_size_keeps_its_proportion_within_the_rounding_of_whole_milli
     assert said(compared(root, "parts", "1.0.0", "1.1.0").breaks) == breaks
 
 
+def declaring_position(carries: bool | None, status: str = "stable") -> Change:
+    """The slides, marked `status`, declaring that their pieces' current copies carry their
+    position where `carries` is true, that they do not where it is false, and nothing where
+    it is None (DEC-085 point 3)."""
+
+    def change(spec: Any) -> None:
+        slides = spec["components"]["slides"]
+        slides["status"] = status
+        if carries is not None:
+            slides["copy-carries-position"] = carries
+
+    return change
+
+
+COMES = (
+    "`parts/slides`: comes to declare that its pieces' current copies carry their position "
+    "(DEC-085 point 3)"
+)
+CEASES = (
+    "`parts/slides`: ceases to declare that its pieces' current copies carry their position "
+    "(DEC-085 point 3)"
+)
+
+#: What a stable top declares of its pieces' current copies, earlier and later, each with
+#: the breaks of the move. Declaring nothing and declaring `false` give no position alike.
+DECLARATIONS: dict[str, tuple[bool | None, bool | None, list[str]]] = {
+    "true after nothing": (None, True, [COMES]),
+    "true after false": (False, True, [COMES]),
+    "false after true": (True, False, [CEASES]),
+    "nothing after true": (True, None, [CEASES]),
+    "false after nothing": (None, False, []),
+    "nothing after false": (False, None, []),
+    "true kept": (True, True, []),
+}
+
+
+@pytest.mark.parametrize("earlier,later,breaks", DECLARATIONS.values(), ids=DECLARATIONS.keys())
+def test_a_stable_top_that_changes_whether_its_copy_carries_the_position_breaks(
+    tmp_path: Path, earlier: bool | None, later: bool | None, breaks: list[str]
+) -> None:
+    """A page that links a copy of the top's pieces would lose it at their next export, so
+    the change needs a major (DEC-085 point 3, DEC-003 points 6 and 7). A top that declares
+    nothing gives no position, as one that declares `false` does, so a move between the two
+    is no change."""
+    root = project(tmp_path)
+    foundations(root)
+    for version, carries in (("1.0.0", earlier), ("1.1.0", later)):
+        spec = copy.deepcopy(PARTS)
+        declaring_position(carries)(spec)
+        write_parts(root, version, spec)
+
+    found = compared(root, "parts", "1.0.0", "1.1.0")
+
+    assert said(found.breaks) == breaks
+    assert found.allowed == (not breaks)
+
+
+@pytest.mark.parametrize("earlier,later", [(None, True), (True, False)], ids=["comes", "ceases"])
+def test_an_experimental_top_may_change_whether_its_copy_carries_the_position_in_any_release(
+    tmp_path: Path, earlier: bool | None, later: bool | None
+) -> None:
+    """An experimental top promises nothing of its pieces' current copies (DEC-003 point
+    7)."""
+    root = project(tmp_path)
+    foundations(root)
+    for version, carries in (("1.0.0", earlier), ("1.1.0", later)):
+        spec = copy.deepcopy(PARTS)
+        declaring_position(carries, status="experimental")(spec)
+        write_parts(root, version, spec)
+
+    assert said(compared(root, "parts", "1.0.0", "1.1.0").breaks) == []
+
+
 def test_a_version_that_changes_nothing_needs_a_patch(tmp_path: Path) -> None:
     found = compared_parts(tmp_path, lambda spec: None)
 
@@ -997,12 +1073,13 @@ def test_a_stable_field_removed_in_a_minor_is_refused_and_in_a_major_allowed(
 
     assert (minor.segment, minor.allowed) == ("major", False)
     assert minor.lines() == [
-        "parts 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps major 1",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs a major, and 1.1.0 keeps "
+        "major 1",
         "  break: `parts/card`, field `count`: is removed (DEC-003 point 6)",
     ]
     assert said(major.breaks) == said(minor.breaks)
     assert (major.segment, major.allowed) == ("major", True)
-    assert major.lines()[0] == "parts 1.0.0 to 2.0.0: the number needs a major"
+    assert major.lines()[0] == "`parts` (at `ours/parts`) 1.0.0 to 2.0.0: the number needs a major"
 
 
 def test_an_addition_alone_needs_at_least_a_minor(tmp_path: Path) -> None:
@@ -1010,7 +1087,7 @@ def test_an_addition_alone_needs_at_least_a_minor(tmp_path: Path) -> None:
 
     assert (found.segment, found.allowed) == ("minor", True)
     assert found.lines() == [
-        "parts 1.0.0 to 1.1.0: the number needs at least a minor",
+        "`parts` (at `ours/parts`) 1.0.0 to 1.1.0: the number needs at least a minor",
         "  addition: `parts/badge`: is new (DEC-003 point 1)",
     ]
 
@@ -1030,7 +1107,9 @@ def test_two_libraries_and_a_version_not_read_with_its_bases_are_not_compared(
             full_read.read(held, "parts", version("1.0.0")),
             full_read.read(held, "foundations", version("1.0.0")),
         )
-    with pytest.raises(comparison.ComparisonError, match=r"parts@1\.1\.0 cannot be compared"):
+    with pytest.raises(
+        comparison.ComparisonError, match=r"`parts@1\.1\.0` \(at `ours/parts`\) cannot be compared"
+    ):
         compared(root, "parts", "1.0.0", "1.1.0")
 
 

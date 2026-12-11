@@ -78,9 +78,9 @@ OTHER_WORDS = tuple(
 )
 
 
-def owner(version: str) -> str:
+def releaser(version: str) -> str:
     """Who the tests say corrects the library version `version`."""
-    return f"the owner of {version}"
+    return f"the releaser of {version}"
 
 
 def scene_of(given: Any, language: str = LANGUAGE, component: Any = FIGURE, **drawn: Any) -> Any:
@@ -94,7 +94,7 @@ def scene_of(given: Any, language: str = LANGUAGE, component: Any = FIGURE, **dr
 def found(words: Any, language: str = LANGUAGE, **drawn: Any) -> list[Any]:
     """What the check finds in a figure whose text shows `words`, a field of runs."""
     result = scene_of({"words": words}, language, **drawn)
-    return paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, owner)
+    return paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, releaser)
 
 
 def named(words: Any, language: str = LANGUAGE) -> list[tuple[str, str]]:
@@ -186,14 +186,14 @@ def test_a_path_ending_on_a_kept_word_before_another_path_is_not_named() -> None
     result = scene_of({"docs": ["docs/s", "docs/b.md"]}, component=DOCUMENTS)
 
     assert result.added == {TRACE: frozenset({0})}
-    assert paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, owner) == []
+    assert paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, releaser) == []
 
 
 def test_the_same_paragraphs_written_in_the_text_are_named() -> None:
     result = scene_of({"say": "docs/s\ndocs/b.md"}, component=SAYING)
 
     assert result.added == {}
-    [finding] = paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, owner)
+    [finding] = paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, releaser)
     assert (finding.file, finding.where, finding.message) == (CONTENT, "say", said(1, "s"))
 
 
@@ -242,7 +242,7 @@ def test_a_text_no_content_gives_lies_at_the_library_component_that_shows_it() -
     facts = layout.Facts("v88", "2088-08-28", "Spojení s\ndatabází")
     result = scene_of({}, component=STATE, facts=facts)
 
-    [finding] = paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, owner)
+    [finding] = paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, releaser)
 
     assert (finding.code, finding.level, finding.message) == (
         LABEL,
@@ -254,7 +254,7 @@ def test_a_text_no_content_gives_lies_at_the_library_component_that_shows_it() -
         TRACE,
         "lab@1.0.0",
     )
-    assert (finding.who, finding.fix) == ("the owner of lab@1.0.0", FIX)
+    assert (finding.who, finding.fix) == ("the releaser of lab@1.0.0", FIX)
 
 
 def test_a_text_no_content_gives_lies_at_the_piece_s_own_component_for_its_author() -> None:
@@ -263,7 +263,7 @@ def test_a_text_no_content_gives_lies_at_the_piece_s_own_component_for_its_autho
         {}, use="piece/top", language=LANGUAGE, components={"piece/top": STATE}, facts=facts
     )
 
-    [finding] = paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, owner)
+    [finding] = paragraph_ends.kept_word_ends(result.scene.to_dict(), result.added, releaser)
 
     assert (finding.file, finding.where, finding.library) == ("components/top.yaml", TRACE, "")
     assert finding.who == findings.AUTHOR

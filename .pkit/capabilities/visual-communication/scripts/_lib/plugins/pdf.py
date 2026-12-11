@@ -62,6 +62,10 @@ point 7).
   seen to decode first. Each picture lies once in the file, however often it is drawn. An
   image handed no picture, or one that cannot be read or decoded, such as a PNG too large to
   decode, is left out, and reported.
+- **The file's own data** names its language, `/Lang`, and the renderer with its version,
+  `/Producer`. A preview's also names the piece it previews, `/Preview`, so a tool tells it
+  from an export: it changes nothing drawn, and an export's file holds none
+  (visual-communication DEC-087 point 2).
 
 Output is fixed for a version: lengths are written to 1/100 px, a page's scale to six
 decimals and colours to 1/10 000, objects in one order, the streams uncompressed, with no
@@ -164,12 +168,15 @@ def render(
     colours: Mapping[str, Mapping[str, Any]],
     font_file: Callable[[str], Path],
     pictures: Mapping[str, seam.Shown],
+    preview: str | None = None,
 ) -> Drawn:
     """`scene` (`Scene.to_dict()`) drawn in the combination `key` as one PDF file: `colours`
     gives each colour role's value there, in canonical form; `font_file` the committed file
     of a font family; `pictures` the picture each image shows there, by the image's trace id
-    (`seam.Shown`), whatever its source."""
-    document = _Document(scene, key, colours, font_file, pictures)
+    (`seam.Shown`), whatever its source. `preview`, the piece's name, marks the file in its
+    own data as a preview of that piece, which a render draws and no export (DEC-087 point
+    2): it changes nothing drawn, and an export passes none."""
+    document = _Document(scene, key, colours, font_file, pictures, preview)
     for trace in scene.get("pages", []):
         element = _find(scene.get("children", []), trace)
         if element is not None:
@@ -575,12 +582,14 @@ class _Document:
         colours: Mapping[str, Mapping[str, Any]],
         font_file: Callable[[str], Path],
         shown: Mapping[str, seam.Shown],
+        preview: str | None = None,
     ) -> None:
         self.scene = scene
         self.key = key
         self.colours = colours
         self.font_file = font_file
         self.shown = shown
+        self.preview = preview
         self.losses: list[seam.Loss] = []
         self.traces: list[str] = []
         self._pages: list[tuple[_Sheet, list[Part]]] = []
@@ -932,9 +941,9 @@ class _Document:
         objects[tree - 1] = f"<< /Type /Pages /Kids [{listed}] /Count {len(kids)} >>".encode(
             "latin-1"
         )
-        objects[info - 1] = (
-            f"<< /Producer {pdf_string(f'pkit visual-communication {NAME} {VERSION}')} >>"
-        ).encode("latin-1")
+        producer = pdf_string(f"pkit visual-communication {NAME} {VERSION}")
+        marked = "" if self.preview is None else f" /Preview {pdf_string(self.preview)}"
+        objects[info - 1] = f"<< /Producer {producer}{marked} >>".encode("latin-1")
         font_list = " ".join(f"/{name} {ref} 0 R" for name, ref in fonts.items())
         opacities = " ".join(
             f"/{name} << /Type /ExtGState /{operand} {value} >>"

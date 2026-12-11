@@ -65,7 +65,10 @@ FINDINGS = f"{PIECE_FOLDER}/findings.yaml"
 HANDED_OUT = f"{PIECE_FOLDER}/handed-out"
 COPY = f"{PIECE_FOLDER}/current-copy"
 V1 = ["flow.v1.en.colour-scheme.dark.svg", "flow.v1.en.default.svg"]
-OLD = "foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
+OLD = (
+    "`foundations@1.0.0` (at `standard/foundations`), `test-brand@1.0.0` (at `test-brand/brand`), "
+    "`tests@1.0.0` (at `tests/parts`)"
+)
 PUT_BACK = f"lock of version 1 put back: {OLD}"
 CONFLICT = "pkit_schema: visual-communication:exports\n<<<<<<< HEAD\nversions: []\n"
 
@@ -245,7 +248,7 @@ def test_a_piece_changed_after_the_version_is_named_and_stops_nothing(tmp_path: 
         "changed since version 1: `content.en.yaml` changed",
         "changed since version 1: `piece.yaml` at `exports` changed",
         "changed since version 1: `piece.yaml` changed",
-        "changed since version 1: `notes.txt` of tests@1.0.0 is read now",
+        "changed since version 1: `notes.txt` of `tests@1.0.0` (at `tests/parts`) is read now",
     ]
     assert piece_of(root)["state"] == "final"
 
@@ -452,7 +455,8 @@ def test_a_version_gone_refuses_nothing_and_the_run_says_so(tmp_path: Path) -> N
     said = marked(root)
     assert any(
         line.startswith(
-            f"fails: {PIECE_FILE}#lock: the lock names tests@1.0.0, which the project does not hold"
+            f"fails: {PIECE_FILE}#lock: the lock names `tests@1.0.0`, which the "
+            "project does not hold"
         )
         for line in said
     )
@@ -466,7 +470,10 @@ def test_a_version_changed_since_its_release_refuses_nothing_and_the_run_says_so
     root = exported(tmp_path)
     write(root / "visual/libraries/tests/parts/1.0.0/notes.txt", "A note.\n")
     assert any(
-        line.startswith("fails: visual/libraries/tests/parts/1.0.0: tests@1.0.0 no longer matches")
+        line.startswith(
+            "fails: visual/libraries/tests/parts/1.0.0: `tests@1.0.0` (at `tests/parts`) no "
+            "longer matches"
+        )
         for line in marked(root)
     )
 
@@ -475,7 +482,8 @@ def test_a_version_not_released_refuses_nothing_and_the_run_says_so(tmp_path: Pa
     root = drawing_project(tmp_path, picture=False)
     export(root)
     assert any(
-        "the final piece `flow` locks tests@1.0.0, which is not yet released" in line
+        "the final piece `flow` locks `tests@1.0.0` (at `tests/parts`), which is not yet released"
+        in line
         for line in marked(root)
     )
 

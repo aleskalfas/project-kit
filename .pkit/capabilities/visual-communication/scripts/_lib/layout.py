@@ -18,7 +18,7 @@ DEC-012).
   or passes it on, and a text part shows it as one text, a path to a paragraph (DEC-056
   points 1 and 2). A field or a slot whose schema admits a list of entries that are not
   mappings, and carries neither mark, holds no items, runs or paths, which asks the
-  component's owner for attention (`list-unmarked`, point 5);
+  component's releaser for attention (`list-unmarked`, point 5);
 - `options`: each a list of words, the first the default; or `{item: <list field>}`,
   which names an item of that list by its id; or `{item: <list field>, point: true}`,
   which names an item and one of its exposed points, `{item: <id>, point: <name>}`. Such
@@ -40,6 +40,11 @@ DEC-012).
   a fixed length for `paper` is refused on a top that declares a physical size, whose
   brand's width sets its print's scale. The check of a text's size reads it of the piece's
   top alone (`text_size`);
+- `copy-carries-position`, on a top alone: `true` where the current copy of a piece it
+  starts carries the piece's position in its series, `false` where it does not (DEC-085
+  point 3). A top that declares nothing, or a value of another shape, which is a finding,
+  leaves the position out (`carries_position`). No brand's drawing declares it, and no
+  scene reads it: an export and the check read it of the piece's top;
 - `parts`: drawn in order (below);
 - `lists`: for each list field a `repeat` part of its own repeats over, the fields DEC-010
   gives that list, `{component: <field>, arrangement: {<field>: {words: [<word>, ...],
@@ -286,7 +291,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
-from _lib import colour_steps, names, trunks
+from _lib import colour_steps, names, places, trunks
 from _lib import formula as fm
 from _lib.env import (
     Env,
@@ -441,7 +446,7 @@ STAND_INS: Mapping[str, str] = {"version": "v88", "date": "2088-08-28"}
 COMPONENT_KEYS = (
     "pkit_schema", "schema_version", "status", "about", "fields", "options", "states",
     "colour", "values", "preferred", "parts", "lists", "exposes", "ends", "tokens",
-    "physical-size", "smallest-text", "layouts", "draws",
+    "physical-size", "smallest-text", "copy-carries-position", "layouts", "draws",
 )  # fmt: skip
 
 #: The key under which a top whose pages print at one size declares it, its trim width and
@@ -451,6 +456,10 @@ PHYSICAL_SIZE = "physical-size"
 #: The key under which a top declares the smallest text size of each medium its pages are
 #: made for (DEC-055 point 2).
 SMALLEST_TEXT = "smallest-text"
+
+#: The key under which a top declares whether the current copy of a piece it starts carries
+#: the piece's position in its series (DEC-085 point 3).
+CARRIES_POSITION = "copy-carries-position"
 
 #: The media a page reaches a reader's eye in, by the capability's words, which a piece
 #: names and a top declares a smallest text size for (DEC-055 point 1): a screen at hand,
@@ -1245,7 +1254,7 @@ class Component:
         # In a brand's drawing, each option or field of runs a switch of it reads, with each
         # word a switch on it leaves out, by the key path of the first such switch; and each
         # field of runs a part passes on, by the key path where it does (DEC-009 point 9,
-        # DEC-012 point 8). Each asks the brand's owner for attention, never failing.
+        # DEC-012 point 8). Each asks the brand's releaser for attention, never failing.
         self.switch_gaps: dict[str, dict[str, str]] = {}
         self.runs_passed: dict[str, str] = {}
         # The one layout of a top whose one layout is the whole top.
@@ -1287,7 +1296,7 @@ class Component:
         # point 1).
         self.paths = paths_of(self.fields)
         self.path_lists = frozenset(name for name in self.paths if name in self.lists)
-        # What asks the component's owner for attention, never failing, as `(code, key
+        # What asks the component's releaser for attention, never failing, as `(code, key
         # path, message)`: a list that holds no items, runs or paths (DEC-056 point 5).
         self.attention: list[tuple[str, str, str]] = []
         # The parts each part names under `lies-over` that it lies over, by its name, each
@@ -1698,6 +1707,7 @@ class Component:
         self._read_paged_sizes()
         self._read_physical_size(data)
         self._read_smallest_text(data)
+        self._read_carries_position(data)
 
     def _read_lies_over(self) -> None:
         """The parts each part names under `lies-over`, which it lies over on purpose
@@ -1829,6 +1839,27 @@ class Component:
                 )
             else:
                 self.smallest_text[medium] = float(value)
+
+    def _read_carries_position(self, data: Mapping[str, Any]) -> None:
+        """Whether the top may declare, as it does, whether the current copy of a piece it
+        starts carries the piece's position (DEC-085 point 3): a top alone declares it, as
+        `true` or `false`. The key on a component that is no top, and a value of another
+        shape, are each a finding, and leave the position out (`carries_position`). A brand's
+        drawing that declares it is refused where the drawing is read (`Context._drawing`)."""
+        if CARRIES_POSITION not in data:
+            return
+        if not self.top:
+            self._shape(
+                CARRIES_POSITION,
+                "declares whether its current copy carries the position, and is no top "
+                "component: only a piece's top declares it",
+            )
+        elif not isinstance(data[CARRIES_POSITION], bool):
+            self._shape(
+                CARRIES_POSITION,
+                f"`{CARRIES_POSITION}` takes `true` or `false`: whether the current copy of a "
+                "piece the top starts carries its position in its series",
+            )
 
     def _share(self, where: str, text: str) -> fm.Formula | None:
         """A smallest text size given as a share of the page, read at `where`: a formula that
@@ -2061,7 +2092,7 @@ class Component:
                     )
                 elif ours in self.runs and self.draws is not None:
                     # A brand's drawing that passes it on takes none of its runs, which asks
-                    # the brand's owner for attention (DEC-012 points 2 and 8).
+                    # the brand's releaser for attention (DEC-012 points 2 and 8).
                     self.runs_passed.setdefault(ours, f"{where}.fields.{theirs}")
                 elif ours in self.runs:
                     self._shape(
@@ -2812,7 +2843,7 @@ class Component:
         `$ref` leads to a marked schema; a marked field holds a path or a list of paths
         (`paths_problem`). Each field or such slot whose schema admits a list of entries that
         are not mappings, and that carries neither the mark of runs nor that of paths, asks
-        the component's owner for attention (`LIST_UNMARKED`): such a list holds no items,
+        the component's releaser for attention (`LIST_UNMARKED`): such a list holds no items,
         runs or paths. A field that holds a top's pages holds pages, which the check reads
         as mappings, so it takes none. A top's own drawing of a layout, and a brand's, leave
         all of this to the top that declares it."""
@@ -2891,7 +2922,7 @@ class Component:
         them (DEC-012 point 2), and its runs' signs and grounds (DEC-036 point 3). It names
         each of their words and no other. In a brand's
         drawing, a word it leaves out is one the drawing does not take, which asks the
-        brand's owner for attention and never fails (`switch_gaps`, DEC-009 point 9, DEC-012
+        brand's releaser for attention and never fails (`switch_gaps`, DEC-009 point 9, DEC-012
         point 8); a word the top does not declare still fails."""
         if not (isinstance(value, Mapping) and SWITCH in value):
             check(where, value)
@@ -3252,18 +3283,20 @@ class Component:
 
 
 def unread_token_findings(
-    component: Component, *, file: str, library: str, kept: Collection[str] = ()
+    component: Component, *, file: str, library: str, kept: Collection[str] = (), said: str = ""
 ) -> list[Finding]:
     """A finding for each component token `component` declares that its file reads nowhere
     (DEC-035 point 9), in its file `file` of the library version `library`. A brand's value
     for it is only wasted, so none fails. In an experimental component it asks the
-    library's owner for attention, since the component may drop the token at once; in a
+    library's releaser for attention, since the component may drop the token at once; in a
     stable or deprecated one it states a fact, since the token stays until the library's
     next major (DEC-035 point 6). A brand's drawing carries no status, so one of its tokens
     is kept only where it is among `kept`, the tokens its brand gives a value or opens,
-    which it states as a fact, and asks the brand's owner for attention otherwise (DEC-034
-    point 8, DEC-044 point 4)."""
+    which it states as a fact, and asks the brand's releaser for attention otherwise (DEC-034
+    point 8, DEC-044 point 4). The releaser is named by `said`, the library as a message names
+    it, by its name and its place (DEC-084 point 4), else by its name."""
     name = component.use.partition("/")[0]
+    said = said or f"`{name}`"
     drawing = component.draws is not None
     found = []
     for path in component.unread_tokens:
@@ -3288,7 +3321,7 @@ def unread_token_findings(
                 where=f"{TOKENS}.{path.rpartition('.')[2]}",
                 fix="" if promised else "read it where a part draws, or take it out of `tokens`",
                 library=library,
-                who="" if promised else f"the owner of `{name}`",
+                who="" if promised else f"the releaser of {said}",
             )
         )
     return found
@@ -3313,9 +3346,9 @@ def held_top_drawing_finding(
     use: str, draws: tuple[str, str], holder: str, *, file: str, library: str
 ) -> Finding:
     """The finding on the brand's drawing `use` whose `draws` names a top that the brand
-    `holder`, by its label, holds, in its file `file` of the version `library` (DEC-034
-    points 4 and 10): that brand draws each of the top's layouts by the top's own drawing,
-    and no brand declares a drawing of it."""
+    `holder`, as a message names it, holds, in its file `file` of the version `library`
+    (DEC-034 points 4 and 10): that brand draws each of the top's layouts by the top's own
+    drawing, and no brand declares a drawing of it."""
     top, drawn = draws
     return Finding(
         DRAWING_HELD_TOP,
@@ -3333,7 +3366,7 @@ def own_drawing_findings(component: Component, *, file: str, library: str) -> li
     """A call for attention for each break, in a top's own drawing of a layout, of the rule
     that names what shows a field after the field (`Component.field_breaks`, DEC-034 point
     5), in its file `file` of the version `library`: what the field shows would take
-    another trace id under a brand's drawing. It names the top's owner, and never fails,
+    another trace id under a brand's drawing. It names the top's releaser, and never fails,
     since the drawing was accepted before the rule."""
     drawings = [("", component)] if component.drawn is not None else []
     drawings += [(f"layouts.{name}.", each) for name, each in sorted(component.drawings.items())]
@@ -3345,7 +3378,7 @@ def own_drawing_findings(component: Component, *, file: str, library: str) -> li
             file=file,
             where=f"{at}{where}",
             fix="name the part that shows each field after the field, in a version of its own",
-            who="the top's owner",
+            who="the top's releaser",
             library=library,
         )
         for at, drawing in drawings
@@ -3505,6 +3538,16 @@ class Context:
         except KeyError:
             return library
 
+    def said(self, library: str, *, version: bool = True) -> str:
+        """The library `library`, or the version of it the lock names, as a message names
+        it: by its name and its place, where it lies at one (`places.said`, DEC-084 point 4)."""
+        try:
+            place = self.env.library_place(library)
+            label = f"{library}@{self.env.library_version(library)}" if version else library
+        except KeyError:
+            return places.said(library, None)
+        return places.said(label, place)
+
     def component(self, use: str) -> Component | None:
         """A component, read and checked once, its issues recorded; `None` where there is none,
         or where its file cannot be read, which is a finding in that file (`unreadable`)."""
@@ -3537,7 +3580,7 @@ class Context:
                         fix=f"mark the field `{PATHS}: true` where its entries are paths, or "
                         "give its `items` the type `object`, where they are items",
                         library=self.library(use),
-                        who="the component's owner",
+                        who="the component's releaser",
                         extra={"component": use},
                     )
                 )
@@ -3579,6 +3622,11 @@ class Context:
             issues.append(
                 ("component-shape", SMALLEST_TEXT, "declares a smallest text size, and is a "
                  "drawing: the piece's top alone declares it, and no brand gives it")
+            )  # fmt: skip
+        if CARRIES_POSITION in data:
+            issues.append(
+                ("component-shape", CARRIES_POSITION, "declares whether its current copy "
+                 "carries the position, and is a drawing: the piece's top alone declares it")
             )  # fmt: skip
         draws = data.get(DRAWS)
         top_use = draws.get("top") if isinstance(draws, Mapping) else None
@@ -3691,25 +3739,26 @@ class Context:
         if unvalued.reached:
             return
         library, role = unvalued.library, unvalued.role
+        locked, named = self.said(library), self.said(library, version=False)
         if unvalued.of_brand:
             message = (
                 f"under this lock, {part} reads `@{role}`, a component token of the brand "
-                f"{self.library(library)} that has no value: its chain of defaults reaches "
-                f"none, and the piece's brand is neither `{library}` nor built on it"
+                f"{locked} that has no value: its chain of defaults reaches none, and the "
+                f"piece's brand is neither {named} nor built on it"
             )
             fix = (
-                f"draw the piece under `{library}` or a brand built on it, or lock a version "
-                f"of `{library}` whose `@{role}` has a default that reaches a shared role"
+                f"draw the piece under {named} or a brand built on it, or lock a version "
+                f"of {named} whose `@{role}` has a default that reaches a shared role"
             )
         else:
             message = (
-                f"under this lock, {part} reads `@{role}`, a role of {self.library(library)} "
-                f"that has no value: its chain of defaults reaches none, and the brand does not "
-                f"name `{library}` to give it one"
+                f"under this lock, {part} reads `@{role}`, a role of {locked} that has no "
+                f"value: its chain of defaults reaches none, and the brand does not name "
+                f"{named} to give it one"
             )
             fix = (
-                f"lock a brand that names `{library}` and gives `@{role}` a value, or a version "
-                f"of `{library}` whose `@{role}` has a default that reaches a shared role"
+                f"lock a brand that names {named} and gives `@{role}` a value, or a version "
+                f"of {named} whose `@{role}` has a default that reaches a shared role"
             )
         self.add(
             Finding("unknown-role", FAILS, message, where="lock", fix=fix, extra={"piece": True})
@@ -7264,6 +7313,15 @@ def smallest_text(ctx: Context, top: str) -> SmallestText | None:
     if component is None or component.draws is not None:
         return None
     return SmallestText(top, ctx.library(top), dict(component.smallest_text))
+
+
+def carries_position(top: Mapping[str, Any] | None) -> bool:
+    """Whether the current copy of a piece the top `top` starts carries the piece's position,
+    from the top's data as its file holds it, None where it cannot be read: only where it
+    declares `true` (DEC-085 point 3). A top that declares nothing, or a value of another
+    shape, which is the component's own finding (`Component._read_carries_position`), leaves
+    the position out, so a copy keeps the name a page links."""
+    return top is not None and top.get(CARRIES_POSITION) is True
 
 
 def page_heights(top: Instance) -> dict[str, PageHeight]:

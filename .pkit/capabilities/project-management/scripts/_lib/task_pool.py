@@ -10,7 +10,10 @@ kinds:
   ([project-management:DEC-005-linking-and-containment]); with them on, no wait
   of its own or its ancestors' is open ("Readiness in sequence", below)
 - in a project with a topology, a Task In Progress whose claim no longer counts,
-  since its seat was released (point 9). Lapse is not built yet.
+  since it lapsed, its work having not renewed it within the topology's limit, or
+  its seat was released (point 9). The ownership seam's fold judges both
+  (``_lib/instance_claims.read_owner``), and the take, ``start-work``, then claims
+  the Task, its fold judging the lapsed claim alike.
 
 A Task in Review is neither, even where its seat was released: it waits on its
 reviewers and a person, who lands it or hands it over (point 9,
@@ -113,7 +116,12 @@ summary names no owner or cannot hold, puts one that names this clone's seat
 first, and passes by one another seat holds. The take's check, a fold of the
 offered Task's whole log (``instance_claims.read_owner``), then decides each
 offer as :func:`in_pool` and :func:`owned_by` judge it, and mends a summary
-that does not name the seat whose claim holds the Task. While this clone's
+that does not name the seat whose claim holds the Task. A Task whose summary
+names another seat that holds it is passed by, save a Task In Progress that
+GitHub last changed longer than the topology's limit before GitHub's time of
+reading (:func:`unchanged_offers`). Every renewal is a comment, which changes
+the Task, so no renewal reached such a Task within the limit, and its claim has
+lapsed unless its build waits. The take's check decides. While this clone's
 take of its seat has a clear of the seat's summaries left, :func:`taker`
 refuses (DEC-086 point 6).
 
@@ -130,12 +138,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from _lib import (
     axis_labels,
     board_status,
+    claim_renewal,
     classification_rules,
     instance_claims,
     issue_position,
@@ -150,8 +160,9 @@ from _lib import lifecycle_inference as infer
 from _lib.structural_type import infer_structural_type
 
 #: The fields of the one listing the pool reads: `id`, the issue's node id, joins
-#: a row to its card where the board carries the state.
-LIST_FIELDS = "number,title,labels,assignees,milestone,state,body,id"
+#: a row to its card where the board carries the state, and `updatedAt` is the
+#: time GitHub last changed the issue (DEC-086 point 7).
+LIST_FIELDS = "number,title,labels,assignees,milestone,state,body,id,updatedAt"
 
 BACKLOG = "backlog"
 IN_PROGRESS = "in-progress"
@@ -681,10 +692,14 @@ HELD = "held"
 
 @dataclass(frozen=True)
 class Offer:
-    """What the pool makes of one ready Task from its summary, and why."""
+    """What the pool makes of one issue from its summary, and why. ``holds``
+    is False where the summary cannot hold, and ``seat`` is the seat a summary
+    that holds names, or None where it names none."""
 
     verdict: str
     why: str = ""
+    holds: bool = True
+    seat: str | None = None
 
 
 #: The question the pool asks of accounts, in one call: for each pair of a
@@ -693,9 +708,15 @@ class Offer:
 Among = Callable[[Sequence[tuple[str, tuple[str, ...]]]], Sequence[bool]]
 
 
+def _not_among(seat: str) -> str:
+    """Why a summary that names ``seat`` cannot hold, where the seat's region
+    shows it held under an account not among the issue's assignees."""
+    return f"its summary names the seat {seat}, held under an account not among its assignees"
+
+
 def summary_offers(
     rows: Iterable[Any],
-    ready: Sequence[Candidate],
+    numbers: Iterable[int],
     *,
     place: str,
     seats: Iterable[str],
@@ -703,18 +724,20 @@ def summary_offers(
     regions: Mapping[str, state_issues.RegionHolder],
     among: Among,
 ) -> dict[int, Offer]:
-    """What the pool makes of each ready Task, from its summary and the region
-    of the seat it names, as the listing gave both, with no read of its log
-    (DEC-086 point 7, ADR-108 point 9).
+    """What the pool makes of each Task ``numbers`` names among ``rows``, from
+    its summary and the region of the seat it names, as the listing gave both,
+    with no read of its log (DEC-086 point 7, ADR-108 point 9). The signed
+    listing reads each issue's summary through it too, so the two never judge
+    a summary apart.
 
     The pool offers a Task whose summary names no owner, and one whose summary
     cannot hold: it reads doubled or unreadable, or names a seat whose region
     shows it free, does not say who holds it, or shows it held under an account
     that ``among`` does not find among the Task's assignees, its *cannot tell*
     read as not among them. A Task whose summary names this clone's seat is its
-    own. Any other is held, and passed by. The take's check then decides each
-    offer from the Task's comments. A Task In Progress that has not changed
-    within a limit is not offered for it, since no lapse is built yet."""
+    own. Any other is held, and passed by, save where :func:`unchanged_offers`
+    offers it. The take's check then decides each offer from the Task's
+    comments."""
     by_number = {
         row["number"]: row
         for row in rows
@@ -723,8 +746,8 @@ def summary_offers(
     names = tuple(seats)
     out: dict[int, Offer] = {}
     asked: list[tuple[int, str, str, tuple[str, ...]]] = []
-    for candidate in ready:
-        row = by_number.get(candidate.number, {})
+    for number in numbers:
+        row = by_number.get(number, {})
         summary = ownership.read_summary(
             labels=row.get("labels") or (),
             body=str(row.get("body") or ""),
@@ -732,44 +755,85 @@ def summary_offers(
             seats=names,
         )
         if summary.reading == ownership.NO_OWNER:
-            out[candidate.number] = Offer(OFFERED, "its summary names no owner")
+            out[number] = Offer(OFFERED, "its summary names no owner")
             continue
         if not summary.holds():
-            out[candidate.number] = Offer(OFFERED, f"its summary reads {summary.reading}")
+            out[number] = Offer(OFFERED, f"its summary reads {summary.reading}", holds=False)
             continue
         seat = summary.seat
         assert seat is not None
         if seat == own_seat:
-            out[candidate.number] = Offer(OWN, "its summary names this clone's seat")
+            out[number] = Offer(OWN, "its summary names this clone's seat", seat=seat)
             continue
         region = regions.get(seat)
         if region is None or region.state == state_issues.REGION_UNKNOWN:
-            out[candidate.number] = Offer(
+            out[number] = Offer(
                 OFFERED,
                 f"its summary names the seat {seat}, whose state issue does not say who holds it",
+                holds=False,
             )
         elif region.state == state_issues.REGION_FREE:
-            out[candidate.number] = Offer(
-                OFFERED, f"its summary names the seat {seat}, whose state issue shows it free"
+            out[number] = Offer(
+                OFFERED,
+                f"its summary names the seat {seat}, whose state issue shows it free",
+                holds=False,
             )
         else:
             assignees = tuple(_assignees(row))
             if not assignees or region.account is None:
-                out[candidate.number] = Offer(
-                    OFFERED,
-                    f"its summary names the seat {seat}, held under an account not among its "
-                    "assignees",
-                )
+                out[number] = Offer(OFFERED, _not_among(seat), holds=False)
             else:
-                asked.append((candidate.number, seat, region.account, assignees))
+                asked.append((number, seat, region.account, assignees))
     answers = list(among([(account, assignees) for _n, _s, account, assignees in asked]))
     answers += [False] * (len(asked) - len(answers))
     for (number, seat, _account, _among), found in zip(asked, answers[: len(asked)], strict=True):
         if found:
-            out[number] = Offer(HELD, f"its summary names the seat {seat}, which holds it")
+            out[number] = Offer(
+                HELD, f"its summary names the seat {seat}, which holds it", seat=seat
+            )
         else:
+            out[number] = Offer(OFFERED, _not_among(seat), holds=False)
+    return out
+
+
+def unchanged_offers(
+    rows: Iterable[Any],
+    numbers: Iterable[int],
+    *,
+    now: datetime,
+    limit: timedelta,
+) -> dict[int, Offer]:
+    """An offer of each Task ``numbers`` names among ``rows``, the listing's,
+    that GitHub last changed longer than ``limit`` before ``now``, GitHub's time
+    of reading (DEC-086 point 7, ADR-108 point 9). ``numbers`` are the Tasks In
+    Progress whose summary names another seat that holds them. Every renewal is
+    a comment, which changes the Task, so no renewal reached such a Task within
+    the limit. A Task whose time of change cannot be read is not offered."""
+    by_number = {
+        row["number"]: row
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("number"), int)
+    }
+    out: dict[int, Offer] = {}
+    for number in numbers:
+        changed = _changed_at(by_number.get(number, {}))
+        if changed is not None and now - changed > limit:
             out[number] = Offer(
                 OFFERED,
-                f"its summary names the seat {seat}, held under an account not among its assignees",
+                f"it has not changed for longer than the limit of {claim_renewal.hours(limit)}, "
+                "so no renewal reached it",
             )
     return out
+
+
+def _changed_at(row: Mapping[str, Any]) -> datetime | None:
+    """The time GitHub last changed ``row``'s issue, as the listing gives it,
+    or None where it cannot be read."""
+    raw = row.get("updatedAt")
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        moment = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)

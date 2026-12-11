@@ -9,11 +9,12 @@
 - **Where the code goes.** `out` is a file of the project's tree. It is refused outside
   the repository, under `.pkit/`, under a hidden folder, reached through a link, as a
   folder, in the location's library folder, whose copies only the command that brings a
-  shipped library in writes (DEC-002 point 9, DEC-013 point 5), and in its folder of
-  declarations, where the record would read as one. Its record lies beside it,
-  `<out>.record.yaml` (format `code-record`). The CRLF line endings a checkout may give the
-  code are read as the LF it was written with, by the check and by a run alike
-  (`as_written`), so a run leaves such code as it is.
+  shipped library in writes (DEC-002 point 9, DEC-013 point 5), in its folder of
+  declarations, where the record would read as one, in its folder of pieces, and in its
+  folder of series, which holds what a person or a series' command writes (DEC-085
+  point 1). Its record lies beside it, `<out>.record.yaml` (format `code-record`). The
+  CRLF line endings a checkout may give the code are read as the LF it was written with,
+  by the check and by a run alike (`as_written`), so a run leaves such code as it is.
 - **The lock is the declaration's,** which a person moves on purpose (DEC-005 point 7).
   The command reads the brand at the versions it names, and never moves it.
 - **A run** resolves every token the brand exports, and every other role of the
@@ -53,7 +54,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from _lib import fingerprint, keys, libraries, records, tokens, values
+from _lib import fingerprint, keys, libraries, records, series, tokens, values
 from _lib import location as loc
 from _lib.files import (
     FORMAT,
@@ -227,6 +228,10 @@ def out_problem(root: Path, location: str, out: str) -> str | None:
         # The location's folder of pieces (`pipeline.PIECES`, not imported: a command that
         # writes code measures no text).
         ("pieces", "lies in the folder of pieces, whose files the piece's commands write"),
+        (
+            series.FOLDER,
+            "lies in the folder of series, whose files a person and the series' commands write",
+        ),
     ):
         inside = f"{location}/{folder}"
         if out == inside or out.startswith(f"{inside}/"):
@@ -450,7 +455,8 @@ def _brand(
         )
     if FOUNDATIONS not in reached:
         raise CodeRefused(
-            f"{declaration.file}: the brand {declaration.brand} builds on no `{FOUNDATIONS}`, "
+            f"{declaration.file}: the brand {held.said(declaration.brand)} builds on no "
+            f"`{FOUNDATIONS}`, "
             f"which declares the roles it gives values"
         )
     folders = {
@@ -458,7 +464,7 @@ def _brand(
         for name, version in declaration.lock.items()
     }
     try:
-        scope = tokens.read_scope(folders, root=root)
+        scope = tokens.read_scope(folders, root=root, placed=held.places)
         return tokens.read_brand(
             folders[declaration.brand],
             scope,
@@ -469,7 +475,7 @@ def _brand(
         )
     except tokens.TokenError as exc:
         raise CodeRefused(
-            f"the brand {declaration.brand} {brand_version} cannot be resolved: {exc}"
+            f"the brand {held.said(declaration.brand, brand_version)} cannot be resolved: {exc}"
         ) from exc
 
 
@@ -490,22 +496,26 @@ def _check_lock(held: libraries.Held, declaration: Declaration) -> set[str]:
         seen.add(name)
         if name not in lock:
             raise CodeRefused(
-                f"{file}: the lock names no version of `{name}`, which the code needs: add "
+                f"{file}: the lock names no version of {held.said(name)}, which the code needs: "
+                f"add "
                 f"it, at the version the code should hold"
             )
         try:
             version = libraries.Version.parse(lock[name])
         except ValueError as exc:
-            raise CodeRefused(f"{file}: the lock names `{name}: {lock[name]}`: {exc}") from exc
+            raise CodeRefused(
+                f"{file}: the lock names `{name}: {lock[name]}` of {held.said(name)}: {exc}"
+            ) from exc
         if version not in held.folders.get(name, {}):
             raise CodeRefused(
-                f"{file}: the lock names {name}@{version}, which the project does not hold: "
+                f"{file}: the lock names {held.said(name, version)}, which the project does not "
+                f"hold: "
                 f"bring it in, or move the lock"
             )
         why = held.unreadable(name, version)
         if why is not None:
             raise CodeRefused(
-                f"{file}: the lock names {name}@{version}, which cannot be read: {why}"
+                f"{file}: the lock names {held.said(name, version)}, which cannot be read: {why}"
             )
         library = found[name] = held.library(name, version)
         for need in library.builds_on:
@@ -515,8 +525,9 @@ def _check_lock(held: libraries.Held, declaration: Declaration) -> set[str]:
         locked = libraries.Version.parse(lock[need.name])
         if locked.major != need.major:
             raise CodeRefused(
-                f"{file}: the lock does not fit: {library.label} builds on `{need.name}` "
-                f"{need.major}, but the lock names {need.name}@{locked}"
+                f"{file}: the lock does not fit: {held.said(library.name, library.version)} builds "
+                f"on {held.said(need.name)} {need.major}, but the lock names "
+                f"{held.said(need.name, locked)}"
             )
     reached, todo = set(), [declaration.brand]
     while todo:

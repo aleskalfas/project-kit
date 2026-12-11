@@ -1,6 +1,6 @@
 # Overview of the analysis of visual-communication
 
-<!-- pkit:overview reads=5 fingerprint=sha256:0c86d6d3cac2b19b8495eeec2924a3b2eb07c71b1265c2c99d855a572f0aea54 -->
+<!-- pkit:overview reads=5 fingerprint=sha256:9b49c81e90c2efc614e887a475cdbd1f8cea9053a84682fff9d10c3d8736c940 -->
 
 [Visual work keeps its content and its look as data, and renderers only project it](../../../../.pkit/capabilities/visual-communication/decisions/DEC-001-visual-communication-discipline.md).
 
@@ -67,6 +67,7 @@ Draw a piece in each brand, mode, language and renderer it needs, hand it out as
 - [UC-100 — Take back what people changed where a piece is drawn](../use-case-model/use-cases/030-draw-and-hand-out/UC-100-take-back-edits.md)
 - [UC-101 — Give a piece in a second language](../use-case-model/use-cases/030-draw-and-hand-out/UC-101-give-second-language.md)
 - [UC-102 — Hand out a piece as a PDF for each language](../use-case-model/use-cases/030-draw-and-hand-out/UC-102-hand-out-pdf.md)
+- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md) ([not built yet](#not-built-yet): step 1, step 2, step 4, variant 1a, variant 4a, variant 5a, variant 5c)
 
 **Its journeys:**
 
@@ -134,6 +135,18 @@ flowchart LR
   step_1 --> step_2
   step_2 --> step_3
 ```
+
+### Not built yet
+
+What the use cases describe and the system does not do yet, each with the record that decides it and the issue that tracks it (software-analysis DEC-001 point 1):
+
+- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): step 1, decided by `visual-communication:DEC-085#1`, tracked in `#3857`
+- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): step 2, decided by `visual-communication:DEC-085#2`, tracked in `#3856`
+- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): step 4, decided by `visual-communication:DEC-085#3`, tracked in `#3858`
+- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): variant 1a, decided by `visual-communication:DEC-085#5`, tracked in `#3856`
+- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): variant 4a, decided by `visual-communication:DEC-085#3`, tracked in `#3859`
+- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): variant 5a, decided by `visual-communication:DEC-085#1`, tracked in `#3857`
+- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): variant 5c, decided by `visual-communication:DEC-085#4`, tracked in `#3857`
 
 ### Diagrams
 

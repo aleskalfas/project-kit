@@ -6,6 +6,8 @@ date: 2026-10-30
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [ADR-114](ADR-114-ci-test-selection.md).** A pull request's full run may run in its slices and remainder only the tests its change can reach. For such a run, point 1's "together are the whole run" is overturned. So is point 5's "A slice that runs no test fails", for a slice whose share of the kept tests is empty. A slice that collects no test still fails. So is what the Summary, points 3, 5 and 8 and the Implications' "The aggregator" say of the parts holding the whole suite. Where selection or finding a miss needs it, what point 2 lets or forbids jobs to read or do is overturned too. So is what point 3 has parts attest. The alternative "Run only the tests a change can reach" is overturned whole, with the sentences on #2330 in the Context and the Rationale. The rest stands.
+
 ## Summary
 
 **In plain terms:** a full run of the required check runs the check aggregator as four parallel jobs, instead of whole on one machine:
@@ -122,7 +124,7 @@ Exactly one of them runs. The short form's step runs only where a pull request's
 - **A new head on a pull request cancels the older run.** The runs on one pull request share a concurrency group. A run for a new head, a `synchronize` event, cancels any run of this workflow still going in it, so a superseded head holds no runner. A cancelled full run leaves the next run full, as an unfinished one would. A cancelled short run is passed over, as any short run is, since the next short check runs again all it ran.
 - **A run for the same head cancels nothing.** A label added or removed, or the pull request reopened, starts a run on the head the pull request still has. It waits for the run going to end, and its decider can then give it the short check. So no cancelled part and no failed `checks` lands on the current head, where the project-management capability's checks of a head would read them as failed. The group holds one waiting run, and a newer run takes the place of a waiting one. A waiting run has started no job, so the one displaced leaves nothing on the head, and the newer one reports for the same head or a newer one.
 - **A merge queue's run and a run on `main` cancel nothing, and nothing cancels them.** Each takes a concurrency group of its own, keyed on its run's id, so no other run shares it. A group drops a waiting run when a newer one comes, even where it cancels nothing in progress, so a group shared by the pushes to `main` could drop one of them. The run on `main` after each landing is the backstop that ADR-067 point 7 names.
-- **Time limits.** Each job but `checks` stops after 30 minutes, more than twice what a slice should take on a slow runner. `checks` stops after 5. A job stopped so fails `checks`, where a hung test today holds its runner for GitHub's default of six hours. The deciding step keeps ADR-067's bound of fifteen minutes on `pkit friction since`.
+- **Time limits.** Each job but `checks` stops after 45 minutes, three times what a slice should take on a slow runner. `checks` stops after 5. A job stopped so fails `checks`, where a hung test today holds its runner for GitHub's default of six hours. The deciding step keeps ADR-067's bound of fifteen minutes on `pkit friction since`.
 
 ## Rationale
 

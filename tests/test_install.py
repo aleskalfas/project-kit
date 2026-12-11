@@ -22,7 +22,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from project_kit import agents_overlay, install, router, session_guard
+from project_kit import agents_overlay, harness_support, install, router, session_guard
 from project_kit.cli import main
 
 
@@ -423,6 +423,20 @@ def test_install_kit_renders_runtime_ignore_gitignore(tmp_target: Path) -> None:
 def test_install_kit_dry_run_does_not_render_gitignore(tmp_target: Path) -> None:
     install.install_kit(tmp_target, dry_run=True)
     assert not (tmp_target / ".pkit" / ".gitignore").exists()
+
+
+@pytest.mark.usefixtures("stub_adapter_primitives")
+def test_init_prints_each_harness_requirement_the_harness_leaves_unmet(tmp_target: Path) -> None:
+    """Install shows the harness report's unmet and indeterminate requirements, from
+    the files it installed, as a warning that fails nothing (COR-047 point 8; #1864)."""
+    result = CliRunner().invoke(main, ["init"])
+
+    assert result.exit_code == 0, result.output
+    unmet = [found for adapter in harness_support.report(tmp_target) for found in adapter.unmet]
+    assert unmet, "the shipped adapter leaves requirements unconfirmed"
+    printed = {tuple(line.split()[:2]) for line in result.output.splitlines() if line.strip()}
+    for found in unmet:
+        assert (found.result, found.requirement.id) in printed, found.requirement.id
 
 
 def test_find_target_root_resolves_git_repo(tmp_target: Path) -> None:

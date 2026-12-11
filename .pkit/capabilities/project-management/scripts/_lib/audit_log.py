@@ -7,7 +7,10 @@ builder and its one parser. Two seams post events through it, and each keeps a
 fold of its own:
 
   * the ownership seam (``_lib/instance_ownership``, [pkit:ADR-041] point 3):
-    ``claim``, ``handoff``, ``abandon`` and ``release`` on an issue of work;
+    ``claim``, ``handoff``, ``abandon`` and ``release`` on an issue of work,
+    and, in a project with a topology, ``renew``, by which the owner's work
+    renews its claim on a Task ([project-management:DEC-059-topology-of-seats]
+    point 9);
   * the state-issue seam (``_lib/state_issues``, [pkit:ADR-071] point 5):
     ``state-claim``, ``state-release``, ``state-force-release`` and
     ``state-session`` on a state issue ([project-management:DEC-058-state-issues],
@@ -87,7 +90,11 @@ _OWNER_FIELDS = ("instance", "seat", "seat_number", "clone", "name", "id")
 
 #: Every event type the facility builds, by name. The ownership types keep
 #: the names DEC-043 point 3 gives them. A handoff's seat, number and key are
-#: those of the instance it goes to (ADR-041 point 7).
+#: those of the instance it goes to (ADR-041 point 7), and its reason is the one
+#: `handoff-issue --to-instance` is given, so the event is the handoff's record.
+#: A renewal names the seat, its number and the key of the claim it renews
+#: (DEC-059 point 9). Like every ownership event, it reads as one line, so the
+#: renewals a Task's work posts do not flood its timeline (DEC-044 point 4).
 EVENT_TYPES: dict[str, EventType] = {
     t.name: t
     for t in (
@@ -95,12 +102,13 @@ EVENT_TYPES: dict[str, EventType] = {
         EventType(
             "handoff",
             OWNERSHIP,
-            ("instance", "to", "seat", "seat_number", "clone", "name", "id"),
+            ("instance", "to", "seat", "seat_number", "clone", "name", "reason", "id"),
             ("instance", "to"),
             "🤝",
         ),
         EventType("abandon", OWNERSHIP, _OWNER_FIELDS, ("instance",), "🚪"),
         EventType("release", OWNERSHIP, _OWNER_FIELDS, ("instance",), "✅"),
+        EventType("renew", OWNERSHIP, _OWNER_FIELDS, ("instance",), "🔄"),
         EventType(
             "state-claim",
             STATE_ISSUE,

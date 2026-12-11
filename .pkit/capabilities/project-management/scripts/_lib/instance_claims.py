@@ -34,8 +34,12 @@ claims, with no write, even where the same clone takes the seat again (point
 A planner's seat files with no owner, so its work enters the shared
 pool, and a lead's seat files with no owner the work it leaves to its workers
 ([project-management:DEC-081-delegation-between-seats] point 3). Every other
-filing claims at filing; a worker claims at ``start-work`` (point 7). Renewal, lapse and parking
-are not built yet. The reading carries the pools the topology declares, and
+filing claims at filing; a worker claims at ``start-work`` (point 7). The
+reading carries what decides a claim's lapse (``_lib/claim_lapse``): the
+topology's limit and GitHub's time of reading, read once in the run, and each
+fold of an issue passes them with whether the issue is a Task In Progress, so a
+claim its work has not renewed within the limit no longer counts (point 9).
+Parking is not built yet. The reading carries the pools the topology declares, and
 the seat the pools it serves ([project-management:DEC-061-pools-of-workers]
 point 1). Where this code cannot read the topology in full, the reading
 carries the clause a command that takes refuses with (DEC-061 point 9): the
@@ -80,7 +84,15 @@ came before the other's claim keeps its claim, and the fold shows both.
 ``bypassable-with-audit`` (DEC-014): a bypass carries a reason, posted on the
 issue as an audit comment before the command writes. In a project with a
 topology, a claim that does not count is no claim, and one the fold cannot
-judge refuses as one that counts (ADR-041 point 5).
+judge refuses as one that counts (ADR-041 point 5). Where it passes a command
+on a Task In Progress this clone's claim holds, it renews the claim, where its
+last renewal is older than a part of the limit (``_lib/claim_renewal``,
+DEC-059 point 9). The landing command's whole
+run, and ``done-work``'s merge and the moves after it, are outside the guard,
+since the person's authorisation decides a merge
+([project-management:DEC-093-landing-anywhere-without-ci] point 1). A merge of an
+issue another instance owns posts the merge comment instead, which names the seat
+the landing clone holds, or that it holds none (:func:`post_merge_comment`).
 
 **The owner is the assignee paired with an instance** (DEC-035 point 2). A clone
 claims only an issue assigned to its own account, so a marker the fold trusts
@@ -166,7 +178,16 @@ from typing import Any
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from _lib import audit, issue_list, provenance, state_issues, summary_retries, topology
+from _lib import (
+    audit,
+    claim_lapse,
+    claim_renewal,
+    issue_list,
+    provenance,
+    state_issues,
+    summary_retries,
+    topology,
+)
 from _lib import instance_ownership as ownership
 from _lib.comment import post_audit_once
 from _lib.instance_identity import (
@@ -182,9 +203,12 @@ from _lib.membership import format_unresolved
 SETTINGS_RELATIVE = "project/instance-ownership.yaml"
 
 #: The fields a read of an issue takes beside its comment log: who it is
-#: assigned to, its labels and its body (the mirror's home). The log, the event
-#: log a fold reads, is read whole through the shared reader (ADR-041 point 1).
-VIEW_FIELDS = "assignees,labels,body"
+#: assigned to, its labels and its body (the mirror's home), and what tells
+#: whether it is a Task In Progress, whose claim lapses (``_lib/claim_lapse``):
+#: its title, state and milestone, and the node id and address by which its
+#: card is read where the board carries the state. The log, the event log a fold
+#: reads, is read whole through the shared reader (ADR-041 point 1).
+VIEW_FIELDS = "assignees,labels,body,title,state,milestone,id,url"
 
 # Outcomes. A claim ends CLAIMED, HELD, ELSEWHERE, NOT_CLAIMED, LOST or FAILED; a
 # release ends RELEASED, NOTHING, NOT_RELEASED or FAILED.
@@ -252,6 +276,12 @@ class Topology:
     #: Each seat's state issue, by the seat's name, as the topology names it:
     #: where the pool finds each seat's region in a listing (ADR-108 point 7).
     seat_issues: Mapping[str, int] = field(default_factory=dict[str, int])
+    #: The topology's seats, in its order, each with its number: where a
+    #: handoff finds the seat it hands to by its number (DEC-059 point 6).
+    seats: tuple[topology.Seat, ...] = ()
+    #: What decides a claim's lapse, read once in the run, or None where no
+    #: lapse is judged (DEC-059 point 9).
+    lapse: claim_lapse.Reading | None = None
 
 
 @dataclass(frozen=True)
@@ -309,6 +339,11 @@ class Clone:
     #: Where owner summaries live, as the topology records it, or None where it
     #: records none and pkit writes no summary (DEC-086 point 2).
     summary: str | None = None
+    #: The topology's seats, in its order, where the clone holds one of them.
+    seats: tuple[topology.Seat, ...] = ()
+    #: What decides a claim's lapse, read once in the run, or None where the
+    #: fold judges no lapse (DEC-059 point 9).
+    lapse: claim_lapse.Reading | None = None
 
     @property
     def files_unowned(self) -> bool:
@@ -515,6 +550,7 @@ def no_user_clone(
         refusal=reading.refusal if reading is not None else None,
         login_cause=login_cause,
         reads_only=True,
+        lapse=reading.lapse if reading is not None else None,
         quiet=reading is None and not holds and hint is None,
     )
 
@@ -537,6 +573,8 @@ def seat_clone(reading: Topology, capability_root: Path, login: str | None) -> C
         pools=reading.pools,
         refusal=reading.refusal,
         summary=reading.summary,
+        seats=reading.seats,
+        lapse=reading.lapse,
     )
 
 
@@ -615,6 +653,10 @@ def read_topology(
         seat_issues={
             s.name: s.state_issue for s in snap.topology.seats if s.state_issue is not None
         },
+        seats=snap.topology.seats,
+        lapse=claim_lapse.Reading(
+            capability_root, config, snap.topology.claim_lapse, _runner(config)
+        ),
     )
 
 
@@ -1055,14 +1097,10 @@ def guard(
     if issue is None:
         why = f"{unread}, so whose it is cannot be told"
     else:
-        assignees = _assignees(issue)
-        account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
-        resolution = _resolve(issue, account, clone)
-        if not resolution.claimants:
-            return Guard(PASSED)
-        first = min(resolution.claimants)
-        if account == clone.login and first == clone.instance and first in resolution.owners:
-            return Guard(PASSED)
+        found = _other_owner(issue, clone)
+        if found is None:
+            return Guard(PASSED, notes=() if dry_run else _renew_when_due(gh, n, issue, clone))
+        resolution, first, account = found
         # Another seat's claim holds the issue: a summary that does not name it
         # is mended, from this fold (DEC-086 point 5). A dry run writes nothing.
         mended = () if dry_run else tuple(_mend(gh, n, issue, clone, resolution))
@@ -1104,6 +1142,133 @@ def guard(
         f"[warn] ownership: {why}, and {flag} let this clone, {me}, act on it. "
         "The reason is on the issue.",
         notes,
+    )
+
+
+def _renew_when_due(gh: Run, n: int, issue: dict, clone: Clone) -> tuple[str, ...]:
+    """Renew this clone's claim on ``issue``, a Task In Progress its claim
+    holds, where the claim's last renewal is older than a part of the limit, as
+    a command that acts as the Task's owner does (DEC-059 point 9). The line of
+    a renewal posted or failed, or none."""
+    seat, lapse = clone.seat, clone.lapse
+    if seat is None or lapse is None or clone.key is None or clone.login is None:
+        return ()
+    decided = claim_renewal.decide(
+        _resolve(issue, clone.login, clone), clone.instance, n, only_when_due=True
+    )
+    if decided.outcome != claim_renewal.RENEW:
+        return ()
+    posted = claim_renewal.post(
+        gh,
+        n,
+        instance=clone.instance,
+        seat=seat.name,
+        seat_number=seat.number,
+        key=clone.key,
+        limit=lapse.limit,
+        versions=_versions(clone),
+    )
+    return (posted.line,)
+
+
+def _other_owner(
+    issue: dict, clone: Clone
+) -> tuple[ownership.OwnershipResolution, int, str | None] | None:
+    """The claim that holds ``issue`` where it is not this clone's, as the clash
+    guard folds it: the fold, the instance whose claim wins and the account whose
+    markers were folded. None where no claim holds the issue, or this clone's does."""
+    assignees = _assignees(issue)
+    account = clone.login if clone.login in assignees else (assignees[0] if assignees else None)
+    resolution = _resolve(issue, account, clone)
+    if not resolution.claimants:
+        return None
+    first = min(resolution.claimants)
+    if account == clone.login and first == clone.instance and first in resolution.owners:
+        return None
+    return resolution, first, account
+
+
+# ---- the merge of an issue another instance owns (DEC-093 point 1) --------------
+
+#: The writer named in the key of the merge comment.
+MERGE_COMMENT_WRITER = "landed-from-another-clone"
+
+
+@dataclass(frozen=True)
+class Elsewhere:
+    """Whose an issue a merge lands is, where it is not this clone's: ``owner`` names
+    the other instance, as a line names it, or is empty where no other instance owns
+    the issue; ``unread`` says why whose it is could not be told, or is empty."""
+
+    owner: str = ""
+    unread: str = ""
+
+
+def owned_elsewhere(
+    issue_number: int, clone: Clone, config: dict, *, run: Run | None = None
+) -> Elsewhere:
+    """Whether another instance owns ``issue_number``, folded as the clash guard
+    folds it, read before a merge that lands it. The clash guard does not refuse the
+    merge (DEC-093 point 1), so the merge comment says who landed it instead
+    (:func:`merge_comment`). Writes nothing."""
+    gh = run or _runner(config)
+    issue, unread = _read(gh, issue_number)
+    if issue is None:
+        return Elsewhere(unread=unread)
+    found = _other_owner(issue, clone)
+    if found is None:
+        return Elsewhere()
+    resolution, first, account = found
+    whose = f" of @{account}" if account and account != clone.login else ""
+    return Elsewhere(owner=f"{_owner(resolution, first)}{whose}")
+
+
+def landed_from(clone: Clone) -> str:
+    """How the merge comment names the clone that landed the merge: the seat it
+    holds, or that it holds none, and never a path on its machine (DEC-093 point 1)."""
+    if clone.seat is not None:
+        return f"a clone that holds seat {clone.seat.name}"
+    return "a clone that holds no seat"
+
+
+def merge_comment(issue_number: int, pr_number: int, owner: str, clone: Clone) -> tuple[str, str]:
+    """The comment a merge of ``pr_number`` posts on ``issue_number``, which
+    ``owner`` owns, and its key: it names the clone that landed it, since the clash
+    guard did not refuse the merge (DEC-093 point 1). The key makes a run that
+    completes the merge post it once."""
+    key = audit.audit_key(MERGE_COMMENT_WRITER, str(issue_number), str(pr_number))
+    body = (
+        f"[merge] PR #{pr_number} merged for #{issue_number}, which {owner} owns, from "
+        f"{landed_from(clone)}. The person's authorisation decides a merge, so the "
+        "clash guard does not refuse it on another instance's issue "
+        "([project-management:DEC-093-landing-anywhere-without-ci] point 1).\n\n"
+        f"{key}"
+    )
+    return key, body
+
+
+def post_merge_comment(
+    issue_number: int,
+    pr_number: int,
+    owner: str,
+    clone: Clone,
+    config: dict,
+    *,
+    run: Run | None = None,
+) -> bool:
+    """Post :func:`merge_comment` on the issue, once however many runs complete the
+    merge. False where it could not be posted."""
+    gh = run or _runner(config)
+    key, body = merge_comment(issue_number, pr_number, owner, clone)
+    return post_audit_once(
+        "issue",
+        issue_number,
+        key,
+        body,
+        config,
+        run=lambda args, _c, **_k: gh(args),
+        present_note=f"[ok] ownership: the merge comment is on #{issue_number} already.",
+        posted_note=f"[ok] ownership: the merge comment on #{issue_number} names who landed it.",
     )
 
 
@@ -1420,7 +1585,7 @@ def _mirror(gh: Run, n: int, clone: Clone, issue: dict, account: str | None) -> 
     body = provenance.stamp(head, _versions(clone))
     if body == current:
         return []
-    failure = _write_body(gh, n, body)
+    failure = write_body(gh, n, body)
     if failure is None:
         return []
     return [
@@ -1528,14 +1693,14 @@ def put_summary(
     new = _with_block(body, seat, versions)
     if new is None:
         return None
-    failure = _write_body(gh, n, new)
+    failure = write_body(gh, n, new)
     if failure is not None:
         return failure
     again = _read_body(gh, n)
     if again is None:
         return None
     newer = _with_block(again, seat, versions)
-    return None if newer is None else _write_body(gh, n, newer)
+    return None if newer is None else write_body(gh, n, newer)
 
 
 def _with_block(body: str, seat: str | None, versions: provenance.Versions) -> str | None:
@@ -1951,7 +2116,7 @@ def _versions(clone: Clone) -> provenance.Versions:
     return provenance.read_versions(clone.capability_root)
 
 
-def _write_body(gh: Run, n: int, body: str) -> str | None:
+def write_body(gh: Run, n: int, body: str) -> str | None:
     """Write ``body`` back through a temporary file, as every body write does
     (``--body-file``); the failure, or None."""
     with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8", delete=False) as f:
@@ -1968,13 +2133,16 @@ def _write_body(gh: Run, n: int, body: str) -> str | None:
 def _resolve(issue: dict, account: str | None, clone: Clone) -> ownership.OwnershipResolution:
     """The issue's owners, folded by the seam: the markers ``account`` wrote,
     or the labels, as the clone's substrate selects. In a project with a
-    topology, each claim is judged against the seats' holders."""
+    topology, each claim is judged against the seats' holders, and, where the
+    run reads what decides a lapse, whether it lapsed (DEC-059 point 9)."""
+    lapse = clone.lapse.of(issue) if clone.lapse is not None and clone.holders is not None else None
     return ownership.resolve_owner(
         comments=_comments(issue),
         labels=_labels(issue),
         assignee_login=account,
         selector=clone.substrate,
         holders=clone.holders,
+        lapse=lapse,
     )
 
 
@@ -1998,7 +2166,7 @@ def _read(gh: Run, n: int) -> tuple[dict | None, str]:
     log = ownership.read_log(n, gh)
     if not log.complete:
         return None, f"#{n}'s comment log could not be read whole ({log.cause})"
-    return {**data, "comments": list(log.comments)}, ""
+    return {**data, "number": n, "comments": list(log.comments)}, ""
 
 
 def _assignees(issue: dict) -> list[str]:

@@ -634,7 +634,7 @@ def test_a_finding_on_a_versions_picture_lies_in_it_and_asks_for_attention_once_
         assert findings.as_read(finding, released=False)[1] == findings.FAILS
         read, level = findings.as_read(finding, released=True)
         assert level == findings.ATTENTION
-        assert read.who == "the owner of `parts`, who corrects it in a new release"
+        assert read.who == "the releaser of `parts`, who corrects it in a new release"
     assert file_finding.file == "visual/libraries/ours/parts/1.0.0/pictures/photo.png"
 
 

@@ -284,7 +284,8 @@ EXPORT_AGAIN = "run `pkit visual export flow`, which makes the copy again"
 
 #: What a fix adds where the piece's lock differs from the one its copy was made under.
 WAYS_PAST_THE_GATE = (
-    "write back the lock of version 1, foundations@1.0.0, test-brand@1.0.0, tests@1.0.0, which "
+    "write back the lock of version 1, `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`), which "
     f"is no move of it, and {EXPORT_AGAIN}; or run `pkit visual upgrade flow` to propose a move "
     "of the lock"
 )
@@ -419,8 +420,11 @@ def test_a_copy_stale_by_its_lock_names_the_lock_and_both_ways_past_the_export_s
     [finding] = owed(root)
     assert finding["label"] == "current-copy-stale"
     assert "`piece.yaml` changed" in finding["message"]
-    assert "`library.yaml` of tests@1.0.0 is no longer read" in finding["message"]
-    assert "`library.yaml` of tests@1.1.0 is read now" in finding["message"]
+    assert (
+        "`library.yaml` of `tests@1.0.0` (at `tests/parts`) is no longer read"
+        in (finding["message"])
+    )
+    assert "`library.yaml` of `tests@1.1.0` (at `tests/parts`) is read now" in finding["message"]
     assert finding["message"].endswith(f" — {WAYS_PAST_THE_GATE}")
     assert run_main(export, PIECE, cwd=root).returncode == 1
     move_lock(root, "1.0.0")
@@ -729,7 +733,7 @@ OWN_STAMP = f"{PIECE_FOLDER}/components/stamp.yaml"
         pytest.param(
             "tests/stamp",
             "warning",
-            " — for the owner of `tests`, who corrects it in a new release",
+            " — for the releaser of `tests` (at `tests/parts`), who corrects it in a new release",
             id="released",
         ),
     ],
@@ -737,7 +741,7 @@ OWN_STAMP = f"{PIECE_FOLDER}/components/stamp.yaml"
 def test_a_copy_made_with_a_number_let_through_fails_where_the_project_corrects_the_component(
     tmp_path: Path, use: str, severity: str, who: str
 ) -> None:
-    """It fails where the project can correct the component, and asks the owner of a released
+    """It fails where the project can correct the component, and asks the releaser of a released
     library for attention (DEC-016 point 6, DEC-002 point 7)."""
     root = let_through(tmp_path, use)
     [finding] = [each for each in owed(root) if each["label"] == "current-copy-let-through"]
@@ -1124,7 +1128,8 @@ AT_THE_FIELD = f"{RECORD}#handed-out"
 RESTORE_THE_FILE = "restore it from the repository's history, as it was handed out"
 RESTORE_THE_RECORD = f"restore what {RECORD} kept of version 1 from the repository's history"
 WRITE_BACK = (
-    "write back the lock of version 1, foundations@1.0.0, test-brand@1.0.0, tests@1.0.0, which "
+    "write back the lock of version 1, `foundations@1.0.0` (at `standard/foundations`), "
+    "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`), which "
     "is no move of it"
 )
 CONFLICT = "pkit_schema: visual-communication:exports\n<<<<<<< HEAD\nversions: []\n"

@@ -54,7 +54,7 @@ The check list is data-driven from the capability's schemas plus the adopter con
 - In label-fallback mode (no Projects v2 board configured): create `priority:<value>` and `workstream:<value>` labels from the relevant schema entries and adopter config. Skip existing.
 - Optional `--with-starter-epic` flag files a starter EPIC titled `[EPIC] Methodology adoption — initial hierarchy` so subsequent Task filings have a default parent. The flag is the user's PM-authorisation gesture per [project-management:DEC-008-pm-and-implementer-roles] (EPICs are PM-authority filing; the flag opts in explicitly).
 
-Adding a new bootstrap operation (e.g., creating board fields if a board configures one) is the same-PR-as-methodology-change discipline.
+Adding a new bootstrap operation (e.g., creating board fields if a board configures one) is the same-PR-as-methodology-change discipline. Bootstrap also creates project-management's own contributed label, or asks the person at a terminal which name to give it, or none, and records the answer in project-management's configuration. A re-run asks only while no answer counts, and creates nothing where a marked label stands under the name that counts (refinement per [project-management:DEC-100-escalation-label-name] point 2).
 
 ### `scripts/migrate.py` — adopter-state reconciliation
 

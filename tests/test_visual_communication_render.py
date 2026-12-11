@@ -1,7 +1,8 @@
 """`pkit visual render <piece>` (visual-communication DEC-002 point 5, DEC-003 point 9,
-DEC-005 points 13 and 14): the lock moved and written, the findings record, the previews,
-and what it prints. Run in this process, the SVG renderer standing in for the import a run
-makes when it draws, and the test producer registered."""
+DEC-005 points 13 and 14, DEC-087): the lock moved and written, the findings record, the
+previews, a PDF preview when asked, and what it prints. Run in this process, the SVG and PDF
+renderers standing in for the import a run makes when it draws, and the test producer
+registered."""
 
 from __future__ import annotations
 
@@ -17,9 +18,11 @@ import pytest
 
 from tests import visual_communication_producer as producer
 from tests.in_process import load, run_main
+from tests.test_visual_communication_pdf import read as read_pdf
 from tests.test_visual_communication_pipeline import (
     BLOCKS,
     CONFLICTED,
+    EXPORTS_FOLDER,
     LONG,
     NET,
     PATTERNS,
@@ -52,10 +55,11 @@ from tests.visual_communication_project import (
 )
 from tests.visual_communication_writes import FULL, failing
 
-script, svg, seam, framing, files, reading, pl, checks, libraries = load(
+script, svg, pdf, seam, framing, files, reading, pl, checks, libraries = load(
     "visual-communication",
     "render.py",
     "plugins.svg",
+    "plugins.pdf",
     "plugins.seam",
     "framing",
     "files",
@@ -74,13 +78,14 @@ LOCATION = RECORDED_DEFAULT
 
 @pytest.fixture(autouse=True)
 def plugins(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """The renderer stands in for the import a run makes when it draws, and the test
+    """The renderers stand in for the import a run makes when it draws, and the test
     producer is registered, for the length of the test."""
-    importable(monkeypatch, svg)
+    importable(monkeypatch, svg, pdf)
     producer.register(seam)
     yield
     seam.unregister(producer.NAME)
     seam.unregister("svg")
+    seam.unregister("pdf")
 
 
 def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -139,7 +144,8 @@ def test_it_draws_a_figure_of_steps_and_a_callout_over_a_produced_picture(
     # Without a lock, the piece's picture cannot be produced: the first render writes it.
     assert shown.stdout.splitlines()[:2] == [
         LOCATION,
-        "lock: foundations 1.0.0, test-brand 1.0.0, tests 1.0.0",
+        "lock: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)",
     ]
     assert (root / PIECE_FOLDER / "piece.yaml").read_text(encoding="utf-8") == (
         piece_yaml + "lock:\n  foundations: 1.0.0\n  test-brand: 1.0.0\n  tests: 1.0.0\n"
@@ -252,7 +258,10 @@ def test_a_drafts_lock_moves_to_the_newest_in_its_major_keeping_every_other_byte
     before = path.read_text(encoding="utf-8")
     shown = run(root, PIECE)
     assert shown.returncode == 0, shown.stderr
-    assert "lock: foundations 1.0.0, test-brand 1.0.0, tests 1.1.0" in shown.stdout
+    assert (
+        "lock: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.1.0` (at `tests/parts`)"
+    ) in shown.stdout
     assert path.read_text(encoding="utf-8") == before.replace("tests: 1.0.0", "tests: 1.1.0")
     assert files.shape_problems(reading.read_yaml(path), "piece") == []
 
@@ -300,7 +309,7 @@ def test_a_final_or_a_published_lock_that_cannot_be_drawn_refuses_and_says_the_s
     assert shown.stdout == ""
     assert shown.stderr == (
         f"error: visual/pieces/flow/piece.yaml: the piece is {state}, so no render moves its "
-        f"lock: the lock names test-brand@2.0.0, which the project does not hold: "
+        "lock: the lock names `test-brand@2.0.0`, which the project does not hold: "
         f"restore it\n"
     )
     assert (root / PIECE_FOLDER / "piece.yaml").read_bytes() == before
@@ -388,7 +397,7 @@ def test_the_previews_of_before_are_replaced(tmp_path: Path) -> None:
     [
         pytest.param(
             {"lock": {"foundations": "1.0.0", "test-brand": "2.0.0", "tests": "1.0.0"}},
-            "visual/pieces/flow/piece.yaml: the lock names test-brand@2.0.0, which the "
+            "visual/pieces/flow/piece.yaml: the lock names `test-brand@2.0.0`, which the "
             "project does not hold",
             id="brand-not-held",
         ),
@@ -603,7 +612,8 @@ def test_a_draft_is_held_back_from_a_patterns_version_under_which_an_item_clashe
 
     assert shown.returncode == 0, shown.stderr
     said = (
-        f"{AT_LOCK} the render held back {PATTERNS}@1.1.0: under it, the item "
+        f"{AT_LOCK} the render held back `{PATTERNS}@1.1.0` (at `{PATTERNS}/parts`): under it, "
+        "the item "
         f"`body.items[a]` carries `size`, which both its component `{BLOCKS}/sized` and its "
         "list declare"
     )
@@ -657,7 +667,8 @@ def test_a_draft_is_held_back_from_a_blocks_version_that_draws_an_ends_list_twic
 
     assert shown.returncode == 0, shown.stderr
     said = (
-        f"{AT_LOCK} the render held back {BLOCKS}@1.1.0: under it, the end `from` of the "
+        f"{AT_LOCK} the render held back `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): under it, the "
+        "end `from` of the "
         "tie `body.links[ab]` would not be found; the end `to` of the tie `body.links[ab]` "
         "would not be found"
     )
@@ -685,8 +696,11 @@ def test_a_loss_only_both_newest_versions_show_holds_back_the_later_library_alon
     assert shown.returncode == 0, shown.stderr
     lines = shown.stdout.splitlines()
     assert lines[1:3] == [
-        f"lock: foundations 1.0.0, {BLOCKS} 1.0.0, {PATTERNS} 1.1.0, test-brand 1.0.0",
-        f"{AT_LOCK} the render held back {BLOCKS}@1.1.0: under it, the end `from` of the "
+        f"lock: `foundations@1.0.0` (at `standard/foundations`), "
+        f"`{BLOCKS}@1.0.0` (at `{BLOCKS}/parts`), "
+        f"`{PATTERNS}@1.1.0` (at `{PATTERNS}/parts`), `test-brand@1.0.0` (at `test-brand/brand`)",
+        f"{AT_LOCK} the render held back `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): under it, the "
+        "end `from` of the "
         "tie `body.links[ab]` would not be found; the end `to` of the tie `body.links[ab]` "
         "would not be found",
     ]
@@ -712,7 +726,10 @@ def test_a_draft_drawn_in_a_mode_only_newer_foundations_hold_moves_its_lock_to_t
     assert shown.returncode == 0, shown.stderr
     assert locked(root) == {**lab_lock(blocks, "1.0.0"), "foundations": "1.1.0"}
     held = [line for line in shown.stdout.splitlines() if "held back" in line]
-    lost = f"{AT_LOCK} the render held back {BLOCKS}@1.1.0: under it, {'; '.join(LOST)}"
+    lost = (
+        f"{AT_LOCK} the render held back `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): under it, "
+        f"{'; '.join(LOST)}"
+    )
     assert held == ([] if blocks == "1.1.0" else [lost])
 
 
@@ -737,7 +754,10 @@ def test_a_draft_drawn_on_an_axis_only_newer_foundations_hold_moves_its_lock_to_
     assert shown.returncode == 0, shown.stderr
     assert locked(root) == {**lab_lock(blocks, "1.0.0"), "foundations": "1.1.0"}
     held = [line for line in shown.stdout.splitlines() if "held back" in line]
-    lost = f"{AT_LOCK} the render held back {BLOCKS}@1.1.0: under it, {'; '.join(LOST)}"
+    lost = (
+        f"{AT_LOCK} the render held back `{BLOCKS}@1.1.0` (at `{BLOCKS}/parts`): under it, "
+        f"{'; '.join(LOST)}"
+    )
     assert held == ([] if blocks == "1.1.0" else [lost])
 
 
@@ -758,10 +778,11 @@ def test_past_its_bound_of_combinations_judged_the_render_keeps_the_lock_and_say
     assert shown.returncode == 0, shown.stderr
     said = (
         f"{AT_LOCK} the search for versions that fit together stopped at its bound, 1 "
-        f"combinations judged, choosing among those of `foundations`, `{BLOCKS}`, `{PATTERNS}`, "
-        "`test-brand`: the lock is kept, with the newest version that fits of each library it "
-        "does not name yet; move the lock by hand, or take the versions no piece needs out of "
-        "the library folder"
+        "combinations judged, choosing among those of `foundations` (at `standard/foundations`), "
+        f"`{BLOCKS}` (at `{BLOCKS}/parts`), `{PATTERNS}` (at `{PATTERNS}/parts`), "
+        "`test-brand` (at `test-brand/brand`): the lock is kept, with the newest version that "
+        "fits of each library it does not name yet; move the lock by hand, or take the versions "
+        "no piece needs out of the library folder"
     )
     assert said in shown.stdout.splitlines()
     assert "held back" not in shown.stdout
@@ -1065,3 +1086,188 @@ def test_a_failed_render_of_a_final_piece_leaves_its_previews_as_they_were(
     assert shown.returncode == 1
     assert FULL in shown.stderr
     assert {path.name: path.read_bytes() for path in (root / PREVIEWS).iterdir()} == before
+
+
+# --- a PDF preview, drawn when asked (DEC-087) --------------------------------------------------
+
+#: The PDF previews of the figure, one for each combination it names, in name order.
+PDF_PREVIEWS = ["flow.preview.en.colour-scheme.dark.pdf", "flow.preview.en.default.pdf"]
+
+
+def pdf_previews(root: Path) -> dict[str, bytes]:
+    folder = root / PREVIEWS
+    return {path.name: path.read_bytes() for path in sorted(folder.glob("*.pdf"))}
+
+
+def said(shown: subprocess.CompletedProcess[str], start: str) -> list[str]:
+    return [line for line in shown.stdout.splitlines() if line.startswith(start)]
+
+
+def shown_text(data: bytes) -> list[list[str]]:
+    """The text each page of a PDF shows, page by page."""
+    file = read_pdf(data)
+    return [file.lines(page) for page in file.pages()]
+
+
+def test_a_render_asked_for_a_pdf_draws_one_for_each_combination_of_a_piece_exporting_none(
+    tmp_path: Path,
+) -> None:
+    """The piece exports SVG alone: any piece may draw a PDF preview (DEC-087 points 1 to 3).
+    Each holds the figure's page, beside the SVG previews, and its path is printed."""
+    root = drawing_project(tmp_path)
+    write_picture(root, framing)
+    assert pl.read_piece(root, "visual", PIECE).exports == ["svg"]
+    shown = run(root, PIECE, "--pdf")
+    assert shown.returncode == 0, shown.stderr
+    drawn = pdf_previews(root)
+    assert sorted(drawn) == PDF_PREVIEWS
+    assert said(shown, "pdf preview: ") == [
+        f"pdf preview: {PREVIEWS}/flow.preview.en.default.pdf",
+        f"pdf preview: {PREVIEWS}/flow.preview.en.colour-scheme.dark.pdf",
+    ]
+    assert sorted(previews(root)) == ["flow.en.colour-scheme.dark.svg", "flow.en.default.svg"]
+    for name, data in drawn.items():
+        [page] = shown_text(data)
+        assert "The flow." in page and "Plan the work." in "".join(page), name
+    file = read_pdf(drawn["flow.preview.en.default.pdf"])
+    info = int(re.findall(r"/Info (\d+) 0 R", file.trailer)[0])
+    assert "/Preview (flow)" in file.value(info)
+    assert drawn["flow.preview.en.default.pdf"] != drawn["flow.preview.en.colour-scheme.dark.pdf"]
+
+
+def test_a_pdf_preview_takes_no_number_records_no_export_and_shows_the_next_ones(
+    tmp_path: Path,
+) -> None:
+    """A preview fills the facts as this clone's next export would, and writes no record of
+    exports, no exported file and no current copy (DEC-087 point 2)."""
+    root = stamped(tmp_path, shows="number", state="published")
+    exported_up_to(root, 41)
+    exported = sorted(path.name for path in (root / EXPORTS_FOLDER).iterdir())
+    shown = run(root, PIECE, "--pdf")
+    assert shown.returncode == 0, shown.stderr
+    drawn = pdf_previews(root)
+    assert sorted(drawn) == PDF_PREVIEWS
+    [page] = shown_text(drawn["flow.preview.en.default.pdf"])
+    assert "v42" in page
+    assert not (root / PIECE_FOLDER / "exports.yaml").exists()
+    assert not (root / PIECE_FOLDER / "current-copy").exists()
+    assert sorted(path.name for path in (root / EXPORTS_FOLDER).iterdir()) == exported
+
+
+def test_a_render_not_asked_for_a_pdf_removes_every_file_from_before_and_names_each_pdf(
+    tmp_path: Path,
+) -> None:
+    """Every render replaces the previews whole, so a PDF preview in the folder was drawn by
+    the latest render (DEC-087 point 5)."""
+    root = drawing_project(tmp_path)
+    write_picture(root, framing)
+    assert run(root, PIECE, "--pdf").returncode == 0
+    again = run(root, PIECE, "--pdf")
+    assert again.returncode == 0, again.stderr
+    assert said(again, "pdf preview removed: ") == []
+    assert sorted(pdf_previews(root)) == PDF_PREVIEWS
+    write(root / PREVIEWS / "flow.notes.txt", "left here")
+    shown = run(root, PIECE)
+    assert shown.returncode == 0, shown.stderr
+    assert pdf_previews(root) == {}
+    assert sorted(path.name for path in (root / PREVIEWS).iterdir()) == [
+        "flow.en.colour-scheme.dark.svg",
+        "flow.en.default.svg",
+    ]
+    assert said(shown, "pdf preview") == [
+        f"pdf preview removed: {PREVIEWS}/{name}, which this render did not draw: render with "
+        f"--pdf to draw it again"
+        for name in PDF_PREVIEWS
+    ]
+
+
+def test_a_render_asked_for_a_pdf_removes_one_it_does_not_draw_again_without_the_hint(
+    tmp_path: Path,
+) -> None:
+    """A render asked for a PDF still replaces the previews whole, so it removes a PDF preview
+    it does not draw again and names it, but gives no hint to render with the flag it already
+    has (DEC-087 point 5)."""
+    root = drawing_project(tmp_path)
+    write_picture(root, framing)
+    stale = "flow.preview.de.default.pdf"
+    write(root / PREVIEWS / stale, "left by an older render")
+    shown = run(root, PIECE, "--pdf")
+    assert shown.returncode == 0, shown.stderr
+    assert sorted(pdf_previews(root)) == PDF_PREVIEWS
+    assert said(shown, "pdf preview removed: ") == [
+        f"pdf preview removed: {PREVIEWS}/{stale}, which this render did not draw"
+    ]
+
+
+def pdf_without_stroke_width() -> None:
+    """The PDF renderer, declaring no `stroke-width` of a box, for the length of the test."""
+    declaration = dict(seam.declaration("pdf", seam.RENDERER))
+    draws = dict(declaration["draws"])
+    draws["box"] = {k: v for k, v in draws["box"].items() if k != "stroke-width"}
+    seam.register({**declaration, "draws": draws}, pdf)
+
+
+#: What the PDF renderer, declaring no `stroke-width` of a box, loses of each card.
+PDF_LOSSES = [
+    f"loss: the pdf renderer leaves out `figure/body/steps[{step}]/box`: the pdf renderer draws "
+    f"no `stroke-width` of a box"
+    for step in ("plan", "build")
+]
+
+
+@pytest.mark.parametrize(
+    ("exports", "printed"),
+    [
+        pytest.param(["svg"], PDF_LOSSES, id="exports-no-pdf"),
+        pytest.param(["svg", "pdf"], PDF_LOSSES[1:], id="exports-pdf"),
+    ],
+)
+def test_a_pdf_previews_losses_are_printed_accepted_only_where_it_exports_pdf_and_never_kept(
+    tmp_path: Path, exports: list[str], printed: list[str]
+) -> None:
+    """A loss is accepted only where its output is declared, and the flag adds nothing to what
+    is kept: the findings record is the same with it or without it (DEC-087 point 4)."""
+    pdf_without_stroke_width()
+    accepting = [{"plugin": "pdf", "what": "figure/body/steps[plan]/box", "reason": "Thin."}]
+    root = drawing_project(tmp_path, exports=exports, **{"accept-losses": accepting})
+    write_picture(root, framing)
+    plain = run(root, PIECE)
+    assert plain.returncode == 0, plain.stderr
+    assert said(plain, "loss: ") == []
+    kept = findings_of(root)
+    shown = run(root, PIECE, "--pdf")
+    assert shown.returncode == 0, shown.stderr
+    assert sorted(said(shown, "loss: ")) == sorted(printed)
+    assert sorted(pdf_previews(root)) == PDF_PREVIEWS
+    assert findings_of(root) == kept
+
+
+def test_a_pdf_renderer_that_fails_refuses_the_render_and_leaves_every_file_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A renderer that stops without drawing a preview refuses the whole render, which names
+    the failure and leaves the lock, the findings record and every preview as they were, a
+    PDF preview from before among them (DEC-087 point 6)."""
+    root = drawing_project(tmp_path)
+    write_picture(root, framing)
+    assert run(root, PIECE, "--pdf").returncode == 0
+    (root / CONFIG).unlink()
+    newer_tests(root)
+    write_content(root, head="Plan the work again.")
+    before = state(root)
+
+    def failing_render(*given: Any, **named: Any) -> Any:
+        raise ValueError("the font's table is damaged")
+
+    monkeypatch.setattr(pdf, "render", failing_render)
+    shown = run(root, PIECE, "--pdf")
+    assert shown.returncode == 1
+    assert shown.stdout == ""
+    assert shown.stderr == (
+        "error: the PDF renderer failed on `flow`, so the render writes nothing: ValueError: "
+        "the font's table is damaged\n"
+    )
+    assert state(root) == before
+    assert sorted(name for name in before if name.endswith(".pdf")) == [
+        f"{PREVIEWS}/{name}" for name in PDF_PREVIEWS
+    ]

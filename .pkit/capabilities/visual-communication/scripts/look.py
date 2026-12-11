@@ -169,17 +169,18 @@ def _look(root: Path, args: argparse.Namespace) -> int:
     viewed = viewing.view(project, results, wanted, found)
     written = viewing.write(root, folder, viewed)
     if viewed.stopped:
-        _print_stop(written, viewed.report)
+        _print_stop(written, viewed.report, project.held)
         return STOPPED
-    _print(written, viewed.report, filling.said(exports.shown_stand_ins(results)))
+    _print(written, viewed.report, filling.said(exports.shown_stand_ins(results)), project.held)
     return 0
 
 
-def _print(folder: str, report: Mapping[str, Any], stand_ins: str) -> None:
+def _print(folder: str, report: Mapping[str, Any], stand_ins: str, held: libraries.Held) -> None:
     """What a run prints: the report, what the checks found first, and `stand_ins`, what it
-    says of a stand-in an image shows, where one does."""
+    says of a stand-in an image shows, where one does. `held` names each locked version by
+    its place too."""
     print(f"look: {len(report['images'])} image(s) in {folder}")
-    _print_lock_and_renderer(report)
+    _print_lock_and_renderer(report, held)
     tool = report["tool"]
     if report.get("stands-for"):
         print(f"drawn by: {tool['name']} {tool['version']}, {tool['program']}")
@@ -289,7 +290,7 @@ def _finding(each: Mapping[str, Any]) -> str:
     return f"`{each['label']}`{check}, {each['level']}, {each['location']}: {each['message']}"
 
 
-def _print_stop(folder: str, report: Mapping[str, Any]) -> None:
+def _print_stop(folder: str, report: Mapping[str, Any], held: libraries.Held) -> None:
     """A stop, on standard error: what stopped the browser, what the folder holds, the ways on
     in their order, and what an agent does (DEC-020 point 8, DEC-024 points 4 and 6)."""
     stop = report["stopped"]
@@ -313,16 +314,18 @@ def _print_stop(folder: str, report: Mapping[str, Any]) -> None:
         f"stopped: no image; the page files and {viewing.REPORT} lie in {folder}",
         file=sys.stderr,
     )
-    _print_lock_and_renderer(report, sys.stderr)
+    _print_lock_and_renderer(report, held, sys.stderr)
     for way in stop["go-on"]:
         print(f"go on: {way}", file=sys.stderr)
     print(f"for an agent: {stop['for-an-agent']}", file=sys.stderr)
 
 
-def _print_lock_and_renderer(report: Mapping[str, Any], to: Any = None) -> None:
+def _print_lock_and_renderer(
+    report: Mapping[str, Any], held: libraries.Held, to: Any = None
+) -> None:
     lock, renderer = report["lock"], report["renderer"]
     out = to or sys.stdout
-    print(f"lock: {', '.join(f'{library} {lock[library]}' for library in sorted(lock))}", file=out)
+    print(f"lock: {held.lock_said(lock)}", file=out)
     print(f"renderer: {renderer['name']} {renderer['version']}", file=out)
 
 

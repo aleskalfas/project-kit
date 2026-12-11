@@ -14,7 +14,8 @@ How a page leads the eye: what a reader sees first, what reads as belonging toge
 
 ## Designing and judging by it
 
-- Look at the page small, or with your eyes half closed. What do you see first, second and third, and is that the order of importance?
+- Before you look, name from the content what the page's point needs most. Then look at the page small, or with your eyes half closed. What do you see first, second and third, and is that the order of importance?
+- Does the part the point needs most stand clearly above every other? Where several parts are drawn at one weight, as a stack of equal boxes is, the eye has nothing to start from, and a slight difference reads as a mistake, as Williams warns.
 - Which parts belong together, and does the space, a shared region or a line say so?
 - Which edges do parts share, and which part sits on none?
 - Where something does not stand out, what competes with it?

@@ -17,9 +17,11 @@ required-version = ">=0.2.0"
 # ruff's own default rules, which find code that cannot run or does not do what it says,
 # and the family that finds likely bugs (B). A suppression must name its rules (PGH004).
 # A module loaded by its file path is refused, through the calls banned below (TID251).
+# No code is left commented out (ERA001), and no TODO, FIXME or XXX is written without a
+# link to its issue (TD003).
 # No rule on complexity or on the number of parameters: the bundle's counter measures
 # those, so no measure is counted twice.
-extend-select = ["B", "PGH004", "TID251"]
+extend-select = ["B", "PGH004", "TID251", "ERA001", "TD003"]
 # B008 refuses a call in an argument's default, which some frameworks ask for, such as
 # FastAPI's `Depends()`.
 ignore = ["B008"]

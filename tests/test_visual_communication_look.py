@@ -2151,7 +2151,7 @@ def test_a_published_lock_that_does_not_hold_still_stops_the_drawing(tmp_path: P
     root = drawing_project(tmp_path, state="published", released=False, picture=False, lock=lock)
     shown = run_look(root, PIECE)
     assert shown.returncode == 1
-    assert "tests@1.2.0, which the project does not hold" in shown.stderr
+    assert "`tests@1.2.0`, which the project does not hold" in shown.stderr
     assert "not yet released" not in shown.stderr
 
 
@@ -2161,7 +2161,7 @@ def test_a_library_a_final_pieces_content_uses_still_stops_the_drawing(tmp_path:
     )
     shown = run_look(root, PIECE)
     assert shown.returncode == 1
-    assert "the lock does not name `tests`, which the piece uses" in shown.stderr
+    assert "the lock does not name `tests` (at `tests/parts`), which the piece uses" in shown.stderr
 
 
 def test_a_piece_the_location_lacks_is_refused(flow: Path) -> None:
@@ -2791,7 +2791,10 @@ def test_where_no_browser_runs_the_report_says_what_stopped_it_under_which_lock(
         f"stopped: no image; the page files and report.json lie in "
         f"{viewing.folder_of(PIECE, 'html')}/"
     )
-    assert lines[2] == "lock: foundations 1.0.0, test-brand 1.0.0, tests 1.0.0"
+    assert lines[2] == (
+        "lock: `foundations@1.0.0` (at `standard/foundations`), "
+        "`test-brand@1.0.0` (at `test-brand/brand`), `tests@1.0.0` (at `tests/parts`)"
+    )
     assert lines[4:] == [
         *(f"go on: {way}" for way in viewing.ways_on(PIECE)),
         f"for an agent: {viewing.FOR_AN_AGENT}",

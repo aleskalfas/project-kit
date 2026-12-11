@@ -27,3 +27,14 @@ components:
     name: visual-communication
     manifest: .pkit/capabilities/visual-communication/project/manifest.yaml
     origin: incubated-in-repo
+  - kind: capability
+    name: lean-business
+    manifest: .pkit/capabilities/lean-business/project/manifest.yaml
+    origin: incubated-in-repo
+  - kind: capability
+    name: evidence
+    manifest: .pkit/capabilities/evidence/project/manifest.yaml
+  - kind: capability
+    name: product-development
+    manifest: .pkit/capabilities/product-development/project/manifest.yaml
+    origin: incubated-in-repo

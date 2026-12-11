@@ -6,7 +6,7 @@ Sub-procedure of the pm composite skill (`pm.md` in this folder). Per [project-m
 
 - The user wants to **move** an issue forward through the lifecycle (Todo → Backlog → In Progress → Review).
 - The user wants to **start work** on an issue, or a session starts several Tasks at once, each in a worktree of its own (the start-work block below).
-- The user wants to **move back** an issue In Progress that nobody is working on, to Backlog or Todo ([project-management:DEC-006-state-machine-and-cascade], "Moving back from In Progress").
+- The user wants to **move back** an issue In Progress that nobody is working on, to Backlog or Todo ([project-management:DEC-006-state-machine-and-cascade], "Moving back from In Progress or Review").
 - The user wants to **close** an issue (PR-merge-driven closure, a Task whose work was not a pull request closed as completed, or explicit won't-do gesture per [project-management:DEC-006-state-machine-and-cascade]).
 - The user wants to **reopen** a closed issue (e.g., it regressed).
 - The PR of an issue in Review needs its **reviewer verdicts**, or landing — checks, verdicts, merge (the review step below).

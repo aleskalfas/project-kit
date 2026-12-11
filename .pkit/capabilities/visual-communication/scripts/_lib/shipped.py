@@ -66,7 +66,7 @@ from __future__ import annotations
 import importlib.util
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -77,6 +77,7 @@ from _lib.files import FORMAT, Change, schema_of
 from _lib.libraries import (
     SHIPPED_LIBRARIES,
     Library,
+    LibraryError,
     Version,
     read_library,
     release_of,
@@ -141,6 +142,11 @@ class Released:
         return f"{self.name}@{self.version}"
 
     @property
+    def said(self) -> str:
+        """The version as a message names it, by its name and its place too (`said`)."""
+        return said(Shipped(self.folder, self.name), self.version)
+
+    @property
     def place(self) -> Path:
         """The released version's folder, `releases/<library>/<version>/`."""
         return place_of(self.folder, self.name, self.version)
@@ -155,12 +161,15 @@ class Released:
         return files_of(self.folder, self.name, self.version)
 
     def hash_changes(self) -> list[str]:
-        """What no longer matches the hash the record keeps; empty when it verifies."""
+        """What no longer matches the hash the record keeps, each file of the version named
+        with the version by its place too (`said`); empty when it verifies."""
         if not self.place.is_dir():
             return ["the capability no longer holds its place"]
+        named = self.said
         return fingerprint.verify(
             self.hash,
             "library-version",
+            said=lambda _, __: named,
             library=self.name,
             version=str(self.version),
             folder=self.place,
@@ -253,11 +262,11 @@ class Shipped:
         shown = self.record.relative_to(self.folder).as_posix()
         source = library.get("source")
         if source != {"kind": "shipped"}:
-            raise ShippedError(f"{shown} does not name `{self.name}`'s source `shipped`")
+            raise ShippedError(f"{shown} does not name the source `shipped` of {said(self)}")
         versions = library.get("versions")
         if not isinstance(versions, Mapping) or not versions:
             raise ShippedError(
-                f"{shown} lists no released version of `{self.name}`, and a library with "
+                f"{shown} lists no released version of {said(self)}, and a library with "
                 f"none has no record"
             )
         found = []
@@ -272,7 +281,7 @@ class Shipped:
                 or not isinstance(entry.get("hash"), Mapping)
             ):
                 raise ShippedError(
-                    f"{shown} lists {self.name}@{version} otherwise than as released, with its hash"
+                    f"{shown} lists {said(self, version)} otherwise than as released, with its hash"
                 )
             found.append(Released(self.folder, self.name, version, entry))
         return tuple(sorted(found, key=lambda each: each.version, reverse=True))
@@ -311,7 +320,7 @@ class Shipped:
         shown = self.releases.relative_to(self.folder).as_posix()
         for version in sorted(listed - set(self.places())):
             found.append(
-                f"{shown}/{RECORD} lists {self.name}@{version}, whose place {shown}/{version}/ "
+                f"{shown}/{RECORD} lists {said(self, version)}, whose place {shown}/{version}/ "
                 f"is missing"
             )
         for version in sorted(set(self.places()) - listed):
@@ -329,6 +338,34 @@ def read(folder: Path = SHIPPED) -> list[Shipped]:
     """Each library the capability whose folder is `folder` ships, in name order: each with
     a version being built (`libraries.shipped_names`)."""
     return [Shipped(folder, name) for name in shipped_names(folder / BEING_BUILT)]
+
+
+def named(every: Sequence[Shipped], text: str) -> Shipped | None:
+    """The library of `every` that `text` names, by its name or by its place in a project's
+    library folder (DEC-084 point 4), or None. Raises places.Unresolved where `text` is no
+    library's name or place."""
+    reference = places.library_reference(text)
+    for library in every:
+        if reference.name == library.name:
+            return library
+        if reference.place is not None and _place_or_none(library) == reference.place:
+            return library
+    return None
+
+
+def said(library: Shipped, version: object = None) -> str:
+    """The shipped library, or its version `version`, as a message names it: by its name and
+    the place a copy of it lies at in a project's library folder, where that can be read
+    (`places.said`, DEC-084 point 4)."""
+    label = library.name if version is None else f"{library.name}@{version}"
+    return places.said(label, _place_or_none(library))
+
+
+def _place_or_none(library: Shipped) -> places.Place | None:
+    try:
+        return library.project_place()
+    except (ShippedError, LibraryError):
+        return None
 
 
 def strays(folder: Path = SHIPPED) -> list[str]:
@@ -445,7 +482,9 @@ def plan_release(library: Shipped, built: Library, needs: str) -> Release:
             )
         except (OSError, UnicodeDecodeError, records.RecordError) as exc:
             shown = library.record.relative_to(library.folder).as_posix()
-            raise ShippedError(f"{shown} cannot take {name}@{version} as text: {exc}") from exc
+            raise ShippedError(
+                f"{shown} cannot take {said(library, version)} as text: {exc}"
+            ) from exc
     else:
         place = first_place(name, built.kind)
         whole = {

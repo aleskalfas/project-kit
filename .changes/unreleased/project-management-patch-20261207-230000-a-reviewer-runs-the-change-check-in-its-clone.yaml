@@ -1,0 +1,14 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  In a seat's clone, `review-pr`'s brief tells each reviewer where to check
+  the change's head out in its own clone, a worktree in its workspace made
+  with `git worktree add --detach .agent-workspace/head <head>`, and to run
+  the change check from there, `pkit friction check --base <remote>/<base>
+  --head <head>`, since the check runs an anchor's resolver only from a
+  checkout at the head. So the documentation reviewer reads a change's answers
+  from the check rather than blocking because it could not run it. A brief
+  that tells the reviewer to start nothing of the head names no checkout. The
+  README's "Where reviewers work in a seat's clone" says so.

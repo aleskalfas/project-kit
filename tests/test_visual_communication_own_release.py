@@ -14,9 +14,9 @@ fails there, in validation and in the viewing step's report:
   version and the component, whether the check computes the scenes or reads them from a
   findings record written before the release.
 - **What it leaves as it stands:** a finding on what a released version declares asks its
-  owner for attention, one of a label a scene shows too where reading the component finds
+  releaser for attention, one of a label a scene shows too where reading the component finds
   it; the same faults inside a released copy of a library the capability ships, or a
-  released version from another repository, ask that library's owner; and a released version
+  released version from another repository, ask that library's releaser; and a released version
   whose folder no longer matches its release keeps them in the version, where they fail.
 
 The components are written in `tmp_path`, in the `tests` library: the repository's
@@ -47,9 +47,12 @@ checks, findings, rendering, release_script = load(
     "visual-communication", "checks", "findings", "rendering", "release.py"
 )
 
-#: The version the tests release, and the folder of its components.
-VERSION = "tests@1.0.0"
+#: The version the tests release, as a message names it, and the folder of its components.
+VERSION = "`tests@1.0.0` (at `tests/parts`)"
 COMPONENTS = "visual/libraries/tests/parts/1.0.0/components"
+
+#: Who a finding in the version asks where another repository owns it.
+RELEASER = "the releaser of `tests` (at `tests/parts`), who corrects it in a new release"
 
 #: Where a failure the scene shows lies once the version is released.
 LOCK = f"{PIECE_FOLDER}/piece.yaml#lock"
@@ -196,7 +199,8 @@ def test_the_release_passes_the_version_and_the_failure_still_fails_at_the_piece
             findings.FAILS,
             at_the_lock(fault, before),
             "",
-            f"in a new version of `tests`, {fault.mend}, and run `pkit visual render {PIECE}`, "
+            f"in a new version of `tests` (at `tests/parts`), {fault.mend}, and run "
+            f"`pkit visual render {PIECE}`, "
             f"which moves a draft's lock to it; or change the content",
         )
     ]
@@ -280,14 +284,14 @@ def test_what_a_released_version_declares_asks_its_owner_and_what_the_scene_show
         yaml_text(bound("content", body={"use": "tests/odd", "title": "Odd."})),
     )
     release(root, "tests")
-    owner = "the owner of `tests`, who corrects it in a new release"
+    releaser = RELEASER
     file = f"{COMPONENTS}/odd.yaml"
     assert [each[:2] + each[3:4] for each in found(root, "two-owners")] == [
-        (f"{file}#parts.title.height", findings.ATTENTION, owner)
+        (f"{file}#parts.title.height", findings.ATTENTION, releaser)
     ]
     reach = {each[0]: each[1:4] for each in found(root, "formula-reach")}
     assert set(reach) == {f"{file}#parts.place.width", LOCK}
-    assert reach[f"{file}#parts.place.width"][0::2] == (findings.ATTENTION, owner)
+    assert reach[f"{file}#parts.place.width"][0::2] == (findings.ATTENTION, releaser)
     level, message, _ = reach[LOCK]
     assert level == findings.FAILS
     assert message.startswith(f"under this lock, {VERSION}, released, fails in this piece's scene")
@@ -300,9 +304,10 @@ def test_what_a_released_version_declares_asks_its_owner_and_what_the_scene_show
     [
         (
             {"kind": "shipped"},
-            "whoever maintains the capability, who corrects `tests` where it is authored",
+            "whoever maintains the capability, who corrects `tests` (at `tests/parts`) where it "
+            "is authored",
         ),
-        (ELSEWHERE, "the owner of `tests`, who corrects it in a new release"),
+        (ELSEWHERE, RELEASER),
     ],
     ids=["a-shipped-copy", "another-repositorys-version"],
 )

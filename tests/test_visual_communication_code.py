@@ -219,6 +219,8 @@ def test_the_lock_is_never_moved(root: Path) -> None:
         ("web", "is a folder"),
         ("visual/code/brand.css", "folder of declarations"),
         ("visual/pieces/flow/piece.yaml", "folder of pieces"),
+        ("visual/series/story.yaml", "folder of series"),
+        ("visual/series", "folder of series"),
     ],
 )
 def test_an_out_the_rules_refuse_is_refused(root: Path, out: str, why: str) -> None:
@@ -585,7 +587,7 @@ def test_code_of_a_brand_built_on_a_base_reads_the_base_its_lock_names(root: Pat
 
 def test_a_library_the_lock_names_that_the_project_does_not_hold_is_refused(root: Path) -> None:
     declare(root, lock={**LOCK, "test-parts": "1.0.0"})
-    with pytest.raises(code.CodeRefused, match=r"test-parts@1\.0\.0, which the project does not"):
+    with pytest.raises(code.CodeRefused, match=r"`test-parts@1\.0\.0`, which the project does not"):
         run(root)
 
 
@@ -862,4 +864,4 @@ def test_the_difference_in_json_code_is_the_lines_of_the_values_that_changed(
 def test_a_side_that_cannot_be_written_says_why(root: Path) -> None:
     side = before_after.writing(root, "visual", NAME, PARTS_LOCK)
     assert side.files == {}
-    assert "test-parts@1.0.0, which the project does not hold" in side.why
+    assert "`test-parts@1.0.0`, which the project does not hold" in side.why

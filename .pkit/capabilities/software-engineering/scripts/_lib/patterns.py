@@ -1,5 +1,6 @@
 """The path patterns a bundle's entry declares: the files it covers and the files of its
-environment ([software-engineering:DEC-005-floor-of-checks] point 4).
+environment ([software-engineering:DEC-005-floor-of-checks] point 4). The exclusions of the
+floor's project file name their paths in the same patterns (`_lib.floor_file`).
 
 A pattern is relative to the repository's root, with forward slashes: `*` matches within
 one folder, `**/` any number of folders, none among them, a trailing `/**` everything

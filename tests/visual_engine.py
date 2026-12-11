@@ -251,6 +251,9 @@ class FakeEnv:
     def library_version(self, library: str) -> str:
         return VERSIONS[library]
 
+    def library_place(self, library: str) -> None:
+        return None
+
 
 def top(parts: Mapping[str, Any], **keys: Any) -> dict[str, Any]:
     """A top component of one page drawing `parts`, as wide as the figure role; `keys`

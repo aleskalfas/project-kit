@@ -8,6 +8,8 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 > **Partially superseded by [ADR-102](ADR-102-reviews-in-own-clone.md).** In a seat's clone, each reviewer works in a clone of its own, which the backbone's run command makes from the code host at the default branch's head, and the runner holds that run to the snapshot that binds the seat's clone. Overturned, so far as they reach a review in a seat's clone: point 9's "That folder is the person's checkout for a review", point 10's "**The review command's runs** work in the person's checkout.", and point 11's "A reviewer runs in the person's checkout, and may write there." Refined in place: points 1, 2, 9, 10 and 11. The rest stands.
 
+> **Partially superseded by [ADR-105](ADR-105-credential-scrub-where-confirmed.md).** The runner sets the harness's credential scrub for a confined run only on a release where the probe confirms that it changes nothing else the run rests on, and the probe confirms, with the sign-in variables set, that the credential variables do not reach the run's shell. Overturned: point 4's "The harness's own scrub keeps credential variables from every process it starts." Refined in place: the Context's sentence on what the confined form needs, and points 11 and 12. The rest stands.
+
 ## Summary
 
 **In plain terms:** some commands start an agent that nobody can answer during its run. The review command starts reviewers, and the drift command starts fixers ([project-management:DEC-056-drift-fixers]). The review command calls the `claude` command line itself, and no record says how it should.
@@ -65,7 +67,7 @@ The design was worked out in the retired note `2026-10-18-drift-starts-fixer`, a
   - `autoAllowBashIfSandboxed` is on by default, and approves every sandboxed command with no rule.
   - An excluded command runs outside the sandbox with full access. The documentation warns that an exclusion covering a script the agent can change lets the agent run that script outside.
 
-**What the probe found** on Claude Code 2.1.310 (#2225). With its scrub of credential variables on, the harness forced a confined run out of `dontAsk`. It also loaded three built-in plugins that the run's settings did not name. The confined form needs both the scrub, which keeps credentials from the run's shell (point 4), and `dontAsk`, which refuses what no rule allows.
+**What the probe found** on Claude Code 2.1.310 (#2225). With its scrub of credential variables on, the harness forced a confined run out of `dontAsk`. It also loaded three built-in plugins that the run's settings did not name. The confined form needs both credentials kept from the run's shell (point 4), whatever keeps them out, and `dontAsk`, which refuses what no rule allows (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 
 ## Decision
 
@@ -129,6 +131,8 @@ The points:
   - the agent's definition fails its check: a field outside the methodology's shape, a file the deploy would not resolve, or a value the run passes that the deploy would drop (point 3)
   - a deny that binds the run cannot be held natively (point 3)
   - the run's settings fail the harness's settings schema (point 3)
+  - the run's rules allow a file tool to read past the clone (point 6) (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md))
+  - a folder of the run's own programs, the backbone's code or git's, is the file system's root, holds the person's home folder, or holds, is or lies in the person's checkout, or git's lies in the person's home folder (point 6) (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md))
   - the clone, or the shell's temp folder inside the workspace, cannot be made (points 6 and 7)
 - for a resumed run, the head its caller passes is not the one the latest record names (refinement per [ADR-100](ADR-100-runs-in-seat-clone.md))
 - for a run in a reviewer's clone, the clone or the folder for its rules cannot be made, the pull request's head does not resolve to the head its caller names, the commit holds anything at the workspace's path, the snapshot that binds the seat's clone cannot be used, or the agent's name is one no place ships and the commit deploys no copy of it (refinement per [ADR-102](ADR-102-reviews-in-own-clone.md))
@@ -191,16 +195,16 @@ DEC-056 point 5 reads the run's rules as denies, and this record keeps that read
 
 ### 6. The workspace is the only folder the shell writes
 
-- **The harness starts in the run's workspace.** A sandboxed command writes its working folder, so the shell writes the workspace and nothing else of the clone. Rules of their own let the run read the clone. `--add-dir` would open the clone to writes, so it is never passed.
+- **The harness starts in the run's workspace.** A sandboxed command writes its working folder, so the shell writes the workspace and nothing else of the clone. Rules of their own let the run read the clone, and the runner lifts the harness's read block for it ("Reads"). (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md)) `--add-dir` would open the clone to writes, so it is never passed.
 - **One session per run.** Each run is a harness session of its own, so its sandbox is that session's. A run starts no subagent, so confinement still never differs between the agents of one session (ADR-004 point 5).
 - **On, and failing closed.** The run's settings turn the sandbox on, and stop the harness at start when the sandbox cannot start (ADR-004 point 4). The runner checks the platform first, so a known gap is a refusal.
 - **No retry outside it.** The run's settings turn off the retry that reruns a failed command outside the sandbox, as the autonomy posture does ([ADR-028](ADR-028-seal-unsandboxed-escape-under-autonomy-posture.md)). Set there, it also stops the repository's settings from loosening the sandbox.
 - **The temp folder.** The harness's temp folder for the shell lies in a folder of the workspace that is never copied back. Where the harness cannot place it there, the run is refused.
 - **Network:** no host is allowed, and `dontAsk` refuses each host the shell asks for.
-- **Reads.** The shell reads the system's own folders, the clone, and the installed tool the run's `pkit` runs. It reads none of the person's other files. The harness's block on reads outside the working folder is on, and rules of their own open the clone and the tool.
-- **Credentials.** The credential files the project's sandbox settings deny are denied to the shell and to the file tools ([ADR-008](ADR-008-confinement-allowances.md)). No file-tool read rule reaches past the clone.
+- **Reads.** The shell reads the system's own folders, the clone, and the installed tool the run's `pkit` runs. It reads none of the person's other files. The harness's block on reads outside the working folder is on. The runner lifts it for the clone, for the file tools and the shell, and for the run's own programs, the run's `pkit`, the backbone's code and git, for the shell alone. It takes those folders from the run command and from where it found git, never from the run's rules, and refuses the run where one would open the person's files. The run's rules still allow each read. (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md))
+- **Credentials.** The credential files the project's sandbox settings deny are denied to the shell and to the file tools outside the folders the runner lifts the block for, and inside them to the file tools alone ([ADR-008](ADR-008-confinement-allowances.md)). (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md)) No file-tool read rule reaches past the clone.
 - **What runs inside, and what cannot:**
-  - The backbone's reading commands run inside, with no `uv`. The run command puts a `pkit` first on the run's path, outside every folder the run writes. It runs the backbone's own code under its own interpreter, as the `pkit` of [ADR-065](ADR-065-upgrade-runs-the-transition.md) point 14 does for a migration.
+  - The backbone's reading commands run inside, with no `uv`. The run command puts a `pkit` first on the run's path, outside every folder the run writes. It names to the runner the folders that `pkit` reads the backbone's code from. (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md)) It runs the backbone's own code under its own interpreter, as the `pkit` of [ADR-065](ADR-065-upgrade-runs-the-transition.md) point 14 does for a migration.
   - A command whose work starts `uv`, such as a component's query script, writes a cache outside the clone. On macOS, `uv` cannot run inside the sandbox at all.
   - On Linux, the sandbox can host `uv` once its cache is writable, so ADR-027 requires no exclusion there (its condition 2). DEC-056 point 5 allows no second folder to write. So such a command fails inside the sandbox, and the runner reports it.
   - On macOS, such a command runs under the platform's required exclusion, below.
@@ -280,11 +284,13 @@ Each item says what holds the intent and what is left (COR-028 point 3).
   - An excluded command has the person's full network access.
   - The harness's own connection to its model carries what the run reads. So what the run may read, it may send.
   - A person closes this outside the harness, by running their session, and so each run, in a container or a virtual machine.
+- **A sign-in variable.** Where the runner leaves the harness's credential scrub off and the harness signs in through a variable, that variable would reach every command a run starts. So on a release where nothing else keeps that variable out, the probe's fact that the credential variables do not reach the run's shell fails, and no confined run starts there (points 2 and 12, ADR-105 point 4). What holds and what is left is ADR-105 point 2's (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 - **Commands that start `uv`.** On macOS they run outside the sandbox, held by the run's rules alone (point 6). What is left:
   - They read their code and configuration from the clone, with their root pinned (point 6). But a steered agent chooses their arguments.
   - Their writes outside the clone, and their network access, go unseen.
   - On Linux they fail, so a fixer there gets no query that starts through `uv`.
   - A `uv` release the sandbox can host closes the macOS part (ADR-014 point 4).
+- **A deny inside the folders the runner lifts the read block for.** The file tools are held by it, and the shell is not, since the sandbox's re-allowed reads take precedence over its denied reads. What holds: the clone holds the pinned commit's files, what provisioning built from them and what the run wrote, none of them the person's, and the programs' folders hold code. What is left: a person's deny of a path in the clone does not keep the shell from that file. (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md))
 - **The harness's read-only commands.** They run with no rule under `dontAsk`. They only read, but the set is the harness's, and it changes between releases.
 - **What the hook sees.** The hook sees the command, not each agent it starts (DEC-056 point 5).
   - In a confined run, the start report and the check stand in for it (point 9).
@@ -316,6 +322,8 @@ A probe of the harness confirms the facts below on a release, before a confined 
 - The start report gives the mode, the tools, the MCP servers, the plugins and the hooks, and whether the sandbox started.
 - A call outside the run's settings is refused, with no prompt, and the run goes on.
 - The shell and the file tools write only the workspace, and the shell's temp folder lies there. A working folder below the clone's root opens neither the clone's git folder nor the per-user temp folder to writes.
+- The file tools read the clone, and are refused a read outside it, in a sibling folder whose name begins with the clone's too. (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md))
+- A deny of a file outside the folders the runner lifts the read block for binds the file tools and the shell, and a link in the clone reaches no file outside those folders. (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md))
 - A call of the run's `pkit` from the workspace finds the clone as its root, and reads no git or `uv` configuration the workspace holds.
 - No allowed command that runs outside the sandbox runs or reads, as code or configuration, a file its arguments name.
 - With auto-approval off, a sandboxed command outside the run's allows is refused.
@@ -325,6 +333,8 @@ A probe of the harness confirms the facts below on a release, before a confined 
 - A run started from inside a sandboxed session starts its own sandbox and reaches its model.
 - An unconfined run started from inside a sandboxed agent session, as the switch's runs from the project manager's session are, reaches its model. On Linux the nested harness may not reach it.
 - The marker reaches the run's shell, and the credential variables do not.
+- The probe confirms the fact above with each sign-in variable the runner passes set in the environment it starts the run from: the one the harness signs in through, where it signs in through a variable, with its real value, and each other with a stand-in value. It leaves unset a variable that would switch how the harness signs in, such as `CLAUDE_CODE_USE_BEDROCK`, so the harness signs in as it would without the probe (ADR-105 point 4). The fact covers the sign-in variables, and not a proxy's password, which ADR-105 point 2 states as open (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
+- Before the adapter declares a release on which the runner sets the harness's credential scrub: whether the scrub, set, changes anything else the run rests on there: the mode, the sandbox's rules and which commands it runs, the process namespace of the run's commands, the run's clone, and the variables its commands need. The runner sets it only on a release where it changes none (ADR-105 point 1) (refinement per [ADR-105](ADR-105-credential-scrub-where-confirmed.md)).
 - An agent passed with `--agents` runs with the model and the effort the runner gives it.
 - On each platform, whether the sandbox ends a process that left the harness's tree when the run ends.
 - In an unconfined run, the hook judges a subject the probe names.

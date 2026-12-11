@@ -1,0 +1,23 @@
+component: lean-business
+kind: minor
+custom:
+  category: Added
+requires_capabilities:
+  evidence: release
+body: >
+  A business researcher looks into an idea's field on the web, such as its
+  competitors, its market and what alternatives charge, and saves what it
+  finds as research notes, each claim citing an evidence record that quotes
+  its source (#3594, DEC-006). Research informs your canvas and verdicts and
+  never validates anything. The lean coach proposes a batch of questions,
+  and your one yes runs `pkit lean research open <idea>`, which opens the
+  idea's `research/` folder, and starts one `business-researcher` agent for
+  each. Each saves through `pkit lean research add <idea> --from <file>`,
+  which writes the note and its records all or none. The capability's new
+  permission fragment holds the researcher's shell to that one command
+  wherever the permission hook runs. `pkit lean status` counts and lists an
+  idea's notes, its `--json` gains `research` on each idea, and an idea
+  holding only research waits on no goal. `pkit lean check` fails a note
+  citing a record its folder does not hold, with the label `research`.
+  lean-business now requires the evidence capability: install it with
+  `pkit capabilities install evidence` before you upgrade lean-business.

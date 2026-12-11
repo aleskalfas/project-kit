@@ -706,7 +706,7 @@ def test_an_alias_to_a_token_of_a_brand_along_the_chain_its_base_does_not_export
         "test-edition@1.0.0",
         "mine.x",
     )
-    assert f"aliases `{NOTE}`, a token of the brand test-brand along its chain" in finding.message
+    assert f"aliases `{NOTE}`, a token of the brand `test-brand` along its chain" in finding.message
     assert "that its base does not export" in finding.message
 
 
@@ -733,7 +733,7 @@ def test_a_brand_built_on_a_base_opens_its_own_components_tokens_and_no_wider_th
         findings.FAILS,
         "test-edition@1.0.0",
     )
-    assert f"opens `{NOTE}`, which its base test-brand@1.0.0 does not open" in finding.message
+    assert f"opens `{NOTE}`, which its base `test-brand@1.0.0` does not open" in finding.message
     assert STAMP in read.opened
     assert NOTE not in read.opened
 
@@ -771,7 +771,7 @@ def test_a_token_under_a_brand_outside_the_chain_stays_private_and_asks_for_atte
 ) -> None:
     """The edition is no brand along its base's chain, so its base reaches none of its
     roles: read under a lock that holds both, a token the base writes under the edition's
-    name asks the base's owner for attention, and the stamp draws at its default."""
+    name asks the base's releaser for attention, and the stamp draws at its default."""
     base, edition = own_chain(tmp_path)
     add_tokens(base / BASE, given)
     brand = tokens.read_brand(base, brands_scope(base, edition))
@@ -781,10 +781,10 @@ def test_a_token_under_a_brand_outside_the_chain_stays_private_and_asks_for_atte
         findings.ATTENTION,
         where,
     )
-    assert "of the brand test-edition@1.0.0, which is neither this brand nor one" in (
+    assert "of the brand `test-edition@1.0.0`, which is neither this brand nor one" in (
         finding.message
     )
-    assert finding.who == "the owner of the brand test-brand"
+    assert finding.who == "the releaser of the brand `test-brand`"
     assert brand.resolve(STAMP, {}) == brand.resolve("background", {})
     assert STAMP not in brand.roles
     # Checked alone, with no scope that holds the edition, it asks nothing.
@@ -884,7 +884,7 @@ def test_contents_override_points_a_part_at_no_component_token() -> None:
 @pytest.mark.parametrize(
     ("status", "level", "who"),
     [
-        ("experimental", findings.ATTENTION, "the owner of `lab`"),
+        ("experimental", findings.ATTENTION, "the releaser of `lab`"),
         ("stable", findings.FACT, ""),
         ("deprecated", findings.FACT, ""),
     ],
@@ -1070,10 +1070,11 @@ def test_a_part_of_a_brand_outside_the_pieces_brands_chain_draws_its_defaults_an
     )
     assert (finding.file, finding.where) == ("visual/pieces/tags/piece.yaml", "brand")
     assert finding.message == (
-        f"the part `{OTHER}/stamp` is a component of the brand {OTHER}@1.0.0, which gives "
-        f"`{OTHER_STAMP}` a value, and the piece's brand test-brand@1.0.0 is neither that brand "
-        "nor built on it: the part draws each of its tokens at its default, in the values of "
-        "test-brand@1.0.0"
+        f"the part `{OTHER}/stamp` is a component of the brand `{OTHER}@1.0.0` (at "
+        f"`{OTHER}/brand`), which gives `{OTHER_STAMP}` a value, and the piece's brand "
+        "`test-brand@1.0.0` (at `test-brand/brand`) is neither that brand nor built on it: the "
+        "part draws each of its tokens at its default, in the values of `test-brand@1.0.0` (at "
+        "`test-brand/brand`)"
     )
     # The check finds it at the piece, and it fails nothing.
     judged = checks.check(project_.root).judged
@@ -1111,9 +1112,14 @@ def test_a_part_of_a_brand_outside_the_chain_reading_a_token_with_no_value_fails
         findings.FAILS,
         {"piece": True},
     )
-    assert f"`@{OTHER_GAP}`, a component token of the brand {OTHER}@1.0.0" in finding.message
-    assert f"the piece's brand is neither `{OTHER}` nor built on it" in finding.message
-    assert f"draw the piece under `{OTHER}` or a brand built on it" in finding.fix
+    said = f"`{OTHER}@1.0.0` (at `{OTHER}/brand`)"
+    assert f"`@{OTHER_GAP}`, a component token of the brand {said}" in finding.message
+    assert f"the piece's brand is neither `{OTHER}` (at `{OTHER}/brand`) nor built on it" in (
+        finding.message
+    )
+    assert f"draw the piece under `{OTHER}` (at `{OTHER}/brand`) or a brand built on it" in (
+        finding.fix
+    )
 
 
 # --- a version read in full ----------------------------------------------------------------------
