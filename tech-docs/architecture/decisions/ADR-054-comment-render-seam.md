@@ -1,6 +1,6 @@
 ---
 id: ADR-054
-title: Compose every pkit comment's text from structured data through one composer
+title: Compose the text of every comment project-management posts through one composer
 status: proposed
 date: 2026-09-15
 author: Aleš Kalfas <kalfas.ales@gmail.com>
@@ -10,7 +10,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 **In plain terms:** every comment project-management's commands post gets its text from one place, the *comment composer*. A command hands the composer the comment's kind and its facts, and the composer returns the finished text: the visible words, the hidden lines programs read, and the footer. The command, or the seam that owns that kind of comment, then posts it. The composer never posts.
 
-How a comment looks is read from one style file the capability owns, and from nowhere else: no project restyles any kind ([project-management:DEC-103-comments-read-alike]). Which kinds of comment exist, and the formats programs read in them, are listed in the registry of machine-read notes ([ADR-119](ADR-119-machine-note-library.md)). A test joins the two lists by kind name.
+How a comment looks is read from one style file the capability owns, and from nowhere else: no project restyles any kind ([project-management:DEC-103-comments-read-alike]). Words a person, a hook or a declaration supplies never open a comment the composer builds. Which kinds of comment exist, and the formats programs read in them, are listed in the registry of machine-read notes ([ADR-119](ADR-119-machine-note-library.md)). A test joins the two lists by kind name.
 
 Some visible lines are read by programs too, such as a review's verdict line. They are *contract lines*. The composer places each one word for word, and refuses a style that would change or imitate one. The first composer gives today's comments byte for byte; the house style of [project-management:DEC-052](../../../.pkit/capabilities/project-management/decisions/DEC-052-comment-house-style.md) then comes one kind at a time, each change reviewed in a committed gallery of rendered comments.
 
@@ -30,7 +30,7 @@ Three things cannot hold while each poster builds its own text:
 
 ### 1. One composer builds every comment's text
 
-A single module of the capability's library, the comment composer, is the only place a pkit comment's text is built. Every poster gets the text it posts by handing the composer structured data, and posts what it returns. No poster joins comment markup (icons, layout, marker, footer) inline. This is [ADR-026](ADR-026-substrate-map-read-path-contract.md)'s sole constructor and [ADR-031](ADR-031-substrate-write-path-contract.md)'s single construction point, applied to the whole comment.
+A single module of the capability's library, the comment composer, is the only place the text of a comment project-management's commands post is built. Every poster gets the text it posts by handing the composer structured data, and posts what it returns. No poster joins comment markup (icons, layout, marker, footer) inline. This is [ADR-026](ADR-026-substrate-map-read-path-contract.md)'s sole constructor and [ADR-031](ADR-031-substrate-write-path-contract.md)'s single construction point, applied to the whole comment.
 
 ### 2. The interface is `format(data) → string`
 
@@ -38,13 +38,13 @@ The composer takes the comment's **kind** and that kind's fields, and returns th
 
 ### 3. Its home is the capability's library
 
-The composer lives with its one code consumer, the project-management capability, not in the backbone. No code outside the capability builds a comment's text: only this capability writes the notes programs read (DEC-101 point 9), and another capability's kinds are posted by its commands, in the one entry the style file holds for them (DEC-103 point 4). So a home more than one component imports would serve no second consumer, as ADR-119 point 1 finds of the library beneath it.
+The composer lives with its one code consumer, the project-management capability, not in the backbone. The comments it builds are those project-management's commands post: only this capability writes the notes programs read (DEC-101 point 9), and a declared kind is posted by its commands, in the one entry the style file holds for such kinds (DEC-103 point 4). So a home more than one component imports would serve no second consumer, as ADR-119 point 1 finds of the library beneath it. A comment another capability posts by its own means, such as a living-docs agent's comment on a pull request, is outside this record.
 
 ### 4. The registry decides what programs read; one style file decides the look
 
 - **The registry is the authority** on what programs read: each comment kind's marker, each note's hidden lines, each reader's category, and each contract line with the record that owns its wording ([ADR-119](ADR-119-machine-note-library.md) point 3). An event's comment kind is an event type of the audit kind, named and fielded as the audit-log schema lists it (DEC-101 point 2). The composer adds no kind, marker or contract line of its own.
 - **One style file holds the look and the roster.** It is the capability's own, and holds what DEC-103 point 2 gives it: each comment kind's icon, label, section labels, glyphs and layout, the payload DEC-052's roster names for it, and each event type's verbosity. It holds no format a program parses.
-- **Joined by kind name, and a test holds the join.** A test fails where a kind is in the style file and in neither the registry nor the audit-log schema's event types, or is in either of those, posted as a comment, and not in the style file. A kind another capability declares is joined to the style file's one entry for such kinds (DEC-103 point 4).
+- **Joined by kind name, and a test holds the join.** A test fails where a kind is in the style file and in neither the registry nor the audit-log schema's event types, or is in either of those, posted as a comment, and not in the style file. A declared kind, whoever declares it, is joined to the style file's one entry for such kinds, and brings words only (DEC-103 point 4).
 - **Code assembles.** The composer reads the look from the style file, lays out the human structure and places the parts the registry owns. There is no template layer: the layout lives in code, which is tested directly, and no templating engine joins the comment-posting scripts.
 - **One path to the look.** The composer reads the style file from the capability's own folder, and resolves no path in a project's files, so no project file can reach a comment's look, its markers or its contract lines (DEC-103 point 2).
 
@@ -58,13 +58,13 @@ Each comment's machine parts are written to the formats the registry holds, so e
 
 ### 7. A guard proves no comment is built outside the composer
 
-A scan of every capability's scripts, agent definitions and prompts, the set ADR-119 point 6 scans for hidden literals, holds that none builds a pkit comment's text outside the composer's call path: the body of an issue or pull-request comment, or of a review, in code; and, in an agent definition or prompt, an instruction to compose one from a template. The round-trip test proves the composer builds the machine parts right; the guard proves it is the only builder. They ship together, as in ADR-026, ADR-031 and ADR-037.
+A scan of every capability's scripts, agent definitions and prompts, the set ADR-119 point 6 scans for hidden literals, holds that none builds the text of a comment project-management's commands post outside the composer's call path. It is keyed to that capability's comments: a body that carries one of the markers the registry lists, or is handed to one of the capability's posting calls, in code; and, in an agent definition or prompt, an instruction to compose such a comment from a template. The audit comment of a bypassable rule no command checks is exempt by name, each rule listed beside the scan, until the follow-up DEC-103 names gives it a path. A comment another capability posts with no marker of this one's is outside the scan. The round-trip test proves the composer builds the machine parts right; the guard proves it is the only builder. They ship together, as in ADR-026, ADR-031 and ADR-037.
 
 ### 8. The composer builds text and never posts
 
 - **It posts nothing and reads no tracker.** It takes data and returns text. Each kind's poster, or the seam that holds the kind, posts it, and keeps deciding whose comment it trusts (ADR-119 point 2).
 - **Its place in the layers.** It sits below the posters and seams, which call it, and above the machine-note library, whose writers give it each note's hidden bytes to place and through which it takes each contract line, as the registry holds it. The library never calls the composer, and the composer calls no seam and no poster.
-- **A guard test holds the layering:** the composer imports no seam, no poster and nothing that reaches the tracker, and the library imports nothing of the composer.
+- **A guard test holds the layering:** the composer imports no seam, no poster and nothing that reaches the tracker. Of the machine-note library it imports only the parts that read no GitHub, such as the writers, the parser, the reader of lines and the escaper, never the trust primitives, which read it (ADR-119 point 2). The library imports nothing of the composer.
 
 ### 9. Today's text first, then the house style kind by kind
 
@@ -74,7 +74,8 @@ The first composer is an identity renderer: for every kind it gives the bytes th
 
 - **Each contract line has a slot of its own.** A contract line is a visible line a program parses: a verdict's first line, a finding's tag such as `[block]`, the `Approved` line, a typed wait, a bypass's line, and the first line of a free-form comment under DEC-047's grammar. The record the registry names for it owns its wording. The composer places it word for word in its slot, and no part of the look reaches inside it.
 - **The composer refuses a style that would change one.** It refuses a style entry that rewrites, moves, drops or wraps a contract line, and one whose own text a reader of a contract line would read as one, such as a label shaped like a verdict line. The refusal fails the tests, so no such entry reaches a release.
-- **Pass-through words stay theirs, and are guarded where they enter.** A person's words that imitate a contract line are refused or escaped by the free-form verb (DEC-047 point 5, DEC-101 point 7), and the readers check the comment that carries a line (DEC-101 point 5). A hook's message is the project's committed configuration, which the commands let through unescaped (DEC-101 point 7): a line in it shaped like a contract line is guarded only by the checks its reader makes of the comment that carries it, such as the merge gate's of a verdict's marker and author, and the project that commits the hook answers for its words.
+- **Supplied words never open a comment.** No comment the composer builds opens with words a person, a hook or a declaration supplies: a frame line the capability writes comes first, the note's hidden stamp or a title, so a reader that reads a comment's first line, as the merge gate's verdict reader and the approval reader do, never reads supplied words as a contract line. The one exception is a free-form comment, whose first line is the author's, and which the free-form verb refuses where it would read as a contract line (DEC-047 point 5). A test holds that every kind but the free-form one opens with a frame line. Today's hook comment already opens with its hidden stamp; the house style's trailing marker (DEC-052) never moves that stamp off a hook's first line.
+- **Supplied words are guarded where they enter.** A person's words that imitate a contract line are refused or escaped by the free-form verb (DEC-047 point 5, DEC-101 point 7). A hook's message and a declared kind's words are committed configuration, which the commands let through unescaped (DEC-101 point 7). Beyond the frame-first rule, such a line is guarded only by the checks its reader makes of the comment that carries it: the merge gate's search for a verdict's marker and, on its remote path, its author check; and the approval reader's check of the account that posted. The project or capability that commits the words answers for them.
 
 ### 11. The composer carries each comment's stamp and act id
 
@@ -105,7 +106,7 @@ Every comment the composer builds carries the hidden stamp of its note, and its 
 ### Alternatives considered
 
 - **Shared formatting helpers, posters keep assembly.** Rejected: the look and the markers stay only as consistent as the least careful poster.
-- **A home more than one component imports.** Rejected: no code outside the capability builds a comment's text (point 3).
+- **A home more than one component imports.** Rejected: only this capability's commands post the comments it builds (point 3).
 - **A byte-exact round trip of the whole comment.** Rejected: it would forbid the changes of look the composer exists to allow. Readers need only the machine parts.
 - **A template layer for the human layout.** Rejected: a templating engine would join every comment-posting script, and logic in templates is not tested, for a handful of kinds whose layout a code edit changes cheaply. The gallery gives the review a template layer was meant to serve, as real output.
 - **A path that resolves a project's override of the look.** Rejected with DEC-103's reasons: it would leave comments the gallery never showed, and contract lines guarded per project rather than once.
@@ -119,13 +120,16 @@ Every comment the composer builds carries the hidden stamp of its note, and its 
 - **The posters move onto the composer** in DEC-101's writers' move, each writer's hidden lines byte for byte and its visible text through the composer. Adding a poster later means routing it through the composer, or failing the guard.
 - **The existing homes of comment formats move onto it.** The audit template in the validation-severity schema, read by the audit module, and the marker literals across the library move: formats a program reads into the registry, the look into the style file. The guard of point 7 is turned on over each poster only once that poster's formats have moved, so it never passes while a poster still builds part of a comment outside the composer.
 - **The style file is authored through the schema skill,** citing DEC-052 and DEC-103, with the roster DEC-052 destines for it, and a test holding it to the registry. It is a schema the capability alone reads: no project fills it, so it needs no migration.
-- **Agents post no audit comment themselves** (DEC-103 point 5): the scan of point 7 over agent definitions and prompts lands with the move of the audit writers, beside the edits to what the agents read that DEC-103 names.
+- **Agents post no audit comment themselves where a command checks the rule** (DEC-103 point 5): the scan of point 7 over agent definitions and prompts lands with the move of the audit writers, beside the edits to what the agents read that DEC-103 names, with the rules no command checks exempt by name.
 - **Pass-through kinds are append-only** in the composer (point 5): neither it nor the guard routes free-form or hook words through a path that strips.
+- **Declared words are placed at run time,** read from the declarations, so the style file's refusal in the tests never sees them; the frame-first rule of point 10 is what keeps them from reading as a contract line.
 - **How a retry finds its earlier comment** is left to a change of its own, beside DEC-101's named changes of what a reader counts: whether the audit writers' skip keys on the stamp the composer carries, and what then stands in for the byte-for-byte match's defence against a quoted stamp (#902). Until it lands, a change of look between a post and its retry may leave one extra comment.
 - **The review round's one combined comment** is left to a record of its own (#795), which builds on this composer. This record decides no verdict grammar.
 - **Edits to accepted records,** made in this change once a person accepts this record, their words shown to that person first (COR-066 point 5). The edits to project-management's records are DEC-103's, named there.
   - **ADR-041, point 3,** first bullet: the ownership-event comment's stamp is built by the audit-log facility's builder through the machine-note library's writer, and its text by the composer, which places that stamp; this seam's writer posts it, and none builds the stamped comment or its text inline.
-  - **ADR-071, point 1,** "The guard": no code outside the seam, the shared builder and the library's writers builds a state issue's marker, an event comment for it or its description's region, save that the composer builds an event comment's text around the stamp the writers build; the composer builds no marker and no region.
+  - **ADR-041, its summary, its Context's "The realization surface." and its Implications' "One event builder for two seams.":** the audit-log facility's builder builds and parses each event's stamp, and the composer builds its text; the ownership seam's writer asks the one for the stamp and the other for the text.
+  - **ADR-071, point 1,** "The guard": no code outside the seam, the shared builder and the library's writers builds a state issue's marker, an event comment for it or its description's region, save that the composer builds an event comment's text around the stamp the writers build; the composer builds no state issue's marker and no region.
+  - **ADR-071, point 1,** "What they share.", and its Rationale's "Why one reader of a log, and one builder.": one builder builds and parses both seams' event stamps, and the composer builds their comments' text.
   - **ADR-071, point 5,** "The builder." and "The frame.": the audit-log facility's module builds each event's stamp through the library's writer and parses a comment back into an event or nothing; the composer builds the comment's text, with DEC-052's frame, around that stamp; the module builds the ownership seam's events' stamps too, and the seam's writer posts each comment.
   - **ADR-119, point 3,** completed: the registry also lists each comment kind that is no event type of the audit kind, with its marker and the readers of it, none where nothing reads it yet.
 - **Accepted by the maintainer before anything builds on it** ([PRJ-005](../../../.pkit/decisions/project/PRJ-005-adopt-adrs.md)), a forward design contract, not accepted by its author.
