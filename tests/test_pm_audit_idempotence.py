@@ -99,6 +99,15 @@ def hi():
     return _load("handoff-issue.py", "pm_handoff_issue_audit_idempotence")
 
 
+@pytest.fixture(scope="module")
+def scripts(dw, mp, mi, hi):
+    """Each script by its fixture's name, loaded before a test's autouse fixtures run.
+    The suite's stand-ins for the gates' reads, such as the key of waits
+    (`conftest.outside_any_waits_checks`), reach only the copies of `_lib` already
+    loaded, so a script first loaded inside a test runs its gates for real."""
+    return {"dw": dw, "mp": mp, "mi": mi, "hi": hi}
+
+
 # ---- the shared recognition -------------------------------------------
 
 
@@ -729,11 +738,11 @@ MAIN_SCRIPTS = {
 def test_main_posts_its_audit_despite_a_planted_or_edited_copy(
     script,
     planting,
-    request,
+    scripts,
     monkeypatch,
 ) -> None:
     fixture, wire, audits = MAIN_SCRIPTS[script]
-    module = request.getfixturevalue(fixture)
+    module = scripts[fixture]
     wire(module, monkeypatch)
 
     # Learn the exact bodies a clean run posts.
@@ -753,12 +762,12 @@ def test_main_posts_its_audit_despite_a_planted_or_edited_copy(
 
 
 @pytest.mark.parametrize("script", sorted(MAIN_SCRIPTS))
-def test_main_retry_skips_its_own_exact_audit(script, request, monkeypatch) -> None:
+def test_main_retry_skips_its_own_exact_audit(script, scripts, monkeypatch) -> None:
     """The control: the same comments, own and unedited, make the retry a no-op —
     so the planted/edited cases above post because of the guard, not because
     `main()` never looks."""
     fixture, wire, audits = MAIN_SCRIPTS[script]
-    module = request.getfixturevalue(fixture)
+    module = scripts[fixture]
     wire(module, monkeypatch)
     gh = _FakeGitHub()
     monkeypatch.setattr(module, "gh_run", gh)
