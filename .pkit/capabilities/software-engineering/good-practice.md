@@ -2,23 +2,23 @@
 
 **The bar.** Code is written for the next reader, a person or an agent, who must change it without asking its author: each part does one job, under a name that says what it does, in the place that job belongs, behind a boundary that lets the rest of the code ignore how it does it. And it holds up in use: it fails where its caller can see why, gives back what it takes, and trusts nothing from outside that it has not checked.
 
-What this page holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s, [software-engineering:DEC-008-senior-engineer-method]'s and [software-engineering:DEC-009-structure-lines-block]'s. A practice named in brackets is the established practice the line states.
+What this page holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s, [software-engineering:DEC-008-senior-engineer-method]'s and [software-engineering:DEC-009-structure-lines-block]'s. Each line ends with its name in brackets: the common name of the practice it states where it has one, and otherwise a short name for what it holds that no other line of this page uses. A language's page names a line of this page by that name.
 
 **The codebase's own patterns** rank below this page's `[block]` lines and above its `[advisory]` lines, and the project's own conventions win over both. A pattern that breaks a `[block]` line is not copied: new code follows this page, and the builder names the pattern in its hand-off, for the project to restructure or to write into its conventions. Otherwise new code names things, lays out modules, reports errors and uses its framework as the code around it does, and the builder names in its hand-off where that departs from an `[advisory]` line.
 
 ## Modules and boundaries
 
 - `[block]` A function, a module or a file does one job, with one reason to change, and a block names the second job it sees, or the "and" the thing's name would need (single responsibility).
-- `[block]` No change adds work to a function, a module or a file already doing several jobs, even work inside one of them: the new work goes in a place of its own, a block names the jobs already there and the work added, and a change that only fixes or edits work already there passes.
+- `[block]` No change adds work to a function, a module or a file already doing several jobs, even work inside one of them: the new work goes in a place of its own, a block names the jobs already there and the work added, and a change that only fixes or edits work already there passes (don't make it worse).
 - `[advisory]` A module hides behind its interface what already varies or lies outside the project's control, such as a format, a store or a service it calls, and builds no seam, interface or parameter for a change nobody has planned: whether the change is known now selects between the two (information hiding, you aren't gonna need it).
 - `[advisory]` Code that changes for the same reason lives together, and code that changes for different reasons lives apart (high cohesion, low coupling).
 - `[advisory]` Code calls the objects it holds or is given, never one reached through another's parts, such as the city of the address of an order's customer (law of Demeter).
 - `[advisory]` Dependencies point toward the more stable, inner code, and no two modules depend on each other, directly or through others (stable dependencies, acyclic dependencies).
 - `[advisory]` Code that decides is kept apart from code that reads input, writes output or calls a service, which stays at the edges and hands it plain values (functional core, imperative shell).
 - `[advisory]` State two parts share is owned by one module that both call, never held where either may change it unseen (no hidden shared state).
-- `[block]` A function is never copied whole from one module into another: the second imports it from the first, or both from a module they share, and a block names both copies; where the language's floor holds a check for duplicated code, this case is the floor's.
-- `[block]` A module reaches another by its name, never by loading the other's file from its path.
-- `[advisory]` A file is split by its jobs as it grows, not only once it reaches the floor's limit.
+- `[block]` A function is never copied whole from one module into another: the second imports it from the first, or both from a module they share, and a block names both copies; where the language's floor holds a check for duplicated code, this case is the floor's (one home for a helper).
+- `[block]` A module reaches another by its name, never by loading the other's file from its path (import by name).
+- `[advisory]` A file is split by its jobs as it grows, not only once it reaches the floor's limit (split files by job).
 
 ## Abstraction and change
 
@@ -53,9 +53,9 @@ What this page holds, and what each line's mark means, is [software-engineering:
 
 Every line here is marked `[block]`, so a builder sees which lines a reviewer blocks on. The mark changes no threshold: the security-reviewer's definition decides which breaks block, no block here rests on a judgement, and the `code-reviewer` leaves this section to that reviewer.
 
-- `[block]` A secret, such as a token or a password, is never passed in a command's arguments: it reaches a process through its environment, a file only its user can read, or standard input.
+- `[block]` A secret, such as a token or a password, is never passed in a command's arguments: it reaches a process through its environment, a file only its user can read, or standard input (no secrets in arguments).
 - `[block]` A secret is never written in the code, a log or an error message (no hard-coded secrets).
-- `[block]` Input from outside the program never becomes part of a command a shell runs: the command is given as a list of arguments, with no shell.
+- `[block]` Input from outside the program never becomes part of a command a shell runs: the command is given as a list of arguments, with no shell (command injection).
 - `[block]` Input from outside never becomes part of a query or of code that is run: a query takes it as parameters, and nothing from outside is evaluated, or read by a parser that builds objects of the input's choosing (SQL injection, code injection, unsafe deserialisation).
 - `[block]` A path, or an address the code fetches, that comes from outside is checked against what is allowed, so a path stays inside its folder and a fetch reaches only the hosts meant (path traversal, server-side request forgery).
 - `[block]` Each action checks that its caller may take it, from the caller's verified identity, never from data the caller sends (access control, never trust the client).
@@ -71,32 +71,32 @@ Every line here is marked `[block]`, so a builder sees which lines a reviewer bl
 
 ## Names
 
-- `[advisory]` A name says what its thing is or does, in the words of the domain the code serves, one word for one thing throughout.
+- `[advisory]` A name says what its thing is or does, in the words of the domain the code serves, one word for one thing throughout (intention-revealing names, ubiquitous language).
 
 ## Comments
 
-- `[advisory]` A comment is written only for what the code cannot show: why something that looks wrong is right, a suppressed check's reason, a short docstring saying what a public interface is for, a licence or SPDX header, a generated file's marker, or a link to the specification the code implements.
-- `[advisory]` No comment restates what the code does or tells its history, which the commits hold.
-- `[block]` No code is left commented out, and no TODO is written without a link to its issue.
-- `[advisory]` A docstring is allowed and never required, save where the language's floor enables rules on docstrings.
+- `[advisory]` A comment is written only for what the code cannot show: why something that looks wrong is right, a suppressed check's reason, a short docstring saying what a public interface is for, a licence or SPDX header, a generated file's marker, or a link to the specification the code implements (comment why, not what).
+- `[advisory]` No comment restates what the code does or tells its history, which the commits hold (no redundant comments).
+- `[block]` No code is left commented out, and no TODO is written without a link to its issue (no commented-out code, no untracked TODOs).
+- `[advisory]` A docstring is allowed and never required, save where the language's floor enables rules on docstrings (docstrings optional).
 
 ## Explanations
 
-- `[advisory]` A person who wants code explained has an agent explain it from the code as it stands.
-- `[advisory]` Interface documentation is generated from types, signatures and docstrings, by the tool the language's page names.
-- `[advisory]` No explanation that restates the code is stored, in comments or in a document each change must bring up to date, documentation of a behaviour and the architect's documents aside.
+- `[advisory]` A person who wants code explained has an agent explain it from the code as it stands (explanations on request).
+- `[advisory]` Interface documentation is generated from types, signatures and docstrings, by the tool the language's page names (generated interface documentation).
+- `[advisory]` No explanation that restates the code is stored, in comments or in a document each change must bring up to date, documentation of a behaviour and the architect's documents aside (no stored explanations).
 
 ## Tests
 
-- `[advisory]` A test asserts a behaviour, never a document's wording ([software-engineering:DEC-006-development-process] point 8).
-- `[block]` A test runs on fixtures committed with it, never on live data.
+- `[advisory]` A test asserts a behaviour, never a document's wording, as [software-engineering:DEC-006-development-process] point 8 has it (no tests of wording).
+- `[block]` A test runs on fixtures committed with it, never on live data (hermetic tests).
 - `[advisory]` A test gives the same result on every run, alone or in any order: it fixes the clock, random seeds and anything else that varies, and changes no state another test reads (test isolation, deterministic tests).
 - `[advisory]` A test calls the code through the interface its callers use, so the code behind it can be restructured without changing the test (test behaviour, not implementation).
-- `[advisory]` The project's one test command runs every test.
+- `[advisory]` The project's one test command runs every test (one test command).
 
 ## Building a piece of work
 
-- `[advisory]` A piece's riskiest path is built first.
-- `[advisory]` A spike's code is thrown away, and the piece's code is written under its tests.
+- `[advisory]` A piece's riskiest path is built first (riskiest path first).
+- `[advisory]` A spike's code is thrown away, and the piece's code is written under its tests (throwaway spikes, test-first).
 - `[advisory]` The code a piece touches is restructured within the piece, only under tests that pass: before the change where the code resists it, so the change becomes easy, and once the piece's tests pass (make the change easy, then make the easy change).
-- `[advisory]` A fix's first test reproduces the reported fault.
+- `[advisory]` A fix's first test reproduces the reported fault (reproduce before fixing).

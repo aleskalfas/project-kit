@@ -10,21 +10,128 @@
 # these turned off, or a call of these no longer banned, is a loosening, which needs its
 # reason.
 
-# The oldest ruff that reads these settings and knows each rule they select.
-required-version = ">=0.2.0"
+# The oldest ruff that knows each rule these settings name. An older ruff stops as it
+# reads them, naming what it cannot read, such as a rule it does not know.
+required-version = ">=0.5.0"
 
 [lint]
 # ruff's own default rules, which find code that cannot run or does not do what it says,
-# and the family that finds likely bugs (B). A suppression must name its rules (PGH004).
-# A module loaded by its file path is refused, through the calls banned below (TID251).
-# No code is left commented out (ERA001), and no TODO, FIXME or XXX is written without a
-# link to its issue (TD003).
-# No rule on complexity or on the number of parameters: the bundle's counter measures
-# those, so no measure is counted twice.
-extend-select = ["B", "PGH004", "TID251", "ERA001", "TD003"]
-# B008 refuses a call in an argument's default, which some frameworks ask for, such as
-# FastAPI's `Depends()`.
-ignore = ["B008"]
+# and the families and rules below. Each finds a fault a builder makes, in the words of
+# software-engineering's page of good practice where a line of it holds the fault, or a
+# likely bug. A family is selected whole, less the rules `ignore` names with their
+# reasons, and ruff's rules in preview are not selected. No rule on complexity or on the
+# number of parameters: the bundle's counter measures those, so no measure is counted
+# twice. Weighed and not selected: T20, since a print is a command's output as often as
+# a stray; PTH, since `os.path` and `pathlib` are both right; the rest of SIM, each a
+# matter of taste; D, the docstrings, since its rules ask for a docstring the page of good
+# practice never requires, refuse one of one paragraph wrapped over several lines, which
+# the counter's cap allows, or ask a choice of taste, such as the imperative mood; and N,
+# the case of names, since what it finds is a choice of taste, such as an exception named
+# without `Error`, or a name chosen on purpose, such as fontTools' `_moveTo`, and not a
+# name a builder got wrong.
+extend-select = [
+    # Likely bugs.
+    "B",
+    # A suppression that names no rule.
+    "PGH004",
+    # A module loaded by its file path, through the calls banned below ("A module reaches
+    # another by its name").
+    "TID251",
+    # Code left commented out, and a TODO, FIXME or XXX with no link to its issue ("No
+    # code is left commented out").
+    "ERA001",
+    "TD003",
+    # The page's Security section: a command run through a shell, code or data from
+    # outside evaluated or unpickled, a URL opened in any scheme, a certificate check
+    # switched off, a weak hash or cipher, an archive extracted unchecked, and a request
+    # with no timeout ("A call across a network").
+    "S",
+    # An error caught whole, by `except Exception` or `except BaseException`, and neither
+    # raised again nor logged (a bare `except` is E722, one of ruff's default rules) ("An error is raised where it is
+    # found", "A handler that catches an error").
+    "BLE",
+    # A date and time with no zone, likely bugs: it means another moment on each machine
+    # the code runs on, and fails to compare with one that has its zone.
+    "DTZ",
+    # Likely bugs in async code, such as a blocking call that holds up every task, or a
+    # loop that waits by polling.
+    "ASYNC",
+    # A test that can pass without the behaviour it tests, such as an assertion in an
+    # `except` the code never reaches ("A test asserts a behaviour").
+    "PT",
+    # A file opened outside a `with` block ("A resource the code acquires").
+    "SIM115",
+    # A condition always true or always false, such as `x or True`, likely bugs.
+    "SIM220",
+    "SIM221",
+    "SIM222",
+    "SIM223",
+]
+ignore = [
+    # A call in an argument's default, which some frameworks ask for, such as FastAPI's
+    # `Depends()`.
+    "B008",
+    # An `assert`, which is how pytest's tests assert.
+    "S101",
+    # A string given to a name such as `token` or `PASS`, read as a password: each of the
+    # 22 found in project-kit's code was a word, never a secret, and the security reviewer
+    # judges a secret written in the code.
+    "S105",
+    "S106",
+    "S107",
+    # Any string that names `/tmp`, such as a path a test passes as data: each of the 80
+    # found in project-kit's code was one.
+    "S108",
+    # An `except` whose handler only passes or continues, which BLE001 finds too, or E722
+    # where the `except` is bare, so one fault would count twice.
+    "S110",
+    "S112",
+    # Any draw from `random`, though most keep no secret.
+    "S311",
+    # The standard library's XML parsers, which expand no external entity, and on expat
+    # 2.4.1 or newer no runaway entity (Python's documentation, "XML security"), so the
+    # rules flag every parse of XML, trusted input's too.
+    "S313",
+    "S314",
+    "S315",
+    "S316",
+    "S317",
+    "S318",
+    "S319",
+    # A process started without a shell, or by a program's name, which the PATH resolves:
+    # the forms the page asks for, so each command would take an exception.
+    "S603",
+    "S606",
+    "S607",
+    # Today's date, or a timestamp's, in the machine's zone: a date holds no zone, and the
+    # local date is what a program dates most things by, such as a release.
+    "DTZ011",
+    "DTZ012",
+    # An async function that takes a timeout, which the rule's own documentation calls
+    # highly opinionated: asyncio's own functions take one so.
+    "ASYNC109",
+    # How a fixture, a mark, a parametrized case or pytest's import is written, matters
+    # of taste.
+    "PT001",
+    "PT003",
+    "PT006",
+    "PT007",
+    "PT013",
+    "PT023",
+    # A patch by a lambda, a teardown by a finalizer, a fixture that yields with nothing
+    # to tear down, and `pytest.fail()` with no message: each works as its alternative.
+    "PT008",
+    "PT016",
+    "PT021",
+    "PT022",
+    # unittest's assertions, which pytest runs as it runs its own, so a project whose
+    # tests are unittest's would rewrite each.
+    "PT009",
+    "PT027",
+    # An assertion of conditions joined by `and`, which fails where its parts would: only
+    # its message is longer.
+    "PT018",
+]
 
 # The calls that load or run a module from a file's path, and those that add a folder to
 # the import path, each with the message ruff prints after "`<call>` is banned: ". ruff
