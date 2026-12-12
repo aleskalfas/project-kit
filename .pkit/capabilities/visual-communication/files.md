@@ -374,7 +374,7 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `code/<name>.yaml` | `code` | a person |
 | `fonts/<file>` | none | a person, who commits the font |
 
-The code that `pkit visual write-code` writes lies where its declaration names, with its record beside it, and, for a writer that writes one, the folder of its other files beside it too, and never in the library folder, `pieces/`, `series/` or `code/`: a declaration whose `out` lies in one of them is refused ([The declaration](outputs.md#the-declaration) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A component's file is described in *Components*; produced pictures, exports, a current copy, declarations of code and the code itself in *What is made from a piece*; `findings.yaml` in *What the check reports*.
+The code that `pkit visual write-code` writes lies where its declaration names, with its record beside it, and never in the library folder, `pieces/`, `series/` or `code/`: a declaration whose `out` lies in one of them is refused ([The declaration](outputs.md#the-declaration) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A writer that writes a folder of its other files writes it beside that code. A component's file is described in *Components*; produced pictures, exports, a current copy, declarations of code and the code itself in *What is made from a piece*; `findings.yaml` in *What the check reports*.
 
 ### A version that lies behind
 
