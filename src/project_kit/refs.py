@@ -711,7 +711,11 @@ def _unbracket(text: str) -> str:
 
 
 def resolve_record(
-    target_root: Path, record_id: str, *, files: Collection[str] | None = None
+    target_root: Path,
+    record_id: str,
+    *,
+    files: Collection[str] | None = None,
+    adr_folder: Callable[[], Path | None] | None = None,
 ) -> Path | None:
     """Resolve `COR-005` / `PRJ-NNN` / `ADR-NNN`, or a capability's decision
     `<capability>:DEC-NNN` with its slug or without, to the matching record file,
@@ -720,6 +724,8 @@ def resolve_record(
     With `files` — repository-relative POSIX paths, a listing of the tree at
     some state — the record is looked for in that listing instead of on disk,
     by the same rule; the ADR directory is still the overlay's, read from disk.
+    `adr_folder`, where given, reads that directory in place of the overlay
+    (`adr_folder_once`).
     """
     decision = CAPABILITY_RECORD_RE.match(record_id)
     if decision is not None:
@@ -731,7 +737,9 @@ def resolve_record(
     elif record_id.startswith("PRJ-"):
         decisions_dir = target_root / ".pkit" / "decisions" / "project"
     else:  # ADR — resolved via overlay; gracefully degrade if unconfigured
-        decisions_dir = _adr_records_dir_or_none(target_root)
+        decisions_dir = (
+            _adr_records_dir_or_none(target_root) if adr_folder is None else adr_folder()
+        )
         if decisions_dir is None:
             return None
     pattern = f"{record_id}-*.md"
@@ -803,6 +811,14 @@ def _adr_records_dir_or_none(target_root: Path) -> Path | None:
         return decisions.adr_records_dir_or_none(target_root)
     except decisions.AdrFolderUntold:
         return None
+
+
+def adr_folder_once(target_root: Path) -> Callable[[], Path | None]:
+    """The ADR-records directory `resolve_record` reads for `target_root`, read on the
+    first call and kept: for a reader of one state that resolves many records, so the
+    overlay and the repository's top are read once for them all, never once for each
+    ADR (project-kit#4000)."""
+    return functools.cache(functools.partial(_adr_records_dir_or_none, target_root))
 
 
 def adr_folder_untold(target_root: Path) -> Issue | None:
