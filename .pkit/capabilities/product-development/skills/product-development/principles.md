@@ -61,7 +61,7 @@ A study counts for a principle only once the person gives their verdict that it 
 
    It keeps the verdict with who gave it, the day, and a fingerprint of the principle as it stood, in the principle's research file. A verdict given again replaces the study's earlier one.
 
-Where a principle cites no study, say plainly that its support is *assumed*, and that the person may go on with it so (DEC-001 point 3). Research by the capability's researcher comes in a later release.
+Where a principle cites no study, say plainly that its support is *assumed*, and that the person may go on with it so (DEC-001 point 3). On their yes, the capability's researcher looks into it on the web, as `research.md` says, and each study its note cites comes to this step for a verdict.
 
 ## 5. See where they stand
 

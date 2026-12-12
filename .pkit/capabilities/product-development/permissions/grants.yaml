@@ -1,0 +1,11 @@
+schema_version: 1
+
+# product-development's intent-grant fragment (ADR-016): the product researcher's shell held
+# to its one save (product-development DEC-003 point 4). Applies only where
+# product-development is installed, and binds wherever the project turned the permission
+# hook on; a deny wins over every allow, so the baseline's allow of `pkit` still allows the
+# save itself, which the privilege does not recognize.
+grants:
+  - subject: agent:product-researcher
+    privilege: '[privilege-catalog:product-development:beyond-research-save]'
+    effect: deny

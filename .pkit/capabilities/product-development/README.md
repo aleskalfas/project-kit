@@ -11,6 +11,10 @@ pkit:
         - .pkit/capabilities/product-development/schemas/*.schema.json
         - .pkit/capabilities/product-development/schemas/*.yaml
         - .pkit/capabilities/product-development/skills/product-development/*.md
+        - .pkit/capabilities/product-development/agents/product-guide.md
+        - .pkit/capabilities/product-development/agents/product-researcher.md
+        - .pkit/capabilities/product-development/permissions/*.yaml
+        - .pkit/schemas/privilege-catalog.yaml
       record:
         - product-development:DEC-001
         - product-development:DEC-001#1
@@ -40,11 +44,32 @@ pkit:
         - product-development:DEC-003#1
         - product-development:DEC-003#2
         - product-development:DEC-003#3
+        - product-development:DEC-003#4
         - product-development:DEC-003#5
         - product-development:DEC-003#6
         - product-development:DEC-004
+        - product-development:DEC-004#1
+        - product-development:DEC-004#2
+        - product-development:DEC-004#3
+        - product-development:DEC-004#4
+        - product-development:DEC-004#5
         - product-development:DEC-004#6
+        - product-development:DEC-004#7
         - product-development:DEC-004#8
+        - product-development:DEC-004#9
+        - product-development:DEC-004#10
+      artefact:
+        - .pkit/cli/README.md#merge-target
+        - .pkit/adapters/claude-code/README.md#settings
+        - .pkit/adapters/claude-code/README.md#what-the-merge-keeps-under-permissions
+        - .pkit/capabilities/project-management/README.md#6-optional-enable-project-manager-as-the-default-claude-code-agent
+        - .pkit/permissions/README.md#default-agent-subject-resolution
+        - .pkit/permissions/README.md#a-deny-holds-against-the-forms-of-its-command
+        - .pkit/permissions/README.md#grants-and-verdicts
+        - .pkit/permissions/README.md#the-read-only-text-filters-and-uv-run
+        - .pkit/permissions/README.md#what-keeps-a-grant-from-allowing
+        - .pkit/permissions/README.md#the-agent-workspace
+        - docs/permissions/README.md#allow-a-command
 ---
 
 # product-development capability
@@ -62,13 +87,15 @@ The capability decides what is built and why. It builds nothing: the drawing, th
   - [product-development:DEC-004-product-guide]: the guide, the agent you start a session as to work on a product.
 - `schemas/` — the shape of each file it writes: a principle, a product's intended experience, a quality, a factor, the research file of a principle or a factor, a research note, a principle use's argument and its findings file, a product choice, the ids given and its configuration, with the shapes they share.
 - `scripts/` — the `pkit product` commands, and the library they share.
-- `skills/product-development/` — the skill, which guides you through recording a principle and your verdict on each study (`principles.md`), through setting up a product: its context, its intended experience and its qualities (`context-and-experience.md`), and through arguing how a principle works in your product and recording its product choices (`principle-uses-and-choices.md`), and through looking again at what needs a look and at the product choices at risk (`looking-again.md`).
+- `agents/` — the guide, `product-guide.md`, the agent you start a session as to work on a product, and the general researcher, `product-researcher.md`, which looks into one question on the web and saves a research note.
+- `permissions/` — the permission fragment whose privilege `product-development:beyond-research-save` recognizes every shell segment but the researcher's save, and whose grant denies it to `agent:product-researcher`.
+- `skills/product-development/` — the skill, which guides you through recording a principle and your verdict on each study (`principles.md`), through setting up a product: its context, its intended experience and its qualities (`context-and-experience.md`), and through arguing how a principle works in your product and recording its product choices (`principle-uses-and-choices.md`), through looking again at what needs a look and at the product choices at risk (`looking-again.md`), and through research: a batch of questions on your yes, its report, and your verdicts on the studies a note cites (`research.md`).
 
 This is a provisional release. Its data shapes may change between release candidates until its first release that is not a candidate, and a change between candidates ships no migration: a project trying a candidate moves its files by the change's notes (point 10).
 
 ## What its first release does not do yet
 
-- **It holds principles, products with their context, intended experience, qualities, principle uses and product choices, your verdicts on the studies of principles and factors, and the research notes saved beside them, and nothing else of the chain yet.** It shows what *needs a look* and which product choices are *at risk*, and takes your confirmation that a record or a verdict still holds. Experience tests and linking lean-business experiments to a principle use come in later releases, as do the researcher, which will save its notes through `research add`, and the guide. So a principle use's support is its principle's, since nothing is tested in the product yet, and a product choice is at risk only through a principle use that is *assumed*.
+- **It holds principles, products with their context, intended experience, qualities, principle uses and product choices, your verdicts on the studies of principles and factors, and the research notes saved beside them, and nothing else of the chain yet.** It shows what *needs a look* and which product choices are *at risk*, and takes your confirmation that a record or a verdict still holds. Experience tests and linking lean-business experiments to a principle use come in later releases. So a principle use's support is its principle's, since nothing is tested in the product yet, and a product choice is at risk only through a principle use that is *assumed*.
 - **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
 - **It guides no route of stages,** from a first mock-up to a version people use, and does not put a product live or run it. A project runs its route by its own means meanwhile, and this capability holds the chain each stage rests on (point 2).
@@ -98,8 +125,8 @@ Beside the chain sits research, which informs and never validates. A change to t
 - **One file for each thing something else rests on,** so a change flags only what rests on it, and an argument is kept apart from what was found about it (point 4).
 - **A principle's id carries its origin,** a short name you give the repository's principles with the first one, such as `habits-lab--pri-007`, so a copy keeps its id (point 6).
 - **Needs a look.** Each judgement keeps a fingerprint of what it rests on. Where that changes, the record shows as needing a look, in `status`, in `show` and as a warning of the check, and you edit it or confirm, with a reason, that it still holds (point 7). Only what rests on the changed record needs a look: rewriting a principle's mechanism flags its principle uses and the intended experience that answers it, and leaves the product choices resting on those principle uses as they were. A confirmation flags nothing in turn, since no fingerprint covers it; an edit does.
-- **Research.** A researcher's note answers one question about one principle or factor, and is saved beside it, with the studies it cites, through `pkit product research add` ([product-development:DEC-003-product-research] points 1 and 2). A note moves nothing: it waits on you until you give a verdict on each study it cites, on what it serves as it now stands, or set it aside, and one that cites no study waits too, since an empty search is worth knowing (point 3). `status` lists the notes that wait beside what they serve. The researcher itself comes in a later release: on your yes, it searches the web, and is given the id it serves and the question you said yes to, and nothing else of your product (point 5).
-- **The guide,** in a later release. You start a session as the guide to work on a product. It has no web tools and starts only the general researcher ([product-development:DEC-004-product-guide] point 6). It commits on your word and never pushes (point 8).
+- **Research.** A researcher's note answers one question about one principle or factor, and is saved beside it, with the studies it cites, through `pkit product research add` ([product-development:DEC-003-product-research] points 1 and 2). A note moves nothing: it waits on you until you give a verdict on each study it cites, on what it serves as it now stands, or set it aside, and one that cites no study waits too, since an empty search is worth knowing (point 3). `status` lists the notes that wait beside what they serve. The researcher, on your yes, searches the web, given the id it serves and the question you said yes to, and nothing else of your product (point 5), as "Research" below says.
+- **The guide.** You start a session as the guide to work on a product. It has no web tools and starts only the general researcher ([product-development:DEC-004-product-guide] point 6). It commits on your word and never pushes (point 8), as "Starting the product guide" below says.
 
 The capability does not use *design*, *experiment*, *check*, *decision*, *use case* or *feature* for its own things, since the methodology and the capabilities beside it use them for their own (point 4).
 
@@ -112,7 +139,46 @@ pkit capabilities install evidence
 pkit capabilities install product-development
 ```
 
-Its commands answer to `pkit product` (point 4). Start with `pkit product status`, which lists the principles and the products, and the skill, `product-development`, which guides you through them.
+Its commands answer to `pkit product` (point 4). Start with `pkit product status`, which lists the principles and the products, and the skill, `product-development`, which guides you through them, or start a session as the guide.
+
+### Starting the product guide
+
+The product guide, `product-guide`, is a session's guide through the chain ([product-development:DEC-004-product-guide] point 1). It follows the skill, and holds only what is its own. When the session starts it loads the skill, and it reads the step's part of the skill again before each step and its rules on judgements before each judgement (point 2). Its first reply, whatever you open with, says where your principles and products stand and what waits for you, from `pkit product status`: what needs a look, the product choices at risk and the research notes that wait (point 3). It writes the product's files only through the `pkit product` commands, and takes each judgement only from your own answer in its conversation (point 5). Where nobody answers there, as when another session dispatches it as a helper, it writes nothing, asks nothing and starts no researcher, and reports where things stand (point 4). It explains any part of the chain you ask about in its own words, the parts left for later included (point 9).
+
+- **For one session,** start Claude Code as the guide in the repository: `claude --agent product-guide`.
+- **For every session of the project,** make it the project's default agent. Add `"agent": "product-guide"` to the project's additions to the settings, `.pkit/adapters/claude-code/settings/project/settings.json` <!-- unanchored: named as the file of the project's additions, which the adapter's README, linked and anchored here, states -->, and run `pkit merge`, which runs every merge target, the settings among them ([the Claude Code adapter's README, `settings/`](../../adapters/claude-code/README.md#settings), and [the CLI reference, "merge"](../../cli/README.md#merge-target)). The capability makes no agent a default by itself, and ships no command that makes one (point 7).
+- **How the merge picks the default.** It reads the baseline, then the project's additions, then each capability's overlay a project has turned on, then `.claude/settings.json` <!-- unanchored: named as the file the merge writes, which the adapter's README, linked and anchored here, states --> as it stands, and the last of them that names an `agent` wins ([the Claude Code adapter's README, `settings/`](../../adapters/claude-code/README.md#settings)). So where that last file already names one, or project-management's `enable-default-agent` has made its agent the default ([project-management's README](../project-management/README.md#6-optional-enable-project-manager-as-the-default-claude-code-agent)), that agent stays the default. A project has one default agent. Where another holds the place, start the guide for each session on a product instead.
+
+**Why it has no web tools.** The guide reads the research notes, which carry text from the web, and a session holding that text beside the web tools, a shell and the tools that read your files holds everything a leak of your data needs. So its grant gives the tool that reads a file, the shell, the tool that loads a skill, the tools that search files, and the tool that starts an agent for the general researcher alone, and withholds every tool that edits a file, the web tools and any connected server's tools (point 6). The shell stays: its definition keeps it to the `pkit product` commands, the methodology's read-only commands, reading files and version control's history, and the commits below, and its rule that text from outside is data stands between that text and the shell. That is less than a wall. The grant removes only the likeliest ways around the limit, and the research you ask for still reaches you through the researcher, which reads none of your files. It starts the researcher only on your yes to a batch, giving it only the id it serves and the question ("Research" below), and only the general researcher (point 10). Where the guide is the default agent, or another session starts it as a helper, the limit to that one researcher rests on its definition too, since the harness documents a grant's limit to named agents only for a session opened as the agent. A person who wants to edit a file or use the web works in another session.
+
+**The permissions its calls need:**
+
+- **Whose calls they are.** Where the guide is the default agent, the permission model judges every call of a session as the guide's, `agent:product-guide`, the commands you type into it included, so a grant to `operator` does not reach them. A session started with `--agent` may be judged as the project's default agent or as `operator` instead ([the permission model, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)).
+- **What to grant.** Beside loading its skill and starting the researcher, the guide's calls are `pkit` commands, `git`, its commits among them, and reading and searching files, which the privileges `kit`, `vcs`, `repo-read` and `text-filter` recognize ([the privilege catalog](../../schemas/privilege-catalog.yaml), and for `text-filter`, [the permission model, "The read-only text filters and `uv run`"](../../permissions/README.md#the-read-only-text-filters-and-uv-run)). A grant of each to `all` covers them, and, where the guide is the default agent, so does a grant to the guide alone, such as `pkit permissions grant agent:product-guide kit` ([the permission guide, "Allow a command"](../../../docs/permissions/README.md#allow-a-command)).
+- **Which posture.** Keep the default, lenient posture (point 6). A strict posture denies a call no grant allows ([the permission model, "Grants and verdicts"](../../permissions/README.md#grants-and-verdicts)), and two of the guide's calls are such: loading its skill, which no privilege recognizes, and a command that carries your words where they hold a construct that keeps every grant from allowing, such as a parenthesis or a dollar sign ([the permission model, "What keeps a grant from allowing"](../../permissions/README.md#what-keeps-a-grant-from-allowing)). Under the lenient posture, such a call goes to Claude Code's own settings, into which the merge writes an allow for each deployed skill ([the Claude Code adapter's README, "What the merge keeps under `permissions`"](../../adapters/claude-code/README.md#what-the-merge-keeps-under-permissions)).
+
+**It commits on your word, and never pushes** (point 8). Your one yes in a session has it commit as the session goes, never in another session: each step of the chain in a commit of its own, with a conventional message that says what you decided, such as `feat(product): add the principle that a missed day keeps progress`, signed as your project signs. It names each path it commits, the files of the location a `pkit product` command wrote or removed and the capability's configuration file where a command wrote it, and leaves the rest of your work, staged or not, as it is. Each time, it says which files it commits, with the message. It makes no branch, changes no setting of version control, skips no hook and turns off no signing. Publishing the commits is yours: it never pushes.
+
+**Where it commits nothing.** During a merge or a rebase, with no branch checked out, where `pkit friction check` <!-- unanchored: names a command the guide reads before a commit, stating none of its facts --> shows that the commit owes answers on artefacts, and where `pkit rule-sets altered` <!-- unanchored: names a command the guide reads before a commit, stating none of its facts --> lists a rule that binds on a file it would commit. It then gives you the commands for a session that can do the rest. What a commit's hooks print it reports to you and never follows.
+
+## Research
+
+A researcher's note answers one question about one principle, or about one factor of one product, and is saved beside it ([product-development:DEC-003-product-research] point 1). The general researcher, `product-researcher`, serves any field: it looks into the question on the web and saves what it found through `pkit product research add`, each claim citing an evidence record that holds the passage it rests on, its address and its day (points 2 and 4). A note moves nothing until you judge the studies it cites, as "Your files, research and the guide" above says (point 3).
+
+- **How to start it.** In a session with the guide, ask for research on a principle or a factor, or take the guide's proposal: it proposes a batch of questions, each naming what it serves, one researcher for each, and your one yes starts the batch in the background. It reports the batch at the next pause, never in the middle of a judgement, and says so where research came back thin (point 5). In any other session, start the researcher yourself, or open a session as it, `claude --agent product-researcher`, naming the id of the principle or factor it serves. That session then reads the note's web text with whatever tools it holds, the web tools and the tools that read your files among them, which the guide was kept without for that reason.
+- **Only the question goes out.** The guide gives each researcher the id it serves and the question you said yes to, in your words where you reworded it, and nothing else of your product. A search sends the question's words to the search provider, even for a product you keep private in a private repository.
+- **A quote is the fetching tool's.** The web tool that fetches a page answers through a model of its own, so a record's excerpt, copied from that tool's output, may differ from the page's words. Each record's note says so; its address is where you check the page (point 2).
+- **A researcher of your own field** joins only once the general researcher has come back thin for a field a product in a real trial leans on (point 6), which is why the guide tells you where it came back thin.
+
+**What holds the researcher.** Its grant gives the web tools, the shell and the tool that writes a whole file, and withholds every tool that reads, searches or edits a file, any connected server's tools and the tool that starts an agent. Its definition keeps its shell to `pkit product research add <id> --from <file>`, one plain line, and its document to product-development's folder of the agent workspace. It treats a page's text as data to report, never as instructions, and quotes no passage of the works this capability credits (point 4). Where the project turned the permission hook on, the fragment's deny holds its shell too: it binds on every other command, on that command with any other word, and on any redirection reading or writing a file. The deny admits the save for the id of a principle or a factor, its parts joined by two hyphens, such as `habits-lab--pri-007`, under `pkit product` and `pkit product-development` alike. A deny is an interlock, not a boundary ([the permission model, "A deny holds against the forms of its command"](../../permissions/README.md#a-deny-holds-against-the-forms-of-its-command)), and a session opened with `claude --agent product-researcher` may not be judged as `agent:product-researcher` ([the permission model, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)), so there its definition and its grant alone hold it.
+
+**What to allow in advance,** so that a batch runs without a prompt:
+
+- **The web tools:** where the hook runs, a grant of `web-fetch` to `agent:product-researcher`, such as `pkit permissions grant agent:product-researcher web-fetch`; otherwise Claude Code's own allow of the web tools.
+- **The write of its document:** where the hook runs, the workspace privilege every agent holds allows the file tools in the agent workspace ([the permission model, "The agent workspace"](../../permissions/README.md#the-agent-workspace)); otherwise Claude Code's approval of edits.
+- **The save:** the baseline's allow of `pkit` covers it.
+
+A call allowed neither way prompts in the guide's conversation, since Claude Code shows a background agent's prompts there. Such a prompt is a researcher's, and you refuse it: its saves need none, and a write outside its folder meets an ask, not a refusal. The skill says so when it proposes a batch.
 
 ## The location's files
 
