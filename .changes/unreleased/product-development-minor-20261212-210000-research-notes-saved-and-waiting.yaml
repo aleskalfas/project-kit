@@ -1,0 +1,31 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A researcher's note is saved beside the principle or factor it serves,
+  and waits on you (#3941, DEC-003 points 1 to 3). The new `research add
+  <id> --from <file>` reads a document from
+  `.agent-workspace/product-development/research/`, holding the note's
+  question, the researcher, its findings, each claim citing `[ev:<slug>]`,
+  and the evidence records cited, and saves it all or none, under the
+  capability's lock and the folder's evidence lock: the records through the
+  evidence capability's add, each noted as quoted from the fetching tool's
+  output, into the evidence file of the folder holding what the note serves,
+  which it starts where it is missing, so an evidence file above the
+  location takes none of them; then the note, in that folder's `notes/`, as
+  `<origin>--rn-<NNN>` for a principle's and `<product>--rn-<NNN>` for a
+  factor's. A document sent twice writes once. It asks nothing and records
+  no one, and refuses, writing nothing, while no location is recorded, for
+  an id the location does not hold, a slug neither the records nor the
+  folder hold, and a record the evidence add refuses. A note moves no
+  support: it waits until each study it cites has your verdict on what it
+  serves as it now stands, or you set it aside with the new `research
+  set-aside <note>`, your act, asked at a terminal and needing
+  `--person-decided` off one; one that cites no study waits too. `status`
+  lists each waiting note beside what it serves. New schema, format 1:
+  `product-development:research-note`, owning its namespace; a research file
+  keeps the notes set aside under `set-aside`, and `judge-study` now keeps
+  them. The check reports a note named other than its id, a slug the
+  folder's evidence file lacks, a note serving a kind the location holds
+  none of, and a note set aside where the location holds no note.

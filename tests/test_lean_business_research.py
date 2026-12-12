@@ -6,20 +6,16 @@ notes.
 Each runs in this process on a copy of the fixture idea (`tests/lean_business_world.py`), the
 evidence capability recorded as installed. Its add, which `research add` calls as `pkit
 evidence add`, runs in this process too, from this checkout's evidence capability
-(`EvidencePkit`)."""
+(`tests/evidence_in_process.py`)."""
 
 from __future__ import annotations
 
 import fcntl
-import io
 import json
 import os
 import shutil
-import subprocess
-import sys
 import threading
 import time
-from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -28,9 +24,9 @@ import pytest
 from ruamel.yaml import YAML
 
 from tests import lean_business_world as lb
-from tests.in_process import CAPABILITIES, InProcessPkit, load, route_pkit, run_main
+from tests.evidence_in_process import EvidencePkit
+from tests.in_process import CAPABILITIES, load, route_pkit
 
-(evidence_add,) = load("evidence", "add.py")
 (checks,) = load("lean-business", "checks")
 
 DAY = date(2027, 3, 1)
@@ -65,43 +61,6 @@ DOCUMENT = {
     "findings": "A meal kit for two costs about 60 EUR a week [ev:kit-box-price].\n",
     "records": [RECORD],
 }
-
-
-class EvidencePkit:
-    """The in-process `pkit`, with `pkit evidence add` run from this checkout's evidence
-    capability in this process, standard input as it was given. `locked` holds, for each
-    add, whether the folder's lock was held while it ran."""
-
-    def __init__(self) -> None:
-        self.inner = InProcessPkit()
-        self.locked: list[bool] = []
-
-    def __call__(self, args: Sequence[str], **options: Any) -> subprocess.CompletedProcess[Any]:
-        argv = [os.fspath(word) for word in args]
-        if argv[1:3] != ["evidence", "add"]:
-            return self.inner(argv, **options)
-        self.locked.append(_held_by_another(Path(argv[3])))
-        given = options["stdin"].read().encode("utf-8")
-        saved = sys.stdin
-        sys.stdin = io.TextIOWrapper(io.BytesIO(given), encoding="utf-8")
-        try:
-            return run_main(evidence_add, *argv[3:], cwd=options.get("cwd"))
-        finally:
-            sys.stdin = saved
-
-
-def _held_by_another(folder: Path) -> bool:
-    """Whether another holds the exclusive lock on `folder`."""
-    handle = os.open(folder, os.O_RDONLY)
-    try:
-        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return True
-    else:
-        fcntl.flock(handle, fcntl.LOCK_UN)
-        return False
-    finally:
-        os.close(handle)
 
 
 @pytest.fixture

@@ -68,6 +68,17 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ch-[0-9]{3,}$(?!\\n)"
     },
+    "research-note-id": {
+      "description": "A research note's id: the owner of the folder that holds it and its number there, joined by `--rn-`, the number of three digits or more: the repository's origin for a principle's note, such as `habits-lab--rn-004`, and the product's id for a factor's, such as `cafe--rn-002` (DEC-003 point 1).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--rn-[0-9]{3,}$(?!\\n)"
+    },
+    "research-note-ref": {
+      "description": "A reference to a research note, by its id: `[research-note:<id>]` (COR-019; DEC-003 point 3). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029).",
+      "x-pkit-reference-namespace": "research-note",
+      "type": "string",
+      "pattern": "^\\[research-note:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--rn-[0-9]{3,}\\]$(?!\\n)"
+    },
     "study-slug": {
       "description": "A study, by the slug of its record in the evidence file of the folder that holds the research file, the form the evidence capability gives a record's id (DEC-002 point 8; evidence DEC-001). That the slug is a record there is the capability's check's to hold.",
       "type": "string",

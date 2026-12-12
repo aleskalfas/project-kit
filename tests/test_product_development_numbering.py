@@ -119,6 +119,7 @@ def test_the_ids_patterns_are_the_schemas_own() -> None:
         ("factor-id", "FACTOR_KIND"),
         ("principle-use-id", "PRINCIPLE_USE_KIND"),
         ("choice-id", "CHOICE_KIND"),
+        ("research-note-id", "NOTE_KIND"),
     ],
 )
 def test_a_products_numbered_ids_patterns_are_the_schemas_own(definition: str, kind: str) -> None:

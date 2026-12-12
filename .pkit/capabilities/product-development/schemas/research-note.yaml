@@ -1,0 +1,32 @@
+# A research note (product-development DEC-003 point 1): what a researcher found about one
+# question on one principle, or on one factor of a product.
+#
+# - `id` — the note's id, `<owner>--rn-<NNN>`: the repository's origin for a principle's note,
+#   the product's id for a factor's. The file is `<location>/principles/notes/<id>.yaml`, or
+#   `<location>/products/<product>/notes/<id>.yaml` for a factor's note.
+# - `principle` or `factor` — what it serves, `[principle:<id>]` or `[factor:<id>]`.
+# - `question` — the one question the researcher looked into.
+# - `researcher` — the researcher that wrote it, by its name.
+# - `on` — the day it was saved.
+# - `findings` — what the researcher found, in prose, each claim citing a study, `[ev:<slug>]`,
+#   that the evidence file of the folder holding what it serves holds (evidence DEC-001).
+#
+# `pkit product research add` writes it once, and a later finding is a new note. It holds no
+# judgement, so it records no one who decided it, and it moves no support. It waits on the
+# person until each study it cites has their verdict on what it serves as it now stands, or
+# they set it aside; one that cites no study waits too. The body below is the reference
+# instance: valid, the schema's self-test.
+
+pkit_schema: product-development:research-note
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: habits-lab--rn-001
+principle: "[principle:habits-lab--pri-007]"
+question: What do studies say about streaks that survive a missed day?
+researcher: product-researcher
+on: 2026-12-12
+findings: |
+  People whose streak survived a missed day kept the habit going more often than those whose
+  streak was reset [ev:streak-lapse-study].

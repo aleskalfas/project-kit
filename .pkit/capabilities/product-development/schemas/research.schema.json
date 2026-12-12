@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "research.schema.json",
   "title": "A principle's or a factor's research file — product-development capability",
-  "description": "Formal shape of `<location>/principles/<id>.research.yaml` and `<location>/products/<product>/<id>.research.yaml` (product-development DEC-002 points 5 and 8): beside a principle or a factor and sharing its name, each study cited for it and the person's verdict on it, under `principle` or `factor`, the one it serves. A study is a record of the evidence file of the folder that holds the research file, named by its slug (DEC-002 point 8). Each verdict says whether the study applies, does not apply or goes against the principle or factor, who gave it and when, and the fingerprint of the record it judged (point 7), so a verdict given before the record's meaning changed counts for nothing until the person gives it again, or confirms that it still holds. A study holds one verdict, the latest. Whether the record is assumed or researched is worked out from the verdicts that judged it as it now stands, and never written. That each slug is a record of the folder's evidence file, and that the file's name repeats the id of what it serves, are the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "description": "Formal shape of `<location>/principles/<id>.research.yaml` and `<location>/products/<product>/<id>.research.yaml` (product-development DEC-002 points 5 and 8): beside a principle or a factor and sharing its name, each study cited for it and the person's verdict on it, under `principle` or `factor`, the one it serves. A study is a record of the evidence file of the folder that holds the research file, named by its slug (DEC-002 point 8). Each verdict says whether the study applies, does not apply or goes against the principle or factor, who gave it and when, and the fingerprint of the record it judged (point 7), so a verdict given before the record's meaning changed counts for nothing until the person gives it again, or confirms that it still holds. A study holds one verdict, the latest. It also keeps each research note serving the principle or factor that the person set aside, with who and when, since a note is written once (DEC-003 point 3). Whether the record is assumed or researched is worked out from the verdicts that judged it as it now stands, and never written. That each slug is a record of the folder's evidence file, and that the file's name repeats the id of what it serves, are the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -45,9 +45,39 @@
       "items": {
         "$ref": "#/$defs/study"
       }
+    },
+    "set-aside": {
+      "description": "Each research note serving the principle or factor that the person set aside, so it waits on them no longer: the note, who set it aside and the day.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/set-aside"
+      }
     }
   },
   "$defs": {
+    "set-aside": {
+      "type": "object",
+      "required": [
+        "note",
+        "by",
+        "on"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "description": "The note set aside, `[research-note:<id>]`.",
+          "$ref": "product-shapes.schema.json#/$defs/research-note-ref"
+        },
+        "by": {
+          "description": "Who set it aside.",
+          "$ref": "product-shapes.schema.json#/$defs/person"
+        },
+        "on": {
+          "description": "The day they set it aside.",
+          "$ref": "product-shapes.schema.json#/$defs/day"
+        }
+      }
+    },
     "study": {
       "type": "object",
       "required": [

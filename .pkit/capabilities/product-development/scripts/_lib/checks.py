@@ -4,8 +4,9 @@ and never with today's date. Each file's shape, a reference that names nothing a
 are the core's data validation's, so the check reports only what that cannot see: the configuration
 it cannot read, a file of the location's kinds outside it, a file whose name and id differ, a
 product's record or findings file outside its product's folder, a record naming a record of another
-product, a study a research file names that its folder's evidence file does not hold, and a research
-or findings file serving, or a record naming, a kind of record the location holds none of, which
+product, a study a research file or a research note names that the evidence file of the folder
+holding what it serves does not hold, and a research file, a findings file or a research note
+serving, or a record or a note set aside naming, a kind of record the location holds none of, which
 the core only warns of; and, as a warning, each judgement that needs a look (`looks`). What is at
 risk, a factor's support and the findings taken against an earlier version are the status's, never
 the check's. Each finding's label is listed in the README's "The check"."""
@@ -15,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from _lib import config, fingerprint, ids, kinds, layout, listing, looks, model
+from _lib import config, fingerprint, ids, kinds, layout, listing, looks, model, notes
 from _lib import location as locations
 from _lib.findings import ERROR, WARNING, Finding, ordered
 from _lib.reading import as_list, as_mapping
@@ -69,6 +70,7 @@ def check(root: Path) -> Report:
     if not held.of_kind(model.FINDINGS_SERVE):
         for served_id, findings in held.findings.items():
             found.append(_serves_nothing(findings, model.FINDINGS_SERVE, served_id))
+    found.extend(_notes(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
     noun = "principle" if count == 1 else "principles"
@@ -92,14 +94,16 @@ def _outside(rel: str, location: str) -> Finding:
 
 
 def _names(held: model.Holdings) -> list[Finding]:
-    """A record's file named other than its id, and a research file named other than the principle
-    or factor it serves."""
+    """A record's file, or a research note's, named other than its id, and a research file named
+    other than the principle or factor it serves."""
     found: list[Finding] = []
-    for kind, records in held.records.items():
+    for kind, records in [*held.records.items(), (ids.NOTE_NAMESPACE, held.notes)]:
         for record_id, record in records.items():
             if layout.name_of(record.rel) != record_id:
                 named = layout.name_of(record.rel)
-                said = f"the file is named `{named}`, and the {kind}'s id is `{record_id}`"
+                said = (
+                    f"the file is named `{named}`, and the {ids.spoken(kind)}'s id is `{record_id}`"
+                )
                 found.append(
                     Finding(ERROR, record.rel, f"{said}: name it `{record_id}.yaml`", "name")
                 )
@@ -202,10 +206,60 @@ def _studies(root: Path, research: model.Record) -> list[Finding]:
     return found
 
 
-def _serves_nothing(served_by: model.Record, kind: str, served_id: str) -> Finding:
-    what = "findings" if kind == model.FINDINGS_SERVE else "research"
+def _notes(root: Path, held: model.Holdings) -> list[Finding]:
+    """Each study a research note cites that the evidence file of the folder holding what it serves
+    does not hold; a note serving a kind of record the location holds none of; and a note a
+    research file sets aside where the location holds no research note (DEC-002 point 11)."""
+    found: list[Finding] = []
+    for note in held.notes.values():
+        served = model.served_by(note)
+        if served is None:
+            continue
+        kind, served_id = served
+        if not held.of_kind(kind):
+            found.append(_serves_nothing(note, kind, served_id, "research note"))
+            continue
+        hit = held.find(served_id)
+        if hit is not None:
+            found.extend(_cited(root, note, layout.evidence_beside(hit.record.rel)))
+    if not held.notes:
+        for research in held.research.values():
+            for index, note_id in enumerate(notes.set_aside(research)):
+                message = (
+                    f"the research file sets aside `{ids.reference(ids.NOTE_NAMESPACE, note_id)}`, "
+                    f"and the location holds no research note"
+                )
+                place = f"{research.rel}#/{notes.SET_ASIDE}/{index}/note"
+                found.append(Finding(ERROR, place, message, "refers"))
+    return found
+
+
+def _cited(root: Path, note: model.Record, evidence: str) -> list[Finding]:
+    """Each study the research note `note` cites that the evidence file `evidence` does not
+    hold."""
+    slugs = model.evidence_slugs(root, evidence)
+    missing = [slug for slug in notes.cited(note.data) if slugs is None or slug not in slugs]
+    if not missing:
+        return []
+    named = ", ".join(f"`{slug}`" for slug in missing)
+    held = (
+        f"`{evidence}` holds no record {named}"
+        if slugs is not None
+        else (f"no `{evidence}` can be read, to hold {named}")
+    )
+    message = f"{held}: add each study there with `pkit evidence add`"
+    return [Finding(ERROR, f"{note.rel}#/findings", message, "study")]
+
+
+def _serves_nothing(
+    served_by: model.Record, kind: str, served_id: str, what: str | None = None
+) -> Finding:
+    """A file serving a kind of record the location holds none of: a research file, a findings
+    file, or, where `what` names it, a research note."""
+    if what is None:
+        what = "findings file" if kind == model.FINDINGS_SERVE else "research file"
     message = (
-        f"the {what} file serves `{ids.reference(kind, served_id)}`, and the location holds no "
+        f"the {what} serves `{ids.reference(kind, served_id)}`, and the location holds no "
         f"{ids.spoken(kind)}"
     )
     return Finding(ERROR, f"{served_by.rel}#/{kind}", message, "serves")

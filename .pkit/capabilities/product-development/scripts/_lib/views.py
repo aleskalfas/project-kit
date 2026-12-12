@@ -1,7 +1,8 @@
 """What the read-only commands share, `show` and `status`: the location as the check reads it, its
 files read once, a principle's or a factor's verdicts put in words, the line each record takes in a
-list, a principle use's and a product choice's among them, a product choice's risk, and the lines
-that list what needs a look, each worked out from the files and never stored (DEC-002 point 10).
+list, a principle use's and a product choice's among them, a product choice's risk, the lines that
+list the research notes waiting on the person beside what they serve, and the lines that list what
+needs a look, each worked out from the files and never stored (DEC-002 point 10).
 They read the location as it stands, recorded or the default, and record nothing."""
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib import config, ids, kinds, listing, looks, model, risk, support, uses
+from _lib import config, ids, kinds, listing, looks, model, notes, risk, support, uses
 from _lib import location as locations
 from _lib.writes import Refused
 
@@ -63,6 +64,15 @@ def listed(of: str, record_id: str, record: model.Record, held: model.Holdings) 
     beside = apart(found)
     line = f"{record_id}  {support.support(found):<10}  {record.data.get('title', '')}"
     return f"{line}{'  (' + '; '.join(beside) + ')' if beside else ''}"
+
+
+def waiting_notes(held: model.Holdings, served_id: str, indent: str) -> list[str]:
+    """The lines that list each research note serving `served_id` that waits on the person, with
+    the day it was saved and its question (DEC-003 point 3); none where none waits."""
+    return [
+        f"{indent}research note {each.note} waits on you, saved on {each.on}: {each.question}"
+        for each in notes.waiting_on(held, served_id)
+    ]
 
 
 def principle_of(found: uses.Standing) -> str:

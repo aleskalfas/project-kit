@@ -12,8 +12,12 @@
 #   - `confirmed` — where the person confirmed that a verdict given on an earlier version
 #     still holds: `because`, their reason, and `by` and `on`, who and the day. `pkit product
 #     confirm --study` writes it, taking `judged` again.
+# - `set-aside` — each research note serving it that the person set aside, so it waits on
+#   them no longer (DEC-003 point 3): `note`, `[research-note:<id>]`, and `by` and `on`, who
+#   and the day. `pkit product research set-aside` writes it.
 #
-# `pkit product judge-study` writes it, starting it with the first verdict. A verdict whose
+# `pkit product judge-study` writes it, starting it with the first verdict, as `pkit product
+# research set-aside` does with the first note set aside. A verdict whose
 # fingerprint no longer matches what it judged was given against an earlier version of it,
 # and counts for nothing until the person gives it again, or confirms that it still holds.
 # The body below is the reference instance: valid, the schema's self-test.
@@ -32,3 +36,7 @@ studies:
     judged:
       form: 1
       sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+set-aside:
+  - note: "[research-note:habits-lab--rn-001]"
+    by: A. Person
+    on: 2026-12-12
