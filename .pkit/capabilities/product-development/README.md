@@ -92,7 +92,7 @@ Beside the chain sits research, which informs and never validates. A change to t
 
 ## Your files, research and the guide
 
-- **Your files.** A project keeps its principles in a shared `principles/` folder and each product in a folder of its own under `products/`, both inside one folder: `product-development/` at the repository's root, unless you record another before the first ([product-development:DEC-002-product-data-model] points 1 and 3). Every file is YAML, bound to a schema the capability ships, and written by its commands, each judgement on your word (point 2).
+- **Your files.** A project keeps its principles in a shared `principles/` folder and each product in a folder of its own under `products/`, both inside one folder: `product-development/` at the repository's root, unless you record another before the first ([product-development:DEC-002-product-data-model] points 1 and 3). Every file of its own is YAML, bound to a schema the capability ships, and written by its commands, each judgement on your word (point 2).
 - **One file for each thing something else rests on,** so a change flags only what rests on it, and an argument is kept apart from what was found about it (point 4).
 - **A principle's id carries its origin,** a short name you give the repository's principles with the first one, such as `habits-lab--pri-007`, so a copy keeps its id (point 6).
 - **Needs a look,** in a later release. Each judgement keeps a fingerprint of what it rests on. Where that changes, the record shows as needing a look, and you edit it or confirm, with a reason, that it still holds (point 7).
