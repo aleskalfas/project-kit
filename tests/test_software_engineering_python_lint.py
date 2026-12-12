@@ -6,7 +6,8 @@ does, and lints code written to break one rule of each family the settings selec
 security rules (`S`), an error caught whole (`BLE`), a time with no zone (`DTZ`), a
 blocking call in async code (`ASYNC`), a test that can pass without its behaviour (`PT`),
 and the rules of `SIM` selected by name. Code written in each form a rule turned off finds
-raises no finding of those families, and a handler that only passes is found once.
+raises no finding of those families, and a handler that only passes is found once. The
+rules on docstrings (`D`) and on the case of names (`N`), not selected, find nothing.
 
 ruff is the one installed beside this interpreter.
 """
@@ -29,9 +30,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 ADDED = ("S", "BLE", "DTZ", "ASYNC", "PT", "SIM")
 
 
-def _linted(tmp_path: Path, source: str, name: str = "m.py") -> list[tuple[str, int]]:
-    """ruff's findings of the added families on `source` under the bundle's settings, each
-    as (rule, line), in order."""
+#: The families weighed and not selected for what they would find in written code.
+LEFT_OUT = ("D", "N")
+
+
+def _linted(
+    tmp_path: Path, source: str, name: str = "m.py", families: tuple[str, ...] = ADDED
+) -> list[tuple[str, int]]:
+    """ruff's findings of `families` on `source` under the bundle's settings, each as
+    (rule, line), in order."""
     (tmp_path / name).write_text(textwrap.dedent(source), encoding="utf-8")
     ruff = Path(sys.executable).parent / "ruff"
     settings = str(REPO_ROOT / RUFF_SETTINGS)
@@ -46,7 +53,7 @@ def _linted(tmp_path: Path, source: str, name: str = "m.py") -> list[tuple[str, 
     return sorted(
         (f["code"], f["location"]["row"])
         for f in json.loads(proc.stdout)
-        if f["code"] and f["code"].startswith(ADDED)
+        if f["code"] and f["code"].rstrip("0123456789") in families
     )
 
 
@@ -225,3 +232,30 @@ def test_a_handler_that_only_passes_is_found_once(tmp_path: Path) -> None:
                 pass
         """
     assert _linted(tmp_path, source) == [("BLE001", 5), ("BLE001", 9)]
+
+
+def test_docstrings_and_the_case_of_names_raise_no_finding(tmp_path: Path) -> None:
+    """D and N are not selected: a docstring of one paragraph wrapped over two lines, as the
+    counter's cap allows, a function with none, a method whose name its library dictates,
+    a constant inside a function and an exception named without `Error` find nothing."""
+    source = """\
+        class Unreadable(Exception):
+            pass
+
+
+        class Pen:
+            def _moveTo(self, point):
+                return point
+
+
+        def total(items):
+            \"\"\"The sum of `items`, in a docstring of one paragraph that wraps onto a
+            second line.\"\"\"
+            return sum(items)
+
+
+        def limit():
+            LIMIT = 3
+            return LIMIT
+        """
+    assert _linted(tmp_path, source, families=LEFT_OUT) == []

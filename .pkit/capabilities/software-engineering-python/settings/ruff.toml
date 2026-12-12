@@ -22,8 +22,13 @@ required-version = ">=0.5.0"
 # reasons, and ruff's rules in preview are not selected. No rule on complexity or on the
 # number of parameters: the bundle's counter measures those, so no measure is counted
 # twice. Weighed and not selected: T20, since a print is a command's output as often as
-# a stray; PTH, since `os.path` and `pathlib` are both right; and the rest of SIM, each a
-# matter of taste.
+# a stray; PTH, since `os.path` and `pathlib` are both right; the rest of SIM, each a
+# matter of taste; D, the docstrings, since its rules ask for a docstring the page of good
+# practice never requires, refuse one of one paragraph wrapped over several lines, which
+# the counter's cap allows, or ask a choice of taste, such as the imperative mood; and N,
+# the case of names, since what it finds is a choice of taste, such as an exception named
+# without `Error`, or a name chosen on purpose, such as fontTools' `_moveTo`, and not a
+# name a builder got wrong.
 extend-select = [
     # Likely bugs.
     "B",

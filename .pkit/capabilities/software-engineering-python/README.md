@@ -128,7 +128,9 @@ Beyond ruff's own defaults, ruff's lint selects the families of rules below, eac
 - **A test that can pass without its behaviour,** `PT`, such as an assertion in an `except` the code never reaches, or a `pytest.raises` that holds more than the call it tests. Not how a fixture, a mark or a parametrized case is written, nor unittest's assertions.
 - **Of `SIM`,** a file opened outside a `with` block, `SIM115`, and a condition always true or always false, `SIM220` to `SIM223`.
 
-It selects no print rule, `T20`, no rule that asks for `pathlib`, `PTH`, and no other rule of `SIM`. Code already in the project is held under a rule the capability adds, while a change writes no more of it: say a file holds a blind `except` before the change, and the change adds a second, the second fails.
+It selects no print rule, `T20`, no rule that asks for `pathlib`, `PTH`, no other rule of `SIM`, no rule on docstrings, `D`, and no rule on the case of names, `N`. A docstring is never required, and one paragraph wrapped over several lines passes, as the cap on a docstring allows: `D` would ask for a docstring, refuse that wrap, and ask choices of taste such as the imperative mood. `N` finds choices of taste, such as an exception named without `Error`, and names chosen on purpose, such as a method whose name a library dictates, not names a builder gets wrong.
+
+Code already in the project is held under a rule the capability adds, while a change writes no more of it: say a file holds a blind `except` before the change, and the change adds a second, the second fails.
 
 ## Exceptions and loosenings in the code
 
