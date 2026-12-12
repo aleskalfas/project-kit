@@ -1,0 +1,10 @@
+component: software-engineering
+kind: patch
+custom:
+  category: Changed
+body: >
+  Every line of the page of good practice ends with its name in brackets: the
+  common name of the practice it states where it has one, otherwise a short
+  name no other line of the page uses, so a language's page names a line by
+  that name alone (#3988). "A module reaches another by its name", for
+  example, now ends "(import by name)". No line's rule or mark changes.
