@@ -1,0 +1,7 @@
+component: backbone
+kind: none
+body: >
+  Internal. Core record COR-077 decides that a slot may accept commands that
+  declare they read over the network, and refines COR-052 and COR-053 to say
+  so. Nothing is built yet: the backbone builds it in a later change (#3990),
+  so nothing you run changes.
