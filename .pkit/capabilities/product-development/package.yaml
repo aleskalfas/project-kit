@@ -15,7 +15,7 @@ aliases:
 commands:
   check:
     script: scripts/check.py
-    help: "Check the files of the location the capability's configuration records, or the default, `product-development/`, until one is (DEC-002 point 11), reporting only what the core's data validation cannot see, each as an error: a configuration it cannot read, a file of the capability's data outside the location, a file whose name and id differ, a study a research file names that the evidence file of its folder does not hold, and a research file serving a principle where the location holds none. Each file's shape, a reference that names nothing and an id given twice are the `data` member's of `pkit validate`. With no location and no default folder, it answers with no finding. The `product-development:check` member of `pkit validate`; --json prints the findings document validation reads. A query: read-only, offline; `pkit sync` provisions its dependencies. Exit 1 when a finding is an error."
+    help: "Check the files of the location the capability's configuration records, or the default, `product-development/`, until one is (DEC-002 point 11), reporting only what the core's data validation cannot see, each as an error: a configuration it cannot read, a file of the capability's data outside the location, a file whose name and id differ, a product's record outside its product's folder or an intended experience answering another product's factor, a study a research file names that the evidence file of its folder does not hold, and a research file serving a principle or a factor where the location holds none of its kind. Each file's shape, a reference that names nothing and an id given twice are the `data` member's of `pkit validate`. With no location and no default folder, it answers with no finding. The `product-development:check` member of `pkit validate`; --json prints the findings document validation reads. A query: read-only, offline; `pkit sync` provisions its dependencies. Exit 1 when a finding is an error."
     query-contract: true
   set-location:
     script: scripts/set_location.py
@@ -26,15 +26,33 @@ commands:
   edit-principle:
     script: scripts/edit_principle.py
     help: "Change a principle's words, <id> with any of new-principle's fields, each replacing its words whole, or --clear in-full|where-it-holds (DEC-002 point 5). Its id never changes, and the file is written only where its content changes. Names each verdict that judged the principle as it stood, which now counts for nothing until given again (point 7). Content: asks nothing."
+  new-product:
+    script: scripts/new_product.py
+    help: "Start a product, <id>, a slug of lower-case words joined by single hyphens such as `habit-app` (DEC-002 points 3, 6 and 8): its folder, `products/<id>/`, with the `evidence.yaml` its factors' studies go in. The id is fixed: the folder and every id of the product's records carry it. Refused for an id of another form, or one already started; the first write records the location. Content: asks nothing."
+  state-experience:
+    script: scripts/state_experience.py
+    help: "State a product's intended experience, <product> --intended --interaction [--answers <id>...] (DEC-002 points 7 and 8), written to `products/<product>/<product>--experience.yaml`: what the product means its people to feel, understand or be able to do, the interaction that brings it about, and the factors of the product and the principles it answers. Run again, it replaces the words of each field given, and the answers where --answers is given, with no id for none. It keeps the fingerprint of each factor and principle it answers, taken again whenever its content changes, and writes only then. Refused for a product the location does not hold, an id that names no factor or principle it holds, or a factor of another product. The person's judgement, each time it changes (DEC-001 point 3): asks at a terminal, needs --person-decided off one, and records who stated it and the day."
+  new-quality:
+    script: scripts/new_quality.py
+    help: "Add a quality, <product> --title --statement (DEC-002 points 6 to 8): one character or way of acting the product must have for the interaction its intended experience states, its id the product's and the next number never given, `<product>--qu-<NNN>`, written to the product's folder with the fingerprint of the experience it rests on. Refused while the product states no experience. Content: asks nothing. Prints the id it gives."
+  edit-quality:
+    script: scripts/edit_quality.py
+    help: "Change a quality's words, <id> [--title] [--statement], each replacing its words whole (DEC-002 points 7 and 8). Its id never changes, and the file is written only where its content changes, taking again the fingerprint of the product's intended experience. Content: asks nothing."
+  new-factor:
+    script: scripts/new_factor.py
+    help: "Add a factor of a product's context other than a principle, <product> --title --statement --kind change|shift|condition (DEC-002 points 6 and 8): a change under way, a shift in what people do, or a condition that may not last, judged for this product at this time, its id the product's and the next number never given, `<product>--fa-<NNN>`, written to the product's folder. That it bears on the product is the person's judgement (DEC-001 point 3): asks at a terminal, needs --person-decided off one, and records who gave it and the day. Prints the id it gives."
+  edit-factor:
+    script: scripts/edit_factor.py
+    help: "Change a factor's words, <id> [--title] [--statement] [--kind], each replacing its words whole (DEC-002 points 7 and 8). Its id never changes, and the file is written only where its content changes. Names each verdict that judged the factor as it stood, which now counts for nothing until given again. A new statement is the person's judgement (DEC-001 point 3): asks at a terminal, needs --person-decided off one, and records who gave it and the day; a new title or kind alone asks nothing."
   judge-study:
     script: scripts/judge_study.py
-    help: "Record your verdict on a study cited for a principle, <principle> <study> applies|does-not-apply|goes-against, with who gave it, the day and the fingerprint of the principle it judged, in the principle's research file, `principles/<id>.research.yaml`, which the first verdict starts (DEC-002 points 5 and 7). A verdict given again replaces the study's earlier one. Refused for a study the evidence file beside the principle does not hold: add it with `pkit evidence add` first. The person's judgement: asks at a terminal, needs --person-decided off one."
+    help: "Record your verdict on a study cited for a principle or a factor, <id> <study> applies|does-not-apply|goes-against, with who gave it, the day and the fingerprint of the record it judged, in its research file beside it, `<id>.research.yaml`, which the first verdict starts (DEC-002 points 5, 7 and 8). A verdict given again replaces the study's earlier one. Refused for a study the evidence file beside the principle or factor does not hold: add it with `pkit evidence add` first. The person's judgement: asks at a terminal, needs --person-decided off one."
   show:
     script: scripts/show.py
-    help: "Show a principle, <id>: its words, its support worked out from your verdicts, assumed or researched, and each study cited for it with your verdict, who gave it and when, a verdict given on an earlier version of the principle shown apart, since it counts for nothing (DEC-001 point 5; DEC-002 point 7). Read-only."
+    help: "Show what <id> names (DEC-001 point 5; DEC-002 points 7 and 8): a principle or a factor, with its words, its support worked out from your verdicts, assumed or researched, and each study cited for it with your verdict, who gave it and when, a verdict given on an earlier version shown apart, since it counts for nothing; a product, with its intended experience, its qualities and its factors with their support; its intended experience, with the factors and principles it answers; or a quality. Read-only."
   status:
     script: scripts/status.py
-    help: "List the principles, each with its support, beside it the studies found to go against it and the verdicts given on an earlier version (DEC-002 point 11). Read-only."
+    help: "List the principles, each with its support, beside it the studies found to go against it and the verdicts given on an earlier version; then each product, whether it states its intended experience, how many qualities and factors it holds, and each factor with its support, as a principle's (DEC-002 points 8 and 11). Read-only."
 validators:
   check:
     command: check

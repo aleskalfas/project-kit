@@ -1,0 +1,8 @@
+answers:
+  - artefact: .pkit/capabilities/product-development/README.md
+    read:
+      - 20261211T034050Z-2ba4db5f.yaml
+      - 20261211T065331Z-bf274ee9.yaml
+    revalidated:
+      at: 2026-12-12T00:35:39Z
+      outcome: updated

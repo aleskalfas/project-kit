@@ -37,7 +37,20 @@ DAY = date(2026, 12, 11)
 LIB_NAMES = ("acting", "backbone", "ids", "writes")
 
 #: The commands, by their scripts' names.
-COMMANDS = ("edit_principle", "judge_study", "new_principle", "set_location", "show", "status")
+COMMANDS = (
+    "edit_factor",
+    "edit_principle",
+    "edit_quality",
+    "judge_study",
+    "new_factor",
+    "new_principle",
+    "new_product",
+    "new_quality",
+    "set_location",
+    "show",
+    "state_experience",
+    "status",
+)
 
 _LOADED = load("product-development", *LIB_NAMES, *(f"{name}.py" for name in COMMANDS))
 LIB: dict[str, ModuleType] = dict(zip(LIB_NAMES, _LOADED[: len(LIB_NAMES)], strict=True))

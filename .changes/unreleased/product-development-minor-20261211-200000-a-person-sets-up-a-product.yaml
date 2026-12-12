@@ -1,0 +1,31 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A person sets up a product through `pkit product` (#3938, DEC-002 points 3,
+  6 and 8). `new-product <id>` starts the product's folder,
+  `products/<id>/`, with its own `evidence.yaml`, its id fixed.
+  `new-factor` and `edit-factor` keep each factor of its context other than
+  a principle, of the kind `change`, `shift` or `condition`, as
+  `<product>--fa-<NNN>`, and `judge-study` now records your verdict on a
+  factor's study as on a principle's, in a research file beside the factor
+  that names it under `factor`. `state-experience` states and changes the
+  intended experience, `<product>--experience`, with the factors and
+  principles it answers, refusing a factor of another product.
+  `new-quality` and `edit-quality` keep each quality, `<product>--qu-<NNN>`,
+  once the experience is stated. The experience keeps the fingerprint of
+  each factor and principle it answers, and a quality that of the
+  experience, under `rests-on`, taken again whenever its content changes.
+  A factor that bears on the product, a new statement of one, and the
+  intended experience with what it answers are your judgements: `new-factor`,
+  `edit-factor --statement` and `state-experience` ask at a terminal, need
+  `--person-decided` off one, and record who gave them and the day under
+  `by` and `on`, which no fingerprint covers.
+  `show` covers a product, its experience, a quality and a factor with its
+  support, and `status` lists each product with each factor's support. New
+  schemas, format 1: `product-development:experience`, `quality` and
+  `factor`, each owning its namespace; `research` now serves a principle or
+  a factor. The check reports a product's record outside its folder and an
+  experience answering another product's factor, under the label `product`.
+  The skill gains its sub-procedure for a product's context and experience.

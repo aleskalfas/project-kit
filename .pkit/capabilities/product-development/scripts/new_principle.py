@@ -18,12 +18,9 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, config, ids, layout, listing, model, numbering, principles, writes
+from _lib import acting, config, ids, kinds, layout, numbering, recording, writes
 from _lib.acting import Context
 from _lib.writes import Refused
-
-#: The evidence file a folder starts with: the evidence capability's shape, with no record yet.
-EMPTY_EVIDENCE = "schema_version: 1\nrecords: []\n"
 
 
 def parser() -> argparse.ArgumentParser:
@@ -32,7 +29,7 @@ def parser() -> argparse.ArgumentParser:
         description="Start a principle. The first names the origin of the repository's "
         "principles, which every principle's id begins with.",
     )
-    principles.add_flags(made, required=True)
+    kinds.PRINCIPLE.add_flags(made, required=True)
     made.add_argument(
         "--origin",
         help="The short name of this repository's principles, such as `habits-lab`: given with "
@@ -42,25 +39,17 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace, ctx: Context) -> None:
-    fields = principles.given(args)
+    fields = kinds.PRINCIPLE.given(args)
     with numbering.locked(ctx.root):
         files = writes.Files(ctx.root, writes.for_writing(ctx.root))
         origin = _origin(ctx, files, args.origin)
-        try:
-            held = model.read(ctx.root, files.location)
-        except listing.ListingFailed as exc:
-            raise Refused(f"the files of `{files.location}` cannot be listed: {exc}") from exc
-        name = ids.principle_numbering(origin)
-        number = numbering.next_number(numbering.kept(held), held.numbered(), name)
-        principle_id = ids.principle_id(origin, number)
+        held = recording.held(files)
+        principle_id = ids.principle_id(
+            origin, numbering.give(files, held, ids.principle_numbering(origin))
+        )
         rel = layout.principle_path(files.location, principle_id)
-        if files.value(rel) is not None:
-            raise Refused(
-                f"`{rel}` exists already, and holds no principle `{principle_id}`: move it"
-            )
-        files.put(rel, principles.content(principle_id, fields))
-        files.put(layout.numbering_path(files.location), numbering.given(held, name, number))
-        files.start(layout.evidence_beside(rel), EMPTY_EVIDENCE)
+        files.put_new(rel, kinds.PRINCIPLE.content(principle_id, fields))
+        files.start(layout.evidence_beside(rel), writes.EMPTY_EVIDENCE)
         acting.content(
             ctx, files, f"Started the principle `{principle_id}`, {fields['title']}: `{rel}`."
         )

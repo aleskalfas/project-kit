@@ -1,0 +1,26 @@
+# A quality (product-development DEC-002 point 8): one character or way of acting the
+# product must have for the interaction its intended experience states.
+#
+# - `id` — the product's id and its number, `<product>--qu-<number>`, which the file's name
+#   repeats: `<location>/products/<product>/<id>.yaml`.
+# - `title` — the quality in a word or a few, such as forgiving.
+# - `statement` — what it asks of the product in that interaction, in one sentence.
+# - `rests-on` — the fingerprint of the product's intended experience, by its id, taken as the
+#   quality was last written. No fingerprint of the quality covers it.
+#
+# `pkit product new-quality` writes it, once the product states its intended experience, and
+# `pkit product edit-quality` changes it. The body below is the reference instance: valid,
+# the schema's self-test.
+
+pkit_schema: product-development:quality
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: habit-app--qu-001
+title: forgiving
+statement: A missed day costs the person nothing they built, and asks nothing of them but the next step.
+rests-on:
+  habit-app--experience:
+    form: 1
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"

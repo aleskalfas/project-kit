@@ -1,8 +1,8 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
-principle by the id written in it, wherever in the location its file lies, each research file by the
-principle it names, and each folder's evidence slugs. A file that names no schema of the capability
-is left out, and one that cannot be read is noted, so the check, the commands and the views read one
-answer."""
+principle, intended experience, quality and factor by the id written in it, wherever in the location
+its file lies, each research file by the principle or factor it names, each product by its folder,
+and each folder's evidence slugs. A file that names no schema of the capability is left out, and one
+that cannot be read is noted, so the check, the commands and the views read one answer."""
 
 from __future__ import annotations
 
@@ -14,6 +14,17 @@ from typing import Any
 from _lib import ids, layout, listing
 from _lib.reading import ReadError, as_list, as_mapping, read_yaml
 
+#: The kind of record each schema of a record holds, as the namespace it is.
+KINDS = {
+    layout.PRINCIPLE: ids.PRINCIPLE_NAMESPACE,
+    layout.EXPERIENCE: ids.EXPERIENCE_NAMESPACE,
+    layout.QUALITY: ids.QUALITY_NAMESPACE,
+    layout.FACTOR: ids.FACTOR_NAMESPACE,
+}
+
+#: The kinds a research file may serve, each by the key it names it under.
+SERVED = (ids.PRINCIPLE_NAMESPACE, ids.FACTOR_NAMESPACE)
+
 
 @dataclass(frozen=True)
 class Record:
@@ -23,28 +34,62 @@ class Record:
     data: Mapping[str, Any]
 
 
+@dataclass(frozen=True)
+class Found:
+    """A record found by its id: its kind, as a namespace, and its file."""
+
+    kind: str
+    record: Record
+
+
 @dataclass
 class Holdings:
-    """What the location holds: its principles by their ids, the research files by the principle
-    each names, the file of the ids given, and each file that could not be read, with why."""
+    """What the location holds: its records by their kind and id, the research files by the id each
+    serves, its products by their id with their folders, the file of the ids given, and each file
+    that could not be read, with why."""
 
     location: str
-    principles: dict[str, Record] = field(default_factory=dict)
+    records: dict[str, dict[str, Record]] = field(
+        default_factory=lambda: {kind: {} for kind in KINDS.values()}
+    )
     research: dict[str, Record] = field(default_factory=dict)
+    products: dict[str, str] = field(default_factory=dict)
     numbering: Record | None = None
     unreadable: list[tuple[str, str]] = field(default_factory=list)
 
-    def principle(self, principle_id: str) -> Record | None:
-        """The principle whose id is `principle_id`, or None where the location holds none."""
-        return self.principles.get(principle_id)
+    @property
+    def principles(self) -> dict[str, Record]:
+        """The principles, by their ids."""
+        return self.records[ids.PRINCIPLE_NAMESPACE]
 
-    def research_of(self, principle_id: str) -> Record | None:
-        """The research file that names the principle `principle_id`, or None."""
-        return self.research.get(principle_id)
+    def of_kind(self, kind: str) -> dict[str, Record]:
+        """The records of `kind`, by their ids."""
+        return self.records[kind]
+
+    def find(self, record_id: str) -> Found | None:
+        """The record whose id is `record_id`, of whatever kind, or None."""
+        for kind, held in self.records.items():
+            if record_id in held:
+                return Found(kind, held[record_id])
+        return None
+
+    def research_of(self, served_id: str) -> Record | None:
+        """The research file that serves the principle or factor `served_id`, or None."""
+        return self.research.get(served_id)
+
+    def of_product(self, product: str, kind: str) -> dict[str, Record]:
+        """The records of `kind` whose ids name `product`, by their ids, in id order."""
+        return {
+            record_id: record
+            for record_id, record in sorted(self.records[kind].items())
+            if (named := ids.named(record_id)) is not None and named.product == product
+        }
 
     def numbered(self) -> list[ids.Numbered]:
-        """Each principle's id, read as its numbering and its number."""
-        found = (ids.read_principle_id(principle_id) for principle_id in self.principles)
+        """Each numbered record's id, read as its numbering and its number."""
+        found = (
+            ids.read_numbered(record_id) for held in self.records.values() for record_id in held
+        )
         return [numbered for numbered in found if numbered is not None]
 
 
@@ -56,6 +101,9 @@ def read(root: Path, location: str) -> Holdings:
     for rel in listing.files(root, location):
         if listing.hidden(rel) or not rel.endswith(layout.SUFFIX):
             continue
+        product = layout.product_of(location, rel)
+        if product is not None:
+            held.products.setdefault(product, layout.product_folder(location, product))
         schema = layout.schema_named(root, rel)
         if schema is None:
             continue
@@ -69,14 +117,24 @@ def read(root: Path, location: str) -> Holdings:
 
 
 def _take(held: Holdings, schema: str, record: Record) -> None:
-    if schema == layout.PRINCIPLE and isinstance(record.data.get("id"), str):
-        held.principles.setdefault(record.data["id"], record)
+    if schema in KINDS and isinstance(record.data.get("id"), str):
+        held.records[KINDS[schema]].setdefault(record.data["id"], record)
     elif schema == layout.RESEARCH:
-        named = ids.referred(record.data.get("principle"), ids.PRINCIPLE_NAMESPACE)
-        if named is not None:
-            held.research.setdefault(named, record)
+        served = served_by(record)
+        if served is not None:
+            held.research.setdefault(served[1], record)
     elif schema == layout.NUMBERED and held.numbering is None:
         held.numbering = record
+
+
+def served_by(research: Record) -> tuple[str, str] | None:
+    """The kind and the id of what the research file `research` serves, or None where it names
+    none."""
+    for kind in SERVED:
+        served = ids.referred(research.data.get(kind), kind)
+        if served is not None:
+            return kind, served
+    return None
 
 
 def evidence_slugs(root: Path, evidence_rel: str) -> set[str] | None:

@@ -5,10 +5,11 @@
 #   "ruamel.yaml==0.19.1",
 # ]
 # ///
-"""product-development capability — status, `pkit product status`: where the principles stand, one
-line for each with its support worked out from the person's verdicts, beside it the studies found to
-go against it and the verdicts given on an earlier version (DEC-001 point 5; DEC-002 point 11);
-read-only, and thin until the products it will also brief on exist."""
+"""product-development capability — status, `pkit product status`: where the principles and the
+products stand: one line for each principle with its support worked out from the person's verdicts,
+beside it the studies found to go against it and the verdicts given on an earlier version; then each
+product, whether it states its intended experience, its qualities, and each of its factors with its
+support, as a principle's (DEC-001 point 5; DEC-002 points 8 and 11); read-only."""
 
 from __future__ import annotations
 
@@ -16,30 +17,49 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, support, views
+from _lib import acting, ids, views
 from _lib.acting import Context
+from _lib.model import Holdings
 
 
 def parser() -> argparse.ArgumentParser:
     return argparse.ArgumentParser(
         prog="pkit product status",
-        description="List the principles and their support. Read-only.",
+        description="List the principles and the products, with their support. Read-only.",
     )
 
 
 def run(args: argparse.Namespace, ctx: Context) -> None:
     found = views.seen(ctx.root)
+    where = f"`{found.where.path}/`" if found is not None else "the location"
     if found is None or not found.held.principles:
-        where = f"`{found.where.path}/`" if found is not None else "the location"
         ctx.say(f"No principles yet in {where}: `pkit product new-principle` starts one.")
+    else:
+        origin = "recorded" if found.where.recorded else "the default, not recorded yet"
+        ctx.say(f"Principles in {where} ({origin}):")
+        for principle_id, record in sorted(found.held.principles.items()):
+            ctx.say(f"  {views.listed(ids.PRINCIPLE_NAMESPACE, principle_id, record, found.held)}")
+    if found is None or not found.held.products:
+        ctx.say(f"No products yet in {where}: `pkit product new-product <id>` starts one.")
         return
-    origin = "recorded" if found.where.recorded else "the default, not recorded yet"
-    ctx.say(f"Principles in `{found.where.path}/` ({origin}):")
-    for principle_id, record in sorted(found.held.principles.items()):
-        verdicts = support.verdicts(record.data, found.held.research_of(principle_id))
-        beside = views.apart(verdicts)
-        line = f"  {principle_id}  {support.support(verdicts):<10}  {record.data.get('title', '')}"
-        ctx.say(f"{line}{'  (' + '; '.join(beside) + ')' if beside else ''}")
+    ctx.say(f"Products in {where}:")
+    for product in sorted(found.held.products):
+        _product(ctx, found.held, product)
+
+
+def _product(ctx: Context, held: Holdings, product: str) -> None:
+    """A product's lines: what it holds, then each factor with its support."""
+    stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
+    qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
+    factors = held.of_product(product, ids.FACTOR_NAMESPACE)
+    said = [
+        "intended experience stated" if stated else "no intended experience yet",
+        views.count(len(qualities), "quality", "qualities"),
+        views.count(len(factors), "factor", "factors"),
+    ]
+    ctx.say(f"  {product}  {'; '.join(said)}")
+    for factor_id, record in factors.items():
+        ctx.say(f"    {views.listed(ids.FACTOR_NAMESPACE, factor_id, record, held)}")
 
 
 def main() -> int:

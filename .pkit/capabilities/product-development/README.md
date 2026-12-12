@@ -29,8 +29,10 @@ pkit:
         - product-development:DEC-002#2
         - product-development:DEC-002#3
         - product-development:DEC-002#4
+        - product-development:DEC-002#5
         - product-development:DEC-002#6
         - product-development:DEC-002#7
+        - product-development:DEC-002#8
         - product-development:DEC-002#11
         - product-development:DEC-002#12
         - product-development:DEC-003
@@ -56,15 +58,15 @@ The capability decides what is built and why. It builds nothing: the drawing, th
   - [product-development:DEC-002-product-data-model]: its data: where a project's files live, how they are laid out, ids, and what rests on what.
   - [product-development:DEC-003-product-research]: research: where a researcher's note is saved, and how it waits on your verdicts.
   - [product-development:DEC-004-product-guide]: the guide, the agent you start a session as to work on a product.
-- `schemas/` — the shape of each file it writes: a principle, its research file, the ids given and its configuration, with the shapes they share.
+- `schemas/` — the shape of each file it writes: a principle, a product's intended experience, a quality, a factor, the research file of a principle or a factor, the ids given and its configuration, with the shapes they share.
 - `scripts/` — the `pkit product` commands, and the library they share.
-- `skills/product-development/` — the skill, which guides you through recording a principle and your verdict on each study (`principles.md`).
+- `skills/product-development/` — the skill, which guides you through recording a principle and your verdict on each study (`principles.md`), and through setting up a product: its context, its intended experience and its qualities (`context-and-experience.md`).
 
 This is a provisional release. Its data shapes may change between release candidates until its first release that is not a candidate, and a change between candidates ships no migration: a project trying a candidate moves its files by the change's notes (point 10).
 
 ## What its first release does not do yet
 
-- **It holds principles and your verdicts on their studies, and nothing else of the chain yet.** The intended experience, the qualities, the product choices, principle uses, experience tests and the other factors come in later releases, as do the researcher, the guide and the *needs a look* view, which has nothing to show until a judgement rests on another record.
+- **It holds principles, products with their context, intended experience and qualities, and your verdicts on the studies of principles and factors, and nothing else of the chain yet.** The product choices, principle uses and experience tests come in later releases, as do the researcher, the guide and the *needs a look* view. An intended experience and a quality keep the fingerprints of what they rest on from this release, and no command compares them yet.
 - **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
 - **It guides no route of stages,** from a first mock-up to a version people use, and does not put a product live or run it. A project runs its route by its own means meanwhile, and this capability holds the chain each stage rests on (point 2).
@@ -108,33 +110,46 @@ pkit capabilities install evidence
 pkit capabilities install product-development
 ```
 
-Its commands answer to `pkit product` (point 4). Start with `pkit product status`, which lists the principles, and the skill, `product-development`, which guides you through them.
+Its commands answer to `pkit product` (point 4). Start with `pkit product status`, which lists the principles and the products, and the skill, `product-development`, which guides you through them.
 
 ## The location's files
 
 A command writes each file in one fixed layout, so it changes a file only where its content changes, and names in `pkit_schema` the schema the file is bound to ([product-development:DEC-002-product-data-model] points 2 and 12):
 
 ```
-product-development/                  the location, unless you record another
-  numbering.yaml                      the ids given: one line for each numbering
+product-development/                    the location, unless you record another
+  numbering.yaml                        the ids given: one line for each numbering
   principles/
-    evidence.yaml                     the studies cited for the principles, in the evidence capability's form
-    habits-lab--pri-001.yaml          a principle, named by its id
-    habits-lab--pri-001.research.yaml your verdict on each study cited for it
+    evidence.yaml                       the studies cited for the principles, in the evidence capability's form
+    habits-lab--pri-001.yaml            a principle, named by its id
+    habits-lab--pri-001.research.yaml   your verdict on each study cited for it
+  products/
+    habit-app/                          a product, named by its id
+      evidence.yaml                     the studies cited for its factors
+      habit-app--experience.yaml        its intended experience
+      habit-app--qu-001.yaml            a quality
+      habit-app--fa-001.yaml            a factor
+      habit-app--fa-001.research.yaml   your verdict on each study cited for it
 ```
 
 - **The location** is recorded by `pkit product set-location <path>`, or by the first command that writes, in the capability's configuration, `.pkit/capabilities/product-development/project/config.yaml`, bound to `product-development:config`. It lies inside the repository, below its top, outside `.pkit/` and any hidden folder, and is reached through no link. It moves only while it holds none of the capability's files: move the folder first. The first write is refused where the default folder already holds files of another kind.
 - **A principle,** `product-development:principle`, holds its id, title, statement, field and mechanism, and may hold its statement in full and where it holds.
-- **Its research file,** `product-development:research`, names the principle it serves and lists each study's verdict: `applies`, `does-not-apply` or `goes-against`, with who gave it, the day and the fingerprint of the principle it judged. The study is the slug of a record of the evidence file in the same folder. A verdict whose fingerprint no longer matches the principle counts for nothing until you confirm it still holds (point 7). This release confirms one only by giving the verdict again, which replaces the earlier one.
+- **A product** is its folder, `products/<id>/`, started with its own evidence file. Its records lie in it, each named by its id, and refer to no other product's.
+- **Its intended experience,** `product-development:experience`, holds what the product means its people to feel, understand or be able to do, the interaction that brings it about, and the factors of the product and the principles it answers, under `factors` and `principles`. It keeps the fingerprint of each of those under `rests-on`, and who stated it and the day under `by` and `on`, since it is your judgement. A product states one.
+- **A quality,** `product-development:quality`, holds a title, such as forgiving, and in one sentence what it asks of the product in that interaction. It keeps the fingerprint of the intended experience under `rests-on`, so a product states its experience before its first quality.
+- **A factor,** `product-development:factor`, a factor other than a principle, holds a title, the factor in one sentence for this product now, and its kind: `change`, under way in technology, the economy or society; `shift`, in what people do; or `condition`, true today and perhaps not for long. Since that it bears on the product is your judgement, it keeps who gave its statement and the day under `by` and `on`.
+- **A research file,** `product-development:research`, lies beside the principle or the factor it serves, names it under `principle` or `factor`, and lists each study's verdict: `applies`, `does-not-apply` or `goes-against`, with who gave it, the day and the fingerprint of the record it judged. The study is the slug of a record of the evidence file in the same folder. A verdict whose fingerprint no longer matches the record counts for nothing until you confirm it still holds (point 7). This release confirms one only by giving the verdict again, which replaces the earlier one.
 - **The ids given,** `product-development:numbering`, keep the highest number each numbering has given, so a number is never given again, even once its file is gone. A new number is one past the larger of the one kept and the highest the files hold, so a file lost or merged by hand to a lower number gives no number twice (point 6). Two commands run at once never give the same number.
 
 ### Ids
 
 A principle's id is `<origin>--pri-<NNN>`: the origin, recorded once in the configuration, the kind `pri`, and a number of at least three digits (point 6). The origin is lower-case words of letters and digits, the first beginning with a letter, joined by single hyphens. A reference to a principle is written `[principle:<id>]`.
 
+A product's id is a word of the same form, such as `habit-app`, which you give when you start it. Renaming a product comes in a later release, so this one keeps it as given. Each of its records carries it: a factor's id is `<product>--fa-<NNN>`, a quality's `<product>--qu-<NNN>`, each numbered within the product, and its intended experience's `<product>--experience`. A reference to a factor is written `[factor:<id>]`.
+
 ### Fingerprints
 
-A verdict keeps the fingerprint of the principle it judged: `{form, sha256}`, a hash of the principle's content, its binding left out (point 7). A change of layout, key order, quoting or comments leaves a fingerprint as it was, and a change of words does not.
+A verdict keeps the fingerprint of the principle or factor it judged, an intended experience that of each factor and principle it answers, and a quality that of its product's intended experience: `{form, sha256}`, a hash of the record's content, its binding, its own `rests-on` and its `by` and `on` left out (point 7). A record takes its fingerprints again each time its content changes. A change of layout, key order, quoting or comments leaves a fingerprint as it was, and a change of words does not.
 
 ## Commands
 
@@ -142,13 +157,19 @@ Each answers to `pkit product <command>`; `--help` gives its flags and what it r
 
 | Command | What it does |
 |---|---|
-| `status` | Lists the principles, each with its support, *assumed* or *researched*, and beside it the studies found to go against it and the verdicts given on an earlier version. Read-only. |
-| `show <id>` | Shows a principle's words, its support, and each study cited for it with your verdict, who gave it and when, a verdict on an earlier version shown apart. Read-only. |
+| `status` | Lists the principles, each with its support, *assumed* or *researched*, and beside it the studies found to go against it and the verdicts given on an earlier version; then each product, whether it states its intended experience, how many qualities and factors it holds, and each factor with its support, as a principle's. Read-only. |
+| `show <id>` | Shows what the id names: a principle's or a factor's words, its support, and each study cited for it with your verdict, who gave it and when, a verdict on an earlier version shown apart; a product with its intended experience, qualities and factors; its intended experience with what it answers; or a quality. Read-only. |
 | `check` | The check, below. Read-only. |
 | `set-location <path>` | Records the location. Running it is your consent. |
 | `new-principle` | Starts a principle with `--title`, `--statement`, `--field` and `--mechanism`, and optionally `--in-full` and `--where-it-holds`. The first needs `--origin`. Prints the id it gives. |
 | `edit-principle <id>` | Replaces the words of each field given, or takes out an optional one with `--clear`. Names each verdict that now counts for nothing. |
-| `judge-study <principle> <study> <verdict>` | Records your verdict on a study the evidence file beside the principle holds: add the study with `pkit evidence add` first. Your judgement: asked at a terminal, and needs `--person-decided` off one. |
+| `new-product <id>` | Starts a product: its folder, with its evidence file. The first write records the location. |
+| `state-experience <product>` | States the product's intended experience with `--intended` and `--interaction`, and optionally `--answers` with the ids of its factors and of principles. Run again, it replaces each field given, and the answers where `--answers` is given, with no id for none. Refuses an id of another product. Your judgement, each time: asked at a terminal, and needs `--person-decided` off one. Records who stated it and when. |
+| `new-quality <product>` | Adds a quality with `--title` and `--statement`, once the product states its intended experience. Prints the id it gives. |
+| `edit-quality <id>` | Replaces the words of each field given. |
+| `new-factor <product>` | Adds a factor with `--title`, `--statement` and `--kind`, `change`, `shift` or `condition`. Prints the id it gives. Your judgement that it bears on the product: asked at a terminal, and needs `--person-decided` off one. Records who gave it and when. |
+| `edit-factor <id>` | Replaces the words of each field given. Names each verdict that now counts for nothing. A new statement is your judgement, asked as `new-factor` asks it; a new title or kind alone asks nothing. |
+| `judge-study <id> <study> <verdict>` | Records your verdict on a study cited for a principle or a factor, which the evidence file beside it must hold: add the study with `pkit evidence add` first. Your judgement: asked at a terminal, and needs `--person-decided` off one. |
 
 A command that writes holds the files it would write to the check and to `pkit data validate`, and is refused where the write would add an error; an error already in the files is named, and left. It writes each file whole, and undoes the files it wrote where a later one fails. A refusal exits 1, a usage error 2, and a question printed off a terminal, with nothing done, 3.
 
@@ -162,10 +183,11 @@ Each file's shape, a reference that names nothing and an id given twice are the 
 |---|---|
 | `config` | The configuration cannot be read, or records a location that is refused, or an origin of the wrong form. |
 | `listing` | git cannot list the files. |
-| `outside` | A YAML file outside the location, `.pkit/` and any hidden folder that names the schema of a principle, a research file or the ids given. |
-| `name` | A principle's file named other than its id, or a research file named other than the principle it serves. |
+| `outside` | A YAML file outside the location, `.pkit/` and any hidden folder that names the schema of one of the location's files. |
+| `name` | A record's file named other than its id, or a research file named other than the principle or factor it serves. |
+| `product` | A product's record whose file lies outside its product's folder, or an intended experience that answers another product's factor. |
 | `study` | A study a research file names that the evidence file of its folder does not hold. |
-| `serves` | A research file where the location holds no principle, which the `data` member only warns of. |
+| `serves` | A research file serving a principle where the location holds no principle, or a factor where it holds no factor, which the `data` member only warns of. |
 
 ## Seams with other capabilities
 

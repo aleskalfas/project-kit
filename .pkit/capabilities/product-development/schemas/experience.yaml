@@ -1,0 +1,41 @@
+# A product's intended experience (product-development DEC-002 point 8): what the product
+# means its people to feel, understand or be able to do, and the interaction that brings it
+# about.
+#
+# - `id` — the product's id and `--experience`, which the file's name repeats:
+#   `<location>/products/<product>/<id>.yaml`.
+# - `intended` — what the product means its people to feel, understand or be able to do.
+# - `interaction` — the interaction between them and the product that brings it about.
+# - `factors`, `principles` — the factors of the product and the principles it answers, each
+#   by a reference, where the person has named any.
+# - `rests-on` — the fingerprint of each factor and principle it answers, by its id, taken as
+#   the experience was last written. No fingerprint of the experience covers it.
+# - `by`, `on` — who stated it, as it now reads, and the day: the person's judgement, kept
+#   beside the content, where no fingerprint covers them.
+#
+# A product states one. `pkit product state-experience` writes it, and changes it, each time on
+# the person's word. The body below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:experience
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: habit-app--experience
+intended: People feel that a habit they chose is theirs, and keep it going on a bad day.
+interaction: |
+  Opening the app shows what they have built so far before anything they missed, and a
+  missed day asks only for the next small step.
+factors:
+  - "[factor:habit-app--fa-001]"
+principles:
+  - "[principle:habits-lab--pri-007]"
+rests-on:
+  habit-app--fa-001:
+    form: 1
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+  habits-lab--pri-007:
+    form: 1
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+by: A. Person
+on: 2026-12-11
