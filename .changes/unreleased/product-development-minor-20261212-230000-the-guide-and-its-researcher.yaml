@@ -1,0 +1,29 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  You work on a product with the guide, its skill and its researcher (#3942,
+  DEC-003 points 4 and 5, DEC-004). Two new agents ship. `product-guide` is
+  the agent you start a session as, `claude --agent product-guide`, or make
+  your project's default through the settings merge; the capability makes
+  none a default. It loads the skill, briefs from `pkit product status` in
+  its first reply, writes only through the `pkit product` commands, takes
+  each judgement only from your answer in its own conversation, and writes
+  nothing where nobody answers. Its grant gives the tool that reads a file,
+  the shell, the tool that loads a skill, the tools that search files and
+  the tool that starts an agent for `product-researcher` alone, and
+  withholds every tool that edits a file, the web tools and any connected
+  server's tools. On your yes for the session it commits the files a
+  command wrote, naming each path, and it never pushes. `product-researcher`
+  looks into one question about one principle or factor on the web and
+  saves a note through `pkit product research add`; its grant gives the web
+  tools, the shell and the tool that writes a whole file. A new permission
+  fragment defines `product-development:beyond-research-save`, which
+  recognizes every shell segment but that save, and denies it to
+  `agent:product-researcher` wherever the permission hook runs. The skill
+  gains `research.md`: a batch of questions on your one yes, each
+  researcher given only the id it serves and its question, the report at a
+  pause, saying where research came back thin, and your verdicts on the
+  studies a note cites, or setting the note aside; and a step for
+  committing as the session goes.

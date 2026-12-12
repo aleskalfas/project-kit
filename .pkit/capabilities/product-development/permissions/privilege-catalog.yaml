@@ -1,0 +1,31 @@
+schema_version: 1
+
+# product-development's privilege-catalog fragment (ADR-021): the privilege that recognizes
+# every shell segment but the product researcher's one save, merged as
+# `product-development:beyond-research-save` (product-development DEC-003 point 4).
+#
+# The researcher runs through its shell only
+# `pkit product research add <id> --from .agent-workspace/product-development/research/<file>`,
+# one plain line, where the id names a principle, such as `habits-lab--pri-007`, or a
+# factor of a product, such as `bike-repair--fa-003`: lower-case words joined by single
+# hyphens, its parts by two. The capability answers to `pkit product` and to
+# `pkit product-development` alike. The privilege recognizes each segment that is anything
+# else: another command, that command with other words, and that command with a
+# redirection reading or writing a file, since a redirection's words are the segment's own.
+# The capability's grants fragment denies it to `agent:product-researcher`, so the deny
+# binds wherever the project turned the permission hook on. A redirection that writes no
+# file, such as `2>&1`, is removed before a segment is read, so it is no segment's word.
+#
+# It is no guardrail (the loader refuses one in a fragment), and it means nothing to any
+# other subject, since only the grant denies it.
+privileges:
+  beyond-research-save:
+    description: >-
+      Any shell segment but the product researcher's save of a research note,
+      `pkit product research add <id> --from .agent-workspace/product-development/research/<file>`,
+      for the id of a principle or a factor, written as one plain line with no other word
+      and no redirection: every other command, and that command with any other word, such
+      as a redirection reading or writing a file (product-development DEC-003 point 4).
+    recognize:
+      bash:
+        - pattern: '^(?!pkit (?:product|product-development) research add [a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:pri|fa)-[0-9]{3,} --from (?:\./)?\.agent-workspace/product-development/research/[A-Za-z0-9][A-Za-z0-9._-]*$)'
