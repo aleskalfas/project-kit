@@ -2,7 +2,8 @@
 evidence capability's schemas are installed, the commands run through their parsers on a day the
 test names, with a person at a terminal or not, and every `pkit` call of the capability's answered
 by the in-process `pkit`, so each write is held to the backbone's data validation as a real run
-holds it."""
+holds it; and a product as the tests set one up, with its factor, intended experience and quality,
+each as a person gives it."""
 
 from __future__ import annotations
 
@@ -34,16 +35,20 @@ PERSON = "A. Person"
 DAY = date(2026, 12, 11)
 
 #: The `_lib` modules the tests read, loaded with the commands so they share them.
-LIB_NAMES = ("acting", "backbone", "ids", "writes")
+LIB_NAMES = ("acting", "backbone", "checks", "ids", "writes")
 
 #: The commands, by their scripts' names.
 COMMANDS = (
+    "edit_choice",
     "edit_factor",
     "edit_principle",
+    "edit_principle_use",
     "edit_quality",
     "judge_study",
+    "new_choice",
     "new_factor",
     "new_principle",
+    "new_principle_use",
     "new_product",
     "new_quality",
     "set_location",
@@ -179,3 +184,122 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     """A fresh project, with no location recorded and no file of the capability's yet."""
     root = project(tmp_path / "repo")
     return World(root, route_pkit(monkeypatch, LIB["backbone"]))
+
+
+# --- a product, as the tests set one up ------------------------------------------------------
+
+PRODUCT = "habit-app"
+FOLDER = f"{LOCATION}/products/{PRODUCT}"
+EVIDENCE_OF_PRODUCT = f"{FOLDER}/evidence.yaml"
+EXPERIENCE = f"{PRODUCT}--experience"
+EXPERIENCE_FILE = f"{FOLDER}/{EXPERIENCE}.yaml"
+FACTOR = f"{PRODUCT}--fa-001"
+FACTOR_FILE = f"{FOLDER}/{FACTOR}.yaml"
+FACTOR_RESEARCH = f"{FOLDER}/{FACTOR}.research.yaml"
+QUALITY = f"{PRODUCT}--qu-001"
+QUALITY_FILE = f"{FOLDER}/{QUALITY}.yaml"
+PRINCIPLE = "habits-lab--pri-001"
+
+#: The flag by which an agent says the person decided.
+DECIDED = "--person-decided"
+
+#: Another person, and a later day, for a judgement given again.
+OTHER = "B. Other"
+LATER = date(2026, 12, 14)
+
+#: A factor's words, as the tests give them.
+FACTOR_WORDS = (
+    "--title",
+    "Phones nudge less",
+    "--statement",
+    "People silence more of their phones' notifications than they did.",
+    "--kind",
+    "shift",
+)
+
+#: An intended experience's words, as the tests give them.
+EXPERIENCE_WORDS = (
+    "--intended",
+    "People feel a habit they chose is theirs.",
+    "--interaction",
+    "Opening the app shows what they built before anything they missed.",
+)
+
+#: A quality's words, as the tests give them.
+QUALITY_WORDS = ("--title", "forgiving", "--statement", "A missed day costs nothing built.")
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    """Every file of the project but the installed capabilities', with its bytes."""
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes()
+        for path in sorted(root.rglob("*"))
+        if path.is_file() and "schemas" not in path.parts
+    }
+
+
+def ok(here: World, command: str, *argv: str) -> str:
+    """Run a command that must succeed, and return what it printed."""
+    done = here.run(command, *argv)
+    assert done.code == 0, done.err
+    return done.out
+
+
+def kept(here: World, rel: str) -> Any:
+    """The file `rel`'s YAML, which the commands must have written."""
+    assert (here.root / rel).is_file(), f"`{rel}` was not written"
+    return read(here.root, rel)
+
+
+def started(here: World, product: str = PRODUCT) -> None:
+    ok(here, "new_product", product)
+
+
+def with_factor(here: World) -> None:
+    started(here)
+    ok(here, "new_factor", PRODUCT, *FACTOR_WORDS, DECIDED)
+
+
+def with_experience(here: World) -> None:
+    started(here)
+    with_experience_on(here)
+
+
+def with_experience_on(here: World) -> None:
+    """Add a factor and a principle to the product already started, and state its experience."""
+    ok(here, "new_factor", PRODUCT, *FACTOR_WORDS, DECIDED)
+    here.first_principle()
+    ok(
+        here,
+        "state_experience",
+        PRODUCT,
+        *EXPERIENCE_WORDS,
+        "--answers",
+        FACTOR,
+        PRINCIPLE,
+        DECIDED,
+    )
+
+
+def factor_study(here: World, slug: str) -> None:
+    """Add a study to the product's evidence file, as `pkit evidence add` would."""
+    held = kept(here, EVIDENCE_OF_PRODUCT)
+    held["records"].append(
+        {
+            "id": slug,
+            "source_url": f"https://example.org/{slug}",
+            "fetched_at": "2026-12-01",
+            "excerpt": "Most people silenced the notifications of at least half their apps.",
+        }
+    )
+    write(here.root, EVIDENCE_OF_PRODUCT, held)
+
+
+def judged_by(data: Any) -> tuple[str, str]:
+    """Who a record keeps as having judged it, and the day."""
+    return data["by"], str(data["on"])
+
+
+def check_findings(here: World) -> list[tuple[str, str]]:
+    """The check's findings on the project, as each one's label and place."""
+    return [(f.label, f.location) for f in LIB["checks"].check(here.root).findings]

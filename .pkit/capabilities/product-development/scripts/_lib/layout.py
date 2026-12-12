@@ -1,10 +1,11 @@
 """Where each file lies in the location (DEC-002 point 3; the README's "Your files"): the principles
 in `principles/`, each as `<id>.yaml` with its research file beside it, `<id>.research.yaml`; each
-product in a folder of its own, `products/<product>/`, its intended experience, qualities and
-factors each as `<id>.yaml`, a factor's research file beside it; each of those folders' evidence
-file, `evidence.yaml`, the evidence capability's; and the ids given, `numbering.yaml`, at the
-location's top. A file is known by the schema it names, and a record by the id written in it, never
-by its path."""
+product in a folder of its own, `products/<product>/`, its intended experience, qualities, factors,
+principle uses and product choices each as `<id>.yaml`, a factor's research file beside it, and a
+principle use's findings file beside its argument, `<id>.findings.yaml`; each of those folders'
+evidence file, `evidence.yaml`, the evidence capability's; and the ids given, `numbering.yaml`, at
+the location's top. A file is known by the schema it names, and a record by the id written in it,
+never by its path."""
 
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ NUMBERING = "numbering.yaml"
 #: The suffix of every file the capability writes, and of a research file.
 SUFFIX = ".yaml"
 RESEARCH_SUFFIX = ".research.yaml"
+FINDINGS_SUFFIX = ".findings.yaml"
 
 #: The schemas of the location's files, by their kind.
 PRINCIPLE = f"{CAPABILITY}:principle"
@@ -37,12 +39,15 @@ NUMBERED = f"{CAPABILITY}:numbering"
 EXPERIENCE = f"{CAPABILITY}:experience"
 QUALITY = f"{CAPABILITY}:quality"
 FACTOR = f"{CAPABILITY}:factor"
+PRINCIPLE_USE = f"{CAPABILITY}:principle-use"
+CHOICE = f"{CAPABILITY}:choice"
+FINDINGS = f"{CAPABILITY}:findings"
 
 #: The schemas of a product's own records, each in the product's folder.
-PRODUCT_SCHEMAS = (EXPERIENCE, QUALITY, FACTOR)
+PRODUCT_SCHEMAS = (EXPERIENCE, QUALITY, FACTOR, PRINCIPLE_USE, CHOICE)
 
 #: The schemas whose files belong in the location, and nowhere else (DEC-002 point 1).
-LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED, *PRODUCT_SCHEMAS)
+LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED, FINDINGS, *PRODUCT_SCHEMAS)
 
 
 def principle_path(location: str, principle_id: str) -> str:
@@ -76,6 +81,12 @@ def research_path(record_rel: str) -> str:
     return f"{record_rel.removesuffix(SUFFIX)}{RESEARCH_SUFFIX}"
 
 
+def findings_path(argument_rel: str) -> str:
+    """Where the findings file of the principle use whose argument's file is `argument_rel` lies:
+    beside it, sharing its name."""
+    return f"{argument_rel.removesuffix(SUFFIX)}{FINDINGS_SUFFIX}"
+
+
 def evidence_beside(rel: str) -> str:
     """The evidence file of the folder that holds the file `rel`."""
     return (PurePosixPath(rel).parent / EVIDENCE).as_posix()
@@ -88,10 +99,11 @@ def numbering_path(location: str) -> str:
 
 def name_of(rel: str) -> str:
     """The name a file of the location gives its record: its name without its suffix, a research
-    file's without `.research.yaml`."""
+    file's without `.research.yaml` and a findings file's without `.findings.yaml`."""
     name = PurePosixPath(rel).name
-    if name.endswith(RESEARCH_SUFFIX):
-        return name.removesuffix(RESEARCH_SUFFIX)
+    for suffix in (RESEARCH_SUFFIX, FINDINGS_SUFFIX):
+        if name.endswith(suffix):
+            return name.removesuffix(suffix)
     return name.removesuffix(SUFFIX)
 
 

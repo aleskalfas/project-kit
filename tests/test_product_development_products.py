@@ -6,146 +6,51 @@ nothing, a reference into another product among them."""
 
 from __future__ import annotations
 
-from datetime import date
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-from tests.in_process import load
 from tests.product_development_world import (
     DAY,
+    DECIDED,
+    EVIDENCE_OF_PRODUCT,
+    EXPERIENCE,
+    EXPERIENCE_FILE,
+    EXPERIENCE_WORDS,
+    FACTOR,
+    FACTOR_FILE,
+    FACTOR_RESEARCH,
+    FACTOR_WORDS,
+    FOLDER,
+    LATER,
     LOCATION,
+    OTHER,
     PERSON,
+    PRINCIPLE,
+    PRODUCT,
+    QUALITY,
+    QUALITY_FILE,
+    QUALITY_WORDS,
     World,
-    read,
+    check_findings,
+    factor_study,
+    judged_by,
+    kept,
+    ok,
+    snapshot,
+    started,
     study,
+    with_experience,
+    with_experience_on,
+    with_factor,
     world,
     write,
 )
-
-(checks,) = load("product-development", "checks")
-
-PRODUCT = "habit-app"
-FOLDER = f"{LOCATION}/products/{PRODUCT}"
-EVIDENCE = f"{FOLDER}/evidence.yaml"
-EXPERIENCE = f"{PRODUCT}--experience"
-EXPERIENCE_FILE = f"{FOLDER}/{EXPERIENCE}.yaml"
-FACTOR = f"{PRODUCT}--fa-001"
-FACTOR_FILE = f"{FOLDER}/{FACTOR}.yaml"
-FACTOR_RESEARCH = f"{FOLDER}/{FACTOR}.research.yaml"
-QUALITY = f"{PRODUCT}--qu-001"
-QUALITY_FILE = f"{FOLDER}/{QUALITY}.yaml"
-PRINCIPLE = "habits-lab--pri-001"
-
-#: The flag by which an agent says the person decided.
-DECIDED = "--person-decided"
-
-#: Another person, and a later day, for a judgement given again.
-OTHER = "B. Other"
-LATER = date(2026, 12, 14)
-
-#: A factor's words, as the tests give them.
-FACTOR_WORDS = (
-    "--title",
-    "Phones nudge less",
-    "--statement",
-    "People silence more of their phones' notifications than they did.",
-    "--kind",
-    "shift",
-)
-
-#: An intended experience's words, as the tests give them.
-EXPERIENCE_WORDS = (
-    "--intended",
-    "People feel a habit they chose is theirs.",
-    "--interaction",
-    "Opening the app shows what they built before anything they missed.",
-)
-
-#: A quality's words, as the tests give them.
-QUALITY_WORDS = ("--title", "forgiving", "--statement", "A missed day costs nothing built.")
 
 
 @pytest.fixture
 def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     return world(tmp_path, monkeypatch)
-
-
-def snapshot(root: Path) -> dict[str, bytes]:
-    """Every file of the project but the installed capabilities', with its bytes."""
-    return {
-        path.relative_to(root).as_posix(): path.read_bytes()
-        for path in sorted(root.rglob("*"))
-        if path.is_file() and "schemas" not in path.parts
-    }
-
-
-def ok(here: World, command: str, *argv: str) -> str:
-    """Run a command that must succeed, and return what it printed."""
-    done = here.run(command, *argv)
-    assert done.code == 0, done.err
-    return done.out
-
-
-def kept(here: World, rel: str) -> Any:
-    """The file `rel`'s YAML, which the commands must have written."""
-    assert (here.root / rel).is_file(), f"`{rel}` was not written"
-    return read(here.root, rel)
-
-
-def started(here: World, product: str = PRODUCT) -> None:
-    ok(here, "new_product", product)
-
-
-def with_factor(here: World) -> None:
-    started(here)
-    ok(here, "new_factor", PRODUCT, *FACTOR_WORDS, DECIDED)
-
-
-def with_experience(here: World) -> None:
-    started(here)
-    with_experience_on(here)
-
-
-def with_experience_on(here: World) -> None:
-    """Add a factor and a principle to the product already started, and state its experience."""
-    ok(here, "new_factor", PRODUCT, *FACTOR_WORDS, DECIDED)
-    here.first_principle()
-    ok(
-        here,
-        "state_experience",
-        PRODUCT,
-        *EXPERIENCE_WORDS,
-        "--answers",
-        FACTOR,
-        PRINCIPLE,
-        DECIDED,
-    )
-
-
-def factor_study(here: World, slug: str) -> None:
-    """Add a study to the product's evidence file, as `pkit evidence add` would."""
-    held = kept(here, EVIDENCE)
-    held["records"].append(
-        {
-            "id": slug,
-            "source_url": f"https://example.org/{slug}",
-            "fetched_at": "2026-12-01",
-            "excerpt": "Most people silenced the notifications of at least half their apps.",
-        }
-    )
-    write(here.root, EVIDENCE, held)
-
-
-def judged_by(data: Any) -> tuple[str, str]:
-    """Who a record keeps as having judged it, and the day."""
-    return data["by"], str(data["on"])
-
-
-def check_findings(here: World) -> list[tuple[str, str]]:
-    """The check's findings on the project, as each one's label and place."""
-    return [(f.label, f.location) for f in checks.check(here.root).findings]
 
 
 # --- starting a product -------------------------------------------------------------------------
@@ -157,7 +62,7 @@ def test_new_product_starts_its_folder_with_its_evidence_file_and_records_the_lo
     out = ok(here, "new_product", PRODUCT)
     assert f"`{FOLDER}/`" in out
     assert "id is fixed" in out
-    assert kept(here, EVIDENCE) == {"schema_version": 1, "records": []}
+    assert kept(here, EVIDENCE_OF_PRODUCT) == {"schema_version": 1, "records": []}
     assert kept(here, ".pkit/capabilities/product-development/project/config.yaml")["location"] == (
         LOCATION
     )
@@ -350,7 +255,7 @@ def test_a_verdict_on_a_study_only_the_principles_evidence_holds_is_refused(here
     before = snapshot(here.root)
     done = here.run("judge_study", FACTOR, "streak-study", "applies", "--person-decided")
     assert done.code == 1
-    assert f"`{EVIDENCE}` holds no study `streak-study`" in done.err
+    assert f"`{EVIDENCE_OF_PRODUCT}` holds no study `streak-study`" in done.err
     assert snapshot(here.root) == before
 
 

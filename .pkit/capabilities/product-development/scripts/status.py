@@ -8,8 +8,11 @@
 """product-development capability — status, `pkit product status`: where the principles and the
 products stand: one line for each principle with its support worked out from the person's verdicts,
 beside it the studies found to go against it and the verdicts given on an earlier version; then each
-product, whether it states its intended experience, its qualities, and each of its factors with its
-support, as a principle's (DEC-001 point 5; DEC-002 points 8 and 11); read-only."""
+product, whether it states its intended experience, how many qualities, factors, principle uses and
+product choices it holds, each of its factors with its support, as a principle's, each principle use
+with its support from its principle's, beside it the product choices that act through it and the
+studies found to go against its principle, and each product choice with what it rests on (DEC-001
+point 5; DEC-002 points 7 to 11); read-only."""
 
 from __future__ import annotations
 
@@ -48,18 +51,27 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def _product(ctx: Context, held: Holdings, product: str) -> None:
-    """A product's lines: what it holds, then each factor with its support."""
+    """A product's lines: what it holds, then each factor with its support, each principle use
+    with its support, and each product choice with what it rests on."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
+    principle_uses = held.of_product(product, ids.PRINCIPLE_USE_NAMESPACE)
+    choices = held.of_product(product, ids.CHOICE_NAMESPACE)
     said = [
         "intended experience stated" if stated else "no intended experience yet",
         views.count(len(qualities), "quality", "qualities"),
         views.count(len(factors), "factor", "factors"),
+        views.count(len(principle_uses), "principle use", "principle uses"),
+        views.count(len(choices), "product choice", "product choices"),
     ]
     ctx.say(f"  {product}  {'; '.join(said)}")
     for factor_id, record in factors.items():
         ctx.say(f"    {views.listed(ids.FACTOR_NAMESPACE, factor_id, record, held)}")
+    for use_id, record in principle_uses.items():
+        ctx.say(f"    {views.listed_use(use_id, record, held)}")
+    for choice_id, record in choices.items():
+        ctx.say(f"    {views.listed_choice(choice_id, record)}")
 
 
 def main() -> int:

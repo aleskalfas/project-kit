@@ -1,8 +1,9 @@
 """The ids, and the references between the files (DEC-002 point 6): every id lower-case words joined
 by single hyphens, its parts by two, so each fits the core's reference token form (COR-019). A
 principle's id is its origin and its number, `<origin>--pri-<number>`; a product's id is one part, a
-slug the person gives, and each of its records carries it: a factor and a quality as
-`<product>--<kind>-<number>`, and the one intended experience as `<product>--experience`. Each
+slug the person gives, and each of its records carries it: a factor, a quality, a principle use and
+a product choice as `<product>--<kind>-<number>`, and the one intended experience as
+`<product>--experience`. Each
 number has three digits or more, and the part before it names its numbering. The kinds' names are
 also the namespaces a reference names. The schemas' shared shapes hold the same patterns, and a
 test holds the two equal."""
@@ -20,14 +21,26 @@ PRINCIPLE_NAMESPACE = "principle"
 FACTOR_NAMESPACE = "factor"
 QUALITY_NAMESPACE = "quality"
 EXPERIENCE_NAMESPACE = "experience"
+PRINCIPLE_USE_NAMESPACE = "principle-use"
+CHOICE_NAMESPACE = "choice"
+
+#: How prose names a kind whose namespace is not its name in the capability's words.
+_SPOKEN = {CHOICE_NAMESPACE: "product choice"}
 
 #: Each numbered kind, as its ids write it.
 PRINCIPLE_KIND = "pri"
 FACTOR_KIND = "fa"
 QUALITY_KIND = "qu"
+PRINCIPLE_USE_KIND = "pu"
+CHOICE_KIND = "ch"
 
 #: The numbered kinds of a product's records, by the namespace each is.
-PRODUCT_KINDS = {FACTOR_NAMESPACE: FACTOR_KIND, QUALITY_NAMESPACE: QUALITY_KIND}
+PRODUCT_KINDS = {
+    FACTOR_NAMESPACE: FACTOR_KIND,
+    QUALITY_NAMESPACE: QUALITY_KIND,
+    PRINCIPLE_USE_NAMESPACE: PRINCIPLE_USE_KIND,
+    CHOICE_NAMESPACE: CHOICE_KIND,
+}
 
 #: The fewest digits a number is written with.
 DIGITS = 3
@@ -40,7 +53,7 @@ _PRINCIPLE = re.compile(
     rf"(?P<origin>{SEGMENT})--{PRINCIPLE_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z"
 )
 _RECORD = re.compile(
-    rf"(?P<product>{SEGMENT})--(?P<kind>{FACTOR_KIND}|{QUALITY_KIND})"
+    rf"(?P<product>{SEGMENT})--(?P<kind>{'|'.join(PRODUCT_KINDS.values())})"
     rf"-(?P<number>[0-9]{{{DIGITS},}})\Z"
 )
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
@@ -63,6 +76,12 @@ class Named:
 
     kind: str
     product: str | None
+
+
+def spoken(kind: str) -> str:
+    """How prose names the kind `kind`, a namespace, in the capability's words: its words apart, as
+    `principle use`, and a choice as a product choice (DEC-001 point 4)."""
+    return _SPOKEN.get(kind, kind.replace("-", " "))
 
 
 def is_segment(text: str) -> bool:
@@ -101,7 +120,8 @@ def experience_id(product: str) -> str:
 
 
 def read_numbered(text: object) -> Numbered | None:
-    """`text` read as the id of a numbered record, a principle, a factor or a quality, or None."""
+    """`text` read as the id of a numbered record, a principle or one of a product's numbered
+    records, or None."""
     if not isinstance(text, str):
         return None
     found = _PRINCIPLE.match(text)

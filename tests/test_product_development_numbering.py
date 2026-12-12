@@ -111,3 +111,24 @@ def test_the_ids_patterns_are_the_schemas_own() -> None:
         == f"^{ids.SEGMENT}--{ids.PRINCIPLE_KIND}-[0-9]{{{ids.DIGITS},}}$(?!\\n)"
     )
     assert defs["study-slug"]["pattern"] == f"^{ids.SLUG}$(?!\\n)"
+
+
+@pytest.mark.parametrize(
+    ("definition", "kind"),
+    [
+        ("factor-id", "FACTOR_KIND"),
+        ("principle-use-id", "PRINCIPLE_USE_KIND"),
+        ("choice-id", "CHOICE_KIND"),
+    ],
+)
+def test_a_products_numbered_ids_patterns_are_the_schemas_own(definition: str, kind: str) -> None:
+    from tests.product_development_world import LIB
+
+    ids = LIB["ids"]
+    shapes = json.loads(
+        (CAPABILITY / "schemas/product-shapes.schema.json").read_text(encoding="utf-8")
+    )
+    assert (
+        shapes["$defs"].get(definition, {}).get("pattern")
+        == f"^{ids.SEGMENT}--{getattr(ids, kind, kind)}-[0-9]{{{ids.DIGITS},}}$(?!\\n)"
+    )

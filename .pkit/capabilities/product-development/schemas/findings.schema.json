@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "findings.schema.json",
+  "title": "A principle use's findings file — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--pu-<NNN>.findings.yaml` (product-development DEC-002 points 4 and 9): beside a principle use's argument and sharing its name, what was found about it, so a finding moves the principle use's support and asks for no look at anything that rests on the argument. It names the principle use under `principle-use`, and holds the lean-business experiments the person linked to it under `experiments`. It starts empty when the principle use is started, and this version links no experiment, so the list stays empty until a later version gives an entry its shape. An experience test names the principle use it tests in its own file, and is never listed here. No judgement fingerprints this file (point 7). That the file's name repeats the id of the principle use it serves, and that it lies in that principle use's product's folder, are the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "principle-use",
+    "experiments"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:findings`.",
+      "const": "product-development:findings"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "principle-use": {
+      "description": "The principle use the findings serve, `[principle-use:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/principle-use-ref"
+    },
+    "experiments": {
+      "description": "The lean-business experiments the person linked to the principle use. This version links none, so the list is empty.",
+      "type": "array",
+      "maxItems": 0
+    }
+  }
+}

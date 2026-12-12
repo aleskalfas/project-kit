@@ -35,6 +35,12 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--qu-[0-9]{3,}$(?!\\n)"
     },
+    "quality-ref": {
+      "description": "A reference to a quality, by its id: `[quality:<id>]` (COR-019; DEC-002 point 6). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029); that it names a quality of the same product is the capability's check's to hold.",
+      "x-pkit-reference-namespace": "quality",
+      "type": "string",
+      "pattern": "^\\[quality:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--qu-[0-9]{3,}\\]$(?!\\n)"
+    },
     "factor-id": {
       "description": "A factor's id: its product's id and its number within the product, joined by `--fa-`, the number of three digits or more, such as `habit-app--fa-001` (DEC-002 point 6).",
       "type": "string",
@@ -45,6 +51,22 @@
       "x-pkit-reference-namespace": "factor",
       "type": "string",
       "pattern": "^\\[factor:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--fa-[0-9]{3,}\\]$(?!\\n)"
+    },
+    "principle-use-id": {
+      "description": "A principle use's id: its product's id and its number within the product, joined by `--pu-`, the number of three digits or more, such as `habit-app--pu-001` (DEC-002 point 6).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--pu-[0-9]{3,}$(?!\\n)"
+    },
+    "principle-use-ref": {
+      "description": "A reference to a principle use, by its id: `[principle-use:<id>]` (COR-019; DEC-002 point 6). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029); that it names a principle use of the same product is the capability's check's to hold.",
+      "x-pkit-reference-namespace": "principle-use",
+      "type": "string",
+      "pattern": "^\\[principle-use:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--pu-[0-9]{3,}\\]$(?!\\n)"
+    },
+    "choice-id": {
+      "description": "A product choice's id: its product's id and its number within the product, joined by `--ch-`, the number of three digits or more, such as `habit-app--ch-001` (DEC-002 point 6).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ch-[0-9]{3,}$(?!\\n)"
     },
     "study-slug": {
       "description": "A study, by the slug of its record in the evidence file of the folder that holds the research file, the form the evidence capability gives a record's id (DEC-002 point 8; evidence DEC-001). That the slug is a record there is the capability's check's to hold.",
@@ -93,7 +115,7 @@
       "description": "The fingerprint of each record a record rests on, by that record's id, taken as the record was last written (DEC-002 point 7). It is kept beside the record's content, so no fingerprint of the record covers it.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:pri-[0-9]{3,}|fa-[0-9]{3,}|experience)$(?!\\n)"
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:pri-[0-9]{3,}|fa-[0-9]{3,}|qu-[0-9]{3,}|pu-[0-9]{3,}|experience)$(?!\\n)"
       },
       "additionalProperties": {
         "$ref": "#/$defs/fingerprint"

@@ -1,0 +1,38 @@
+# A principle use's argument (product-development DEC-002 point 9): a principle in one
+# product, with the argument that it works there.
+#
+# - `id` — the product's id and its number, `<product>--pu-<number>`, which the file's name
+#   repeats: `<location>/products/<product>/<id>.yaml`.
+# - `principle` — the principle it uses, by a reference. It never changes.
+# - `mechanism` — in this product's setting, the mechanism through which its product choices
+#   work on people.
+# - `outcome` — the outcome expected in this product's setting.
+# - `rests-on` — the fingerprint of its principle and of the product's intended experience, by
+#   their ids, taken as the argument was last written. No fingerprint of the argument covers it.
+# - `by`, `on` — who gave the argument, as it now reads, and the day: the person's judgement,
+#   kept beside the content, where no fingerprint covers them.
+#
+# Which product choices act through it is worked out from the choices that name it, and never
+# written here. Its findings file lies beside it, `<id>.findings.yaml`. `pkit product
+# new-principle-use` writes both, once the product states its intended experience, and
+# `pkit product edit-principle-use` changes the argument, each time on the person's word. The
+# body below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:principle-use
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: habit-app--pu-001
+principle: "[principle:habits-lab--pri-007]"
+mechanism: Opening the app on progress kept through a missed day keeps the person's effort in view, so a lapse reads as a pause.
+outcome: People who miss a day open the app again the next day.
+rests-on:
+  habit-app--experience:
+    form: 1
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+  habits-lab--pri-007:
+    form: 1
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+by: A. Person
+on: 2026-12-12

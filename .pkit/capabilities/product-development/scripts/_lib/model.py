@@ -1,7 +1,8 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
-principle, intended experience, quality and factor by the id written in it, wherever in the location
-its file lies, each research file by the principle or factor it names, each product by its folder,
-and each folder's evidence slugs. A file that names no schema of the capability is left out, and one
+principle, intended experience, quality, factor, principle use and product choice by the id written
+in it, wherever in the location its file lies, each research file by the principle or factor it
+names, each findings file by the principle use it names, each product by its folder, and each
+folder's evidence slugs. A file that names no schema of the capability is left out, and one
 that cannot be read is noted, so the check, the commands and the views read one answer."""
 
 from __future__ import annotations
@@ -20,10 +21,15 @@ KINDS = {
     layout.EXPERIENCE: ids.EXPERIENCE_NAMESPACE,
     layout.QUALITY: ids.QUALITY_NAMESPACE,
     layout.FACTOR: ids.FACTOR_NAMESPACE,
+    layout.PRINCIPLE_USE: ids.PRINCIPLE_USE_NAMESPACE,
+    layout.CHOICE: ids.CHOICE_NAMESPACE,
 }
 
 #: The kinds a research file may serve, each by the key it names it under.
 SERVED = (ids.PRINCIPLE_NAMESPACE, ids.FACTOR_NAMESPACE)
+
+#: The kind a findings file serves, by the key it names it under (DEC-002 point 9).
+FINDINGS_SERVE = ids.PRINCIPLE_USE_NAMESPACE
 
 
 @dataclass(frozen=True)
@@ -44,15 +50,16 @@ class Found:
 
 @dataclass
 class Holdings:
-    """What the location holds: its records by their kind and id, the research files by the id each
-    serves, its products by their id with their folders, the file of the ids given, and each file
-    that could not be read, with why."""
+    """What the location holds: its records by their kind and id, the research files and the
+    findings files by the id each serves, its products by their id with their folders, the file of
+    the ids given, and each file that could not be read, with why."""
 
     location: str
     records: dict[str, dict[str, Record]] = field(
         default_factory=lambda: {kind: {} for kind in KINDS.values()}
     )
     research: dict[str, Record] = field(default_factory=dict)
+    findings: dict[str, Record] = field(default_factory=dict)
     products: dict[str, str] = field(default_factory=dict)
     numbering: Record | None = None
     unreadable: list[tuple[str, str]] = field(default_factory=list)
@@ -123,6 +130,10 @@ def _take(held: Holdings, schema: str, record: Record) -> None:
         served = served_by(record)
         if served is not None:
             held.research.setdefault(served[1], record)
+    elif schema == layout.FINDINGS:
+        served = ids.referred(record.data.get(FINDINGS_SERVE), FINDINGS_SERVE)
+        if served is not None:
+            held.findings.setdefault(served, record)
     elif schema == layout.NUMBERED and held.numbering is None:
         held.numbering = record
 

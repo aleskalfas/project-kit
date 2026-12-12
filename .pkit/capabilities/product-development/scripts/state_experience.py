@@ -23,7 +23,7 @@ import sys
 from datetime import date
 from typing import Any
 
-from _lib import acting, fingerprint, ids, kinds, layout, recording, writes
+from _lib import acting, fingerprint, ids, kinds, layout, recording, resting, writes
 from _lib.acting import Context
 from _lib.writes import Refused
 
@@ -37,13 +37,7 @@ def parser() -> argparse.ArgumentParser:
     )
     made.add_argument("product", help="The product's id, such as `habit-app`.")
     kinds.EXPERIENCE.add_flags(made, required=False)
-    made.add_argument(
-        "--answers",
-        nargs="*",
-        metavar="ID",
-        help="The factors of this product and the principles it answers, by their ids, "
-        "replacing those it answered; given with no id, it answers none.",
-    )
+    kinds.ANSWERS.add_flag(made, required=False)
     acting.person_decided(made)
     return made
 
@@ -56,7 +50,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     experience_id = ids.experience_id(product)
     existing = held.of_kind(ids.EXPERIENCE_NAMESPACE).get(experience_id)
     before: dict[str, Any] = dict(existing.data) if existing is not None else {}
-    asked_more = args.answers is not None or existing is None
+    answers = kinds.ANSWERS.given(args)
+    asked_more = answers is not None or existing is None
     changed = kinds.EXPERIENCE.changed(before, args, more=asked_more)
     if existing is None:
         missing = [f"`--{name}`" for name in kinds.EXPERIENCE.fields if name not in changed]
@@ -66,20 +61,13 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
                 f"{' and '.join(missing)}"
             )
         changed = kinds.EXPERIENCE.content(experience_id, changed)
-    if args.answers is not None:
-        answered = recording.answered(held, product, args.answers)
-        for key, refs in answered.items():
-            changed.pop(key, None)
-            if refs:
-                changed[key] = refs
+    if answers is not None:
+        answered = recording.referenced(held, product, kinds.ANSWERS, answers)
+        changed = kinds.ANSWERS.replaced(changed, answered)
     if existing is not None and _content(changed) == _content(before):
         ctx.say(f"The intended experience of `{product}` says that already; nothing changed.")
         return
-    changed.pop(fingerprint.RESTS_ON, None)
-    resting = recording.rests_on(held, recording.answers(changed))
-    if resting:
-        changed[fingerprint.RESTS_ON] = resting
-    changed = acting.judged(ctx, changed)
+    changed = acting.judged(ctx, resting.on_answers(held, changed))
     rel = (
         existing.rel
         if existing is not None
@@ -97,11 +85,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 def _question(product: str, data: dict[str, Any]) -> str:
     """The question that takes the person's word for the intended experience `data`, whole."""
-    answered = recording.answers(data)
-    answers = ", ".join(f"`{each}`" for each in answered) if answered else "nothing"
     return (
         f'Record as the intended experience of `{product}` "{data["intended"]}", brought '
-        f'about by "{data["interaction"]}", answering {answers}?'
+        f'about by "{data["interaction"]}", answering {kinds.ANSWERS.said(data)}?'
     )
 
 

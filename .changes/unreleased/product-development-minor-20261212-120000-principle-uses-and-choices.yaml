@@ -1,0 +1,34 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A person argues how a principle works in a product and records its
+  product choices through `pkit product` (#3939, DEC-002 points 4, 6, 7
+  and 9). `new-principle-use` and `edit-principle-use` keep a principle
+  use's argument, `<product>--pu-<NNN>`: its principle, which never
+  changes, the mechanism through which its product choices work on people
+  in this product, and the outcome expected, refused until the product
+  states its intended experience. Its findings file,
+  `<id>.findings.yaml`, starts empty beside it. `new-choice` and
+  `edit-choice` keep each product choice, `<product>--ch-<NNN>`, with the
+  principle uses, qualities and factors of its product it rests on, one at
+  least, given with `--rests-on`, refusing an id the location does not
+  hold or a record of another product. The argument keeps the fingerprint
+  of its principle and of the intended experience, and a product choice
+  that of each record it rests on, under `rests-on`. A principle use's
+  argument and what a product choice rests on are your judgements: they
+  ask at a terminal, need `--person-decided` off one, and record who gave
+  them and the day; a new title or statement of a choice alone asks
+  nothing. `show` and `status` cover principle uses, with their support,
+  their principle's while nothing is tested, the studies found against
+  their principle and the product choices acting through each, worked out
+  from the choices that name it, and product choices with what each rests
+  on. New schemas, format 1: `product-development:principle-use` and
+  `choice`, each owning its namespace, and `findings`. The check reports a
+  findings file named other than its principle use or outside its
+  product's folder, any record naming a record of another product, a
+  findings file serving no principle use, and, under the new label
+  `refers`, a record naming a kind of record the location holds none of.
+  The skill gains its sub-procedure for principle uses and product
+  choices.

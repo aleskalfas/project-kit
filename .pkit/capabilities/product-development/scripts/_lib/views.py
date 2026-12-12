@@ -1,7 +1,8 @@
 """What the read-only commands share, `show` and `status`: the location as the check reads it, its
-files read once, a principle's or a factor's verdicts put in words, and the line each takes in a
-list, each worked out from the files and never stored (DEC-002 point 10). They read the location as
-it stands, recorded or the default, and record nothing."""
+files read once, a principle's or a factor's verdicts put in words, and the line each record takes
+in a list, a principle use's and a product choice's among them, each worked out from the files and
+never stored (DEC-002 point 10). They read the location as it stands, recorded or the default, and
+record nothing."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib import config, listing, model, support
+from _lib import config, ids, kinds, listing, model, support, uses
 from _lib import location as locations
 from _lib.writes import Refused
 
@@ -62,3 +63,54 @@ def listed(of: str, record_id: str, record: model.Record, held: model.Holdings) 
     beside = apart(found)
     line = f"{record_id}  {support.support(found):<10}  {record.data.get('title', '')}"
     return f"{line}{'  (' + '; '.join(beside) + ')' if beside else ''}"
+
+
+def principle_of(found: uses.Standing) -> str:
+    """How a principle use names its principle: its id and title."""
+    if found.principle is None:
+        return "no principle"
+    title = found.principle_record.data.get("title", "") if found.principle_record else ""
+    return f"{found.principle}, {title}" if title else f"{found.principle} (not held)"
+
+
+def against_principle(found: uses.Standing) -> list[str]:
+    """The studies found to go against a principle use's principle, which the views show beside
+    the principle use for the person to judge (DEC-002 point 7)."""
+    if not found.against:
+        return []
+    return [f"{count(len(found.against), 'study', 'studies')} found to go against its principle"]
+
+
+def beside_use(found: uses.Standing) -> list[str]:
+    """What the views show beside a principle use's support in a list: the product choices that
+    act through it, and what `against_principle` names."""
+    acted = count(len(found.choices), "product choice", "product choices")
+    return [f"acted through by {acted}", *against_principle(found)]
+
+
+def listed_use(use_id: str, record: model.Record, held: model.Holdings) -> str:
+    """The line a principle use takes in a list: its id, its support, its principle, and beside
+    them what `beside_use` names."""
+    found = uses.standing(held, use_id, record)
+    line = f"{use_id}  {found.support:<10}  uses {principle_of(found)}"
+    return f"{line}  ({'; '.join(beside_use(found))})"
+
+
+def rests_on(record: model.Record) -> str:
+    """What a product choice rests on, counted by kind."""
+    said = [
+        count(len(kinds.RESTS.ids(record.data, kind)), ids.spoken(kind), _many(kind))
+        for kind in kinds.RESTS.kinds
+        if kinds.RESTS.ids(record.data, kind)
+    ]
+    return f"rests on {', '.join(said)}" if said else "rests on nothing"
+
+
+def listed_choice(choice_id: str, record: model.Record) -> str:
+    """The line a product choice takes in a list: its id, its title, and what it rests on."""
+    return f"{choice_id}  {record.data.get('title', '')}  ({rests_on(record)})"
+
+
+def _many(kind: str) -> str:
+    """How prose names more than one record of `kind`."""
+    return "qualities" if kind == ids.QUALITY_NAMESPACE else f"{ids.spoken(kind)}s"
