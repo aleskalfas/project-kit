@@ -374,7 +374,7 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `code/<name>.yaml` | `code` | a person |
 | `fonts/<file>` | none | a person, who commits the font |
 
-The code that `pkit visual write-code` writes lies where its declaration names, with its record beside it, and never in the library folder, `pieces/`, `series/` or `code/`: a declaration whose `out` lies in one of them is refused ([The declaration](outputs.md#the-declaration) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A component's file is described in *Components*; produced pictures, exports, a current copy, declarations of code and the code itself in *What is made from a piece*; `findings.yaml` in *What the check reports*.
+The code that `pkit visual write-code` writes lies where its declaration names, with its record beside it, and, for a writer that writes one, the folder of its other files beside it too, and never in the library folder, `pieces/`, `series/` or `code/`: a declaration whose `out` lies in one of them is refused ([The declaration](outputs.md#the-declaration) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A component's file is described in *Components*; produced pictures, exports, a current copy, declarations of code and the code itself in *What is made from a piece*; `findings.yaml` in *What the check reports*.
 
 ### A version that lies behind
 
@@ -462,7 +462,7 @@ So a name holds no `.`, `/` or `#`, and starts with a letter, so YAML never read
 - **In every mapping that places a component,** an item included: `id`, `use`, `concept`, `state` and `override`. No component declares a field of these names, so each means the same everywhere (DEC-002 point 4).
 - **`pkit`** is kept for the methodology's container, at a content file's top and in every mapping that places a component. No component declares a field of that name, and the capability never reads or writes anything under it (DEC-002 point 4).
 - **At a file's top:** `pkit_schema` and `schema_version`, the binding.
-- **Library names:** no library takes `piece`, the word by which `use` names the piece itself, nor `component`, the token group of component tokens, which holds no shared role. Nor does a library take the name of a top group of the shared roles, such as `space`, `font` or `family` (DEC-004 point 7).
+- **Library names:** no library takes `piece`, the word by which `use` names the piece itself, nor `component`, the token group of component tokens, which holds no shared role, nor `private`, the group a code writer carries a brand's private tokens out under, which holds no shared role either ([The DTCG code writer](outputs.md#the-dtcg-code-writer) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). Nor does a library take the name of a top group of the shared roles, such as `space`, `font` or `family` (DEC-004 point 7).
 
 ### The binding
 
