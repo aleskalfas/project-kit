@@ -1,0 +1,17 @@
+component: software-engineering-python
+kind: minor
+custom:
+  category: Added
+body: >
+  The capability's ruff settings select five rule families more, and five
+  rules of SIM (DEC-001 point 6, #3987): the security rules (S), an error
+  caught whole and dropped (BLE), a date and time with no zone (DTZ), the
+  likely bugs of async code (ASYNC), a test that can pass without its
+  behaviour (PT), a file opened outside a `with` block (SIM115), and a
+  condition always true or always false (SIM220 to SIM223). Each rule left
+  out of a selected family carries its reason in the settings, such as
+  S603, a process started without a shell, or PT009, unittest's
+  assertions. Code already in a project is held under the new rules while a
+  change writes no more of it. ruff's `required-version` rises to 0.5.0, the
+  oldest ruff that knows each rule the settings name; an older ruff stops as
+  it reads them.
