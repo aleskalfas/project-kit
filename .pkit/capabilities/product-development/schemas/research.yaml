@@ -9,11 +9,14 @@
 #   - `verdict` — `applies`, `does-not-apply` or `goes-against`;
 #   - `by`, `on` — who gave the verdict, and the day;
 #   - `judged` — the fingerprint of the principle or factor the verdict judged.
+#   - `confirmed` — where the person confirmed that a verdict given on an earlier version
+#     still holds: `because`, their reason, and `by` and `on`, who and the day. `pkit product
+#     confirm --study` writes it, taking `judged` again.
 #
 # `pkit product judge-study` writes it, starting it with the first verdict. A verdict whose
 # fingerprint no longer matches what it judged was given against an earlier version of it,
-# and counts for nothing until the person gives it again. The body below is the reference
-# instance: valid, the schema's self-test.
+# and counts for nothing until the person gives it again, or confirms that it still holds.
+# The body below is the reference instance: valid, the schema's self-test.
 
 pkit_schema: product-development:research
 schema_version: 1

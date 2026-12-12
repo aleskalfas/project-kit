@@ -11,6 +11,9 @@
 #   their ids, taken as the argument was last written. No fingerprint of the argument covers it.
 # - `by`, `on` — who gave the argument, as it now reads, and the day: the person's judgement,
 #   kept beside the content, where no fingerprint covers them.
+# - `confirmed` — where the person confirmed that it still holds though a record it rests on
+#   changed: `because`, their reason, and `by` and `on`, who and the day. `pkit product confirm`
+#   writes it, taking `rests-on` again; an edit drops it. No fingerprint covers it.
 #
 # Which product choices act through it is worked out from the choices that name it, and never
 # written here. Its findings file lies beside it, `<id>.findings.yaml`. `pkit product

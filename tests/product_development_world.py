@@ -3,7 +3,7 @@ evidence capability's schemas are installed, the commands run through their pars
 test names, with a person at a terminal or not, and every `pkit` call of the capability's answered
 by the in-process `pkit`, so each write is held to the backbone's data validation as a real run
 holds it; and a product as the tests set one up, with its factor, intended experience and quality,
-each as a person gives it."""
+its principle use and its product choice, each as a person gives it."""
 
 from __future__ import annotations
 
@@ -39,6 +39,7 @@ LIB_NAMES = ("acting", "backbone", "checks", "ids", "writes")
 
 #: The commands, by their scripts' names.
 COMMANDS = (
+    "confirm",
     "edit_choice",
     "edit_factor",
     "edit_principle",
@@ -303,3 +304,47 @@ def judged_by(data: Any) -> tuple[str, str]:
 def check_findings(here: World) -> list[tuple[str, str]]:
     """The check's findings on the project, as each one's label and place."""
     return [(f.label, f.location) for f in LIB["checks"].check(here.root).findings]
+
+
+# --- a principle use and a product choice, as the tests set them up ---------------------------
+
+USE = f"{PRODUCT}--pu-001"
+USE_FILE = f"{FOLDER}/{USE}.yaml"
+USE_FINDINGS = f"{FOLDER}/{USE}.findings.yaml"
+CHOICE = f"{PRODUCT}--ch-001"
+CHOICE_FILE = f"{FOLDER}/{CHOICE}.yaml"
+
+#: The principle's title, as the tests give it.
+PRINCIPLE_TITLE = "A missed day keeps progress"
+
+#: A principle use's argument, as the tests give it.
+MECHANISM = "Opening on progress kept through a missed day keeps the effort in view."
+OUTCOME = "People who miss a day open the app the next day."
+USE_WORDS = ("--principle", PRINCIPLE, "--mechanism", MECHANISM, "--outcome", OUTCOME)
+
+#: A product choice's words, as the tests give them.
+CHOICE_WORDS = (
+    "--title",
+    "Progress first",
+    "--statement",
+    "The home screen shows the days kept before the days missed.",
+)
+
+
+def argued(here: World) -> None:
+    """A product with its factor, a principle, its intended experience and a principle use."""
+    with_experience(here)
+    ok(here, "new_principle_use", PRODUCT, *USE_WORDS, DECIDED)
+
+
+def chosen(here: World) -> None:
+    """`argued`, with a quality and a product choice resting on the principle use and quality."""
+    argued(here)
+    ok(here, "new_quality", PRODUCT, *QUALITY_WORDS)
+    ok(here, "new_choice", PRODUCT, *CHOICE_WORDS, "--rests-on", USE, QUALITY, DECIDED)
+
+
+def principle_study(here: World, verdict: str) -> None:
+    """A study of the principle, with the person's `verdict` on it."""
+    study(here.root, "streak-study")
+    ok(here, "judge_study", PRINCIPLE, "streak-study", verdict, DECIDED)

@@ -12,6 +12,9 @@
 #   the experience was last written. No fingerprint of the experience covers it.
 # - `by`, `on` — who stated it, as it now reads, and the day: the person's judgement, kept
 #   beside the content, where no fingerprint covers them.
+# - `confirmed` — where the person confirmed that it still holds though a record it rests on
+#   changed: `because`, their reason, and `by` and `on`, who and the day. `pkit product confirm`
+#   writes it, taking `rests-on` again; an edit drops it. No fingerprint covers it.
 #
 # A product states one. `pkit product state-experience` writes it, and changes it, each time on
 # the person's word. The body below is the reference instance: valid, the schema's self-test.

@@ -7,6 +7,9 @@
 # - `statement` — what it asks of the product in that interaction, in one sentence.
 # - `rests-on` — the fingerprint of the product's intended experience, by its id, taken as the
 #   quality was last written. No fingerprint of the quality covers it.
+# - `confirmed` — where the person confirmed that it still holds though a record it rests on
+#   changed: `because`, their reason, and `by` and `on`, who and the day. `pkit product confirm`
+#   writes it, taking `rests-on` again; an edit drops it. No fingerprint covers it.
 #
 # `pkit product new-quality` writes it, once the product states its intended experience, and
 # `pkit product edit-quality` changes it. The body below is the reference instance: valid,

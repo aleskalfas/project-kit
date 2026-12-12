@@ -1,0 +1,27 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  product-development shows what needs a look and what is at risk, and
+  takes your word that a record still holds (#3940, DEC-002 points 7, 10
+  and 11). An intended experience, a quality, a principle use or a product
+  choice whose fingerprint of a record it rests on no longer matches that
+  record needs a look: `status` lists each under its product, with why,
+  `show` says it on the record, and `pkit product check` warns of each
+  under the new label `look`, a warning that fails no check. Only what
+  rests on the changed record is flagged: rewriting a principle flags its
+  principle uses and the intended experience answering it, not the product
+  choices resting on those principle uses. The new `confirm <id> --because
+  <reason>` records that such a record still holds, taking its fingerprints
+  again and keeping your reason, who and the day under `confirmed`, which
+  no fingerprint covers, so it flags nothing in turn; an edit takes the
+  fingerprints again and drops the confirmation. With `--study <study>` it
+  confirms a verdict given on an earlier version of a principle or a
+  factor, so the verdict counts again. It is your judgement: it asks at a
+  terminal and needs `--person-decided` off one. A product choice resting
+  on an assumed principle use shows as at risk in `status` and `show`.
+  The schemas of the intended experience, a quality, a principle use, a
+  product choice and a research file's verdict take an optional
+  `confirmed`, format 1. The skill gains its sub-procedure for looking
+  again.

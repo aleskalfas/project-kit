@@ -13,6 +13,9 @@ from pathlib import Path
 import pytest
 
 from tests.product_development_world import (
+    CHOICE,
+    CHOICE_FILE,
+    CHOICE_WORDS,
     DAY,
     DECIDED,
     EXPERIENCE,
@@ -21,71 +24,39 @@ from tests.product_development_world import (
     FOLDER,
     LATER,
     LOCATION,
+    MECHANISM,
     NUMBERING,
     OTHER,
+    OUTCOME,
     PERSON,
     PRINCIPLE,
+    PRINCIPLE_TITLE,
     PRODUCT,
     QUALITY,
     QUALITY_WORDS,
+    USE,
+    USE_FILE,
+    USE_FINDINGS,
+    USE_WORDS,
     World,
+    argued,
     check_findings,
+    chosen,
     judged_by,
     kept,
     ok,
+    principle_study,
     snapshot,
     started,
-    study,
     with_experience,
     world,
     write,
-)
-
-USE = f"{PRODUCT}--pu-001"
-USE_FILE = f"{FOLDER}/{USE}.yaml"
-USE_FINDINGS = f"{FOLDER}/{USE}.findings.yaml"
-CHOICE = f"{PRODUCT}--ch-001"
-CHOICE_FILE = f"{FOLDER}/{CHOICE}.yaml"
-
-#: The principle's title, as the tests give it.
-PRINCIPLE_TITLE = "A missed day keeps progress"
-
-#: A principle use's argument, as the tests give it.
-MECHANISM = "Opening on progress kept through a missed day keeps the effort in view."
-OUTCOME = "People who miss a day open the app the next day."
-USE_WORDS = ("--principle", PRINCIPLE, "--mechanism", MECHANISM, "--outcome", OUTCOME)
-
-#: A product choice's words, as the tests give them.
-CHOICE_WORDS = (
-    "--title",
-    "Progress first",
-    "--statement",
-    "The home screen shows the days kept before the days missed.",
 )
 
 
 @pytest.fixture
 def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     return world(tmp_path, monkeypatch)
-
-
-def argued(here: World) -> None:
-    """A product with its factor, a principle, its intended experience and a principle use."""
-    with_experience(here)
-    ok(here, "new_principle_use", PRODUCT, *USE_WORDS, DECIDED)
-
-
-def chosen(here: World) -> None:
-    """`argued`, with a quality and a product choice resting on the principle use and quality."""
-    argued(here)
-    ok(here, "new_quality", PRODUCT, *QUALITY_WORDS)
-    ok(here, "new_choice", PRODUCT, *CHOICE_WORDS, "--rests-on", USE, QUALITY, DECIDED)
-
-
-def principle_study(here: World, verdict: str) -> None:
-    """A study of the principle, with the person's `verdict` on it."""
-    study(here.root, "streak-study")
-    ok(here, "judge_study", PRINCIPLE, "streak-study", verdict, DECIDED)
 
 
 # --- a principle use ----------------------------------------------------------------------------
@@ -423,7 +394,10 @@ def test_a_choice_naming_another_products_record_by_hand_is_an_error_of_the_chec
     choice = kept(here, CHOICE_FILE)
     choice["factors"] = ["[factor:cafe--fa-001]"]
     write(here.root, CHOICE_FILE, choice)
-    assert check_findings(here) == [("product", f"{CHOICE_FILE}#/factors/0")]
+    assert check_findings(here) == [
+        ("product", f"{CHOICE_FILE}#/factors/0"),
+        ("look", f"{CHOICE_FILE}#/rests-on/cafe--fa-001"),
+    ]
 
 
 def test_a_choice_naming_a_kind_the_location_holds_none_of_is_an_error_of_the_check(
@@ -433,7 +407,10 @@ def test_a_choice_naming_a_kind_the_location_holds_none_of_is_an_error_of_the_ch
     kept(here, USE_FINDINGS)
     (here.root / USE_FILE).unlink()
     (here.root / USE_FINDINGS).unlink()
-    assert check_findings(here) == [("refers", f"{CHOICE_FILE}#/principle-uses/0")]
+    assert check_findings(here) == [
+        ("refers", f"{CHOICE_FILE}#/principle-uses/0"),
+        ("look", f"{CHOICE_FILE}#/rests-on/{USE}"),
+    ]
 
 
 def test_a_findings_file_named_other_than_its_principle_use_is_an_error_of_the_check(

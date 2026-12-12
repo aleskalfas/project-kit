@@ -2,14 +2,16 @@
 id, taken as the record is written (DEC-002 point 7): an intended experience rests on the factors
 and principles it answers, a quality on its product's intended experience, a principle use's
 argument on its principle and on that intended experience, and a product choice on the principle
-uses, qualities and factors it names. A record that rests on nothing keeps no `rests-on`."""
+uses, qualities and factors it names. A record that rests on nothing keeps no `rests-on`. Taking
+them again ends what a confirmation that the record still holds answered, so it drops one; the
+command that confirms adds its own after."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
-from _lib import fingerprint, ids, kinds, model
+from _lib import confirmation, fingerprint, ids, kinds, model
 from _lib.model import Holdings
 from _lib.writes import Refused
 
@@ -29,7 +31,11 @@ def resting(
 ) -> dict[str, Any]:
     """The record `record` resting on the records `record_ids` names as they now stand, and on
     nothing where they name none."""
-    kept = {key: value for key, value in record.items() if key != fingerprint.RESTS_ON}
+    kept = {
+        key: value
+        for key, value in confirmation.without(record).items()
+        if key != fingerprint.RESTS_ON
+    }
     taken = rests_on(held_now, record_ids)
     return {**kept, fingerprint.RESTS_ON: taken} if taken else kept
 
@@ -69,6 +75,32 @@ def on_argument(held_now: Holdings, use: Mapping[str, Any]) -> dict[str, Any]:
 def on_choice(held_now: Holdings, choice: Mapping[str, Any]) -> dict[str, Any]:
     """The product choice `choice` resting on the principle uses, qualities and factors it names."""
     return resting(held_now, choice, kinds.RESTS.ids(choice))
+
+
+def grounds(kind: str, record: Mapping[str, Any]) -> list[str]:
+    """The ids of the records the record `record`, of the kind `kind`, rests on as it now names
+    them, whether or not the location holds them; none for a kind that rests on nothing."""
+    if kind == ids.EXPERIENCE_NAMESPACE:
+        return kinds.ANSWERS.ids(record)
+    if kind == ids.CHOICE_NAMESPACE:
+        return kinds.RESTS.ids(record)
+    named = ids.named(record.get("id"))
+    if named is None or named.product is None:
+        return []
+    if kind == ids.QUALITY_NAMESPACE:
+        return [ids.experience_id(named.product)]
+    if kind == ids.PRINCIPLE_USE_NAMESPACE:
+        return [*kinds.USES.ids(record), ids.experience_id(named.product)]
+    return []
+
+
+#: How each kind of record that rests on another takes its fingerprints again, by its kind.
+RETAKE: dict[str, Callable[[Holdings, Mapping[str, Any]], dict[str, Any]]] = {
+    ids.EXPERIENCE_NAMESPACE: on_answers,
+    ids.QUALITY_NAMESPACE: on_experience,
+    ids.PRINCIPLE_USE_NAMESPACE: on_argument,
+    ids.CHOICE_NAMESPACE: on_choice,
+}
 
 
 def _product_of(record: Mapping[str, Any]) -> str:
