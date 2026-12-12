@@ -2,9 +2,9 @@ schema_version: 1
 component:
   kind: capability
   name: product-development
-  version: 0.1.0
+  version: 0.2.0rc8
 description: Decides what a product is and why it works for its people, grounding each product choice in principles backed by research and tested with the product's own people, for the product's whole life.
-requires_backbone: ">=2.2.0,<3.0.0"
+requires_backbone: ">=2.2.0,<3.1.0"
 # A principle, and any other factor of a product's context, cites evidence
 # records in the evidence capability's own form (DEC-001 point 8).
 requires_capabilities:
