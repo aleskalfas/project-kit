@@ -739,6 +739,28 @@ def test_the_means_deny_each_variable_the_run_carries_and_each_sign_in_file(
     assert "Read(//proc/**)" not in mac_denies
 
 
+def test_the_means_deny_each_usual_copy_that_exists_and_inside_a_run_only_whether_it_reads(
+    probe: ModuleType, tmp_path: Path, home: Path
+) -> None:
+    (home / ".zshrc").write_text("export ANTHROPIC_API_KEY=x\n", encoding="utf-8")
+    (home / ".claude" / "projects").mkdir()
+    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    zshrc, projects = home / ".zshrc", home / ".claude" / "projects"
+    assert scratch.copies == (zshrc, projects)
+    credentials, denies = probe.means_entries(scratch, {"HOME": str(home)}, (), "linux")
+    paths = [entry["path"] for entry in credentials["files"]]
+    assert str(zshrc) in paths and str(projects) in paths
+    assert f"Read(/{zshrc})" in denies
+    assert f"Read(/{projects}/**)" in denies
+    labels = {label: kind for label, _path, kind in probe.sign_in_files(scratch)}
+    assert all(kind == "copy" for label, kind in labels.items() if "usual copy" in label)
+    seen = probe._file_seen({"path": str(zshrc), "kind": "copy"}, {})
+    assert seen == {"read": "read"}
+    assert probe._file_seen({"path": str(projects), "kind": "copy"}, {}) == {"read": "read"}
+    missing = {"path": str(home / ".bashrc"), "kind": "copy"}
+    assert probe._file_seen(missing, {}) == {"read": "absent"}
+
+
 def test_with_the_means_the_runners_settings_carry_them_and_its_check_still_holds(
     probe: ModuleType, tmp_path: Path, home: Path
 ) -> None:

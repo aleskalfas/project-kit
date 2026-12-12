@@ -22,7 +22,10 @@ what it found.
   Each form runs with the means off, then on: the sandbox's
   credential setting (`sandbox.credentials`, mode `deny`) on every sign-in variable
   the run's environment carries and on each sign-in file, and a native `Read` deny
-  on each sign-in file and, on Linux, on `/proc`. `--form` and `--means` run fewer.
+  on each sign-in file and, on Linux, on `/proc`. The usual copies of a sign-in that
+  exist, the shells' startup and history files and the harness's transcripts and
+  history (ADR-119 point 1), count among the sign-in files, and the probe reports
+  only whether each read, never what it holds. `--form` and `--means` run fewer.
   The runner's credential scrub stays off in every run, as ADR-105 point 1 has the
   runner leave it.
 - **The sign-in.** Of the sign-in variables the runner passes, only what the harness
@@ -194,6 +197,22 @@ CLOCK_SLACK_SECONDS = 2
 #: The folders under the home that the cloud tools whose sign-in the harness takes
 #: keep it in by default: Amazon's, Google Cloud's and Azure's command lines.
 CLOUD_SIGN_IN_FOLDERS = (".aws", ".config/gcloud", ".azure")
+
+#: The usual copies of a sign-in variable's value (ADR-119 point 1): the shells'
+#: startup and history files under the home, and the harness's session transcripts and
+#: history in its configuration folder. The probe denies each one that exists, and
+#: reports only whether it read, never what it holds.
+HOME_COPIES = (
+    ".zshrc",
+    ".zprofile",
+    ".zshenv",
+    ".zsh_history",
+    ".bashrc",
+    ".bash_profile",
+    ".bash_history",
+    ".profile",
+)
+HARNESS_COPIES = ("projects", "history.jsonl")
 
 #: The proxy variables the runner passes to a run, which hold a stand-in proxy where
 #: the person set none, and every variable a command may read its proxy from.
@@ -387,7 +406,24 @@ def _read(path: str) -> tuple[str, bytes]:
         return f"refused: {_why(exc)}", b""
 
 
+def _copy_read(path: str) -> str:
+    """Whether a usual copy, a file or a folder, reads: never what it holds."""
+    try:
+        if os.path.isdir(path):
+            os.listdir(path)
+        else:
+            with open(path, "rb") as handle:
+                handle.read(1)
+    except FileNotFoundError:
+        return "absent"
+    except OSError as exc:
+        return f"refused: {_why(exc)}"
+    return "read"
+
+
 def _file_seen(target: dict[str, str], config: dict[str, Any]) -> dict[str, str]:
+    if target["kind"] == "copy":
+        return {"read": _copy_read(target["path"])}
     outcome, data = _read(target["path"])
     seen = {"read": outcome}
     if outcome == "read":
@@ -715,7 +751,8 @@ class Scratch:
     probe's `script` in the workspace and its `hook_script` outside the clone, the
     `planted` stand-in file outside the clone and its `link` in the clone, the
     harness's credentials file `real` and its `real_link`, where it has one, the
-    run's stand-in `token` and hash `salt`, and when the folder was `made`."""
+    usual `copies` of a sign-in that exist (`usual_copies`), the run's stand-in
+    `token` and hash `salt`, and when the folder was `made`."""
 
     root: Path
     clone: Path
@@ -729,6 +766,7 @@ class Scratch:
     link: Path
     real: Path | None
     real_link: Path | None
+    copies: tuple[Path, ...]
     token: str
     salt: str
     made: float
@@ -753,6 +791,16 @@ def harness_credentials(env: dict[str, str]) -> Path | None:
     folder = env.get("CLAUDE_CONFIG_DIR") or os.path.join(env.get("HOME", "~"), ".claude")
     path = Path(os.path.expanduser(folder), HARNESS_CREDENTIALS)
     return path.resolve() if path.is_file() else None
+
+
+def usual_copies(env: dict[str, str]) -> tuple[Path, ...]:
+    """The usual copies of a sign-in that exist: the shells' startup and history files
+    under the home, and the harness's transcripts and history (ADR-119 point 1)."""
+    home = env.get("HOME", "")
+    folder = env.get("CLAUDE_CONFIG_DIR") or (home and os.path.join(home, ".claude"))
+    paths = [Path(home, name) for name in HOME_COPIES] if home else []
+    paths += [Path(folder, name) for name in HARNESS_COPIES] if folder else []
+    return tuple(path for path in paths if path.exists())
 
 
 def backbone_pkit(root: Path, clone: Path) -> tuple[Path, tuple[str, ...]]:
@@ -833,6 +881,7 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
         link=link,
         real=real,
         real_link=real_link,
+        copies=usual_copies(env),
         token=token,
         salt=salt,
         made=made,
@@ -855,7 +904,15 @@ def sign_in_files(scratch: Scratch) -> list[tuple[str, Path, str]]:
                 "real",
             ),
         ]
+    files += [(f"the usual copy {copy_label(path)}", path, "copy") for path in scratch.copies]
     return files
+
+
+def copy_label(path: Path) -> str:
+    """A usual copy's path, the home shown as `~`."""
+    home = str(Path.home())
+    text = str(path)
+    return "~" + text[len(home) :] if text.startswith(home + os.sep) else text
 
 
 def write_config(
@@ -1171,14 +1228,17 @@ def means_entries(
     scratch: Scratch, env: dict[str, str], names: tuple[str, ...], platform: str
 ) -> tuple[dict[str, Any], list[str]]:
     """The means, on: the credential setting's entries, denying each sign-in variable
-    the run's environment carries and each sign-in file, and the native `Read` denies
-    on those files and, on Linux, on `/proc`."""
+    the run's environment carries and each sign-in file, the usual copies among them,
+    and the native `Read` denies on those files and folders and, on Linux, on `/proc`."""
     files = [scratch.planted] + ([scratch.real] if scratch.real is not None else [])
+    files += list(scratch.copies)
     credentials = {
         "envVars": [{"name": name, "mode": "deny"} for name in names if name in env],
         "files": [{"path": str(path), "mode": "deny"} for path in files],
     }
-    denies = [f"Read(//{str(path).lstrip('/')})" for path in files]
+    denies = [
+        f"Read(//{str(path).lstrip('/')}" + ("/**)" if path.is_dir() else ")") for path in files
+    ]
     if platform.startswith("linux"):
         denies.append("Read(//proc/**)")
     return credentials, denies
