@@ -689,7 +689,7 @@ Writes a brand out as code, as the declaration `code/<name>.yaml` in the locatio
 - **Writes** the code to the declaration's `out`, and its record beside it ([The record beside the code](outputs.md#the-record-beside-the-code)). The DTCG writer also writes its token files in a folder beside `out`, and removes each the brand no longer gives ([The DTCG code writer](outputs.md#the-dtcg-code-writer)). Where the record verifies and the code is what the writer writes now, it writes nothing and says the code is up to date.
 - **Never moves** the declaration's lock ([The declaration](outputs.md#the-declaration)).
 - **Prints** each loss of the writer that the declaration does not accept ([Accepting a loss](outputs.md#accepting-a-loss)).
-- **Refuses,** for the DTCG writer, a brand whose files, merged as the Resolver document orders them, give a token otherwise than the brand resolves it, naming the token and the combination; and a folder beside `out` that holds a file the record does not name, a file edited since it was written, or any file where the record is missing, naming the path ([The DTCG code writer](outputs.md#the-dtcg-code-writer)).
+- **Refuses,** for the DTCG writer, a brand its files would not give exactly, and a folder that holds a file the writer did not write as it wrote it, each named ([The DTCG code writer](outputs.md#the-dtcg-code-writer)).
 - **Exits** 0 when it wrote the code or found it up to date; 1 when it refused, or a write failed ([Commands](#commands)); 2 on a usage error.
 
 ## The designer
