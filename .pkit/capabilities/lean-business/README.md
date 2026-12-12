@@ -111,6 +111,8 @@ pkit:
         - lean-business:DEC-007#3
         - lean-business:DEC-007#4
         - lean-business:DEC-007#5
+        - lean-business:DEC-008#2
+        - lean-business:DEC-008#3
         - COR-050
       artefact:
         - .pkit/cli/README.md#validate
@@ -146,6 +148,7 @@ lean-business guides a person through the lean method of validating a business m
   - [lean-business:DEC-005-no-guess]: an experiment's estimate may be a deliberate "no guess", and each person's is final.
   - [lean-business:DEC-006-business-researcher]: the business researcher, its research notes and the evidence they cite, and why research informs and never validates.
   - [lean-business:DEC-007-hand-off]: a variant handed to the work that builds it, as a versioned specification exported into a folder.
+  - [lean-business:DEC-008-first-build-needs]: what a product's first build needs to test each open assumption, and the purpose a hand-off may name.
 
 - `schemas/` — the shape of each file of an idea and of the capability's configuration, each with its reference instance ([lean-business:DEC-002-lean-business-data-model]; "An idea's folder" below). `shapes.schema.json` holds the shapes they share: the ids, the references, a day, a person and a fingerprint.
 - `schemas/desk-stage.yaml`, `schemas/experiment-lifecycle.yaml` and `schemas/cycle-lifecycle.yaml` — the definitions of the three processes the process engine runs: a variant's stage at the desk, an experiment's life and a cycle's ([lean-business:DEC-003-lean-business-process]).
