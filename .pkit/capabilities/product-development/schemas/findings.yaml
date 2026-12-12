@@ -1,0 +1,19 @@
+# A principle use's findings file (product-development DEC-002 points 4 and 9): beside its
+# argument and sharing its name, what was found about the principle use.
+#
+# - `principle-use` — the principle use the findings serve, by a reference.
+# - `experiments` — the lean-business experiments the person linked to it. This version links
+#   none, so the list stays empty.
+#
+# `pkit product new-principle-use` starts it empty, beside the argument it serves,
+# `<location>/products/<product>/<id>.findings.yaml`. No judgement fingerprints it, so a new
+# finding asks for no look at anything. The body below is the reference instance: valid, the
+# schema's self-test.
+
+pkit_schema: product-development:findings
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+principle-use: "[principle-use:habit-app--pu-001]"
+experiments: []

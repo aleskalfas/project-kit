@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "choice.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A product choice — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--ch-<NNN>.yaml` (product-development DEC-002 points 4 and 7; DEC-001 point 1): one thing the product is or does, such as the home screen showing progress first, and the principle uses, qualities and factors of its product it rests on, one at least, each by a reference. It keeps the fingerprint of each as it stood when the choice was last written, beside its content (point 7). What it rests on is the person's judgement (DEC-001 point 3), so it keeps who gave it and the day, beside its content, where no fingerprint covers them (point 10). That each record it names is of its own product, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `choice` namespace, each product choice one entry named by its `id` (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "title",
+    "statement",
+    "by",
+    "on"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "principle-uses"
+      ]
+    },
+    {
+      "required": [
+        "qualities"
+      ]
+    },
+    {
+      "required": [
+        "factors"
+      ]
+    }
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:choice`.",
+      "const": "product-development:choice"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The product choice's id, its product's id and its number, such as `habit-app--ch-001`. It never changes.",
+      "$ref": "product-shapes.schema.json#/$defs/choice-id"
+    },
+    "title": {
+      "description": "A short name for the product choice.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "statement": {
+      "description": "One thing the product is or does, in one sentence.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "principle-uses": {
+      "description": "The principle uses of the product it rests on, each `[principle-use:<id>]`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/principle-use-ref"
+      }
+    },
+    "qualities": {
+      "description": "The qualities of the product it serves, each `[quality:<id>]`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/quality-ref"
+      }
+    },
+    "factors": {
+      "description": "The factors of the product it answers, each `[factor:<id>]`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/factor-ref"
+      }
+    },
+    "rests-on": {
+      "description": "The fingerprint of each principle use, quality and factor it rests on, by its id.",
+      "$ref": "product-shapes.schema.json#/$defs/rests-on"
+    },
+    "by": {
+      "description": "Who gave what it rests on, as it now reads.",
+      "$ref": "product-shapes.schema.json#/$defs/person"
+    },
+    "on": {
+      "description": "The day they gave it.",
+      "$ref": "product-shapes.schema.json#/$defs/day"
+    }
+  }
+}

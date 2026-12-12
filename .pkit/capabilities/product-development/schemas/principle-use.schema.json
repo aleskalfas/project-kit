@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "principle-use.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A principle use's argument — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--pu-<NNN>.yaml` (product-development DEC-002 point 9; DEC-001 point 6): a principle in one product, with the argument that it works there: the principle it uses, and in this product's setting the mechanism through which its product choices work on people and the outcome expected. Which product choices act through it is worked out from the choices that name it, never written here. What was found about it lies apart, in its findings file beside it, so a new finding leaves this file as it is (point 4). It rests on its principle and on the product's intended experience, and keeps the fingerprint of each as it stood when the argument was last written, beside its content (point 7). The argument is the person's judgement (DEC-001 point 3), so it keeps who gave it and the day, beside its content, where no fingerprint covers them (point 10). That the file's name repeats its id, and that it lies in its product's folder, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `principle-use` namespace, each principle use one entry named by its `id`, which `[principle-use:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "principle",
+    "mechanism",
+    "outcome",
+    "by",
+    "on"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:principle-use`.",
+      "const": "product-development:principle-use"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The principle use's id, its product's id and its number, such as `habit-app--pu-001`. It never changes, and every reference names the principle use by it, never by its path.",
+      "$ref": "product-shapes.schema.json#/$defs/principle-use-id"
+    },
+    "principle": {
+      "description": "The principle it uses, `[principle:<id>]`. It never changes: a principle carried into a product again is a principle use of its own.",
+      "$ref": "product-shapes.schema.json#/$defs/principle-ref"
+    },
+    "mechanism": {
+      "description": "In this product's setting, the mechanism through which its product choices work on people.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "outcome": {
+      "description": "The outcome expected in this product's setting.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "rests-on": {
+      "description": "The fingerprint of its principle and of the product's intended experience, by their ids.",
+      "$ref": "product-shapes.schema.json#/$defs/rests-on"
+    },
+    "by": {
+      "description": "Who gave the argument as it now reads.",
+      "$ref": "product-shapes.schema.json#/$defs/person"
+    },
+    "on": {
+      "description": "The day they gave it.",
+      "$ref": "product-shapes.schema.json#/$defs/day"
+    }
+  }
+}

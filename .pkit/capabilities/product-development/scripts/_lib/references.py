@@ -1,0 +1,115 @@
+"""The references a kind of record keeps to other records of the location, given through one flag
+(DEC-002 points 6, 8 and 9): an intended experience to the factors and principles it answers, a
+principle use to its principle, and a product choice to the principle uses, qualities and factors it
+rests on. Each is kept under the key of its kind as a reference token (COR-019), in a list or, where
+the record names one, alone. The commands, the check and the views read one description of each,
+so they agree on where a record's references lie."""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from _lib import ids
+from _lib.reading import as_list
+
+
+@dataclass(frozen=True)
+class Reference:
+    """One reference a record keeps: where it lies, as a JSON Pointer, the namespace its key takes,
+    and the token as the file holds it."""
+
+    pointer: str
+    kind: str
+    token: object
+
+    @property
+    def id(self) -> str | None:
+        """The id the token names, or None where it is no token of its kind."""
+        return ids.referred(self.token, self.kind)
+
+
+@dataclass(frozen=True)
+class Refs:
+    """What a kind of record names: the flag that gives it, each key it keeps references under with
+    the namespace they name, what the flag asks for, whether the record names one record alone, and
+    whether the flag may be given with no id, for none."""
+
+    flag: str
+    keys: Mapping[str, str]
+    asks: str
+    single: bool = False
+    empty: bool = False
+
+    @property
+    def kinds(self) -> tuple[str, ...]:
+        """The kinds of record it names, as namespaces."""
+        return tuple(self.keys.values())
+
+    def add_flag(self, parser: argparse.ArgumentParser, *, required: bool) -> None:
+        """Add the flag that gives the ids it names, required where `required`."""
+        parser.add_argument(
+            f"--{self.flag}",
+            dest=self._dest,
+            required=required,
+            nargs=None if self.single else ("*" if self.empty else "+"),
+            metavar="ID",
+            help=self.asks,
+        )
+
+    def given(self, args: argparse.Namespace) -> list[str] | None:
+        """The ids `args` gives through the flag, or None where it is not given."""
+        value = getattr(args, self._dest, None)
+        if value is None:
+            return None
+        return [str(value)] if self.single else [str(each) for each in value]
+
+    def references(self, data: Mapping[str, Any]) -> list[Reference]:
+        """Each reference the record `data` keeps, in its keys' order."""
+        found: list[Reference] = []
+        for key, kind in self.keys.items():
+            value = data.get(key)
+            if self.single:
+                if value is not None:
+                    found.append(Reference(f"/{key}", kind, value))
+                continue
+            found.extend(
+                Reference(f"/{key}/{index}", kind, token)
+                for index, token in enumerate(as_list(value))
+            )
+        return found
+
+    def ids(self, data: Mapping[str, Any], kind: str | None = None) -> list[str]:
+        """The ids the record `data` names, those of `kind` alone where it is given."""
+        return [
+            named
+            for each in self.references(data)
+            if kind in (None, each.kind) and (named := each.id) is not None
+        ]
+
+    def content(self, chosen: Mapping[str, Iterable[str]]) -> dict[str, Any]:
+        """The references a record keeps to the ids `chosen` holds by their kind, each once and in
+        id order, a key with none left out."""
+        kept: dict[str, Any] = {}
+        for key, kind in self.keys.items():
+            named = sorted(set(chosen.get(kind, ())))
+            if not named:
+                continue
+            tokens = [ids.reference(kind, each) for each in named]
+            kept[key] = tokens[0] if self.single else tokens
+        return kept
+
+    def replaced(self, data: Mapping[str, Any], content: Mapping[str, Any]) -> dict[str, Any]:
+        """The record `data` naming what `content` keeps, in place of what it named."""
+        return {**{key: value for key, value in data.items() if key not in self.keys}, **content}
+
+    def said(self, data: Mapping[str, Any]) -> str:
+        """The ids the record `data` names, as a question reads them."""
+        named = self.ids(data)
+        return ", ".join(f"`{each}`" for each in named) if named else "nothing"
+
+    @property
+    def _dest(self) -> str:
+        return self.flag.replace("-", "_")

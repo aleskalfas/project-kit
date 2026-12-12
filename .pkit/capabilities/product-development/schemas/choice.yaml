@@ -1,0 +1,39 @@
+# A product choice (product-development DEC-002 points 4 and 7): one thing the product is or
+# does, and what it rests on.
+#
+# - `id` — the product's id and its number, `<product>--ch-<number>`, which the file's name
+#   repeats: `<location>/products/<product>/<id>.yaml`.
+# - `title` — a short name for the product choice.
+# - `statement` — one thing the product is or does, in one sentence.
+# - `principle-uses`, `qualities`, `factors` — the principle uses of the product it rests on,
+#   the qualities it serves and the factors it answers, each by a reference, one at least.
+# - `rests-on` — the fingerprint of each of those, by its id, taken as the choice was last
+#   written. No fingerprint of the choice covers it.
+# - `by`, `on` — who gave what it rests on, as it now reads, and the day: the person's
+#   judgement, kept beside the content, where no fingerprint covers them.
+#
+# `pkit product new-choice` writes it, and `pkit product edit-choice` changes it, what it rests
+# on each time on the person's word. The body below is the reference instance: valid, the
+# schema's self-test.
+
+pkit_schema: product-development:choice
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: habit-app--ch-001
+title: Progress first
+statement: The home screen shows the days a habit was kept before the days it was missed.
+principle-uses:
+  - "[principle-use:habit-app--pu-001]"
+qualities:
+  - "[quality:habit-app--qu-001]"
+rests-on:
+  habit-app--pu-001:
+    form: 1
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+  habit-app--qu-001:
+    form: 1
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+by: A. Person
+on: 2026-12-12

@@ -1,0 +1,78 @@
+"""What a record rests on, kept beside its content as a fingerprint of each record, by that record's
+id, taken as the record is written (DEC-002 point 7): an intended experience rests on the factors
+and principles it answers, a quality on its product's intended experience, a principle use's
+argument on its principle and on that intended experience, and a product choice on the principle
+uses, qualities and factors it names. A record that rests on nothing keeps no `rests-on`."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from _lib import fingerprint, ids, kinds, model
+from _lib.model import Holdings
+from _lib.writes import Refused
+
+
+def rests_on(held_now: Holdings, record_ids: Iterable[str]) -> dict[str, Any]:
+    """The fingerprint of each record `record_ids` names, by its id, as the record now stands."""
+    kept: dict[str, Any] = {}
+    for record_id in sorted(set(record_ids)):
+        hit = held_now.find(record_id)
+        if hit is not None:
+            kept[record_id] = fingerprint.of_record(hit.kind, hit.record.data).as_data()
+    return kept
+
+
+def resting(
+    held_now: Holdings, record: Mapping[str, Any], record_ids: Iterable[str]
+) -> dict[str, Any]:
+    """The record `record` resting on the records `record_ids` names as they now stand, and on
+    nothing where they name none."""
+    kept = {key: value for key, value in record.items() if key != fingerprint.RESTS_ON}
+    taken = rests_on(held_now, record_ids)
+    return {**kept, fingerprint.RESTS_ON: taken} if taken else kept
+
+
+def experience_of(held_now: Holdings, product: str, because: str) -> model.Record:
+    """The intended experience of `product`. Raises Refused where none is stated, saying `because`,
+    why the record that would rest on it waits for it."""
+    record = held_now.of_kind(ids.EXPERIENCE_NAMESPACE).get(ids.experience_id(product))
+    if record is None:
+        raise Refused(
+            f"the product `{product}` states no intended experience yet, and {because}: state it "
+            f"first, `pkit product state-experience {product}`"
+        )
+    return record
+
+
+def on_answers(held_now: Holdings, experience: Mapping[str, Any]) -> dict[str, Any]:
+    """The intended experience `experience` resting on the factors and principles it answers."""
+    return resting(held_now, experience, kinds.ANSWERS.ids(experience))
+
+
+def on_experience(held_now: Holdings, quality: Mapping[str, Any]) -> dict[str, Any]:
+    """The quality `quality` resting on its product's intended experience as it now stands."""
+    experience = experience_of(
+        held_now, _product_of(quality), "a quality is for the interaction it states"
+    )
+    return resting(held_now, quality, [str(experience.data["id"])])
+
+
+def on_argument(held_now: Holdings, use: Mapping[str, Any]) -> dict[str, Any]:
+    """The principle use `use` resting on its principle and on its product's intended experience,
+    as they now stand."""
+    experience = experience_of(held_now, _product_of(use), "a principle use's argument rests on it")
+    return resting(held_now, use, [*kinds.USES.ids(use), str(experience.data["id"])])
+
+
+def on_choice(held_now: Holdings, choice: Mapping[str, Any]) -> dict[str, Any]:
+    """The product choice `choice` resting on the principle uses, qualities and factors it names."""
+    return resting(held_now, choice, kinds.RESTS.ids(choice))
+
+
+def _product_of(record: Mapping[str, Any]) -> str:
+    named = ids.named(record.get("id"))
+    if named is None or named.product is None:
+        raise Refused(f"`{record.get('id')}` is no id of a product's record")
+    return named.product

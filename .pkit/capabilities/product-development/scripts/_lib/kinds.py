@@ -1,14 +1,18 @@
-"""The fields of each kind of record the person writes in words, in their files' order (DEC-002
-points 5 and 8; DEC-001 point 4): a principle; a product's intended experience, which also names the
-factors and principles it answers; a quality the product must have for that interaction; and a
-factor of the product's context other than a principle, of one of three kinds. Which factors bear on
-the product, and the intended experience, are the person's judgements (DEC-001 point 3): a factor's
-statement is marked as such, and the intended experience is one whole, which its command takes the
-person's word for on each change."""
+"""The fields of each kind of record the person writes in words, in their files' order, and what
+each kind names among the location's records (DEC-002 points 5, 8 and 9; DEC-001 point 4): a
+principle; a product's intended experience, which also names the factors and principles it answers;
+a quality the product must have for that interaction; a factor of the product's context other than
+a principle, of one of three kinds; a principle use, the argument that its principle works in the
+product; and a product choice, which names the principle uses, qualities and factors it rests on.
+Which factors bear on the product, the intended experience, a principle use's argument and what a
+product choice rests on are the person's judgements (DEC-001 point 3): a field that holds one is
+marked as such, and the intended experience is one whole, which its command takes the person's
+word for on each change."""
 
 from __future__ import annotations
 
 from _lib import ids, layout
+from _lib.references import Refs
 from _lib.words import Field, Words
 
 PRINCIPLE = Words(
@@ -42,9 +46,14 @@ EXPERIENCE = Words(
     },
 )
 
-#: The keys under which an intended experience keeps the factors and principles it answers, each
-#: with the namespace its references name.
-ANSWERS = {"factors": ids.FACTOR_NAMESPACE, "principles": ids.PRINCIPLE_NAMESPACE}
+#: The factors and principles an intended experience answers.
+ANSWERS = Refs(
+    "answers",
+    {"factors": ids.FACTOR_NAMESPACE, "principles": ids.PRINCIPLE_NAMESPACE},
+    "The factors of this product and the principles it answers, by their ids, replacing those it "
+    "answered; given with no id, it answers none.",
+    empty=True,
+)
 
 QUALITY = Words(
     layout.QUALITY,
@@ -79,3 +88,57 @@ FACTOR = Words(
         ),
     },
 )
+
+PRINCIPLE_USE = Words(
+    layout.PRINCIPLE_USE,
+    {
+        "mechanism": Field(
+            "why it works here",
+            "In this product's setting, the mechanism through which its product choices work on "
+            "people.",
+            judged=True,
+        ),
+        "outcome": Field(
+            "the outcome expected", "The outcome expected in this product's setting.", judged=True
+        ),
+    },
+)
+
+#: The principle a principle use uses, fixed once it is started.
+USES = Refs(
+    "principle",
+    {"principle": ids.PRINCIPLE_NAMESPACE},
+    "The principle it uses, by its id, such as `habits-lab--pri-007`.",
+    single=True,
+)
+
+CHOICE = Words(
+    layout.CHOICE,
+    {
+        "title": Field("title", "A short name for the product choice."),
+        "statement": Field(
+            "in one sentence",
+            "One thing the product is or does, in one sentence, such as the home screen showing "
+            "progress first.",
+        ),
+    },
+)
+
+#: The principle uses, qualities and factors a product choice rests on.
+RESTS = Refs(
+    "rests-on",
+    {
+        "principle-uses": ids.PRINCIPLE_USE_NAMESPACE,
+        "qualities": ids.QUALITY_NAMESPACE,
+        "factors": ids.FACTOR_NAMESPACE,
+    },
+    "The principle uses, qualities and factors of this product it rests on, by their ids, one at "
+    "least; given on a change, they replace those it rested on.",
+)
+
+#: What each kind of record names among the location's records, by its kind.
+NAMES = {
+    ids.EXPERIENCE_NAMESPACE: ANSWERS,
+    ids.PRINCIPLE_USE_NAMESPACE: USES,
+    ids.CHOICE_NAMESPACE: RESTS,
+}

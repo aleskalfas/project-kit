@@ -17,7 +17,7 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, editing, ids, kinds, recording
+from _lib import acting, editing, ids, kinds, resting
 from _lib.acting import Context
 
 
@@ -26,7 +26,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace, ctx: Context) -> None:
-    editing.edit(ctx, args, kinds.QUALITY, ids.QUALITY_NAMESPACE, recording.on_experience)
+    editing.edit(ctx, args, kinds.QUALITY, ids.QUALITY_NAMESPACE, resting.on_experience)
 
 
 def main() -> int:
