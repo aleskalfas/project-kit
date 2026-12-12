@@ -3,8 +3,9 @@ in `principles/`, each as `<id>.yaml` with its research file beside it, `<id>.re
 product in a folder of its own, `products/<product>/`, its intended experience, qualities, factors,
 principle uses and product choices each as `<id>.yaml`, a factor's research file beside it, and a
 principle use's findings file beside its argument, `<id>.findings.yaml`; each of those folders'
-evidence file, `evidence.yaml`, the evidence capability's; and the ids given, `numbering.yaml`, at
-the location's top. A file is known by the schema it names, and a record by the id written in it,
+evidence file, `evidence.yaml`, the evidence capability's, and its folder of research notes,
+`notes/`, each note as `<id>.yaml` (DEC-003 point 1); and the ids given, `numbering.yaml`, at the
+location's top. A file is known by the schema it names, and a record by the id written in it,
 never by its path."""
 
 from __future__ import annotations
@@ -24,6 +25,9 @@ PRODUCTS = "products"
 #: A folder's evidence file, the evidence capability's (DEC-002 point 8).
 EVIDENCE = "evidence.yaml"
 
+#: The folder of research notes within the folder that holds what they serve (DEC-003 point 1).
+NOTES = "notes"
+
 #: The file of the ids given, at the location's top (DEC-002 point 6).
 NUMBERING = "numbering.yaml"
 
@@ -42,12 +46,13 @@ FACTOR = f"{CAPABILITY}:factor"
 PRINCIPLE_USE = f"{CAPABILITY}:principle-use"
 CHOICE = f"{CAPABILITY}:choice"
 FINDINGS = f"{CAPABILITY}:findings"
+NOTE = f"{CAPABILITY}:research-note"
 
 #: The schemas of a product's own records, each in the product's folder.
 PRODUCT_SCHEMAS = (EXPERIENCE, QUALITY, FACTOR, PRINCIPLE_USE, CHOICE)
 
 #: The schemas whose files belong in the location, and nowhere else (DEC-002 point 1).
-LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED, FINDINGS, *PRODUCT_SCHEMAS)
+LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED, FINDINGS, NOTE, *PRODUCT_SCHEMAS)
 
 
 def principle_path(location: str, principle_id: str) -> str:
@@ -90,6 +95,12 @@ def findings_path(argument_rel: str) -> str:
 def evidence_beside(rel: str) -> str:
     """The evidence file of the folder that holds the file `rel`."""
     return (PurePosixPath(rel).parent / EVIDENCE).as_posix()
+
+
+def note_path(folder: str, note_id: str) -> str:
+    """Where a research note goes, given the folder that holds what it serves: in that folder's
+    folder of notes, named by its id."""
+    return f"{folder}/{NOTES}/{note_id}{SUFFIX}"
 
 
 def numbering_path(location: str) -> str:

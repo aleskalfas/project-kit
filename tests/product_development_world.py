@@ -52,6 +52,8 @@ COMMANDS = (
     "new_principle_use",
     "new_product",
     "new_quality",
+    "research_add",
+    "research_set_aside",
     "set_location",
     "show",
     "state_experience",

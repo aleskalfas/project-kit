@@ -51,7 +51,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     hit = recording.found(held, args.id, model.SERVED)
     record = hit.record
     _held_as_study(ctx, record, args.study)
-    research = held.research_of(args.id)
+    rel, research = recording.research_file(held, hit)
     entry = {
         "study": args.study,
         "verdict": args.verdict,
@@ -63,8 +63,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     if earlier is not None and _same_standing(earlier, entry):
         ctx.say(f"Your verdict on `{args.study}` for `{args.id}` stands already; nothing changed.")
         return
-    rel = research.rel if research is not None else layout.research_path(record.rel)
-    files.put(rel, _research_content(hit.kind, args.id, studies))
+    files.put(rel, {**research, "studies": studies})
     title = record.data.get("title", "")
     said = support.SAID[args.verdict]
     acting.act(
@@ -92,11 +91,11 @@ def _held_as_study(ctx: Context, record: model.Record, slug: str) -> None:
 
 
 def _with(
-    research: model.Record | None, entry: dict[str, Any]
+    research: dict[str, Any], entry: dict[str, Any]
 ) -> tuple[list[Any], dict[str, Any] | None]:
     """The research file's studies with `entry` in the place of the same study's earlier verdict, or
     after the others; and that earlier verdict, or None."""
-    studies = list(as_list(research.data.get("studies"))) if research is not None else []
+    studies = list(as_list(research.get("studies")))
     for index, kept in enumerate(studies):
         if as_mapping(kept).get("study") == entry["study"]:
             studies[index] = entry
@@ -107,15 +106,6 @@ def _with(
 def _same_standing(earlier: dict[str, Any], entry: dict[str, Any]) -> bool:
     """Whether the earlier verdict is the same one, on the record as it now stands."""
     return earlier.get("verdict") == entry["verdict"] and earlier.get("judged") == entry["judged"]
-
-
-def _research_content(kind: str, served_id: str, studies: list[Any]) -> dict[str, Any]:
-    return {
-        "pkit_schema": layout.RESEARCH,
-        "schema_version": 1,
-        kind: ids.reference(kind, served_id),
-        "studies": studies,
-    }
 
 
 def main() -> int:

@@ -7,13 +7,15 @@
 # ///
 """product-development capability — status, `pkit product status`: where the principles and the
 products stand: one line for each principle with its support worked out from the person's verdicts,
-beside it the studies found to go against it and the verdicts given on an earlier version; then each
+beside it the studies found to go against it and the verdicts given on an earlier version, and under
+it each research note serving it that waits on the person, with its day and question; then each
 product, whether it states its intended experience, how many qualities, factors, principle uses and
-product choices it holds, each of its factors with its support, as a principle's, each principle use
-with its support from its principle's, beside it the product choices that act through it and the
-studies found to go against its principle, each product choice with what it rests on and, where it
-is at risk, the principle uses that put it there, and each of its records that needs a look, with
-why (DEC-001 point 5; DEC-002 points 7 to 11); read-only."""
+product choices it holds, each of its factors with its support, as a principle's, and its waiting
+notes, each principle use with its support from its principle's, beside it the product choices that
+act through it and the studies found to go against its principle, each product choice with what it
+rests on and, where it is at risk, the principle uses that put it there, and each of its records
+that needs a look, with why (DEC-001 point 5; DEC-002 points 7 to 11; DEC-003 point 3);
+read-only."""
 
 from __future__ import annotations
 
@@ -29,8 +31,8 @@ from _lib.model import Holdings
 def parser() -> argparse.ArgumentParser:
     return argparse.ArgumentParser(
         prog="pkit product status",
-        description="List the principles and the products, with their support, the product "
-        "choices at risk and what needs a look. Read-only.",
+        description="List the principles and the products, with their support, the research "
+        "notes waiting on you, the product choices at risk and what needs a look. Read-only.",
     )
 
 
@@ -44,6 +46,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         ctx.say(f"Principles in {where} ({origin}):")
         for principle_id, record in sorted(found.held.principles.items()):
             ctx.say(f"  {views.listed(ids.PRINCIPLE_NAMESPACE, principle_id, record, found.held)}")
+            for line in views.waiting_notes(found.held, principle_id, "    "):
+                ctx.say(line)
     if found is None or not found.held.products:
         ctx.say(f"No products yet in {where}: `pkit product new-product <id>` starts one.")
         return
@@ -53,9 +57,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def _product(ctx: Context, held: Holdings, product: str) -> None:
-    """A product's lines: what it holds, then each factor with its support, each principle use
-    with its support, each product choice with what it rests on and whether it is at risk, and
-    each record that needs a look."""
+    """A product's lines: what it holds, then each factor with its support and its waiting notes,
+    each principle use with its support, each product choice with what it rests on and whether it
+    is at risk, and each record that needs a look."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
@@ -71,6 +75,8 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     ctx.say(f"  {product}  {'; '.join(said)}")
     for factor_id, record in factors.items():
         ctx.say(f"    {views.listed(ids.FACTOR_NAMESPACE, factor_id, record, held)}")
+        for line in views.waiting_notes(held, factor_id, "      "):
+            ctx.say(line)
     for use_id, record in principle_uses.items():
         ctx.say(f"    {views.listed_use(use_id, record, held)}")
     for choice_id, record in choices.items():

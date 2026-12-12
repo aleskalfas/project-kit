@@ -1,0 +1,88 @@
+"""What is worked out from a research note each time it is read, never stored (DEC-002 point 10;
+DEC-003 point 3): the studies it cites, as `[ev:<slug>]` in its question and findings, read as the
+evidence capability reads a citation (evidence DEC-001); the notes the person set aside, kept in the
+research file of what they serve; and whether a note waits on the person. A note waits, unless the
+person set it aside, while any study it cites has no verdict that judged what it serves as it now
+stands, and a note citing no study waits too, since an empty search is what the person needs to
+see. A note moves no support: only the verdicts do (`support`)."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from _lib import ids, model, support
+from _lib.reading import as_list, as_mapping, as_text
+
+#: A citation of an evidence record, as the evidence capability's validator reads one.
+CITATION = re.compile(r"\[ev:([a-z0-9][a-z0-9-]*)\]")
+
+#: The fields of a note whose words may cite a study.
+CITING = ("question", "findings")
+
+#: The key a research file keeps the notes set aside under, each by a reference to it.
+SET_ASIDE = "set-aside"
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """A note that waits on the person: its id, its question and the day it was saved."""
+
+    note: str
+    question: str
+    on: str
+
+
+def cited(note: Mapping[str, Any]) -> list[str]:
+    """Each slug the note cites, in its question and its findings, in the order first cited, each
+    once."""
+    found: list[str] = []
+    for key in CITING:
+        text = note.get(key)
+        if isinstance(text, str):
+            found.extend(CITATION.findall(text))
+    return list(dict.fromkeys(found))
+
+
+def set_aside(research: model.Record | None) -> list[str]:
+    """The ids of the notes the research file `research` keeps as set aside, in its order."""
+    if research is None:
+        return []
+    kept = (as_mapping(entry).get("note") for entry in as_list(research.data.get(SET_ASIDE)))
+    found = (ids.referred(token, ids.NOTE_NAMESPACE) for token in kept)
+    return [note for note in found if note is not None]
+
+
+def waits(held: model.Holdings, note: model.Record) -> bool:
+    """Whether the note `note` waits on the person. One whose principle or factor the location
+    does not hold cannot be judged, and waits."""
+    served = model.served_by(note)
+    if served is None:
+        return True
+    kind, served_id = served
+    research = held.research_of(served_id)
+    if note.data.get("id") in set_aside(research):
+        return False
+    hit = held.find(served_id)
+    if hit is None or hit.kind != kind:
+        return True
+    current = {
+        each.study for each in support.verdicts(kind, hit.record.data, research) if each.current
+    }
+    studies = cited(note.data)
+    return not studies or any(study not in current for study in studies)
+
+
+def waiting_on(held: model.Holdings, served_id: str) -> list[Waiting]:
+    """The notes serving the principle or factor `served_id` that wait on the person, in id
+    order."""
+    found: list[Waiting] = []
+    for note_id, note in sorted(held.notes.items()):
+        served = model.served_by(note)
+        if served is None or served[1] != served_id or not waits(held, note):
+            continue
+        question = as_text(note.data.get("question")) or ""
+        found.append(Waiting(note_id, question, as_text(note.data.get("on")) or ""))
+    return found

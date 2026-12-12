@@ -1,9 +1,10 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
 principle, intended experience, quality, factor, principle use and product choice by the id written
 in it, wherever in the location its file lies, each research file by the principle or factor it
-names, each findings file by the principle use it names, each product by its folder, and each
-folder's evidence slugs. A file that names no schema of the capability is left out, and one
-that cannot be read is noted, so the check, the commands and the views read one answer."""
+names, each findings file by the principle use it names, each research note by its id, each product
+by its folder, and each folder's evidence slugs. A file that names no schema of the capability is
+left out, and one that cannot be read is noted, so the check, the commands and the views read one
+answer."""
 
 from __future__ import annotations
 
@@ -51,8 +52,9 @@ class Found:
 @dataclass
 class Holdings:
     """What the location holds: its records by their kind and id, the research files and the
-    findings files by the id each serves, its products by their id with their folders, the file of
-    the ids given, and each file that could not be read, with why."""
+    findings files by the id each serves, the research notes by their id, its products by their id
+    with their folders, the file of the ids given, and each file that could not be read, with
+    why."""
 
     location: str
     records: dict[str, dict[str, Record]] = field(
@@ -60,6 +62,7 @@ class Holdings:
     )
     research: dict[str, Record] = field(default_factory=dict)
     findings: dict[str, Record] = field(default_factory=dict)
+    notes: dict[str, Record] = field(default_factory=dict)
     products: dict[str, str] = field(default_factory=dict)
     numbering: Record | None = None
     unreadable: list[tuple[str, str]] = field(default_factory=list)
@@ -93,10 +96,10 @@ class Holdings:
         }
 
     def numbered(self) -> list[ids.Numbered]:
-        """Each numbered record's id, read as its numbering and its number."""
-        found = (
-            ids.read_numbered(record_id) for held in self.records.values() for record_id in held
-        )
+        """Each numbered record's id, a research note's among them, read as its numbering and its
+        number."""
+        given = [*(record_id for held in self.records.values() for record_id in held), *self.notes]
+        found = (ids.read_numbered(record_id) for record_id in given)
         return [numbered for numbered in found if numbered is not None]
 
 
@@ -134,13 +137,15 @@ def _take(held: Holdings, schema: str, record: Record) -> None:
         served = ids.referred(record.data.get(FINDINGS_SERVE), FINDINGS_SERVE)
         if served is not None:
             held.findings.setdefault(served, record)
+    elif schema == layout.NOTE and isinstance(record.data.get("id"), str):
+        held.notes.setdefault(record.data["id"], record)
     elif schema == layout.NUMBERED and held.numbering is None:
         held.numbering = record
 
 
 def served_by(research: Record) -> tuple[str, str] | None:
-    """The kind and the id of what the research file `research` serves, or None where it names
-    none."""
+    """The kind and the id of what the research file or research note `research` serves, or None
+    where it names none."""
     for kind in SERVED:
         served = ids.referred(research.data.get(kind), kind)
         if served is not None:

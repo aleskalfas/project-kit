@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "research-note.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A research note — product-development capability",
+  "description": "Formal shape of `<location>/principles/notes/<id>.yaml` and `<location>/products/<product>/notes/<id>.yaml` (product-development DEC-003 point 1): what a researcher found about one question on one principle or one factor of a product, under `principle` or `factor`, the one it serves, saved in the folder of notes beside it. It holds its id, the question, the researcher that wrote it, the day it was saved and the findings in prose, each claim citing a study, an evidence record of the folder that holds what it serves, as `[ev:<slug>]` (evidence DEC-001). It is written once, by `pkit product research add`, and a later finding is a new note. It holds no judgement, so it records no one as having decided it, and nothing reads it as a verdict (DEC-002 point 10): it moves no support. Whether it waits on the person is worked out from their verdicts on the studies it cites, and from the notes set aside in the research file of what it serves, and never written. That each slug it cites is a record of the folder's evidence file, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `research-note` namespace, each note one entry named by its `id`, which `[research-note:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "question",
+    "researcher",
+    "on",
+    "findings"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "principle"
+      ]
+    },
+    {
+      "required": [
+        "factor"
+      ]
+    }
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:research-note`.",
+      "const": "product-development:research-note"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The note's id, its folder's owner and its number, such as `habits-lab--rn-004` for a principle's note or `cafe--rn-002` for a factor's. It never changes.",
+      "$ref": "product-shapes.schema.json#/$defs/research-note-id"
+    },
+    "principle": {
+      "description": "The principle the note serves, `[principle:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/principle-ref"
+    },
+    "factor": {
+      "description": "The factor the note serves, `[factor:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/factor-ref"
+    },
+    "question": {
+      "description": "The one question the researcher looked into.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "researcher": {
+      "description": "The researcher that wrote the note, by its name, such as `product-researcher`.",
+      "$ref": "product-shapes.schema.json#/$defs/segment"
+    },
+    "on": {
+      "description": "The day the note was saved.",
+      "$ref": "product-shapes.schema.json#/$defs/day"
+    },
+    "findings": {
+      "description": "What the researcher found, in prose, each claim citing a study as `[ev:<slug>]`. A note that cites no study says the search came back empty.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    }
+  }
+}

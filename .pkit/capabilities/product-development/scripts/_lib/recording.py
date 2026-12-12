@@ -1,16 +1,17 @@
 """What the commands that write a record share (DEC-002 points 3, 6 and 7): the location's files,
 read with a refusal where they cannot be listed; the product a record goes into, which the location
 must hold; a record the command acts on, which the location must hold; the records a record names,
-each of the location and never of another product; and, once a principle's or a factor's words
-change, which verdicts judged it as it stood and now count for nothing until given again or
-confirmed. What a record rests on is `resting`'s."""
+each of the location and never of another product; a principle's or a factor's research file, as
+it stands or as it starts; and, once a principle's or a factor's words change, which verdicts
+judged it as it stood and now count for nothing until given again or confirmed. What a record
+rests on is `resting`'s."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
 
-from _lib import ids, listing, model, support
+from _lib import ids, layout, listing, model, support
 from _lib.model import Holdings
 from _lib.references import Refs
 from _lib.writes import Files, Refused
@@ -63,6 +64,23 @@ def referenced(
         hit = found(held_now, record_id, refs.kinds)
         chosen[hit.kind].add(record_id)
     return refs.content(chosen)
+
+
+def research_file(held_now: Holdings, hit: model.Found) -> tuple[str, dict[str, Any]]:
+    """The research file of the principle or factor `hit`: where it lies and what it holds, every
+    key kept, or, where it has none yet, where it starts beside it and what it starts with, naming
+    what it serves and holding no verdict (DEC-002 point 5)."""
+    served_id = str(hit.record.data.get("id"))
+    research = held_now.research_of(served_id)
+    if research is not None:
+        return research.rel, dict(research.data)
+    started = {
+        "pkit_schema": layout.RESEARCH,
+        "schema_version": 1,
+        hit.kind: ids.reference(hit.kind, served_id),
+        "studies": [],
+    }
+    return layout.research_path(hit.record.rel), started
 
 
 def stopped(of: str, record_id: str, before: model.Record, research: model.Record | None) -> str:

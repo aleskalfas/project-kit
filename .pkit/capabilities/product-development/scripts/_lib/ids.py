@@ -3,8 +3,10 @@ by single hyphens, its parts by two, so each fits the core's reference token for
 principle's id is its origin and its number, `<origin>--pri-<number>`; a product's id is one part, a
 slug the person gives, and each of its records carries it: a factor, a quality, a principle use and
 a product choice as `<product>--<kind>-<number>`, and the one intended experience as
-`<product>--experience`. Each
-number has three digits or more, and the part before it names its numbering. The kinds' names are
+`<product>--experience`. A research note is numbered within the folder that holds it: a principle's
+note within the repository's origin, `<origin>--rn-<number>`, and a factor's within its product,
+`<product>--rn-<number>` (DEC-003 point 1). Each number has three digits or more, and the part
+before it names its numbering. The kinds' names are
 also the namespaces a reference names. The schemas' shared shapes hold the same patterns, and a
 test holds the two equal."""
 
@@ -23,6 +25,7 @@ QUALITY_NAMESPACE = "quality"
 EXPERIENCE_NAMESPACE = "experience"
 PRINCIPLE_USE_NAMESPACE = "principle-use"
 CHOICE_NAMESPACE = "choice"
+NOTE_NAMESPACE = "research-note"
 
 #: How prose names a kind whose namespace is not its name in the capability's words.
 _SPOKEN = {CHOICE_NAMESPACE: "product choice", EXPERIENCE_NAMESPACE: "intended experience"}
@@ -33,6 +36,7 @@ FACTOR_KIND = "fa"
 QUALITY_KIND = "qu"
 PRINCIPLE_USE_KIND = "pu"
 CHOICE_KIND = "ch"
+NOTE_KIND = "rn"
 
 #: The numbered kinds of a product's records, by the namespace each is.
 PRODUCT_KINDS = {
@@ -56,6 +60,7 @@ _RECORD = re.compile(
     rf"(?P<product>{SEGMENT})--(?P<kind>{'|'.join(PRODUCT_KINDS.values())})"
     rf"-(?P<number>[0-9]{{{DIGITS},}})\Z"
 )
+_NOTE = re.compile(rf"(?P<owner>{SEGMENT})--{NOTE_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z")
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
 _REFERENCE = re.compile(rf"\[(?P<namespace>{SEGMENT}):(?P<id>[a-z0-9-]+)\]\Z")
 _SLUG = re.compile(rf"{SLUG}\Z")
@@ -115,14 +120,19 @@ def principle_id(origin: str, number: int) -> str:
     return numbered_id(origin, PRINCIPLE_KIND, number)
 
 
+def is_note(text: object) -> bool:
+    """Whether `text` is a research note's id."""
+    return isinstance(text, str) and _NOTE.match(text) is not None
+
+
 def experience_id(product: str) -> str:
     """The id of `product`'s intended experience."""
     return f"{product}--{EXPERIENCE_NAMESPACE}"
 
 
 def read_numbered(text: object) -> Numbered | None:
-    """`text` read as the id of a numbered record, a principle or one of a product's numbered
-    records, or None."""
+    """`text` read as the id of a numbered record, a principle, one of a product's numbered records
+    or a research note, or None."""
     if not isinstance(text, str):
         return None
     found = _PRINCIPLE.match(text)
@@ -131,6 +141,9 @@ def read_numbered(text: object) -> Numbered | None:
     found = _RECORD.match(text)
     if found is not None:
         return Numbered(numbering_of(found["product"], found["kind"]), int(found["number"]))
+    found = _NOTE.match(text)
+    if found is not None:
+        return Numbered(numbering_of(found["owner"], NOTE_KIND), int(found["number"]))
     return None
 
 
