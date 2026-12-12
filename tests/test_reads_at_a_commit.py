@@ -241,9 +241,9 @@ def test_a_record_s_file_is_looked_up_once_however_many_anchors_name_it(
     looked_up: list[str] = []
     real = friction_check.record_file
 
-    def counted(root: Path, files: Any, record: str) -> str | None:
+    def counted(root: Path, files: Any, record: str, **kwargs: Any) -> str | None:
         looked_up.append(record)
-        return real(root, files, record)
+        return real(root, files, record, **kwargs)
 
     monkeypatch.setattr(friction_check, "record_file", counted)
     with CommitTree(adopter.root, adopter.head()) as tree:

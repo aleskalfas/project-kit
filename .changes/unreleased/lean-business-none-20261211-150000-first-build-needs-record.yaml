@@ -1,0 +1,11 @@
+component: lean-business
+kind: none
+body: >
+  The lean-business capability gains a record deciding that, before a
+  variant is handed over to build the product, each open assumption says
+  what the product's first build needs to test it, that it is tested
+  without building, or that it is an accepted risk. A hand-off may name
+  its purpose, an experiment or the product, and only a product hand-off
+  refuses while an answer is missing. The data-model and hand-off records
+  are refined to match. Nothing is built yet: the answer, the purpose and
+  the refusal come in a later release.

@@ -1043,6 +1043,7 @@ class Side(Listing):
         self._placed: dict[tuple[str, SetAside], RecordContent | None] = {}
         self._modes: dict[str, dict[str, str]] = {}
         self._paths: dict[str, str | None] = {}
+        self._adr_folder = refs.adr_folder_once(root)
         self._parts: dict[str, AnchoredPart] = {}
         self._named: dict[str, str | None] = {}
 
@@ -1126,7 +1127,9 @@ class Side(Listing):
         """
         record = split_anchor(value)[0]
         if record not in self._paths:
-            self._paths[record] = record_file(self.root, self.files, record)
+            self._paths[record] = record_file(
+                self.root, self.files, record, adr_folder=self._adr_folder
+            )
         return self._paths[record]
 
     def record_points(self, rel: str) -> RecordPoints | None:
@@ -1229,14 +1232,21 @@ class Side(Listing):
         return None if rel is None else self.record_content(rel, aside)
 
 
-def record_file(root: Path, files: Collection[str], record: str) -> str | None:
+def record_file(
+    root: Path,
+    files: Collection[str],
+    record: str,
+    *,
+    adr_folder: Callable[[], Path | None] | None = None,
+) -> str | None:
     """The file a record id names among `files`, through the record resolver, or None.
 
-    A core, project or architectural record by its id (`refs.resolve_record`);
-    a capability's decision as `<capability>:DEC-NNN`, with or without its slug.
+    A core, project or architectural record by its id (`refs.resolve_record`, which
+    reads the ADR folder through `adr_folder` where given); a capability's decision as
+    `<capability>:DEC-NNN`, with or without its slug.
     """
     if refs.RECORD_RE.match(record):
-        found = refs.resolve_record(root, record, files=files)
+        found = refs.resolve_record(root, record, files=files, adr_folder=adr_folder)
         return None if found is None else found.relative_to(root).as_posix()
     match = _CAPABILITY_RECORD.match(record)
     if match is None:

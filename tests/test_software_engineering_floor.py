@@ -445,7 +445,7 @@ def test_settings_that_do_not_extend_the_bundles_fail_and_print_the_line(
         ("ruff", "settings", "src/ok.py", "new"),
         ("pyright", "settings", "src/ok.py", "new"),
     ]
-    assert "B002" in finding["message"]
+    assert "ASYNC100" in finding["message"]
     line, pyright_line = document["lines"]
     assert line["text"] == f'extend = "{RUFF_SETTINGS}"'
     assert "[tool.ruff]" in line["place"]
