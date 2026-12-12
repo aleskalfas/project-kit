@@ -84,7 +84,10 @@ if TYPE_CHECKING:
         release_candidate,
         scratchpads,
         session_guard,
+        workspace_cleanup,
         workspace_remove,
+        workspace_usage,
+        worktree_parking,
     )
     from project_kit import refs as refs_mod
     from project_kit import write_categories as write_categories_mod
@@ -169,7 +172,10 @@ else:
     release_candidate = _OnFirstUse("project_kit.release_candidate")
     scratchpads = _OnFirstUse("project_kit.scratchpads")
     session_guard = _OnFirstUse("project_kit.session_guard")
+    workspace_cleanup = _OnFirstUse("project_kit.workspace_cleanup")
     workspace_remove = _OnFirstUse("project_kit.workspace_remove")
+    workspace_usage = _OnFirstUse("project_kit.workspace_usage")
+    worktree_parking = _OnFirstUse("project_kit.worktree_parking")
     refs_mod = _OnFirstUse("project_kit.refs")
     stamp_new_agent = _OnFirstUse("project_kit.agents", "stamp_new_agent")
     stamp_decision = _OnFirstUse("project_kit.decisions", "stamp_decision")
@@ -1054,6 +1060,9 @@ def config_set(key: str, value: str, yes: bool) -> None:
         ) from exc
     resolved = project_config.resolve_key(schema, key)
     typed = project_config.coerce_value(resolved, value)
+    refusal = project_config.standing_consent_refusal(resolved, yes=yes)
+    if refusal is not None:
+        raise project_config.ConsentRefused(refusal)
 
     def mutate(data: CommentedMap) -> None:
         project_config.set_value(data, resolved, typed)
@@ -1189,9 +1198,17 @@ def repository() -> None:
     "default branch. A branch name resolves as the default branch does.",
 )
 @click.option(
+    "--strict",
+    is_flag=True,
+    default=False,
+    help="Read the default branch in the strict mode: never the local branch, and only "
+    "where the configuration at its tip, and the clone's record of the remote's default "
+    "branch, name the same branch (COR-054 point 5).",
+)
+@click.option(
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
-def repository_base_command(base_ref: str | None, as_json: bool) -> None:
+def repository_base_command(base_ref: str | None, strict: bool, as_json: bool) -> None:
     """The default branch and the base a comparison reads (COR-054 point 5).
 
     The default branch: declared (`repository.default-branch`, else `main`)
@@ -1206,13 +1223,19 @@ def repository_base_command(base_ref: str | None, as_json: bool) -> None:
     local branch, and a declaration read as the default, say so on standard
     error. Read-only; it runs no discovery. It is how a capability's own
     script reads which commit is settled, without resolving a branch or
-    computing a merge-base itself. Exit 0 when answered — a branch or base
-    that resolves nowhere is an answer, with its problem; 2 on a usage error.
+    computing a merge-base itself. With --strict, the default branch is read
+    as a reader that must not rest on a branch nobody reviewed reads it, as
+    the cleanup reads its standing consents: never the local branch, and only
+    where the configuration at the resolved tip declares the same branch and
+    the clone's `refs/remotes/<remote>/HEAD`, where it holds one, names it
+    too; otherwise its problem names which source named which branch. Exit 0
+    when answered — a branch or base that resolves nowhere is an answer, with
+    its problem; 2 on a usage error.
     """
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    settled = default_branch.settled(target_root, base_ref)
+    settled = default_branch.settled(target_root, base_ref, strict=strict)
     _warn_settled(settled)
     document = settled.as_json()
     if as_json:
@@ -1249,8 +1272,247 @@ def workspace() -> None:
     agents keep their intermediate files (core rule 16).
 
     `pkit init` and `pkit sync` create it; `remove` takes files out of it.
+    `usage`, `clean`, `restore`, `pause` and `resume` read and clean up the
+    clone's worktrees and workspace entries (ADR-120).
     Reference: `.pkit/cli/README.md`, "Workspace commands".
     """
+
+
+def _clone_root() -> Path:
+    """The checkout the command runs in, which a cleanup command reads the clone from."""
+    cwd = Path(os.getcwd())
+    root = workspace_usage.checkout_of(cwd)
+    if root is None:
+        raise click.ClickException("not in a git checkout; nothing was read.")
+    return root
+
+
+def _read_clone(root: Path, names: tuple[str, ...] | None = None) -> workspace_usage.Reading:
+    branch = default_branch.resolve(root, standing=True)
+    return workspace_usage.read(
+        root,
+        protected=workspace_cleanup.protected(root),
+        default_branch=branch.name if branch.commit else None,
+        default_commit=branch.commit,
+        default_problem=branch.problem,
+        names=names,
+    )
+
+
+@workspace.command("usage")
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+def workspace_usage_command(as_json: bool) -> None:
+    """Show what the clone's worktrees and agent workspaces take, largest first,
+    and change nothing but the listing and the measurement it records.
+
+    Each worktree with its branch, the branch's state, its size, its age, whether
+    its work merged and what keeps it; each workspace entry; each parked copy; the
+    total against `cleanup.space-limit`; which kinds the project consents to and
+    whether this clone armed or stopped them; when the last unattended run was.
+    Exit 0.
+    """
+    import json
+
+    root = _clone_root()
+    reading = _read_clone(root)
+    workspace_cleanup.record_listing(reading)
+    workspace_cleanup.measure(reading)
+    if as_json:
+        document = workspace_cleanup.usage_document(reading, root)
+        document["consents"] = workspace_cleanup.consent_lines(root, reading.common)
+        click.echo(json.dumps(document, indent=2, sort_keys=True))
+        return
+    for line in workspace_cleanup.usage_lines(reading, root):
+        click.echo(line)
+    for line in workspace_cleanup.consent_lines(root, reading.common):
+        click.echo(line)
+
+
+@workspace.command(
+    "clean",
+    context_settings={"ignore_unknown_options": True, "allow_interspersed_args": True},
+)
+@click.argument(
+    "tokens", nargs=-1, type=click.UNPROCESSED, metavar="[ITEM [--set-aside KEEP]...]..."
+)
+@click.option(
+    "--unattended",
+    is_flag=True,
+    default=False,
+    help="Remove what the project's standing consents cover, with no question.",
+)
+@click.option(
+    "--delete-branch",
+    "delete_branches",
+    multiple=True,
+    metavar="BRANCH",
+    help="Delete BRANCH, the branch of a worktree this call removes.",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+def workspace_clean_command(
+    tokens: tuple[str, ...], unattended: bool, delete_branches: tuple[str, ...], as_json: bool
+) -> None:
+    """Remove the clone's finished and idle worktrees and old workspace entries.
+
+    With no ITEM, print the listing and remove nothing. With ITEMs, remove each,
+    named as the latest listing (within 24 hours) named it, every keep holding
+    save those named after it with `--set-aside`; a worktree is parked in git
+    first, and its branch is kept unless `--delete-branch` names it. With
+    `--unattended`, take no item and remove what `cleanup.standing-consents`
+    covers, as the default branch on the shared remote holds it; it never fails.
+    Exit 0; 1 when a named call is refused or an item is kept; 2 on a usage error.
+    """
+    import json
+
+    root = _clone_root()
+    if unattended:
+        if tokens or delete_branches:
+            raise click.UsageError("--unattended takes no item and no --delete-branch.")
+        run = workspace_cleanup.run_unattended(root)
+        if as_json:
+            click.echo(json.dumps(run.as_json(), indent=2, sort_keys=True))
+            return
+        for line in [*run.words, run.line(), *run.said, *run.warning]:
+            click.echo(line)
+        return
+    try:
+        items, aside = workspace_cleanup.parse_items(tokens)
+    except workspace_cleanup.CleanupRefused as exc:
+        raise click.UsageError(str(exc)) from None
+    if not items:
+        if delete_branches:
+            raise click.UsageError("--delete-branch takes the worktree it belongs to as an ITEM.")
+        reading = _read_clone(root)
+        workspace_cleanup.record_listing(reading)
+        workspace_cleanup.measure(reading)
+        if as_json:
+            click.echo(
+                json.dumps(
+                    workspace_cleanup.usage_document(reading, root), indent=2, sort_keys=True
+                )
+            )
+            return
+        for line in workspace_cleanup.usage_lines(reading, root):
+            click.echo(line)
+        click.echo("Nothing was removed; name the items to remove.")
+        return
+    problem = workspace_remove.unsafe_platform()
+    if problem is not None:
+        raise click.ClickException(problem)
+    passage = session_guard.clear(root, confirmed=False)
+    if isinstance(passage, session_guard.Refusal):
+        raise click.ClickException(workspace_remove.guard_refusal(passage))
+    named = workspace_cleanup.run_named(
+        root, items, set_aside=aside, delete_branches=delete_branches, clearance=passage
+    )
+    if as_json:
+        click.echo(json.dumps(workspace_cleanup.named_document(named), indent=2, sort_keys=True))
+    else:
+        for line in named.refused:
+            click.echo(f"refused: {line}", err=True)
+        for removed in named.removed:
+            parked = f", parked at {removed.parked}" if removed.parked else ""
+            click.echo(f"removed {removed.item} ({workspace_usage.human(removed.size)}{parked})")
+        for branch in named.branches:
+            click.echo(f"deleted the branch {branch}")
+        for kept in named.kept:
+            click.echo(f"kept {kept.item}: {kept.why}", err=True)
+    if named.refused or named.kept:
+        raise SystemExit(1)
+
+
+@workspace.command("restore")
+@click.argument("name")
+@click.option("--at", "at", default=None, metavar="TIME", help="The parked copy's time, as listed.")
+@click.option(
+    "--path",
+    "path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Where to recreate the worktree, where its recorded path is taken.",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+def workspace_restore_command(name: str, at: str | None, path: Path | None, as_json: bool) -> None:
+    """Bring back the worktree NAME from its newest parked copy, or the one `--at`
+    names, with its staged and unstaged work and its parked runtime files. It
+    removes nothing and leaves the parked copy. Exit 0; 1 when refused.
+    """
+    import json
+
+    root = _clone_root()
+    common = workspace_usage.common_dir(root)
+    if common is None:
+        raise click.ClickException("not in a git repository.")
+    target = path.resolve() if path is not None else None
+    try:
+        restored = worktree_parking.restore(workspace_usage.main_checkout(common), name, at, target)
+    except worktree_parking.RestoreRefused as exc:
+        if as_json:
+            click.echo(json.dumps({"schema_version": 1, "restored": None, "refused": str(exc)}))
+            raise SystemExit(1) from None
+        raise click.ClickException(str(exc)) from None
+    if as_json:
+        click.echo(
+            json.dumps(
+                {"schema_version": 1, "restored": str(restored.path), "said": restored.said},
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return
+    for line in restored.said:
+        click.echo(line)
+    click.echo(f"restored {name} at {restored.path}")
+
+
+def _kinds_argument(kind: str | None) -> list[str]:
+    if kind is None:
+        return []
+    if kind not in workspace_cleanup.KINDS:
+        raise click.UsageError(
+            f"{kind!r} names no kind; the kinds are {', '.join(workspace_cleanup.KINDS)}."
+        )
+    return [kind]
+
+
+@workspace.command("pause")
+@click.argument("kind", required=False)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+def workspace_pause_command(kind: str | None, as_json: bool) -> None:
+    """Stop the unattended cleanup of KIND, or of every kind, in this clone at once.
+    Exit 0; 1 where the stop cannot be written.
+    """
+    import json
+
+    try:
+        said = workspace_cleanup.pause(_clone_root(), _kinds_argument(kind))
+    except workspace_cleanup.CleanupRefused as exc:
+        raise click.ClickException(str(exc)) from None
+    if as_json:
+        click.echo(json.dumps({"schema_version": 1, "said": said}, sort_keys=True))
+        return
+    for line in said:
+        click.echo(line)
+
+
+@workspace.command("resume")
+@click.argument("kind", required=False)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+def workspace_resume_command(kind: str | None, as_json: bool) -> None:
+    """Take back a stop of KIND, or of every kind, in this clone, on the person's
+    word. Exit 0; 1 where the mark cannot be written.
+    """
+    import json
+
+    try:
+        said = workspace_cleanup.resume(_clone_root(), _kinds_argument(kind))
+    except workspace_cleanup.CleanupRefused as exc:
+        raise click.ClickException(str(exc)) from None
+    if as_json:
+        click.echo(json.dumps({"schema_version": 1, "said": said}, sort_keys=True))
+        return
+    for line in said:
+        click.echo(line)
 
 
 @workspace.command("remove")
@@ -1767,7 +2029,10 @@ def pull_request_delete_branch(
     one compare-and-delete request; otherwise it is kept, and said why, or
     found gone. The cross-repository guard runs first. Exit 0 when deleted,
     kept or gone; 1 when refused, or when whether it was deleted is not
-    known (unconfirmed); 2 when SHA is not a full commit id.
+    known (unconfirmed); 2 when SHA is not a full commit id. Where the PR
+    reads merged at SHA, the clone records SHA as `refs/pkit/merged/<branch>`,
+    whatever becomes of the branch, so its cleanup can tell the branch's
+    worktree finished; a record git refuses is a warning (ADR-120 point 2).
     """
     expected = pull_request_landing.full_object_id(expect)
     if not expected:
@@ -1798,6 +2063,12 @@ def pull_request_delete_branch(
         )
     else:
         click.echo(f"PR #{number}: {deletion.describe()}")
+    if deletion.record_warning and not as_json:
+        click.echo(
+            f"warning: the merged head was not recorded in this clone ({deletion.record_warning}); "
+            "its worktree waits as one with no record (ADR-120 point 2).",
+            err=True,
+        )
     if deletion.outcome in (pull_request_landing.REFUSED, pull_request_landing.UNCONFIRMED):
         raise SystemExit(1)
 

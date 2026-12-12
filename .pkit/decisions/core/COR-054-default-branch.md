@@ -34,7 +34,7 @@ When the name resolves to no commit, the reader says so — the branch, the refe
 
 ### 5. One computation, exposed
 
-The backbone computes the resolution in one place and exposes it through one reading command, in machine-readable form, as its other readings are (COR-050, Implications): the default branch, and a comparison's base with where the current branch left it. A component's own script reads it there, as it reads the declared places (COR-050 point 1). It never reads the declaration, the override or a remote's reference itself, and never computes where its branch left the base.
+The backbone computes the resolution in one place and exposes it through one reading command, in machine-readable form, as its other readings are (COR-050, Implications): the default branch, and a comparison's base with where the current branch left it. The same computation also exposes a stricter mode, for a reader that must not rest on a branch nobody reviewed: it resolves as point 2 does but never answers with a local branch, and answers only where the configuration at the resolved tip declares that branch, an absent declaration declaring its default, and where the clone holds its own record of the remote's default branch, that record names the same branch. Otherwise it reports, as point 4 does, and names which source named which branch (refinement per COR-077). A component's own script reads it there, as it reads the declared places (COR-050 point 1). It never reads the declaration, the override or a remote's reference itself, and never computes where its branch left the base.
 
 ## Rationale
 

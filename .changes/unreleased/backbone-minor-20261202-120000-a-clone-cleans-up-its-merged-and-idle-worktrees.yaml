@@ -1,0 +1,29 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  A clone can now clean up its own leftovers (COR-077, ADR-120). `pkit
+  workspace usage` shows what its worktrees and agent workspaces take, largest
+  first, each worktree with its branch, the branch's state, size, age, whether
+  its work merged and what keeps it. `pkit workspace clean` removes finished
+  worktrees, worktrees untouched for 14 days and workspace entries untouched
+  for 14 days: with no item it lists them and removes nothing; with items it
+  removes only those, every keep holding save one `--set-aside` names, and a
+  branch only where `--delete-branch` names it; with `--unattended` it removes
+  what the new `cleanup.standing-consents` key covers, read from the default
+  branch on the shared remote, once the clone has shown the consent's words
+  and a landing has followed. A worktree's uncommitted work is parked in git
+  under `refs/pkit/parked/` for 90 days first, and `pkit workspace restore`
+  brings it back; `pkit workspace pause` and `resume` stop and restart a kind
+  in the clone. Past `cleanup.space-limit` (5 GB where you set none) the
+  cleanup warns. `pkit release merge` now pulls with `--prune` and ends with
+  the unattended cleanup. `pkit pull-request delete-branch` records the head
+  it read merged under `refs/pkit/merged/`, and its document gains `recorded`
+  and `record_warning`. `pkit repository base --strict` gives the strict
+  reading of the default branch. `pkit config set` refuses
+  `cleanup.standing-consents` with `--yes` or without a terminal. A
+  component's `runtime_ignore` entry may now be a mapping that says how the
+  cleanup disposes of its files (`park`, `go` or `keep`), and its package may
+  declare `rebuilt` folders a tool rebuilds. The CLI reference, the
+  permissions README and the release README say so.

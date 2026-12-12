@@ -1,0 +1,16 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+  requires_backbone: release
+body: >
+  `done-work` and `merge-pr` now pull with `git pull --ff-only --prune` in
+  their local clean-up, and end with the backbone's unattended cleanup of the
+  clone, `pkit workspace clean --unattended`, passing no consent and no list
+  (DEC-101). They print what it prints: the consent's words where the clone
+  shows them first, its one line, and its warning where the clone passes its
+  size limit. They wait for it up to 5 minutes, then warn and leave it to
+  finish; a failure is one warning, and the merge and the exit code stand. A
+  dry run runs neither step. The skill has the agent put the words and the
+  warning to the person, each branch with its issue, and remove only what the
+  person names. The README says so.

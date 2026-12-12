@@ -66,6 +66,7 @@ def test_shipped_config_schema_is_draft_2020_12_without_a_version_key() -> None:
         "process",
         "repository",
         "rule-sets",
+        "cleanup",
         "project",
     }
 
@@ -167,6 +168,30 @@ def test_refuse_proposals_takes_only_a_boolean(make_adopter_repo: MakeAdopterRep
     report = _run(repo)
 
     assert _paths(report, cv.Severity.ERROR) == ["/decisions/refuse-proposals"]
+
+
+def test_the_cleanup_block_is_valid_at_the_top_level(make_adopter_repo: MakeAdopterRepo) -> None:
+    repo = make_adopter_repo()
+    _write_config(
+        repo,
+        "cleanup:\n  standing-consents:\n    finished-worktrees: true\n"
+        "    untouched-worktrees: false\n    old-workspace-entries: true\n"
+        "  space-limit: 5GB\n",
+    )
+    assert _run(repo).findings == ()
+
+
+def test_a_consent_to_no_kind_and_a_limit_that_is_no_size_fail(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    repo = make_adopter_repo()
+    _write_config(
+        repo,
+        "cleanup:\n  standing-consents:\n    everything: true\n  space-limit: big\n",
+    )
+    paths = _paths(_run(repo), cv.Severity.ERROR)
+    assert "/cleanup/space-limit" in paths
+    assert any(path.startswith("/cleanup/standing-consents") for path in paths)
 
 
 def test_a_misspelt_refuse_proposals_fails_validation(make_adopter_repo: MakeAdopterRepo) -> None:

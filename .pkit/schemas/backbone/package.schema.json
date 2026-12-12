@@ -72,8 +72,20 @@
       "$ref": "#/$defs/path-list"
     },
     "runtime_ignore": {
-      "description": "Runtime-local file globs to git-ignore, repository-relative (ADR-009 rule 7).",
-      "$ref": "#/$defs/path-list"
+      "description": "Runtime-local files to git-ignore, repository-relative (ADR-009 rule 7). Each entry is a glob, or a mapping of `pattern`, the glob, and `cleanup`, what the clone's cleanup does with the files it matches in a worktree it removes: `park` keeps them in the worktree's parked copy, `go` lets them go with the worktree, `keep` keeps the worktree. A bare glob reads `park` (ADR-009 point 7, refinement per ADR-120). The render reads only the glob.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/runtime-ignore-entry"
+      },
+      "uniqueItems": true
+    },
+    "rebuilt": {
+      "description": "Folders a tool rebuilds, which the clone's cleanup lets go with a worktree it removes (ADR-009 point 7, refinement per ADR-120): each by a folder's name, wherever in a worktree it lies, and the only files it may hold, as file-name globs. A folder holding any other file is not taken as rebuilt. Renders no ignore line.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rebuilt-folder"
+      },
+      "uniqueItems": true
     },
     "connections": {
       "$ref": "#/$defs/connections"
@@ -958,6 +970,58 @@
     "non-empty-string": {
       "type": "string",
       "minLength": 1
+    },
+    "runtime-ignore-entry": {
+      "description": "A runtime-local glob, bare or with how the clone's cleanup disposes of the files it matches.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/relative-path"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pattern"
+          ],
+          "properties": {
+            "pattern": {
+              "$ref": "#/$defs/relative-path"
+            },
+            "cleanup": {
+              "type": "string",
+              "enum": [
+                "park",
+                "go",
+                "keep"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "rebuilt-folder": {
+      "description": "A folder a tool rebuilds: its name, a single path segment, and the file-name globs of the only files it may hold.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "folder",
+        "holds"
+      ],
+      "properties": {
+        "folder": {
+          "type": "string",
+          "pattern": "^[^/\\\\]+$",
+          "minLength": 1
+        },
+        "holds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     }
   }
 }

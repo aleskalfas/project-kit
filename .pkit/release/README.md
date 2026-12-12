@@ -50,6 +50,7 @@ pkit:
         - "ADR-092#7"
         - "ADR-089#8"
         - "ADR-063#1"
+        - "ADR-120#9"
       artefact:
         - .pkit/lifecycle/manifest.md#backbone-manifest-projectpkitmanifestyaml
         - .pkit/lifecycle/upgrade-flow.md#the-replay-a-missing-completion
@@ -1035,6 +1036,7 @@ into it (COR-014). Instead the release flow owns its own merge verb, beside the
     as a caller of the command decodes it, never from an exit code or the
     landing's in-memory end; an end that does not decode ends the run,
     exit 1, nothing deleted; every word of the report is release's own.
+- **Ends with the clone's cleanup** (ADR-120 point 9). Once the PR has merged, its local clean-up pulls the base with `git pull --ff-only --prune`. It then runs `pkit workspace clean --unattended` in its own process, waiting for it up to 5 minutes, printing its line, and its warning where the clone passes its size limit. Each is a warning on failure and changes no exit code. `--dry-run` runs neither.
 - **Exits by how the landing ended.**
   - `0` — merged, after the clean-up; or closed, nothing to merge. Exit 0
     does not mean merged.

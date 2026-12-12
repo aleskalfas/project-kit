@@ -1302,3 +1302,73 @@ def test_pm_reads_the_default_branch_in_one_place() -> None:
     ]
     assert found == [lib]
     assert "ALIAS_KEY)" in (PM / lib).read_text(encoding="utf-8")
+
+
+# --- the strict mode (point 5, refinement per COR-077) ----------------------------------------
+
+
+def test_strict_answers_with_the_remote_branch_its_tip_declares(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _with_remote(repo, tmp_path)
+    branch = db.resolve_strict(repo.root)
+    assert (branch.ref, branch.commit, branch.problem) == ("origin/main", repo.head(), None)
+
+
+def test_strict_never_answers_with_the_local_branch(tmp_path: Path) -> None:
+    """With no remote, the plain reading takes the local branch; the strict one does not."""
+    repo = _repo(tmp_path)
+    assert db.resolve(repo.root).resolved == db.RESOLVED_LOCAL
+    branch = db.resolve_strict(repo.root)
+    assert (branch.ref, branch.commit, branch.resolved) == (None, None, None)
+    assert branch.problem is not None and "only to the local branch" in branch.problem
+
+
+def test_strict_refuses_a_tip_that_declares_another_branch(tmp_path: Path) -> None:
+    """The working tree names `trunk`; the remote's `trunk` declares none, so `main`."""
+    repo = _repo(tmp_path, TRUNK)
+    _with_remote(repo, tmp_path)
+    _declare(repo, TRUNK)
+    assert db.resolve(repo.root).commit == repo.head()
+    branch = db.resolve_strict(repo.root)
+    assert branch.commit is None
+    assert branch.problem is not None
+    assert "'trunk'" in branch.problem and "names 'main'" in branch.problem
+
+
+def test_strict_reads_an_absent_declaration_as_main(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _with_remote(repo, tmp_path)
+    assert db.declared_at(repo.root, repo.head()) == "main"
+    assert db.resolve_strict(repo.root).problem is None
+
+
+def test_strict_refuses_where_the_remote_s_record_names_another_branch(tmp_path: Path) -> None:
+    source = _repo(tmp_path)
+    remote = _bare(tmp_path, source)
+    clone = _clone(tmp_path, remote)
+    assert db.remote_head(clone.root, "origin") == "main"
+    assert db.resolve_strict(clone.root).problem is None
+    clone.git("branch", "other")
+    clone.git("push", "-q", "origin", "other")
+    clone.git("remote", "set-head", "origin", "other")
+    branch = db.resolve_strict(clone.root)
+    assert branch.commit is None
+    assert branch.problem is not None
+    assert "refs/remotes/origin/HEAD" in branch.problem and "'other'" in branch.problem
+    assert "git remote set-head origin --auto" in branch.problem
+
+
+def test_repository_base_strict_reports_the_strict_reading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _repo(tmp_path)
+    monkeypatch.chdir(repo.root)
+    plain = json.loads(_repository_base("--json").stdout)
+    assert plain["default_branch"]["resolved"] == db.RESOLVED_LOCAL
+    result = _repository_base("--json", "--strict")
+    assert result.exit_code == 0, result.output
+    strict = json.loads(result.stdout)
+    assert strict["schema_version"] == plain["schema_version"]
+    assert set(strict["default_branch"]) == set(plain["default_branch"])
+    assert strict["default_branch"]["commit"] is None
+    assert "local branch" in strict["default_branch"]["problem"]

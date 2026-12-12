@@ -948,6 +948,35 @@ def test_a_runtime_ignore_entry_that_is_not_a_journal_is_not_warned(
     assert findings == []
 
 
+def test_a_runtime_ignore_mapping_and_a_rebuilt_folder_are_valid(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    """ADR-009 point 7, refinement per ADR-120: an entry may say how the cleanup
+    disposes of its files, and a component may declare folders a tool rebuilds."""
+    raw = _package(
+        runtime_ignore=[{"pattern": ".pkit/capabilities/demo/project/a.log", "cleanup": "go"}],
+        rebuilt=[{"folder": "node_modules", "holds": ["*"]}],
+    )
+    findings = pv.validate_package(raw, schema, component_dir=component_dir, expected_name="demo")
+    assert findings == []
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"pattern": "/abs/a.log"},
+        {"pattern": ".pkit/a.log", "cleanup": "sometimes"},
+        {"cleanup": "go"},
+    ],
+)
+def test_a_runtime_ignore_mapping_it_cannot_read_fails(
+    schema: dict[str, Any], component_dir: Path, entry: dict[str, str]
+) -> None:
+    raw = _package(runtime_ignore=[entry])
+    findings = pv.validate_package(raw, schema, component_dir=component_dir, expected_name="demo")
+    assert _messages(findings, pv.Severity.ERROR)
+
+
 @pytest.mark.parametrize(
     ("provenance", "fix"),
     [

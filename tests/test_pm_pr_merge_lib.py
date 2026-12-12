@@ -14,6 +14,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -540,7 +541,7 @@ def test_cleanup_local_sequence_on_the_declared_default_branch(
     lib: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], backbone: Any
 ) -> None:
     """A clone on the branch that merged, its working tree clean: checkout
-    <default branch> → pull --ff-only → branch -D <head>, once the head is
+    <default branch> → pull --ff-only --prune → branch -D <head>, once the head is
     found all merged. The default branch is the one the backbone declares
     (COR-054), not a hardcoded main."""
     backbone("develop")
@@ -550,7 +551,7 @@ def test_cleanup_local_sequence_on_the_declared_default_branch(
         ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
         ["git", "status", "--porcelain"],
         ["git", "checkout", "develop"],
-        ["git", "pull", "--ff-only"],
+        ["git", "pull", "--ff-only", "--prune"],
         ["git", "rev-parse", "--verify", "--quiet", "refs/heads/fix/42-slug"],
         ["git", "rev-list", "--count", "sha-head..sha-head"],
         ["git", "branch", "-D", "fix/42-slug"],
@@ -590,7 +591,7 @@ def test_cleanup_local_checkout_failure_skips_pull_and_keeps_the_branch(lib, mon
         f"[warn] git checkout main failed: {err_text}. This clone stays on fix/42-slug, "
         "and local branch fix/42-slug is kept."
     ) in err
-    assert ["git", "pull", "--ff-only"] not in seen
+    assert ["git", "pull", "--ff-only", "--prune"] not in seen
     assert not any(argv[:2] in (["git", "branch"], ["git", "rev-list"]) for argv in seen)
 
 
@@ -816,7 +817,7 @@ def test_a_clean_clone_on_the_branch_that_merged_switches_and_pulls(lib, monkeyp
     nothing uncommitted. It says nothing of leaving the clone."""
     seen = _fake_git(monkeypatch, lib)
     _cleanup(lib)
-    assert seen[2:4] == [["git", "checkout", "main"], ["git", "pull", "--ff-only"]]
+    assert seen[2:4] == [["git", "checkout", "main"], ["git", "pull", "--ff-only", "--prune"]]
     assert ["git", "branch", "-D", "fix/42-slug"] in seen
     assert "left this clone" not in capsys.readouterr().out
 
@@ -842,7 +843,7 @@ def test_a_clean_clone_on_the_default_branch_is_fast_forwarded_and_stays_on_it(
     assert seen == [
         ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
         ["git", "status", "--porcelain"],
-        ["git", "pull", "--ff-only"],
+        ["git", "pull", "--ff-only", "--prune"],
         ["git", "rev-parse", "--verify", "--quiet", "refs/heads/fix/42-slug"],
     ]
     captured = capsys.readouterr()
@@ -1571,3 +1572,46 @@ def test_a_dequeue_the_backbones_guard_refused_names_the_command_that_takes_it_o
     assert "the backbone's cross-repository guard refused to take PR #42 out" in err
     assert "its comparison reads diverged" in err
     assert f"`pkit pull-request dequeue 42 --allow-foreign-repo` from {os.getcwd()}" in err
+
+
+# --- the clone's cleanup, last (DEC-101) --------------------------------
+
+
+def test_the_verbs_run_the_clone_cleanup_last_with_nothing_passed(lib) -> None:
+    """DEC-101 point 2: the cleanup is the backbone's unattended route, with no list
+    and no consent passed, and both verbs run it after their local clean-up."""
+    assert lib.CLEANUP_ARGV == ("pkit", "workspace", "clean", "--unattended")
+    assert lib.CLEANUP_WAIT_SECONDS == 300
+    for name in ("done-work.py", "merge-pr.py"):
+        text = (SCRIPTS_DIR / name).read_text(encoding="utf-8")
+        assert text.index("pr_merge.cleanup_local(") < text.index("pr_merge.clone_cleanup()")
+
+
+def test_the_cleanup_prints_what_it_prints(lib, capsys: pytest.CaptureFixture[str]) -> None:
+    lib.run_cleanup(
+        [sys.executable, "-c", "print('the words'); print('cleanup: removed nothing')"],
+        wait_seconds=60,
+    )
+    out = capsys.readouterr().out
+    assert "  the words" in out and "  cleanup: removed nothing" in out
+
+
+def test_a_cleanup_that_fails_is_one_warning(lib, capsys: pytest.CaptureFixture[str]) -> None:
+    lib.run_cleanup([sys.executable, "-c", "import sys; sys.exit(3)"], wait_seconds=60)
+    assert "[warn] the clone's cleanup exited 3." in capsys.readouterr().err
+    lib.run_cleanup(["/nonexistent/pkit-for-a-test"], wait_seconds=60)
+    assert "[warn] the clone's cleanup did not run" in capsys.readouterr().err
+
+
+def test_a_verb_past_its_bound_leaves_the_cleanup_running(
+    lib, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """DEC-101 point 2: the verb stops waiting, warns, and never stops the run."""
+    done = tmp_path / "done"
+    script = f"import time, pathlib; time.sleep(2); pathlib.Path({str(done)!r}).write_text('x')"
+    lib.run_cleanup([sys.executable, "-c", script], wait_seconds=0.2)
+    assert "goes on and finishes by itself" in capsys.readouterr().err
+    deadline = time.monotonic() + 30
+    while not done.exists() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert done.exists()
