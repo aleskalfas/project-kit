@@ -16,6 +16,7 @@ pkit:
         - .pkit/capabilities/software-engineering/agents/security-reviewer.md
         - .pkit/capabilities/software-engineering/review-contributions.yaml
         - .pkit/capabilities/project-management/scripts/_lib/review_opt_outs.py
+        - .pkit/capabilities/project-management/scripts/_lib/judged_block_landing.py
       record:
         - software-engineering:DEC-002
         - software-engineering:DEC-002#4
@@ -32,6 +33,12 @@ pkit:
         - project-management:DEC-032#D5
         - project-management:DEC-050
         - project-management:DEC-055#3
+        - project-management:DEC-091#1
+        - project-management:DEC-091#2
+        - project-management:DEC-091#3
+        - project-management:DEC-091#5
+        - software-engineering:DEC-009#2
+        - software-engineering:DEC-009#3
         - COR-013
         - COR-017
         - COR-031
@@ -86,6 +93,7 @@ pkit:
 4. The `security-reviewer` judges the diff for security defects (DEC-002 point 1). Two such defects are a secret on a command line and a shell command built from outside input. It judges the change's code against [REQ-060](../../../requirements/quality/REQ-060-secret-off-command-line.md): a secret never goes on a command line.
 5. Each reviewer tags each of its findings ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)):
    - `[block]`: an objective failure in its remit that the change owns, one the change introduces, exposes, moves, copies or widens ([software-engineering DEC-002 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#3-block-threshold-discipline-per-agent))
+   - `[block] (judged: <the line>)`: a judged block, a `[block]` of the `code-reviewer` on a line its document marks as blocking, where seeing the break takes a reading. Such a line says that a function does one job, or that no change adds work to one already doing several. The finding names on the diff what breaks the line (software-engineering DEC-009 points [2](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-009-structure-lines-block.md#2-a-review-blocks-only-on-what-it-names) and [3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-009-structure-lines-block.md#3-no-change-makes-it-worse), [project-management DEC-091 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#1-a-judged-block)).
    - `[person]`: a passage the change owns, where an accepted rule of the conventions corpus binds and does not settle the reading. The finding cites the rule by its id.
    - `[advisory]`: any other finding, such as a point of taste
 6. Each reviewer gives its verdict, which project-management posts on the pull request. A `[block]` finding withholds that reviewer's approval (project-management DEC-028).
@@ -101,6 +109,7 @@ pkit:
 - **5b.** The change claims to fix or guard against such a defect, in the pull request's title or body, or in text its diff adds. Where the defect survives in the reviewer's remit, the claim is false, so the finding is a `[block]` ([DEC-002 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#3-block-threshold-discipline-per-agent)). It names the claim and the surviving defect.
 - **6a.** A verdict requests changes. The developer, or the agent making the change for them, fixes each `[block]` finding, as [UC-001](../010-build/UC-001-build-under-conventions.md) describes in its step 7. The reviewers judge the new head, as `project-management:UC-062` describes, and the path rejoins at step 1.
 - **6b.** A verdict requests changes, and the developer bypasses that reviewer on record, with a reason, as `project-management:UC-062` describes in its variant 13c. The merge then rests on code that reviewer did not approve ([project-management DEC-050](../../../../../../.pkit/capabilities/project-management/decisions/DEC-050-per-reviewer-override.md)).
+- **6c.** A verdict requests changes with a judged block, written `[block] (judged: <the line>)`. The developer, or the agent making the change for them, disputes the finding with a reason, instead of fixing it ([project-management DEC-091 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#2-a-fix-round-carries-it-and-the-builder-may-contest-it)). A finding the merge authoriser upholds is fixed as in 6a. A finding the merge authoriser decides against passes only when `land-work` merges the change (`project-management:UC-062` variants 7b to 7d, project-management DEC-091 points [3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#3-the-person-rules) and [5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#5-a-ruling-for-the-builder-lands-through-the-landing-command-alone)).
 - **8a.** The tests fail the change as [software-engineering DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed) says. One such case is a criterion that names a behaviour with no test of its real path. Another is a stand-in on that path within the project's own code. The `code-reviewer` tags each such finding `[block]`, and the path goes on at step 4.
 - **8b.** Whether a criterion names a behaviour, or whether the diff changes one, is unclear. The `code-reviewer` tags the finding `[advisory]`, as [software-engineering DEC-006 point 8](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#8-land-passing-at-the-head-and-reviewed) resolves a judgement, and the path goes on at step 4.
 - **8c.** The change closes no Task. The `code-reviewer` takes as its criteria the behaviours the change's title and description claim ([software-engineering DEC-006 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#1-a-piece-of-work-and-the-roles-it-meets)). It reads the tests against them as step 8 does. Whether the change meets its criteria is never the `code-reviewer`'s question.

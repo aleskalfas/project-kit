@@ -49,13 +49,14 @@ builds-on:
           - Have a reviewer other than their writer check a change's answers, so no merge I authorise rests on an answer that does not hold.
           - Have a change's code reviewed for correctness and security before I authorise its merge.
   - analysis: project-management
-    version: 2.1.0
+    version: 3.0.0
     terms:
       - {id: TERM-authorisation, name: authorisation}
       - {id: TERM-bypass, name: bypass}
       - {id: TERM-feature, name: Feature}
       - {id: TERM-foundation, name: foundation}
       - {id: TERM-issue, name: issue}
+      - {id: TERM-judged-block, name: judged block}
       - {id: TERM-merge-gate, name: merge gate}
       - {id: TERM-required-reviewer, name: required reviewer}
       - {id: TERM-task, name: Task}
@@ -319,16 +320,17 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Actor:** [Merge authoriser](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-merge-authoriser.md)
     - Have a reviewer other than their writer check a change's answers, so no merge I authorise rests on an answer that does not hold.
     - Have a change's code reviewed for correctness and security before I authorise its merge.
-- **From project-management at 2.1.0:** its terms of planning work into Tasks, reviewing a pull request and merging it. The links name release 2.1.0, the first to ship software-engineering's floor of project-management, 0.56.0.
-  - **Term:** [authorisation](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-authorisation--authorisation)
-  - **Term:** [bypass](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-bypass--bypass)
-  - **Term:** [Feature](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-feature--feature)
-  - **Term:** [foundation](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-foundation--foundation)
-  - **Term:** [issue](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-issue--issue)
-  - **Term:** [merge gate](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-merge-gate--merge-gate)
-  - **Term:** [required reviewer](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-required-reviewer--required-reviewer)
-  - **Term:** [Task](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-task--task)
-  - **Term:** [verdict](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-verdict--verdict)
+- **From project-management at 3.0.0:** its terms of planning work into Tasks, reviewing a pull request and merging it. No release holds its term judged block yet, so the links name the next release, 3.0.0. That release also raises software-engineering's floor of project-management to the version that ships the term.
+  - **Term:** [authorisation](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-authorisation--authorisation)
+  - **Term:** [bypass](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-bypass--bypass)
+  - **Term:** [Feature](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-feature--feature)
+  - **Term:** [foundation](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-foundation--foundation)
+  - **Term:** [issue](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-issue--issue)
+  - **Term:** [judged block](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-judged-block--judged-block)
+  - **Term:** [merge gate](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-merge-gate--merge-gate)
+  - **Term:** [required reviewer](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-required-reviewer--required-reviewer)
+  - **Term:** [Task](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-task--task)
+  - **Term:** [verdict](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-verdict--verdict)
 
 ## TERM-code-checks — code checks
 

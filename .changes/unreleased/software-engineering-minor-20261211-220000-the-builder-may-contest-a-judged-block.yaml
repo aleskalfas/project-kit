@@ -1,0 +1,19 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+requires_capabilities:
+  project-management: release
+body: >
+  The code-reviewer blocks on the general page's structure lines only by a
+  judged block, `[block] (judged: <the line>)`, quoting the line as the page
+  stands at the change's base and naming on the diff the second job, the work
+  a change adds to code already doing several jobs, or both copies of a
+  function (DEC-009 points 2 and 3, project-management DEC-091). It raises no
+  finding a ruling on the pull request decided for the builder. The
+  software-engineer, in a fix round, fixes a judged block or contests it in
+  its hand-off with its reason, and whoever runs the fix round posts the
+  contest for the person who authorises the merge to rule on. A ruling for
+  the builder lands only through the landing command that reads rulings,
+  which the project-management this release writes ships, so the capability
+  needs that version.
