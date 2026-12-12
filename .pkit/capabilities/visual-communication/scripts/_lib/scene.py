@@ -668,7 +668,7 @@ class _Emitter:
                         f"which shows in no colour: {why} paints it with a role",
                         where=element.id,
                         fix="give the run a style its component paints from its colour family, "
-                        "or drop the override; or ask the owner of what paints the style to "
+                        "or drop the override; or ask the releaser of what paints the style to "
                         "paint it from a colour family",
                         who="the piece's author",
                     )

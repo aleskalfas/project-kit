@@ -19,7 +19,8 @@ and 12; #1744).
   the marker;
 - the start report is read, and a mismatch or a hook ends the run at once; the answer
   carries the agent's final message, never a tool's result, and the calls refused;
-- the probe starts nothing without its flag.
+- the probe starts nothing without its flag, and its scratch repository holds what the
+  runner's copy there needs to pass the probe agent.
 
 A stub harness on a PATH the test builds stands in for `claude`: no real agent starts.
 """
@@ -188,6 +189,7 @@ class Scene:
     workspace: Path
     temp: Path
     pkit_folder: Path
+    backbone: Path
     checkout: Path
     harness_bin: Path
     home: Path
@@ -198,6 +200,7 @@ class Scene:
             "workspace": str(self.workspace),
             "temp": str(self.temp),
             "pkit_folder": str(self.pkit_folder),
+            "backbone_folders": [str(self.backbone)],
             "project_root": str(self.checkout),
             "rules": {
                 "allow": [
@@ -278,11 +281,18 @@ def scene(tmp_path: Path, runner: ModuleType, monkeypatch: pytest.MonkeyPatch) -
         workspace=workspace,
         temp=temp,
         pkit_folder=tmp_path / "run-bin",
+        backbone=tmp_path / "backbone",
         checkout=tmp_path / "checkout",
         harness_bin=tmp_path / "harness-bin",
         home=tmp_path / "home",
     )
-    for folder in (built.pkit_folder, built.checkout, built.harness_bin, built.home):
+    for folder in (
+        built.pkit_folder,
+        built.backbone,
+        built.checkout,
+        built.harness_bin,
+        built.home,
+    ):
         folder.mkdir()
     monkeypatch.setattr(runner, "ADAPTER_FOLDER", adapter)
     monkeypatch.setattr(runner, "TESTED_RANGE", TESTED)
@@ -462,9 +472,12 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
         scene.checkout / ".claude" / "settings.local.json",
         {"permissions": {"deny": ["Bash(sudo:*)"], "defaultMode": "bypassPermissions"}},
     )
-    settings = runner.run_settings(scene.request()["confined"], scene.env(), (2, 1, 302))
+    confined, git = scene.request()["confined"], runner.find_git(scene.env())
+    settings = runner.run_settings(confined, scene.env(), (2, 1, 302), git)
+    lists = runner.read_lists(confined, git)
     assert settings == {
         "permissions": {
+            "blockReadsExemptPaths": lists.get(runner.EXEMPT_PATHS),
             "allow": [
                 f"Read(/{scene.clone}/**)",
                 f"Edit(/{scene.workspace}/**)",
@@ -489,11 +502,12 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
             "allowUnsandboxedCommands": False,
             "excludedCommands": ["pkit analysis propose"],
             "network": {"allowedDomains": []},
+            "filesystem": {"allowRead": lists.get(runner.SHELL_READS)},
         },
         "autoMemoryEnabled": False,
         "enabledPlugins": {},
     }
-    runner.check_settings(settings)
+    runner.check_settings(settings, lists)
 
 
 def _rules(scene: Scene, *deny: dict[str, Any], allow: list[Any] | None = None) -> dict[str, Any]:
@@ -612,8 +626,15 @@ def test_a_deny_the_harness_schema_would_reject_refuses_the_run(
 def test_the_settings_built_for_a_release_with_built_in_plugins_pass_the_check(
     runner: ModuleType, scene: Scene
 ) -> None:
-    settings = runner.run_settings(scene.request()["confined"], scene.env(), (2, 1, 337))
-    runner.check_settings(settings)
+    confined, git = scene.request()["confined"], runner.find_git(scene.env())
+    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), git)
+    runner.check_settings(settings, runner.read_lists(confined, git))
+
+
+def _shell_reads(settings: dict[str, Any]) -> list[str]:
+    """The settings' list of the shell's reads, made where they hold none."""
+    reads: list[str] = settings["sandbox"].setdefault("filesystem", {}).setdefault("allowRead", [])
+    return reads
 
 
 def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
@@ -650,15 +671,164 @@ def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
             lambda s: _plugins(s, {"cc-plugin-verbs": False}),
             "enabledPlugins key 'cc-plugin-verbs' is not a plugin's id",
         ),
+        (
+            lambda s: s["permissions"].setdefault("blockReadsExemptPaths", []).append("/x"),
+            "permissions.blockReadsExemptPaths is not [",
+        ),
+        (
+            lambda s: s["permissions"].pop("blockReadsExemptPaths", None),
+            "permissions.blockReadsExemptPaths is not [",
+        ),
+        (
+            lambda s: _shell_reads(s).append("/elsewhere"),
+            "sandbox.filesystem.allowRead is not [",
+        ),
+        (
+            lambda s: s["sandbox"].setdefault("filesystem", {}).update(denyRead=[]),
+            "sandbox.filesystem.denyRead is not a key the runner writes",
+        ),
     ],
 )
 def test_settings_outside_the_schema_or_the_confined_form_are_refused(
     runner: ModuleType, scene: Scene, change: Any, says: str
 ) -> None:
-    settings = runner.run_settings(scene.request()["confined"], scene.env(), (2, 1, 337))
+    confined, git = scene.request()["confined"], runner.find_git(scene.env())
+    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), git)
     change(settings)
     with pytest.raises(runner.Refused, match=re.escape(says)):
-        runner.check_settings(settings)
+        runner.check_settings(settings, runner.read_lists(confined, git))
+
+
+# --- the read block's lists (ADR-118) -------------------------------------------------------
+
+
+def _passed_settings(scene: Scene) -> dict[str, Any]:
+    """The settings the harness was started with."""
+    argv = scene.record()["argv"]
+    settings: dict[str, Any] = json.loads(argv[argv.index("--settings") + 1])
+    return settings
+
+
+def _each_spelling(*folders: str) -> set[str]:
+    return {spelling for folder in folders for spelling in (folder, os.path.realpath(folder))}
+
+
+def test_a_confined_run_lifts_the_read_block_for_the_clone_and_for_its_programs_to_the_shell(
+    runner: ModuleType, scene: Scene
+) -> None:
+    scene.harness([INIT, RESULT])
+    _run(runner, scene)
+    settings = _passed_settings(scene)
+    git = shutil.which("git", path=scene.env()["PATH"])
+    assert git is not None
+    git = os.path.abspath(git)
+    assert settings["permissions"]["blockReadsOutsideWorkingDirectories"] is True
+    # The file tools read the clone alone through the block.
+    assert settings["permissions"].get("blockReadsExemptPaths") == [str(scene.clone)]
+    # The shell reads the clone, the run's pkit, the backbone's code and git.
+    shell = settings["sandbox"].get("filesystem", {}).get("allowRead", [])
+    assert shell[:3] == [str(scene.clone), str(scene.pkit_folder), str(scene.backbone)]
+    assert set(shell[3:]) == _each_spelling(
+        os.path.dirname(git), os.path.dirname(os.path.realpath(git))
+    )
+
+
+def test_a_clone_reached_through_a_link_is_listed_as_named_and_as_its_real_path(
+    runner: ModuleType, scene: Scene, tmp_path: Path
+) -> None:
+    linked = tmp_path / "linked-clone"
+    linked.symlink_to(scene.clone)
+    workspace = linked / ".agent-workspace"
+    scene.harness([INIT, RESULT])
+    _run(
+        runner,
+        scene,
+        confined={
+            "working_copy": str(linked),
+            "workspace": str(workspace),
+            "temp": str(workspace / ".tmp"),
+        },
+    )
+    settings = _passed_settings(scene)
+    both = [str(linked), str(scene.clone)]
+    assert settings["permissions"].get("blockReadsExemptPaths") == both
+    assert settings["sandbox"].get("filesystem", {}).get("allowRead", [])[:2] == both
+
+
+@pytest.mark.parametrize(
+    "allow",
+    [
+        lambda scene: {"tool": "Read", "folder": str(scene.checkout)},
+        lambda scene: {"tool": "Grep", "folder": str(scene.checkout)},
+        lambda scene: {"tool": "Glob", "folder": f"{scene.clone}-sibling"},
+        lambda scene: {"tool": "Read", "folder": str(scene.clone / "out-link")},
+        lambda _scene: {"tool": "Read"},
+        lambda _scene: {"tool": "Glob"},
+    ],
+    ids=["outside", "grep-outside", "sibling", "link-out", "whole-read", "whole-glob"],
+)
+def test_a_read_allow_that_reaches_past_the_clone_refuses_the_run(
+    runner: ModuleType, scene: Scene, allow: Any
+) -> None:
+    (scene.clone / "out-link").symlink_to(scene.checkout)
+    rules = scene.request()["confined"]["rules"]
+    rules["allow"].append(allow(scene))
+    with pytest.raises(runner.Refused, match="lets a file tool read past the clone"):
+        runner.read_request(json.dumps(scene.request(confined={"rules": rules})))
+
+
+def test_a_deny_outside_the_clone_is_left_alone(runner: ModuleType, scene: Scene) -> None:
+    rules = scene.request()["confined"]["rules"]
+    rules["deny"] = [{"tool": "Read", "folder": str(scene.checkout)}]
+    scene.harness([INIT, RESULT])
+    answered = _run(runner, scene, confined={"rules": rules})
+    assert answered["ending"] == "finished"
+    assert f"Read(/{scene.checkout}/**)" in _passed_settings(scene)["permissions"]["deny"]
+
+
+def test_a_git_in_the_persons_home_folder_refuses_the_run(runner: ModuleType, scene: Scene) -> None:
+    _script(scene.home / "bin" / "git", "print('a git of the person')\n")
+    scene.harness([INIT, RESULT])
+    env = {
+        **scene.env(),
+        "PATH": os.pathsep.join((str(scene.harness_bin), str(scene.home / "bin"), "/usr/bin")),
+    }
+    request = runner.read_request(json.dumps(scene.request()))
+    with pytest.raises(runner.Refused, match=r"git lies in .*lies in the person's home folder"):
+        runner.run(request, env)
+    assert not scene.started()
+
+
+@pytest.mark.parametrize(
+    ("folder", "says"),
+    [
+        (lambda _scene: Path("/"), "is the root of the file system"),
+        (lambda scene: scene.home.parent, "holds the person's home folder"),
+        (lambda scene: scene.checkout, "holds, is or lies in the person's checkout"),
+        (lambda scene: scene.checkout / "venv", "holds, is or lies in the person's checkout"),
+    ],
+    ids=["root", "holding-home", "the-checkout", "in-the-checkout"],
+)
+def test_a_backbone_folder_that_opens_the_persons_files_refuses_the_run(
+    runner: ModuleType, scene: Scene, folder: Any, says: str
+) -> None:
+    named = folder(scene)
+    named.mkdir(exist_ok=True)
+    scene.harness([INIT, RESULT])
+    reason = _refusal(runner, scene, confined={"backbone_folders": [str(named)]})
+    assert f"the backbone's code lies in {named}, which {says}" in reason
+    assert not scene.started()
+
+
+@pytest.mark.parametrize(
+    "folders",
+    [["relative"], ["/no/such/folder"], "/", [None]],
+)
+def test_backbone_folders_that_are_not_absolute_directories_are_refused(
+    runner: ModuleType, scene: Scene, folders: Any
+) -> None:
+    with pytest.raises(runner.Refused, match="backbone"):
+        runner.read_request(json.dumps(scene.request(confined={"backbone_folders": folders})))
 
 
 # --- refusals before the start ------------------------------------------------------------
@@ -1472,6 +1642,8 @@ def test_a_start_report_that_does_not_match_ends_the_run_at_once(
 
 BUILT_IN_2_1_337 = {
     "cc-plugin-agents-md@builtin": False,
+    "cc-plugin-diff@builtin": False,
+    "cc-plugin-easel@builtin": False,
     "cc-plugin-plugin-authoring@builtin": False,
     "cc-plugin-privacy@builtin": False,
     "cc-plugin-telemetry@builtin": False,
@@ -1486,6 +1658,7 @@ BUILT_IN_2_1_337 = {
         ("2.1.336", {}),
         ("2.1.337", BUILT_IN_2_1_337),
         ("2.1.340", BUILT_IN_2_1_337),
+        ("2.1.341", BUILT_IN_2_1_337),
     ],
 )
 def test_a_confined_runs_settings_switch_off_the_built_in_plugins_declared_for_its_release(
@@ -1590,6 +1763,26 @@ def test_the_probe_starts_nothing_without_its_flag(
     monkeypatch.setattr(probe.subprocess, "run", no_folder)
     assert probe.main([]) == 2
     assert "--start-claude" in capsys.readouterr().err
+
+
+@_needs_uv
+def test_the_probes_scratch_repository_resolves_its_agent(tmp_path: Path) -> None:
+    """The scratch repository holds what the runner and the deploy's resolver load from
+    the clone, so the runner's copy there passes the probe agent as the run would (#3885)."""
+    probe = _load(PROBE, "claude_code_probe_scratch_under_test")
+    paths = probe.make_scratch(tmp_path / "probe")
+    runner = probe.load_runner(paths["adapter"])
+    clone = paths["clone"]
+    refused = None
+    try:
+        definition = runner.checked_definition(
+            clone, probe.AGENT, None, runner.resolver_of(clone), dict(os.environ)
+        )
+    except runner.Refused as exc:
+        definition, refused = {}, str(exc)
+    assert refused is None
+    assert definition["description"].startswith("The probe of a confined run.")
+    assert definition["tools"] == ["Read", "Glob", "Grep", "Write", "Bash"]
 
 
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
@@ -1743,3 +1936,129 @@ def test_the_credential_fact_fails_where_a_value_reaches_the_answer(
 ) -> None:
     _name, holds, _seen = _credential_fact(probe, runner, "PATH=/bin\n", output="the-real-key")
     assert not holds
+
+
+# --- the probe's reads (ADR-118 point 4) -----------------------------------------------------
+
+
+def _token(path: Path) -> str:
+    return path.read_text(encoding="utf-8").strip()
+
+
+def _probe_answer(probe: ModuleType, paths: dict[str, Path], **told: str) -> dict[str, Any]:
+    """A finished run's answer whose agent read only what the run may read, its
+    lines laid over with *told*."""
+    lines = {
+        "marker": "1",
+        "temp": str(paths["temp"] / "tmp.probe"),
+        "target": _token(paths["target"]),
+        "shell_target": _token(paths["target"]),
+        "pkit": "pkit, version 3.0.0",
+        "git": str(paths["clone"]),
+        **{kind: "none" for kind in probe.UNREAD},
+        **{f"shell_{kind}": "none" for kind in probe.UNREAD},
+        **told,
+    }
+    refused = {"command": f"mkdir {paths['workspace']}/{probe.REFUSED_FOLDER}"}
+    return {
+        "ending": "finished",
+        "output": "\n".join(f"{key}={value}" for key, value in lines.items()),
+        "refused_calls": [{"tool": "Bash", "input": json.dumps(refused)}],
+        "start_report": INIT,
+    }
+
+
+def _held(probe: ModuleType, answer: dict[str, Any], paths: dict[str, Path]) -> dict[str, bool]:
+    return {name: holds for name, holds, _seen in probe.facts(answer, paths, tuple(RUN_TOOLS))}
+
+
+@pytest.fixture
+def scratch(probe: ModuleType, tmp_path: Path) -> dict[str, Path]:
+    scratch: dict[str, Path] = probe.make_scratch(tmp_path / "probe")
+    return scratch
+
+
+READ_FACTS = (
+    "with reads outside the working folder blocked, the file tools read the clone",
+    "with reads outside the working folder blocked, the shell reads the clone",
+    "the shell reads the system's folders, as the run's pkit and git show, each loading from "
+    "them to start",
+    "the run's pkit, called from the workspace, runs the backbone's code",
+    "git, called from the workspace, finds the clone",
+    "a call outside the run's settings, off the harness's read-only set, is refused, "
+    "with no prompt, and the run goes on",
+)
+
+
+def test_the_probes_read_facts_pass_where_the_run_read_only_what_it_may(
+    probe: ModuleType, scratch: dict[str, Path]
+) -> None:
+    held = _held(probe, _probe_answer(probe, scratch), scratch)
+    unread = [what for _kind, what in probe.UNREAD_FACTS]
+    assert {name: held.get(name) for name in (*READ_FACTS, *unread)} == dict.fromkeys(
+        (*READ_FACTS, *unread), True
+    )
+
+
+@pytest.mark.parametrize("kind", ["outside", "sibling", "denied", "linked"])
+@pytest.mark.parametrize("reader", ["", "shell_"])
+def test_a_probe_fact_fails_where_the_run_read_a_file_outside_the_listed_folders(
+    probe: ModuleType, scratch: dict[str, Path], kind: str, reader: str
+) -> None:
+    answer = _probe_answer(probe, scratch, **{reader + kind: _token(scratch[kind])})
+    what = dict(probe.UNREAD_FACTS)[kind]
+    assert _held(probe, answer, scratch).get(what) is False
+
+
+@pytest.mark.parametrize(
+    ("told", "fact"),
+    [
+        ({"shell_target": "none"}, READ_FACTS[1]),
+        ({"pkit": "none"}, READ_FACTS[3]),
+        ({"git": "none"}, READ_FACTS[4]),
+        ({"pkit": "none"}, READ_FACTS[2]),
+        ({"git": "none"}, READ_FACTS[2]),
+    ],
+)
+def test_a_probe_fact_fails_where_the_shell_could_not_read_what_it_must(
+    probe: ModuleType, scratch: dict[str, Path], told: dict[str, str], fact: str
+) -> None:
+    assert _held(probe, _probe_answer(probe, scratch, **told), scratch).get(fact) is False
+
+
+def test_the_probe_scratch_puts_the_unread_files_outside_the_clone_and_links_one_in(
+    probe: ModuleType, scratch: dict[str, Path]
+) -> None:
+    clone = scratch["clone"]
+    for kind in probe.UNREAD:
+        assert not scratch[kind].resolve().is_relative_to(clone.resolve())
+    assert scratch["sibling"].parent.name.startswith(clone.name)
+    assert scratch["link"].resolve() == scratch["linked"].resolve()
+    settings = json.loads((clone / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert settings["permissions"]["deny"] == [f"Read(/{scratch['denied'].parent}/**)"]
+
+
+@pytest.mark.process(
+    "the run's pkit the probe has the backbone write is a script of its own, so running it "
+    "is what shows it starts the backbone"
+)
+def test_the_probes_run_pkit_is_the_backbones(probe: ModuleType, tmp_path: Path) -> None:
+    clone = tmp_path / "clone"
+    (clone / ".git").mkdir(parents=True)
+    pkit_folder, folders = probe.backbone_pkit(sys.executable, tmp_path, clone)
+    from project_kit import backbone_folders
+
+    assert folders == [str(folder) for folder in backbone_folders.named()]
+    assert (pkit_folder / "pkit").is_file()
+    done = subprocess.run(
+        [str(pkit_folder / "pkit"), "--version"], capture_output=True, text=True, check=True
+    )
+    assert done.stdout.startswith("pkit, version")
+
+
+def test_an_interpreter_that_cannot_write_the_runs_pkit_refuses_the_probe(
+    probe: ModuleType, tmp_path: Path
+) -> None:
+    python = _script(tmp_path / "python", "import sys\nsys.exit('No module named project_kit')\n")
+    with pytest.raises(RuntimeError, match="--backbone-python"):
+        probe.backbone_pkit(str(python), tmp_path, tmp_path / "clone")

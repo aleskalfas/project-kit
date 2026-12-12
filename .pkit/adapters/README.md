@@ -58,6 +58,7 @@ pkit:
         - "project-management:DEC-084#1"
         - COR-075
         - "ADR-110#7"
+        - "ADR-118#2"
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -283,6 +284,7 @@ A confined request's `confined` holds these keys:
 - `workspace`: the one folder below the clone that the run writes, where the harness starts.
 - `temp`: the shell's temp folder, inside the workspace.
 - `pkit_folder`: the folder that holds the run's `pkit`, to put first on the run's path.
+- `backbone_folders`: the folders the run's `pkit` reads the backbone's code from, resolved: its interpreter's, the one it imports the backbone from, and its methodology tree. A runner whose harness blocks the shell's reads outside its working folder lets the shell read these. The backbone has already refused a run where one would open the person's files. Such a folder is the file system's root, holds their home folder, or holds, is or lies in their checkout.
 - `project_root`: the person's checkout, whose settings files the run leaves out.
 - `rules`: the run's rules, projected through the shared decision core. `allow` is the whole allow list, and `deny` holds the denies to keep as native rules.
 - `excluded`: each allowed command the platform requires outside the sandbox, as its words. It is empty off macOS.
@@ -393,7 +395,9 @@ The methodology depends on properties of the harness that hosts it, which it can
 - **No `satisfied` yet:** the report gives none until a pass can read what the harness does. That needs an adapter to give the pass a way to observe it, which none does yet.
 - **Its exit and its JSON** are [the CLI reference's, "`harness report`"](../cli/README.md#harness-report---adapter-name---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 
-**What the layer does not do.** It detects, and never alters the harness's configuration or copies a value the harness owns into the methodology's state. It runs when asked, never on each operation.
+**When the report runs.** It runs when asked, and where an adopter already reads output (COR-047 point 8). `pkit init`, and a `pkit upgrade` that moves the project, print what the harness leaves unmet once they are done. That is a warning, which fails neither. It never runs on each operation.
+
+**What the layer does not do.** It detects, and never alters the harness's configuration or copies a value the harness owns into the methodology's state.
 
 **What validation checks.** `pkit validate` checks each declaration against its schema. Validation also warns of an answer to a requirement the core does not declare: one retired, or one newer than the backbone.
 
@@ -411,4 +415,4 @@ The methodology depends on properties of the harness that hosts it, which it can
 - `session-messaging-address`: a session reads its own messaging address, which its messages carry as the address to reply to. No other session holds it while the session's process runs. project-management's check of a message between seats depends on it. It is observed inside a session.
 - `agent-holds-instructions`: a running agent holds the whole of its deployed instructions from its start, however its harness starts it from a deployed definition. The statement of what the overlay names for the agent reaches it only so ([COR-075](../decisions/core/COR-075-agent-told-overlay.md) point 3). It is observed from outside a session, in what the harness records of the instructions it gave a run.
 
-The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` unanswered until Claude Code is measured against that requirement, so the report resolves the requirement `indeterminate`. The report surfaces at no lifecycle boundary yet, such as install or upgrade (COR-047 point 8), and runs only when asked.
+The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` unanswered until Claude Code is measured against that requirement, so the report resolves the requirement `indeterminate`.

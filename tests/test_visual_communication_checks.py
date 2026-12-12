@@ -919,9 +919,11 @@ def test_a_failing_finding_in_a_released_version_asks_its_owner_for_attention(
     report = checks.check(root)
     [(finding, level)] = [(f, level) for f, level in report.judged if f.code == "library-name"]
     assert level == "attention"
-    assert finding.who == "the owner of `line` (at `line/parts`), who corrects it in a new release"
+    assert (
+        finding.who == "the releaser of `line` (at `line/parts`), who corrects it in a new release"
+    )
     assert checks.said(finding).startswith(
-        "`line` is a top group of the shared roles, so no library takes it — for the owner of "
+        "`line` is a top group of the shared roles, so no library takes it — for the releaser of "
         "`line` (at `line/parts`), who corrects it in a new release — "
     )
 
@@ -992,7 +994,7 @@ def test_a_stand_in_that_overflows_in_another_repositorys_released_version_asks_
     assert finding.where == "figure/body/narrow"
     assert finding.file == "visual/libraries/stamps/parts/1.0.0/components/stamp.yaml"
     assert finding.who == (
-        "the owner of `stamps` (at `stamps/parts`), who corrects it in a new release"
+        "the releaser of `stamps` (at `stamps/parts`), who corrects it in a new release"
     )
 
 
@@ -1002,7 +1004,7 @@ def test_a_finding_lowered_in_a_released_version_names_the_owner_and_is_never_st
     lowered, level = findings_.as_read(finding, released=True)
     assert (level, lowered.who) == (
         "attention",
-        "the owner of `tests`, who corrects it in a new release",
+        "the releaser of `tests`, who corrects it in a new release",
     )
     assert finding.who == "" and finding.level == "fails"
     fact = findings_.Finding("component-experimental", "fact", "a fact", library="tests@1.0.0")
@@ -2049,7 +2051,7 @@ def test_a_token_under_a_library_a_piece_locks_that_the_brand_does_not_name_asks
     [(finding, level)] = judged(report, "library-token-private")
     assert level == "attention"
     assert (finding.file, finding.where, finding.library) == (TAGS_FILE, "lock", "")
-    assert finding.who == "the owner of the brand `test-brand` (at `test-brand/brand`)"
+    assert finding.who == "the releaser of the brand `test-brand` (at `test-brand/brand`)"
 
 
 def test_a_version_that_names_majors_no_versions_fit_cannot_be_checked_alone(

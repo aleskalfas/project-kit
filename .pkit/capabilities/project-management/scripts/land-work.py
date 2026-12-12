@@ -109,7 +109,18 @@ there instead, and changes nothing else.
           verdict judged fresh for that head is kept, a stale or missing one
           re-run. A CHANGES_REQUESTED, kept or new, stops the run before the
           merge with the first line of each `[block]` finding; a reviewer
-          that could not be run stops it too. Where the review started beside
+          that could not be run stops it too. Where every `[block]` finding
+          of a reviewer's verdict is a judged block a ruling for the builder
+          names, kept on the PR, the run goes on, and the merge passes
+          `done-work` that command's own `--bypass-reviewer` for that
+          reviewer, with each ruling's reason; where the rest are contested
+          and no ruling is posted, the run stops waiting on the person's
+          ruling, never handing the PR back
+          ([project-management:DEC-091-judged-blocks] point 5,
+          `_lib.judged_block_landing`). The rulings are read afresh at each run,
+          for the verdict that stands for the head, and a `--yes` run merges
+          past one only if it found it when it started; a later head an
+          earlier head's authorisation covers never merges past one. Where the review started beside
           checks still running, that last line also names each that has failed
           by then, so one fix round carries both. The advisories of the approvals
           are printed (DEC-028's finding tags, read by
@@ -277,7 +288,9 @@ there instead, and changes nothing else.
           base to make, unless the base merges through a queue.
 
 There is no flag that skips the checks or the review: the bypasses are
-`done-work`'s, with their audit. Run again, land-work resumes: green checks on
+`done-work`'s, with their audit. The one override land-work passes `done-work`
+itself is a person's ruling for the builder on a judged block, kept on the PR and
+read at each run (DEC-091 point 5). Run again, land-work resumes: green checks on
 the same head are not waited for, fresh verdicts are not re-run, and a PR that
 merged is completed through `done-work`.
 
@@ -329,6 +342,8 @@ from _lib import (
     friction_answers,
     head_programs,
     issue_branch,
+    judged_block_landing,
+    judged_blocks,
     landing_checks,
     merge_queue,
     pr_head,
@@ -350,7 +365,6 @@ from _lib.agent_verdicts import (
     TAG_PERSON,
     Finding,
     Verdict,
-    all_verdicts,
     gate_candidates,
     gate_membership,
     marked_candidates,
@@ -436,6 +450,9 @@ EXIT_UNTESTED = 11
 #: A third clash, after two merges of the base that each resolved one: the person
 #: decides (DEC-090 point 8).
 EXIT_CLASHED_TWICE = 12
+#: Waiting on the person's ruling: a judged block is contested, and no ruling on it is
+#: posted, so nothing was merged ([project-management:DEC-091-judged-blocks] point 5).
+EXIT_RULING = 13
 #: The exit of each stop a clash makes in the review, by how the check ended.
 _CLASH_EXITS = {
     clashes.HELD: EXIT_HELD,
@@ -592,6 +609,9 @@ class _ReviewEnd:
     #: None in human review mode, where the merge gate requires no reviewer agent
     #: ([project-management:DEC-064-base-merge-named] point 8).
     required: tuple[str, ...] | None = None
+    #: Each reviewer whose CHANGES_REQUESTED the person's rulings let pass, which the
+    #: merge overrides through `done-work --bypass-reviewer` (DEC-091 point 5).
+    ruled: tuple[judged_block_landing.Ruled, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -900,7 +920,8 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     # a person stops here, with nothing spent on it (DEC-067 point 3).
     head = _take_test(args, head, config, capability_root, point)
     # What a run authorised up front found when it started: the hold on the
-    # `[person]` findings is what it found then (DEC-055 point 3).
+    # `[person]` findings, and on a ruling for the builder, is what it found then
+    # (DEC-055 point 3).
     found = _found_at_start(head, config) if args.yes and not args.dry_run else None
     wait_for_checks = functools.partial(
         _wait_for_checks,
@@ -950,9 +971,12 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
     # with the base as it stands now (DEC-055 point 6).
     _merge_check(args, head, answers, review, config, capability_root)
     if args.dry_run:
-        return _merge(args, head, config, reading, answers, builds=to_judge.builds)
+        return _merge(
+            args, head, config, reading, answers, builds=to_judge.builds, ruled=review.ruled
+        )
     holds = (
-        _uncovered(head, to_judge, answers)
+        _uncovered(head, to_judge, answers, review)
+        + _ruling_hold(args, review, found)
         + _unlisted_hold(head, answers)
         + _unsaid_hold(head, answers)
         + _unmarked_hold(args, to_judge)
@@ -967,7 +991,19 @@ def _land(args: argparse.Namespace, config: dict[str, Any], capability_root: Pat
         return _ready(
             args, head, review, config, answers, to_judge, reading, landing=landing, checked=checked
         )
-    return _merge(args, head, config, reading, answers, landing, builds=to_judge.builds)
+    return _merge(
+        args, head, config, reading, answers, landing, builds=to_judge.builds, ruled=review.ruled
+    )
+
+
+def _ruling_hold(
+    args: argparse.Namespace, review: _ReviewEnd, found: judged_block_landing.Found | None
+) -> str:
+    """Why a run authorised up front holds on a ruling for the builder it did not find
+    when it started, or "" (DEC-091 point 5). An identical run can then merge."""
+    if not args.yes or args.dry_run:
+        return ""
+    return judged_block_landing.unfound(review.ruled, found)
 
 
 def _unmarked_hold(args: argparse.Namespace, to_judge: _FindingsEnd) -> str:
@@ -1037,19 +1073,24 @@ def _unsaid_hold(head: _Head, answers: _AnswersEnd) -> str:
     )
 
 
-def _uncovered(head: _Head, to_judge: _FindingsEnd, answers: _AnswersEnd) -> str:
+def _uncovered(
+    head: _Head, to_judge: _FindingsEnd, answers: _AnswersEnd, review: _ReviewEnd
+) -> str:
     """Why the authorisation for an earlier head does not cover the pinned head after
     all, as the `ready:` line says it, or "": the later head holds what needs the
     person — a reviewer's `[person]` finding, an answer the change check did not ask
     for (DEC-055 point 3), what it leaves out of date beyond the head authorised
     (`_left_moved`), a change to the fixers' grant list other than the one at the head
-    authorised (DEC-056 point 2), or a list of the accepted records the change alters
-    other than the one at the head authorised (`_records_moved`)."""
+    authorised (DEC-056 point 2), a list of the accepted records the change alters
+    other than the one at the head authorised (`_records_moved`), or a merge past a
+    ruling for the builder, which no such authorisation covers (DEC-091 point 5)."""
     if not head.authorised:
         return ""
     needs: list[str] = []
     if to_judge.count:
         needs.append(f"{to_judge.count} finding{'' if to_judge.count == 1 else 's'} to judge")
+    if review.ruled:
+        needs.append(judged_block_landing.uncovered(review.ruled))
     if to_judge.records_moved:
         needs.append(to_judge.records_moved)
     if answers.unasked:
@@ -1804,9 +1845,12 @@ def _review(
     """Have the reviewers whose verdicts are not fresh review the pinned head.
 
     Returns how the review ended when the run goes on, and stops it otherwise.
-    The stop is chosen in this order: the head moved; a CHANGES_REQUESTED;
+    The stop is chosen in this order: the head moved; a CHANGES_REQUESTED
+    holding a block to fix; one whose blocks wait on the person's ruling;
     something could not be read; a reviewer could not be run — so one
-    reviewer's block is reported even when another timed out. `review-pr` is
+    reviewer's block is reported even when another timed out. A
+    CHANGES_REQUESTED whose every block a ruling for the builder names stops
+    nothing: the review ends naming it in `ruled` (DEC-091 point 5). `review-pr` is
     handed the issue's branch as this run read it (`reading`). `beside_checks`
     says checks still ran as the review started, so a CHANGES_REQUESTED's stop
     names each that has failed by then.
@@ -1854,9 +1898,19 @@ def _review(
     verdicts = {name: (token, run.kept_bodies.get(name, "")) for name, token in run.kept.items()}
     verdicts.update(run.posted)
     requested = [name for name, (token, _) in verdicts.items() if token == CHANGES_REQUESTED]
+    standings = (
+        _standings(head, {name: verdicts[name][1] for name in requested}, config)
+        if requested and run.moved_to is None
+        else {}
+    )
     for name in requested:
-        for line in _blocking_lines(verdicts[name][1], head.pr_number):
+        if name in standings:
+            lines = [judged_block_landing.standing_line(one) for one in standings[name]]
+        else:
+            lines = _blocking_lines(verdicts[name][1], head.pr_number)
+        for line in lines:
             print(f"  [{name}] {line}")
+    to_fix, waiting, ruled = judged_block_landing.sorted_by_ruling(requested, standings)
     advisories = 0
     for name, (token, body) in verdicts.items():
         if token == APPROVED:
@@ -1870,13 +1924,17 @@ def _review(
             f"not {short_sha(head.oid)}, the head this run pinned. Nothing was merged; "
             f"`land-work {issue}` checks and reviews the new head",
         )
-    if requested:
+    if to_fix:
         raise _Stop(
             EXIT_NEEDS_CHANGE,
-            f"review: changes requested by {', '.join(requested)} — the blocking findings "
+            f"review: changes requested by {', '.join(to_fix)} — the blocking findings "
             f"are above{_failed_meanwhile(head, config) if beside_checks else ''}; merge not "
             "started",
         )
+    if waiting:
+        raise _Stop(EXIT_RULING, judged_block_landing.waiting(waiting, head.pr_number))
+    if ruled:
+        agents = replace(agents, approval=judged_block_landing.approval(ruled), ruled=ruled)
     if run.reason:
         raise _Stop(EXIT_UNREADABLE, f"review: stopped — {run.reason}")
     if run.failed:
@@ -1905,8 +1963,30 @@ def _review(
         if advisories
         else ""
     )
-    _say(f"review: {kept} kept fresh, {ran} re-run — all approved{noted}")
+    _say(f"review: {kept} kept fresh, {ran} re-run — {judged_block_landing.passed(ruled)}{noted}")
     return agents
+
+
+def _standings(
+    head: _Head, bodies: Mapping[str, str], config: dict[str, Any]
+) -> dict[str, tuple[judged_blocks.Standing, ...]]:
+    """Each `[block]` finding of each verdict in `bodies` (reviewer → the
+    CHANGES_REQUESTED that stands for the head), with where the PR's contests and
+    rulings leave it (`judged_block_landing.standings`); none where no verdict holds a
+    judged block, so the PR's comments are read only where one does. Read afresh at
+    each run. Comments that cannot be read stop the run, since whether a contest waits
+    on the person cannot then be told."""
+    if not judged_block_landing.holds_judged_block(bodies.values()):
+        return {}
+    data = _view(head.pr_number, ("comments",), config)
+    if isinstance(data, str):
+        raise _Stop(
+            EXIT_UNREADABLE,
+            f"review: PR #{head.pr_number}'s comments could not be read, so whether a judged "
+            f"block is contested or ruled on cannot be told: {data}. Nothing was merged; run "
+            f"`land-work {head.issue}` again",
+        )
+    return judged_block_landing.standings(bodies, data.get("comments") or [])
 
 
 def _clash_stop(outcome: clashes.Outcome) -> str:
@@ -2564,19 +2644,17 @@ def _count(count: int, noun: str) -> str:
 # ---- findings to judge -----------------------------------------------------
 
 
-def _found_at_start(head: _Head, config: dict[str, Any]) -> frozenset[Verdict] | None:
+def _found_at_start(head: _Head, config: dict[str, Any]) -> judged_block_landing.Found | None:
     """Every verdict on the PR as this run found it at its start, whoever
-    posted it, or None when the PR's comments could not be read.
-
-    A verdict is the one found only when every word of its comment, its
-    author's name and its time are the same, so one edited or posted since is
-    another. None finds nothing: each verdict carrying a `[person]` finding is
-    then new to the run, so a read that fails holds the run, never lets it
-    merge (DEC-055 point 3)."""
+    posted it, and every contest and ruling of a judged block, or None when the
+    PR's comments could not be read (`judged_block_landing.Found.of` says when
+    one is the one found). None finds nothing: each verdict carrying a
+    `[person]` finding, and each ruling, is then new to the run, so a read that
+    fails holds the run, never lets it merge (DEC-055 point 3)."""
     data = _view(head.pr_number, ("comments",), config)
     if isinstance(data, str):
         return None
-    return frozenset(all_verdicts(data.get("comments") or []))
+    return judged_block_landing.Found.of(data.get("comments") or [])
 
 
 def _view(pr_number: int, fields: tuple[str, ...], config: dict[str, Any]) -> dict[str, Any] | str:
@@ -2612,7 +2690,7 @@ def _findings(
     head: _Head,
     config: dict[str, Any],
     capability_root: Path,
-    found: frozenset[Verdict] | None,
+    found: judged_block_landing.Found | None,
 ) -> _FindingsEnd:
     """Print each `[person]` finding whole, from each reviewer's latest verdict
     as the merge gate selects it, and say whether this run's `--yes` covers
@@ -2861,7 +2939,7 @@ def _held(
     args: argparse.Namespace,
     head: _Head,
     judged: list[_PersonVerdict],
-    found: frozenset[Verdict] | None,
+    found: judged_block_landing.Found | None,
 ) -> str | None:
     """Why this run's `--yes` does not cover the `[person]` findings, or None
     when it does, or when there is no `--yes` to cover them (DEC-055 point 3).
@@ -2893,7 +2971,7 @@ def _held(
             f"the verdicts could not be read when this run started, so its --yes does not "
             f"cover {_them(judged)}"
         )
-    new = [one for one in judged if one.verdict not in found]
+    new = [one for one in judged if one.verdict not in found.verdicts]
     if new:
         return (
             f"{_whose(new)} came after this run's --yes was given, so the --yes does not "
@@ -2948,7 +3026,11 @@ def _ready(
     adds to the fixers' grant list or removes. Below them, the warning of the checks at
     the landing, whose digest the command that merges names (DEC-089 points 4 and 7)."""
     landing = landing or landing_checks.Landing("")
-    argv = [str(head.issue), *_passed_through(args, review=False), "--dry-run"]
+    argv = [
+        str(head.issue),
+        *_passed_through(args, review=False, ruled=review.ruled),
+        "--dry-run",
+    ]
     try:
         end = done_work.run(
             argv,
@@ -2997,6 +3079,7 @@ def _merge(
     landing: landing_checks.Landing | None = None,
     *,
     builds: claim_closes.Hold | None = None,
+    ruled: tuple[judged_block_landing.Ruled, ...] = (),
 ) -> int:
     """Hand over to done-work — to land the pinned head, or, with no open PR,
     only to complete a PR that has merged — and say in one line how it ended.
@@ -3004,12 +3087,14 @@ def _merge(
     first, before done-work asks or merges (DEC-065 point 4), and the warning of the
     checks at the landing after it, so a prompt asks after the warning (DEC-089 point 7).
     `builds` is what the findings step found of the deferred builds the closes are held
-    for, handed on so done-work neither asks again nor shows them twice."""
+    for, handed on so done-work neither asks again nor shows them twice. `ruled` names
+    the reviewers the person's rulings let pass, each overridden through done-work's
+    own `--bypass-reviewer` (DEC-091 point 5)."""
     for line in answers.told if answers is not None else ():
         print(f"  {line}")
     for line in landing.warning if landing is not None else ():
         print(line)
-    argv = [str(args.issue_number), *_passed_through(args, review=False)]
+    argv = [str(args.issue_number), *_passed_through(args, review=False, ruled=ruled)]
     switch = answers.switch if answers is not None else None
     end = _run_done_work(
         argv, head, config, reading, merging=not args.dry_run, switch=switch, builds=builds
@@ -3245,10 +3330,13 @@ def _as_commit(pr_number: int, config: dict[str, Any]) -> str:
 # ---- composing the verbs ---------------------------------------------------
 
 
-def _passed_through(args: argparse.Namespace, *, review: bool) -> list[str]:
+def _passed_through(
+    args: argparse.Namespace, *, review: bool, ruled: tuple[judged_block_landing.Ruled, ...] = ()
+) -> list[str]:
     """The flags a composed verb is handed: review-pr takes the dry run, the root
     and a person's word on a clash not yet spent; done-work also takes `--yes`,
-    the go-ahead on each deferred build and the wait for a queue."""
+    the go-ahead on each deferred build, the wait for a queue and, for each reviewer
+    `ruled` names, `--bypass-reviewer` with the rulings' reasons (DEC-091 point 5)."""
     argv: list[str] = []
     if args.dry_run:
         argv.append("--dry-run")
@@ -3265,6 +3353,7 @@ def _passed_through(args: argparse.Namespace, *, review: bool) -> list[str]:
         argv.append("--yes")
     for point in args.close_unmarked:
         argv += [claim_closes.GO_AHEAD, point]
+    argv += judged_block_landing.override_argv(ruled)
     if args.no_wait:
         argv.append("--no-wait")
     elif args.wait_minutes is not None:

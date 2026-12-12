@@ -771,7 +771,7 @@ def test_a_token_under_a_brand_outside_the_chain_stays_private_and_asks_for_atte
 ) -> None:
     """The edition is no brand along its base's chain, so its base reaches none of its
     roles: read under a lock that holds both, a token the base writes under the edition's
-    name asks the base's owner for attention, and the stamp draws at its default."""
+    name asks the base's releaser for attention, and the stamp draws at its default."""
     base, edition = own_chain(tmp_path)
     add_tokens(base / BASE, given)
     brand = tokens.read_brand(base, brands_scope(base, edition))
@@ -784,7 +784,7 @@ def test_a_token_under_a_brand_outside_the_chain_stays_private_and_asks_for_atte
     assert "of the brand `test-edition@1.0.0`, which is neither this brand nor one" in (
         finding.message
     )
-    assert finding.who == "the owner of the brand `test-brand`"
+    assert finding.who == "the releaser of the brand `test-brand`"
     assert brand.resolve(STAMP, {}) == brand.resolve("background", {})
     assert STAMP not in brand.roles
     # Checked alone, with no scope that holds the edition, it asks nothing.
@@ -884,7 +884,7 @@ def test_contents_override_points_a_part_at_no_component_token() -> None:
 @pytest.mark.parametrize(
     ("status", "level", "who"),
     [
-        ("experimental", findings.ATTENTION, "the owner of `lab`"),
+        ("experimental", findings.ATTENTION, "the releaser of `lab`"),
         ("stable", findings.FACT, ""),
         ("deprecated", findings.FACT, ""),
     ],

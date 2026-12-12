@@ -112,7 +112,7 @@ Some pieces need what the engine's tools cannot compute, such as items placed on
 
 ### 9. What is outside the capability
 
-- **Live views.** A view that draws itself while it runs, such as a game's board, a web application's screens or a phone app, is not a projection of a scene. It stays outside. It may read a brand's values, which a code writer writes out as code (point 2), so it shares the brand with the pieces.
+- **Live views.** A view that draws itself while it runs, such as a game's board, a web application's screens or a phone app, is not a projection of a scene. It stays outside. It may read a brand's values, which a code writer writes out as code (point 2), so it shares the brand with the pieces; where the capability designs it, the code that builds it and its components builds them to the pictures the capability draws of them (refinement per [visual-communication:DEC-089-hand-off-to-code]).
 - **Making the art.** Drawing an illustration, modelling a 3D scene or editing a photograph is done in the tools made for it. A piece places their output, as content (point 3), or as a picture a producer makes from a model (point 8).
 - **Any one project's taste.** The capability ships principles and libraries that serve any project. A project's own brand, notations, pieces and rules of style are the project's (COR-014).
 
@@ -156,7 +156,7 @@ The capability is shipped by the methodology (COR-031), and a project installs i
 
 **Why work outside the engine runs while preparing.** If a local component is slow to write as data, people go around the tool, and that was the largest risk found in the design. Some work no general tool should do: most of one project's 59 documentation diagrams are graphs that need a layout, a ring of items needs sine and cosine, and a 3D render is a program's work. A program run while preparing keeps the engine's tools a closed set. Its output is kept and checked, so the scene does not change with the program's version or the machine.
 
-**Why live views stay outside.** A renderer projects a scene the engine computed. A game draws its board many times a second, in its own runtime, from its own state. Drawing it would make the capability a runtime of its own. Such a view needs only the brand's values, and the brand written out as code gives them.
+**Why live views stay outside.** A renderer projects a scene the engine computed. A game draws its board many times a second, in its own runtime, from its own state. Drawing it would make the capability a runtime of its own. Such a view needs only what the design decides, the brand's values, which the brand written out as code gives, and, where the capability designs it, the pictures of its components that a catalogue piece draws, to which its code builds them (refinement per [visual-communication:DEC-089-hand-off-to-code]).
 
 **Why independent.** A project that makes only slides needs no documentation capability, and an analysis keeps its own diagrams until a library covers them. A contract lets a library grow one kind of visual at a time, with nothing failing in between.
 
