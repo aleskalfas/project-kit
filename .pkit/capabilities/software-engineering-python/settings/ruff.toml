@@ -46,8 +46,8 @@ extend-select = [
     # switched off, a weak hash or cipher, an archive extracted unchecked, and a request
     # with no timeout ("A call across a network").
     "S",
-    # An error caught whole, by `except Exception`, `except BaseException` or a bare
-    # `except`, and neither raised again nor logged ("An error is raised where it is
+    # An error caught whole, by `except Exception` or `except BaseException`, and neither
+    # raised again nor logged (a bare `except` is E722, one of ruff's default rules) ("An error is raised where it is
     # found", "A handler that catches an error").
     "BLE",
     # A date and time with no zone, likely bugs: it means another moment on each machine

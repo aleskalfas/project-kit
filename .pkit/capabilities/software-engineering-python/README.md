@@ -122,7 +122,7 @@ Beyond ruff's own defaults, ruff's lint selects the families of rules below, eac
 
 - **Likely bugs,** `B`, all but B008, which refuses a call in an argument's default that frameworks such as FastAPI ask for.
 - **Security,** `S`: a command run through a shell, data from outside evaluated or unpickled, a URL opened in any scheme, a certificate check switched off, a weak hash or cipher, an archive extracted unchecked, a request with no timeout. Not an `assert`, a process started without a shell or by a program's name, a string given to a name such as `token`, read as a password, a path under `/tmp`, a draw from `random`, nor a parse by the standard library's XML parsers.
-- **An error caught whole,** `BLE`: `except Exception`, `except BaseException` or a bare `except`, neither raised again nor logged. A handler that only passes or continues is found by BLE001 alone.
+- **An error caught whole,** `BLE`: `except Exception` or `except BaseException`, neither raised again nor logged. A bare `except` is one of ruff's default rules already (`E722`). A handler that only passes or continues is found once: by BLE001, or by E722 where the `except` is bare.
 - **A date and time with no zone,** `DTZ`, such as `datetime.now()`. Not `date.today()`, a local date.
 - **Async code,** `ASYNC`, such as a blocking call that holds up every task. Not an async function that takes a timeout.
 - **A test that can pass without its behaviour,** `PT`, such as an assertion in an `except` the code never reaches, or a `pytest.raises` that holds more than the call it tests. Not how a fixture, a mark or a parametrized case is written, nor unittest's assertions.
