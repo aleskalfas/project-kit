@@ -723,6 +723,9 @@ def _unattended(
         if tree.keeps:
             run.kept.append(Removed(tree.name, False, why=tree.keeps[0].kind, kind=kind))
             continue
+        # Judging a large worktree may itself outlast the bound (point 9).
+        if late():
+            break
         removed = remove_worktree(reading, tree, passage)
         removed.kind = kind
         (run.removed_worktrees if removed.removed else run.kept).append(removed)

@@ -391,6 +391,29 @@ def test_a_pause_stops_the_kind_and_a_resume_starts_it_again(tmp_path: Path) -> 
     assert [r.item for r in resumed.removed_worktrees] == ["wt-paused"]
 
 
+def test_a_worktree_judged_past_the_bound_is_not_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone = _clone(tmp_path, CONSENTING)
+    tree = _worktree(clone, "wt-slow", "feat/slow")
+    tree.commit("work", {"a.txt": "a\n"})
+    clone.git("merge", "-q", "--ff-only", "feat/slow")
+    clone.git("push", "-q", "origin", "main")
+    cleanup.run_unattended(clone.root, now=_later())
+    _move_remote(clone, "landing")
+    seconds = [0.0]
+    judged = usage.Judge.worktree
+
+    def slow(self: usage.Judge, judging: usage.Worktree) -> None:
+        judged(self, judging)
+        seconds[0] += cleanup.RUN_SECONDS + 1
+
+    monkeypatch.setattr(usage.Judge, "worktree", slow)
+    run = cleanup.run_unattended(clone.root, now=_later(), clock=lambda: seconds[0])
+    assert not run.removed_worktrees
+    assert tree.root.is_dir()
+
+
 def test_without_a_consent_nothing_is_removed_and_the_run_still_measures(tmp_path: Path) -> None:
     clone = _clone(tmp_path)
     _worktree(clone, "wt-idle", "feat/idle")
