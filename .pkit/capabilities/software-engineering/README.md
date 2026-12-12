@@ -138,7 +138,7 @@ The conventions corpus is the project's own coding standards, kept where the pro
 - **What it holds.** It opens with the bar the code meets and where the codebase's own patterns rank among its lines. A checklist of established principles of modular code that holds up in use follows, from modules and boundaries to building a piece of work.
 - **Each line's name.** Each line ends with its name in brackets. That is the practice's common name where it has one, and otherwise a short name no other line of the page uses. A language's page names a line of this page by that name ([software-engineering:DEC-007-page-of-good-practice] points 1 and 5). `tests/test_software_engineering_page.py` fails on a line that ends with no name, and on two lines that share one.
 - **Each line's mark.** `[block]` marks a line a reviewer blocks on, and `[advisory]` marks the rest. The Security section is the exception: every line is `[block]`, and the security-reviewer's definition decides which breaks block. No block there rests on a judgement ([software-engineering:DEC-009-structure-lines-block]).
-  - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. The builder may contest such a block, and the person who authorises the merge then decides ([project-management:DEC-091-judged-blocks]). No change adds work to code already doing several jobs.
+  - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. How the builder may contest such a block is under "How a finding is tagged" below. No change adds work to code already doing several jobs.
   - **A trial line,** one that entered on neither evidence nor its standing, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
 - **How it reaches the agents.** Through the point of pages, a list of the pages of good practice that each agent reads when it runs ("The point of pages" below).
 
@@ -196,7 +196,7 @@ remove:
 - **What it commits.** It stages and commits only the paths its change touched, each by name, the answer files it wrote among them. It never stages the whole working tree, so another repository cloned inside the tree, or a file someone else left there, stays out. It may find a path changed that its change did not touch. It leaves that path unaltered and out of the commit, and names it in its hand-off.
 - **Judgement of the design** is its change's reviewers', and the `architect`'s where the work touches the big picture ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). They read the short design in the change's description. The agent invokes no reviewer, and merges nothing.
 - **Findings on its work.** It fixes each one its reviewer tags `[block]`, save a judged block it contests (below). It records each `[advisory]` one in the pull request, with how it was answered, rather than widen the fix to take it in.
-- **A judged block** it fixes, or contests in its hand-off with its reason: why what the finding names does not break the line. It contests no other block, and none a ruling upheld. Whoever runs the fix round posts the contest on the pull request. The person who authorises the merge then rules on it ([project-management:DEC-091-judged-blocks] point 2, and "How a finding is tagged" below).
+- **A judged block** it fixes, or contests in its hand-off with its reason: why what the finding names does not break the line. It contests no other block, and none a ruling upheld. Whoever runs the fix round posts the contest on the pull request ([project-management:DEC-091-judged-blocks] point 2). How the contest is ruled on is under "How a finding is tagged" below.
 - **What it does not do.** It gives no verdict and owns no corpus. It files no issue, opens no pull request as a step of the process, and starts no other agent.
 
 ### The answers it writes
@@ -284,7 +284,7 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 ### How a finding is tagged
 
-Each reviewer withholds `APPROVED` only on a failure of the change, in its remit. That is an objective failure ([software-engineering:DEC-002-code-review-panel] point 3). For `code-reviewer`, it may also be a judged block on a structural line of the general page ([software-engineering:DEC-009-structure-lines-block] points 2 and 3). Each finding opens with one of three tags, which say what it does to the merge ([project-management:DEC-028-agent-as-approver-paths]):
+Each reviewer withholds `APPROVED` only on a failure of the change, in its remit. That is an objective failure ([software-engineering:DEC-002-code-review-panel] point 3), or a `code-reviewer`'s judged block on a structural line ([software-engineering:DEC-009-structure-lines-block] points 2 and 3). Each finding opens with one of three tags, which say what it does to the merge ([project-management:DEC-028-agent-as-approver-paths]):
 
 - **`[block]`** marks a failure of the change in the reviewer's remit. It withholds `APPROVED`. It is one of two kinds:
   - **An objective failure,** one the reviewer's remit settles with no reading left to choose.
