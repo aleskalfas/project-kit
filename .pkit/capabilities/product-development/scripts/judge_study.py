@@ -25,13 +25,6 @@ from _lib.acting import Context
 from _lib.reading import as_list, as_mapping
 from _lib.writes import Refused
 
-#: Each verdict in the words a question uses.
-_SAID = {
-    support.APPLIES: "applies to",
-    support.DOES_NOT_APPLY: "does not apply to",
-    support.GOES_AGAINST: "goes against",
-}
-
 
 def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
@@ -73,12 +66,13 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     rel = research.rel if research is not None else layout.research_path(record.rel)
     files.put(rel, _research_content(hit.kind, args.id, studies))
     title = record.data.get("title", "")
+    said = support.SAID[args.verdict]
     acting.act(
         ctx,
         files,
-        f"Recorded that `{args.study}` {_SAID[args.verdict]} `{args.id}`: `{rel}`.",
-        question=f"Record that the study `{args.study}` {_SAID[args.verdict]} the {hit.kind} "
-        f"`{args.id}`, {title}?",
+        f"Recorded that `{args.study}` {said} `{args.id}`: `{rel}`.",
+        question=f"Record that the study `{args.study}` {said} the {hit.kind} `{args.id}`, "
+        f"{title}?",
         decided=args.person_decided,
     )
 

@@ -11,6 +11,9 @@
 #   written. No fingerprint of the choice covers it.
 # - `by`, `on` — who gave what it rests on, as it now reads, and the day: the person's
 #   judgement, kept beside the content, where no fingerprint covers them.
+# - `confirmed` — where the person confirmed that it still holds though a record it rests on
+#   changed: `because`, their reason, and `by` and `on`, who and the day. `pkit product confirm`
+#   writes it, taking `rests-on` again; an edit drops it. No fingerprint covers it.
 #
 # `pkit product new-choice` writes it, and `pkit product edit-choice` changes it, what it rests
 # on each time on the person's word. The body below is the reference instance: valid, the

@@ -2,8 +2,8 @@
 read with a refusal where they cannot be listed; the product a record goes into, which the location
 must hold; a record the command acts on, which the location must hold; the records a record names,
 each of the location and never of another product; and, once a principle's or a factor's words
-change, which verdicts judged it as it stood and now count for nothing. What a record rests on is
-`resting`'s."""
+change, which verdicts judged it as it stood and now count for nothing until given again or
+confirmed. What a record rests on is `resting`'s."""
 
 from __future__ import annotations
 
@@ -77,6 +77,7 @@ def stopped(of: str, record_id: str, before: model.Record, research: model.Recor
     studies = ", ".join(f"`{each.study}`" for each in gone)
     return (
         f"The verdicts on {studies} judged the {of} as it stood, and count for nothing until you "
-        f"give each again, `pkit product judge-study {record_id} <study> <verdict>`, or the {of} "
-        f"goes back to what they judged."
+        f"give each again, `pkit product judge-study {record_id} <study> <verdict>`, or confirm "
+        f"that it still holds, `pkit product confirm {record_id} --study <study> --because "
+        f"<reason>`, or the {of} goes back to what they judged."
     )

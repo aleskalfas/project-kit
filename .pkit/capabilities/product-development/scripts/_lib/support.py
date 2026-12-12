@@ -3,7 +3,7 @@ never stored (DEC-002 points 7, 8 and 10): for each study, the person's verdict 
 judged the record as it now stands, and the record's support, *researched* where a study the person
 found applies judged it as it now stands, else *assumed* (DEC-001 point 5). This is the one
 computation of what was taken against an earlier version: such a verdict counts for nothing until
-the person gives it again, and the views show it apart."""
+the person gives it again or confirms that it still holds, and the views show it apart."""
 
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from _lib import fingerprint
+from _lib import confirmation, fingerprint
+from _lib.confirmation import Confirmation
 from _lib.model import Record
 from _lib.reading import as_list, as_mapping, as_text
 
@@ -21,6 +22,13 @@ DOES_NOT_APPLY = "does-not-apply"
 GOES_AGAINST = "goes-against"
 VERDICTS = (APPLIES, DOES_NOT_APPLY, GOES_AGAINST)
 
+#: Each verdict in the words a question uses, before the record it judges.
+SAID = {
+    APPLIES: "applies to",
+    DOES_NOT_APPLY: "does not apply to",
+    GOES_AGAINST: "goes against",
+}
+
 #: A principle's or a factor's support (DEC-001 point 5).
 ASSUMED = "assumed"
 RESEARCHED = "researched"
@@ -29,13 +37,15 @@ RESEARCHED = "researched"
 @dataclass(frozen=True)
 class Verdict:
     """A study's verdict as the research file keeps it, and how its fingerprint stands against the
-    record it judged now: `fingerprint.MATCHES` where it judged the record as it now stands."""
+    record it judged now: `fingerprint.MATCHES` where it judged the record as it now stands; and
+    the person's confirmation that it still holds, where they gave one."""
 
     study: str
     verdict: str
     by: str
     on: str
     standing: str
+    confirmed: Confirmation | None = None
 
     @property
     def current(self) -> bool:
@@ -61,6 +71,7 @@ def verdicts(of: str, judged: Mapping[str, Any], research: Record | None) -> lis
                 by=as_text(study.get("by")) or "",
                 on=as_text(study.get("on")) or "",
                 standing=standing,
+                confirmed=confirmation.of(study),
             )
         )
     return found

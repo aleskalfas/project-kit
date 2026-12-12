@@ -38,7 +38,7 @@ pkit evidence add <location>/products/<product> --id <slug> --source-url <url> -
 pkit product judge-study <factor> <study> applies|does-not-apply|goes-against --person-decided
 ```
 
-A change to a factor's words leaves each verdict on it counting for nothing until given again. The command names each one: tell the person, and offer to take each again.
+A change to a factor's words leaves each verdict on it counting for nothing until given again or confirmed. The command names each one: tell the person, and offer to take each again, or to confirm it, as `looking-again.md` says. It also makes each intended experience and product choice resting on the factor need a look, which `looking-again.md` takes.
 
 ## 3. The intended experience
 
@@ -54,7 +54,7 @@ The intended experience, and what it answers, are the person's judgement (DEC-00
 pkit product state-experience <product> --intended "<words>" --interaction "<words>" [--answers <id> ...] --person-decided
 ```
 
-Run again, it changes only what it is given: each text given replaces its words, and `--answers` replaces the whole list, with no id for none. It refuses a factor of another product: each product answers its own factors and the shared principles. It keeps a fingerprint of each factor and principle it answers, taken again each time its content changes.
+Run again, it changes only what it is given: each text given replaces its words, and `--answers` replaces the whole list, with no id for none. It refuses a factor of another product: each product answers its own factors and the shared principles. It keeps a fingerprint of each factor and principle it answers, taken again each time its content changes. A change to it makes each quality and principle use of the product need a look, which `looking-again.md` takes.
 
 Show the person the result through `pkit product show <product>--experience`.
 
@@ -69,7 +69,7 @@ pkit product new-quality <product> --title "<title>" --statement "<statement>"
 pkit product edit-quality <id> [--title ...] [--statement ...]
 ```
 
-Each keeps a fingerprint of the intended experience as it stood when the quality was last written.
+Each keeps a fingerprint of the intended experience as it stood when the quality was last written. A change to a quality makes each product choice resting on it need a look.
 
 ## 5. See where it stands
 

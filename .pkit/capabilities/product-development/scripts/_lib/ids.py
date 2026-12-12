@@ -25,7 +25,7 @@ PRINCIPLE_USE_NAMESPACE = "principle-use"
 CHOICE_NAMESPACE = "choice"
 
 #: How prose names a kind whose namespace is not its name in the capability's words.
-_SPOKEN = {CHOICE_NAMESPACE: "product choice"}
+_SPOKEN = {CHOICE_NAMESPACE: "product choice", EXPERIENCE_NAMESPACE: "intended experience"}
 
 #: Each numbered kind, as its ids write it.
 PRINCIPLE_KIND = "pri"
@@ -80,7 +80,8 @@ class Named:
 
 def spoken(kind: str) -> str:
     """How prose names the kind `kind`, a namespace, in the capability's words: its words apart, as
-    `principle use`, and a choice as a product choice (DEC-001 point 4)."""
+    `principle use`, a choice as a product choice and an experience as an intended experience
+    (DEC-001 point 4)."""
     return _SPOKEN.get(kind, kind.replace("-", " "))
 
 

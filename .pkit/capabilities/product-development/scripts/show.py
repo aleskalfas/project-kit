@@ -12,8 +12,10 @@ who gave it and when, a verdict given on an earlier version shown apart since it
 a product, with its intended experience, its qualities, its factors, its principle uses and its
 product choices; the intended experience, with what it answers; a quality; a principle use, with its
 argument, its support from its principle's and the product choices that act through it, worked out
-from the choices that name it; or a product choice, with what it rests on; with who judged a
-record and when, where it is a judgement; read-only."""
+from the choices that name it; or a product choice, with what it rests on and whether it is at risk;
+with who judged a record and when, where it is a judgement, whether it needs a look, and the
+person's confirmation that it still holds, or that a verdict does, where they gave one; read-only.
+"""
 
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, fingerprint, ids, kinds, support, uses, views
+from _lib import acting, confirmation, fingerprint, ids, kinds, looks, support, uses, views
 from _lib.acting import Context
 from _lib.model import Holdings, Record
 from _lib.words import Words
@@ -30,7 +32,7 @@ from _lib.writes import Refused
 #: How a verdict that does not count reads, by how its fingerprint stands.
 _NOT_COUNTING = {
     fingerprint.DIFFERS: (
-        "given on an earlier version of the {}: counts for nothing until given again"
+        "given on an earlier version of the {}: counts for nothing until given again, or confirmed"
     ),
     fingerprint.UNKNOWN_FORM: (
         "its fingerprint is of a form this version does not know: counts for nothing"
@@ -87,6 +89,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     else:
         ctx.say(f"{record_id}  {hit.record.data.get('title', '')}")
         _fields(ctx, _WORDS[hit.kind], hit.record, "  ")
+        _looked(ctx, found.held, hit.kind, hit.record, "  ")
     ctx.say(f"  file: {hit.record.rel}")
 
 
@@ -103,13 +106,20 @@ def _judged(ctx: Context, held: Holdings, of: str, record_id: str, record: Recor
         ctx.say(f"    {each.study}  {each.verdict}  ({each.by}, {each.on})")
         if not each.current:
             ctx.say(f"      {_NOT_COUNTING.get(each.standing, 'counts for nothing').format(of)}")
+        elif each.confirmed is not None:
+            ctx.say(f"      still holds, {each.confirmed.said()}")
 
 
-def _experience(ctx: Context, held: Holdings, record: Record, indent: str = "") -> None:
-    """An intended experience: its words, and each factor and principle it answers."""
+def _experience(
+    ctx: Context, held: Holdings, record: Record, indent: str = "", *, alone: bool = True
+) -> None:
+    """An intended experience: its words, and each factor and principle it answers; and, shown
+    `alone` rather than within its product's view, which lists them, whether it needs a look."""
     ctx.say(f"{indent}{record.data.get('id', '')}  the intended experience")
     _fields(ctx, kinds.EXPERIENCE, record, f"{indent}  ")
     _who(ctx, record, f"{indent}  ")
+    if alone:
+        _looked(ctx, held, ids.EXPERIENCE_NAMESPACE, record, f"{indent}  ")
     answers = kinds.ANSWERS.ids(record.data)
     ctx.say(f"{indent}  answers:" if answers else f"{indent}  answers: none yet")
     for answer_id in answers:
@@ -125,7 +135,7 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     if experience is None:
         ctx.say(f"  no intended experience yet: `pkit product state-experience {product}`")
     else:
-        _experience(ctx, held, experience, "  ")
+        _experience(ctx, held, experience, "  ", alone=False)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     ctx.say("  qualities:" if qualities else "  qualities: none yet")
     for quality_id, record in qualities.items():
@@ -141,7 +151,9 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     choices = held.of_product(product, ids.CHOICE_NAMESPACE)
     ctx.say("  product choices:" if choices else "  product choices: none yet")
     for choice_id, record in choices.items():
-        ctx.say(f"    {views.listed_choice(choice_id, record)}")
+        ctx.say(f"    {views.listed_choice(choice_id, record, held)}")
+    for line in views.needing_a_look(looks.of_product(held, product), "  "):
+        ctx.say(line)
     ctx.say(f"  folder: {held.products[product]}")
 
 
@@ -154,6 +166,7 @@ def _use(ctx: Context, held: Holdings, use_id: str, record: Record) -> None:
     ctx.say(f"  support: {'; '.join([*said, *views.against_principle(found)])}")
     _fields(ctx, kinds.PRINCIPLE_USE, record, "  ")
     _who(ctx, record, "  ")
+    _looked(ctx, held, ids.PRINCIPLE_USE_NAMESPACE, record, "  ")
     ctx.say(
         "  product choices acting through it:"
         if found.choices
@@ -164,10 +177,14 @@ def _use(ctx: Context, held: Holdings, use_id: str, record: Record) -> None:
 
 
 def _choice(ctx: Context, held: Holdings, choice_id: str, record: Record) -> None:
-    """A product choice: its words, and each principle use, quality and factor it rests on."""
+    """A product choice: its words, whether it is at risk, and each principle use, quality and
+    factor it rests on."""
     ctx.say(f"{choice_id}  {record.data.get('title', '')}")
     _fields(ctx, kinds.CHOICE, record, "  ")
     _who(ctx, record, "  ")
+    for line in views.at_risk(held, record):
+        ctx.say(f"  {line}")
+    _looked(ctx, held, ids.CHOICE_NAMESPACE, record, "  ")
     ctx.say("  rests on:")
     for named_id in kinds.RESTS.ids(record.data):
         ctx.say(f"    {_rested_on(held, named_id)}")
@@ -197,6 +214,16 @@ def _who(ctx: Context, record: Record, indent: str) -> None:
     by, on = record.data.get(fingerprint.BY), record.data.get(fingerprint.ON)
     if by:
         ctx.say(f"{indent}judged by: {by}, {on}")
+
+
+def _looked(ctx: Context, held: Holdings, kind: str, record: Record, indent: str) -> None:
+    """Whether `record`, of the kind `kind`, needs a look, with why, and the person's confirmation
+    that it still holds, where its file keeps one."""
+    for look in looks.of(held, kind, record.data):
+        ctx.say(f"{indent}needs a look: {look.said()}")
+    confirmed = confirmation.of(record.data)
+    if confirmed is not None:
+        ctx.say(f"{indent}still holds, {confirmed.said()}")
 
 
 def _indented(text: str, indent: str) -> str:

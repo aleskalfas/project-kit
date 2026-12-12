@@ -11,8 +11,9 @@ beside it the studies found to go against it and the verdicts given on an earlie
 product, whether it states its intended experience, how many qualities, factors, principle uses and
 product choices it holds, each of its factors with its support, as a principle's, each principle use
 with its support from its principle's, beside it the product choices that act through it and the
-studies found to go against its principle, and each product choice with what it rests on (DEC-001
-point 5; DEC-002 points 7 to 11); read-only."""
+studies found to go against its principle, each product choice with what it rests on and, where it
+is at risk, the principle uses that put it there, and each of its records that needs a look, with
+why (DEC-001 point 5; DEC-002 points 7 to 11); read-only."""
 
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, ids, views
+from _lib import acting, ids, looks, views
 from _lib.acting import Context
 from _lib.model import Holdings
 
@@ -28,7 +29,8 @@ from _lib.model import Holdings
 def parser() -> argparse.ArgumentParser:
     return argparse.ArgumentParser(
         prog="pkit product status",
-        description="List the principles and the products, with their support. Read-only.",
+        description="List the principles and the products, with their support, the product "
+        "choices at risk and what needs a look. Read-only.",
     )
 
 
@@ -52,7 +54,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 def _product(ctx: Context, held: Holdings, product: str) -> None:
     """A product's lines: what it holds, then each factor with its support, each principle use
-    with its support, and each product choice with what it rests on."""
+    with its support, each product choice with what it rests on and whether it is at risk, and
+    each record that needs a look."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
@@ -71,7 +74,9 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for use_id, record in principle_uses.items():
         ctx.say(f"    {views.listed_use(use_id, record, held)}")
     for choice_id, record in choices.items():
-        ctx.say(f"    {views.listed_choice(choice_id, record)}")
+        ctx.say(f"    {views.listed_choice(choice_id, record, held)}")
+    for line in views.needing_a_look(looks.of_product(held, product), "    "):
+        ctx.say(line)
 
 
 def main() -> int:

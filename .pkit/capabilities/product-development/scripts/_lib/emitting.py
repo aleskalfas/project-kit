@@ -43,9 +43,11 @@ ORDER = (
     "experiments",
     "study",
     "verdict",
+    "because",
     "by",
     "on",
     "judged",
+    "confirmed",
     "form",
     "sha256",
 )

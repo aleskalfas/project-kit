@@ -414,7 +414,10 @@ def test_a_reference_into_another_product_written_by_hand_is_an_error_of_the_che
     experience = kept(here, EXPERIENCE_FILE)
     experience["factors"] = ["[factor:cafe--fa-001]"]
     write(here.root, EXPERIENCE_FILE, experience)
-    assert check_findings(here) == [("product", f"{EXPERIENCE_FILE}#/factors/0")]
+    assert check_findings(here) == [
+        ("product", f"{EXPERIENCE_FILE}#/factors/0"),
+        ("look", f"{EXPERIENCE_FILE}#/rests-on/cafe--fa-001"),
+    ]
 
 
 def test_a_products_record_moved_into_another_products_folder_is_an_error_of_the_check(

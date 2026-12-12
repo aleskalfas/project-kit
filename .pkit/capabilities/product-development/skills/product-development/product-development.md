@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: Guide a person through deciding what a product is and why it works for its people with the product-development capability. Record the principles of how people behave that a product rests on, set up a product with its context, its intended experience and its qualities, each principle and factor with the person's verdict on every study cited for it, argue how a principle works in the product and record its product choices with what each rests on, and see where they stand through `pkit product status` and `pkit product show`. It explains the chain in its own words, and proposes and drafts through the `pkit product` commands; every verdict is the person's, given in the agent's own conversation, and it records none without their answer. Composite skill per COR-020, a sub-procedure per step. Use when someone wants to ground a product in principles, sets up a product's context and intended experience, argues a principle use or records a product choice, or works on or comes back to what the capability holds.
+description: Guide a person through deciding what a product is and why it works for its people with the product-development capability. Record the principles of how people behave that a product rests on, set up a product with its context, its intended experience and its qualities, each principle and factor with the person's verdict on every study cited for it, argue how a principle works in the product and record its product choices with what each rests on, look again at what needs a look and confirm what still holds, and see where they stand through `pkit product status` and `pkit product show`. It explains the chain in its own words, and proposes and drafts through the `pkit product` commands; every verdict is the person's, given in the agent's own conversation, and it records none without their answer. Composite skill per COR-020, a sub-procedure per step. Use when someone wants to ground a product in principles, sets up a product's context and intended experience, argues a principle use or records a product choice, looks at what needs a look or at the product choices at risk, or works on or comes back to what the capability holds.
 metadata:
   wraps_commands:
     - pkit product status
@@ -20,10 +20,12 @@ metadata:
     - pkit product edit-principle-use
     - pkit product new-choice
     - pkit product edit-choice
+    - pkit product confirm
 composes:
   - principles.md
   - context-and-experience.md
   - principle-uses-and-choices.md
+  - looking-again.md
 gates:
   - COR-017
   - COR-020
@@ -50,7 +52,7 @@ The capability splits the work three ways ([product-development:DEC-001-product-
 
 How a project's files are kept is [product-development:DEC-002-product-data-model]. Whose answer an agent that follows this skill records, and how it explains the chain, is [product-development:DEC-004-product-guide] points 5 and 9. Every command, file and check is in `.pkit/capabilities/product-development/README.md`.
 
-This release holds principles, and products with their context, intended experience, qualities, principle uses and product choices, with the person's verdict on each study cited for a principle or a factor. The rest of the chain, experience tests and the lean-business experiments linked to a principle use, comes in later releases: explain it where asked, as "Explaining the chain" below says, and record nothing of it.
+This release holds principles, and products with their context, intended experience, qualities, principle uses and product choices, with the person's verdict on each study cited for a principle or a factor. It shows what needs a look and which product choices are at risk, and takes the person's confirmation that a record or a verdict still holds. The rest of the chain, experience tests and the lean-business experiments linked to a principle use, comes in later releases: explain it where asked, as "Explaining the chain" below says, and record nothing of it.
 
 ## Acceptance gate
 
@@ -68,7 +70,7 @@ Before you propose anything in a session, read where things stand, as the person
 pkit product status
 ```
 
-It lists each principle with its support, and beside it the studies found to go against it and the verdicts given on an earlier version, which count for nothing until given again; then each product, whether it states its intended experience, its qualities and factors, and each factor's support. Take what you say from it, worked out from the files each time. Never carry it over from memory or an earlier session.
+It lists each principle with its support, and beside it the studies found to go against it and the verdicts given on an earlier version, which count for nothing until given again or confirmed; then each product, whether it states its intended experience, its qualities and factors, each factor's and each principle use's support, each product choice with whether it is at risk, and under `needs a look` each record that does. Tell the person first what needs a look and which choices are at risk, then answer what they asked. Take what you say from it, worked out from the files each time. Never carry it over from memory or an earlier session.
 
 ## Pick the operation
 
@@ -86,6 +88,9 @@ It lists each principle with its support, and beside it the studies found to go 
 | Argue how a principle works in a product, or change the argument | `principle-uses-and-choices.md` | `new-principle-use`, `edit-principle-use` |
 | Record a product choice and what it rests on, or change it | `principle-uses-and-choices.md` | `new-choice`, `edit-choice` |
 | See a principle use, or a product choice | `principle-uses-and-choices.md` | `show`, `status` |
+| Look again at a record that needs a look, and edit or confirm it | `looking-again.md` | `status`, `show`, `confirm`, and the record's edit command |
+| Take again or confirm a verdict given on an earlier version | `looking-again.md` | `judge-study`, `confirm --study` |
+| See which product choices are at risk, and why | `looking-again.md` | `status`, `show` |
 
 Each command runs as `pkit product <command>`. Open the matching sub-procedure in this folder and follow it. The framing below applies to all of them.
 
@@ -96,11 +101,11 @@ Each command runs as `pkit product <command>`. Open the matching sub-procedure i
 Two kinds of command write the files, and you treat them differently.
 
 - **Content,** which the commands write without asking: a principle's and a quality's words, a factor's title and kind, a product choice's title and statement, and a product's id, through `new-principle`, `edit-principle`, `new-product`, `edit-factor`, `new-quality`, `edit-quality` and `edit-choice`, and the location, through `set-location`, where running it is the person's consent. Write these only as the person gave or agreed them (see "The person's words" below), then show them what the command wrote, through `pkit product show`.
-- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release they are a verdict on a study, through `judge-study`; a factor that bears on the product, and its statement, through `new-factor` and `edit-factor --statement`; the intended experience and what it answers, through `state-experience`; a principle use's argument, through `new-principle-use` and `edit-principle-use`; and what a product choice rests on, through `new-choice` and `edit-choice --rests-on`.
+- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release they are a verdict on a study, through `judge-study`; a factor that bears on the product, and its statement, through `new-factor` and `edit-factor --statement`; the intended experience and what it answers, through `state-experience`; a principle use's argument, through `new-principle-use` and `edit-principle-use`; what a product choice rests on, through `new-choice` and `edit-choice --rests-on`; and that a record or a verdict still holds, through `confirm`.
 
 ### The person's words
 
-Write what the person says in their own words: a principle's title, statement, field, mechanism, its statement in full and where it holds; a factor's title, statement and kind; the intended experience and what it answers; a quality's title and statement; a principle use's mechanism and outcome; and a product choice's title, statement and what it rests on. Where you would shorten or rephrase it, propose the new words, and write them only once the person agrees to them. The examples in `principles.md`, `context-and-experience.md` and `principle-uses-and-choices.md` show it.
+Write what the person says in their own words: a principle's title, statement, field, mechanism, its statement in full and where it holds; a factor's title, statement and kind; the intended experience and what it answers; a quality's title and statement; a principle use's mechanism and outcome; a product choice's title, statement and what it rests on; and the reason the person gives that a record or a verdict still holds. Where you would shorten or rephrase it, propose the new words, and write them only once the person agrees to them. The examples in `principles.md`, `context-and-experience.md`, `principle-uses-and-choices.md` and `looking-again.md` show it.
 
 ### Asking a judgement
 

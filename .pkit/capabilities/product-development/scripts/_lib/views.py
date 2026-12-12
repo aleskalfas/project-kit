@@ -1,8 +1,8 @@
 """What the read-only commands share, `show` and `status`: the location as the check reads it, its
-files read once, a principle's or a factor's verdicts put in words, and the line each record takes
-in a list, a principle use's and a product choice's among them, each worked out from the files and
-never stored (DEC-002 point 10). They read the location as it stands, recorded or the default, and
-record nothing."""
+files read once, a principle's or a factor's verdicts put in words, the line each record takes in a
+list, a principle use's and a product choice's among them, a product choice's risk, and the lines
+that list what needs a look, each worked out from the files and never stored (DEC-002 point 10).
+They read the location as it stands, recorded or the default, and record nothing."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib import config, ids, kinds, listing, model, support, uses
+from _lib import config, ids, kinds, listing, looks, model, risk, support, uses
 from _lib import location as locations
 from _lib.writes import Refused
 
@@ -106,9 +106,32 @@ def rests_on(record: model.Record) -> str:
     return f"rests on {', '.join(said)}" if said else "rests on nothing"
 
 
-def listed_choice(choice_id: str, record: model.Record) -> str:
-    """The line a product choice takes in a list: its id, its title, and what it rests on."""
-    return f"{choice_id}  {record.data.get('title', '')}  ({rests_on(record)})"
+def listed_choice(choice_id: str, record: model.Record, held: model.Holdings) -> str:
+    """The line a product choice takes in a list: its id, its title, what it rests on, and, where it
+    is at risk, the principle uses that put it there."""
+    beside = [rests_on(record), *at_risk(held, record)]
+    return f"{choice_id}  {record.data.get('title', '')}  ({'; '.join(beside)})"
+
+
+def at_risk(held: model.Holdings, record: model.Record) -> list[str]:
+    """Whether the product choice `record` is at risk, and through which principle uses, each with
+    its support (DEC-001 point 5); empty where it is not."""
+    found = risk.of(held, record)
+    if not found:
+        return []
+    return [f"at risk: {', '.join(f'`{each.use}` {each.support}' for each in found)}"]
+
+
+def needing_a_look(found: dict[str, looks.Needs], indent: str) -> list[str]:
+    """The lines that list each record of `found` that needs a look, each with why, under a head;
+    none where nothing does."""
+    if not found:
+        return []
+    lines = [f"{indent}needs a look:"]
+    for record_id, needs in found.items():
+        said = "; ".join(look.said() for look in needs.looks)
+        lines.append(f"{indent}  {record_id}  {ids.spoken(needs.kind)}: {said}")
+    return lines
 
 
 def _many(kind: str) -> str:

@@ -6,16 +6,18 @@ it cannot read, a file of the location's kinds outside it, a file whose name and
 product's record or findings file outside its product's folder, a record naming a record of another
 product, a study a research file names that its folder's evidence file does not hold, and a research
 or findings file serving, or a record naming, a kind of record the location holds none of, which
-the core only warns of. Each finding's label is listed in the README's "The check"."""
+the core only warns of; and, as a warning, each judgement that needs a look (`looks`). What is at
+risk, a factor's support and the findings taken against an earlier version are the status's, never
+the check's. Each finding's label is listed in the README's "The check"."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from _lib import config, ids, kinds, layout, listing, model
+from _lib import config, fingerprint, ids, kinds, layout, listing, looks, model
 from _lib import location as locations
-from _lib.findings import ERROR, Finding, ordered
+from _lib.findings import ERROR, WARNING, Finding, ordered
 from _lib.reading import as_list, as_mapping
 from _lib.root import CONFIG
 
@@ -58,6 +60,7 @@ def check(root: Path) -> Report:
     found.extend(_names(held))
     found.extend(_products(held))
     found.extend(_named_nothing(held))
+    found.extend(_looks(held))
     for served_id, research in held.research.items():
         found.extend(_studies(root, research))
         served = model.served_by(research)
@@ -161,6 +164,22 @@ def _named_nothing(held: model.Holdings) -> list[Finding]:
                     f"holds no {ids.spoken(each.kind)}"
                 )
                 found.append(Finding(ERROR, f"{record.rel}#{each.pointer}", message, "refers"))
+    return found
+
+
+def _looks(held: model.Holdings) -> list[Finding]:
+    """Each record a judgement rests on that asks for a look at it, as a warning (DEC-002 point
+    11)."""
+    found: list[Finding] = []
+    for record_id, needs in looks.everything(held).items():
+        for look in needs.looks:
+            message = (
+                f"the {ids.spoken(needs.kind)} `{record_id}` needs a look: {look.said()}; edit it, "
+                f"or confirm that it still holds, `pkit product confirm {record_id} --because "
+                f"<reason>`"
+            )
+            place = f"{needs.record.rel}#/{fingerprint.RESTS_ON}/{look.ground}"
+            found.append(Finding(WARNING, place, message, "look"))
     return found
 
 

@@ -36,7 +36,7 @@ It prints the id it gave. Show the person the principle through `pkit product sh
 pkit product edit-principle <id> [--title "<title>"] [--statement ...] [--field ...] [--mechanism ...] [--in-full ...] [--where-it-holds ...] [--clear in-full|where-it-holds]
 ```
 
-Each field given replaces its words whole, and its id stays. A verdict given on the principle as it stood counts for nothing once its words change, until the person gives it again (DEC-002 point 7). The command names each such verdict. Tell the person, and offer to take each again, as step 4 says.
+Each field given replaces its words whole, and its id stays. A verdict given on the principle as it stood counts for nothing once its words change, until the person gives it again or confirms that it still holds (DEC-002 point 7). The command names each such verdict. Tell the person, and offer to take each again, as step 4 says, or to confirm it, as `looking-again.md` says. A change to a principle's words also makes each principle use of it, and each intended experience that answers it, need a look: the command names them as warnings, and `looking-again.md` takes them.
 
 ## 4. A verdict on each study
 

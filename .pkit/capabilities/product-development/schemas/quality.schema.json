@@ -3,7 +3,7 @@
   "$id": "quality.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A quality — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--qu-<NNN>.yaml` (product-development DEC-002 point 8): one character or way of acting the product must have for the interaction its intended experience states, such as calm, or forgiving. It rests on that experience, and keeps its fingerprint as it stood when the quality was last written, beside its content (point 7). That the file's name repeats its id, and that it lies in its product's folder, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `quality` namespace, each quality one entry named by its `id`, which `[quality:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--qu-<NNN>.yaml` (product-development DEC-002 point 8): one character or way of acting the product must have for the interaction its intended experience states, such as calm, or forgiving. It rests on that experience, and keeps its fingerprint as it stood when the quality was last written, beside its content (point 7). Where one of them changes, it needs a look, and the person edits it or confirms, with a reason, that it still holds, kept under `confirmed`. That the file's name repeats its id, and that it lies in its product's folder, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `quality` namespace, each quality one entry named by its `id`, which `[quality:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -37,6 +37,10 @@
     "rests-on": {
       "description": "The fingerprint of the product's intended experience, by its id.",
       "$ref": "product-shapes.schema.json#/$defs/rests-on"
+    },
+    "confirmed": {
+      "description": "The person's confirmation that the quality still holds though a record it rests on changed since it was last written: its reason, who gave it and the day. An edit that takes its fingerprints again drops it.",
+      "$ref": "product-shapes.schema.json#/$defs/confirmation"
     }
   }
 }

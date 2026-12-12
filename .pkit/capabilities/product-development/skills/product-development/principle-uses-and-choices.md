@@ -29,7 +29,7 @@ Its support starts from its principle's, *assumed* or *researched*, and adds wha
 pkit product edit-principle-use <id> [--mechanism ...] [--outcome ...] [--person-decided]
 ```
 
-Each field given replaces its words whole, and each change is the person's judgement, asked as step 1 says. Its principle never changes: for another principle, argue another principle use.
+Each field given replaces its words whole, and each change is the person's judgement, asked as step 1 says. Its principle never changes: for another principle, argue another principle use. A change to the argument makes each product choice resting on it need a look, which `looking-again.md` takes. Where the principle use itself needs a look, because its principle or the intended experience changed, editing it is one way to take the look; confirming it is the other.
 
 ## 3. Record a product choice
 
@@ -57,7 +57,7 @@ pkit product show <id>
 pkit product status
 ```
 
-`show` on a principle use gives its argument, its support and the product choices that act through it. `show` on a product choice gives each record it rests on. `show` on a product lists its principle uses and product choices with the rest. `status` lists, under each product, each principle use with its support and how many product choices act through it, and each product choice with what it rests on. Read them to the person as they print.
+`show` on a principle use gives its argument, its support and the product choices that act through it. `show` on a product choice gives each record it rests on. `show` on a product lists its principle uses and product choices with the rest. `status` lists, under each product, each principle use with its support and how many product choices act through it, and each product choice with what it rests on and whether it is at risk, which `looking-again.md` explains. Read them to the person as they print.
 
 ## Example
 

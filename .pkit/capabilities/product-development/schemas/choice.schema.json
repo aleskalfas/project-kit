@@ -3,7 +3,7 @@
   "$id": "choice.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A product choice — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--ch-<NNN>.yaml` (product-development DEC-002 points 4 and 7; DEC-001 point 1): one thing the product is or does, such as the home screen showing progress first, and the principle uses, qualities and factors of its product it rests on, one at least, each by a reference. It keeps the fingerprint of each as it stood when the choice was last written, beside its content (point 7). What it rests on is the person's judgement (DEC-001 point 3), so it keeps who gave it and the day, beside its content, where no fingerprint covers them (point 10). That each record it names is of its own product, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `choice` namespace, each product choice one entry named by its `id` (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--ch-<NNN>.yaml` (product-development DEC-002 points 4 and 7; DEC-001 point 1): one thing the product is or does, such as the home screen showing progress first, and the principle uses, qualities and factors of its product it rests on, one at least, each by a reference. It keeps the fingerprint of each as it stood when the choice was last written, beside its content (point 7). Where one of them changes, it needs a look, and the person edits it or confirms, with a reason, that it still holds, kept under `confirmed`. What it rests on is the person's judgement (DEC-001 point 3), so it keeps who gave it and the day, beside its content, where no fingerprint covers them (point 10). That each record it names is of its own product, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `choice` namespace, each product choice one entry named by its `id` (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -88,6 +88,10 @@
     "on": {
       "description": "The day they gave it.",
       "$ref": "product-shapes.schema.json#/$defs/day"
+    },
+    "confirmed": {
+      "description": "The person's confirmation that the product choice still holds though a record it rests on changed since it was last written: its reason, who gave it and the day. An edit that takes its fingerprints again drops it.",
+      "$ref": "product-shapes.schema.json#/$defs/confirmation"
     }
   }
 }
