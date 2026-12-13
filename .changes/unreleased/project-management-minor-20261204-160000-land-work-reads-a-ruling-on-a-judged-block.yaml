@@ -1,0 +1,20 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  Two commands post a contest of a judged block and the person's ruling on
+  it, on the pull request, in the form DEC-091 point 4 gives: `contest-block
+  <PR> --reviewer <name> --reason "…"` with the builder's reason, and
+  `rule-contest <PR> --reviewer <name> (--for-builder | --upheld) --reason
+  "…"` with the person's. Each reads the block from the reviewer's latest
+  verdict, and `--finding <words>` names one where that verdict holds more.
+  `land-work` reads them at each run. Where every `[block]` finding of a
+  reviewer's verdict is a judged block a ruling for the builder names, it
+  goes on, and passes `done-work` its own `--bypass-reviewer` for that
+  reviewer, with each ruling's reason, which the override's audit quotes. A
+  contest with no ruling stops it waiting on the person, with the new exit
+  13. A run authorised up front merges past a ruling only if it found the
+  ruling when it started, and an authorisation for an earlier head never
+  covers a merge past one at a later head. The pm skill names the two
+  commands, and a change ruled for the builder no longer waits in Review.

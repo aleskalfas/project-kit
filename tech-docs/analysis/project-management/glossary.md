@@ -509,6 +509,22 @@ TERM-journal:
           - COR-059#1
           - COR-001
           - COR-010
+TERM-judged-block:
+  name: judged block
+  noun-forms: [judged blocks]
+  status: active
+  definition: "finding that withholds an approval where, on a reading, what it names on the diff breaks a line its document marks as stopping the merge"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/judged_blocks.py
+        record:
+          - project-management:DEC-091#1
+          - COR-050#12
+          - COR-055#4
+          - COR-055#5
+          - COR-057#3
 TERM-kind-of-work:
   name: kind of work
   noun-forms: [kinds of work]
@@ -1348,6 +1364,16 @@ Explained in [VIEW-the-issue-lifecycle](domain-model/030-the-issue-lifecycle.md#
 - **Audit comment:** a comment on GitHub that carries a reason, or the [versions](../core/glossary.md#term-version--version) of a write. Where the journal is kept, the journal is the canonical record, and the comments project it ([DEC-049 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-049-audit-journal-model.md#1-where-the-canonical-audit-trail-lives-follows-the-projects-journal-setting)).
 - **The timeline:** GitHub's own record of each label added or removed. Where no journal is kept, the timeline is the canonical record (DEC-049 point 1).
 - **A journal kept in one clone:** one the project does not commit. It records only the moves made from that [clone](#term-clone--clone), and goes with the clone (DEC-049 point 1).
+
+## TERM-judged-block — judged block
+
+**Example:** a [reviewer](../core/glossary.md#term-reviewer--reviewer) judges by a page whose blocking line reads "a function does one job". Its [verdict](#term-verdict--verdict) on #1712's [pull request](../core/glossary.md#term-pull-request--pull-request) holds `[block] (judged: a function does one job)`, naming the CSV export the [change](../core/glossary.md#term-change--change) adds as the function's third job ([DEC-091 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#1-a-judged-block)).
+
+**Distinctions:**
+
+- **Any other `[block]` finding:** one not written in the judged block's form, `[block] (judged: <the line>)`. Only a judged block may be contested (DEC-091 point 1).
+- **A `[person]` finding:** one that cites an accepted [rule](../core/glossary.md#term-rule--rule) of a rule set. A judged block judges a line of another document, such as a page of good practice, and never a rule (DEC-091 point 1).
+- **An `[advisory]` finding on a blocking line:** one that names nothing on the diff it sees break the line (DEC-091 point 1).
 
 ## TERM-kind-of-work — kind of work
 

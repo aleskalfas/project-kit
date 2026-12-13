@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "code-record.schema.json",
   "title": "The record of written code — visual-communication capability",
-  "description": "Formal shape of `<out>.record.yaml`, beside the code a code writer wrote (DEC-005 point 7, DEC-006 point 5): the fingerprint of the declaration, the values written and the writer's version (form 1), the hash of the code written, and what is only recorded. `pkit visual write-code` writes it. Document-shaped schema. Companion per COR-018.",
+  "description": "Formal shape of `<out>.record.yaml`, beside the code a code writer wrote (DEC-005 point 7, DEC-006 point 5): the fingerprint of the declaration, the values written and the writer's version (form 1), the hash of the code written, each file a writer wrote in a folder beside it with its hash, and what is only recorded. `pkit visual write-code` writes it. Document-shaped schema. Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -28,6 +28,17 @@
     "sha256": {
       "description": "The hash of the code file as written.",
       "$ref": "defs.schema.json#/$defs/sha256"
+    },
+    "files": {
+      "description": "Each file a code writer wrote in the folder beside the code, by its path within that folder, with its hash as written (DEC-091 point 6). Only a writer that writes such a folder, such as `dtcg`, writes it.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9.-]*(/[a-z0-9][a-z0-9.-]*)*$"
+      },
+      "additionalProperties": {
+        "$ref": "defs.schema.json#/$defs/sha256"
+      }
     },
     "recorded": {
       "$ref": "defs.schema.json#/$defs/recorded"

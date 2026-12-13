@@ -4941,6 +4941,9 @@ class _AnchoredPoints:
     """
 
     def __init__(self, target_root: Path, tree: RepositoryTree | None) -> None:
+        # `refs` imports this module, so it is imported here rather than at the top.
+        from project_kit.refs import adr_folder_once
+
         self.root = target_root
         self.tree = tree
         self._listing: RepositoryTree | None = None
@@ -4948,6 +4951,7 @@ class _AnchoredPoints:
         self._records: dict[str, RecordPoints | None] = {}
         self._named: dict[str, str | None] = {}
         self._paths: dict[str, str | None] = {}
+        self._adr_folder = adr_folder_once(target_root)
 
     def record_named(self, path: str) -> str | None:
         """The record anchor that names the file at `path`, as the friction checks read it
@@ -5000,7 +5004,9 @@ class _AnchoredPoints:
         from project_kit.friction_check import record_file
 
         if record not in self._paths:
-            self._paths[record] = record_file(self.root, self.files, record)
+            self._paths[record] = record_file(
+                self.root, self.files, record, adr_folder=self._adr_folder
+            )
         return self._paths[record]
 
     def _read(self, rel: str) -> RecordPoints | None:

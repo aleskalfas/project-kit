@@ -1209,14 +1209,17 @@ FINDING_TAGS = (
 
 #: What the brief says of the rulings on a pull request (DEC-091 point 4): a
 #: reviewer of a later head is given them, and raises no finding one decided.
-#: The brief names where they are, not their text, since the command that
-#: posts them in their form is project-kit#3769's.
+#: The brief names where they are and the form `contest-block` and
+#: `rule-contest` post them in (`_lib.judged_blocks.render`), not their text.
 RULINGS = (
     "A builder may have contested a judged block at an earlier head, and the person who "
     "authorises the merge may have ruled on it. Each contest and each ruling is a comment "
-    "on the pull request carrying `<!-- pkit-audit -->`, naming the reviewer, the head of "
-    "the verdict, the line the finding judged and the finding's first line; a ruling says "
-    "whether it upheld the finding or ruled for the builder, with the person's reason. "
+    "on the pull request that `pkit pm contest-block` or `pkit pm rule-contest` posted. It "
+    "opens with `<!-- pkit-audit -->` and a headline, which for a ruling says whether it "
+    "upheld the finding or ruled for the builder. It then names the reviewer and the head "
+    "of the verdict, the line the finding judged and the finding's first line, and gives "
+    "the builder's or the person's reason. A marker line, `<!-- pkit-judged-block v=1 "
+    "kind=contest ... -->` or `kind=ruling`, closes it with the same values. "
     "Read them with `gh pr view {pr} --comments` before you write your findings. Raise no "
     "finding a ruling decided for the builder. A finding a ruling upheld that the head "
     "still breaks stays a block: raise it again and name the ruling, since no builder "

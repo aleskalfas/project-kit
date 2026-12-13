@@ -53,9 +53,14 @@ COMPONENT = "component"
 #: takes, so nothing that names a family may name it (DEC-032 points 1 and 6).
 ORDER = "order"
 
-#: Names no library takes: the piece's own word for `use`, and the component tokens' group.
-#: The top groups of the shared roles are reserved too, read from the foundations.
-RESERVED_LIBRARY_NAMES = (PIECE, COMPONENT)
+#: The group the private tokens a code writer carries out lie under, which no library and
+#: no top group of the shared roles takes (DEC-004 point 7, DEC-091 point 2).
+PRIVATE = "private"
+
+#: Names no library takes: the piece's own word for `use`, the component tokens' group, and
+#: the group of private tokens carried out. The top groups of the shared roles are reserved
+#: too, read from the foundations.
+RESERVED_LIBRARY_NAMES = (PIECE, COMPONENT, PRIVATE)
 
 _NAME = re.compile(NAME)
 _SEGMENT = re.compile(SEGMENT)
