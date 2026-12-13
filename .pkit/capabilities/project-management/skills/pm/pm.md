@@ -124,6 +124,7 @@ Every validation in every operation is tagged with a severity token read from th
 
 - **`hard-reject`** — refuse the operation; surface the failed rule and the failing input; end. No `--bypass` form.
 - **`bypassable-with-audit`** — refuse by default. With `--bypass "<reason>"` carrying a non-empty reason, post the audit comment template from the validation-severity schema on the affected issue or PR (filled with the reason) **before** the mutation runs, then run the mutation. The comment names no authoriser beside the account that posts it, and no email ([project-management:DEC-078-one-actor-per-act] point 2).
+  - **A git operation no command runs.** No command runs a force-push or `git commit --no-verify`, so none checks their rules in the git-conventions schema. Before you force-push a feature branch after a person's review, or commit with `--no-verify` on the person's authorisation, run `pkit pm record-bypass <N> --rule <name> --reason "<reason>" --yes` on the issue or pull request, naming the rule by its `name` in the schema's `force-push` entry. It posts the audit comment; build none yourself. Run the git operation only once it exits 0, and never where it refuses or cannot post.
 - **`warning`** — emit the one-line warning, complete the operation, move on.
 
 Operations never aggregate severities silently — every triggered rule produces its own response. Hard rejects abort early; bypassable rules wait for the user; warnings emit but proceed.

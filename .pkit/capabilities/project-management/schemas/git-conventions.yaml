@@ -138,13 +138,20 @@ conventions:
       shared branch (including integration branches) with no
       exceptions. `--no-verify` is not used unless the user explicitly
       authorises it (matches the audit-trail discipline elsewhere).
+      No command runs these git operations, so none checks their rules:
+      an agent records a bypass of a `bypassable-with-audit` rule here,
+      by its `name`, with `record-bypass` before it runs the operation
+      (project-management DEC-103 point 5).
     rules:
       - rule: "Force-push on `main` or any shared branch (including `integration/*`) is refused."
         severity: "[validation-severity:hard-reject]"
+        name: "force-push.shared-branch"
       - rule: "Force-push on a feature branch after a human review has landed is refused without bypass."
         severity: "[validation-severity:bypassable-with-audit]"
+        name: "force-push.after-review"
       - rule: "`--no-verify` on commits or pushes is refused without user authorisation."
         severity: "[validation-severity:bypassable-with-audit]"
+        name: "no-verify"
 
 branch_slug_derivation:
   steps:
