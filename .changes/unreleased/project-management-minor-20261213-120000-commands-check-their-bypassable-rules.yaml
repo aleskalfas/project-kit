@@ -1,0 +1,19 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  Each bypassable rule `open-pr`, `edit-issue` and `create-issue` can check is
+  now checked by the command, and bypassed only through its flag, which posts
+  the audit comment through the capability's audit writer (DEC-103 point 5).
+  `open-pr` refuses a pull request to the default branch for a closing issue
+  whose body carries an `Integration:` marker, and `--bypass "<reason>"` opens
+  it, the reason posted on each such issue first. `edit-issue` refuses an edit
+  that removes the marker from a child of the branch's owner, and
+  `--bypass-marker "<reason>"` writes it, the reason posted on the issue first.
+  `create-issue` and `edit-issue` take `--bypass "<reason>"` for a finding of
+  the title and body checks declared bypassable-with-audit; `create-issue`
+  posts its reason on the new issue as soon as it is filed, and exits 5 where
+  it could not. `edit-issue --force` now clears a hard-reject finding alone. The
+  README, the pm skill's severity dispatch and its validate-body procedure say
+  so.

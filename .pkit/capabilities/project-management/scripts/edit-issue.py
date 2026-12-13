@@ -79,12 +79,25 @@ be told whether the branch still holds the issue. A Task leaves its integration
 branch only by being closed as not planned and filed anew outside it. With the key
 off, nothing of this is read.
 
+A body edit that removes the `Integration:` marker from a child of the branch's
+owner, an issue under the one whose body first names the branch, is refused at
+the severity `body-format.yaml`'s `removal_authorisation_severity` gives it,
+bypassable-with-audit: a child leaves the branch's scope only on the person's
+word (`git-conventions.yaml`'s `propagation_rule`). An issue whose owner cannot
+be told is taken for a child. `--bypass-marker "<reason>"` writes it, posting
+the reason on the issue as an audit comment first (project-management DEC-103
+point 5). Where the refusal above, of an edit that takes the issue off a branch
+that has not merged, applies, no flag clears it.
+
 Refuses on hard-reject validation findings, and on any a schema declares
-bypassable-with-audit (no rule it checks is today); warns on warning-level
-findings. The `--force` flag is the operator override of either refusal
-(the `--force` layer per DEC-046 — distinct from the reason-based `--bypass`
-mechanism), recording an audit comment, save the refusal of an edit that takes
-the issue off an integration branch, which it does not clear.
+bypassable-with-audit; warns on warning-level findings. `--force` is the
+operator override of a hard-reject finding (the `--force` layer per DEC-046
+point 2), recording an audit comment, save the refusal of an edit that takes the
+issue off an integration branch, which it does not clear. `--bypass "<reason>"`
+is the override of a bypassable-with-audit finding of the title and body checks,
+the marker's removal aside: the reason is posted on the issue as an audit
+comment before the edit (DEC-046 point 1, DEC-103 point 5). `--force` clears no
+such finding.
 
 Membership gate per DEC-021 runs at startup.
 
@@ -106,14 +119,16 @@ Or via the dispatcher (per COR-021):
 
 Exit codes:
   0  edited (or dry-run reported, or nothing to change)
-  1  membership refusal / validation refusal / a milestone edit that would
+  1  membership refusal / validation refusal, a bypassable finding with no
+     bypass among them / a milestone edit that would
      move the issue in the lifecycle or orphan its parent-ref / the clash
      guard refused an issue another instance owns / this clone's seat could
      not be confirmed / a move into a pool off a terminal without --yes / the
      writer refused a wait or its removal
   2  usage error (issue not found; no mode specified; milestone matches no
      open milestone)
-  3  gh failure, or a write of a wait failed or was cut short
+  3  gh failure, an audit comment a bypass posts among them, or a write of a
+     wait failed or was cut short
 """  # noqa: E501 — a usage line is a command, kept whole
 
 from __future__ import annotations
@@ -140,10 +155,12 @@ from _lib import (
     body_rules,
     bootstrap_gate,
     build_claims,
+    bypass_audit,
     claim_filing,
     containment,
     decision_ids,
     instance_claims,
+    integration_marker,
     pools,
     provenance,
     session_guard,
@@ -307,12 +324,12 @@ def main() -> int:
         "--force",
         action="store_true",
         help=(
-            "Operator override of the validation findings that refuse an edit, "
-            "hard-reject or bypassable-with-audit, with an audit comment (the "
-            "`--force` layer per DEC-046 — a hard-reject is force-overridable "
-            "out of band, distinct from the `--bypass` mechanism). Default: "
-            "refuse on either. It does not clear an edit that takes the issue "
-            "off an integration branch that has not merged (DEC-085 point 8)."
+            "Operator override of the hard-reject validation findings that refuse "
+            "an edit, with an audit comment (the `--force` layer per DEC-046 point "
+            "2 — a hard-reject is force-overridable out of band). It clears no "
+            "bypassable-with-audit finding, which --bypass or --bypass-marker "
+            "clears, and no edit that takes the issue off an integration branch "
+            "that has not merged (DEC-085 point 8)."
         ),
     )
     parser.add_argument(
@@ -323,9 +340,31 @@ def main() -> int:
             "Bypass the clash guard, which refuses an edit of an issue another "
             "instance owns (bypassable-with-audit per DEC-014, DEC-035 point 6): "
             "the reason is posted on the issue as an audit comment before the edit. "
-            "Qualified per DEC-046, since the validation stop is a second gate: it "
-            "refuses a finding declared bypassable-with-audit as it refuses a "
-            "hard-reject one, and --force writes past both."
+            "Qualified per DEC-046, since --bypass is the validation stop's."
+        ),
+    )
+    parser.add_argument(
+        "--bypass",
+        default=None,
+        metavar="REASON",
+        help=(
+            "Write past the bypassable-with-audit findings of the title and body "
+            "checks, the marker's removal aside (DEC-014, DEC-046 point 1): the "
+            "reason is posted on the issue as an audit comment before the edit "
+            "(DEC-103 point 5). Pass it on the person's word."
+        ),
+    )
+    parser.add_argument(
+        "--bypass-marker",
+        default=None,
+        metavar="REASON",
+        help=(
+            "Remove the `Integration:` marker from a child of the branch's owner, "
+            "which is refused otherwise (bypassable-with-audit; a child leaves the "
+            "branch's scope only on the person's word): the reason is posted on the "
+            "issue as an audit comment before the edit (DEC-103 point 5). It does "
+            "not clear an edit that takes the issue off a branch that has not merged "
+            "(DEC-085 point 8)."
         ),
     )
     parser.add_argument(
@@ -603,10 +642,20 @@ def main() -> int:
                 issue_types=issue_types,
                 classification=classification,
             )
+            # An edit that removes a child's integration marker (DEC-103 point 5).
+            findings += _marker_findings(
+                args.issue_number,
+                before=current_body,
+                after=new_body,
+                capability_root=capability_root,
+                config=config,
+                issue_types=issue_types,
+                classification=classification,
+                body_format=body_format,
+            )
         _print_findings(findings)
 
     has_hard_reject = any(f.severity == SEVERITY_HARD_REJECT for f in findings)
-    has_bypassable = any(f.severity == SEVERITY_BYPASSABLE for f in findings)
 
     # An edit that takes the issue off an integration branch not merged is refused
     # whatever the flags: DEC-085 point 8 rejects the audited way off a branch while
@@ -619,13 +668,21 @@ def main() -> int:
         )
         return 1
 
-    if (has_hard_reject or has_bypassable) and not args.force:
-        sev = "hard-reject" if has_hard_reject else "bypassable-with-audit"
+    if has_hard_reject and not args.force:
         print(
-            f"\n[refused] validation surfaced {sev} findings. "
+            "\n[refused] validation surfaced hard-reject findings. "
             "Pass --force to write anyway (records an audit comment).",
             file=sys.stderr,
         )
+        return 1
+
+    # Each bypassable finding refuses unless its own flag gives the person's reason
+    # (DEC-046 point 1, DEC-103 point 5): --bypass-marker the marker's removal,
+    # --bypass the rest. Each reason is posted on the issue before the edit.
+    bypasses = _bypasses(findings, args)
+    unbypassed = [bypass for bypass in bypasses if not bypass.why]
+    if unbypassed:
+        _refuse_unbypassed(unbypassed)
         return 1
 
     # The clash guard (DEC-035 point 6), before anything is written: an edit of
@@ -634,6 +691,9 @@ def main() -> int:
     stop = _clash_guard(args, capability_root=capability_root, config=config, invoker=invoker)
     if stop is not None:
         return stop
+
+    for bypass in bypasses:
+        print(f"  bypass:        {bypass.flag} posts its reason on the issue before the edit")
 
     if args.dry_run:
         print("\n[dry-run] gh would be invoked; nothing written.")
@@ -651,14 +711,24 @@ def main() -> int:
             return 0
 
     # Audit comment on --force.
-    if (has_hard_reject or has_bypassable) and args.force:
+    if has_hard_reject and args.force:
         audit_lines = [
             "[audit] edit applied despite validation findings (--force):",
         ]
         for f in findings:
-            if f.severity in (SEVERITY_HARD_REJECT, SEVERITY_BYPASSABLE):
+            if f.severity == SEVERITY_HARD_REJECT:
                 audit_lines.append(f"  - [{f.severity}] {f.label}: {f.detail}")
         if not _gh_comment(args.issue_number, "\n".join(audit_lines), config):
+            return 3
+
+    # Each bypass's audit comment, before anything of the edit is written.
+    for bypass in bypasses:
+        if not _post_bypass(args.issue_number, bypass, capability_root, config):
+            print(
+                f"error: the audit comment {bypass.flag} posts could not be written, so "
+                "nothing of the edit was written.",
+                file=sys.stderr,
+            )
             return 3
 
     # The audit comment first, so the record of who moved it and why survives
@@ -987,6 +1057,97 @@ def _leave_findings(
             for reason in reasons
         ),
     ]
+
+
+# ---- bypasses (DEC-046 point 1, DEC-103 point 5) --------------------
+
+#: The writers of a bypass's audit comment, as its key names them.
+CHECKS_BYPASS_WRITER = "edit-issue-checks-bypass"
+MARKER_BYPASS_WRITER = "edit-issue-marker-bypass"
+
+
+def _marker_findings(
+    issue_number: int,
+    *,
+    before: str,
+    after: str,
+    capability_root: Path,
+    config: dict,
+    issue_types: dict,
+    classification: dict,
+    body_format: dict,
+) -> list[Finding]:
+    """The finding on an edit that removes the integration marker from a child of
+    the branch's owner, at the severity `body-format.yaml` gives the removal; none
+    where the edit keeps the marker, which reads nothing of the issue's ancestors."""
+    token = (body_format.get("integration_marker") or {}).get("removal_authorisation_severity")
+
+    def owner_of(number: int, slug: str) -> int | str:
+        run = _waits_run(
+            capability_root=capability_root,
+            config=config,
+            issue_types=issue_types,
+            classification=classification,
+        )
+        return run.reader.owner_of(number, slug)
+
+    found = integration_marker.removal(
+        issue_number,
+        before=before,
+        after=after,
+        owner_of=owner_of,
+        severity=_severity_from_token(token) if token else SEVERITY_BYPASSABLE,
+    )
+    return [Finding(*found)] if found is not None else []
+
+
+def _bypasses(findings: list[Finding], args: argparse.Namespace) -> list[bypass_audit.Bypass]:
+    """The bypassable findings, grouped by the flag that clears them: the marker's
+    removal by --bypass-marker, every other by --bypass."""
+    bypassable = [f for f in findings if f.severity == SEVERITY_BYPASSABLE]
+    groups = (
+        (
+            "--bypass-marker",
+            args.bypass_marker,
+            MARKER_BYPASS_WRITER,
+            [f for f in bypassable if f.label == integration_marker.REMOVED],
+        ),
+        (
+            "--bypass",
+            args.bypass,
+            CHECKS_BYPASS_WRITER,
+            [f for f in bypassable if f.label != integration_marker.REMOVED],
+        ),
+    )
+    return [
+        bypass_audit.Bypass(
+            flag,
+            bypass_audit.reason(given),
+            writer,
+            tuple((f.severity, f.label, f.detail) for f in grouped),
+        )
+        for flag, given, writer, grouped in groups
+        if grouped
+    ]
+
+
+def _refuse_unbypassed(unbypassed: list[bypass_audit.Bypass]) -> None:
+    print("", file=sys.stderr)
+    for line in bypass_audit.refusal_lines(unbypassed, target="the issue"):
+        print(line, file=sys.stderr)
+
+
+def _post_bypass(
+    issue_number: int, bypass: bypass_audit.Bypass, capability_root: Path, config: dict
+) -> bool:
+    return bypass_audit.post_bypass(
+        capability_root,
+        config,
+        "issue",
+        issue_number,
+        bypass,
+        act=f"An edit of #{issue_number} is written past these findings ({bypass.flag}):",
+    )
 
 
 # ---- milestone move (#1049) -----------------------------------------

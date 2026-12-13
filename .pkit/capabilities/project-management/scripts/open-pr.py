@@ -45,6 +45,14 @@ Inputs:
     carries one — both its markers and the heading directly above — is dropped,
     with a warning. A start marker with no end marker draws a warning, and the
     text stays as it is.
+  * The base of a closing issue that names an integration branch (DEC-013): an
+    issue whose body carries an `Integration: integration/<slug>` marker opens
+    its pull request against that branch, so a pull request to the default
+    branch for such an issue, as `--base` may ask, is refused at
+    bypassable-with-audit (`git-conventions.yaml`'s `pr_target_rule`). `--bypass
+    "<reason>"` opens it anyway, on the person's word: the reason is posted on
+    each such issue as an audit comment before the pull request opens
+    (project-management DEC-103 point 5).
   * `--doc-impact-from-friction` (opt-in) — fill an unwritten `## Doc
     impact` (the template's placeholder, empty, or absent) with one line
     counting the documents the change's answers are on, pointing at the change
@@ -63,9 +71,10 @@ Or via the dispatcher (per COR-021):
 
 Exit codes:
   0  PR opened (or dry-run reported)
-  1  membership refusal / validation refusal
+  1  membership refusal / validation refusal / a pull request to the default
+     branch for an issue that names an integration branch, without --bypass
   2  usage error (not on a feature branch; closing issue not found)
-  3  gh failure
+  3  gh failure, the audit comment of --bypass among them (nothing opened)
 """  # noqa: E501 — a usage line is a command, kept whole
 
 from __future__ import annotations
@@ -90,6 +99,7 @@ import contextlib
 from _lib import (
     axis_labels,
     bootstrap_gate,
+    bypass_audit,
     classification_rules,
     default_branch,
     doc_impact,
@@ -223,6 +233,18 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--bypass",
+        default=None,
+        metavar="REASON",
+        help=(
+            "Open a pull request to the default branch for a closing issue whose "
+            "body names an integration branch, which is refused otherwise "
+            "(bypassable-with-audit per DEC-014, DEC-013's pr_target_rule): the "
+            "reason is posted on each such issue as an audit comment before the "
+            "pull request opens (DEC-103 point 5). Pass it on the person's word."
+        ),
+    )
+    parser.add_argument(
         "--capability-root",
         type=Path,
         default=None,
@@ -307,9 +329,12 @@ def main() -> int:
         return 2
     # Every other closing issue must exist too — a typo would otherwise ride
     # into the body as a `Closes #N` that closes the wrong issue on merge.
+    closing_records = {issue_number: issue}
     for other in closing_issues[1:]:
-        if _gh_get_issue(other, config) is None:
+        record = _gh_get_issue(other, config)
+        if record is None:
             return 2
+        closing_records[other] = record
 
     issue_title = str(issue.get("title", ""))
     issue_labels = [
@@ -341,6 +366,19 @@ def main() -> int:
     except default_branch.Unanswered as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+
+    # A closing issue that names an integration branch opens its pull request
+    # against that branch (DEC-013); the default branch is refused unless --bypass
+    # gives the person's reason, posted on each such issue before the PR opens.
+    try:
+        off_branch = _integration_issues_off_branch(closing_records, base, config)
+    except default_branch.Unanswered as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    bypass_why = bypass_audit.reason(args.bypass)
+    if off_branch and not bypass_why:
+        _refuse_off_branch(off_branch, base)
+        return 1
 
     # Build the PR body.
     body = _build_pr_body(
@@ -425,6 +463,11 @@ def main() -> int:
         print(f"  doc impact: {doc_impact_note}")
     if args.draft:
         print("  draft:   yes")
+    for number, slug in off_branch:
+        print(
+            f"  bypass:  #{number} names `integration/{slug}`; --bypass posts the reason on "
+            "it before the PR opens"
+        )
 
     if args.dry_run:
         print("\n[dry-run] gh would be invoked; nothing written.")
@@ -434,6 +477,18 @@ def main() -> int:
         if reply not in ("y", "yes"):
             print("aborted.", file=sys.stderr)
             return 0
+
+    # The bypass's audit comment lands first, so the record survives a failed open.
+    for number, slug in off_branch:
+        if not _post_off_branch_audit(
+            capability_root, config, number, slug, branch=branch, base=base, why=bypass_why
+        ):
+            print(
+                f"error: the audit comment --bypass posts on #{number} could not be written, "
+                "so no pull request was opened.",
+                file=sys.stderr,
+            )
+            return 3
 
     url = _gh_pr_create(
         title=pr_title,
@@ -467,6 +522,72 @@ def main() -> int:
 
 
 # ---- conventions helpers -------------------------------------------
+
+
+#: The writer of the audit comment a pull request to the default branch posts, for
+#: an issue that names an integration branch, as its key names it.
+OFF_BRANCH_AUDIT_WRITER = "open-pr-integration-base"
+
+
+def _integration_issues_off_branch(
+    closing_records: Mapping[int, Mapping[str, Any]], base: str, config: dict
+) -> list[tuple[int, str]]:
+    """Each closing issue, with its branch's slug, whose body names an integration
+    branch while the pull request opens against the default branch (DEC-013).
+    Asks the default branch only where an issue names a branch; raises
+    `default_branch.Unanswered` where it cannot be told."""
+    marked = [
+        (number, slug)
+        for number, record in closing_records.items()
+        if (slug := infer.integration_slug(str(record.get("body") or "")))
+    ]
+    if not marked or base != default_branch.name(config):
+        return []
+    return marked
+
+
+def _refuse_off_branch(off_branch: list[tuple[int, str]], base: str) -> None:
+    print(
+        f"[refused] open-pr: a pull request to the default branch `{base}` for an issue that "
+        "names an integration branch opens against that branch (DEC-013; "
+        "bypassable-with-audit):",
+        file=sys.stderr,
+    )
+    for number, slug in off_branch:
+        print(f"  - #{number} carries `Integration: integration/{slug}`", file=sys.stderr)
+    print(
+        "  → open it against its integration branch (leave --base out), or, on the person's "
+        'word, pass --bypass "<reason>": the reason is posted on each issue above as an audit '
+        "comment before the pull request opens.",
+        file=sys.stderr,
+    )
+
+
+def _post_off_branch_audit(
+    capability_root: Path,
+    config: dict,
+    number: int,
+    slug: str,
+    *,
+    branch: str,
+    base: str,
+    why: str,
+) -> bool:
+    """Post, on issue ``number``, the audit comment of a pull request from ``branch``
+    opened against the default branch ``base`` while the issue names
+    ``integration/<slug>``."""
+    return bypass_audit.post(
+        capability_root,
+        config,
+        "issue",
+        number,
+        writer=OFF_BRANCH_AUDIT_WRITER,
+        why=why,
+        act=(
+            f"A pull request from `{branch}` for #{number} opens against the default branch "
+            f"`{base}`, while #{number} carries `Integration: integration/{slug}` (DEC-013)."
+        ),
+    )
 
 
 def _branch_pattern(git_conventions: dict) -> str | None:

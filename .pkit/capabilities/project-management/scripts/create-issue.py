@@ -135,6 +135,13 @@ before anything is written. The consent is recorded in an audit comment on the
 Task. An `after_create_issue` hook that assigns a Milestone is handed this
 run's `--yes`, and asks the same way.
 
+A finding of the title and body checks at bypassable-with-audit refuses the
+filing, as a hard-reject one does, unless `--bypass "<reason>"` gives the
+person's reason (DEC-046 point 1, project-management DEC-103 point 5); a
+hard-reject one still refuses. No comment can precede the issue, so the reason
+is posted on it as an audit comment as soon as it is filed, before any other
+write of the filing; one not posted is a step the filing requires (exit 5).
+
 Membership predicate per DEC-021 runs at startup; closed mode refuses
 non-members with the standard structured refusal.
 
@@ -170,9 +177,10 @@ Exit codes:
      filed)
   4  issue created, but --from-report link failed, and every write the filing
      requires was made (issue NOT rolled back; remediation command printed)
-  5  issue created, but a later step its filing requires failed: its card was
-     not added to the board, or, where the board carries the state, its first
-     Status was not written. Taken too where the --from-report link failed
+  5  issue created, but a later step its filing requires failed: the audit
+     comment of --bypass was not posted, its card was not added to the board,
+     or, where the board carries the state, its first Status was not written.
+     Taken too where the --from-report link failed
      beside it, the message naming each (issue NOT rolled back)
 """
 
@@ -203,6 +211,7 @@ from _lib import (
     body_rules,
     bootstrap_gate,
     build_claims,
+    bypass_audit,
     claim_filing,
     classification_rules,
     containment,
@@ -412,6 +421,18 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--bypass",
+        default=None,
+        metavar="REASON",
+        help=(
+            "File past the bypassable-with-audit findings of the title and body "
+            "checks (DEC-014, DEC-046 point 1), which refuse the filing otherwise; "
+            "a hard-reject finding still refuses. The reason is posted on the new "
+            "issue as an audit comment as soon as it is filed, before any other "
+            "write of the filing (DEC-103 point 5). Pass it on the person's word."
+        ),
+    )
+    parser.add_argument(
         "--capability-root",
         type=Path,
         default=None,
@@ -577,13 +598,17 @@ def main() -> int:
     for severity, label, detail in title_findings:
         if severity not in title_rules.BLOCKING_SEVERITIES:
             print(f"[{severity}] {label}: {detail}", file=sys.stderr)
-    refusals = [f for f in title_findings if f[0] in title_rules.BLOCKING_SEVERITIES]
+    # A bypassable finding refuses unless --bypass gives the person's reason, which
+    # is posted on the issue once it is filed (DEC-103 point 5).
+    bypass_why = bypass_audit.reason(args.bypass)
+    refusals, bypassed = bypass_audit.split(title_findings, bypass_why)
     if refusals:
         for severity, label, detail in refusals:
             print(
                 f"error: composed title {full_title!r} refused [{severity}] {label}: {detail}",
                 file=sys.stderr,
             )
+        _say_bypass(refusals)
         return 2
 
     # The hierarchy MODE the substrate-map declares (loaded above) governs
@@ -901,6 +926,7 @@ def main() -> int:
     planned = _plan_waits(
         args,
         body,
+        bypass_why=bypass_why,
         records=cited_records,
         capability_root=capability_root,
         config=config,
@@ -913,6 +939,7 @@ def main() -> int:
     if isinstance(planned, int):
         return planned
     body = planned.body
+    bypassed += planned.bypassed
 
     # The body rules (DEC-010), read from body-format.yaml by the reader
     # validate-issue and edit-issue share: each section the type requires, and
@@ -921,15 +948,10 @@ def main() -> int:
     # template-stamped body is checked as a body file is: the schema, not the
     # template, is the contract.
     body_findings = body_rules.check(body, args.type, body_format)
-    body_refusals = body_rules.blocking(body_findings)
-    for severity, label, detail in body_findings:
-        if (severity, label, detail) not in body_refusals:
-            print(f"[{severity}] {label}: {detail}", file=sys.stderr)
-    if body_refusals:
-        for severity, label, detail in body_refusals:
-            print(f"error: body refused [{severity}] {label}: {detail}", file=sys.stderr)
-        print("error: nothing was filed.", file=sys.stderr)
+    body_refusals, body_bypassed = bypass_audit.split(body_findings, bypass_why)
+    if not _report_body_findings(body_findings, body_refusals):
         return 2
+    bypassed += body_bypassed
 
     # Residual-placeholder check at create-phase (DEC-031).
     # Emits warnings when the composed body is still the raw skeleton so
@@ -1018,6 +1040,8 @@ def main() -> int:
         print("  waits on:   nothing  (declared in its Dependencies section)")
     if pool_move.asks:
         print(f"  pool:       {pool_move.said()}  (the person's consent, DEC-061 point 6)")
+    for severity, label, _detail in bypassed:
+        print(f"  bypass:     [{severity}] {label}  (its reason posted on the issue once filed)")
     print(f"  assignee:   {assignee}")
     print(f"  labels:     {', '.join(labels)}")
     # Instance ownership (DEC-035): None unless this clone set an instance id,
@@ -1133,6 +1157,15 @@ def main() -> int:
     # written above is the record (the universal spine, DEC-039 D3). A single
     # decision point; the textual ref is written regardless of mode.
     new_issue_number = _extract_issue_number_from_url(issue_url)
+    # The bypass's audit comment, the first write after the filing, which no comment
+    # can precede (DEC-103 point 5). One not posted is a step the filing requires.
+    later_failed: list[str] = []
+    if bypassed and not _post_bypass(
+        capability_root, config, new_issue_number, bypass_why, bypassed
+    ):
+        later_failed.append(
+            f"the audit comment of --bypass, its reason {bypass_why!r}, was not posted on it"
+        )
     if new_issue_number is not None:
         # One-time immutable filing-version comment (DEC-041): the
         # load-bearing record of the version this issue was born under.
@@ -1215,7 +1248,6 @@ def main() -> int:
     # The links of the waits asked for, once the issue is filed and its body names
     # them, so a write cut short leaves it held (ADR-109 point 9). A link not
     # written is a later step that failed: the issue stands, and the wait is named.
-    later_failed: list[str] = []
     if new_issue_number is not None:
         later_failed.extend(_write_waits(planned, new_issue_number))
 
@@ -1319,6 +1351,8 @@ class PlannedWaits:
     body: str
     writer: wait_writes.Writer
     awaited: tuple[int, ...]
+    #: The findings on the body that --bypass let the filing pass.
+    bypassed: tuple[body_rules.Finding, ...] = ()
 
 
 def _plan_waits(
@@ -1332,11 +1366,13 @@ def _plan_waits(
     substrate_map: axis_labels.SubstrateMap | None,
     parent_number: int | None,
     records: decision_ids.Reader,
+    bypass_why: str = "",
     milestone: int | str | None = None,
 ) -> PlannedWaits | int:
     """Check each `--waits-on`, write what the body carries of the waits, and report
     what the body's waits say (``_lib/wait_filing``) and what its claims on deferred
-    builds and its watch say (``_lib/claim_filing``). The exit code where the filing
+    builds and its watch say (``_lib/claim_filing``), a bypassable finding passing
+    where ``bypass_why`` gives the reason of --bypass. The exit code where the filing
     is refused, nothing filed."""
     selection = axis_labels.waits_selection(substrate_map)
     key = waits_key.read(capability_root)
@@ -1409,16 +1445,63 @@ def _plan_waits(
         parents=_parents_named(body, parent_number, milestone),
         owed=lambda: build_claims.owed_on_default_branch(root),
     )
-    refusals = body_rules.blocking(findings)
+    refusals, bypassed = bypass_audit.split(findings, bypass_why)
+    if not _report_body_findings(findings, refusals):
+        return 2
+    return PlannedWaits(body, writer, awaited, tuple(bypassed))
+
+
+def _report_body_findings(
+    findings: list[body_rules.Finding], refusals: list[body_rules.Finding]
+) -> bool:
+    """Print each finding on the body, the ``refusals`` as refusals; False where
+    any refuses, and nothing is filed."""
     for severity, label, detail in findings:
         if (severity, label, detail) not in refusals:
             print(f"[{severity}] {label}: {detail}", file=sys.stderr)
-    if refusals:
-        for severity, label, detail in refusals:
-            print(f"error: body refused [{severity}] {label}: {detail}", file=sys.stderr)
-        print("error: nothing was filed.", file=sys.stderr)
-        return 2
-    return PlannedWaits(body, writer, awaited)
+    if not refusals:
+        return True
+    for severity, label, detail in refusals:
+        print(f"error: body refused [{severity}] {label}: {detail}", file=sys.stderr)
+    _say_bypass(refusals)
+    print("error: nothing was filed.", file=sys.stderr)
+    return False
+
+
+def _say_bypass(refusals: list[body_rules.Finding]) -> None:
+    """Name --bypass where a refusal holds a bypassable finding."""
+    if any(severity == bypass_audit.BYPASSABLE for severity, _label, _detail in refusals):
+        print(
+            'error: on the person\'s word, --bypass "<reason>" files past each '
+            "bypassable-with-audit finding: the reason is posted on the new issue as an "
+            "audit comment as soon as it is filed.",
+            file=sys.stderr,
+        )
+
+
+#: The writer of the audit comment of --bypass, as its key names it.
+BYPASS_AUDIT_WRITER = "create-issue-checks-bypass"
+
+
+def _post_bypass(
+    capability_root: Path,
+    config: dict[str, Any],
+    number: int | None,
+    why: str,
+    bypassed: list[body_rules.Finding],
+) -> bool:
+    """Post, on the issue just filed, the audit comment of the findings --bypass let
+    the filing pass."""
+    return bypass_audit.post(
+        capability_root,
+        config,
+        "issue",
+        number,
+        writer=BYPASS_AUDIT_WRITER,
+        why=why,
+        act=f"#{number} was filed past these findings (--bypass):",
+        findings=bypassed,
+    )
 
 
 def _write_waits(planned: PlannedWaits, number: int) -> list[str]:

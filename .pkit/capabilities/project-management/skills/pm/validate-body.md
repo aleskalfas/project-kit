@@ -9,7 +9,7 @@ Sub-procedure of the pm composite skill (`pm.md` in this folder). Per [project-m
 - On first interaction with an inherited issue (filed before the capability was installed, or filed in a different repo) — surfaces every rule violation as a starting point for the operator to fix.
 - As a CI gate when the adopter wires the script into a PR check (the script's `--json` output is designed for that).
 
-This operation **does not mutate** the issue. It reports findings; the caller decides whether to edit the body (then re-validate), bypass (with audit; not yet automated in v0.3.x), or accept the warnings.
+This operation **does not mutate** the issue. It reports findings; the caller decides whether to edit the body (then re-validate), bypass a `bypassable-with-audit` finding through the command that writes the body ("Bypassing a finding" below), or accept the warnings.
 
 ## What the script enforces
 
@@ -62,6 +62,6 @@ Direct-path is equivalent:
 
 The LLM's only judgment before invoking is which issue to validate. Everything downstream is the script's job — pass the issue number through and surface the result.
 
-## Forward-looking note — bypass flag
+## Bypassing a finding
 
-`bypassable-with-audit` severity findings (per [project-management:DEC-014-validation-severity-model]) are recognised by the script today but the `--bypass "<reason>"` invocation form is a follow-up. When it lands, this sub-procedure walks the audit-comment ceremony before the bypassing mutation runs.
+This script changes nothing, so it takes no bypass. A `bypassable-with-audit` finding (per [project-management:DEC-014-validation-severity-model]) is bypassed through the command that writes the body (project-management DEC-103 point 5): `create-issue --bypass "<reason>"` when filing, `edit-issue --bypass "<reason>"` when editing. Pass it only on the person's word, with their reason. The command posts the reason on the issue as an audit comment before it writes, so post none yourself. A `hard-reject` finding is not bypassed: fix the body.
