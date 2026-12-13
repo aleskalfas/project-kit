@@ -52,7 +52,7 @@ overturns:
 ### 5. Only the capability's commands write an audit comment, and an override goes through them
 
 - **Checked where the change is made.** A rule a severity lets be bypassed is checked by the capability's command that makes the change the rule governs, and an agent overrides it only through that command's bypass flag, by the convention of [project-management:DEC-046-override-flag-convention] point 1.
-- **Posted by its one writer.** The audit comment is posted before the change by the writer DEC-049 point 4 names for it, its text built by the composer. An agent builds no audit comment's text itself.
+- **Posted by its one writer.** The audit comment is posted before the change by the writer DEC-049 point 4 names for it, its text built by the composer; where the change files the issue it would be posted on, it is the new issue's first write after filing. An agent builds no audit comment's text itself.
 - **An operation no command runs is recorded before it runs.** Where the change a bypassable rule governs is an operation none of the capability's commands runs, such as a git operation the conventions of [project-management:DEC-013-branch-and-pr-conventions] govern, an agent records the bypass with one command, `record-bypass`, naming the issue or pull request, the rule and the reason, and runs the operation only after it posted. `record-bypass` is that audit comment's one writer, through the audit-log facility's builder (DEC-044); it records and checks nothing else.
 
 ## Rationale
