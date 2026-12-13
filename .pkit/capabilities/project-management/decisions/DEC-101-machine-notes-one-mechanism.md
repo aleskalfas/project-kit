@@ -1,7 +1,7 @@
 ---
 id: DEC-101
 title: One mechanism writes and reads every note the capability's commands read in the tracker
-status: proposed
+status: accepted
 date: 2026-12-11
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---

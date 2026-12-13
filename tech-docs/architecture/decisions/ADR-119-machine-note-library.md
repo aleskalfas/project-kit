@@ -1,7 +1,7 @@
 ---
 id: ADR-119
 title: The machine-note library lives in project-management's code, below the seams that judge each note
-status: proposed
+status: accepted
 date: 2026-12-11
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
