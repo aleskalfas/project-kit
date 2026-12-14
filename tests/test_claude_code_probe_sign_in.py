@@ -739,6 +739,20 @@ def test_the_means_deny_each_variable_the_run_carries_and_each_sign_in_file(
     assert "Read(//proc/**)" not in mac_denies
 
 
+def test_the_header_names_the_sandbox_runtimes_release_from_its_package(
+    probe: ModuleType, tmp_path: Path
+) -> None:
+    package = tmp_path / "lib" / "node_modules" / "@anthropic-ai" / "sandbox-runtime"
+    (package / "dist").mkdir(parents=True)
+    (package / "package.json").write_text('{"version": "0.0.83"}\n', encoding="utf-8")
+    (package / "dist" / "cli.js").write_text("", encoding="utf-8")
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "srt").symlink_to(package / "dist" / "cli.js")
+    assert probe.runtime_release(str(tmp_path / "bin" / "srt")) == "0.0.83"
+    assert probe.runtime_seen(str(tmp_path / "bin" / "srt")).endswith("release 0.0.83")
+    assert probe.runtime_seen(None) == "none: the checks are not run"
+
+
 def test_the_means_deny_each_usual_copy_that_exists_and_inside_a_run_only_whether_it_reads(
     probe: ModuleType, tmp_path: Path, home: Path
 ) -> None:

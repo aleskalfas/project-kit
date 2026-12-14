@@ -2019,6 +2019,29 @@ def header_facts(
     ]
 
 
+def runtime_release(srt: str) -> str | None:
+    """The sandbox runtime's release, read from the package beside its executable, since
+    the routes to a check are declared by it (ADR-119 point 3); None where none is found."""
+    for folder in Path(srt).resolve().parents:
+        package = folder / "package.json"
+        if not package.is_file():
+            continue
+        try:
+            data = json.loads(package.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return str(data["version"]) if data.get("version") else None
+    return None
+
+
+def runtime_seen(srt: str | None) -> str:
+    """The sandbox runtime the checks run under, for the probe's header."""
+    if srt is None:
+        return "none: the checks are not run"
+    release = runtime_release(srt)
+    return f"{_home(srt)}, release {release}" if release else f"{_home(srt)}, release unknown"
+
+
 def proxy_seen(person: dict[str, str], address: str | None) -> str:
     """What the run's proxy is, for the probe's header."""
     own = person_proxy(person)
@@ -2337,6 +2360,7 @@ def main(argv: list[str] | None = None) -> int:
         facts = header_facts(
             version, roles, header.real, setting, scrub, store_seen, proxy_seen(person, address)
         )
+        facts.append(("observed", "the sandbox runtime the checks run under", runtime_seen(srt)))
         print_facts(facts, redact)
         probe = Probe(person, harness, found, sys.platform, args.limit, srt, address, store)
         failed = probe_forms(probe, root, runs_asked, redact, scratches)
