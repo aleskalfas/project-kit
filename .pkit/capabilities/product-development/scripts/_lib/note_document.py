@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import ids
+from _lib import copies, ids
 from _lib.reading import ReadError, load_yaml
 from _lib.writes import Refused
 
@@ -67,6 +67,9 @@ CONTENT = ("question", "researcher", "findings", "leads", "pictures")
 
 #: The schemes a picture's own address may use.
 _SCHEMES = ("https://", "http://")
+
+#: Why the save refuses an address of a report's that its Markdown copy cannot link.
+_UNLINKED = "holds a space, a line break, `<`, `>` or `\\`, and the report's copy cannot link it"
 
 
 @dataclass(frozen=True)
@@ -136,7 +139,8 @@ def source(root: Path, given: Path) -> Path:
 def read(text: str, where: str) -> Document:
     """The document in `text`, the file `where`. Raises Refused where it is none: no YAML mapping,
     a key it does not know, a question or findings that are no words, a researcher named by no
-    name, or records that are no list of mappings, one of them with a note of its own."""
+    name, or records that are no list of mappings, one of them with a note of its own; and, for a
+    report, a record's address or a picture's that its Markdown copy cannot link."""
     try:
         data = load_yaml(text, where)
     except ReadError as exc:
@@ -175,6 +179,14 @@ def read(text: str, where: str) -> Document:
             f"`{where}`: its `part` is no slug of lower-case words joined by single hyphens, such "
             f"as `roadside-repairs`"
         )
+    if part is not None:
+        for record in records:
+            address = record.get("source_url")
+            if isinstance(address, str) and not copies.linkable(address):
+                raise Refused(
+                    f"`{where}`: its record `{record.get('id')}` gives a `source_url` that "
+                    f"{_UNLINKED}"
+                )
     return Document(
         words["question"],
         researcher,
@@ -238,6 +250,10 @@ def _pictures(value: object, where: str) -> tuple[Mapping[str, str], ...]:
                 raise Refused(
                     f"`{where}`: its `pictures` entry {index} gives an `address` that is no web "
                     f"address"
+                )
+            if not copies.linkable(address):
+                raise Refused(
+                    f"`{where}`: its `pictures` entry {index} gives an `address` that {_UNLINKED}"
                 )
             kept["address"] = address
         kept["caption"] = _words(picture, "caption", "pictures", index, where)

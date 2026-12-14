@@ -84,6 +84,8 @@ PAGE = {
     "excerpt": "A gallery of reminder screens from popular habit apps.\n",
 }
 QUESTION = "What kinds of reminder do habit apps send?"
+#: An address that, written as a link, would end the link early and add a heading of its own.
+BREAKING = "https://example.org/a.png>)\n\n# Injected heading"
 LEAD = {"question": "Do people silence a reminder they did not choose?", "why": "Two apps say so."}
 PICTURE = {
     "page": "reminder-gallery",
@@ -263,6 +265,9 @@ def test_a_report_sent_twice_writes_once(here: World) -> None:
         (EXPLORATION, {"part": None}, "names the `part`"),
         (EXPLORATION, {"pictures": [{**PICTURE, "page": "gone-page"}]}, "`[ev:gone-page]`"),
         (EXPLORATION, {"pictures": [{**PICTURE, "address": "file:///x.png"}]}, "no web address"),
+        (EXPLORATION, {"pictures": [{**PICTURE, "address": BREAKING}]}, "cannot link"),
+        (EXPLORATION, {"pictures": [{**PICTURE, "address": "https://a.org/b c"}]}, "cannot link"),
+        (EXPLORATION, {"records": [{**RECORD, "source_url": BREAKING}, PAGE]}, "cannot link"),
         (EXPLORATION, {"leads": [{"question": "Why?"}]}, "gives no words as `why`"),
         (PRINCIPLE, {"part": None, "pictures": None}, "only a report"),
     ],
@@ -297,6 +302,12 @@ def test_a_report_waits_until_the_person_sets_it_aside(here: World) -> None:
     assert check_findings(here) == []
 
 
+def test_a_report_the_location_does_not_hold_is_named_a_report(here: World) -> None:
+    explored(here)
+    gone = f"{EXPLORATION}--09-gone"
+    _refused(here, "research_set_aside", gone, DECIDED, said=f"holds no report `{gone}`")
+
+
 def test_a_verdict_on_a_reports_source_is_refused(here: World) -> None:
     explored(here)
     reported(here)
@@ -316,6 +327,11 @@ def test_show_covers_an_exploration_and_its_reports(here: World) -> None:
 
 
 # --- following a lead -------------------------------------------------------------------------
+
+
+def test_show_task_is_refused_for_what_is_no_exploration(here: World) -> None:
+    explored(here)
+    _refused(here, "show", PRODUCT, "--task", said=f"holds no exploration `{PRODUCT}`")
 
 
 def test_an_exploration_follows_a_reports_lead(here: World) -> None:
@@ -372,6 +388,26 @@ def test_each_copy_is_written_with_its_record(here: World) -> None:
     copy = (here.root / EXPLORATION_COPY).read_text(encoding="utf-8")
     assert f"set aside by {PERSON} on 2026-12-11" in copy
     assert check_findings(here) == []
+
+
+def test_a_held_address_the_copy_cannot_link_writes_no_markdown_of_its_own(here: World) -> None:
+    explored(here)
+    reported(here)
+    evidence = kept(here, EVIDENCE_OF_PRODUCT)
+    records = [
+        {**record, "source_url": BREAKING} if record["id"] == RECORD["id"] else record
+        for record in evidence["records"]
+    ]
+    write(here.root, EVIDENCE_OF_PRODUCT, {**evidence, "records": records})
+    second = document(
+        here, "second.yaml", part="reminder-times", pictures=None, leads=None, records=[]
+    )
+    reported(here, EXPLORATION, second)
+    copy = (here.root / FOLDER / "notes" / f"{EXPLORATION}--02-reminder-times.md").read_text(
+        encoding="utf-8"
+    )
+    assert f"- `{RECORD['id']}`: {RECORD['title']}, read on" in copy
+    assert "# Injected heading" not in copy
 
 
 def test_a_copy_edited_by_hand_is_warned_of(here: World) -> None:

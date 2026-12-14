@@ -93,11 +93,11 @@ def parser() -> argparse.ArgumentParser:
 def run(args: argparse.Namespace, ctx: Context) -> None:
     found = views.seen(ctx.root)
     record_id = str(args.id)
-    if found is not None and record_id in found.held.products:
-        _product(ctx, found.held, record_id)
-        return
     if args.task:
         _task(ctx, found, record_id)
+        return
+    if found is not None and record_id in found.held.products:
+        _product(ctx, found.held, record_id)
         return
     if found is not None and record_id in found.held.notes:
         _note(ctx, found.held, found.held.notes[record_id])

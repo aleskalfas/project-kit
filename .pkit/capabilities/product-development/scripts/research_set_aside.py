@@ -48,7 +48,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     held = recording.held(files)
     note = held.notes.get(note_id)
     if note is None:
-        raise Refused(f"`{held.location}/` holds no research note `{note_id}`")
+        what = "report" if ids.read_report(note_id) is not None else "research note"
+        raise Refused(f"`{held.location}/` holds no {what} `{note_id}`")
     served = model.served_by(note)
     hit = held.find(served[1]) if served is not None else None
     if served is None or hit is None or hit.kind != served[0]:
