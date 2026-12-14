@@ -31,7 +31,7 @@ KINDS = {
 #: it under.
 SERVED = (ids.PRINCIPLE_NAMESPACE, ids.FACTOR_NAMESPACE)
 
-#: The kinds a research note, and a research file, may serve, each by the key it names it under: a
+#: The kinds a research note, and a research file, may serve, each by the key it names it under: an
 #: exploration's reports are notes serving it, and its research file keeps only the reports
 #: set aside, never a verdict (DEC-005 points 2 and 3).
 NOTES_SERVE = (*SERVED, ids.EXPLORATION_NAMESPACE)
