@@ -107,6 +107,7 @@ pkit:
         - src/project_kit/artefact_parts.py
         - src/project_kit/workspace_usage.py
         - src/project_kit/workspace_cleanup.py
+        - src/project_kit/workspace_statistics.py
         - src/project_kit/worktree_parking.py
         - src/project_kit/merged_heads.py
         - .pkit/migrations/backbone/2.0.0/001-sync-force-ignored.sh

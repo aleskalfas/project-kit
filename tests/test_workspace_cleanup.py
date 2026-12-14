@@ -335,12 +335,28 @@ def test_a_keep_that_is_never_set_aside_is_refused(tmp_path: Path) -> None:
     assert named.refused and "never set aside" in named.refused[0]
 
 
-def test_parse_items_binds_each_set_aside_to_the_item_before_it() -> None:
-    items, aside = cleanup.parse_items(["a", "--set-aside", "locked", "b", "--set-aside=large"])
-    assert items == ["a", "b"]
-    assert aside == {"a": ["locked"], "b": ["large"]}
-    with pytest.raises(cleanup.CleanupRefused):
-        cleanup.parse_items(["--set-aside", "locked"])
+def test_workspace_clean_binds_each_set_aside_to_the_item_before_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone = _clone(tmp_path)
+    monkeypatch.chdir(clone.root)
+    called: dict[str, object] = {}
+
+    def run_named(
+        start: Path, items: list[str], *, set_aside: dict[str, list[str]], **_: object
+    ) -> cleanup.Named:
+        called.update(items=items, set_aside=set_aside)
+        return cleanup.Named()
+
+    monkeypatch.setattr(cleanup, "run_named", run_named)
+    runner = CliRunner()
+    done = runner.invoke(
+        main, ["workspace", "clean", "a", "--set-aside", "locked", "b", "--set-aside=large"]
+    )
+    assert done.exit_code == 0, done.output
+    assert called == {"items": ["a", "b"], "set_aside": {"a": ["locked"], "b": ["large"]}}
+    refused = runner.invoke(main, ["workspace", "clean", "--set-aside", "locked"])
+    assert refused.exit_code == 2
 
 
 # ---- unattended, on the standing consent (points 8 and 9) ---------------------------------

@@ -412,7 +412,7 @@ def _set_place(common: Path, name: str) -> None:
         _write_json(common / PLACE, {"last": name})
 
 
-def _removing(common: Path) -> str | None:
+def half_removed(common: Path) -> str | None:
     with contextlib.suppress(OSError, ValueError, AttributeError):
         return cast(str | None, _read_json(common / REMOVING).get("worktree"))
     return None
@@ -702,7 +702,7 @@ def _unattended(
     worktree_kinds = armed & {FINISHED, UNTOUCHED}
     if worktree_kinds:
         _expire(run, reading, moment)
-    half = _removing(common)
+    half = half_removed(common)
     if half is not None:
         run.half_removed.append(half)
     order = sorted(reading.worktrees, key=_cheap_latest)
@@ -1246,160 +1246,7 @@ def run_for_lander(start: Path, *, seconds: float = LANDER_SECONDS) -> list[str]
     return [*run.words, run.line(), *run.said, *run.warning]
 
 
-# ---- the statistics ------------------------------------------------------------------------
-
-
-def usage_lines(reading: usage.Reading, root: Path) -> list[str]:
-    """The statistics, largest first (point 1)."""
-    now = reading.now
-    limit, written = space_limit(root)
-    total = reading.total()
-    out = [
-        f"Total: {usage.human(total)} of {written} (cleanup.space-limit), "
-        f"{usage.human(reading.rebuildable())} in folders a tool rebuilds"
-    ]
-    if total > limit:
-        out.append("  past the limit")
-    for tree in sorted(reading.worktrees, key=lambda t: -t.size):
-        out.append(_tree_line(tree, now))
-        for keep in tree.keeps:
-            files = ", ".join(f"{p} ({usage.human(s)})" if s else p for p, s in keep.files[:5])
-            set_aside = " — may be set aside by name" if keep.settable else ""
-            out.append(
-                f"    kept: {keep.kind}: {keep.why}{': ' + files if files else ''}{set_aside}"
-            )
-    entries = list(reading.entries)
-    for tree in reading.worktrees:
-        if tree.keeps:
-            entries += tree.entries
-    for entry in sorted(entries, key=lambda e: -e.size):
-        keeps = entry.keeps(now)
-        age = entry.age_days(now)
-        status = ", ".join(k.kind for k in keeps) or (
-            "untouched for 14 days" if entry.old(now) else "in use"
-        )
-        out.append(f"  {entry.item}: {usage.human(entry.size)}, {age} days, {status}")
-    for copy in sorted(reading.parked, key=lambda p: p.time):
-        past = " (past its 90 days)" if copy.expired(now) else ""
-        out.append(f"  {copy.item}: {usage.human(copy.size)} parked{past}")
-    return out
-
-
-def _tree_line(tree: usage.Worktree, now: float) -> str:
-    if not tree.exists:
-        return (
-            f"  {tree.name}: its folder is gone; name `record:{tree.name}` to remove git's record"
-        )
-    finished = (
-        f"finished ({tree.finished})" if tree.finished else f"not finished: {tree.unfinished}"
-    )
-    branch = f"branch {tree.branch!r}" if tree.branch else "no branch"
-    safe = "" if tree.keeps else " — looks safe to remove"
-    return (
-        f"  {tree.name} ({branch}, {tree.state}): {usage.human(tree.size)}, "
-        f"{tree.age_days(now)} days, {finished}{safe}"
-    )
-
-
-def consent_lines(root: Path, common: Path) -> list[str]:
-    """For each kind, whether the project consents, and whether this clone has shown
-    the words, armed or stopped it, and when the last unattended run was."""
-    consents = read_consents(root)
-    mark = read_mark(common)
-    out: list[str] = []
-    if consents.problem is not None:
-        out.append(f"No standing consent is read: {consents.problem}")
-    for kind in KINDS:
-        given = kind in consents.kinds
-        state = "not consented"
-        if given and isinstance(mark, Mark):
-            entry = mark.kinds.get(kind, {})
-            if entry.get("refused"):
-                state = "consented, stopped in this clone"
-            elif entry.get("words") != WORDS_VERSION:
-                state = "consented, its words not yet shown in this clone"
-            elif entry.get("commit") == consents.commit:
-                state = "consented, waiting for the next landing"
-            else:
-                state = "consented, armed"
-        elif given:
-            state = f"consented, but {mark}"
-        out.append(f"{kind}: {state}")
-    last = last_unattended(common)
-    if last is None:
-        out.append(
-            "No unattended run has run in this clone; run `pkit workspace clean --unattended`."
-        )
-    else:
-        days = int((time.time() - last) // 86400)
-        out.append(f"Last unattended run: {days} days ago.")
-        if days >= 14:
-            out.append("None ran in the last 14 days; run `pkit workspace clean --unattended`.")
-    half = _removing(common)
-    if half is not None:
-        out.append(f"Half-removed: {half}; name it to finish its removal.")
-    out.append(
-        "A new session's start does not warn of the size limit here: its hook runs only "
-        "from the installed release's copy (ADR-095), which this clone does not have; the "
-        "landing's warning stands alone."
-    )
-    return out
-
-
-def usage_document(reading: usage.Reading, root: Path) -> dict[str, Any]:
-    """The statistics as a document (ADR-097): each item's name, size, age, keeps and
-    branch, and the total against the limit."""
-    now = reading.now
-    limit, written = space_limit(root)
-    entries = list(reading.entries)
-    for tree in reading.worktrees:
-        if tree.keeps:
-            entries += tree.entries
-    return {
-        "schema_version": USAGE_VERSION,
-        "total": reading.total(),
-        "rebuildable": reading.rebuildable(),
-        "limit": limit,
-        "limit_written": written,
-        "past_limit": reading.total() > limit,
-        "worktrees": [
-            {
-                "item": tree.item,
-                "path": str(tree.path),
-                "exists": tree.exists,
-                "branch": tree.branch,
-                "state": tree.state,
-                "size": tree.size,
-                "rebuildable": tree.rebuildable,
-                "age_days": tree.age_days(now),
-                "finished": tree.finished,
-                "unfinished": tree.unfinished,
-                "untouched": tree.untouched(now),
-                "keeps": [keep.as_json() for keep in tree.keeps],
-            }
-            for tree in reading.worktrees
-        ],
-        "entries": [
-            {
-                "item": entry.item,
-                "size": entry.size,
-                "age_days": entry.age_days(now),
-                "old": entry.old(now),
-                "keeps": [keep.as_json() for keep in entry.keeps(now)],
-            }
-            for entry in entries
-        ],
-        "parked": [
-            {
-                "item": copy.item,
-                "ref": copy.ref,
-                "size": copy.size,
-                "stood_on": copy.stood_on,
-                "expired": copy.expired(now),
-            }
-            for copy in reading.parked
-        ],
-    }
+# ---- a named call's document ---------------------------------------------------------------
 
 
 def named_document(named: Named) -> dict[str, Any]:
@@ -1410,29 +1257,3 @@ def named_document(named: Named) -> dict[str, Any]:
         "kept": [r.__dict__ for r in named.kept],
         "branches_deleted": named.branches,
     }
-
-
-def parse_items(tokens: Sequence[str]) -> tuple[list[str], dict[str, list[str]]]:
-    """The items a call names and the keeps set aside for each: `<item> --set-aside
-    <keep>`, each option binding to the item before it (point 5)."""
-    items: list[str] = []
-    aside: dict[str, list[str]] = {}
-    index = 0
-    while index < len(tokens):
-        token = tokens[index]
-        if token == "--set-aside":
-            if not items or index + 1 >= len(tokens):
-                raise CleanupRefused("--set-aside takes a keep and follows the item it is for")
-            aside.setdefault(items[-1], []).append(tokens[index + 1])
-            index += 2
-            continue
-        if token.startswith("--set-aside="):
-            if not items:
-                raise CleanupRefused("--set-aside follows the item it is for")
-            aside.setdefault(items[-1], []).append(token.split("=", 1)[1])
-        elif token.startswith("-"):
-            raise CleanupRefused(f"no such option: {token}")
-        else:
-            items.append(token)
-        index += 1
-    return items, aside

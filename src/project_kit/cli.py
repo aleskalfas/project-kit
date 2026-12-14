@@ -86,6 +86,7 @@ if TYPE_CHECKING:
         session_guard,
         workspace_cleanup,
         workspace_remove,
+        workspace_statistics,
         workspace_usage,
         worktree_parking,
     )
@@ -174,6 +175,7 @@ else:
     session_guard = _OnFirstUse("project_kit.session_guard")
     workspace_cleanup = _OnFirstUse("project_kit.workspace_cleanup")
     workspace_remove = _OnFirstUse("project_kit.workspace_remove")
+    workspace_statistics = _OnFirstUse("project_kit.workspace_statistics")
     workspace_usage = _OnFirstUse("project_kit.workspace_usage")
     worktree_parking = _OnFirstUse("project_kit.worktree_parking")
     refs_mod = _OnFirstUse("project_kit.refs")
@@ -1318,14 +1320,41 @@ def workspace_usage_command(as_json: bool) -> None:
     workspace_cleanup.record_listing(reading)
     workspace_cleanup.measure(reading)
     if as_json:
-        document = workspace_cleanup.usage_document(reading, root)
-        document["consents"] = workspace_cleanup.consent_lines(root, reading.common)
+        document = workspace_statistics.usage_document(reading, root)
+        document["consents"] = workspace_statistics.consent_lines(root, reading.common)
         click.echo(json.dumps(document, indent=2, sort_keys=True))
         return
-    for line in workspace_cleanup.usage_lines(reading, root):
+    for line in workspace_statistics.usage_lines(reading, root):
         click.echo(line)
-    for line in workspace_cleanup.consent_lines(root, reading.common):
+    for line in workspace_statistics.consent_lines(root, reading.common):
         click.echo(line)
+
+
+def _clean_items(tokens: tuple[str, ...]) -> tuple[list[str], dict[str, list[str]]]:
+    """The items a `workspace clean` call names and the keeps set aside for each:
+    `<item> --set-aside <keep>`, each option binding to the item before it (ADR-121
+    point 5)."""
+    items: list[str] = []
+    aside: dict[str, list[str]] = {}
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--set-aside":
+            if not items or index + 1 >= len(tokens):
+                raise click.UsageError("--set-aside takes a keep and follows the item it is for")
+            aside.setdefault(items[-1], []).append(tokens[index + 1])
+            index += 2
+            continue
+        if token.startswith("--set-aside="):
+            if not items:
+                raise click.UsageError("--set-aside follows the item it is for")
+            aside.setdefault(items[-1], []).append(token.split("=", 1)[1])
+        elif token.startswith("-"):
+            raise click.UsageError(f"no such option: {token}")
+        else:
+            items.append(token)
+        index += 1
+    return items, aside
 
 
 @workspace.command(
@@ -1375,10 +1404,7 @@ def workspace_clean_command(
         for line in [*run.words, run.line(), *run.said, *run.warning]:
             click.echo(line)
         return
-    try:
-        items, aside = workspace_cleanup.parse_items(tokens)
-    except workspace_cleanup.CleanupRefused as exc:
-        raise click.UsageError(str(exc)) from None
+    items, aside = _clean_items(tokens)
     if not items:
         if delete_branches:
             raise click.UsageError("--delete-branch takes the worktree it belongs to as an ITEM.")
@@ -1388,11 +1414,11 @@ def workspace_clean_command(
         if as_json:
             click.echo(
                 json.dumps(
-                    workspace_cleanup.usage_document(reading, root), indent=2, sort_keys=True
+                    workspace_statistics.usage_document(reading, root), indent=2, sort_keys=True
                 )
             )
             return
-        for line in workspace_cleanup.usage_lines(reading, root):
+        for line in workspace_statistics.usage_lines(reading, root):
             click.echo(line)
         click.echo("Nothing was removed; name the items to remove.")
         return
