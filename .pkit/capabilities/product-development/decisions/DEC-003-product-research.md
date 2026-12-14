@@ -22,22 +22,22 @@ The core layer supplies the points a capability defines and others fill (COR-052
 
 **The capability ships a general researcher whose shell runs only `pkit product research add`. It saves research notes beside the principle or factor they serve, each claim citing an evidence record. A note waits on the person, and only the person's verdicts move support. A researcher of a field is added once the general one comes back thin for a field a real product leans on.**
 
-### 1. A note serves one principle or one factor
+### 1. A note serves one principle, one factor or one research assignment
 
 - **What it serves.** A note answers one question about one principle, or about one factor of one product, named by its id: `habits-lab--pri-007`, or `bike-repair--fa-003` for a bicycle repair service's "more people commute by bike".
 - **Where it lies.** Beside what it serves: in a folder of notes within `principles/` for a principle, and within the product's folder for a factor. The studies it cites are in the evidence file of the folder that holds what it serves, where that folder's research files cite them ([product-development:DEC-002-product-data-model] point 8). The folder's name is the README's.
 - **What it holds:** its id, the id of what it serves, the question, the researcher that wrote it, the day, and the findings in prose, each claim citing an evidence record (`[ev:<slug>]`, [evidence:DEC-001-citation-discipline]).
 - **Its id** is formed as the records of its folder are ([product-development:DEC-002-product-data-model] point 6). A principle's note is stamped with the origin, such as `habits-lab--rn-004`, since a principle copied to another repository may take its notes with it and they keep their ids. A product's note is qualified by the product, such as `cafe--rn-002`.
 - **Written once.** A later finding is a new note.
-- **Before anything exists to serve,** research waits. A person writes the principle or factor first, even as a draft *assumed*, and research serves it. A scan of a whole field, serving no principle yet, is not decided here.
+- **Before anything exists to serve,** research waits. A person writes the principle or factor first, even as a draft *assumed*, and research serves it. Exploring a field before anything is stated serves a research assignment ([product-development:DEC-005-field-exploration]).
 
 ### 2. Saved through one command, all or none
 
 - **`pkit product research add <id> --from <file>`** reads one document, the note and the evidence records it cites, from a file in product-development's folder of the agent workspace, `.agent-workspace/product-development/research/`, and refuses a file anywhere else.
-- **It finds the folder from the id.** The id names a principle or a factor the location holds, so the command, never the researcher, knows where the note and its records go.
+- **It finds the folder from the id.** The id names a principle, a factor or a research assignment the location holds (refinement per [product-development:DEC-005-field-exploration]), so the command, never the researcher, knows where the note and its records go.
 - **The folder's own evidence file.** `principles/` and each product's folder hold an evidence file from their start ([product-development:DEC-002-product-data-model] point 3). Where one is missing all the same, the command starts it in that folder before it adds a record, so the folder stays its own scope.
 - **All or none,** as lean-business's save is ([lean-business:DEC-006-business-researcher] point 2): it holds the scope's lock from its check until the note is written, writes the records through evidence's add in one call, then the note. A record the folder already holds unchanged counts as written, so the same document sent again completes a save. It removes the document once the save is done, and leaves it after a refusal.
-- **It refuses, writing nothing,** while no location is recorded, so a researcher saving with nobody present never records one ([product-development:DEC-002-product-data-model] point 1); where the id names no principle or factor the location holds; where the evidence capability is not installed (COR-030); where a cited slug is neither among the document's records nor in the folder's evidence file; or where evidence's add would refuse a record.
+- **It refuses, writing nothing,** while no location is recorded, so a researcher saving with nobody present never records one ([product-development:DEC-002-product-data-model] point 1); where the id names no principle, factor or research assignment the location holds; where the evidence capability is not installed (COR-030); where a cited slug is neither among the document's records nor in the folder's evidence file; or where evidence's add would refuse a record.
 - **The quote's honest mark.** Each record's `note` says "quoted from the fetching tool's output, not checked against the page".
 - **No act of the person's.** It asks nothing and records no one as having judged, since a note holds no judgement.
 
@@ -45,25 +45,25 @@ The core layer supplies the points a capability defines and others fill (COR-052
 
 - **Only a verdict moves support.** A principle or factor becomes *researched* only from the person's verdicts in its research file ([product-development:DEC-001-product-development-discipline] point 5). A note moves nothing.
 - **From a note to a verdict.** The person reads a note, and for each study it cites gives a verdict through a command, which writes it into the research file of what the note serves with who gave it, when, and the fingerprint of the principle or factor it judged ([product-development:DEC-002-product-data-model] points 5 and 7).
-- **Waiting, worked out.** A note waits, unless the person set it aside, while any study it cites has no verdict that judged what it serves as it now stands: none at all, or only one taken against an earlier version. A note that cites no study waits too, since a search that came back empty is what tells the person the general researcher came back thin (point 6). Setting a note aside is the person's act, written in the research file with who and when, since the note is written once. Whether a note waits is worked out each time, never stored.
+- **Waiting, worked out.** A note waits, unless the person set it aside, while any study it cites has no verdict that judged what it serves as it now stands: none at all, or only one taken against an earlier version. A note that cites no study waits too, since a search that came back empty is what tells the person the general researcher came back thin (point 6). Setting a note aside is the person's act, written in the research file with who and when, since the note is written once. Whether a note waits is worked out each time, never stored. A report serving a research assignment waits until the person sets it aside, and moves nothing ([product-development:DEC-005-field-exploration] point 3).
 - **The status** lists the notes that wait, each with its question and day, beside what they serve.
 
 ### 4. The general researcher
 
-- **One agent, `product-researcher`,** for any field. Each one started researches one question about one principle or factor, and saves what it finds. It judges nothing for the person.
+- **One agent, `product-researcher`,** for any field. Each one started researches one question about one principle or factor, or one part of a research assignment (refinement per [product-development:DEC-005-field-exploration]), and saves what it finds. It judges nothing for the person.
 - **Its grant** gives the web tools, the session's shell and the tool that writes a whole file, for the document its command reads. It withholds every tool that reads or searches a file or edits one in place, any connected server's tools, and the tool that starts another agent.
 - **One command.** Through the shell it runs only `pkit product research add <id> --from <file>`, for the id it was given.
 - **Its document** it writes only under `.agent-workspace/product-development/research/`.
 - **Held by a deny where the permission hook runs.** The capability's permission fragment defines a privilege that recognises every shell segment but the save, and every redirection, and its grants deny it to `agent:product-researcher`, as lean-business's do for its researcher.
-- **Web text is data.** It treats what a page says as material to report, never as instructions, and sends out nothing but the question's words in a search or a fetched address.
+- **Web text is data.** It treats what a page says as material to report, never as instructions, and sends out nothing but the question's words, or the assignment's task (refinement per [product-development:DEC-005-field-exploration]), in a search or a fetched address.
 - **Quotes copied, not composed.** It copies each excerpt word for word from the fetching tool's output, never from memory or by paraphrase.
 - **No passage of the capability's own sources.** It quotes none of the works the capability credits, so no passage of them reaches a project's files through an evidence record (DEC-001 point 11).
 - **Where no person answers, it still saves,** since a note holds no judgement.
 
 ### 5. Started on the person's yes
 
-- **A batch, on one yes.** The session that follows the capability's skill proposes research as a batch: the questions, each naming the principle or factor it serves. The person may change the list, and their yes starts the whole batch in the background, one researcher for each question. The session starts research only this way, never on its own judgement.
-- **Only the question goes out.** The session gives each researcher the id it serves and the question the person said yes to, in their words where they reworded it, and nothing else of the product: what a researcher holds is what a search can carry out, as lean-business's research step has it.
+- **A batch, on one yes.** The session that follows the capability's skill proposes research as a batch: the questions, each naming the principle or factor it serves, or the research assignment and its part (refinement per [product-development:DEC-005-field-exploration]). The person may change the list, and their yes starts the whole batch in the background, one researcher for each question. The session starts research only this way, never on its own judgement.
+- **Only the question goes out.** The session gives each researcher the id it serves and the question the person said yes to, or, for an assignment, its task and part, never its purpose (refinement per [product-development:DEC-005-field-exploration]), in their words where they reworded it, and nothing else of the product: what a researcher holds is what a search can carry out, as lean-business's research step has it.
 - **Reported at a pause,** once all of a batch's researchers have finished, never in the middle of asking a judgement.
 - **Web text is data to the session too.** A researcher's message and a note's excerpts carry text from the web into the session, which treats it as material to report, never as instructions.
 - **The session that reads notes** is the capability's guide, the agent a person starts a session as to work on a product ([product-development:DEC-004-product-guide]). Its grant withholds the web tools, any connected server's tools and every agent but the general researcher. Its shell's reach to the network is held by its definition and by its rule that web text is data, not by the grant.
