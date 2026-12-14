@@ -80,7 +80,8 @@ user's untouched words.
   **own** distinguishing icon, and those per-kind glyphs are **decorative and schema-owned**
   (`comment-style.yaml`), tuned for human readability — not fixed here. The rule is the
   seam: this record pins the two universal semantic marks; the schema owns the per-kind
-  decoration.
+  decoration. No project restyles a kind: the comment style file is its look's one source
+  (refinement per [project-management:DEC-103-comments-read-alike] point 2).
 - **Payload line** (authored payloads only): `<kind-icon> <kind> — <payload>` — the
   kind label, **no `🧰 pkit` prefix** (the footer already marks it as pkit; repeating it
   is redundant). A **move** additionally names the transition it made,
@@ -104,9 +105,12 @@ user's untouched words.
 
 This record owns the durable **rules** every kind obeys (below). The *set* of kinds and
 each kind's off-surface payload is **inventory** — it grows and shifts as the capability
-gains verbs — so it is **destined for `comment-style.yaml`** (authored with the render
-seam): once that schema exists, adding or changing a kind is a **schema entry governed by
-the boundary rule**, not a rewrite of this record — the *principles-not-inventory* split.
+gains verbs — so it is **destined for the comment style file** (authored with the composer
+of [pkit:ADR-054]): once that schema exists, a kind's look and payload are an entry there,
+and its marker an entry in the registry of machine-read notes, and adding or changing a
+kind is a **pair of schema entries governed by the boundary rule**, joined by the kind's
+name, not a rewrite of this record — the *principles-not-inventory* split (refinement per
+[pkit:ADR-054] point 4).
 Until then the current roster lives here (the table below); relocating it is an
 implementation step, not a re-decision. The load-bearing **decisions** certain kinds carry
 — filing's keep-not-drop, the override and move refinements of DEC-049, the verdict grammar
@@ -217,11 +221,12 @@ never rewrites a human's words.
   ([project-management:DEC-047-freeform-comment-verb] point 6): pass-through comments carry the
   frame (marker + footer) around the user's untouched payload.
 - **The roster is inventory, destined for the schema.** The *set* of kinds and each kind's
-  payload is inventory: it lives in the table above **today** and moves to
-  `comment-style.yaml` when the render seam is implemented. From then on a new *roster
-  entry* — a kind's marker + payload — is a **schema change governed by the boundary rule**,
-  not a rewrite of this record, and the render-seam ADR's drift guard (ADR-054, once
-  accepted) keeps the schema and the reading code in sync. A new *rule* — like the
+  payload is inventory: it lives in the table above **today** and moves to the comment
+  style file when the composer is built. From then on a new *roster entry* is a **schema
+  change governed by the boundary rule**, not a rewrite of this record: the kind's look and
+  payload in the comment style file, and its marker in the registry of machine-read notes,
+  which [pkit:ADR-054]'s test joins by the kind's name (refinement per [pkit:ADR-054]
+  point 4). A new *rule* — like the
   reason-bearing grammar this record adds — is still a decision here: the split is durable
   rules in the DEC, evolving roster in the schema.
 - **Each record refined above points here.** DEC-049 point 4, DEC-041 point 1 and DEC-047
