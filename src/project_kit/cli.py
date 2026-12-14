@@ -1273,7 +1273,7 @@ def workspace() -> None:
 
     `pkit init` and `pkit sync` create it; `remove` takes files out of it.
     `usage`, `clean`, `restore`, `pause` and `resume` read and clean up the
-    clone's worktrees and workspace entries (ADR-120).
+    clone's worktrees and workspace entries (ADR-121).
     Reference: `.pkit/cli/README.md`, "Workspace commands".
     """
 
@@ -2032,7 +2032,7 @@ def pull_request_delete_branch(
     known (unconfirmed); 2 when SHA is not a full commit id. Where the PR
     reads merged at SHA, the clone records SHA as `refs/pkit/merged/<branch>`,
     whatever becomes of the branch, so its cleanup can tell the branch's
-    worktree finished; a record git refuses is a warning (ADR-120 point 2).
+    worktree finished; a record git refuses is a warning (ADR-121 point 2).
     """
     expected = pull_request_landing.full_object_id(expect)
     if not expected:
@@ -2066,7 +2066,7 @@ def pull_request_delete_branch(
     if deletion.record_warning and not as_json:
         click.echo(
             f"warning: the merged head was not recorded in this clone ({deletion.record_warning}); "
-            "its worktree waits as one with no record (ADR-120 point 2).",
+            "its worktree waits as one with no record (ADR-121 point 2).",
             err=True,
         )
     if deletion.outcome in (pull_request_landing.REFUSED, pull_request_landing.UNCONFIRMED):

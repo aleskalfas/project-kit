@@ -1304,7 +1304,7 @@ def test_pm_reads_the_default_branch_in_one_place() -> None:
     assert "ALIAS_KEY)" in (PM / lib).read_text(encoding="utf-8")
 
 
-# --- the strict mode (point 5, refinement per COR-077) ----------------------------------------
+# --- the strict mode (point 5, refinement per COR-078) ----------------------------------------
 
 
 def test_strict_answers_with_the_remote_branch_its_tip_declares(tmp_path: Path) -> None:

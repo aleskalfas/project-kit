@@ -1,5 +1,5 @@
-"""The clone's cleanup: `pkit workspace clean`, `pause` and `resume` (ADR-120 points 5
-to 9 and 12; COR-077).
+"""The clone's cleanup: `pkit workspace clean`, `pause` and `resume` (ADR-121 points 5
+to 9 and 12; COR-078).
 
 Three kinds of removal, each consented to apart in the project's configuration
 (`cleanup.standing-consents`, point 8): finished worktrees, worktrees untouched for 14
@@ -60,7 +60,7 @@ LANDER_SECONDS = 5 * 60
 LISTING_SECONDS = 24 * 3600
 LOCK_SECONDS = 3600
 
-#: The size limit where the project sets none (COR-077 point 10).
+#: The size limit where the project sets none (COR-078 point 10).
 DEFAULT_LIMIT = "5GB"
 
 #: The files the cleanup keeps in the common git directory (point 6).
@@ -158,7 +158,7 @@ def writable(folder: Path) -> str | None:
 
 def space_limit(root: Path) -> tuple[int, str]:
     """The size limit, read from the working tree's configuration as any key is; a
-    fault reads as the default (COR-077 point 10)."""
+    fault reads as the default (COR-078 point 10)."""
     block = read_config(root).get("cleanup")
     raw = cast(Mapping[str, Any], block).get("space-limit") if isinstance(block, Mapping) else None
     parsed = usage.parse_size(raw)
@@ -182,7 +182,7 @@ class Consents:
 
 def read_consents(root: Path) -> Consents:
     """The consents at the tip of the default branch's remote-tracking reference, by the
-    strict reading; any fault reads as no consent to any kind (COR-077 point 3)."""
+    strict reading; any fault reads as no consent to any kind (COR-078 point 3)."""
     from project_kit import friction_discovery as fd
     from project_kit.friction_git import CommitTree
 

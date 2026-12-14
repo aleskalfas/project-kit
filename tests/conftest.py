@@ -129,7 +129,7 @@ CLONE_CLEANUP_OFF = "  cleanup: not run in a test"
 def outside_any_clone_cleanup(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """No lander of project-management runs the clone's cleanup in a test: it would
     start `pkit workspace clean --unattended` on whatever clone the test runs in
-    (project-management DEC-101 point 2). Each copy of `_lib/pr_merge` loaded prints a
+    (project-management DEC-104 point 2). Each copy of `_lib/pr_merge` loaded prints a
     line in its place; the calls are listed. A test of the cleanup's own run calls the
     copy's function it kept before this fixture, or reads the list."""
     calls: list[str] = []

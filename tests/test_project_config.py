@@ -309,12 +309,12 @@ CONSENT_KEY = "cleanup.standing-consents.finished-worktrees"
 def test_config_set_refuses_a_standing_consent_with_yes(
     make_adopter_repo: MakeAdopterRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A standing consent is a person's alone: no flag gives it (COR-077 point 4)."""
+    """A standing consent is a person's alone: no flag gives it (COR-078 point 4)."""
     repo = make_adopter_repo()
     monkeypatch.setattr(pc, "stdin_is_tty", lambda: True)
     result = _run(CONSENT_KEY, "true", "--yes")
     assert result.exit_code != 0
-    assert "with --yes" in result.output and "COR-077 point 4" in result.output
+    assert "with --yes" in result.output and "COR-078 point 4" in result.output
     assert not _config_path(repo).exists()
 
 

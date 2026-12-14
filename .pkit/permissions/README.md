@@ -46,8 +46,8 @@ pkit:
         - ADR-066
         - ADR-095
         - ADR-099
-        - COR-077
-        - ADR-120
+        - COR-078
+        - ADR-121
       artefact:
         - .pkit/cli/README.md#surface
         - .pkit/cli/README.md#agents-rules-capabilitycommand---agent-agent---json
@@ -413,7 +413,7 @@ Every checkout of a project has one agent workspace: `.agent-workspace/` at its 
   - That command also removes finished worktrees, worktrees untouched for 14 days and entries untouched for 14 days. It parks a worktree's uncommitted changes first, which `pkit workspace restore` brings back. What else it removes is gone for good. It is no security boundary ([the CLI README, "Workspace commands"](../cli/README.md#workspace-commands)).
   - A folder entry holding a `.pkit-keep` file is never removed for its age, only where the operator's word sets its marker aside by name.
 - **Removing without asking:** under the rule on destructive operations in `.pkit/rules/core.md`, removing what an agent made itself needs no confirmation, where a check shows nothing is lost. One such removal is of the agent's own intermediate file, by its path. Another is of the worktree of a branch whose tip a merge into the default branch took. That worktree holds its own workspace, so the agent removes the worktree without asking only once the workspace holds nothing others wrote.
-  - An unattended run of `pkit workspace clean` on a standing consent the default branch holds needs no confirmation either (COR-077). That holds for the kinds it consents to, and for nothing a caller names. A run on the operator's word removes only the items that word names.
+  - An unattended run of `pkit workspace clean` on a standing consent the default branch holds needs no confirmation either (COR-078). That holds for the kinds it consents to, and for nothing a caller names. A run on the operator's word removes only the items that word names.
 - **A capability's lasting state lies under its own name.** The folder is shared by every agent working in the checkout. A capability keeps state that must last under a direct child named after itself, as project-management keeps its drift queue. The removal command refuses any path at or under such a child.
 - **Realized by the hook, never as a session-wide rule.** The projection reports a `workspace` grant as `runtime`, never as a native allow. An adapter whose harness does not already approve the folder emits the narrowest path-scoped rule its harness offers, and one whose harness does emits nothing.
 - **In Claude Code:** [the Claude Code adapter's README, "The agent workspace"](../adapters/claude-code/README.md#the-agent-workspace), says which of the two Claude Code does. It also says that the adapter's enforcement declaration names the dimension `path-scoped-allow`.

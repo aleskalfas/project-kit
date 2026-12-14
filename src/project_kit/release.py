@@ -4309,7 +4309,7 @@ def _after_the_merge(
 
 
 def _clone_cleanup(repo_root: Path) -> list[str]:
-    """The clone's cleanup at the landing's end, in this process (ADR-120 point 9): its
+    """The clone's cleanup at the landing's end, in this process (ADR-121 point 9): its
     words where it showed them, its line, and its warning where the clone passes its size
     limit. It waits for the run up to 5 minutes and never fails the landing."""
     from project_kit import workspace_cleanup

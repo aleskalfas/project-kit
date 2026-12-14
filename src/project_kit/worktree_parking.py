@@ -1,5 +1,5 @@
 """Parking a worktree's uncommitted work in git before it goes, and bringing it back
-(ADR-120 point 11).
+(ADR-121 point 11).
 
 Before any route removes a worktree, the run writes two commits, built in temporary
 indexes of the run's own, never the worktree's:

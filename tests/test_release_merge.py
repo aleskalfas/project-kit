@@ -58,7 +58,7 @@ def a_sound_release(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def recorded_heads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, str, str]]:
-    """The merged heads the deletion records (ADR-120 point 2), kept here rather than
+    """The merged heads the deletion records (ADR-121 point 2), kept here rather than
     run as git, which the tests that list the clean-up's git commands would count."""
     recorded: list[tuple[Path, str, str]] = []
 
@@ -71,7 +71,7 @@ def recorded_heads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, str, str
 
 @pytest.fixture(autouse=True)
 def clone_cleanups(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    """The clone's cleanup at the landing's end (ADR-120 point 9), kept here rather than
+    """The clone's cleanup at the landing's end (ADR-121 point 9), kept here rather than
     run on whatever clone a test lands in; each call's root is listed."""
     ran: list[Path] = []
 
@@ -2295,7 +2295,7 @@ def test_a_release_pr_is_not_enqueued_behind_another_pull_request(
 def test_the_landing_ends_with_the_clone_cleanup_and_a_dry_run_runs_none(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clone_cleanups: list[Path]
 ) -> None:
-    """ADR-120 point 9: `release merge` runs the clone's cleanup after its local clean-up,
+    """ADR-121 point 9: `release merge` runs the clone's cleanup after its local clean-up,
     in its own process, and prints its line; its dry run runs none."""
     monkeypatch.setattr(release, "_git_cleanup_local", lambda *a, **k: [])
     monkeypatch.setattr(release, "_deletion_note", lambda *a, **k: "")
