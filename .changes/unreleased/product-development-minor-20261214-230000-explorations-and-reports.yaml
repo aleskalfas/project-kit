@@ -3,29 +3,29 @@ kind: minor
 custom:
   category: Added
 body: >
-  You explore a field your product draws on through a research assignment
-  you write with the guide (#4025, DEC-005). The new `new-assignment
+  You explore a field your product draws on through an exploration
+  you write with the guide (#4025, DEC-005). The new `new-exploration
   <product>` writes it, once, on your yes: its task, given to researchers,
   with `--field`, `--cover`, `--depth overview|deep-dive` and `--bounds`, and
-  its `--purpose`, which none is given, its id the product's, `ra`, the next
+  its `--purpose`, which none is given, its id the product's, `ex`, the next
   number and the slug you said yes to, such as
-  `bike-repair--ra-002-battery-failures`; with `--follows <report> --lead
+  `bike-repair--ex-002-battery-failures`; with `--follows <report> --lead
   <n>` it follows a lead of an earlier report. `show <id> --task` prints only
-  what a researcher is given. `research add` now takes an assignment's id:
+  what a researcher is given. `research add` now takes an exploration's id:
   the document names the part it answers by its slug and may hold numbered
   leads and pictures, each linked by the page that shows it, its address and
   caption marked as the fetching tool's, and the report's id is the
-  assignment's, the part's number and its slug, such as
-  `bike-repair--ra-002-battery-failures--01-roadside-repairs`. A report
+  exploration's, the part's number and its slug, such as
+  `bike-repair--ex-002-battery-failures--01-roadside-repairs`. A report
   waits until you set it aside with `research set-aside`, and moves nothing;
-  `status` lists the waiting reports under their assignment, and `show`
-  covers assignments, notes and reports. Beside each report and assignment
+  `status` lists the waiting reports under their exploration, and `show`
+  covers explorations, notes and reports. Beside each report and exploration
   a Markdown copy, `<id>.md`, is written for reading, and the check warns of
   one missing or edited, under the new label `copy`, and reports an
-  assignment following a lead that does not resolve, under `follows`. New
-  schema, format 1: `product-development:research-assignment`, owning its
-  namespace; a research note may serve a research assignment, with `leads`
+  exploration following a lead that does not resolve, under `follows`. New
+  schema, format 1: `product-development:exploration`, owning its
+  namespace; a research note may serve an exploration, with `leads`
   and `pictures`; a research file may serve one, keeping only the reports
-  set aside. The researcher's deny admits the save for an assignment's id,
+  set aside. The researcher's deny admits the save for an exploration's id,
   and the researcher, the guide and the skill's `research.md` learn to
   explore a field.

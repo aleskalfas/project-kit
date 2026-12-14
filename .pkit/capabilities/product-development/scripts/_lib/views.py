@@ -1,8 +1,8 @@
 """What the read-only commands share, `show` and `status`: the location as the check reads it, its
 files read once, a principle's or a factor's verdicts put in words, the line each record takes in a
-list, a principle use's, a product choice's and a research assignment's among them, a product
+list, a principle use's, a product choice's and an exploration's among them, a product
 choice's risk, the lines that list the research notes waiting on the person beside what they serve
-and the reports waiting under their assignment, and the lines that list what needs a look, each
+and the reports waiting under their exploration, and the lines that list what needs a look, each
 worked out from the files and never stored (DEC-002 point 10). They read the location as it stands,
 recorded or the default, and record nothing."""
 
@@ -70,23 +70,25 @@ def listed(of: str, record_id: str, record: model.Record, held: model.Holdings) 
 
 def waiting_notes(held: model.Holdings, served_id: str, indent: str) -> list[str]:
     """The lines that list each research note serving `served_id`, or each report answering it
-    where it is a research assignment, that waits on the person, with the day it was saved and its
+    where it is an exploration, that waits on the person, with the day it was saved and its
     question (DEC-003 point 3; DEC-005 point 3); none where none waits."""
     hit = held.find(served_id)
-    what = "report" if hit is not None and hit.kind == ids.ASSIGNMENT_NAMESPACE else "research note"
+    what = (
+        "report" if hit is not None and hit.kind == ids.EXPLORATION_NAMESPACE else "research note"
+    )
     return [
         f"{indent}{what} {each.note} waits on you, saved on {each.on}: {each.question}"
         for each in notes.waiting_on(held, served_id)
     ]
 
 
-def listed_assignment(assignment_id: str, record: model.Record, held: model.Holdings) -> str:
-    """The line a research assignment takes in a list: its id, its depth and field, and how many
+def listed_exploration(exploration_id: str, record: model.Record, held: model.Holdings) -> str:
+    """The line an exploration takes in a list: its id, its depth and field, and how many
     reports answer it."""
     task = as_mapping(record.data.get("task"))
     depth = kinds.DEPTHS.get(str(task.get("depth", "")), str(task.get("depth", "")))
-    reports = count(len(notes.reports_of(held, assignment_id)), "report", "reports")
-    return f"{assignment_id}  {depth}: {task.get('field', '')}  ({reports})"
+    reports = count(len(notes.reports_of(held, exploration_id)), "report", "reports")
+    return f"{exploration_id}  {depth}: {task.get('field', '')}  ({reports})"
 
 
 def principle_of(found: uses.Standing) -> str:

@@ -6,22 +6,22 @@
 # ]
 # ///
 """product-development capability — research add, `pkit product research add <id> --from <file>`:
-save a researcher's note on a principle or a factor, or a report on a part of a research assignment,
+save a researcher's note on a principle or a factor, or a report on a part of an exploration,
 with the evidence records it cites, all or none (DEC-003 points 1 and 2; DEC-005 point 2).
 
 It reads one document, which a researcher wrote in product-development's folder of the agent
 workspace, `.agent-workspace/product-development/research/` (`_lib/note_document.py` gives its
-shape), and refuses a file anywhere else. The id names the principle, factor or research assignment
+shape), and refuses a file anywhere else. The id names the principle, factor or exploration
 the note serves, so the command, never the researcher, finds the folder the note and its records go
 in: the folder that holds what it serves. The note goes in that folder's folder of notes,
 `notes/<note>.yaml`, its id the next number never given: within the repository's origin for a
 principle's note, `<origin>--rn-<NNN>`, and within the product for a factor's,
-`<product>--rn-<NNN>`. A report, a note serving a research assignment, names in its document the
-slug of the part it answers, and its id is the assignment's, the part's number, the next never
-given within the assignment, and that slug, `<assignment>--<NN>-<slug>`; its leads are numbered
+`<product>--rn-<NNN>`. A report, a note serving an exploration, names in its document the
+slug of the part it answers, and its id is the exploration's, the part's number, the next never
+given within the exploration, and that slug, `<exploration>--<NN>-<slug>`; its leads are numbered
 in their order, and its pictures carry the honest mark that their address and caption are the
-fetching tool's. Its Markdown copy is written beside it, and its assignment's again, since the
-assignment's list of reports changes.
+fetching tool's. Its Markdown copy is written beside it, and its exploration's again, since the
+exploration's list of reports changes.
 
 It holds the capability's lock, so its id is given once, and within it the scope's lock, the lock
 the evidence capability's add takes on the folder, from its check until the note is written. It
@@ -36,7 +36,7 @@ the same locks. Once the save is done it removes the document, and after a refus
 
 It refuses, writing nothing: a document outside the workspace's folder, or one that is no document;
 while no location is recorded, since a save with nobody present records none; an id that names no
-principle, factor or research assignment the location holds; where the evidence capability is not
+principle, factor or exploration the location holds; where the evidence capability is not
 installed (COR-030); a slug the findings or a picture's page cite that is neither among the
 document's records nor in the folder's `evidence.yaml`; a principle's note while no origin is
 recorded; a report that names no part, and a note on a principle or a factor that holds a part,
@@ -86,15 +86,15 @@ def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product research add",
         description="Save a researcher's note on a principle or a factor, or a report on a part "
-        "of a research assignment, with the evidence records it cites, all or none, from a "
+        "of an exploration, with the evidence records it cites, all or none, from a "
         "document in "
         f"{note_document.WORKSPACE}/. Asks nothing, and records no one.",
     )
     made.add_argument(
         "id",
-        help="The id of the principle, the factor or the research assignment the note serves, "
+        help="The id of the principle, the factor or the exploration the note serves, "
         "such as `habits-lab--pri-007`, `habit-app--fa-001` or "
-        "`bike-repair--ra-002-battery-failures`.",
+        "`bike-repair--ex-002-battery-failures`.",
     )
     made.add_argument(
         "--from",
@@ -166,7 +166,7 @@ def _save(
         evidence.add(ctx.root, folder, document.marked())
         if put is not None:
             done, note = put
-            if hit.kind == ids.ASSIGNMENT_NAMESPACE:
+            if hit.kind == ids.EXPLORATION_NAMESPACE:
                 recording.put_copies(files, held.with_note(note), note, hit.record)
                 done += f" Wrote its Markdown copy, `{layout.copy_path(note.rel)}`."
             acting.content(ctx, files, done)
@@ -179,15 +179,15 @@ def _save(
 def _fits(kind: str, document: Document) -> None:
     """Refuse a report that names no part, and a note on a principle or a factor that holds what
     only a report holds."""
-    if kind == ids.ASSIGNMENT_NAMESPACE and document.part is None:
+    if kind == ids.EXPLORATION_NAMESPACE and document.part is None:
         raise Refused(
-            "a report names the `part` of the research assignment it answers, by the slug the "
+            "a report names the `part` of the exploration it answers, by the slug the "
             "person said yes to, such as `roadside-repairs`"
         )
-    if kind != ids.ASSIGNMENT_NAMESPACE and document.reports:
+    if kind != ids.EXPLORATION_NAMESPACE and document.reports:
         raise Refused(
             f"a note on a {ids.spoken(kind)} holds no `part`, `leads` or `pictures`: only a report "
-            f"on a research assignment holds them"
+            f"on an exploration holds them"
         )
 
 
@@ -202,7 +202,7 @@ def _put_note(
     """Give the note its id and put it, with the number given, into `files`. Returns what to say
     once it is written, and the note as it is written."""
     served_id = str(hit.record.data.get("id"))
-    if hit.kind == ids.ASSIGNMENT_NAMESPACE:
+    if hit.kind == ids.EXPLORATION_NAMESPACE:
         number = numbering.give(files, held, served_id)
         note_id = ids.report_id(served_id, number, str(document.part))
         what = "report"

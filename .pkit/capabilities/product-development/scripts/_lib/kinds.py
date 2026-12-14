@@ -3,11 +3,11 @@ each kind names among the location's records (DEC-002 points 5, 8 and 9; DEC-001
 principle; a product's intended experience, which also names the factors and principles it answers;
 a quality the product must have for that interaction; a factor of the product's context other than a
 principle, of one of three kinds; a principle use, the argument that its principle works in the
-product; a product choice, which names the principle uses, qualities and factors it rests on; and a
-research assignment, its task and its purpose (DEC-005 point 1). Which factors bear on the product,
+product; a product choice, which names the principle uses, qualities and factors it rests on; and an
+exploration, its task and its purpose (DEC-005 point 1). Which factors bear on the product,
 the intended experience, a principle use's argument and what a product choice rests on are the
 person's judgements (DEC-001 point 3): a field that holds one is marked as such, and the intended
-experience and a research assignment are each one whole, which its command takes the person's word
+experience and an exploration are each one whole, which its command takes the person's word
 for."""
 
 from __future__ import annotations
@@ -144,13 +144,13 @@ NAMES = {
     ids.CHOICE_NAMESPACE: RESTS,
 }
 
-#: How deep a research assignment's task goes (DEC-005 point 1), with what each is.
+#: How deep an exploration's task goes (DEC-005 point 1), with what each is.
 DEPTHS = {"overview": "an overview", "deep-dive": "a deep dive"}
 
-#: A research assignment's words: its task, which researchers are given, and its purpose, which
+#: An exploration's words: its task, which researchers are given, and its purpose, which
 #: is never given to one (DEC-005 point 1). The person's yes to them all writes it, once.
-ASSIGNMENT = Words(
-    layout.ASSIGNMENT,
+EXPLORATION = Words(
+    layout.EXPLORATION,
     {
         "field": Field(
             "field", "The field the product draws on, such as how e-bike batteries and motors fail."
@@ -179,5 +179,5 @@ ASSIGNMENT = Words(
     },
 )
 
-#: The fields of a research assignment's task, which researchers are given.
+#: The fields of an exploration's task, which researchers are given.
 TASK = ("field", "cover", "depth", "bounds")

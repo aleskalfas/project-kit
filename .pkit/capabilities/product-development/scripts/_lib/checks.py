@@ -7,9 +7,9 @@ product's record or findings file outside its product's folder, a record naming 
 product, a study a research file or a research note names that the evidence file of the folder
 holding what it serves does not hold, and a research file, a findings file or a research note
 serving, or a record or a note set aside naming, a kind of record the location holds none of, which
-the core only warns of, and a research assignment following a report or a lead that does not
+the core only warns of, and an exploration following a report or a lead that does not
 resolve; and, as a warning, each judgement that needs a look (`looks`), and each Markdown copy of a
-report or an assignment that differs from what it is generated from, or is missing (`copies`). What
+report or an exploration that differs from what it is generated from, or is missing (`copies`). What
 is at risk, a factor's support and the findings taken against an earlier version are the status's,
 never the check's. Each finding's label is listed in the README's "The check"."""
 
@@ -31,7 +31,7 @@ SHAPE = (
 )
 
 #: The kinds of a product's records, each kept in its product's folder.
-_OF_PRODUCT = (ids.EXPERIENCE_NAMESPACE, *ids.PRODUCT_KINDS, ids.ASSIGNMENT_NAMESPACE)
+_OF_PRODUCT = (ids.EXPERIENCE_NAMESPACE, *ids.PRODUCT_KINDS, ids.EXPLORATION_NAMESPACE)
 
 
 @dataclass
@@ -239,12 +239,12 @@ def _notes(root: Path, held: model.Holdings) -> list[Finding]:
 
 
 def _follows(held: model.Holdings) -> list[Finding]:
-    """Each research assignment that follows a report or a lead that does not resolve: a report
+    """Each exploration that follows a report or a lead that does not resolve: a report
     where the location holds no research note, which the core's data validation only warns of, a
-    note that answers no assignment, a report of another product, or a lead the report does not
+    note that answers no exploration, a report of another product, or a lead the report does not
     hold (DEC-002 point 11; DEC-005 point 1)."""
     found: list[Finding] = []
-    for assignment_id, record in held.of_kind(ids.ASSIGNMENT_NAMESPACE).items():
+    for exploration_id, record in held.of_kind(ids.EXPLORATION_NAMESPACE).items():
         follows = as_mapping(record.data.get("follows"))
         report_id = ids.referred(follows.get("report"), ids.NOTE_NAMESPACE)
         if report_id is None:
@@ -253,7 +253,7 @@ def _follows(held: model.Holdings) -> list[Finding]:
         token = ids.reference(ids.NOTE_NAMESPACE, report_id)
         if not held.notes:
             message = (
-                f"the research assignment `{assignment_id}` follows `{token}`, and the location "
+                f"the exploration `{exploration_id}` follows `{token}`, and the location "
                 f"holds no research note"
             )
             found.append(Finding(ERROR, f"{place}/report", message, "refers"))
@@ -262,17 +262,17 @@ def _follows(held: model.Holdings) -> list[Finding]:
         if report is None:
             continue
         served = model.served_by(report)
-        if served is None or served[0] != ids.ASSIGNMENT_NAMESPACE:
+        if served is None or served[0] != ids.EXPLORATION_NAMESPACE:
             message = (
-                f"the research assignment `{assignment_id}` follows `{token}`, a research note "
-                f"that answers no research assignment, so it holds no lead"
+                f"the exploration `{exploration_id}` follows `{token}`, a research note "
+                f"that answers no exploration, so it holds no lead"
             )
             found.append(Finding(ERROR, f"{place}/report", message, "follows"))
             continue
-        owner, other = ids.named(assignment_id), ids.named(served[1])
+        owner, other = ids.named(exploration_id), ids.named(served[1])
         if owner is not None and other is not None and owner.product != other.product:
             message = (
-                f"the research assignment `{assignment_id}` follows `{token}`, a report of the "
+                f"the exploration `{exploration_id}` follows `{token}`, a report of the "
                 f"product `{other.product}`: a product's records name only its own records"
             )
             found.append(Finding(ERROR, f"{place}/report", message, "product"))
@@ -281,7 +281,7 @@ def _follows(held: model.Holdings) -> list[Finding]:
         numbers = [as_mapping(each).get("number") for each in as_list(report.data.get("leads"))]
         if lead not in numbers:
             message = (
-                f"the research assignment `{assignment_id}` follows lead {lead} of `{token}`, "
+                f"the exploration `{exploration_id}` follows lead {lead} of `{token}`, "
                 f"which holds no lead {lead}"
             )
             found.append(Finding(ERROR, f"{place}/lead", message, "follows"))
@@ -289,7 +289,7 @@ def _follows(held: model.Holdings) -> list[Finding]:
 
 
 def _copies(root: Path, held: model.Holdings) -> list[Finding]:
-    """Each Markdown copy of a report or a research assignment that is missing, or differs from
+    """Each Markdown copy of a report or an exploration that is missing, or differs from
     what it is generated from, as a warning (DEC-002 point 11; DEC-005 point 2)."""
     found: list[Finding] = []
     for rel, text in copies.expected(root, held).items():
@@ -303,7 +303,7 @@ def _copies(root: Path, held: model.Holdings) -> list[Finding]:
         said = "is missing" if standing is None else "differs from what it is generated from"
         message = (
             f"the Markdown copy {said}: the commands write it again whenever its record or its "
-            f"assignment's reports change; until then, restore it from version control, such as "
+            f"exploration's reports change; until then, restore it from version control, such as "
             f"`git restore {rel}`, and never edit it"
         )
         found.append(Finding(WARNING, rel, message, "copy"))

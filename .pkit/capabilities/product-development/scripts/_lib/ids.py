@@ -5,10 +5,10 @@ slug the person gives, and each of its records carries it: a factor, a quality, 
 a product choice as `<product>--<kind>-<number>`, and the one intended experience as
 `<product>--experience`. A research note is numbered within the folder that holds it: a principle's
 note within the repository's origin, `<origin>--rn-<number>`, and a factor's within its product,
-`<product>--rn-<number>` (DEC-003 point 1). A research assignment is numbered within its product
-and named by a slug after its number, `<product>--ra-<number>-<slug>`, and each report answering
-it is its assignment's id, its part's number within the assignment and its part's slug,
-`<assignment>--<part>-<slug>`, such as `bike-repair--ra-002-battery-failures--01-roadside-repairs`
+`<product>--rn-<number>` (DEC-003 point 1). An exploration is numbered within its product
+and named by a slug after its number, `<product>--ex-<number>-<slug>`, and each report answering
+it is its exploration's id, its part's number within the exploration and its part's slug,
+`<exploration>--<part>-<slug>`, such as `bike-repair--ex-002-battery-failures--01-roadside-repairs`
 (DEC-005 points 1 and 2). Each number of a record has three digits or more, a part's two or more,
 and the part of an id before its number names its numbering. The kinds' names are also the
 namespaces a reference names. The schemas' shared shapes hold the same patterns, and a test holds
@@ -30,7 +30,7 @@ EXPERIENCE_NAMESPACE = "experience"
 PRINCIPLE_USE_NAMESPACE = "principle-use"
 CHOICE_NAMESPACE = "choice"
 NOTE_NAMESPACE = "research-note"
-ASSIGNMENT_NAMESPACE = "research-assignment"
+EXPLORATION_NAMESPACE = "exploration"
 
 #: How prose names a kind whose namespace is not its name in the capability's words.
 _SPOKEN = {CHOICE_NAMESPACE: "product choice", EXPERIENCE_NAMESPACE: "intended experience"}
@@ -42,7 +42,7 @@ QUALITY_KIND = "qu"
 PRINCIPLE_USE_KIND = "pu"
 CHOICE_KIND = "ch"
 NOTE_KIND = "rn"
-ASSIGNMENT_KIND = "ra"
+EXPLORATION_KIND = "ex"
 
 #: The numbered kinds of a product's records, by the namespace each is.
 PRODUCT_KINDS = {
@@ -55,7 +55,7 @@ PRODUCT_KINDS = {
 #: The fewest digits a number is written with.
 DIGITS = 3
 
-#: The fewest digits a part's number is written with, within its assignment (DEC-005 point 2).
+#: The fewest digits a part's number is written with, within its exploration (DEC-005 point 2).
 PART_DIGITS = 2
 
 #: A study's slug, the form the evidence capability gives a record's id.
@@ -70,12 +70,12 @@ _RECORD = re.compile(
     rf"-(?P<number>[0-9]{{{DIGITS},}})\Z"
 )
 _NOTE = re.compile(rf"(?P<owner>{SEGMENT})--{NOTE_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z")
-_ASSIGNMENT = re.compile(
-    rf"(?P<product>{SEGMENT})--{ASSIGNMENT_KIND}-(?P<number>[0-9]{{{DIGITS},}})"
+_EXPLORATION = re.compile(
+    rf"(?P<product>{SEGMENT})--{EXPLORATION_KIND}-(?P<number>[0-9]{{{DIGITS},}})"
     rf"-(?P<slug>{SEGMENT})\Z"
 )
 _REPORT = re.compile(
-    rf"(?P<assignment>{SEGMENT}--{ASSIGNMENT_KIND}-[0-9]{{{DIGITS},}}-{SEGMENT})"
+    rf"(?P<exploration>{SEGMENT}--{EXPLORATION_KIND}-[0-9]{{{DIGITS},}}-{SEGMENT})"
     rf"--(?P<part>[0-9]{{{PART_DIGITS},}})-(?P<slug>{SEGMENT})\Z"
 )
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
@@ -93,9 +93,9 @@ class Numbered:
 
 @dataclass(frozen=True)
 class Report:
-    """A report's id read as the research assignment it answers, and its part's number and slug."""
+    """A report's id read as the exploration it answers, and its part's number and slug."""
 
-    assignment: str
+    exploration: str
     part: int
     slug: str
 
@@ -153,25 +153,25 @@ def is_note(text: object) -> bool:
     )
 
 
-def assignment_id(product: str, number: int, slug: str) -> str:
-    """The id of `product`'s research assignment numbered `number` and named by `slug`."""
-    return f"{numbered_id(product, ASSIGNMENT_KIND, number)}-{slug}"
+def exploration_id(product: str, number: int, slug: str) -> str:
+    """The id of `product`'s exploration numbered `number` and named by `slug`."""
+    return f"{numbered_id(product, EXPLORATION_KIND, number)}-{slug}"
 
 
-def report_id(assignment: str, part: int, slug: str) -> str:
-    """The id of the report answering the part numbered `part` of `assignment`, named by `slug`."""
-    return f"{assignment}--{part:0{PART_DIGITS}d}-{slug}"
+def report_id(exploration: str, part: int, slug: str) -> str:
+    """The id of the report answering the part numbered `part` of `exploration`, named by `slug`."""
+    return f"{exploration}--{part:0{PART_DIGITS}d}-{slug}"
 
 
 def read_report(text: object) -> Report | None:
-    """`text` read as a report's id: the research assignment it answers, and its part's number and
+    """`text` read as a report's id: the exploration it answers, and its part's number and
     slug; or None where it is no report's id."""
     if not isinstance(text, str):
         return None
     found = _REPORT.match(text)
     if found is None:
         return None
-    return Report(found["assignment"], int(found["part"]), found["slug"])
+    return Report(found["exploration"], int(found["part"]), found["slug"])
 
 
 def experience_id(product: str) -> str:
@@ -181,8 +181,8 @@ def experience_id(product: str) -> str:
 
 def read_numbered(text: object) -> Numbered | None:
     """`text` read as the id of a numbered record, a principle, one of a product's numbered records,
-    a research note, a research assignment or a report, or None. A report's numbering is its
-    assignment's id, and its number its part's."""
+    a research note, an exploration or a report, or None. A report's numbering is its
+    exploration's id, and its number its part's."""
     if not isinstance(text, str):
         return None
     found = _PRINCIPLE.match(text)
@@ -194,12 +194,12 @@ def read_numbered(text: object) -> Numbered | None:
     found = _NOTE.match(text)
     if found is not None:
         return Numbered(numbering_of(found["owner"], NOTE_KIND), int(found["number"]))
-    found = _ASSIGNMENT.match(text)
+    found = _EXPLORATION.match(text)
     if found is not None:
-        return Numbered(numbering_of(found["product"], ASSIGNMENT_KIND), int(found["number"]))
+        return Numbered(numbering_of(found["product"], EXPLORATION_KIND), int(found["number"]))
     found = _REPORT.match(text)
     if found is not None:
-        return Numbered(found["assignment"], int(found["part"]))
+        return Numbered(found["exploration"], int(found["part"]))
     return None
 
 
@@ -216,9 +216,9 @@ def named(text: object) -> Named | None:
     found = _EXPERIENCE.match(text)
     if found is not None:
         return Named(EXPERIENCE_NAMESPACE, found["product"])
-    found = _ASSIGNMENT.match(text)
+    found = _EXPLORATION.match(text)
     if found is not None:
-        return Named(ASSIGNMENT_NAMESPACE, found["product"])
+        return Named(EXPLORATION_NAMESPACE, found["product"])
     return None
 
 

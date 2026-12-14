@@ -6,7 +6,7 @@ record the evidence capability's add takes, with no `note` of its own, since the
 each the quote's honest mark (`QUOTED`). What the note serves is the command's argument, and its id
 and day the command's, never the document's.
 
-A report, which answers one part of a research assignment, also names its part by the slug the
+A report, which answers one part of an exploration, also names its part by the slug the
 person said yes to, and may hold its leads, each a question worth a deeper look with a sentence on
 why, which the command numbers in their order, and its pictures, each named by the study of the
 page that shows it, with the picture's own address where the page gives one and a caption taken

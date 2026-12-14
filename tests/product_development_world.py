@@ -46,7 +46,7 @@ COMMANDS = (
     "edit_principle_use",
     "edit_quality",
     "judge_study",
-    "new_assignment",
+    "new_exploration",
     "new_choice",
     "new_factor",
     "new_principle",

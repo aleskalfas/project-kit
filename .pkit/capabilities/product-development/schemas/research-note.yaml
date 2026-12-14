@@ -1,14 +1,14 @@
 # A research note (product-development DEC-003 point 1): what a researcher found about one
 # question on one principle, or on one factor of a product; or a report, what a researcher
-# found about one part of a research assignment (DEC-005 point 2).
+# found about one part of an exploration (DEC-005 point 2).
 #
 # - `id` — the note's id, `<owner>--rn-<NNN>`: the repository's origin for a principle's note,
 #   the product's id for a factor's. The file is `<location>/principles/notes/<id>.yaml`, or
 #   `<location>/products/<product>/notes/<id>.yaml` for a factor's note.
-#   A report's id is its assignment's id, its part's number within the assignment and its
-#   part's slug, `<assignment>--<NN>-<slug>`, in the product's `notes/`.
-# - `principle`, `factor` or `research-assignment` — what it serves, `[principle:<id>]`,
-#   `[factor:<id>]` or `[research-assignment:<id>]`.
+#   A report's id is its exploration's id, its part's number within the exploration and its
+#   part's slug, `<exploration>--<NN>-<slug>`, in the product's `notes/`.
+# - `principle`, `factor` or `exploration` — what it serves, `[principle:<id>]`,
+#   `[factor:<id>]` or `[exploration:<id>]`.
 # - `question` — the one question the researcher looked into.
 # - `researcher` — the researcher that wrote it, by its name.
 # - `on` — the day it was saved.

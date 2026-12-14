@@ -1,7 +1,7 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
-principle, intended experience, quality, factor, principle use, product choice and research
-assignment by the id written in it, wherever in the location its file lies, each research file by
-the principle, factor or research assignment it names, each findings file by the principle use it
+principle, intended experience, quality, factor, principle use, product choice and
+exploration by the id written in it, wherever in the location its file lies, each research file by
+the principle, factor or exploration it names, each findings file by the principle use it
 names, each research note by its id, each product by its folder, and each folder's evidence slugs. A
 file that names no schema of the capability is left out, and one that cannot be read is noted, so
 the check, the commands and the views read one answer."""
@@ -24,7 +24,7 @@ KINDS = {
     layout.FACTOR: ids.FACTOR_NAMESPACE,
     layout.PRINCIPLE_USE: ids.PRINCIPLE_USE_NAMESPACE,
     layout.CHOICE: ids.CHOICE_NAMESPACE,
-    layout.ASSIGNMENT: ids.ASSIGNMENT_NAMESPACE,
+    layout.EXPLORATION: ids.EXPLORATION_NAMESPACE,
 }
 
 #: The kinds whose studies the person gives a verdict on, each by the key its research file names
@@ -32,9 +32,9 @@ KINDS = {
 SERVED = (ids.PRINCIPLE_NAMESPACE, ids.FACTOR_NAMESPACE)
 
 #: The kinds a research note, and a research file, may serve, each by the key it names it under: a
-#: research assignment's reports are notes serving it, and its research file keeps only the reports
+#: exploration's reports are notes serving it, and its research file keeps only the reports
 #: set aside, never a verdict (DEC-005 points 2 and 3).
-NOTES_SERVE = (*SERVED, ids.ASSIGNMENT_NAMESPACE)
+NOTES_SERVE = (*SERVED, ids.EXPLORATION_NAMESPACE)
 
 #: The kind a findings file serves, by the key it names it under (DEC-002 point 9).
 FINDINGS_SERVE = ids.PRINCIPLE_USE_NAMESPACE

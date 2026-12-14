@@ -74,26 +74,26 @@
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--rn-[0-9]{3,}$(?!\\n)"
     },
     "research-report-id": {
-      "description": "A report's id: the id of the research assignment it answers, then its part's number within the assignment, of two digits or more, and its part's slug, such as `bike-repair--ra-002-battery-failures--01-roadside-repairs` (DEC-005 point 2).",
+      "description": "A report's id: the id of the exploration it answers, then its part's number within the exploration, of two digits or more, and its part's slug, such as `bike-repair--ex-002-battery-failures--01-roadside-repairs` (DEC-005 point 2).",
       "type": "string",
-      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ra-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*--[0-9]{2,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ex-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*--[0-9]{2,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
     },
     "research-note-ref": {
       "description": "A reference to a research note, a report among them, by its id: `[research-note:<id>]` (COR-019; DEC-003 point 3; DEC-005 point 2). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029).",
       "x-pkit-reference-namespace": "research-note",
       "type": "string",
-      "pattern": "^\\[research-note:(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--rn-[0-9]{3,}|[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ra-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*--[0-9]{2,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)\\]$(?!\\n)"
+      "pattern": "^\\[research-note:(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--rn-[0-9]{3,}|[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ex-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*--[0-9]{2,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)\\]$(?!\\n)"
     },
-    "research-assignment-id": {
-      "description": "A research assignment's id: its product's id, `--ra-`, its number within the product, of three digits or more, and a slug naming its subject, such as `bike-repair--ra-002-battery-failures` (DEC-005 point 1).",
+    "exploration-id": {
+      "description": "An exploration's id: its product's id, `--ex-`, its number within the product, of three digits or more, and a slug naming its subject, such as `bike-repair--ex-002-battery-failures` (DEC-005 point 1).",
       "type": "string",
-      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ra-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ex-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
     },
-    "research-assignment-ref": {
-      "description": "A reference to a research assignment, by its id: `[research-assignment:<id>]` (COR-019; DEC-005 point 2). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029).",
-      "x-pkit-reference-namespace": "research-assignment",
+    "exploration-ref": {
+      "description": "A reference to an exploration, by its id: `[exploration:<id>]` (COR-019; DEC-005 point 2). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029).",
+      "x-pkit-reference-namespace": "exploration",
       "type": "string",
-      "pattern": "^\\[research-assignment:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ra-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\]$(?!\\n)"
+      "pattern": "^\\[exploration:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ex-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\]$(?!\\n)"
     },
     "study-slug": {
       "description": "A study, by the slug of its record in the evidence file of the folder that holds the research file, the form the evidence capability gives a record's id (DEC-002 point 8; evidence DEC-001). That the slug is a record there is the capability's check's to hold.",

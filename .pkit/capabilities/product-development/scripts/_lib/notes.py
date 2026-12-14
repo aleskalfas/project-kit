@@ -4,8 +4,8 @@ evidence capability reads a citation (evidence DEC-001), and a report's pictures
 shows each; the notes the person set aside, kept in the research file of what they serve; and
 whether a note waits on the person. A note waits, unless the person set it aside, while any study
 it cites has no verdict that judged what it serves as it now stands, and a note citing no study
-waits too, since an empty search is what the person needs to see. A report, a note serving a
-research assignment, waits until the person sets it aside, whatever it cites, since nothing gives
+waits too, since an empty search is what the person needs to see. A report, a note serving an
+exploration, waits until the person sets it aside, whatever it cites, since nothing gives
 a verdict on its sources (DEC-005 point 3). A note moves no support: only the verdicts do
 (`support`)."""
 
@@ -76,7 +76,7 @@ def waits(held: model.Holdings, note: model.Record) -> bool:
     research = held.research_of(served_id)
     if note.data.get("id") in set_aside(research):
         return False
-    if kind == ids.ASSIGNMENT_NAMESPACE:
+    if kind == ids.EXPLORATION_NAMESPACE:
         return True
     hit = held.find(served_id)
     if hit is None or hit.kind != kind:
@@ -89,7 +89,7 @@ def waits(held: model.Holdings, note: model.Record) -> bool:
 
 
 def waiting_on(held: model.Holdings, served_id: str) -> list[Waiting]:
-    """The notes serving the principle, factor or research assignment `served_id` that wait on the
+    """The notes serving the principle, factor or exploration `served_id` that wait on the
     person, in id order."""
     found: list[Waiting] = []
     for note_id, note in sorted(held.notes.items()):
@@ -101,10 +101,10 @@ def waiting_on(held: model.Holdings, served_id: str) -> list[Waiting]:
     return found
 
 
-def reports_of(held: model.Holdings, assignment_id: str) -> dict[str, model.Record]:
-    """The reports answering the research assignment `assignment_id`, by their ids, in id order."""
+def reports_of(held: model.Holdings, exploration_id: str) -> dict[str, model.Record]:
+    """The reports answering the exploration `exploration_id`, by their ids, in id order."""
     return {
         note_id: note
         for note_id, note in sorted(held.notes.items())
-        if model.served_by(note) == (ids.ASSIGNMENT_NAMESPACE, assignment_id)
+        if model.served_by(note) == (ids.EXPLORATION_NAMESPACE, exploration_id)
     }

@@ -23,7 +23,7 @@ ORDER = (
     "principle",
     "factor",
     "principle-use",
-    "research-assignment",
+    "exploration",
     "title",
     "statement",
     "kind",

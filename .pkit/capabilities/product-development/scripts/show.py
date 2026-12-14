@@ -12,8 +12,8 @@ who gave it and when, a verdict given on an earlier version shown apart since it
 a product, with its intended experience, its qualities, its factors, its principle uses and its
 product choices; the intended experience, with what it answers; a quality; a principle use, with its
 argument, its support from its principle's and the product choices that act through it, worked out
-from the choices that name it; a product choice, with what it rests on and whether it is at risk; a
-research assignment, with its task, its purpose, what it follows from and its reports, each waiting
+from the choices that name it; a product choice, with what it rests on and whether it is at risk; an
+exploration, with its task, its purpose, what it follows from and its reports, each waiting
 or not; or a research note or a report, with its findings, and a report's leads and pictures
 (DEC-005 points 1 to 3); with who judged a record and when, where it is a judgement, whether it
 needs a look, and the person's confirmation that it still holds, or that a verdict does, where they
@@ -71,20 +71,20 @@ def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product show",
         description="Show a principle, a product, its intended experience, a quality, a "
-        "factor, a principle use, a product choice, a research assignment, a research note or a "
+        "factor, a principle use, a product choice, an exploration, a research note or a "
         "report, with its support where it has one. Read-only.",
     )
     made.add_argument(
         "id",
         help="The id, such as `habits-lab--pri-007`, `habit-app`, `habit-app--experience`, "
         "`habit-app--qu-001`, `habit-app--fa-001`, `habit-app--pu-001`, `habit-app--ch-001`, "
-        "`habit-app--rn-001`, `bike-repair--ra-002-battery-failures` or "
-        "`bike-repair--ra-002-battery-failures--01-roadside-repairs`.",
+        "`habit-app--rn-001`, `bike-repair--ex-002-battery-failures` or "
+        "`bike-repair--ex-002-battery-failures--01-roadside-repairs`.",
     )
     made.add_argument(
         "--task",
         action="store_true",
-        help="For a research assignment, print only what a researcher is given: its id and its "
+        help="For an exploration, print only what a researcher is given: its id and its "
         "task, never its purpose (DEC-005 point 4).",
     )
     return made
@@ -116,8 +116,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         _use(ctx, found.held, record_id, hit.record)
     elif hit.kind == ids.CHOICE_NAMESPACE:
         _choice(ctx, found.held, record_id, hit.record)
-    elif hit.kind == ids.ASSIGNMENT_NAMESPACE:
-        _assignment(ctx, found.held, record_id, hit.record)
+    elif hit.kind == ids.EXPLORATION_NAMESPACE:
+        _exploration(ctx, found.held, record_id, hit.record)
     else:
         ctx.say(f"{record_id}  {hit.record.data.get('title', '')}")
         _fields(ctx, _WORDS[hit.kind], hit.record, "  ")
@@ -184,10 +184,10 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     ctx.say("  product choices:" if choices else "  product choices: none yet")
     for choice_id, record in choices.items():
         ctx.say(f"    {views.listed_choice(choice_id, record, held)}")
-    assignments = held.of_product(product, ids.ASSIGNMENT_NAMESPACE)
-    ctx.say("  research assignments:" if assignments else "  research assignments: none yet")
-    for assignment_id, record in assignments.items():
-        ctx.say(f"    {views.listed_assignment(assignment_id, record, held)}")
+    explorations = held.of_product(product, ids.EXPLORATION_NAMESPACE)
+    ctx.say("  explorations:" if explorations else "  explorations: none yet")
+    for exploration_id, record in explorations.items():
+        ctx.say(f"    {views.listed_exploration(exploration_id, record, held)}")
     for line in views.needing_a_look(looks.of_product(held, product), "  "):
         ctx.say(line)
     ctx.say(f"  folder: {held.products[product]}")
@@ -238,32 +238,32 @@ def _rested_on(held: Holdings, record_id: str) -> str:
     return f"{record_id}  {hit.record.data.get('title', '')}"
 
 
-def _task(ctx: Context, found: views.Seen | None, assignment_id: str) -> None:
-    """What a researcher is given of the research assignment `assignment_id`: its id and its task,
+def _task(ctx: Context, found: views.Seen | None, exploration_id: str) -> None:
+    """What a researcher is given of the exploration `exploration_id`: its id and its task,
     and nothing else of the product, its purpose least of all (DEC-005 point 4). Raises Refused
-    for an id that names no research assignment the location holds."""
-    hit = found.held.find(assignment_id) if found is not None else None
-    if hit is None or hit.kind != ids.ASSIGNMENT_NAMESPACE:
+    for an id that names no exploration the location holds."""
+    hit = found.held.find(exploration_id) if found is not None else None
+    if hit is None or hit.kind != ids.EXPLORATION_NAMESPACE:
         where = f"`{found.where.path}/`" if found is not None else "the location"
-        raise Refused(f"{where} holds no research assignment `{assignment_id}`")
+        raise Refused(f"{where} holds no exploration `{exploration_id}`")
     task = as_mapping(hit.record.data.get("task"))
-    ctx.say(f"research assignment: {assignment_id}")
+    ctx.say(f"exploration: {exploration_id}")
     for key in kinds.TASK:
         value = as_text(task.get(key))
         if value:
             ctx.say(f"{key}: {value}")
 
 
-def _assignment(ctx: Context, held: Holdings, assignment_id: str, record: Record) -> None:
-    """A research assignment: its task, its purpose, what it follows from, who wrote it and when,
+def _exploration(ctx: Context, held: Holdings, exploration_id: str, record: Record) -> None:
+    """An exploration: its task, its purpose, what it follows from, who wrote it and when,
     and each report answering it, waiting or not."""
-    ctx.say(f"{assignment_id}  a research assignment")
+    ctx.say(f"{exploration_id}  an exploration")
     task = as_mapping(record.data.get("task"))
     ctx.say("  task, which researchers are given:")
     for key in kinds.TASK:
         value = as_text(task.get(key))
         if value:
-            label = kinds.ASSIGNMENT.fields[key].label
+            label = kinds.EXPLORATION.fields[key].label
             ctx.say(f"    {label}: {kinds.DEPTHS.get(value, value) if key == 'depth' else value}")
     purpose = as_text(record.data.get("purpose")) or ""
     ctx.say(f"  purpose, for you and the guide alone: {_indented(purpose, '  ')}")
@@ -273,7 +273,7 @@ def _assignment(ctx: Context, held: Holdings, assignment_id: str, record: Record
         ctx.say(f"  follows: lead {follows.get('lead')} of the report {report}")
     by, on = record.data.get(fingerprint.BY), record.data.get(fingerprint.ON)
     ctx.say(f"  written on the word of: {by}, {on}")
-    reports = notes.reports_of(held, assignment_id)
+    reports = notes.reports_of(held, exploration_id)
     ctx.say("  reports:" if reports else "  reports: none yet")
     for report_id, report in reports.items():
         ctx.say(f"    {report_id}  {_standing(held, report)}: {report.data.get('question', '')}")
@@ -284,7 +284,7 @@ def _note(ctx: Context, held: Holdings, note: Record) -> None:
     """A research note or a report: what it serves, its question, who wrote it and when, its
     findings, a report's leads and pictures, and whether it waits."""
     served = model.served_by(note)
-    report = served is not None and served[0] == ids.ASSIGNMENT_NAMESPACE
+    report = served is not None and served[0] == ids.EXPLORATION_NAMESPACE
     on = f" on the {ids.spoken(served[0])} {served[1]}" if served is not None else ""
     what = "a report" if report else "a research note"
     ctx.say(f"{note.data.get('id', '')}  {what}{on}, {_standing(held, note)}")

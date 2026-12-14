@@ -17,8 +17,8 @@ project's model and catalog as `load_model` and `load_catalog` compose them:
 
 - the deny binds on every other command, on the save with any other word, and on the
   save with a redirection reading or writing a file;
-- it binds on none of the researcher's own saves, for a principle's id, a factor's or a
-  research assignment's, under either of the capability's names, written as its definition
+- it binds on none of the researcher's own saves, for a principle's id, a factor's or an
+  exploration's, under either of the capability's names, written as its definition
   writes them;
 - it binds on no other subject.
 """
@@ -53,7 +53,7 @@ WITHHELD = {
 }
 
 #: The researcher's saves, as its definition writes them: a principle's id, a factor's and a
-#: research assignment's, each with its parts joined by two hyphens, under either name the
+#: exploration's, each with its parts joined by two hyphens, under either name the
 #: capability answers to (DEC-005 point 4).
 SAVES = (
     f"pkit product research add habits-lab--pri-007 --from {FOLDER}/a.yaml",
@@ -61,8 +61,8 @@ SAVES = (
     f"pkit product-development research add habits-lab--pri-1000 --from {FOLDER}/x.yaml",
     f"pkit product research add cafe--fa-012 --from ./{FOLDER}/a.yaml",
     f'pkit product research add habits-lab--pri-007 --from "{FOLDER}/a.yaml"',
-    f"pkit product research add bike-repair--ra-002-battery-failures --from {FOLDER}/r.yaml",
-    f"pkit product-development research add cafe--ra-1000-cups --from ./{FOLDER}/r-2.yaml",
+    f"pkit product research add bike-repair--ex-002-battery-failures --from {FOLDER}/r.yaml",
+    f"pkit product-development research add cafe--ex-1000-cups --from ./{FOLDER}/r-2.yaml",
     f"pkit product research add habits-lab--pri-007 --from {FOLDER}/a.yaml 2>&1",
 )
 
@@ -90,16 +90,16 @@ OTHERS = (
     f"pkit product research add habits-lab-pri-007 --from {FOLDER}/a.yaml",
     f"pkit product research add habits-lab--pri-07 --from {FOLDER}/a.yaml",
     f"pkit lean research add meal-plan --from {FOLDER}/a.yaml",
-    "pkit product new-assignment bike-repair --slug battery-failures --field x --cover y "
+    "pkit product new-exploration bike-repair --slug battery-failures --field x --cover y "
     "--depth overview --purpose z --person-decided",
-    "pkit product show bike-repair--ra-002-battery-failures --task",
-    "pkit product research add bike-repair--ra-002-battery-failures--01-roadside-repairs "
+    "pkit product show bike-repair--ex-002-battery-failures --task",
+    "pkit product research add bike-repair--ex-002-battery-failures--01-roadside-repairs "
     f"--from {FOLDER}/r.yaml",
-    f"pkit product research add bike-repair--ra-002 --from {FOLDER}/r.yaml",
-    f"pkit product research add bike-repair--ra-02-battery-failures --from {FOLDER}/r.yaml",
-    f"pkit product research add bike-repair--ra-002-Battery --from {FOLDER}/r.yaml",
+    f"pkit product research add bike-repair--ex-002 --from {FOLDER}/r.yaml",
+    f"pkit product research add bike-repair--ex-02-battery-failures --from {FOLDER}/r.yaml",
+    f"pkit product research add bike-repair--ex-002-Battery --from {FOLDER}/r.yaml",
     "pkit product research set-aside "
-    "bike-repair--ra-002-battery-failures--01-roadside-repairs --person-decided",
+    "bike-repair--ex-002-battery-failures--01-roadside-repairs --person-decided",
     f"/usr/local/bin/pkit product research add habits-lab--pri-007 --from {FOLDER}/a.yaml",
     f"env {SAVE}",
     f"command {SAVE}",

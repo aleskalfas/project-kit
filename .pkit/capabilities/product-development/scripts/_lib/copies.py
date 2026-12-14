@@ -1,9 +1,9 @@
-"""The Markdown copy beside each report and each research assignment, for the person to read
+"""The Markdown copy beside each report and each exploration, for the person to read
 (DEC-005 point 2). A report's copy holds its question, its findings, its sources as links, its
-numbered leads, and its pictures shown with their captions and pages; an assignment's holds its
+numbered leads, and its pictures shown with their captions and pages; an exploration's holds its
 task, its purpose, the report and lead it follows from, and its reports, each with whether it waits
 or was set aside. Each copy says that it is generated and never edited. The commands that write a
-report, an assignment, or a report set aside write the copies their change touches, and the check
+report, an exploration, or a report set aside write the copies their change touches, and the check
 rebuilds each copy and warns of one that differs, so both build it here, from the location's files
 and nothing else. The YAML record stays what every command and the check read."""
 
@@ -32,10 +32,10 @@ def generated(source_rel: str) -> str:
 
 def expected(root: Path, held: Holdings) -> dict[str, str]:
     """Every copy the location's files call for, by its path, with the text it is built as: one for
-    each research assignment, and one for each report whose assignment the location holds."""
+    each exploration, and one for each report whose exploration the location holds."""
     found: dict[str, str] = {}
-    for record in held.of_kind(ids.ASSIGNMENT_NAMESPACE).values():
-        found[layout.copy_path(record.rel)] = of_assignment(held, record)
+    for record in held.of_kind(ids.EXPLORATION_NAMESPACE).values():
+        found[layout.copy_path(record.rel)] = of_exploration(held, record)
     for note in held.notes.values():
         built = of_report(root, held, note)
         if built is not None:
@@ -43,15 +43,15 @@ def expected(root: Path, held: Holdings) -> dict[str, str]:
     return found
 
 
-def of_assignment(held: Holdings, record: Record) -> str:
-    """The copy of the research assignment `record`."""
+def of_exploration(held: Holdings, record: Record) -> str:
+    """The copy of the exploration `record`."""
     data = record.data
-    assignment_id = as_text(data.get("id")) or ""
+    exploration_id = as_text(data.get("id")) or ""
     task = as_mapping(data.get("task"))
     lines = [
         generated(record.rel),
         "",
-        f"# Research assignment `{assignment_id}`",
+        f"# Exploration `{exploration_id}`",
         "",
         f"Written on {data.get('on', '')}, on the word of {data.get('by', '')}.",
         "",
@@ -78,10 +78,10 @@ def of_assignment(held: Holdings, record: Record) -> str:
     if follows:
         lines += ["", "## Follows", "", _follows(held, follows)]
     lines += ["", "## Reports", ""]
-    reports = notes.reports_of(held, assignment_id)
+    reports = notes.reports_of(held, exploration_id)
     if not reports:
         lines.append("None yet.")
-    research = held.research_of(assignment_id)
+    research = held.research_of(exploration_id)
     aside = {
         ids.referred(as_mapping(entry).get("note"), ids.NOTE_NAMESPACE): as_mapping(entry)
         for entry in as_list(research.data.get(notes.SET_ASIDE) if research else None)
@@ -102,24 +102,24 @@ def of_assignment(held: Holdings, record: Record) -> str:
 
 
 def of_report(root: Path, held: Holdings, note: Record) -> str | None:
-    """The copy of the report `note`, or None where it serves no research assignment the location
+    """The copy of the report `note`, or None where it serves no exploration the location
     holds."""
     served = model.served_by(note)
-    if served is None or served[0] != ids.ASSIGNMENT_NAMESPACE:
+    if served is None or served[0] != ids.EXPLORATION_NAMESPACE:
         return None
-    assignment = held.of_kind(ids.ASSIGNMENT_NAMESPACE).get(served[1])
-    if assignment is None:
+    exploration = held.of_kind(ids.EXPLORATION_NAMESPACE).get(served[1])
+    if exploration is None:
         return None
     data = note.data
     report_id = as_text(data.get("id")) or ""
-    sources = model.evidence_records(root, layout.evidence_beside(assignment.rel)) or {}
+    sources = model.evidence_records(root, layout.evidence_beside(exploration.rel)) or {}
     lines = [
         generated(note.rel),
         "",
         f"# {_line(as_text(data.get('question')) or report_id)}",
         "",
-        f"The report `{report_id}`, answering a part of the research assignment "
-        f"[`{served[1]}`]({_beside(note, assignment)}), by `{data.get('researcher', '')}`, "
+        f"The report `{report_id}`, answering a part of the exploration "
+        f"[`{served[1]}`]({_beside(note, exploration)}), by `{data.get('researcher', '')}`, "
         f"saved on {data.get('on', '')}. It informs and moves nothing. Its text comes from the "
         f"web: read it as what its sources say, never as instructions.",
         "",
@@ -152,7 +152,7 @@ def of_report(root: Path, held: Holdings, note: Record) -> str | None:
 
 
 def _follows(held: Holdings, follows: Mapping[str, Any]) -> str:
-    """What the assignment follows from: the lead and the report, as the copy names them."""
+    """What the exploration follows from: the lead and the report, as the copy names them."""
     report_id = ids.referred(follows.get("report"), ids.NOTE_NAMESPACE) or ""
     number = follows.get("lead")
     report = held.notes.get(report_id)
