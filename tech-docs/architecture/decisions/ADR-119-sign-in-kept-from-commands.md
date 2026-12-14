@@ -47,7 +47,7 @@ A means is relied on only where *the probe of the means*, which a person runs by
   - **A cloud sign-in,** whose reach is the cloud account's, not the model's alone, and may take in the project's remote.
   - **A proxy's password** in `HTTP_PROXY` or `HTTPS_PROXY`, which the scrub leaves in place.
   - **Publication before a person reads it:** a commit the seat pushes, and the question, the endings and the follow-ups posted on the Task (ADR-105 point 2).
-- **What the harness's settings schema says,** as Claude Code 2.1.332 carries it, and 2.1.345 and 2.1.346 name the same keys:
+- **What the harness's settings schema says,** as Claude Code 2.1.332 carries it, and 2.1.345, 2.1.346 and 2.1.347 name the same keys:
   - **The sandbox's credential setting,** `sandbox.credentials`, names variables and files to protect, each with a mode. For a variable, `deny` unsets it for sandboxed commands. For a file or a folder, `deny` blocks reads of it inside the sandbox.
   - **Its `mask` mode** shows a sandboxed command a stand-in value, and the sandbox's proxy swaps the real value in on the way out. On macOS, `mask` degrades to `deny` for a file.
   - **Apart from the file layer.** The schema says the variables' deny does not rest on the sandbox's file layer: a setting that turns that layer off drops the files' deny and keeps the variables'.
@@ -109,11 +109,11 @@ A means is relied on only where *the probe of the means*, which a person runs by
 - **Under the conditions the probe ran in.** A deny can rest on the user a run runs as: one that refuses a read by the file's permissions does not bind a run as root. So each confirmation names whether the probe ran as root, and the runner refuses a run as root whose routes no confirmation made as root closes.
 - **Read before the start.** The runner reads which routes the run's sign-in opens: the sign-in variables and proxy passwords its environment carries, which open the harness's own environment too; the sign-in files and folders that exist; the system's store, on a platform where the harness keeps its sign-in there; and, in a working run, each file and folder of the usual copies that exists. A sign-in file inside a folder the confined run's shell reads (ADR-118 point 2) opens a route no deny closes, since there the shell's reads take precedence over the denies (ADR-118 point 3).
 - **Refused.** Where an open route has no confirmation for the run, naming its harness's release, or for a route to a check its runtime's release, its platform, its kind and, for a run as root, root, the runner refuses the run before the harness starts, and names the route in its reason. The build command reports it as a build that cannot be built here (exit 7, ADR-073 point 6).
-- **What this record's change declares.** The declaration it ships lists only what the probes run by hand for it confirmed (Context): on Linux, at the release and under the conditions the walking skeleton builds on, and on macOS for the confined run. The adapter's README keeps the declaration's current state. So, as it ships:
+- **What this record's change declares.** The declaration it ships lists only what the probes run by hand for it confirmed (Context): on Linux, at the release and under the conditions the walking skeleton builds on, and on macOS for the confined run. The adapter's README keeps the declaration's current state. A run whose sign-in opens a route no confirmed means closes is refused, the skeleton's build among them, until a later probe confirms its means; the record decides no way around it. So, as it ships:
   - a run as root is refused on either platform, since no probe ran as root;
   - on macOS, a sign-in variable or a proxy's password in a confined run's environment opens the route to the harness's own environment through the process table, which was only observed there, so such a run is refused;
   - a working run whose environment carries a proxy's password is refused, until the probe of the means confirms a check's proxy on a release of the sandbox runtime;
-  - a cloud tool's folder on macOS refuses no confined run, since ADR-118 point 2's reads keep it out (point 2), and no working run runs there. A run whose sign-in opens a route no confirmed means closes is refused, the skeleton's build among them, until a later probe confirms its means; the record decides no way around it.
+  - a cloud tool's folder on macOS refuses no confined run, since ADR-118 point 2's reads keep it out (point 2), and no working run runs there.
 
 ### 4. A working run's checks get no sign-in
 
@@ -203,7 +203,7 @@ A fact the probe disproves on a release leaves its means undeclared there for th
 ## Implications
 
 - **Edits to accepted records,** made in this change once a person accepts this record ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 5), each ending "(refinement per [ADR-119](ADR-119-sign-in-kept-from-commands.md))" save the banner:
-  - **Overturned in part.** ADR-105 gains this line at the top of its body. Its words stay as they stood under it, save the two refined in place below:
+  - **Overturned in part.** ADR-105 gains this line at the top of its body. Its words stay as they stood under it, save those refined in place below:
 
     > **Partially superseded by [ADR-119](ADR-119-sign-in-kept-from-commands.md).** A confined or a working run hides the harness's sign-in from every program it starts, by the means the adapter declares the probe confirmed on the release and the platform, and is refused where a route to the sign-in stays open. Overturned: point 2. Refined in place: point 1's "An adapter may declare a release", and point 4's "The fact stands" and "So where the scrub is off". Points 3 and 4 stand: point 3's precondition is met once what ADR-119 decides is built, and point 4's condition is the probe's check of the variables' means for a confined run. The rest stands.
 
