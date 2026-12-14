@@ -277,7 +277,12 @@ each claim it cannot judge, with its reason: one whose author the backbone's one
 function that compares accounts cannot tell from the expected assignee
 ([ADR-094](ADR-094-acting-account-reading.md) point 3), in every project, and those
 that point 7 lists for a project with a topology (refinement per
-[ADR-094](ADR-094-acting-account-reading.md)).
+[ADR-094](ADR-094-acting-account-reading.md)). The claims it cannot judge include
+an ownership stamp it cannot read, a later version's among them, from the author it
+trusts; one from any other author is ignored, as any stamp of theirs is. The fold
+passes over every event in a comment the free-form comment command closed with its
+marker ([project-management:DEC-101-machine-notes-one-mechanism] point 5)
+(refinement per [ADR-119](ADR-119-machine-note-library.md) points 2 and 5).
 
 This is ADR-026's one-reader discipline applied to the ownership axis: the
 indirection — comment scan, `author.login` authenticity filter (DEC-043 point 3),

@@ -55,14 +55,14 @@ A *key* names a combination of modes over a set of axes. A scene's key spans its
 
 A name in code has two parts: a *token path*, a token's place in the brand's tree of tokens, and a key.
 - **Both are made of segments.** Each segment of a path names one group or token. Each segment of a key is one axis with its mode.
-- **Every name that enters a path or a key has one shape:** lower-case words of letters and digits, joined by hyphens. Roles, component tokens, axes, modes, and the names of libraries and components all take it. It is stricter than the rule of the record of files and validation, that no name holds a path mark ([visual-communication:DEC-002-files-and-validation] point 4), and holds beside it.
+- **Every name that enters a path or a key has one shape:** lower-case words of letters and digits, joined by hyphens. Roles, component tokens, axes, modes, a brand's sets, and the names of libraries and components all take it (refinement per [visual-communication:DEC-091-written-token-files]). It is stricter than the rule of the record of files and validation, that no name holds a path mark ([visual-communication:DEC-002-files-and-validation] point 4), and holds beside it.
 - **Each code writer spells both parts in its language.** It keeps a segment apart from the words inside it, and the path apart from the key, so no two names spell the same. It may spell the key into the name, or as the context its language switches modes by. CSS, for example, keeps one variable for each token path and gives each value axis's modes a selector, so a page switches modes while open.
 - **Each code writer's spelling is public,** since code outside the capability names what it spells. How a spelling is versioned is the record of the engine and its plugins' ([visual-communication:DEC-005-engine-and-plugins] point 8).
 - **A brand built on another is written out whole,** the values it keeps from its base included.
 
 ### 5. The names a brand exports are public
 
-A brand exports its roles, the component tokens it gives values, and its axes, modes and keys. It exports a picture role only where it gives it a value (refinement per [visual-communication:DEC-025-picture-files] point 4). Code outside the capability reads them, such as a game's runtime, and no lock protects that code (the founding record, [visual-communication:DEC-001-visual-communication-discipline] point 7). A brand's other tokens, such as a palette its roles alias, stay private: never exported, never open.
+A brand exports its roles, the component tokens it gives values, and its axes, modes and keys. It exports a picture role only where it gives it a value (refinement per [visual-communication:DEC-025-picture-files] point 4). Code outside the capability reads them, such as a game's runtime, and no lock protects that code (the founding record, [visual-communication:DEC-001-visual-communication-discipline] point 7). A brand's other tokens, such as a palette its roles alias, stay private: never open, and never exported, save that a code writer that writes a brand's layers carries out those its exported tokens alias, marked private, under the group point 7 reserves. The brand promises only what it exports, and code that reads a private token takes the risk of its change (refinement per [visual-communication:DEC-091-written-token-files]).
 - **Breaking changes,** beyond what the record of change over time counts for every library ([visual-communication:DEC-003-change-over-time] point 6):
   - removing or renaming an exported token, or changing its type
   - removing or renaming an axis or a mode, or changing an axis's default
@@ -88,6 +88,7 @@ A brand exports its roles, the component tokens it gives values, and its axes, m
 
 - **Shared roles** are the foundations'. Each other library's own roles lie under a group named after the library, so a role a base adds never meets one a brand built on it adds. No library takes the name of a top group of the shared roles.
 - **A component token** is a role one component declares for what its parts draw, such as a control's fill, so a brand can style it apart from a shared role. All component tokens lie under one group, `component`, then the component's library and name. The component declares it in its own file, at `component.<library>.<component>.<name>`, and among components and what a piece writes only that component reads it. No library takes the name `component` (refinement per [visual-communication:DEC-035-component-tokens]).
+- **Private tokens written out** lie under one group, `private`, then their brand's name and their path in it (point 5). No library, and no top group of the shared roles, takes the name `private` (refinement per [visual-communication:DEC-091-written-token-files]).
 - **A component token's default aliases a role, never a value.** So a component library holds no raw value, and no brand has to give the token a value.
 - **A shared role the foundations add after their first version** carries a default that aliases an older role. Every brand already released still gives it a value. A picture role is the exception: it carries no default, and no brand owes it a value (refinement per [visual-communication:DEC-025-picture-files] point 4).
 - **A base may open a component token alone,** so a brand built on it restyles that one component without changing the shared role everywhere (refinement per [visual-communication:DEC-035-component-tokens]). A component declares one only where a brand needs to differ.
@@ -126,7 +127,7 @@ Each finding below fails validation where it lies in a file the project can corr
   - a role other than a picture role with no value in some combination, an alias that leads nowhere, or a loop of aliases (refinement per [visual-communication:DEC-025-picture-files] point 4)
   - a picture role given in some value combinations of a key and not in others, or given files of two proportions there (refinement per [visual-communication:DEC-025-picture-files] point 4)
   - a token of another type than its role's, or a value axis that changes what may move something
-  - a name that does not take the shape of point 4, or a library named after a top group of the shared roles
+  - a name that does not take the shape of point 4, a library named after a top group of the shared roles, or a library or a top group of the shared roles named `private` (point 7) (refinement per [visual-communication:DEC-091-written-token-files])
   - a declared pair, or a drawn text, below the contrast it must reach in some combination
   - a font file, or a table, that a profile names and nothing holds, or a character no family measures
   - a concept that its notation does not hold, or that comes from a notation the piece does not name
@@ -163,7 +164,7 @@ Each finding below fails validation where it lies in a file the project can corr
 - **A brand built on another may change any value.** Rejected. A fix to the base could be hidden.
 - **Two bases, or new axes in a brand built on another.** Rejected for the reasons above.
 - **A key that holds every axis, or only mode names, or axes in an order each brand declares.** Rejected. The first renames everything when an axis is added, the second lets modes clash, and the third can be broken.
-- **Every token exported.** Rejected. A palette's shape would become a promise.
+- **Every token exported.** Rejected. A palette's shape would become a promise. A private token a code writer carries out, marked (point 5), makes none (refinement per [visual-communication:DEC-091-written-token-files]).
 - **Fonts chosen by a renderer, outside the brand.** Rejected. Fonts are design, which the logical layer sets (the founding record, [visual-communication:DEC-001-visual-communication-discipline] point 2). A renderer only names which of the brand's profiles it draws in.
 
 ## Implications

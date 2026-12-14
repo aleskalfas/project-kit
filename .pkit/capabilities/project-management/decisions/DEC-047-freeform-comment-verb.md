@@ -89,7 +89,12 @@ bypass's line of the audit-comment template, as the validation-severity schema
 holds it, or the `Approved by bypass:` line). This is what keeps "a
 comment mutates no state" *true*: a freeform note that could be counted as an
 approval or a verdict would, in effect, mutate the merge gate. Refusal is a
-plain usage error (reword the first line), not a DEC-014 severity finding.
+plain usage error (reword the first line), not a DEC-014 severity finding. The
+verb also refuses a body any line of which, inside fenced code too, opens a hidden
+pkit line, save the bare markers the capability's mechanism for machine-read notes
+lists as let through; the refusal names the line and offers escaping it, never a
+code block (refinement per
+[project-management:DEC-101-machine-notes-one-mechanism] point 7).
 
 ### 6. A positive freeform marker
 
