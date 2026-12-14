@@ -3,7 +3,8 @@
 Where a command checks a rule at `bypassable-with-audit`, an agent overrides it
 only through that command's bypass flag
 ([project-management:DEC-103-comments-read-alike] point 5, DEC-046 point 1), and
-the command posts the audit comment before it writes (DEC-014). This module is
+the command posts the audit comment before it writes, or, for a new issue, as
+its first write after filing (DEC-014). This module is
 the one home of that comment for the commands that check such a rule while they
 write an issue or open a pull request: `open-pr`, `create-issue` and
 `edit-issue`.
