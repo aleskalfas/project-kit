@@ -107,7 +107,7 @@ def consent_lines(root: Path, common: Path) -> list[str]:
         out.append(f"Half-removed: {half}; name it to finish its removal.")
     out.append(
         "A new session's start gives no warning of the size limit: that warning is not "
-        "built yet (#4032), so the landing's warning stands alone."
+        "built yet (#4034), so the landing's warning stands alone."
     )
     return out
 
