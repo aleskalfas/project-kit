@@ -1,7 +1,7 @@
 ---
 id: ADR-054
 title: Compose the text of every comment project-management posts through one composer
-status: proposed
+status: accepted
 date: 2026-09-15
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---

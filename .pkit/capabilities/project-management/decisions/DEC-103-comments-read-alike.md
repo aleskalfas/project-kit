@@ -1,7 +1,7 @@
 ---
 id: DEC-103
 title: Comments project-management posts read the same in every project, and only its commands write them
-status: proposed
+status: accepted
 date: 2026-12-13
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 overturns:
