@@ -118,14 +118,15 @@ def writing(
     sources: Sequence[copies.Source] = (),
 ) -> Side:
     """The code the declaration `name`'s writer writes under `lock`, each of `sources` in
-    place of the project's copy of its version, by the path the code goes to."""
+    place of the project's copy of its version: each file by the path it goes to, the
+    files of a writer's folder beside its file among them (`code.files_of`)."""
     file = code.file_of(location, name)
     own = {file: root / file, **_files(root, f"{location}/{pl.FONTS}")}
 
     def written(built: Path) -> Side:
         declaration = replace(code.read(built, location, name), lock=dict(lock))
         planned = code.plan(built, location, declaration, Held(built, location, walked=True))
-        return Side({declaration.out: code.text_of(planned)})
+        return Side(code.files_of(planned))
 
     return _read(root, {**own, **_version_files(root, location, lock, sources)}, written)
 

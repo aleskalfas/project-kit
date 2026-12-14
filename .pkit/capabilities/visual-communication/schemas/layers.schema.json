@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "layers.schema.json",
+  "title": "A brand's layers, version 1 — visual-communication capability",
+  "description": "Formal shape of the layers the engine hands a code writer that writes a brand's layers, beside the document of values (DEC-005 point 8, DEC-091 point 4): the brand's sets along its chain, `defaults` first, a modifier for each axis with a context for each mode, and the order they merge in, checked to resolve to exactly the document of values. A form of the seam: no file of the capability's format binds to it, and it stands alone like `defs.schema.json`.",
+  "type": "object",
+  "required": [
+    "document",
+    "version",
+    "brand",
+    "sets",
+    "modifiers",
+    "order"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "document": {
+      "description": "What the document is: always `visual-communication/layers`.",
+      "const": "visual-communication/layers"
+    },
+    "version": {
+      "description": "The document's version, apart from the format number of the files a project keeps and from the seam's (DEC-005 point 8).",
+      "const": 1
+    },
+    "brand": {
+      "description": "The brand whose layers these are, flattened along its chain.",
+      "$ref": "defs.schema.json#/$defs/library-name"
+    },
+    "sets": {
+      "description": "Each set: `defaults` first, then each brand's along the chain, the root's first, each in its brand's order.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/set"
+      }
+    },
+    "modifiers": {
+      "description": "A modifier for each axis the brand has, value and size axes alike, in the order's order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/modifier"
+      }
+    },
+    "order": {
+      "description": "The order the sets and modifiers merge in, a later token replacing an earlier one at its path: each set and each modifier once.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "set"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "set": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "modifier"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "modifier": {
+                "$ref": "defs.schema.json#/$defs/name"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "set": {
+      "description": "One set: `defaults`, or a brand's set, named `<brand>.<set>`, with its brand and its own name, and its tokens.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "name",
+            "tokens"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "const": "defaults"
+            },
+            "tokens": {
+              "$ref": "#/$defs/tokens"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "name",
+            "brand",
+            "set",
+            "tokens"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+            },
+            "brand": {
+              "$ref": "defs.schema.json#/$defs/library-name"
+            },
+            "set": {
+              "$ref": "defs.schema.json#/$defs/name"
+            },
+            "tokens": {
+              "$ref": "#/$defs/tokens"
+            }
+          }
+        }
+      ]
+    },
+    "modifier": {
+      "description": "One axis: its modes, its default, and a context for each mode, empty where the mode changes nothing.",
+      "type": "object",
+      "required": [
+        "axis",
+        "modes",
+        "default",
+        "contexts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "$ref": "defs.schema.json#/$defs/name"
+        },
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "defs.schema.json#/$defs/name"
+          }
+        },
+        "default": {
+          "$ref": "defs.schema.json#/$defs/name"
+        },
+        "contexts": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "defs.schema.json#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/tokens"
+          }
+        }
+      }
+    },
+    "tokens": {
+      "description": "Tokens by their paths: an exported token's as the brand exports it, a private token's under `private.<brand>`.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "defs.schema.json#/$defs/token-path"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/token"
+      }
+    },
+    "token": {
+      "description": "One token: its DTCG type, its value, an alias `{<path>}` or the value in its canonical DTCG form, a typography's members each either; its description and deprecation where its brand's file gives them; and `private`, on a private token carried out (DEC-091 point 2).",
+      "type": "object",
+      "required": [
+        "type",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "color",
+            "dimension",
+            "fontFamily",
+            "fontWeight",
+            "number",
+            "typography",
+            null
+          ]
+        },
+        "value": {},
+        "description": {
+          "type": "string"
+        },
+        "deprecated": {
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "private": {
+          "const": true
+        }
+      }
+    }
+  }
+}
