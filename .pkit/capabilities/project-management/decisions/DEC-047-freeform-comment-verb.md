@@ -85,8 +85,8 @@ refuses a body whose first line would be parsed as a DEC-028 reviewer verdict
 (`Reviewer agent[ (local, …)]: APPROVED|CHANGES_REQUESTED`, which `done-work`'s
 agent-mode gate-checker reads), a human-mode `Approved`-prefix approval (which
 `done-work` counts from a non-author), or an audit-trail template (the
-bypass's line of the audit-comment template, as the validation-severity schema
-holds it, or the `Approved by bypass:` line). This is what keeps "a
+bypass's line, as the registry of machine-read notes holds it ([pkit:ADR-119] point 3),
+or the `Approved by bypass:` line (refinement per [pkit:ADR-054] point 4)). This is what keeps "a
 comment mutates no state" *true*: a freeform note that could be counted as an
 approval or a verdict would, in effect, mutate the merge gate. Refusal is a
 plain usage error (reword the first line), not a DEC-014 severity finding. The
