@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "research-note.schema.json",
   "x-pkit-entry-id": "/id",
-  "title": "A research note — product-development capability",
-  "description": "Formal shape of `<location>/principles/notes/<id>.yaml` and `<location>/products/<product>/notes/<id>.yaml` (product-development DEC-003 point 1): what a researcher found about one question on one principle or one factor of a product, under `principle` or `factor`, the one it serves, saved in the folder of notes beside it. It holds its id, the question, the researcher that wrote it, the day it was saved and the findings in prose, each claim citing a study, an evidence record of the folder that holds what it serves, as `[ev:<slug>]` (evidence DEC-001). It is written once, by `pkit product research add`, and a later finding is a new note. It holds no judgement, so it records no one as having decided it, and nothing reads it as a verdict (DEC-002 point 10): it moves no support. Whether it waits on the person is worked out from their verdicts on the studies it cites, and from the notes set aside in the research file of what it serves, and never written. That each slug it cites is a record of the folder's evidence file, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `research-note` namespace, each note one entry named by its `id`, which `[research-note:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "title": "A research note, or a report — product-development capability",
+  "description": "Formal shape of `<location>/principles/notes/<id>.yaml` and `<location>/products/<product>/notes/<id>.yaml` (product-development DEC-003 point 1): what a researcher found about one question on one principle or one factor of a product, or about one part of an exploration, under `principle`, `factor` or `exploration`, the one it serves, saved in the folder of notes beside it (DEC-005 point 2). A note serving an exploration is a report: its id is the exploration's, its part's number and its part's slug, and it may hold its numbered leads and its pictures, each linked by the page that shows it, never copied. It holds its id, the question, the researcher that wrote it, the day it was saved and the findings in prose, each claim citing a study, an evidence record of the folder that holds what it serves, as `[ev:<slug>]` (evidence DEC-001). It is written once, by `pkit product research add`, and a later finding is a new note. It holds no judgement, so it records no one as having decided it, and nothing reads it as a verdict (DEC-002 point 10): it moves no support. Whether it waits on the person is worked out from their verdicts on the studies it cites, and from the notes set aside in the research file of what it serves, and never written; a report waits until set aside. That each slug it cites is a record of the folder's evidence file, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `research-note` namespace, each note one entry named by its `id`, which `[research-note:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -24,6 +24,11 @@
       "required": [
         "factor"
       ]
+    },
+    {
+      "required": [
+        "exploration"
+      ]
     }
   ],
   "additionalProperties": false,
@@ -37,8 +42,15 @@
       "const": 1
     },
     "id": {
-      "description": "The note's id, its folder's owner and its number, such as `habits-lab--rn-004` for a principle's note or `cafe--rn-002` for a factor's. It never changes.",
-      "$ref": "product-shapes.schema.json#/$defs/research-note-id"
+      "description": "The note's id, its folder's owner and its number, such as `habits-lab--rn-004` for a principle's note or `cafe--rn-002` for a factor's; or, for a report, its exploration's id, its part's number and its part's slug, such as `bike-repair--ex-002-battery-failures--01-roadside-repairs`. It never changes.",
+      "anyOf": [
+        {
+          "$ref": "product-shapes.schema.json#/$defs/research-note-id"
+        },
+        {
+          "$ref": "product-shapes.schema.json#/$defs/research-report-id"
+        }
+      ]
     },
     "principle": {
       "description": "The principle the note serves, `[principle:<id>]`.",
@@ -47,6 +59,10 @@
     "factor": {
       "description": "The factor the note serves, `[factor:<id>]`.",
       "$ref": "product-shapes.schema.json#/$defs/factor-ref"
+    },
+    "exploration": {
+      "description": "The exploration the report answers a part of, `[exploration:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/exploration-ref"
     },
     "question": {
       "description": "The one question the researcher looked into.",
@@ -63,6 +79,73 @@
     "findings": {
       "description": "What the researcher found, in prose, each claim citing a study as `[ev:<slug>]`. A note that cites no study says the search came back empty.",
       "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "leads": {
+      "description": "A report's leads: the questions the researcher found worth a deeper look, each numbered within the report, with a sentence on why. They are the researcher's suggestions and decide nothing.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/lead"
+      }
+    },
+    "pictures": {
+      "description": "A report's pictures, each linked by the page that shows it, never copied: the study of the page, the picture's own address where the page gives one, and a caption taken only from the page's text, marked as the fetching tool's.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/picture"
+      }
+    }
+  },
+  "$defs": {
+    "lead": {
+      "type": "object",
+      "required": [
+        "number",
+        "question",
+        "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "description": "The lead's number within the report.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "question": {
+          "description": "The question worth a deeper look.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "why": {
+          "description": "Why it is worth one, in a sentence.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        }
+      }
+    },
+    "picture": {
+      "type": "object",
+      "required": [
+        "page",
+        "caption",
+        "note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "description": "The page that shows the picture, by the slug of its study in the evidence file of the folder that holds what the report serves.",
+          "$ref": "product-shapes.schema.json#/$defs/study-slug"
+        },
+        "address": {
+          "description": "The picture's own address, where the page gives one.",
+          "$ref": "product-shapes.schema.json#/$defs/web-address"
+        },
+        "caption": {
+          "description": "The caption, taken only from the page's text, such as its alternative text or the words around it.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "note": {
+          "description": "The honest mark: the address and caption come from the fetching tool's output, which reads the page's text and sees no picture.",
+          "const": "address and caption taken from the fetching tool's output, not checked against the page"
+        }
+      }
     }
   }
 }

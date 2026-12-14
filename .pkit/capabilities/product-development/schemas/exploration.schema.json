@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "exploration.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "An exploration — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--ex-<NNN>-<slug>.yaml` (product-development DEC-005 point 1): the person's task for research in a field a product draws on. Its `task` is what researchers are given: the field, what to cover, how deep, an overview or a deep dive, and the bounds; its `purpose`, what the research is for, is for the person and the guide alone and never given to a researcher. It may name the report and the lead it follows from, so a deep dive keeps the path that led to it. It is written once, on the person's yes to its words, so it keeps who said yes and the day; a changed task is a new exploration. Its reports are research notes serving it, and the reports the person set aside lie in its research file beside it, apart from it. That the file's name repeats its id, that it lies in its product's folder, and that the lead it names is one of the report's, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `exploration` namespace, each exploration one entry named by its `id`, which `[exploration:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "task",
+    "purpose",
+    "by",
+    "on"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:exploration`.",
+      "const": "product-development:exploration"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The exploration's id, its product's, `ex`, its number within the product and a slug naming its subject, such as `bike-repair--ex-002-battery-failures`. It never changes.",
+      "$ref": "product-shapes.schema.json#/$defs/exploration-id"
+    },
+    "task": {
+      "description": "What researchers are given.",
+      "type": "object",
+      "required": [
+        "field",
+        "cover",
+        "depth"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "description": "The field the product draws on, such as how e-bike batteries and motors fail.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "cover": {
+          "description": "What to cover in it.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "depth": {
+          "description": "How deep: an `overview` or a `deep-dive`.",
+          "enum": [
+            "overview",
+            "deep-dive"
+          ]
+        },
+        "bounds": {
+          "description": "The bounds the person sets, such as periods, generations or kinds.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        }
+      }
+    },
+    "purpose": {
+      "description": "What the research is for, for the person and the guide alone. It is never given to a researcher.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "follows": {
+      "description": "The report and the lead the exploration follows from.",
+      "type": "object",
+      "required": [
+        "report",
+        "lead"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "report": {
+          "description": "The report, `[research-note:<id>]`.",
+          "$ref": "product-shapes.schema.json#/$defs/research-note-ref"
+        },
+        "lead": {
+          "description": "The number of the lead within the report.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "by": {
+      "description": "Who said yes to the exploration's words.",
+      "$ref": "product-shapes.schema.json#/$defs/person"
+    },
+    "on": {
+      "description": "The day they said yes.",
+      "$ref": "product-shapes.schema.json#/$defs/day"
+    }
+  }
+}

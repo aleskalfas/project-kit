@@ -1,15 +1,15 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
-principle, intended experience, quality, factor, principle use and product choice by the id written
-in it, wherever in the location its file lies, each research file by the principle or factor it
-names, each findings file by the principle use it names, each research note by its id, each product
-by its folder, and each folder's evidence slugs. A file that names no schema of the capability is
-left out, and one that cannot be read is noted, so the check, the commands and the views read one
-answer."""
+principle, intended experience, quality, factor, principle use, product choice and
+exploration by the id written in it, wherever in the location its file lies, each research file by
+the principle, factor or exploration it names, each findings file by the principle use it
+names, each research note by its id, each product by its folder, and each folder's evidence slugs. A
+file that names no schema of the capability is left out, and one that cannot be read is noted, so
+the check, the commands and the views read one answer."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -24,10 +24,17 @@ KINDS = {
     layout.FACTOR: ids.FACTOR_NAMESPACE,
     layout.PRINCIPLE_USE: ids.PRINCIPLE_USE_NAMESPACE,
     layout.CHOICE: ids.CHOICE_NAMESPACE,
+    layout.EXPLORATION: ids.EXPLORATION_NAMESPACE,
 }
 
-#: The kinds a research file may serve, each by the key it names it under.
+#: The kinds whose studies the person gives a verdict on, each by the key its research file names
+#: it under.
 SERVED = (ids.PRINCIPLE_NAMESPACE, ids.FACTOR_NAMESPACE)
+
+#: The kinds a research note, and a research file, may serve, each by the key it names it under: an
+#: exploration's reports are notes serving it, and its research file keeps only the reports
+#: set aside, never a verdict (DEC-005 points 2 and 3).
+NOTES_SERVE = (*SERVED, ids.EXPLORATION_NAMESPACE)
 
 #: The kind a findings file serves, by the key it names it under (DEC-002 point 9).
 FINDINGS_SERVE = ids.PRINCIPLE_USE_NAMESPACE
@@ -95,6 +102,20 @@ class Holdings:
             if (named := ids.named(record_id)) is not None and named.product == product
         }
 
+    def with_record(self, kind: str, record: Record) -> Holdings:
+        """These holdings, with `record`, of `kind`, as a write would leave them."""
+        records = {**self.records, kind: {**self.records[kind], str(record.data["id"]): record}}
+        return replace(self, records=records)
+
+    def with_note(self, note: Record) -> Holdings:
+        """These holdings, with the research note `note`, as a write would leave them."""
+        return replace(self, notes={**self.notes, str(note.data["id"]): note})
+
+    def with_research(self, served_id: str, research: Record) -> Holdings:
+        """These holdings, with `research` as the research file serving `served_id`, as a write
+        would leave them."""
+        return replace(self, research={**self.research, served_id: research})
+
     def numbered(self) -> list[ids.Numbered]:
         """Each numbered record's id, a research note's among them, read as its numbering and its
         number."""
@@ -146,7 +167,7 @@ def _take(held: Holdings, schema: str, record: Record) -> None:
 def served_by(research: Record) -> tuple[str, str] | None:
     """The kind and the id of what the research file or research note `research` serves, or None
     where it names none."""
-    for kind in SERVED:
+    for kind in NOTES_SERVE:
         served = ids.referred(research.data.get(kind), kind)
         if served is not None:
             return kind, served
@@ -157,6 +178,13 @@ def evidence_slugs(root: Path, evidence_rel: str) -> set[str] | None:
     """The slugs of the records the evidence file `evidence_rel` holds, read as YAML and nothing
     more, since its shape is the evidence capability's; None where there is no such file, or it
     cannot be read."""
+    found = evidence_records(root, evidence_rel)
+    return set(found) if found is not None else None
+
+
+def evidence_records(root: Path, evidence_rel: str) -> dict[str, Mapping[str, Any]] | None:
+    """The records the evidence file `evidence_rel` holds, by their slugs, read as YAML and nothing
+    more; None where there is no such file, or it cannot be read."""
     path = root / evidence_rel
     if not path.is_file():
         return None
@@ -164,8 +192,12 @@ def evidence_slugs(root: Path, evidence_rel: str) -> set[str] | None:
         data = as_mapping(read_yaml(path, evidence_rel))
     except ReadError:
         return None
-    records = (as_mapping(record).get("id") for record in as_list(data.get("records")))
-    return {slug for slug in records if isinstance(slug, str)}
+    found: dict[str, Mapping[str, Any]] = {}
+    for record in as_list(data.get("records")):
+        slug = as_mapping(record).get("id")
+        if isinstance(slug, str):
+            found.setdefault(slug, as_mapping(record))
+    return found
 
 
 def outside(root: Path, location: str) -> list[str]:

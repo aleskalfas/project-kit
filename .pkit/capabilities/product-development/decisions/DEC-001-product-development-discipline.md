@@ -115,9 +115,9 @@ The declaration is kept as it was once the test runs. The person says what the t
 
 ### 8. Research informs and never validates
 
-- **Research backs a factor.** A principle, and any other factor of a product's context, cites evidence records in the evidence capability's own form, so the capability requires that capability (COR-030).
+- **Research backs a factor.** A principle, and any other factor of a product's context, cites evidence records in the evidence capability's own form, so the capability requires that capability (COR-030). Research also explores a field a product draws on, from an exploration the person writes, and informs without backing anything (refinement per [product-development:DEC-005-field-exploration]).
 - **It never validates.** Research makes a principle *researched*, never *borne out here*: only a test with the product's own people does.
-- **A general researcher ships with it.** One researcher, for any field, saves its findings through a save command its shell is held to, which names the principle or the factor it serves, never a folder, as lean-business's researcher's save names only the idea ([lean-business:DEC-006-business-researcher]).
+- **A general researcher ships with it.** One researcher, for any field, saves its findings through a save command its shell is held to, which names the principle, the factor or the exploration it serves (refinement per [product-development:DEC-005-field-exploration]), never a folder, as lean-business's researcher's save names only the idea ([lean-business:DEC-006-business-researcher]).
 - **A field's own researcher is added where the general one comes back thin,** authored by the project with the methodology's means, and found through a point the capability defines that accepts researchers (COR-052, COR-053). Where a principle's field has none and its research is thin, the skill says so and offers to author one. A grant that changes the project's permissions is written only on the person's word in their own conversation.
 
 A later record decides the save, the researcher and the point.

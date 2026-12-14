@@ -13,9 +13,10 @@ product, whether it states its intended experience, how many qualities, factors,
 product choices it holds, each of its factors with its support, as a principle's, and its waiting
 notes, each principle use with its support from its principle's, beside it the product choices that
 act through it and the studies found to go against its principle, each product choice with what it
-rests on and, where it is at risk, the principle uses that put it there, and each of its records
-that needs a look, with why (DEC-001 point 5; DEC-002 points 7 to 11; DEC-003 point 3);
-read-only."""
+rests on and, where it is at risk, the principle uses that put it there, each exploration with
+how many reports answer it and, under it, each report that waits on the person, and each of its
+records that needs a look, with why (DEC-001 point 5; DEC-002 points 7 to 11; DEC-003 point 3;
+DEC-005 point 3); read-only."""
 
 from __future__ import annotations
 
@@ -32,7 +33,8 @@ def parser() -> argparse.ArgumentParser:
     return argparse.ArgumentParser(
         prog="pkit product status",
         description="List the principles and the products, with their support, the research "
-        "notes waiting on you, the product choices at risk and what needs a look. Read-only.",
+        "notes and reports waiting on you, the product choices at risk and what needs a look. "
+        "Read-only.",
     )
 
 
@@ -59,18 +61,21 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 def _product(ctx: Context, held: Holdings, product: str) -> None:
     """A product's lines: what it holds, then each factor with its support and its waiting notes,
     each principle use with its support, each product choice with what it rests on and whether it
-    is at risk, and each record that needs a look."""
+    is at risk, each exploration with how many reports answer it and, under it, each waiting
+    report, and each record that needs a look."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
     principle_uses = held.of_product(product, ids.PRINCIPLE_USE_NAMESPACE)
     choices = held.of_product(product, ids.CHOICE_NAMESPACE)
+    explorations = held.of_product(product, ids.EXPLORATION_NAMESPACE)
     said = [
         "intended experience stated" if stated else "no intended experience yet",
         views.count(len(qualities), "quality", "qualities"),
         views.count(len(factors), "factor", "factors"),
         views.count(len(principle_uses), "principle use", "principle uses"),
         views.count(len(choices), "product choice", "product choices"),
+        views.count(len(explorations), "exploration", "explorations"),
     ]
     ctx.say(f"  {product}  {'; '.join(said)}")
     for factor_id, record in factors.items():
@@ -81,6 +86,10 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
         ctx.say(f"    {views.listed_use(use_id, record, held)}")
     for choice_id, record in choices.items():
         ctx.say(f"    {views.listed_choice(choice_id, record, held)}")
+    for exploration_id, record in explorations.items():
+        ctx.say(f"    {views.listed_exploration(exploration_id, record, held)}")
+        for line in views.waiting_notes(held, exploration_id, "      "):
+            ctx.say(line)
     for line in views.needing_a_look(looks.of_product(held, product), "    "):
         ctx.say(line)
 

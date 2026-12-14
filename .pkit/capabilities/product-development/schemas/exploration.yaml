@@ -1,0 +1,38 @@
+# An exploration (product-development DEC-005 point 1): the person's task for research
+# in a field a product draws on, and what it is for.
+#
+# - `id` — the product's id, `ex`, its number within the product and a slug naming its
+#   subject, `<product>--ex-<number>-<slug>`, which the file's name repeats:
+#   `<location>/products/<product>/<id>.yaml`.
+# - `task` — what researchers are given: the `field`; what to `cover`; how deep, `depth`,
+#   `overview` or `deep-dive`; and, where the person sets them, its `bounds`, such as periods,
+#   generations or kinds.
+# - `purpose` — what the research is for, for the person and the guide alone. It is never
+#   given to a researcher.
+# - `follows` — where the exploration follows from a report: the `report`,
+#   `[research-note:<id>]`, and the number of its `lead`, such as
+#   `report: "[research-note:bike-repair--ex-001-e-bike-repairs--01-common-faults]"` and
+#   `lead: 2`. The instance below follows from none.
+# - `by`, `on` — who said yes to its words, and the day: the person's word, kept beside the
+#   content.
+#
+# `pkit product new-exploration` writes it once, on the person's yes; a changed task is a new
+# exploration. Its reports are research notes serving it, in the product's `notes/`, and the
+# reports the person set aside lie in its research file beside it, `<id>.research.yaml`. A
+# Markdown copy for reading lies beside it, `<id>.md`, written by the commands. The body below
+# is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:exploration
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: bike-repair--ex-002-battery-failures
+task:
+  field: How e-bike batteries and motors fail
+  cover: What fails, how often, and what can be mended without a workshop
+  depth: overview
+  bounds: The makes sold in the last ten years
+purpose: To decide what the van carries
+by: A. Person
+on: 2026-12-14

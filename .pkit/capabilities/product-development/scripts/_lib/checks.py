@@ -7,16 +7,18 @@ product's record or findings file outside its product's folder, a record naming 
 product, a study a research file or a research note names that the evidence file of the folder
 holding what it serves does not hold, and a research file, a findings file or a research note
 serving, or a record or a note set aside naming, a kind of record the location holds none of, which
-the core only warns of; and, as a warning, each judgement that needs a look (`looks`). What is at
-risk, a factor's support and the findings taken against an earlier version are the status's, never
-the check's. Each finding's label is listed in the README's "The check"."""
+the core only warns of, and an exploration following a report or a lead that does not
+resolve; and, as a warning, each judgement that needs a look (`looks`), and each Markdown copy of a
+report or an exploration that differs from what it is generated from, or is missing (`copies`). What
+is at risk, a factor's support and the findings taken against an earlier version are the status's,
+never the check's. Each finding's label is listed in the README's "The check"."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from _lib import config, fingerprint, ids, kinds, layout, listing, looks, model, notes
+from _lib import config, copies, fingerprint, ids, kinds, layout, listing, looks, model, notes
 from _lib import location as locations
 from _lib.findings import ERROR, WARNING, Finding, ordered
 from _lib.reading import as_list, as_mapping
@@ -29,7 +31,7 @@ SHAPE = (
 )
 
 #: The kinds of a product's records, each kept in its product's folder.
-_OF_PRODUCT = (ids.EXPERIENCE_NAMESPACE, *ids.PRODUCT_KINDS)
+_OF_PRODUCT = (ids.EXPERIENCE_NAMESPACE, *ids.PRODUCT_KINDS, ids.EXPLORATION_NAMESPACE)
 
 
 @dataclass
@@ -71,6 +73,8 @@ def check(root: Path) -> Report:
         for served_id, findings in held.findings.items():
             found.append(_serves_nothing(findings, model.FINDINGS_SERVE, served_id))
     found.extend(_notes(root, held))
+    found.extend(_follows(held))
+    found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
     noun = "principle" if count == 1 else "principles"
@@ -231,6 +235,78 @@ def _notes(root: Path, held: model.Holdings) -> list[Finding]:
                 )
                 place = f"{research.rel}#/{notes.SET_ASIDE}/{index}/note"
                 found.append(Finding(ERROR, place, message, "refers"))
+    return found
+
+
+def _follows(held: model.Holdings) -> list[Finding]:
+    """Each exploration that follows a report or a lead that does not resolve: a report
+    where the location holds no research note, which the core's data validation only warns of, a
+    note that answers no exploration, a report of another product, or a lead the report does not
+    hold (DEC-002 point 11; DEC-005 point 1)."""
+    found: list[Finding] = []
+    for exploration_id, record in held.of_kind(ids.EXPLORATION_NAMESPACE).items():
+        follows = as_mapping(record.data.get("follows"))
+        report_id = ids.referred(follows.get("report"), ids.NOTE_NAMESPACE)
+        if report_id is None:
+            continue
+        place = f"{record.rel}#/follows"
+        token = ids.reference(ids.NOTE_NAMESPACE, report_id)
+        if not held.notes:
+            message = (
+                f"the exploration `{exploration_id}` follows `{token}`, and the location "
+                f"holds no research note"
+            )
+            found.append(Finding(ERROR, f"{place}/report", message, "refers"))
+            continue
+        report = held.notes.get(report_id)
+        if report is None:
+            continue
+        served = model.served_by(report)
+        if served is None or served[0] != ids.EXPLORATION_NAMESPACE:
+            message = (
+                f"the exploration `{exploration_id}` follows `{token}`, a research note "
+                f"that answers no exploration, so it holds no lead"
+            )
+            found.append(Finding(ERROR, f"{place}/report", message, "follows"))
+            continue
+        owner, other = ids.named(exploration_id), ids.named(served[1])
+        if owner is not None and other is not None and owner.product != other.product:
+            message = (
+                f"the exploration `{exploration_id}` follows `{token}`, a report of the "
+                f"product `{other.product}`: a product's records name only its own records"
+            )
+            found.append(Finding(ERROR, f"{place}/report", message, "product"))
+            continue
+        lead = follows.get("lead")
+        numbers = [as_mapping(each).get("number") for each in as_list(report.data.get("leads"))]
+        if lead not in numbers:
+            message = (
+                f"the exploration `{exploration_id}` follows lead {lead} of `{token}`, "
+                f"which holds no lead {lead}"
+            )
+            found.append(Finding(ERROR, f"{place}/lead", message, "follows"))
+    return found
+
+
+def _copies(root: Path, held: model.Holdings) -> list[Finding]:
+    """Each Markdown copy of a report or an exploration that is missing, or differs from
+    what it is generated from, as a warning (DEC-002 point 11; DEC-005 point 2)."""
+    found: list[Finding] = []
+    for rel, text in copies.expected(root, held).items():
+        path = root / rel
+        try:
+            standing = path.read_bytes().decode("utf-8") if path.is_file() else None
+        except (OSError, UnicodeDecodeError):
+            standing = ""
+        if standing == text:
+            continue
+        said = "is missing" if standing is None else "differs from what it is generated from"
+        message = (
+            f"the Markdown copy {said}: the commands write it again whenever its record or its "
+            f"exploration's reports change; until then, restore it from version control, such as "
+            f"`git restore {rel}`, and never edit it"
+        )
+        found.append(Finding(WARNING, rel, message, "copy"))
     return found
 
 

@@ -1,13 +1,14 @@
 """The fields of each kind of record the person writes in words, in their files' order, and what
 each kind names among the location's records (DEC-002 points 5, 8 and 9; DEC-001 point 4): a
 principle; a product's intended experience, which also names the factors and principles it answers;
-a quality the product must have for that interaction; a factor of the product's context other than
-a principle, of one of three kinds; a principle use, the argument that its principle works in the
-product; and a product choice, which names the principle uses, qualities and factors it rests on.
-Which factors bear on the product, the intended experience, a principle use's argument and what a
-product choice rests on are the person's judgements (DEC-001 point 3): a field that holds one is
-marked as such, and the intended experience is one whole, which its command takes the person's
-word for on each change."""
+a quality the product must have for that interaction; a factor of the product's context other than a
+principle, of one of three kinds; a principle use, the argument that its principle works in the
+product; a product choice, which names the principle uses, qualities and factors it rests on; and an
+exploration, its task and its purpose (DEC-005 point 1). Which factors bear on the product,
+the intended experience, a principle use's argument and what a product choice rests on are the
+person's judgements (DEC-001 point 3): a field that holds one is marked as such, and the intended
+experience and an exploration are each one whole, which its command takes the person's word
+for."""
 
 from __future__ import annotations
 
@@ -142,3 +143,41 @@ NAMES = {
     ids.PRINCIPLE_USE_NAMESPACE: USES,
     ids.CHOICE_NAMESPACE: RESTS,
 }
+
+#: How deep an exploration's task goes (DEC-005 point 1), with what each is.
+DEPTHS = {"overview": "an overview", "deep-dive": "a deep dive"}
+
+#: An exploration's words: its task, which researchers are given, and its purpose, which
+#: is never given to one (DEC-005 point 1). The person's yes to them all writes it, once.
+EXPLORATION = Words(
+    layout.EXPLORATION,
+    {
+        "field": Field(
+            "field", "The field the product draws on, such as how e-bike batteries and motors fail."
+        ),
+        "cover": Field(
+            "what to cover",
+            "What to cover in it, such as what fails, how often, and what can be mended without a "
+            "workshop.",
+        ),
+        "depth": Field(
+            "depth",
+            "How deep: " + "; ".join(f"`{name}`, {said}" for name, said in DEPTHS.items()) + ".",
+            choices=tuple(DEPTHS),
+        ),
+        "bounds": Field(
+            "bounds",
+            "The bounds, such as periods, generations or kinds: the makes sold in the last ten "
+            "years.",
+            optional=True,
+        ),
+        "purpose": Field(
+            "purpose",
+            "What the research is for, such as to decide what the van carries: for you and the "
+            "guide alone, never given to a researcher.",
+        ),
+    },
+)
+
+#: The fields of an exploration's task, which researchers are given.
+TASK = ("field", "cover", "depth", "bounds")
