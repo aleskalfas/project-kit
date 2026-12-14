@@ -106,9 +106,8 @@ def consent_lines(root: Path, common: Path) -> list[str]:
     if half is not None:
         out.append(f"Half-removed: {half}; name it to finish its removal.")
     out.append(
-        "A new session's start does not warn of the size limit here: its hook runs only "
-        "from the installed release's copy (ADR-095), which this clone does not have; the "
-        "landing's warning stands alone."
+        "A new session's start gives no warning of the size limit: that warning is not "
+        "built yet (#4032), so the landing's warning stands alone."
     )
     return out
 
