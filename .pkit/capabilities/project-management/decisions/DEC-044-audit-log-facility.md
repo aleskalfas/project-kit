@@ -55,10 +55,10 @@ existing audit strings plus the new ownership event log are all expressed throug
 ### 1. A structured audit record is the input
 
 Every audit event is a record with a
-fixed field vocabulary: `event` type (e.g. `promote`, `bypass`, `handoff`, `claim`,
-`abandon`, `release`), `actor` (login + display name; email where the source has it),
-`timestamp`, the affected subject, an event-specific structured `payload` (e.g.
-`from`/`to` for a handoff, `instance` for a claim, `gate` for a bypass), and a
+fixed field vocabulary: `event` type, each with its name as the audit-log schema
+lists it, `actor` (login + display name; email where the source has it),
+`timestamp`, the affected subject, an event-specific structured `payload`, each
+event type's fields as the same schema lists them, and a
 free-text `reason` where the event carries one. Call sites construct the record;
 they never format the comment themselves.
 
@@ -69,7 +69,12 @@ they never format the comment themselves.
   and stable**: tooling parses it, and the [project-management:DEC-024-lifecycle-hooks]
   template-stamp idempotence check dedups on it (re-running a command finds the
   existing stamp and skips or updates rather than double-posting). Its shape never
-  changes for aesthetics, only via an explicit version bump.
+  changes for aesthetics, only via an explicit version bump. Its grammar is the one
+  grammar of the capability's mechanism for machine-read notes: a field added to it
+  is no change of its shape, a new kind of event is a new event type of this stamp,
+  and a new event type never takes a name any kind or event type already uses, which
+  the registry of machine-read notes checks (refinement per
+  [project-management:DEC-101-machine-notes-one-mechanism] point 2).
 - A **rendered human presentation** — generated from the record through a template.
   Nothing parses this layer, so it is free to be readable.
 
@@ -90,7 +95,8 @@ a bold title line, and a consistent metadata line, which shows the timestamp and
 no actor, since a comment's actor is the account that posts it, while a project's
 own template stays its own (DEC-078 point 2) (refinement per
 [project-management:DEC-078-one-actor-per-act]), with the reason as body text.
-**Authorisation events** (promote, bypass, handoff) render the
+**Authorisation events** (a promotion, a gate bypass, a Task handed to another
+assignee) render the
 full callout; **routine, high-frequency events** (ownership claim / abandon churn)
 render a compact one-liner, so the timeline is not flooded. The **exact default
 aesthetic is confirmed against a live rendered ticket** during implementation, not
