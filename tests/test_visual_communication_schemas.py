@@ -58,6 +58,7 @@ def test_each_kind_has_its_pair_and_the_shared_definitions_and_the_document_stan
         "defs.schema.json",
         "values.schema.json",
         "values-2.schema.json",
+        "layers.schema.json",
         "look-report.schema.json",
         ".gitkeep",
     }

@@ -1,0 +1,17 @@
+component: project-management
+kind: none
+body: >
+  Design-ahead: the record DEC-103, accepted, decides that the comments
+  project-management posts read the same in every project and only its
+  commands write them: one comment style file is the one source of their
+  look, which no project restyles, the formats a program reads are held apart
+  from the look, and a bypass is passed through the bypass flag of the command
+  that makes the change, or recorded with record-bypass before an operation no
+  command runs, the command posting the audit comment. The architecture record
+  ADR-054, accepted with it, has one comment composer build every comment's
+  text around the stamp the machine-note library's writers build. They
+  partially supersede DEC-044, DEC-049 and DEC-078, whose top lines say what
+  they overturn, and refine in place DEC-014, DEC-021, DEC-044 point 4 and its
+  Implications, DEC-047 point 5, DEC-050, DEC-052, DEC-101 points 1 and 7,
+  ADR-041, ADR-071 and ADR-119. No behaviour changes until the records are
+  built.
