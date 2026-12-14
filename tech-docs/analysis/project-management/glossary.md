@@ -304,6 +304,10 @@ TERM-contest:
         record:
           - project-management:DEC-091#2
           - project-management:DEC-091#4
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
 TERM-deferred-build:
   name: deferred build
   noun-forms: [deferred builds]
@@ -804,6 +808,10 @@ TERM-ruling:
           - project-management:DEC-091#3
           - project-management:DEC-091#4
           - project-management:DEC-091#5
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
 TERM-scope:
   name: scope
   status: active
