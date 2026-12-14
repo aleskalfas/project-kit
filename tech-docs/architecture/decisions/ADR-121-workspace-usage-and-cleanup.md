@@ -450,7 +450,7 @@ A worktree's latest change is the latest, over every file and folder in it, its 
     >
     > - Through `pkit workspace clean`, agents remove only the items the operator names at the time, or what an unattended run on the project's standing consent removes.
     > - That command also removes finished worktrees, worktrees untouched for 14 days and entries untouched for 14 days. It parks a worktree's uncommitted changes, and the runtime files its components declare to park, first, which `pkit workspace restore` brings back. What else it removes is gone for good. It is no security boundary ([the CLI README, "Workspace commands"](../cli/README.md#workspace-commands)).
-    > - A workspace entry that is a folder with a `.pkit-keep` file at its top is never removed for its age. It is removed for its age only where the operator's word sets its marker aside by name.
+    > - A folder entry with `.pkit-keep` at its top is never removed for its age unless the operator's word sets its marker aside by name.
   - its bullet "**Removing without asking:**" gains a nested bullet at its end:
     > - An unattended run of `pkit workspace clean` on a standing consent the default branch holds needs no confirmation either (COR-078). That holds for the kinds it consents to, and for nothing a caller names. A run on the operator's word removes only the items that word names.
 - **Tests** cover:
