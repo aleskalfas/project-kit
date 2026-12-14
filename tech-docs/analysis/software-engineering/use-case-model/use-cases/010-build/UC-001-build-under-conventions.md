@@ -103,7 +103,7 @@ pkit:
 - **3b.** The change makes an anchored artefact owe an answer. The agent writes the answers its own change owes, as `core:UC-002` describes, and says in its hand-off that the change wrote answers. It composes no list of them, and the path goes on at step 4.
 - **7a.** A blocking finding is a judged block, written `[block] (judged: <the line>)`, and the agent holds that what the finding names does not break the line. The agent contests the finding in its hand-off with its reason, instead of fixing it ([software-engineering DEC-009 point 2](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-009-structure-lines-block.md#2-a-review-blocks-only-on-what-it-names), [project-management DEC-091 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#2-a-fix-round-carries-it-and-the-builder-may-contest-it)). Whoever runs the fix round posts the contest on the pull request, and the merge authoriser gives a ruling on the contest. Where the ruling upholds the finding, the path rejoins at step 7 ([project-management DEC-091 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#3-the-person-rules)).
 
-**Postconditions:** The change's code conforms to the project's conventions corpus wherever the corpus speaks, and its reviewers have judged it. Each blocking finding is fixed, save one a ruling decided for the builder (variant 7a).
+**Postconditions:** The change's code conforms to the project's conventions corpus wherever the corpus speaks, and its reviewers have judged it. Each blocking finding is fixed, save one a ruling decided for the agent (variant 7a).
 
 **Minimal guarantees:**
 

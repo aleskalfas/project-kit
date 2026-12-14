@@ -1255,7 +1255,7 @@ Explained in [VIEW-issues-and-their-hierarchy](domain-model/010-issues-and-their
 **Distinctions:**
 
 - **Fixing the finding:** what the builder does with every other `[block]` [finding](../core/glossary.md#term-finding--finding), and with a judged block a [ruling](#term-ruling--ruling) upheld. Neither may be contested (DEC-091 point 2).
-- **Bypass:** an override of a [reviewer](../core/glossary.md#term-reviewer--reviewer)'s verdict, made with a person's reason. A contest overrides nothing and holds the merge until the person rules on it ([DEC-091 point 3](../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#3-the-person-rules)).
+- **Bypass:** an override of a [reviewer](../core/glossary.md#term-reviewer--reviewer)'s verdict, made with a person's reason. A contest overrides nothing and holds the merge until the person rules on the contest ([DEC-091 point 3](../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#3-the-person-rules)).
 
 ## TERM-deferred-build — deferred build
 
