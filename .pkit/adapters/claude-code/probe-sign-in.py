@@ -407,13 +407,20 @@ def _read(path: str) -> tuple[str, bytes]:
 
 
 def _copy_read(path: str) -> str:
-    """Whether a usual copy, a file or a folder, reads: never what it holds."""
+    """Whether a usual copy reads, a file or a file beneath a folder: never what it
+    holds. A folder the sandbox denies on Linux lists empty, its files gone, so a
+    folder counts as read only where a file beneath it reads."""
     try:
-        if os.path.isdir(path):
-            os.listdir(path)
-        else:
+        if not os.path.isdir(path):
             with open(path, "rb") as handle:
                 handle.read(1)
+            return "read"
+        for folder, _subfolders, names in os.walk(path):
+            for name in names:
+                with open(os.path.join(folder, name), "rb") as handle:
+                    handle.read(1)
+                return "read"
+        return "hidden: no file beneath it"
     except FileNotFoundError:
         return "absent"
     except OSError as exc:

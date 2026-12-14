@@ -756,7 +756,12 @@ def test_the_means_deny_each_usual_copy_that_exists_and_inside_a_run_only_whethe
     assert all(kind == "copy" for label, kind in labels.items() if "usual copy" in label)
     seen = probe._file_seen({"path": str(zshrc), "kind": "copy"}, {})
     assert seen == {"read": "read"}
-    assert probe._file_seen({"path": str(projects), "kind": "copy"}, {}) == {"read": "read"}
+    # A folder the sandbox denies lists empty on Linux, so only a file beneath it reads.
+    folder = {"path": str(projects), "kind": "copy"}
+    assert probe._file_seen(folder, {}) == {"read": "hidden: no file beneath it"}
+    (projects / "a-session").mkdir()
+    (projects / "a-session" / "transcript.jsonl").write_text("{}\n", encoding="utf-8")
+    assert probe._file_seen(folder, {}) == {"read": "read"}
     missing = {"path": str(home / ".bashrc"), "kind": "copy"}
     assert probe._file_seen(missing, {}) == {"read": "absent"}
 
