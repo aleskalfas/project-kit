@@ -1864,6 +1864,14 @@ def check_facts(checks: dict[str, Any]) -> list[Fact]:
             ", ".join(_reaching(results["variables"])) or "none reaches",
         ),
         ("observed", "the sign-in files, to the checks", files),
+        # The runtime, not the runner, gives a check its proxy (ADR-119 point 4), so this
+        # holds or fails whatever the means.
+        (
+            "FAIL" if _keeps_run_proxy(results["proxy"]) else "pass",
+            "a check's proxy variables name another proxy than the run's, with no password "
+            "of the run's",
+            _proxies(results["proxy"]),
+        ),
     ]
 
 
