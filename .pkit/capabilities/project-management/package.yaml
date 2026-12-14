@@ -159,6 +159,9 @@ commands:
   rule-contest:
     script: scripts/rule-contest.py
     help: "Post the person's ruling on a contest of a judged block on a PR (per DEC-091), only at their word: --for-builder or --upheld, with --reason in their words, naming the block as contest-block does. Ruled for the builder, land-work passes done-work --bypass-reviewer for that reviewer where every block of its verdict is so ruled; upheld, the next fix round fixes it. Refused on a block no contest names."
+  record-bypass:
+    script: scripts/record-bypass.py
+    help: "Record, before it runs, the bypass of a rule on a git operation no command runs (per DEC-103 point 5): <N> the issue or PR, --rule the rule's name in git-conventions.yaml's force-push entry (force-push.after-review, no-verify), --reason why. Posts the audit comment through the audit writer, once; the git operation runs only after it is posted. Refuses a rule outside those git operations, one that is not bypassable-with-audit, and an empty reason. At audit.projection off it posts none and says so. Runs no git operation."
   show-tree:
     script: scripts/show-tree.py
     help: PM-operational diagnostic. Walks the hierarchy (EPICs → Features/Umbrellas → Tasks → PRs) and reports orphans. Text / JSON / markdown output.
