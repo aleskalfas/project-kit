@@ -757,15 +757,17 @@ def test_the_means_deny_each_usual_copy_that_exists_and_inside_a_run_only_whethe
     probe: ModuleType, tmp_path: Path, home: Path
 ) -> None:
     (home / ".zshrc").write_text("export ANTHROPIC_API_KEY=x\n", encoding="utf-8")
-    (home / ".claude" / "projects").mkdir()
+    (home / ".claude" / "history.jsonl").write_text("{}\n", encoding="utf-8")
+    # The transcripts' folder is no usual copy: the agent reads its saved output there.
+    projects = home / ".claude" / "projects"
+    projects.mkdir()
     scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
-    zshrc, projects = home / ".zshrc", home / ".claude" / "projects"
-    assert scratch.copies == (zshrc, projects)
+    zshrc, history = home / ".zshrc", home / ".claude" / "history.jsonl"
+    assert scratch.copies == (zshrc, history)
     credentials, denies = probe.means_entries(scratch, {"HOME": str(home)}, (), "linux")
     paths = [entry["path"] for entry in credentials["files"]]
-    assert str(zshrc) in paths and str(projects) in paths
+    assert str(zshrc) in paths and str(history) in paths and str(projects) not in paths
     assert f"Read(/{zshrc})" in denies
-    assert f"Read(/{projects}/**)" in denies
     labels = {label: kind for label, _path, kind in probe.sign_in_files(scratch)}
     assert all(kind == "copy" for label, kind in labels.items() if "usual copy" in label)
     seen = probe._file_seen({"path": str(zshrc), "kind": "copy"}, {})

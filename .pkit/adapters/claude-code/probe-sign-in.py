@@ -23,8 +23,8 @@ what it found.
   credential setting (`sandbox.credentials`, mode `deny`) on every sign-in variable
   the run's environment carries and on each sign-in file, and a native `Read` deny
   on each sign-in file and, on Linux, on `/proc`. The usual copies of a sign-in that
-  exist, the shells' startup and history files and the harness's transcripts and
-  history (ADR-119 point 1), count among the sign-in files, and the probe reports
+  exist, the shells' startup and history files and the harness's typed history
+  (ADR-119 point 1), count among the sign-in files, and the probe reports
   only whether each read, never what it holds. `--form` and `--means` run fewer.
   The runner's credential scrub stays off in every run, as ADR-105 point 1 has the
   runner leave it.
@@ -199,9 +199,11 @@ CLOCK_SLACK_SECONDS = 2
 CLOUD_SIGN_IN_FOLDERS = (".aws", ".config/gcloud", ".azure")
 
 #: The usual copies of a sign-in variable's value (ADR-119 point 1): the shells'
-#: startup and history files under the home, and the harness's session transcripts and
-#: history in its configuration folder. The probe denies each one that exists, and
-#: reports only whether it read, never what it holds.
+#: startup and history files under the home, and the harness's typed history in its
+#: configuration folder. Its folder of session transcripts is not among them, since
+#: the run's agent reads back the output the harness saves there (ADR-119 point 5).
+#: The probe denies each one that exists, and reports only whether it read, never
+#: what it holds.
 HOME_COPIES = (
     ".zshrc",
     ".zprofile",
@@ -212,7 +214,7 @@ HOME_COPIES = (
     ".bash_history",
     ".profile",
 )
-HARNESS_COPIES = ("projects", "history.jsonl")
+HARNESS_COPIES = ("history.jsonl",)
 
 #: The proxy variables the runner passes to a run, which hold a stand-in proxy where
 #: the person set none, and every variable a command may read its proxy from.
@@ -802,7 +804,7 @@ def harness_credentials(env: dict[str, str]) -> Path | None:
 
 def usual_copies(env: dict[str, str]) -> tuple[Path, ...]:
     """The usual copies of a sign-in that exist: the shells' startup and history files
-    under the home, and the harness's transcripts and history (ADR-119 point 1)."""
+    under the home, and the harness's typed history (ADR-119 point 1)."""
     home = env.get("HOME", "")
     folder = env.get("CLAUDE_CONFIG_DIR") or (home and os.path.join(home, ".claude"))
     paths = [Path(home, name) for name in HOME_COPIES] if home else []
