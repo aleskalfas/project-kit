@@ -22,7 +22,8 @@ severity is `bypassable-with-audit` (`_lib/git_bypass.py`). Each run runs the
 membership gate (DEC-021) and the foreign-repo interlock (COR-039), as every
 mutating verb does, and posts its comment once: run again with the same rule and
 reason the same day, the comment is found and not posted twice. At
-`audit.projection: off` it posts none (DEC-049 point 2), and says so.
+`audit.projection: off` it posts none (DEC-049 point 2), and says so, once the
+gate and the interlock have passed and the issue or pull request was read.
 
 Exit codes:
   0  posted, or already there, or nothing posted at `audit.projection: off`
@@ -130,16 +131,17 @@ def _record(args: argparse.Namespace, capability_root: Path) -> int:
     )
     if not membership.allowed:
         raise _Stopped(EXIT_REFUSED, membership.refusal_message)
-    if audit_projection(config) == PROJECTION_OFF:
-        print(
-            f"{VERB}: audit.projection is off, so no audit comment is posted (DEC-049 "
-            f"point 2); the bypass of `{rule.name}` shows in this output only."
-        )
-        return EXIT_POSTED
     if not session_guard.enforce(override=args.allow_foreign_repo):
         return EXIT_REFUSED
     number = int(args.number)
     subject = _subject(number, config)
+    if audit_projection(config) == PROJECTION_OFF:
+        print(
+            f"{VERB}: audit.projection is off, so no audit comment is posted on "
+            f"{_named(subject, number)} (DEC-049 point 2); the bypass of `{rule.name}` "
+            "shows in this output only."
+        )
+        return EXIT_POSTED
     key, body = git_bypass.render_bypass(capability_root, rule, reason, _today())
     print(f"{VERB}: {_named(subject, number)} — the bypass of `{rule.name}`")
     if args.dry_run:

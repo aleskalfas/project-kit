@@ -30,19 +30,27 @@ Completed = subprocess.CompletedProcess[str]
 class FakeGitHub:
     """GitHub as `gh` reaches it for one number: an issue or a pull request with
     comments, which keeps a new comment, as posted unedited by the account `gh`
-    posts as, unless told to refuse it."""
+    posts as, unless told to refuse it; or a number it cannot read."""
 
     def __init__(
-        self, *, pull_request: bool, comments: list[dict] | None = None, refuse: bool = False
+        self,
+        *,
+        pull_request: bool,
+        comments: list[dict] | None = None,
+        refuse: bool = False,
+        missing: bool = False,
     ) -> None:
         self.pull_request = pull_request
         self.comments = list(comments or [])
         self.refuse = refuse
+        self.missing = missing
         self.calls: list[list[str]] = []
 
     def __call__(self, args: list[str], config: dict, **kwargs: Any) -> Completed:
         self.calls.append(list(args))
         if args[:2] == ["gh", "api"]:
+            if self.missing:
+                return Completed(args, 1, "", "HTTP 404: Not Found")
             issue: dict[str, Any] = {"title": "a task", "comments": len(self.comments)}
             if self.pull_request:
                 issue["pull_request"] = {"url": "https://example.invalid/pr"}
@@ -171,4 +179,40 @@ def test_no_comment_is_posted_where_the_projection_is_off(command, monkeypatch) 
 
     assert result.returncode == 0, result.stderr
     assert "audit.projection is off" in result.stdout
+    assert "PR #496" in result.stdout
+    assert github.posted() == []
+
+
+def _projection(command: ModuleType, monkeypatch: pytest.MonkeyPatch, projection: str) -> None:
+    config = {"audit": {"projection": projection}} if projection else {}
+    monkeypatch.setattr(command, "load_adopter_config", lambda _root: config)
+
+
+@pytest.mark.parametrize("projection", ["", "off"])
+def test_a_foreign_repository_is_refused_whatever_the_projection(
+    command, monkeypatch, projection
+) -> None:
+    _projection(command, monkeypatch, projection)
+    monkeypatch.setattr(command.session_guard, "enforce", lambda **k: False)
+    github = FakeGitHub(pull_request=True)
+
+    result = _run(command, github, "496", "--rule", "no-verify", "--reason", REASON)
+
+    assert result.returncode == 1
+    assert "audit.projection is off" not in result.stdout
     assert github.calls == []
+
+
+@pytest.mark.parametrize("projection", ["", "off"])
+def test_a_number_github_cannot_read_fails_whatever_the_projection(
+    command, monkeypatch, projection
+) -> None:
+    _projection(command, monkeypatch, projection)
+    github = FakeGitHub(pull_request=True, missing=True)
+
+    result = _run(command, github, "999999", "--rule", "no-verify", "--reason", REASON)
+
+    assert result.returncode == 2
+    assert "#999999 could not be read" in result.stderr
+    assert "HTTP 404" in result.stderr
+    assert github.posted() == []
