@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:5d1d9ce8a8ccf20411188a23f032c88ba47c403eb2b8ac8e8e8ff3cb705b63d7
+# pkit-digest: sha256:d4113d8f38c8d1eec573be23f187e90f82c0388f30d559a486ac091ec50f1b25
 # pkit-tool-access: tools: ["WebSearch", "WebFetch", "Bash", "Write"]
 # pkit-overlay: {}
 name: product-researcher
@@ -108,8 +108,8 @@ records:
 - **`findings`** — what you found, in prose. Each claim cites the record that grounds it as `[ev:<slug>]`.
 - **`part`** — for a report, the slug of the part you answer, such as `roadside-repairs`, and for a note, none.
 - **`leads`** — for a report, where you found any: each a `question` and `why`, in a sentence.
-- **`pictures`** — for a report, where you found any: each the `page` that shows it, by the slug of its record; its own `address`, where the page's text gives one; and its `caption`, from the page's text. No `note`.
-- **`records`** — one for each source a claim cites, and one for each page a picture names: its `id`, the slug the findings cite, lower-case letters, digits and hyphens, beginning with a letter or digit; its `source_url`; `fetched_at`, the day you fetched it, `YYYY-MM-DD`; its `excerpt`, copied as step 3 says; and, where it helps, a `title`. No `note`. Where you cite no study, `records` is an empty list.
+- **`pictures`** — for a report, where you found any: each the `page` that shows it, by the slug of its record; its own `address`, where the page's text gives one; and its `caption`, from the page's text. No `note`. An `address` holding a space, a line break, `<`, `>` or `\` is refused, since the report's copy cannot link it: give such a character percent-encoded, a space as `%20`, or leave the address out.
+- **`records`** — one for each source a claim cites, and one for each page a picture names: its `id`, the slug the findings cite, lower-case letters, digits and hyphens, beginning with a letter or digit; its `source_url`; `fetched_at`, the day you fetched it, `YYYY-MM-DD`; its `excerpt`, copied as step 3 says; and, where it helps, a `title`. No `note`. Where you cite no study, `records` is an empty list. For a report, a `source_url` holding a space, a line break, `<`, `>` or `\` is refused, since the report's copy cannot link it: give such a character percent-encoded, a space as `%20`.
 
 For a report, the document holds the part and, where you found them, the leads and pictures too:
 

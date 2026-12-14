@@ -85,7 +85,7 @@ def parser() -> argparse.ArgumentParser:
         "--task",
         action="store_true",
         help="For an exploration, print only what a researcher is given: its id and its "
-        "task, never its purpose (DEC-005 point 4).",
+        "task, never its purpose. Refused for any other id (DEC-005 point 4).",
     )
     return made
 

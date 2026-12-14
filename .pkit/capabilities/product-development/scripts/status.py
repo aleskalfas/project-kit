@@ -13,9 +13,10 @@ product, whether it states its intended experience, how many qualities, factors,
 product choices it holds, each of its factors with its support, as a principle's, and its waiting
 notes, each principle use with its support from its principle's, beside it the product choices that
 act through it and the studies found to go against its principle, each product choice with what it
-rests on and, where it is at risk, the principle uses that put it there, each exploration
-with the reports that wait under it, and each of its records that needs a look, with why (DEC-001
-point 5; DEC-002 points 7 to 11; DEC-003 point 3; DEC-005 point 3); read-only."""
+rests on and, where it is at risk, the principle uses that put it there, each exploration with
+how many reports answer it and, under it, each report that waits on the person, and each of its
+records that needs a look, with why (DEC-001 point 5; DEC-002 points 7 to 11; DEC-003 point 3;
+DEC-005 point 3); read-only."""
 
 from __future__ import annotations
 
@@ -60,8 +61,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 def _product(ctx: Context, held: Holdings, product: str) -> None:
     """A product's lines: what it holds, then each factor with its support and its waiting notes,
     each principle use with its support, each product choice with what it rests on and whether it
-    is at risk, each exploration with its waiting reports, and each record that needs a
-    look."""
+    is at risk, each exploration with how many reports answer it and, under it, each waiting
+    report, and each record that needs a look."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
