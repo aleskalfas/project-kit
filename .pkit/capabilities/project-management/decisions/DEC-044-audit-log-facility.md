@@ -8,6 +8,8 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 > **Partially superseded by [project-management:DEC-078-one-actor-per-act].** Under every credential, an audit record's actor is its act's actor, the account the credential acts as, in the backbone's one spelling of accounts, with no display name and no email, and where the commands know no acting account it is empty. Overturned: point 1's "login + display name; email where the source has it". The rest stands.
 
+> **Partially superseded by [project-management:DEC-103-comments-read-alike].** No project restyles an audit comment: the capability's comment style file is the one source of its look, as of every comment the capability authors, and the capability's code lays it out. Overturned: point 3; the title's and the summary's "overridable"; point 2's "generated from the record through a template"; the Context's closing "the presentation is the adopter's to restyle", with its reason in project-neutrality; the Rationale's "Why the render is overridable but the stamp is not" and "Why defer the exact default glyphs"; the alternatives that reject "A fixed, kit-imposed rich format (no override)" and "Freeze the default aesthetic now"; in the Implications' first bullet, "the per-event-type verbosity defaults, and the default render template" and "Adopter override is a template file the render resolves through."; the Implications' deferred "the confirmed default glyph set (validated live)" and "adopter-facing template-authoring UX"; and in point 4, "while a project's own template stays its own (DEC-078 point 2)" and its last sentence, from "The **exact default aesthetic is confirmed against a live rendered ticket**" to its end. The rest stands.
+
 **In plain terms:** the capability posts audit comments today from several places in
 several ad-hoc one-line formats — `Promoted Todo → Backlog …`, `Bypassed by …`,
 `Handoff: @from → @to …`. This record replaces those scattered strings with **one
@@ -88,17 +90,18 @@ adopter's.
 
 ### 4. The default render is richer than today, and verbosity is per-event-type
 
-The
-kit default uses GitHub-native alert callouts to carry event class visually
-(routine → `[!NOTE]`, an override happened → `[!WARNING]`, terminal → `[!IMPORTANT]`),
-a bold title line, and a consistent metadata line, which shows the timestamp and
+The default carries an event's class visually, in the look the comment style file
+holds for its event type under the house style
+([project-management:DEC-052-comment-house-style]), with a title line, and a
+consistent metadata line, which shows the timestamp and
 no actor, since a comment's actor is the account that posts it, while a project's
 own template stays its own (DEC-078 point 2) (refinement per
 [project-management:DEC-078-one-actor-per-act]), with the reason as body text.
 **Authorisation events** (a promotion, a gate bypass, a Task handed to another
-assignee) render the
-full callout; **routine, high-frequency events** (ownership claim / abandon churn)
-render a compact one-liner, so the timeline is not flooded. The **exact default
+assignee) render in full; **routine, high-frequency events** (ownership claim /
+abandon churn) render as one line, so the timeline is not flooded. The comment style
+file holds each event type's verbosity (refinement per
+[project-management:DEC-103-comments-read-alike] point 2). The **exact default
 aesthetic is confirmed against a live rendered ticket** during implementation, not
 frozen here — this record fixes the *structure* (two layers, per-event verbosity,
 overridable template), not the final glyphs.
@@ -165,9 +168,10 @@ freezing a look no one has seen rendered.
   template; the stamp format references [project-management:DEC-024-lifecycle-hooks]'s
   template-stamp idempotence. Adopter override is a template file the render resolves
   through.
-- **A shared `_lib` audit-log module** is the single builder: call sites construct a
-  record and hand it over; the module emits stamp + render and performs the DEC-024
-  dedup. No script string-builds an audit comment inline (the sole-builder discipline,
+- **A shared `_lib` audit-log module** is the single builder of the stamp: call sites
+  construct a record and hand it over; the module builds the stamp, the comment
+  composer builds the comment's text around it, and the module performs the DEC-024
+  dedup (refinement per [pkit:ADR-054] point 1). No script string-builds an audit comment inline (the sole-builder discipline,
   consistent with the seam-ADR family).
 - **Migration of existing audit sites** — `promote-issue`, `done-work --bypass`,
   `handoff-issue`, and the DEC-014 `bypassable-with-audit` template re-express their

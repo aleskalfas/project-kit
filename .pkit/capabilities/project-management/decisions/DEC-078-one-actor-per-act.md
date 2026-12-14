@@ -6,6 +6,8 @@ date: 2026-11-18
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [project-management:DEC-103-comments-read-alike].** No project restyles a comment the capability authors. Overturned: point 2's "A project's own template stays its own (DEC-044 point 3).", in its bullet "The default render", and the same sentence closing its Implications' bullet "DEC-044 point 4, completed". The rest stands.
+
 **In plain terms:** each act the commands record, such as a move or a merge by bypass, has one actor: the account the backbone's reading says the credential acts as ([pkit:ADR-094]). The engine judges that actor on a move, and the journal records it. No comment the commands post names an authoriser beside the account that posts it, or carries an email. Where the reading names no account, the act has no actor, and the commands refuse nothing for want of a name. They make the move, hand it to the engine with no actor, and report each move the engine does not record as a gap in the journal. Where labels carry the state, an audited move made again posts its own comment whether or not the journal recorded the first. The capability runs only on an engine that takes no actor of its own ([pkit:ADR-098]). This holds in every project, under every credential.
 
 ## Context
