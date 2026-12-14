@@ -4,7 +4,14 @@ through no link, holding the note's question, the researcher that wrote it, its 
 each claim citing an evidence record as `[ev:<slug>]`, and the records its findings cite, each a
 record the evidence capability's add takes, with no `note` of its own, since the command gives
 each the quote's honest mark (`QUOTED`). What the note serves is the command's argument, and its id
-and day the command's, never the document's:
+and day the command's, never the document's.
+
+A report, which answers one part of a research assignment, also names its part by the slug the
+person said yes to, and may hold its leads, each a question worth a deeper look with a sentence on
+why, which the command numbers in their order, and its pictures, each named by the study of the
+page that shows it, with the picture's own address where the page gives one and a caption taken
+from the page's text, which the command marks as the fetching tool's (`PICTURED`), never copied
+(DEC-005 point 2):
 
     question: What do studies say about streaks that survive a missed day?
     researcher: product-researcher
@@ -37,28 +44,66 @@ WORKSPACE = ".agent-workspace/product-development/research"
 #: tool's output, which answers through a model of its own, and is not checked against the page.
 QUOTED = "quoted from the fetching tool's output, not checked against the page"
 
+#: The note each picture of a report carries: its address and caption come from the fetching tool's
+#: output, which reads the page's text and sees no picture (DEC-005 point 2).
+PICTURED = "address and caption taken from the fetching tool's output, not checked against the page"
+
 #: The keys of the document.
-KEYS = ("question", "researcher", "findings", "records")
+KEYS = ("question", "researcher", "part", "findings", "leads", "pictures", "records")
 
 #: The keys whose value is words.
 WORDS = ("question", "findings")
+
+#: The keys only a report's document holds.
+REPORT_KEYS = ("part", "leads", "pictures")
+
+#: The keys of a lead, and of a picture, as the document gives them.
+LEAD_KEYS = ("question", "why")
+PICTURE_KEYS = ("page", "address", "caption")
+
+#: The keys of what the document saves as the note's content, which tells one note from another
+#: serving the same thing.
+CONTENT = ("question", "researcher", "findings", "leads", "pictures")
+
+#: The schemes a picture's own address may use.
+_SCHEMES = ("https://", "http://")
 
 
 @dataclass(frozen=True)
 class Document:
     """What a researcher hands the save: the note's question, the researcher, its findings, and the
-    records its findings cite."""
+    records its findings cite; and, for a report, the slug of the part it answers, its leads and its
+    pictures."""
 
     question: str
     researcher: str
     findings: str
     records: tuple[Mapping[str, Any], ...]
+    part: str | None = None
+    leads: tuple[Mapping[str, str], ...] = ()
+    pictures: tuple[Mapping[str, str], ...] = ()
 
     @property
-    def words(self) -> dict[str, str]:
-        """The note's words, which tell one note from another serving the same principle or
-        factor."""
-        return {"question": self.question, "researcher": self.researcher, "findings": self.findings}
+    def reports(self) -> bool:
+        """Whether the document holds what only a report holds."""
+        return self.part is not None or bool(self.leads) or bool(self.pictures)
+
+    @property
+    def words(self) -> dict[str, Any]:
+        """The note's content as the save writes it, its leads numbered in their order and its
+        pictures marked, which tells one note from another serving the same thing."""
+        words: dict[str, Any] = {
+            "question": self.question,
+            "researcher": self.researcher,
+            "findings": self.findings,
+        }
+        if self.leads:
+            words["leads"] = [
+                {"number": number, **lead} for number, lead in enumerate(self.leads, start=1)
+            ]
+        if self.pictures:
+            words["pictures"] = [{**picture, "note": PICTURED} for picture in self.pictures]
+        return words
 
     @property
     def slugs(self) -> set[str]:
@@ -124,4 +169,77 @@ def read(text: str, where: str) -> Document:
                 f"`{where}`: its record `{record.get('id')}` gives a `note`, which the command "
                 f'writes: "{QUOTED}"'
             )
-    return Document(words["question"], researcher, words["findings"], tuple(records))
+    part = data.get("part")
+    if part is not None and (not isinstance(part, str) or not ids.is_segment(part)):
+        raise Refused(
+            f"`{where}`: its `part` is no slug of lower-case words joined by single hyphens, such "
+            f"as `roadside-repairs`"
+        )
+    return Document(
+        words["question"],
+        researcher,
+        words["findings"],
+        tuple(records),
+        part,
+        _leads(data.get("leads", []), where),
+        _pictures(data.get("pictures", []), where),
+    )
+
+
+def _entries(value: object, key: str, keys: tuple[str, ...], where: str) -> list[Mapping[str, Any]]:
+    """`value`, the document's `key`, as a list of mappings holding only `keys`. Raises Refused
+    where it is none."""
+    if not isinstance(value, list) or not all(isinstance(each, Mapping) for each in value):
+        raise Refused(f"`{where}`: its `{key}` is no list of mappings")
+    for index, entry in enumerate(value, start=1):
+        unknown = sorted(str(name) for name in entry if name not in keys)
+        if unknown:
+            named = ", ".join(f"`{name}`" for name in unknown)
+            allowed = ", ".join(f"`{name}`" for name in keys)
+            raise Refused(
+                f"`{where}`: its `{key}` entry {index} holds {named}, and one holds only {allowed}"
+            )
+    return value
+
+
+def _words(entry: Mapping[str, Any], name: str, key: str, index: int, where: str) -> str:
+    """The words `entry`, the `index`th of the document's `key`, gives as `name`. Raises Refused
+    where it gives none."""
+    value = entry.get(name)
+    if not isinstance(value, str) or not value.strip():
+        raise Refused(f"`{where}`: its `{key}` entry {index} gives no words as `{name}`")
+    return value
+
+
+def _leads(value: object, where: str) -> tuple[Mapping[str, str], ...]:
+    """The document's leads, each a question and why it is worth a deeper look."""
+    leads = _entries(value, "leads", LEAD_KEYS, where)
+    return tuple(
+        {name: _words(lead, name, "leads", index, where) for name in LEAD_KEYS}
+        for index, lead in enumerate(leads, start=1)
+    )
+
+
+def _pictures(value: object, where: str) -> tuple[Mapping[str, str], ...]:
+    """The document's pictures, each the study of its page, its own address where the page gives
+    one, and its caption."""
+    found: list[Mapping[str, str]] = []
+    for index, picture in enumerate(_entries(value, "pictures", PICTURE_KEYS, where), start=1):
+        page = picture.get("page")
+        if not isinstance(page, str) or not ids.is_slug(page):
+            raise Refused(
+                f"`{where}`: its `pictures` entry {index} names its page by no study's slug, such "
+                f"as `cell-wear-guide`"
+            )
+        kept = {"page": page}
+        address = picture.get("address")
+        if address is not None:
+            if not isinstance(address, str) or not address.startswith(_SCHEMES):
+                raise Refused(
+                    f"`{where}`: its `pictures` entry {index} gives an `address` that is no web "
+                    f"address"
+                )
+            kept["address"] = address
+        kept["caption"] = _words(picture, "caption", "pictures", index, where)
+        found.append(kept)
+    return tuple(found)

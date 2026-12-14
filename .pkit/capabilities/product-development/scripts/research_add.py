@@ -6,16 +6,22 @@
 # ]
 # ///
 """product-development capability — research add, `pkit product research add <id> --from <file>`:
-save a researcher's note on a principle or a factor, with the evidence records it cites, all or
-none (DEC-003 points 1 and 2).
+save a researcher's note on a principle or a factor, or a report on a part of a research assignment,
+with the evidence records it cites, all or none (DEC-003 points 1 and 2; DEC-005 point 2).
 
 It reads one document, which a researcher wrote in product-development's folder of the agent
 workspace, `.agent-workspace/product-development/research/` (`_lib/note_document.py` gives its
-shape), and refuses a file anywhere else. The id names the principle or factor the note serves,
-so the command, never the researcher, finds the folder the note and its records go in: the folder
-that holds what it serves. The note goes in that folder's folder of notes, `notes/<note>.yaml`,
-its id the next number never given: within the repository's origin for a principle's note,
-`<origin>--rn-<NNN>`, and within the product for a factor's, `<product>--rn-<NNN>`.
+shape), and refuses a file anywhere else. The id names the principle, factor or research assignment
+the note serves, so the command, never the researcher, finds the folder the note and its records go
+in: the folder that holds what it serves. The note goes in that folder's folder of notes,
+`notes/<note>.yaml`, its id the next number never given: within the repository's origin for a
+principle's note, `<origin>--rn-<NNN>`, and within the product for a factor's,
+`<product>--rn-<NNN>`. A report, a note serving a research assignment, names in its document the
+slug of the part it answers, and its id is the assignment's, the part's number, the next never
+given within the assignment, and that slug, `<assignment>--<NN>-<slug>`; its leads are numbered
+in their order, and its pictures carry the honest mark that their address and caption are the
+fetching tool's. Its Markdown copy is written beside it, and its assignment's again, since the
+assignment's list of reports changes.
 
 It holds the capability's lock, so its id is given once, and within it the scope's lock, the lock
 the evidence capability's add takes on the folder, from its check until the note is written. It
@@ -30,10 +36,12 @@ the same locks. Once the save is done it removes the document, and after a refus
 
 It refuses, writing nothing: a document outside the workspace's folder, or one that is no document;
 while no location is recorded, since a save with nobody present records none; an id that names no
-principle or factor the location holds; where the evidence capability is not installed (COR-030); a
-slug the findings cite that is neither among the document's records nor in the folder's
-`evidence.yaml`; a principle's note while no origin is recorded; and each record the evidence
-capability's add refuses, as it says.
+principle, factor or research assignment the location holds; where the evidence capability is not
+installed (COR-030); a slug the findings or a picture's page cite that is neither among the
+document's records nor in the folder's `evidence.yaml`; a principle's note while no origin is
+recorded; a report that names no part, and a note on a principle or a factor that holds a part,
+leads or pictures, which only a report holds; and each record the evidence capability's add
+refuses, as it says.
 
 A note holds no judgement: it asks nothing and records no one as having decided it, so a researcher
 saves it with nobody to answer.
@@ -77,14 +85,16 @@ from _lib.writes import Files, Refused
 def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product research add",
-        description="Save a researcher's note on a principle or a factor, with the evidence "
-        "records it cites, all or none, from a document in "
+        description="Save a researcher's note on a principle or a factor, or a report on a part "
+        "of a research assignment, with the evidence records it cites, all or none, from a "
+        "document in "
         f"{note_document.WORKSPACE}/. Asks nothing, and records no one.",
     )
     made.add_argument(
         "id",
-        help="The id of the principle or the factor the note serves, such as "
-        "`habits-lab--pri-007` or `habit-app--fa-001`.",
+        help="The id of the principle, the factor or the research assignment the note serves, "
+        "such as `habits-lab--pri-007`, `habit-app--fa-001` or "
+        "`bike-repair--ra-002-battery-failures`.",
     )
     made.add_argument(
         "--from",
@@ -114,7 +124,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     with numbering.locked(ctx.root):
         files = Files(ctx.root, writes.Target(location, record=False))
         held = recording.held(files)
-        hit = recording.found(held, served_id, model.SERVED)
+        hit = recording.found(held, served_id, model.NOTES_SERVE)
+        _fits(hit.kind, document)
         folder = PurePosixPath(hit.record.rel).parent.as_posix()
         with evidence.scope_locked(ctx.root / folder):
             saved = _save(ctx, files, held, hit, folder, document)
@@ -146,19 +157,38 @@ def _save(
             f"`{evidence_rel}` hold: each claim cites a record that exists"
         )
     already = _held_note(held, served_id, document)
-    done = None if already is not None else _put_note(ctx, files, held, hit, folder, document)
+    put = None if already is not None else _put_note(ctx, files, held, hit, folder, document)
     path = ctx.root / evidence_rel
     before = path.read_bytes() if path.is_file() else None
     try:
         if before is None:
             _start_evidence(path)
         evidence.add(ctx.root, folder, document.marked())
-        if done is not None:
+        if put is not None:
+            done, note = put
+            if hit.kind == ids.ASSIGNMENT_NAMESPACE:
+                recording.put_copies(files, held.with_note(note), note, hit.record)
+                done += f" Wrote its Markdown copy, `{layout.copy_path(note.rel)}`."
             acting.content(ctx, files, done)
     except Refused:
         _put_back(path, before)
         raise
     return already
+
+
+def _fits(kind: str, document: Document) -> None:
+    """Refuse a report that names no part, and a note on a principle or a factor that holds what
+    only a report holds."""
+    if kind == ids.ASSIGNMENT_NAMESPACE and document.part is None:
+        raise Refused(
+            "a report names the `part` of the research assignment it answers, by the slug the "
+            "person said yes to, such as `roadside-repairs`"
+        )
+    if kind != ids.ASSIGNMENT_NAMESPACE and document.reports:
+        raise Refused(
+            f"a note on a {ids.spoken(kind)} holds no `part`, `leads` or `pictures`: only a report "
+            f"on a research assignment holds them"
+        )
 
 
 def _put_note(
@@ -168,16 +198,24 @@ def _put_note(
     hit: model.Found,
     folder: str,
     document: Document,
-) -> str:
+) -> tuple[str, model.Record]:
     """Give the note its id and put it, with the number given, into `files`. Returns what to say
-    once it is written."""
+    once it is written, and the note as it is written."""
     served_id = str(hit.record.data.get("id"))
-    owner = _owner(ctx, hit.kind, served_id)
-    number = numbering.give(files, held, ids.numbering_of(owner, ids.NOTE_KIND))
-    note_id = ids.numbered_id(owner, ids.NOTE_KIND, number)
+    if hit.kind == ids.ASSIGNMENT_NAMESPACE:
+        number = numbering.give(files, held, served_id)
+        note_id = ids.report_id(served_id, number, str(document.part))
+        what = "report"
+    else:
+        owner = _owner(ctx, hit.kind, served_id)
+        number = numbering.give(files, held, ids.numbering_of(owner, ids.NOTE_KIND))
+        note_id = ids.numbered_id(owner, ids.NOTE_KIND, number)
+        what = "research note"
     note_rel = layout.note_path(folder, note_id)
-    files.put_new(note_rel, _note(note_id, hit.kind, served_id, document, ctx.on))
-    return f"Saved the research note `{note_id}`, serving `{served_id}`, at `{note_rel}`."
+    data = _note(note_id, hit.kind, served_id, document, ctx.on)
+    files.put_new(note_rel, data)
+    said = f"Saved the {what} `{note_id}`, serving `{served_id}`, at `{note_rel}`."
+    return said, model.Record(note_rel, data)
 
 
 def _location(root: Path) -> str:
@@ -208,12 +246,18 @@ def _uncited(root: Path, evidence_rel: str, document: Document) -> list[str]:
 
 
 def _held_note(held: model.Holdings, served_id: str, document: Document) -> str | None:
-    """The id of a note serving `served_id` with the document's words, which a save sent before
-    wrote, or None."""
+    """The id of a note serving `served_id` with the document's words, and for a report its part,
+    which a save sent before wrote, or None."""
+    given = document.words
+    wanted = {key: given.get(key) for key in note_document.CONTENT}
     for note_id, note in sorted(held.notes.items()):
         served = model.served_by(note)
-        words = {key: note.data.get(key) for key in document.words}
-        if served is not None and served[1] == served_id and words == document.words:
+        if served is None or served[1] != served_id:
+            continue
+        report = ids.read_report(note_id)
+        if document.part is not None and (report is None or report.slug != document.part):
+            continue
+        if {key: note.data.get(key) for key in note_document.CONTENT} == wanted:
             return note_id
     return None
 

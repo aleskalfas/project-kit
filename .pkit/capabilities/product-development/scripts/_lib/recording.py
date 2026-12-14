@@ -1,17 +1,18 @@
 """What the commands that write a record share (DEC-002 points 3, 6 and 7): the location's files,
 read with a refusal where they cannot be listed; the product a record goes into, which the location
 must hold; a record the command acts on, which the location must hold; the records a record names,
-each of the location and never of another product; a principle's or a factor's research file, as
-it stands or as it starts; and, once a principle's or a factor's words change, which verdicts
-judged it as it stood and now count for nothing until given again or confirmed. What a record
-rests on is `resting`'s."""
+each of the location and never of another product; a principle's, a factor's or a research
+assignment's research file, as it stands or as it starts; the Markdown copies a write of a report or
+an assignment touches (DEC-005 point 2); and, once a principle's or a factor's words change, which
+verdicts judged it as it stood and now count for nothing until given again or confirmed. What a
+record rests on is `resting`'s."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
 
-from _lib import ids, layout, listing, model, support
+from _lib import copies, ids, layout, listing, model, support
 from _lib.model import Holdings
 from _lib.references import Refs
 from _lib.writes import Files, Refused
@@ -74,13 +75,26 @@ def research_file(held_now: Holdings, hit: model.Found) -> tuple[str, dict[str, 
     research = held_now.research_of(served_id)
     if research is not None:
         return research.rel, dict(research.data)
-    started = {
+    started: dict[str, Any] = {
         "pkit_schema": layout.RESEARCH,
         "schema_version": 1,
         hit.kind: ids.reference(hit.kind, served_id),
-        "studies": [],
     }
+    if hit.kind in model.SERVED:
+        started["studies"] = []
     return layout.research_path(hit.record.rel), started
+
+
+def put_copies(files: Files, held_after: Holdings, *records: model.Record) -> None:
+    """Put into `files` the Markdown copy of each research assignment and report of `records`, as
+    the location's files `held_after`, which the write would leave, build it (DEC-005 point 2)."""
+    for record in records:
+        if record.data.get("pkit_schema") == layout.ASSIGNMENT:
+            text: str | None = copies.of_assignment(held_after, record)
+        else:
+            text = copies.of_report(files.root, held_after, record)
+        if text is not None:
+            files.put_text(layout.copy_path(record.rel), text)
 
 
 def stopped(of: str, record_id: str, before: model.Record, research: model.Record | None) -> str:

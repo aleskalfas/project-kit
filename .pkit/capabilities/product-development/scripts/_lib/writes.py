@@ -58,7 +58,7 @@ def for_writing(root: Path) -> Target:
 
 def _another_kind(root: Path, folder: str) -> str | None:
     """Why `folder` cannot take the capability's files unasked: it holds a file that names no schema
-    of the capability's and is no folder's evidence file."""
+    of the capability's and is no folder's evidence file, nor the Markdown copy of such a file."""
     if not (root / folder).is_dir():
         return None
     try:
@@ -68,9 +68,19 @@ def _another_kind(root: Path, folder: str) -> str | None:
     for rel in held:
         if listing.hidden(PurePosixPath(rel).relative_to(folder).as_posix()):
             continue
-        if PurePosixPath(rel).name != layout.EVIDENCE and layout.schema_named(root, rel) is None:
+        if PurePosixPath(rel).name == layout.EVIDENCE or _copy_of_ours(root, rel):
+            continue
+        if layout.schema_named(root, rel) is None:
             return f"holds `{rel}`, a file of another kind"
     return None
+
+
+def _copy_of_ours(root: Path, rel: str) -> bool:
+    """Whether `rel` is the Markdown copy of a file that names a schema of the capability's."""
+    if not rel.endswith(layout.COPY_SUFFIX):
+        return False
+    record = f"{rel.removesuffix(layout.COPY_SUFFIX)}{layout.SUFFIX}"
+    return layout.schema_named(root, record) is not None
 
 
 # --- built ------------------------------------------------------------------------------------
@@ -121,6 +131,19 @@ class Files:
         if (self.root / rel).exists() or rel in self.texts:
             raise Refused(f"`{rel}` exists already, and holds another record: move it")
         self.texts[rel] = emitting.text(data)
+
+    def put_text(self, rel: str, text: str) -> bool:
+        """Write the file `rel` as the text `text`, such as a Markdown copy, unless it holds that
+        text already. Returns whether it changes."""
+        path = self.root / rel
+        if rel not in self.texts and path.is_file():
+            try:
+                if path.read_bytes().decode("utf-8") == text:
+                    return False
+            except (OSError, UnicodeDecodeError):
+                pass
+        self.texts[rel] = text
+        return True
 
     def start(self, rel: str, text: str) -> None:
         """Start the file `rel` as `text` where none stands: a file whose shape is another

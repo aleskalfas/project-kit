@@ -7,11 +7,13 @@
 # ///
 """product-development capability — research set-aside, `pkit product research set-aside <note>
 [--person-decided]`: record that the person set a research note aside, so it waits on them no
-longer, in the research file of the principle or factor it serves, which it starts where there is
-none, with who set it aside and the day, since the note itself is written once (DEC-002 points 5
-and 10; DEC-003 point 3). Setting a note aside moves no support, which only verdicts move. Refused
-for a note the location does not hold, or one serving a principle or factor it does not hold. The
-person's act: asked at a terminal, needed off one."""
+longer, in the research file of the principle, factor or research assignment it serves, which it
+starts where there is none, with who set it aside and the day, since the note itself is written
+once (DEC-002 points 5 and 10; DEC-003 point 3). A report, a note serving a research assignment,
+waits until the person sets it aside once read, and its assignment's Markdown copy, which lists
+whether each report waits, is written again (DEC-005 points 2 and 3). Setting a note aside moves no
+support, which only verdicts move. Refused for a note the location does not hold, or one serving
+what it does not hold. The person's act: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, ids, model, notes, recording, writes
+from _lib import acting, ids, layout, model, notes, recording, writes
 from _lib.acting import Context
 from _lib.reading import as_list, as_text
 from _lib.writes import Refused
@@ -31,7 +33,11 @@ def parser() -> argparse.ArgumentParser:
         description="Set a research note aside, so it waits on you no longer. The person's act: "
         "asked at a terminal, needed off one.",
     )
-    made.add_argument("note", help="The note's id, such as `habits-lab--rn-004`.")
+    made.add_argument(
+        "note",
+        help="The note's id, such as `habits-lab--rn-004`, or a report's, such as "
+        "`bike-repair--ra-002-battery-failures--01-roadside-repairs`.",
+    )
     acting.person_decided(made)
     return made
 
@@ -61,14 +67,23 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         "on": ctx.on.isoformat(),
     }
     kept = list(as_list(research.get(notes.SET_ASIDE)))
-    files.put(rel, {**research, notes.SET_ASIDE: [*kept, entry]})
+    written = {**research, notes.SET_ASIDE: [*kept, entry]}
+    files.put(rel, written)
     question = as_text(note.data.get("question")) or ""
+    what = "report" if served[0] == ids.ASSIGNMENT_NAMESPACE else "research note"
+    done = f"Set aside the {what} `{note_id}`, serving `{served[1]}`: `{rel}`."
+    if served[0] == ids.ASSIGNMENT_NAMESPACE:
+        after = held.with_research(served[1], model.Record(rel, written))
+        recording.put_copies(files, after, hit.record)
+        done += (
+            f" Wrote its assignment's Markdown copy again, `{layout.copy_path(hit.record.rel)}`."
+        )
     acting.act(
         ctx,
         files,
-        f"Set aside the research note `{note_id}`, serving `{served[1]}`: `{rel}`.",
-        question=f"Set aside the research note `{note_id}` on the {served[0]} `{served[1]}`, "
-        f'"{question}", so it waits on you no longer? It moves no support.',
+        done,
+        question=f"Set aside the {what} `{note_id}` on the {ids.spoken(served[0])} `{served[1]}`, "
+        f'"{question}", so it waits on you no longer? It moves nothing.',
         decided=args.person_decided,
     )
 

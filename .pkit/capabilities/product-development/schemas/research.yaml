@@ -1,5 +1,7 @@
 # A principle's or a factor's research file (product-development DEC-002 points 5 and 8):
-# each study cited for it, and the person's verdict on it.
+# each study cited for it, and the person's verdict on it. Beside a research assignment, it
+# names it under `research-assignment` and keeps only the reports set aside, with no
+# `studies` (DEC-005 point 3).
 #
 # - `principle` or `factor` — what it serves, `[principle:<id>]` or `[factor:<id>]`. The file
 #   lies beside it and shares its name: `<location>/principles/<id>.research.yaml`, or

@@ -4,9 +4,11 @@ product in a folder of its own, `products/<product>/`, its intended experience, 
 principle uses and product choices each as `<id>.yaml`, a factor's research file beside it, and a
 principle use's findings file beside its argument, `<id>.findings.yaml`; each of those folders'
 evidence file, `evidence.yaml`, the evidence capability's, and its folder of research notes,
-`notes/`, each note as `<id>.yaml` (DEC-003 point 1); and the ids given, `numbering.yaml`, at the
-location's top. A file is known by the schema it names, and a record by the id written in it,
-never by its path."""
+`notes/`, each note as `<id>.yaml` (DEC-003 point 1); each research assignment in its product's
+folder as `<id>.yaml`, the reports it set aside in a research file beside it, and each report in the
+product's `notes/`, each assignment and report with its Markdown copy beside it, `<id>.md`, for the
+person to read (DEC-005 points 1 to 3); and the ids given, `numbering.yaml`, at the location's top.
+A file is known by the schema it names, and a record by the id written in it, never by its path."""
 
 from __future__ import annotations
 
@@ -33,6 +35,9 @@ NUMBERING = "numbering.yaml"
 
 #: The suffix of every file the capability writes, and of a research file.
 SUFFIX = ".yaml"
+
+#: The suffix of a Markdown copy, written beside the record it is generated from (DEC-005 point 2).
+COPY_SUFFIX = ".md"
 RESEARCH_SUFFIX = ".research.yaml"
 FINDINGS_SUFFIX = ".findings.yaml"
 
@@ -47,9 +52,10 @@ PRINCIPLE_USE = f"{CAPABILITY}:principle-use"
 CHOICE = f"{CAPABILITY}:choice"
 FINDINGS = f"{CAPABILITY}:findings"
 NOTE = f"{CAPABILITY}:research-note"
+ASSIGNMENT = f"{CAPABILITY}:research-assignment"
 
 #: The schemas of a product's own records, each in the product's folder.
-PRODUCT_SCHEMAS = (EXPERIENCE, QUALITY, FACTOR, PRINCIPLE_USE, CHOICE)
+PRODUCT_SCHEMAS = (EXPERIENCE, QUALITY, FACTOR, PRINCIPLE_USE, CHOICE, ASSIGNMENT)
 
 #: The schemas whose files belong in the location, and nowhere else (DEC-002 point 1).
 LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED, FINDINGS, NOTE, *PRODUCT_SCHEMAS)
@@ -101,6 +107,12 @@ def note_path(folder: str, note_id: str) -> str:
     """Where a research note goes, given the folder that holds what it serves: in that folder's
     folder of notes, named by its id."""
     return f"{folder}/{NOTES}/{note_id}{SUFFIX}"
+
+
+def copy_path(record_rel: str) -> str:
+    """Where the Markdown copy of the record whose file is `record_rel` lies: beside it, sharing
+    its name."""
+    return f"{record_rel.removesuffix(SUFFIX)}{COPY_SUFFIX}"
 
 
 def numbering_path(location: str) -> str:

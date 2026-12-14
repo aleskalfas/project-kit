@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: Guide a person through deciding what a product is and why it works for its people with the product-development capability. Record the principles of how people behave that a product rests on, set up a product with its context, its intended experience and its qualities, each principle and factor with the person's verdict on every study cited for it, argue how a principle works in the product and record its product choices with what each rests on, look again at what needs a look and confirm what still holds, research a principle or a factor on the person's yes through the capability's researcher, commit as the session goes on their word, and see where they stand through `pkit product status` and `pkit product show`. It explains the chain in its own words, and proposes and drafts through the `pkit product` commands; every verdict is the person's, given in the agent's own conversation, and it records none without their answer. Composite skill per COR-020, a sub-procedure per step. Use when someone wants to ground a product in principles, sets up a product's context and intended experience, argues a principle use or records a product choice, looks at what needs a look or at the product choices at risk, wants research on a principle or a factor, or works on or comes back to what the capability holds.
+description: Guide a person through deciding what a product is and why it works for its people with the product-development capability. Record the principles of how people behave that a product rests on, set up a product with its context, its intended experience and its qualities, each principle and factor with the person's verdict on every study cited for it, argue how a principle works in the product and record its product choices with what each rests on, look again at what needs a look and confirm what still holds, research a principle or a factor on the person's yes through the capability's researcher, explore a field a product draws on through a research assignment written with the person, its parts researched as a batch and each report read with them, commit as the session goes on their word, and see where they stand through `pkit product status` and `pkit product show`. It explains the chain in its own words, and proposes and drafts through the `pkit product` commands; every verdict is the person's, given in the agent's own conversation, and it records none without their answer. Composite skill per COR-020, a sub-procedure per step. Use when someone wants to ground a product in principles, sets up a product's context and intended experience, argues a principle use or records a product choice, looks at what needs a look or at the product choices at risk, wants research on a principle or a factor, wants to explore a field a product draws on, or works on or comes back to what the capability holds.
 metadata:
   wraps_commands:
     - pkit product status
@@ -22,6 +22,7 @@ metadata:
     - pkit product edit-choice
     - pkit product confirm
     - pkit product research set-aside
+    - pkit product new-assignment
 composes:
   - principles.md
   - context-and-experience.md
@@ -40,6 +41,7 @@ reads:
     - .pkit/capabilities/product-development/decisions/DEC-002-product-data-model.md
     - .pkit/capabilities/product-development/decisions/DEC-003-product-research.md
     - .pkit/capabilities/product-development/decisions/DEC-004-product-guide.md
+    - .pkit/capabilities/product-development/decisions/DEC-005-field-exploration.md
     - .pkit/capabilities/product-development/README.md
 ---
 
@@ -53,17 +55,17 @@ The capability splits the work three ways ([product-development:DEC-001-product-
 - **This skill guides.** It asks the chain's questions, explains, proposes and drafts content, and on each judgement it offers its suggestions with its recommendation.
 - **The commands hold what data can.** Each write goes through a `pkit product` command, which gives ids and refuses at once what the data shows wrong. What can be worked out, such as a principle's support, is worked out and never written.
 
-How a project's files are kept is [product-development:DEC-002-product-data-model], and how research is saved and waits on the person is [product-development:DEC-003-product-research]. Whose answer an agent that follows this skill records, and how it explains the chain, is [product-development:DEC-004-product-guide] points 5 and 9. Every command, file and check is in `.pkit/capabilities/product-development/README.md`.
+How a project's files are kept is [product-development:DEC-002-product-data-model], and how research is saved and waits on the person is [product-development:DEC-003-product-research]; how a field is explored through a research assignment and its reports is [product-development:DEC-005-field-exploration]. Whose answer an agent that follows this skill records, and how it explains the chain, is [product-development:DEC-004-product-guide] points 5 and 9. Every command, file and check is in `.pkit/capabilities/product-development/README.md`.
 
-This release holds principles, and products with their context, intended experience, qualities, principle uses and product choices, with the person's verdict on each study cited for a principle or a factor. It shows what needs a look and which product choices are at risk, and takes the person's confirmation that a record or a verdict still holds. On the person's yes, the capability's researcher looks into a principle or a factor on the web and saves a note beside it, which waits on their verdicts. The rest of the chain, experience tests and the lean-business experiments linked to a principle use, comes in later releases: explain it where asked, as "Explaining the chain" below says, and record nothing of it.
+This release holds principles, and products with their context, intended experience, qualities, principle uses and product choices, with the person's verdict on each study cited for a principle or a factor. It shows what needs a look and which product choices are at risk, and takes the person's confirmation that a record or a verdict still holds. On the person's yes, the capability's researcher looks into a principle or a factor on the web and saves a note beside it, which waits on their verdicts, or answers a part of a research assignment with a report, which waits until they set it aside. The rest of the chain, experience tests and the lean-business experiments linked to a principle use, comes in later releases: explain it where asked, as "Explaining the chain" below says, and record nothing of it.
 
 ## Acceptance gate
 
-Verify each record in `gates:` is `accepted`, and the capability's four records with them. Halt if any is `proposed` or `superseded`. Where one of them is partially superseded by another, follow what the later one decides.
+Verify each record in `gates:` is `accepted`, and the capability's five records with them. Halt if any is `proposed` or `superseded`. Where one of them is partially superseded by another, follow what the later one decides.
 
 - **COR-017**: the capability pattern. This skill works inside an installed capability.
 - **COR-020**: the composite folder form this skill follows.
-- **The capability's records,** DEC-001 to DEC-004: what this skill carries out.
+- **The capability's records,** DEC-001 to DEC-005: what this skill carries out.
 
 ## Start with the briefing
 
@@ -96,6 +98,7 @@ It lists each principle with its support, and beside it the studies found to go 
 | See which product choices are at risk, and why | `looking-again.md` | `status`, `show` |
 | Research a principle or a factor, and report what came back | `research.md` | the researcher, `status` |
 | Give a verdict on each study a research note cites, or set the note aside | `research.md` | `judge-study`, `research set-aside` |
+| Explore a field the product draws on: write a research assignment, research its parts, read each report | `research.md`, from its step 5 | `new-assignment`, `show --task`, the researcher, `status`, `research set-aside` |
 | Commit what a step wrote | "Committing as you go" below | none: version control |
 
 Each command runs as `pkit product <command>`. Open the matching sub-procedure in this folder and follow it. The framing below applies to all of them.
@@ -107,11 +110,11 @@ Each command runs as `pkit product <command>`. Open the matching sub-procedure i
 Two kinds of command write the files, and you treat them differently.
 
 - **Content,** which the commands write without asking: a principle's and a quality's words, a factor's title and kind, a product choice's title and statement, and a product's id, through `new-principle`, `edit-principle`, `new-product`, `edit-factor`, `new-quality`, `edit-quality` and `edit-choice`, and the location, through `set-location`, where running it is the person's consent. Write these only as the person gave or agreed them (see "The person's words" below), then show them what the command wrote, through `pkit product show`.
-- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release they are a verdict on a study, through `judge-study`; a factor that bears on the product, and its statement, through `new-factor` and `edit-factor --statement`; the intended experience and what it answers, through `state-experience`; a principle use's argument, through `new-principle-use` and `edit-principle-use`; what a product choice rests on, through `new-choice` and `edit-choice --rests-on`; that a record or a verdict still holds, through `confirm`; and setting a research note aside, through `research set-aside`.
+- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release they are a verdict on a study, through `judge-study`; a factor that bears on the product, and its statement, through `new-factor` and `edit-factor --statement`; the intended experience and what it answers, through `state-experience`; a principle use's argument, through `new-principle-use` and `edit-principle-use`; what a product choice rests on, through `new-choice` and `edit-choice --rests-on`; that a record or a verdict still holds, through `confirm`; a research assignment's words, through `new-assignment`; and setting a research note or a report aside, through `research set-aside`.
 
 ### The person's words
 
-Write what the person says in their own words: a principle's title, statement, field, mechanism, its statement in full and where it holds; a factor's title, statement and kind; the intended experience and what it answers; a quality's title and statement; a principle use's mechanism and outcome; a product choice's title, statement and what it rests on; and the reason the person gives that a record or a verdict still holds. Where you would shorten or rephrase it, propose the new words, and write them only once the person agrees to them. The examples in `principles.md`, `context-and-experience.md`, `principle-uses-and-choices.md` and `looking-again.md` show it.
+Write what the person says in their own words: a principle's title, statement, field, mechanism, its statement in full and where it holds; a factor's title, statement and kind; the intended experience and what it answers; a quality's title and statement; a principle use's mechanism and outcome; a product choice's title, statement and what it rests on; a research assignment's task, purpose and slug, and the questions of its parts; and the reason the person gives that a record or a verdict still holds. Where you would shorten or rephrase it, propose the new words, and write them only once the person agrees to them. The examples in `principles.md`, `context-and-experience.md`, `principle-uses-and-choices.md` and `looking-again.md` show it.
 
 ### Asking a judgement
 
@@ -180,7 +183,7 @@ Explain any part of the chain the person asks about, in your own words, the part
 
 ### Ids
 
-Ids come from the commands. A principle's id is the origin the person gave with the first principle, then `--pri-` and its number, such as `habits-lab--pri-007` ([product-development:DEC-002-product-data-model] point 6). A product's id is the one the person agreed when it was started, such as `habit-app`; its factors are `habit-app--fa-001` and on, its qualities `habit-app--qu-001` and on, its principle uses `habit-app--pu-001` and on, its product choices `habit-app--ch-001` and on, and its intended experience `habit-app--experience`. Use each as the command prints it, and never give one by hand.
+Ids come from the commands. A principle's id is the origin the person gave with the first principle, then `--pri-` and its number, such as `habits-lab--pri-007` ([product-development:DEC-002-product-data-model] point 6). A product's id is the one the person agreed when it was started, such as `habit-app`; its factors are `habit-app--fa-001` and on, its qualities `habit-app--qu-001` and on, its principle uses `habit-app--pu-001` and on, its product choices `habit-app--ch-001` and on, and its intended experience `habit-app--experience`. A research assignment's id adds the slug the person said yes to after its number, such as `bike-repair--ra-002-battery-failures`, and each report answering it adds its part's number and slug, such as `bike-repair--ra-002-battery-failures--01-roadside-repairs` ([product-development:DEC-005-field-exploration] points 1 and 2). Use each as the command prints it, and never give one by hand.
 
 ## The example: a habit app
 

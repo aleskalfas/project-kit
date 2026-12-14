@@ -12,10 +12,12 @@ who gave it and when, a verdict given on an earlier version shown apart since it
 a product, with its intended experience, its qualities, its factors, its principle uses and its
 product choices; the intended experience, with what it answers; a quality; a principle use, with its
 argument, its support from its principle's and the product choices that act through it, worked out
-from the choices that name it; or a product choice, with what it rests on and whether it is at risk;
-with who judged a record and when, where it is a judgement, whether it needs a look, and the
-person's confirmation that it still holds, or that a verdict does, where they gave one; read-only.
-"""
+from the choices that name it; a product choice, with what it rests on and whether it is at risk; a
+research assignment, with its task, its purpose, what it follows from and its reports, each waiting
+or not; or a research note or a report, with its findings, and a report's leads and pictures
+(DEC-005 points 1 to 3); with who judged a record and when, where it is a judgement, whether it
+needs a look, and the person's confirmation that it still holds, or that a verdict does, where they
+gave one; read-only."""
 
 from __future__ import annotations
 
@@ -23,9 +25,23 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, confirmation, fingerprint, ids, kinds, looks, support, uses, views
+from _lib import (
+    acting,
+    confirmation,
+    fingerprint,
+    ids,
+    kinds,
+    layout,
+    looks,
+    model,
+    notes,
+    support,
+    uses,
+    views,
+)
 from _lib.acting import Context
 from _lib.model import Holdings, Record
+from _lib.reading import as_list, as_mapping, as_text
 from _lib.words import Words
 from _lib.writes import Refused
 
@@ -55,13 +71,21 @@ def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product show",
         description="Show a principle, a product, its intended experience, a quality, a "
-        "factor, a principle use or a product choice, with its support where it has one. "
-        "Read-only.",
+        "factor, a principle use, a product choice, a research assignment, a research note or a "
+        "report, with its support where it has one. Read-only.",
     )
     made.add_argument(
         "id",
         help="The id, such as `habits-lab--pri-007`, `habit-app`, `habit-app--experience`, "
-        "`habit-app--qu-001`, `habit-app--fa-001`, `habit-app--pu-001` or `habit-app--ch-001`.",
+        "`habit-app--qu-001`, `habit-app--fa-001`, `habit-app--pu-001`, `habit-app--ch-001`, "
+        "`habit-app--rn-001`, `bike-repair--ra-002-battery-failures` or "
+        "`bike-repair--ra-002-battery-failures--01-roadside-repairs`.",
+    )
+    made.add_argument(
+        "--task",
+        action="store_true",
+        help="For a research assignment, print only what a researcher is given: its id and its "
+        "task, never its purpose (DEC-005 point 4).",
     )
     return made
 
@@ -71,6 +95,12 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     record_id = str(args.id)
     if found is not None and record_id in found.held.products:
         _product(ctx, found.held, record_id)
+        return
+    if args.task:
+        _task(ctx, found, record_id)
+        return
+    if found is not None and record_id in found.held.notes:
+        _note(ctx, found.held, found.held.notes[record_id])
         return
     hit = found.held.find(record_id) if found is not None else None
     if found is None or hit is None:
@@ -86,6 +116,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         _use(ctx, found.held, record_id, hit.record)
     elif hit.kind == ids.CHOICE_NAMESPACE:
         _choice(ctx, found.held, record_id, hit.record)
+    elif hit.kind == ids.ASSIGNMENT_NAMESPACE:
+        _assignment(ctx, found.held, record_id, hit.record)
     else:
         ctx.say(f"{record_id}  {hit.record.data.get('title', '')}")
         _fields(ctx, _WORDS[hit.kind], hit.record, "  ")
@@ -152,6 +184,10 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     ctx.say("  product choices:" if choices else "  product choices: none yet")
     for choice_id, record in choices.items():
         ctx.say(f"    {views.listed_choice(choice_id, record, held)}")
+    assignments = held.of_product(product, ids.ASSIGNMENT_NAMESPACE)
+    ctx.say("  research assignments:" if assignments else "  research assignments: none yet")
+    for assignment_id, record in assignments.items():
+        ctx.say(f"    {views.listed_assignment(assignment_id, record, held)}")
     for line in views.needing_a_look(looks.of_product(held, product), "  "):
         ctx.say(line)
     ctx.say(f"  folder: {held.products[product]}")
@@ -200,6 +236,85 @@ def _rested_on(held: Holdings, record_id: str) -> str:
     if hit.kind == ids.FACTOR_NAMESPACE:
         return views.listed(ids.FACTOR_NAMESPACE, record_id, hit.record, held)
     return f"{record_id}  {hit.record.data.get('title', '')}"
+
+
+def _task(ctx: Context, found: views.Seen | None, assignment_id: str) -> None:
+    """What a researcher is given of the research assignment `assignment_id`: its id and its task,
+    and nothing else of the product, its purpose least of all (DEC-005 point 4). Raises Refused
+    for an id that names no research assignment the location holds."""
+    hit = found.held.find(assignment_id) if found is not None else None
+    if hit is None or hit.kind != ids.ASSIGNMENT_NAMESPACE:
+        where = f"`{found.where.path}/`" if found is not None else "the location"
+        raise Refused(f"{where} holds no research assignment `{assignment_id}`")
+    task = as_mapping(hit.record.data.get("task"))
+    ctx.say(f"research assignment: {assignment_id}")
+    for key in kinds.TASK:
+        value = as_text(task.get(key))
+        if value:
+            ctx.say(f"{key}: {value}")
+
+
+def _assignment(ctx: Context, held: Holdings, assignment_id: str, record: Record) -> None:
+    """A research assignment: its task, its purpose, what it follows from, who wrote it and when,
+    and each report answering it, waiting or not."""
+    ctx.say(f"{assignment_id}  a research assignment")
+    task = as_mapping(record.data.get("task"))
+    ctx.say("  task, which researchers are given:")
+    for key in kinds.TASK:
+        value = as_text(task.get(key))
+        if value:
+            label = kinds.ASSIGNMENT.fields[key].label
+            ctx.say(f"    {label}: {kinds.DEPTHS.get(value, value) if key == 'depth' else value}")
+    purpose = as_text(record.data.get("purpose")) or ""
+    ctx.say(f"  purpose, for you and the guide alone: {_indented(purpose, '  ')}")
+    follows = as_mapping(record.data.get("follows"))
+    if follows:
+        report = ids.referred(follows.get("report"), ids.NOTE_NAMESPACE)
+        ctx.say(f"  follows: lead {follows.get('lead')} of the report {report}")
+    by, on = record.data.get(fingerprint.BY), record.data.get(fingerprint.ON)
+    ctx.say(f"  written on the word of: {by}, {on}")
+    reports = notes.reports_of(held, assignment_id)
+    ctx.say("  reports:" if reports else "  reports: none yet")
+    for report_id, report in reports.items():
+        ctx.say(f"    {report_id}  {_standing(held, report)}: {report.data.get('question', '')}")
+    ctx.say(f"  copy: {layout.copy_path(record.rel)}")
+
+
+def _note(ctx: Context, held: Holdings, note: Record) -> None:
+    """A research note or a report: what it serves, its question, who wrote it and when, its
+    findings, a report's leads and pictures, and whether it waits."""
+    served = model.served_by(note)
+    report = served is not None and served[0] == ids.ASSIGNMENT_NAMESPACE
+    on = f" on the {ids.spoken(served[0])} {served[1]}" if served is not None else ""
+    what = "a report" if report else "a research note"
+    ctx.say(f"{note.data.get('id', '')}  {what}{on}, {_standing(held, note)}")
+    ctx.say(f"  question: {_indented(as_text(note.data.get('question')) or '', '  ')}")
+    ctx.say(f"  saved by: {note.data.get('researcher', '')}, {note.data.get('on', '')}")
+    ctx.say(f"  findings: {_indented(as_text(note.data.get('findings')) or '', '  ')}")
+    leads = as_list(note.data.get("leads"))
+    if leads:
+        ctx.say("  leads:")
+    for lead in leads:
+        entry = as_mapping(lead)
+        ctx.say(
+            f"    {entry.get('number', '')}. {entry.get('question', '')} {entry.get('why', '')}"
+        )
+    pictures = as_list(note.data.get(notes.PICTURES))
+    if pictures:
+        ctx.say("  pictures, each linked by its page, its address and caption the fetching tool's:")
+    for picture in pictures:
+        entry = as_mapping(picture)
+        address = entry.get("address")
+        shown = f", {address}" if address else ""
+        ctx.say(f"    {entry.get('caption', '')}  (page {entry.get(notes.PAGE, '')}{shown})")
+    if report:
+        ctx.say(f"  copy: {layout.copy_path(note.rel)}")
+    ctx.say(f"  file: {note.rel}")
+
+
+def _standing(held: Holdings, note: Record) -> str:
+    """Whether the note `note` waits on the person."""
+    return "waits on you" if notes.waits(held, note) else "waits no longer"
 
 
 def _fields(ctx: Context, words: Words, record: Record, indent: str) -> None:

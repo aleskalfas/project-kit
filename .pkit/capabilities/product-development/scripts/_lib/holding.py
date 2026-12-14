@@ -58,8 +58,8 @@ def hold(files: Files) -> Held:
 
 
 def _staged(files: Files, into: Path, laid: Mapping[str, str]) -> Path:
-    """A copy, at `into`, of the location's YAML files and the configuration, with `laid` laid over
-    it."""
+    """A copy, at `into`, of the location's YAML files, its Markdown copies and the configuration,
+    with `laid` laid over it."""
     try:
         held = (
             listing.files(files.root, files.location)
@@ -68,7 +68,7 @@ def _staged(files: Files, into: Path, laid: Mapping[str, str]) -> Path:
         )
     except listing.ListingFailed as exc:
         raise Refused(f"the files of `{files.location}` cannot be listed: {exc}") from exc
-    copied = [rel for rel in held if rel.endswith(layout.SUFFIX)]
+    copied = [rel for rel in held if rel.endswith((layout.SUFFIX, layout.COPY_SUFFIX))]
     copied += [CONFIG] if (files.root / CONFIG).is_file() else []
     for rel in copied:
         _place(into / rel, (files.root / rel).read_bytes())
