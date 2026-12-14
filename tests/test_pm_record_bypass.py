@@ -216,3 +216,46 @@ def test_a_number_github_cannot_read_fails_whatever_the_projection(
     assert "#999999 could not be read" in result.stderr
     assert "HTTP 404" in result.stderr
     assert github.posted() == []
+
+
+def test_a_caller_who_is_no_member_is_refused(command, monkeypatch) -> None:
+    refusal = "record-bypass: someone is not a member of this project"
+    monkeypatch.setattr(
+        command,
+        "check_membership",
+        lambda *a: SimpleNamespace(allowed=False, refusal_message=refusal),
+    )
+    github = FakeGitHub(pull_request=True)
+
+    result = _run(command, github, "496", "--rule", "no-verify", "--reason", REASON)
+
+    assert result.returncode == 1
+    assert refusal in result.stderr
+    assert github.calls == []
+
+
+def test_a_dry_run_prints_the_comment_and_posts_none(command) -> None:
+    github = FakeGitHub(pull_request=True)
+
+    result = _run(command, github, "496", "--rule", "no-verify", "--reason", REASON, "--dry-run")
+
+    assert result.returncode == 0, result.stderr
+    assert "(dry-run) would post:" in result.stdout
+    assert f"  Bypassed: {REASON}" in result.stdout
+    assert "Git rule bypassed (`no-verify`)" in result.stdout
+    assert github.posted() == []
+
+
+def test_the_same_bypass_on_a_later_day_posts_again(command, monkeypatch) -> None:
+    github = FakeGitHub(pull_request=True)
+    args = ("496", "--rule", "force-push.after-review", "--reason", REASON)
+
+    first = _run(command, github, *args)
+    monkeypatch.setattr(command, "_today", lambda: "2026-12-14")
+    later = _run(command, github, *args)
+
+    assert (first.returncode, later.returncode) == (0, 0), later.stderr
+    bodies = [body for _subject, body in github.posted()]
+    assert len(bodies) == 2
+    assert TODAY in bodies[0]
+    assert "2026-12-14" in bodies[1]
