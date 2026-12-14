@@ -73,7 +73,7 @@ A connection may carry a mandatory mark with a reason; validation rejects the ma
 
 ### 8. Discovery: a plan predicts the wiring exactly
 
-A capability's connections are readable from its package metadata without installing it, and plans are computed by the same wiring resolver that builds the live wiring. So a user can see, before installing, what a capability would connect to in this project; an install plan lists the connections it would make and the conflicts to resolve; an uninstall plan lists what would be left without a provider, including project-owned artefacts whose role blocks would be orphaned; and where a point is unfilled, the status report may **suggest** an available capability — reading only local catalogues and manifests already fetched, never the network. A suggestion is never an action.
+A capability's connections are readable from its package metadata without installing it, and plans are computed by the same wiring resolver that builds the live wiring. So a user can see, before installing, what a capability would connect to in this project; an install plan lists the connections it would make, naming each data point that accepts commands that read over the network, and the conflicts to resolve (refinement per COR-077); an uninstall plan lists what would be left without a provider, including project-owned artefacts whose role blocks would be orphaned; and where a point is unfilled, the status report may **suggest** an available capability — reading only local catalogues and manifests already fetched, never the network. A suggestion is never an action.
 
 ### 9. Events: bounded, visible, cascading with a guard, no separate consent model
 

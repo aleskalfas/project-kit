@@ -72,10 +72,11 @@ These rules bind every picture made while preparing, whichever program writes it
 
 ### 5. A fingerprint says when output is stale, and the rest is only recorded
 
-Each output of point 1, and each file of written code, carries a record beside it. The record holds a hash of each thing the program read, and its *fingerprint* is the hash of them all. A command of the capability writes it, so nobody writes a fingerprint by hand. Every fingerprint the capability keeps, an export's included (point 7), follows this point and the next.
+Each output of point 1, and each file of written code, carries a record beside it, save the files a code writer writes into a folder beside its file, which that file's record names with their hashes as written (refinement per [visual-communication:DEC-091-written-token-files]). The record holds a hash of each thing the program read, and its *fingerprint* is the hash of them all. A command of the capability writes it, so nobody writes a fingerprint by hand. Every fingerprint the capability keeps, an export's included (point 7), follows this point and the next.
 - **What it compares:**
   - each input file, a helper's own files among them
   - each value it read from the brand, in each combination of modes it serves, from the brand version its lock names
+  - the brand's layers a code writer read, aliases included ([visual-communication:DEC-005-engine-and-plugins] point 7) (refinement per [visual-communication:DEC-091-written-token-files])
   - what it read from the engine, such as an element's measured frame
   - each variant's pixel size
   - a producer's or a code writer's own version
@@ -121,6 +122,7 @@ An *export* is a file a piece is handed out as, such as a PDF or a picture, in a
 These findings join the capability's check within validation, at the severities that the policy of the record of files and validation allows ([visual-communication:DEC-002-files-and-validation] point 7, COR-055). An output that people or other software read directly fails when something it read changed. One that reaches a reader only through a piece asks for attention, since the piece's exports guard it.
 - **They fail validation,** each an invariant the project mends in its own files:
   - an output of point 1, or a file of written code, with no record, or a record that names a variant whose file is missing
+  - a file in a code writer's folder beside its file of written code that the folder's record does not name (refinement per [visual-communication:DEC-091-written-token-files])
   - variants of one picture whose exposed points differ in their names, or variants one scene holds that differ in pixel size or in the places of their exposed points (the record of the engine and its plugins, [visual-communication:DEC-005-engine-and-plugins] point 5)
   - a label placed at an exposed point that the picture's frame cuts off
   - a file of written code, or a published piece's current copy, stale because something it read changed
