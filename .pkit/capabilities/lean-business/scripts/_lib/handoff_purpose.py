@@ -3,7 +3,9 @@
 
 - **Named on the command** (`given`): `--for product`, or `--for experiment <id>`, an
   experiment of the idea, drafted or declared, that tests an assumption of the variant
-  handed over. With none named, the hand-off has no purpose, and hands over as before.
+  handed over. One in a later state, running, due or decided, is refused, naming its
+  state, as the status places it. With none named, the hand-off has no purpose, and hands
+  over as before.
 - **Content** (`Purpose.as_data`): the specification holds it, so its fingerprint covers
   it, and a change of purpose is a change of what is handed over. It is no subject, so the
   list of what changed never names it.
@@ -21,12 +23,16 @@ from typing import Any
 from _lib import ids
 from _lib.editing import Refused
 from _lib.model import IdeaModel
+from _lib.positions import DECLARED, DRAFTED, EXPERIMENT_STATE_WORDS
 from _lib.reading import as_mapping
 
 #: The purposes' kinds.
 PRODUCT = "product"
 EXPERIMENT = "experiment"
 KINDS = (PRODUCT, EXPERIMENT)
+
+#: The states of an experiment a hand-off may serve (DEC-008 point 3).
+SERVED = (DRAFTED, DECLARED)
 
 
 @dataclass(frozen=True)
@@ -63,11 +69,17 @@ def words(data: object) -> str:
     return "Handed over with no purpose named."
 
 
-def given(values: Sequence[str] | None, idea: IdeaModel, variant: str) -> Purpose | None:
+def given(
+    values: Sequence[str] | None,
+    idea: IdeaModel,
+    variant: str,
+    states: Mapping[str, str | None],
+) -> Purpose | None:
     """The purpose `--for` names, `values` as the command read them, for the variant
-    `variant` of `idea`; None where none is named. Raises Refused where `values` name no
-    purpose, or an experiment that is no experiment of `idea` testing an assumption of
-    `variant`."""
+    `variant` of `idea`, each of whose experiments stands in the state `states` holds by its
+    id, None where that cannot be told; None where none is named. Raises Refused where
+    `values` name no purpose, an experiment that is no experiment of `idea` testing an
+    assumption of `variant`, or one that is neither drafted nor declared."""
     if values is None:
         return None
     kind, *rest = values
@@ -90,6 +102,17 @@ def given(values: Sequence[str] | None, idea: IdeaModel, variant: str) -> Purpos
         raise Refused(f"there is no experiment `{named}` whose file reads in the idea")
     if idea.variant_tested(experiment) != variant:
         raise Refused(f"`{named}` tests no assumption of `{variant}`")
+    state = states.get(named)
+    if state is None:
+        raise Refused(
+            f"where `{named}` stands cannot be told, so whether it is drafted or declared "
+            f"cannot be told; `pkit lean status {idea.name}` says why"
+        )
+    if state not in SERVED:
+        raise Refused(
+            f"`{named}` is {EXPERIMENT_STATE_WORDS.get(state, state)}, and a hand-off serves "
+            f"an experiment drafted or declared"
+        )
     return Purpose(EXPERIMENT, named)
 
 

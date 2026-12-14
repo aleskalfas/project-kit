@@ -11,8 +11,9 @@ body: >
   (`--accepted-risk`), and `--clear` removes it; `edit-assumption` says
   when a changed statement may no longer fit its answer. `pkit lean
   hand-off` takes an optional purpose, `--for product` or `--for
-  experiment <experiment>`, which the specification and the hand-off's
-  record hold; a product hand-off refuses while an open assumption says
+  experiment <experiment>`, for an experiment drafted or declared, which
+  the specification and the hand-off's record hold; an experiment
+  running, due or decided is refused, naming its state; a product hand-off refuses while an open assumption says
   nothing yet, naming each, and any other hand-off goes through and lists
   them. Each open assumption in the specification's three files carries
   its answer or "not yet said", and the `.json` file gains `purpose` and

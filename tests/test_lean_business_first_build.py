@@ -25,7 +25,12 @@ FOLDER = f"handoff/{VARIANT}"
 RECORDS = f"{lb.IDEA}/variants/direct/hand-offs"
 ASSUMPTIONS = f"{lb.IDEA}/variants/direct/assumptions.yaml"
 SETTLED = "meal-plan--direct--planning-takes-long"
+#: The fixture's interviews, decided on 2026-11-17 after a time box from 2026-11-03 through
+#: 2026-11-16, declared on 2026-11-02.
 INTERVIEWS = "meal-plan--first-interviews"
+INTERVIEWS_FILE = f"{lb.IDEA}/experiments/first-interviews.yaml"
+#: A draft that tests an assumption of the variant, which `drafted` adds.
+DRAFT = "meal-plan--weekly-calls"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 hand_off_script = lb.SCRIPT["hand_off"]
@@ -67,6 +72,12 @@ def open_assumption(world: lb.World, words: str = "Parents hear of it in their g
         for a in world.read(ASSUMPTIONS)["assumptions"]
         if a["statement"] == words and a["id"] in done.out
     )
+
+
+def drafted(world: lb.World) -> str:
+    """A drafted experiment that tests an assumption of the variant, by its id."""
+    ran(world, "new_experiment", DRAFT, "--kind", "generative", "--assumption", SETTLED)
+    return DRAFT
 
 
 def hand_off(world: lb.World, *argv: str) -> lb.Run:
@@ -248,18 +259,16 @@ def test_an_experiments_hand_off_goes_through_and_lists_what_is_missing(
     world: lb.World,
 ) -> None:
     added = open_assumption(world)
-    done = hand_off(world, "--for", "experiment", INTERVIEWS)
+    served = drafted(world)
+    done = hand_off(world, "--for", "experiment", served)
     assert done.code == 0, done.err
     assert f"`{added}` says nothing yet of what the first build needs" in done.out
     assert spec(world)["specification"].get("purpose") == {
         "kind": "experiment",
-        "experiment": INTERVIEWS,
+        "experiment": served,
     }
-    assert record(world)["purpose"] == {
-        "kind": "experiment",
-        "experiment": f"[experiment:{INTERVIEWS}]",
-    }
-    assert f"what the experiment `{INTERVIEWS}` needs" in text(world, ".md")
+    assert record(world)["purpose"] == serving(served)
+    assert f"what the experiment `{served}` needs" in text(world, ".md")
 
 
 def test_a_hand_off_with_no_purpose_goes_through_and_names_none(world: lb.World) -> None:
@@ -275,7 +284,7 @@ def test_a_hand_off_with_no_purpose_goes_through_and_names_none(world: lb.World)
 def test_a_product_hand_off_after_an_experiments_of_unchanged_content_is_a_new_version(
     world: lb.World,
 ) -> None:
-    assert hand_off(world, "--for", "experiment", INTERVIEWS).code == 0
+    assert hand_off(world, "--for", "experiment", drafted(world)).code == 0
     done = hand_off(world, "--for", "product")
     assert done.code == 0, done.err
     assert "is current" not in done.out
@@ -313,13 +322,49 @@ def test_an_experiment_that_tests_no_assumption_of_the_variant_is_refused(
     assert "tests no assumption of `meal-plan--two-sided`" in done.err
 
 
+def without_its_decision(data: dict[str, Any]) -> None:
+    """The interviews as they stood before their result and decision were recorded."""
+    del data["result"], data["decision"]
+
+
+@pytest.mark.parametrize(
+    ("on", "undecided", "state"),
+    [
+        (DAY, False, "decided"),
+        (DAY, True, "due"),
+        (date(2026, 11, 10), True, "running"),
+    ],
+)
+def test_an_experiment_neither_drafted_nor_declared_is_refused_by_its_state(
+    world: lb.World, on: date, undecided: bool, state: str
+) -> None:
+    if undecided:
+        world.edit(INTERVIEWS_FILE, without_its_decision)
+    world.engine.on = on
+    before = lb.snapshot(world.root)
+    done = hand_off(world, "--for", "experiment", INTERVIEWS)
+    assert done.code == 1
+    assert f"`{INTERVIEWS}` is {state}, and a hand-off serves an experiment drafted or" in (
+        done.err
+    )
+    assert lb.snapshot(world.root) == before
+
+
+def test_a_declared_experiment_is_served(world: lb.World) -> None:
+    world.edit(INTERVIEWS_FILE, without_its_decision)
+    world.engine.on = date(2026, 11, 2)
+    done = hand_off(world, "--for", "experiment", INTERVIEWS)
+    assert done.code == 0, done.err
+    assert record(world)["purpose"] == serving(INTERVIEWS)
+
+
 def serving(experiment: str) -> dict[str, str]:
     """A record's purpose that serves `experiment`."""
     return {"kind": "experiment", "experiment": f"[experiment:{experiment}]"}
 
 
 def test_a_records_experiment_that_names_nothing_is_found(world: lb.World) -> None:
-    assert hand_off(world, "--for", "experiment", INTERVIEWS).code == 0
+    assert hand_off(world, "--for", "experiment", drafted(world)).code == 0
     rel = f"{RECORDS}/{VARIANT}--v001.yaml"
     world.edit(rel, lambda data: data.update(purpose=serving("meal-plan--gone")))
     report = dv.validate_path(world.root / "lean-business", REPO_ROOT)
@@ -351,11 +396,12 @@ def test_the_status_counts_the_open_assumptions_that_say_nothing(world: lb.World
 
 
 def test_the_status_works_out_a_difference_under_the_recorded_purpose(world: lb.World) -> None:
+    served = drafted(world)
     assert hand_off(world, "--for", "product").code == 0
     assert variant_line(world).endswith(
         f"hand-off version 1 of {DAY} matches what would be handed over now"
     )
-    assert hand_off(world, "--for", "experiment", INTERVIEWS).code == 0
+    assert hand_off(world, "--for", "experiment", served).code == 0
     assert variant_line(world).endswith(
         f"hand-off version 2 of {DAY} matches what would be handed over now"
     )
