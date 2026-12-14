@@ -108,6 +108,7 @@ from _lib import (
     default_branch,
     doc_impact,
     friction_answers,
+    integration_base,
     pr_head,
     pr_validation,
     provenance,
@@ -365,9 +366,10 @@ def main() -> int:
 
     # A marker that names no branch it can read is refused whatever --bypass says:
     # the base it asks for is never guessed, not even as the default branch.
-    unreadable = _unreadable_markers(closing_records)
+    unreadable = integration_base.unreadable(closing_records)
     if unreadable:
-        _refuse_unreadable_markers(unreadable)
+        for line in integration_base.unreadable_refusal("open-pr", unreadable):
+            print(line, file=sys.stderr)
         return 1
 
     # Base branch (DEC-013, #903): --base, else the closing issue's integration
@@ -381,10 +383,11 @@ def main() -> int:
     # A closing issue that names an integration branch opens its pull request
     # against that branch (DEC-013); any other base is refused unless --bypass
     # gives the person's reason, posted on each such issue before the PR opens.
-    off_branch = _integration_issues_off_branch(closing_records, base)
+    off_branch = integration_base.off_branch(closing_records, base)
     bypass_why = bypass_audit.reason(args.bypass)
     if off_branch and not bypass_why:
-        _refuse_off_branch(off_branch, base)
+        for line in integration_base.off_branch_refusal("open-pr", off_branch, base):
+            print(line, file=sys.stderr)
         return 1
 
     # Build the PR body.
@@ -487,8 +490,14 @@ def main() -> int:
 
     # The bypass's audit comment lands first, so the record survives a failed open.
     for number, slug in off_branch:
-        if not _post_off_branch_audit(
-            capability_root, config, number, slug, branch=branch, base=base, why=bypass_why
+        if not bypass_audit.post(
+            capability_root,
+            config,
+            "issue",
+            number,
+            writer=integration_base.AUDIT_WRITER,
+            why=bypass_why,
+            act=integration_base.audit_act(number, slug, branch=branch, base=base),
         ):
             print(
                 f"error: the audit comment --bypass posts on #{number} could not be written, "
@@ -529,98 +538,6 @@ def main() -> int:
 
 
 # ---- conventions helpers -------------------------------------------
-
-
-#: The writer of the audit comment a pull request to a base other than its integration
-#: branch posts, for an issue that names that branch, as its key names it.
-OFF_BRANCH_AUDIT_WRITER = "open-pr-integration-base"
-
-
-def _integration_issues_off_branch(
-    closing_records: Mapping[int, Mapping[str, Any]], base: str
-) -> list[tuple[int, str]]:
-    """Each closing issue, with its branch's slug, whose body names an integration
-    branch other than ``base``, the branch the pull request opens against (DEC-013)."""
-    return [
-        (number, slug)
-        for number, record in closing_records.items()
-        if (slug := infer.integration_slug(str(record.get("body") or "")))
-        and base != f"integration/{slug}"
-    ]
-
-
-def _unreadable_markers(closing_records: Mapping[int, Mapping[str, Any]]) -> list[tuple[int, str]]:
-    """Each closing issue, with the line, whose body starts with an `Integration:`
-    marker that names no branch in the `integration/<slug>` form: the base it asks
-    for cannot be told, so it is never guessed."""
-    return [
-        (number, line)
-        for number, record in closing_records.items()
-        if (line := infer.malformed_integration_marker(str(record.get("body") or "")))
-    ]
-
-
-def _refuse_unreadable_markers(unreadable: list[tuple[int, str]]) -> None:
-    print(
-        "[refused] open-pr: a closing issue's `Integration:` marker names no integration "
-        "branch in the form `Integration: integration/<slug>`, so the base its pull request "
-        "must open against cannot be told (DEC-013):",
-        file=sys.stderr,
-    )
-    for number, line in unreadable:
-        print(f"  - #{number} starts with `{line}`", file=sys.stderr)
-    print(
-        "  → correct the marker with `edit-issue`, or remove it on the person's word, then "
-        "run open-pr again; --bypass does not open it.",
-        file=sys.stderr,
-    )
-
-
-def _refuse_off_branch(off_branch: list[tuple[int, str]], base: str) -> None:
-    print(
-        f"[refused] open-pr: a pull request to `{base}` for an issue that names an "
-        "integration branch opens against that branch (DEC-013; bypassable-with-audit):",
-        file=sys.stderr,
-    )
-    for number, slug in off_branch:
-        print(
-            f"  - #{number} carries `Integration: integration/{slug}`, so its pull request "
-            f"opens against `integration/{slug}`",
-            file=sys.stderr,
-        )
-    print(
-        "  → open it against its integration branch (leave --base out), or, on the person's "
-        'word, pass --bypass "<reason>": the reason is posted on each issue above as an audit '
-        "comment before the pull request opens.",
-        file=sys.stderr,
-    )
-
-
-def _post_off_branch_audit(
-    capability_root: Path,
-    config: dict,
-    number: int,
-    slug: str,
-    *,
-    branch: str,
-    base: str,
-    why: str,
-) -> bool:
-    """Post, on issue ``number``, the audit comment of a pull request from ``branch``
-    opened against ``base`` while the issue names ``integration/<slug>``."""
-    return bypass_audit.post(
-        capability_root,
-        config,
-        "issue",
-        number,
-        writer=OFF_BRANCH_AUDIT_WRITER,
-        why=why,
-        act=(
-            f"A pull request from `{branch}` for #{number} opens against `{base}`, not "
-            f"`integration/{slug}`, while #{number} carries `Integration: integration/{slug}` "
-            "(DEC-013)."
-        ),
-    )
 
 
 def _branch_pattern(git_conventions: dict) -> str | None:
