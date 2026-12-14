@@ -5,7 +5,8 @@ Each issue under the owner of an integration branch carries the owner's
 change of scope the person authorises (`git-conventions.yaml`'s
 `integration_branches.propagation_rule`), at the severity `body-format.yaml`'s
 `integration_marker.removal_authorisation_severity` gives it. `edit-issue`
-checks it, and its bypass flag overrides it (project-management DEC-103 point 5).
+checks it, and its bypass flag overrides it
+([project-management:DEC-103-comments-read-alike] point 5).
 
 The owner is the topmost issue at or above the child whose body names the
 branch, as the waits reader finds it. The owner's own marker is no child's, so

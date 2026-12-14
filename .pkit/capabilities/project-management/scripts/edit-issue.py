@@ -85,9 +85,10 @@ the severity `body-format.yaml`'s `removal_authorisation_severity` gives it,
 bypassable-with-audit: a child leaves the branch's scope only on the person's
 word (`git-conventions.yaml`'s `propagation_rule`). An issue whose owner cannot
 be told is taken for a child. `--bypass-marker "<reason>"` writes it, posting
-the reason on the issue as an audit comment first (project-management DEC-103
-point 5). Where the refusal above, of an edit that takes the issue off a branch
-that has not merged, applies, no flag clears it.
+the reason on the issue as an audit comment first
+([project-management:DEC-103-comments-read-alike] point 5). Where the refusal
+above, of an edit that takes the issue off a branch that has not merged,
+applies, no flag clears it.
 
 Refuses on hard-reject validation findings, and on any a schema declares
 bypassable-with-audit; warns on warning-level findings. `--force` is the

@@ -5,9 +5,9 @@ custom:
 body: >
   Each bypassable rule `open-pr`, `edit-issue` and `create-issue` can check is
   now checked by the command, and bypassed only through its flag, which posts
-  the audit comment through the capability's audit writer (DEC-103 point 5).
-  `open-pr` refuses a pull request to the default branch for a closing issue
-  whose body carries an `Integration:` marker, and `--bypass "<reason>"` opens
+  the audit comment through the capability's audit writer (project-management
+  DEC-103 point 5). `open-pr` refuses a pull request to the default branch for
+  a closing issue whose body carries an `Integration:` marker, and `--bypass "<reason>"` opens
   it, the reason posted on each such issue first. `edit-issue` refuses an edit
   that removes the marker from a child of the branch's owner, and
   `--bypass-marker "<reason>"` writes it, the reason posted on the issue first.

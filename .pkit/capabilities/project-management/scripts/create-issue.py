@@ -137,10 +137,11 @@ run's `--yes`, and asks the same way.
 
 A finding of the title and body checks at bypassable-with-audit refuses the
 filing, as a hard-reject one does, unless `--bypass "<reason>"` gives the
-person's reason (DEC-046 point 1, project-management DEC-103 point 5); a
-hard-reject one still refuses. No comment can precede the issue, so the reason
-is posted on it as an audit comment as soon as it is filed, before any other
-write of the filing; one not posted is a step the filing requires (exit 5).
+person's reason (DEC-046 point 1,
+[project-management:DEC-103-comments-read-alike] point 5); a hard-reject one
+still refuses. No comment can precede the issue, so the reason is posted on it
+as an audit comment as soon as it is filed, before any other write of the
+filing; one not posted is a step the filing requires (exit 5).
 
 Membership predicate per DEC-021 runs at startup; closed mode refuses
 non-members with the standard structured refusal.

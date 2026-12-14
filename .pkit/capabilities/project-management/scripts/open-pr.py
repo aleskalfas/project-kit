@@ -52,7 +52,7 @@ Inputs:
     bypassable-with-audit (`git-conventions.yaml`'s `pr_target_rule`). `--bypass
     "<reason>"` opens it anyway, on the person's word: the reason is posted on
     each such issue as an audit comment before the pull request opens
-    (project-management DEC-103 point 5).
+    ([project-management:DEC-103-comments-read-alike] point 5).
   * `--doc-impact-from-friction` (opt-in) — fill an unwritten `## Doc
     impact` (the template's placeholder, empty, or absent) with one line
     counting the documents the change's answers are on, pointing at the change
