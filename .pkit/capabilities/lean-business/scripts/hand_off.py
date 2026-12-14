@@ -16,6 +16,15 @@ that prints, `.html`, each named `<idea>--<variant>--v<NNN>` (`handoff_files`), 
 for another version of the variant are removed, and every other file is left as it is.
 Each specification lists what changed since the version the folder held (`handoff_changes`).
 
+**Its purpose** (`handoff_purpose`; DEC-008 point 3). `--for product` hands the variant over
+to build the product, and `--for experiment <experiment>` for one experiment that tests an
+assumption of the variant; with neither, it hands over as before. The purpose is content: the
+specification holds it and its fingerprint covers it, and the record holds it. A product
+hand-off refuses while an open assumption says nothing of what the first build needs
+(`first_build`), naming each, the riskiest first, and writes nothing; it checks this before
+it works out whether the latest version is current. Any other hand-off goes through, and
+lists those assumptions.
+
 **The person's act.** Each version is recorded beside the variant's canvas, with who handed
 it over, when, the folder and the specification's fingerprint (`handoff_records`), and
 counts as the person's last act. So it takes the person's word: at a terminal it asks, and
@@ -30,7 +39,8 @@ removed, it writes them again under the same version, carrying the list of what 
 over from the folder's `.json` file, and records nothing, so it asks nothing.
 
 Usage:
-  pkit lean hand-off <variant> [--to <folder>] [--person-decided]
+  pkit lean hand-off <variant> [--for product | --for experiment <experiment>]
+                     [--to <folder>] [--person-decided]
 
 Exit codes:
   0  handed over, written again, or current already
@@ -60,6 +70,7 @@ from _lib import (
     handoff_changes,
     handoff_files,
     handoff_folder,
+    handoff_purpose,
     handoff_records,
     ids,
     layout,
@@ -71,6 +82,7 @@ from _lib import (
 from _lib.acting import Context
 from _lib.handoff_changes import Changes
 from _lib.handoff_files import Handed
+from _lib.handoff_purpose import Purpose
 from _lib.model import IdeaModel, Pools
 from _lib.writes import Refused
 
@@ -82,6 +94,15 @@ def parser() -> argparse.ArgumentParser:
         "in a folder.",
     )
     made.add_argument("variant", help="The variant's id, `<idea>--<variant>`.")
+    made.add_argument(
+        "--for",
+        dest="purpose",
+        nargs="+",
+        metavar=(f"{handoff_purpose.PRODUCT}|{handoff_purpose.EXPERIMENT}", "<experiment>"),
+        help="What the hand-off serves: `product`, which refuses while an open assumption "
+        "says nothing of what the first build needs, or `experiment <experiment>`, an "
+        "experiment that tests one of the variant's assumptions. None where not given.",
+    )
     made.add_argument(
         "--to",
         metavar="folder",
@@ -107,17 +128,31 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     _readable(ctx, location, files)
     folder = handoff_folder.chosen(ctx.root, args.to, variant, location)
     model = IdeaModel(held, Pools.of(contents))
+    purpose = handoff_purpose.given(args.purpose, model, variant)
     status = briefing.of_idea(ctx.engine, model, ctx.on)
-    content = specification.of_variant(model, status, own, checks.IdeaCheck(model).run())
+    shown = next(v for v in status.variants if v.at.id == variant)
+    unsaid = shown.unanswered or ()
+    if purpose is not None and purpose.product and unsaid:
+        raise Refused(
+            f"a hand-off to build the product needs each open assumption of `{variant}` to say "
+            f"what the first build needs, and {_say(unsaid)} nothing yet, the riskiest "
+            f"first; `pkit lean set-first-build <assumption> --to-build <what> | "
+            f"--tested-without-building <how> | --accepted-risk <why>` says it"
+        )
+    content = specification.of_variant(model, status, own, checks.IdeaCheck(model).run(), purpose)
     if content is None:
         raise Refused(f"the specification of `{variant}` cannot be worked out from its files")
     try:
         taken = specification.fingerprint_of(content)
     except fingerprint.FingerprintError as exc:
         raise Refused(f"the specification of `{variant}` has no canonical text: {exc}") from exc
-    shown = next(v for v in status.variants if v.at.id == variant)
     if shown.at.state in positions.FINAL:
         ctx.say(f"warning: `{variant}` is {shown.at.state}; it is handed over all the same.")
+    if unsaid:
+        ctx.say(
+            f"note: {_say(unsaid)} nothing yet of what the first build needs, the "
+            f"riskiest first, so the specification shows each as not yet said."
+        )
     there = handoff_folder.read(ctx.root, folder, variant)
     recorded = handoff_records.of_variant(files)
     latest = recorded[-1] if recorded else None
@@ -138,7 +173,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     write = writes.Files(ctx.root, writes.for_writing(ctx.root))
     write.put(
         layout.hand_off_path(write.location, variant, version),
-        handoff_records.record(ctx.who, ctx.on, folder, taken),
+        handoff_records.record(ctx.who, ctx.on, folder, taken, purpose),
     )
     _lay(write.put_text, write.remove, folder, there, handed)
     acting.act(
@@ -147,12 +182,26 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         f"Handed `{variant}` over as version {version}, into `{folder}/`: "
         f"{', '.join(f'`{name}`' for name in handed.texts())}.",
         question=(
-            f"Hand `{variant}` over as version {version} of its specification, written into "
-            f"`{folder}/` and recorded as your act?"
+            f"Hand `{variant}` over as version {version} of its specification{_for(purpose)}, "
+            f"written into `{folder}/` and recorded as your act?"
         ),
         decided=args.person_decided,
     )
     _said_after(ctx, folder)
+
+
+def _say(assumptions: tuple[str, ...]) -> str:
+    """The assumptions named, with the verb that says them."""
+    named = ", ".join(f"`{each}`" for each in assumptions)
+    return f"{named} {'says' if len(assumptions) == 1 else 'say'}"
+
+
+def _for(purpose: Purpose | None) -> str:
+    if purpose is None:
+        return ""
+    if purpose.product:
+        return ", to build the product"
+    return f", for the experiment `{purpose.experiment}`"
 
 
 def _readable(ctx: Context, location: str, files: layout.Variant) -> None:

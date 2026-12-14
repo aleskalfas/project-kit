@@ -1,0 +1,27 @@
+component: lean-business
+kind: minor
+custom:
+  category: Added
+body: >
+  A hand-off to build the product says what its first build needs for
+  each open assumption (#3957, DEC-008). `pkit lean set-first-build
+  <assumption>` writes, in your words, what the first build must hold to
+  test it (`--to-build`), how it is tested instead
+  (`--tested-without-building`), or why it is left untested
+  (`--accepted-risk`), and `--clear` removes it; `edit-assumption` says
+  when a changed statement may no longer fit its answer. `pkit lean
+  hand-off` takes an optional purpose, `--for product` or `--for
+  experiment <experiment>`, which the specification and the hand-off's
+  record hold; a product hand-off refuses while an open assumption says
+  nothing yet, naming each, and any other hand-off goes through and lists
+  them. Each open assumption in the specification's three files carries
+  its answer or "not yet said", and the `.json` file gains `purpose` and
+  each open assumption's `first_build` without raising its
+  `schema_version`. `pkit lean status` counts the open assumptions that
+  say nothing on each variant's line, and its `--json` gains `unanswered`
+  on each variant. The assumptions and hand-off schemas gain the optional
+  fields. No command that runs today breaks, since the purpose is
+  optional. The specification's fingerprint form rises to 2, so the
+  first hand-off after the upgrade is a new version, never reported as
+  current, and lists every open assumption as changed, since its written
+  form gained a field.
