@@ -52,7 +52,7 @@ Terms:
 
 **Why DTCG tokens, in every mode.** The brand already keeps its values in DTCG, and design-token tools and code pipelines read the format, so code gets the brand's own values in no new format. The board-game platform varies on several axes at once, and a value missing from one mode or combination is a value code guesses.
 
-**Why a catalogue.** Tokens give values, but not how a component must look, so a developer guesses the rest, such as how a long German label wraps in a small button. The engine already draws every option, state, size, mode and language of a piece, so the catalogue costs a piece, and gives each built component one picture in each case.
+**Why a catalogue.** Tokens give values, but not how a component must look, so a developer guesses the rest, such as how a long German label wraps in a small button. The engine draws a piece's sizes, modes and languages, and computes each component's cases from what it declares ([visual-communication:DEC-092-catalogue-of-cases] point 5), so the catalogue costs a piece and one tool, and gives each built component one picture in each case.
 
 **Why the rest waits.** No component has been handed to code yet. A spec's form, its versions and what it promises, and how a built component is compared, are each shaped by what code turns out to need. Decided now, each would be a guess.
 

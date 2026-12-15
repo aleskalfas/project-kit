@@ -10,7 +10,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 ## Context
 
-The hand-off to code has a catalogue piece draw each component of the design in each of its states, options, sizes, value modes and languages, and leaves its form open ([visual-communication:DEC-089-hand-off-to-code] point 3).
+The hand-off to code has a catalogue piece draw each component of the design in each of its states, options, sizes, value modes and languages, save the two exceptions it names, and this record gives the catalogue its form ([visual-communication:DEC-089-hand-off-to-code] point 3).
 
 Terms:
 - A *case* is one component drawn in one state or none, with one word for each of its options.
