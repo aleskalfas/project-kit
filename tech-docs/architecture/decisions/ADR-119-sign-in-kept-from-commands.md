@@ -1,7 +1,7 @@
 ---
 id: ADR-119
 title: A run hides the harness's sign-in from its programs by means the probe confirms, or is refused
-status: proposed
+status: accepted
 date: 2026-11-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 overturns:
