@@ -43,6 +43,8 @@ pkit:
         - "COR-066#4"
         - COR-068
         - COR-069
+        - "COR-078#3"
+        - "COR-078#10"
         - "COR-067#1"
         - "COR-067#2"
         - ADR-056
@@ -160,6 +162,7 @@ The backbone configuration file, at the fixed path the CLI reference's "Configur
 - `process`: the logging of journals ([COR-033](../decisions/core/COR-033-process-substrate.md) point P7)
 - `repository`: the default branch ([COR-054](../decisions/core/COR-054-default-branch.md))
 - `rule-sets`: the budget of the project's own rules file, while it is a plain file ([COR-069](../decisions/core/COR-069-rules-word-budget.md) point 3)
+- `cleanup`: the standing consents to the clone's kinds of removal and the size limit past which it warns ([COR-078](../decisions/core/COR-078-standing-removal-consent.md) points 3 and 10)
 - `project`: a block reserved for the project's own records
 
 It refuses unknown keys at every level the backbone owns, and takes no version key.
