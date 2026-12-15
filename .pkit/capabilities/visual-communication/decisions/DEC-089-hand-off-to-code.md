@@ -8,7 +8,7 @@ nothing-to-carry-out:
   "1": "It says how the work is split between the design and the code, a boundary no artefact carries."
 ---
 
-**In plain terms:** a website or an application's screens, as they run, are code, and so are the components built for them. The capability designs them and hands the design over; code builds what was designed. Two things go across. A brand's values go out as design tokens in the standard DTCG format, so code uses the same colours, type, spacing and sizes in every mode the brand has, such as dark or phone. A catalogue piece draws each component in each of its states, options, sizes, modes and languages, as the picture code builds to. Say a game platform needs a button: code takes its colours and sizes from the tokens by name, and builds it to look as the catalogue draws it, small and large, enabled and disabled, light and dark, in English and in German. Specs of each component, checking a built component against the catalogue, and hover and focus wait until the first component is handed to code.
+**In plain terms:** a website or an application's screens, as they run, are code, and so are the components built for them. The capability designs them and hands the design over; code builds what was designed. Two things go across. A brand's values go out as design tokens in the standard DTCG format, so code uses the same colours, type, spacing and sizes in every mode the brand has, such as dark or phone. A catalogue piece draws each component in each of its states, options, sizes, modes and languages, save the two exceptions point 3 names, as the picture code builds to. Say a game platform needs a button: code takes its colours and sizes from the tokens by name, and builds it to look as the catalogue draws it, small and large, enabled and disabled, light and dark, in English and in German. Specs of each component, checking a built component against the catalogue, and hover and focus wait until the first component is handed to code.
 
 ## Context
 
@@ -25,7 +25,7 @@ Terms:
 
 ## Decision
 
-**The capability designs a live view and hands the design off; code builds what was designed. A brand's values go to code as DTCG design tokens in every mode the brand has, and a catalogue piece draws each component in each case, as the picture code builds to.**
+**The capability designs a live view and hands the design off; code builds what was designed. A brand's values go to code as DTCG design tokens in every mode the brand has, and a catalogue piece draws each component in each case point 3 names, as the picture code builds to.**
 
 ### 1. The capability designs, code builds
 
@@ -42,9 +42,9 @@ Terms:
 ### 3. A catalogue piece draws each component, as the picture code builds to
 
 - **A piece,** drawn by the engine like any other, under the brand the tokens come from, so the tokens and the catalogue show one design.
-- **What it draws:** each component of the design that code builds a built component from, in each of its states, options, sizes, value modes and languages.
+- **What it draws:** each component of the design that code builds a built component from, in each of its states, options, sizes, value modes and languages, save two: a tie, shown within a component that holds it, and an option that names something in the piece, drawn as the content gives it (refinement per [visual-communication:DEC-092-catalogue-of-cases]).
 - **The picture code builds to,** in each of those cases.
-- **Its form is open:** its layout, its content, and whether it crosses a component's options one at a time or in every combination.
+- **Its form:** a catalogue, whose content lists the components and whose settings choose the cases it draws; [visual-communication:DEC-092-catalogue-of-cases] point 4 says when it draws all this point names. Its look is drawn with the person (refinement per [visual-communication:DEC-092-catalogue-of-cases]).
 
 ## Rationale
 
