@@ -1200,6 +1200,15 @@ def repository() -> None:
     "default branch. A branch name resolves as the default branch does.",
 )
 @click.option(
+    "--head",
+    "head_rev",
+    metavar="REV",
+    default="HEAD",
+    show_default=True,
+    help="Read where commit REV left the base, instead of HEAD. A REV this clone does not "
+    "hold is the base's problem, and nothing is compared.",
+)
+@click.option(
     "--strict",
     is_flag=True,
     default=False,
@@ -1210,40 +1219,43 @@ def repository() -> None:
 @click.option(
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
-def repository_base_command(base_ref: str | None, strict: bool, as_json: bool) -> None:
+def repository_base_command(
+    base_ref: str | None, head_rev: str, strict: bool, as_json: bool
+) -> None:
     """The default branch and the base a comparison reads (COR-054 point 5).
 
     The default branch: declared (`repository.default-branch`, else `main`)
     and resolved — the remote-tracking reference of its upstream, else
     origin/<name>, and the local branch only when there is no remote; `unborn`
     when it has no commit yet. The base: REF, else $PKIT_CHECK_BASE, else the
-    default branch — its commit, where HEAD left it and whether it moved on
-    since. With --json, HEAD too: its commit, none yet (`unborn`), or why git
-    cannot read it. A data point's filler reads the default branch and HEAD,
-    never the base (COR-052 point 6); no base override reaches it, and the
-    default branch's problem names no base as a fix. A reader that used a
-    local branch, and a declaration read as the default, say so on standard
-    error. Read-only; it runs no discovery. It is how a capability's own
-    script reads which commit is settled, without resolving a branch or
-    computing a merge-base itself. With --strict, the default branch is read
-    as a reader that must not rest on a branch nobody reviewed reads it, as
-    the cleanup reads its standing consents: never the local branch, and only
-    where the configuration at the resolved tip declares the same branch and
-    the clone's `refs/remotes/<remote>/HEAD`, where it holds one, names it
-    too; otherwise its problem names which source named which branch. Exit 0
-    when answered — a branch or base that resolves nowhere is an answer, with
-    its problem; 2 on a usage error.
+    default branch — its commit, where HEAD, or the commit --head names, left
+    it and whether it moved on since. With --json, HEAD too: its commit, none
+    yet (`unborn`), or why git cannot read it; --head never changes it. A
+    data point's filler reads the default branch and HEAD, never the base
+    (COR-052 point 6); no base override reaches it, and the default branch's
+    problem names no base as a fix. A reader that used a local branch, and a
+    declaration read as the default, say so on standard error. Read-only; it
+    runs no discovery. It is how a capability's own script reads which commit
+    is settled, and where a change left its base, without resolving a branch
+    or computing a merge-base itself. With --strict, the default branch is
+    read as a reader that must not rest on a branch nobody reviewed reads it,
+    as the cleanup reads its standing consents: never the local branch, and
+    only where the configuration at the resolved tip declares the same branch
+    and the clone's `refs/remotes/<remote>/HEAD`, where it holds one, names
+    it too; otherwise its problem names which source named which branch.
+    Exit 0 when answered — a branch, base or head that resolves nowhere is an
+    answer, with its problem; 2 on a usage error.
     """
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
-    settled = default_branch.settled(target_root, base_ref, strict=strict)
+    settled = default_branch.settled(target_root, base_ref, head_rev=head_rev, strict=strict)
     _warn_settled(settled)
     document = settled.as_json()
     if as_json:
         click.echo(default_branch.render_json(document), nl=False)
     else:
-        click.echo(default_branch.render_human(document), nl=False)
+        click.echo(default_branch.render_human(document, head_rev=head_rev), nl=False)
 
 
 def _warn_settled(settled: default_branch.Settled) -> None:
