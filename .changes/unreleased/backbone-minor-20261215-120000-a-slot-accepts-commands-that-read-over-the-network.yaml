@@ -21,7 +21,10 @@ body: >
   refuses a networked command on a point that does not accept it, reading a
   project's entry by the value it gives. The status report, `connections
   resolve --json` (`networked`, `entries[].networked`), the means' envelope
-  (`read.networked`), `capabilities show` and the install plan name each
-  networked point and command. `kit: queries` in an agent run's rules grants
-  only commands with the offline value. A component that declares either new
-  key needs a backbone that reads it.
+  (`read.networked`), `capabilities show --json` (`networked` on a point),
+  and the install and uninstall plans (`networked` on a point and on a
+  connection, and the install plan's `networked_commands`) name each
+  networked point, connection and command; each key is added, and none
+  goes. `kit: queries` in an agent run's rules grants only commands with
+  the offline value. A component that declares either new key needs a
+  backbone that reads it.

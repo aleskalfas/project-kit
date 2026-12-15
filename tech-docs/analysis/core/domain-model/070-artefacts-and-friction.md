@@ -1046,7 +1046,7 @@ In one kind, a data point's [provider](../glossary.md#term-provider--provider) r
   - needs no network
   - changes nothing in the project
   - gives the same output for the same inputs
-- or its declaration's networked value, in place of that. The command then reads over the network, and changes nothing here or in the service it reads. Only a command a data point's entry names carries it (ADR-122 point 1).
+- or its declaration's networked value, in place of that. The command then reads over the network, and changes nothing here or in the service it reads. A command that carries it and that nothing names is legal and inert. Only a command a data point's entry names runs with the network (ADR-122 point 1).
 
 **Relations:**
 
