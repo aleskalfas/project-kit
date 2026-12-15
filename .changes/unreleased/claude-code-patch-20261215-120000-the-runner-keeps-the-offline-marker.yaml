@@ -1,0 +1,9 @@
+component: claude-code
+kind: patch
+custom:
+  category: Changed
+body: >
+  The agent runner keeps `PKIT_OFFLINE` in a confined run's environment where
+  its own environment holds it, as the backbone's `pkit agents run` now sets
+  it for every confined run, so every process of the run is held offline
+  (ADR-122 point 1). Nothing else of a confined run's environment changes.

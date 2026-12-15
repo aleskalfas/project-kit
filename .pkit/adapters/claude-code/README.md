@@ -392,6 +392,7 @@ Never passed to a confined run: `--add-dir`, `--allowedTools`, `--mcp-config`, `
 - the proxy and gateway variables the harness reaches its model through: `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, each in either case, and `ANTHROPIC_BASE_URL`
 - the harness's sign-in variables: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN`; for Amazon Bedrock `CLAUDE_CODE_USE_BEDROCK`, `AWS_REGION`, `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and `AWS_BEARER_TOKEN_BEDROCK`; for Google Vertex AI `CLAUDE_CODE_USE_VERTEX`, `CLOUD_ML_REGION`, `ANTHROPIC_VERTEX_PROJECT_ID` and `GOOGLE_APPLICATION_CREDENTIALS`; for Microsoft Foundry `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_FOUNDRY_API_KEY` and `ANTHROPIC_FOUNDRY_RESOURCE`
 - `PKIT_AGENT_RUN=1`
+- `PKIT_OFFLINE`, as the runner's own environment holds it, where it holds it: the backbone's run command sets it to `1` for every confined run, so every process of the run is held offline and a call of `pkit connections run` there starts no command that reads over the network ([ADR-122](../../../tech-docs/architecture/decisions/ADR-122-networked-slot-commands.md) point 1)
 
 Nothing else reaches the harness: no `CLAUDE_CONFIG_DIR`, no `UV_*`, and no variable that changes the harness's permissions or the folder it reads its configuration from. The one variable that touches its sandbox, `CLAUDE_CODE_TMPDIR`, does no more than name the run's temp folder, in the workspace, as the harness's temp folder. The run's `pkit` sets the `uv` settings it needs itself.
 
