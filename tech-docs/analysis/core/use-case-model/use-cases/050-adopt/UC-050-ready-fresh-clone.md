@@ -44,6 +44,8 @@ pkit:
         - ADR-034#1
         - ADR-089#6
         - ADR-092#7
+        - ADR-122#1
+        - ADR-122#5
       artefact:
         - ACT-operator
         - REQ-002

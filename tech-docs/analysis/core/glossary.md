@@ -1292,7 +1292,7 @@ TERM-query-command:
   name: query command
   noun-forms: [query commands]
   status: active
-  definition: "script a component registers or a data point's entry names, declared read-only, bounded in time, offline and deterministic unless it reads over the network"
+  definition: "script components register or data points' entries name, declared read-only, and offline and deterministic unless it reads over the network, within an enforced time bound"
   pkit:
     friction:
       anchors:
@@ -1302,6 +1302,8 @@ TERM-query-command:
         record:
           - ADR-057#3
           - COR-052#8
+          - COR-077#1
+          - ADR-122#1
 TERM-range:
   name: range
   status: active

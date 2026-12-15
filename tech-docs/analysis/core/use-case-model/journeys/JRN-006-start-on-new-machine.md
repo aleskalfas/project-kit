@@ -32,6 +32,8 @@ pkit:
         - ADR-039#2
         - ADR-039#D2
         - ADR-009#3
+        - ADR-122#1
+        - ADR-122#5
       artefact:
         - ACT-operator
         - UC-048

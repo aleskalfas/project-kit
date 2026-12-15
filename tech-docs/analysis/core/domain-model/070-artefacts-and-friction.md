@@ -62,6 +62,9 @@ pkit:
         - ADR-057
         - ADR-076#2
         - ADR-111
+        - ADR-122#1
+        - ADR-122#3
+        - ADR-122#5
       artefact:
         - TERM-anchor
         - TERM-dead-anchor
@@ -1043,7 +1046,7 @@ In one kind, a data point's [provider](../glossary.md#term-provider--provider) r
   - needs no network
   - changes nothing in the project
   - gives the same output for the same inputs
-- or its declaration's networked value, in place of that. The command then reads over the network, and changes nothing here or in the [system](../glossary.md#term-system--system) it reads. Only a command a data point's entry names carries it (ADR-122 point 1).
+- or its declaration's networked value, in place of that. The command then reads over the network, and changes nothing here or in the service it reads. Only a command a data point's entry names carries it (ADR-122 point 1).
 
 **Relations:**
 

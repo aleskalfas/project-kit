@@ -39,6 +39,7 @@ pkit:
         - ADR-088#2
         - ADR-122#1
         - ADR-122#5
+        - COR-077#1
       artefact:
         - ACT-ci-pipeline
         - ACT-developer
@@ -50,7 +51,7 @@ pkit:
 
 The fifth use is a command an entry of a [data point](../../glossary.md#term-data-point--data-point) names. A [capability](../../glossary.md#term-capability--capability) declares it on the command it registers, and a [project](../../glossary.md#term-project--project) on its own entry, beside the file it names. The tests in `tests/test_slot_commands.py` find the means refusing an entry without the declaration, and validation reporting it. They also find each run marked offline, with no base.
 
-A command may carry instead the declaration's networked value, which reads over the network. Validation reports it on a command of the four uses, and the backbone refuses to start one. On a data point that accepts it, the means runs it unmarked, save in a call held offline. The tests in `tests/test_networked_slot_commands.py` find each of these.
+A command may instead read over the network, and then carries the declaration's networked value. Validation reports it on a command of the four uses, and the backbone refuses to start one. On a data point that accepts it, the means runs it unmarked, save in a call held offline. The tests in `tests/test_networked_slot_commands.py` find each of these.
 
 Nothing holds a running command to the obligations. No layer stops its use of the network, and [ADR-057 point 4](../../../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#4-what-nothing-here-confines-stated) leaves the rest to review, naming no [reviewer](../../glossary.md#term-reviewer--reviewer).
 

@@ -24,6 +24,7 @@ pkit:
         - COR-053#8
         - COR-070#3
         - ADR-065#7
+        - ADR-122#6
       artefact:
         - ACT-adopter
         - REQ-005
