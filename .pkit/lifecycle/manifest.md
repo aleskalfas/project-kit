@@ -1082,7 +1082,7 @@ An entry of a `union` or `additive` data point may name a command for the point'
 - **A point that accepts commands that read over the network.** Its declaration carries `networked` ("Field layout and casing"), and its entries may name a command that carries `query-contract: networked` (COR-077).
   - **Started online.** Such a command, in a call not held offline, starts with `PKIT_OFFLINE` removed and `UV_OFFLINE=1` kept, so it fetches no dependency. A command with the offline value runs offline-marked on any point.
   - **Held offline.** Either of two signs holds a call offline:
-    - `PKIT_OFFLINE`, not empty, in the means' own environment. Every query policy sets it, and so does `pkit agents run` for a confined run. So a call from inside any query, or from a confined agent run, is held offline.
+    - `PKIT_OFFLINE`, not empty, in the means' own environment. Every query policy of the offline contract sets it, and so does `pkit agents run` for a confined run. So a call from inside any query of the offline contract, or from a confined agent run, is held offline.
     - a caller in the means' own process that says so.
 
     The means then judges the entry as for any call. It starts nothing, writes no line announcing a run, and ends `not-started`, its sentence naming the marker.
