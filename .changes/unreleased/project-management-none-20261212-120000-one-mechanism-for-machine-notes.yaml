@@ -1,0 +1,7 @@
+component: project-management
+kind: none
+body: >
+  Internal. Record DEC-101 decides that one mechanism writes and reads every
+  note project-management's commands read back from the tracker, and refines
+  DEC-017, DEC-044, DEC-047 and DEC-091 to say so. Nothing is built yet: later
+  Tasks build it, so nothing you run changes.

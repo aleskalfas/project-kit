@@ -16,9 +16,11 @@ a cycle, an offer to record the gap as a suspension; the person's last act; the 
 cycle and variant with where it stands, the cycle not yet decided in full, and each
 assumption with its outcome; the canvas of each variant neither shelved nor split, drawn
 as `canvas` draws it; each experiment with where it stands; and what waits on the person,
-each with the command that takes it. Each variant handed over names its latest hand-off's
-version and day on its line, and says where the specification worked out now differs from
-it, never among what waits (DEC-007 point 4). The day the silence and the window's days are
+each with the command that takes it. Each variant's line counts its open assumptions that
+say nothing yet of what the first build needs (DEC-008 point 6). Each variant handed over
+names its latest hand-off's version and day on its line, and says where the specification
+worked out now, under the purpose the latest hand-off was made with, differs from it, never
+among what waits (DEC-007 point 4; DEC-008 point 3). The day the silence and the window's days are
 counted to is today, read at the command's entry. `--json` prints the structured form,
 whose keys the capability's README lists, with its `schema_version`.
 
@@ -109,7 +111,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 def _handed_over(model: IdeaModel, status: briefing.IdeaStatus) -> briefing.IdeaStatus:
     """`status`, each variant handed over given where its hand-offs stand: whether the
-    specification worked out now differs from the latest (DEC-007 point 4)."""
+    specification worked out now, under the purpose the latest was made with, differs from
+    the latest (DEC-007 point 4; DEC-008 point 3). Where the latest's purpose does not read,
+    whether it differs cannot be told."""
     findings: list[Finding] | None = None
     for index, variant in enumerate(status.variants):
         recorded = handoff_records.of_variant(model.idea.variants[ids.own(variant.at.id)])
@@ -117,9 +121,12 @@ def _handed_over(model: IdeaModel, status: briefing.IdeaStatus) -> briefing.Idea
             continue
         if findings is None:
             findings = checks.IdeaCheck(model).run()
-        content = specification.of_variant(model, status, ids.own(variant.at.id), findings)
+        made_for = recorded[-1].purpose
+        content = specification.of_variant(
+            model, status, ids.own(variant.at.id), findings, made_for.purpose
+        )
         taken = None
-        if content is not None:
+        if content is not None and made_for.reads:
             with contextlib.suppress(fingerprint.FingerprintError):
                 taken = specification.fingerprint_of(content)
         standing = handoff_records.standing(recorded, taken)

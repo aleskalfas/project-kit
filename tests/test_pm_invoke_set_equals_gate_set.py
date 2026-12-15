@@ -342,6 +342,7 @@ def _invoke_set(rpr, monkeypatch, tmp_path, *, collection, labels, opt_outs=()):
         confined=False,
         clone=None,
         issue=None,
+        base_read=None,
     ):
         invoked.append(name)
         return "APPROVED", "body"

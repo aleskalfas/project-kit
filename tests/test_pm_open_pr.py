@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from tests.adopter_repo import sign_nothing
+from tests.pm_ownership_support import FakeGitHub, use_for_comments
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = REPO_ROOT / ".pkit" / "capabilities" / "project-management" / "scripts" / "open-pr.py"
@@ -400,6 +401,131 @@ def test_main_refuses_an_unknown_second_closing_issue(op, monkeypatch) -> None:
     )
     assert op.main() == 2
     assert "title" not in captured and captured["checked"] == []
+
+
+# --- main(): an issue that names an integration branch (DEC-013, DEC-103 point 5) ---
+
+_MARKED_BODY = "Integration: integration/big\nFeature: #40\n\n## What\nx\n"
+
+
+def _open_marked(
+    op, monkeypatch, *extra: str, base: str = "main", body: str = _MARKED_BODY
+) -> tuple[dict, list]:
+    """Open a PR for #42, whose body is ``body`` (naming `integration/big` by
+    default), against ``base``, with ``extra`` options. Returns what the create was
+    asked, and the events in order: each audit comment posted on an issue as
+    `("audit", <issue>, <its body>)`, and the create as `("create", <base>)`."""
+    issue = {**_open_issue(), "body": body}
+    captured = _stub_main(
+        op,
+        monkeypatch,
+        ["open-pr", "42", "--summary", "s", "--base", base, "--draft", "--yes", *extra],
+        {42: issue},
+    )
+    events: list = []
+    github = FakeGitHub()
+    github.add(42)
+
+    def record(argv: list[str]):
+        if argv[1:3] == ["issue", "comment"]:
+            events.append(("audit", int(argv[3]), argv[argv.index("--body") + 1]))
+        return github(argv)
+
+    use_for_comments(monkeypatch, record)
+    create = op._gh_pr_create
+
+    def ordered_create(**kwargs):
+        events.append(("create", kwargs["base"]))
+        return create(**kwargs)
+
+    monkeypatch.setattr(op, "_gh_pr_create", ordered_create)
+    return captured, events
+
+
+def test_a_pr_to_the_default_branch_for_a_marked_issue_is_refused(op, monkeypatch, capsys) -> None:
+    captured, events = _open_marked(op, monkeypatch)
+    assert op.main() == 1
+    assert "title" not in captured and events == []
+    err = capsys.readouterr().err
+    assert "#42 carries `Integration: integration/big`, so its pull request opens against " in err
+    assert '--bypass "<reason>"' in err
+
+
+def test_a_pr_to_another_branch_for_a_marked_issue_is_refused(op, monkeypatch, capsys) -> None:
+    """The base must be the integration branch the marker names, not merely other
+    than the default branch (DEC-103's Implications; `pr_target_rule`)."""
+    captured, events = _open_marked(op, monkeypatch, base="integration/other")
+    assert op.main() == 1
+    assert "title" not in captured and events == []
+    err = capsys.readouterr().err
+    assert "a pull request to `integration/other`" in err
+    assert "opens against `integration/big`" in err
+
+
+def test_bypass_opens_a_pr_to_another_branch_after_its_audit(op, monkeypatch) -> None:
+    _captured, events = _open_marked(
+        op, monkeypatch, "--bypass", "folded into other", base="integration/other"
+    )
+    assert op.main() == 3
+    assert [event[:2] for event in events] == [("audit", 42), ("create", "integration/other")]
+    assert "opens against `integration/other`, not `integration/big`" in events[0][2]
+
+
+def test_a_second_closing_issue_marked_for_another_branch_is_refused(
+    op, monkeypatch, capsys
+) -> None:
+    """The primary issue's marker sets the base; a second closing issue naming another
+    integration branch does not open against it unrefused."""
+    primary = {**_open_issue(), "body": _MARKED_BODY}
+    second = {**_open_issue(), "body": "Integration: integration/small\nFeature: #40\n"}
+    captured = _stub_main(
+        op,
+        monkeypatch,
+        ["open-pr", "42", "--closes", "43", "--summary", "s", "--draft", "--yes"],
+        {42: primary, 43: second},
+    )
+    assert op.main() == 1
+    assert "title" not in captured
+    err = capsys.readouterr().err
+    assert "a pull request to `integration/big`" in err
+    assert "#43 carries `Integration: integration/small`" in err
+    assert "#42 carries" not in err
+
+
+def test_a_marker_naming_no_branch_is_refused_even_under_bypass(op, monkeypatch, capsys) -> None:
+    """A marker whose branch cannot be read is never taken for the default branch, and
+    --bypass opens nothing for it: the base it asks for cannot be told."""
+    captured, events = _open_marked(
+        op,
+        monkeypatch,
+        "--bypass",
+        "the branch was abandoned",
+        body="Integration: integration/Big_Branch\nFeature: #40\n",
+    )
+    assert op.main() == 1
+    assert "title" not in captured and events == []
+    err = capsys.readouterr().err
+    assert "#42 starts with `Integration: integration/Big_Branch`" in err
+    assert "--bypass does not open it" in err
+
+
+def test_bypass_posts_the_reason_on_the_issue_before_the_pr_opens(op, monkeypatch) -> None:
+    _captured, events = _open_marked(op, monkeypatch, "--bypass", "the branch was abandoned")
+    assert op.main() == 3  # opened: the faked create was asked, and returns no URL
+    assert [event[:2] for event in events] == [("audit", 42), ("create", "main")]
+    audit = events[0][2]
+    assert audit.startswith("<!-- pkit-audit -->\nBypassed: the branch was abandoned\n")
+    assert "carries `Integration: integration/big` (DEC-013)" in audit
+    assert audit.splitlines()[-1].startswith("<!-- pkit-audit-key: open-pr-integration-base:")
+
+
+def test_a_marked_issue_opens_against_its_integration_branch_unrefused(op, monkeypatch) -> None:
+    issue = {**_open_issue(), "body": _MARKED_BODY}
+    captured = _stub_main(
+        op, monkeypatch, ["open-pr", "42", "--summary", "s", "--draft", "--yes"], {42: issue}
+    )
+    assert op.main() == 3
+    assert captured["base"] == "integration/big"
 
 
 # --- main(): no list of the answers (DEC-065 points 1 and 3) ----------------------

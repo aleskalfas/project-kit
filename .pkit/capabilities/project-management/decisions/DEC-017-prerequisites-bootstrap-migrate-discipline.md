@@ -76,7 +76,7 @@ More primitives land as actual migrations need them, per COR-007's pattern-extra
 
 ### Same-PR-as-surface-change discipline (all three scripts)
 
-When a methodology change in this capability adds, drops, or rewords a prerequisite (pre-check), an initial-state requirement (bootstrap), or an adopter-observable state shape (migrate), the corresponding script — or `migrations/<version>.yaml` entry, for migrate — is updated in the **same PR** as the methodology change. The script is part of the capability's surface; modifying it bumps the capability's `version:` per the per-component bump policy.
+When a methodology change in this capability adds, drops, or rewords a prerequisite (pre-check), an initial-state requirement (bootstrap), or an adopter-observable state shape (migrate), the corresponding script — or `migrations/<version>.yaml` entry, for migrate — is updated in the **same PR** as the methodology change. The script is part of the capability's surface; modifying it bumps the capability's `version:` per the per-component bump policy. A change that adds a machine-read note, whose readers read every earlier note as before and which leaves no existing state stale, owes no manifest entry (refinement per [project-management:DEC-101-machine-notes-one-mechanism] point 3).
 
 This mirrors COR-010's mandate at the file-system level — *for adopter state, not just adopter files*. A capability that mutates external state without a corresponding adopter-state migration on surface change leaves adopters in a stale-and-broken position next time they `pkit capabilities upgrade`.
 

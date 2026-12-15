@@ -6553,6 +6553,52 @@ def test_a_block_a_ruling_decided_cannot_be_contested_again(judged) -> None:
     assert len(world.run.land.judged_blocks.read(world.run.github.comments)) == 2
 
 
+def _raised_again(world: _Judged, body: str) -> str:
+    """Push a later head, on which code-reviewer's verdict holds `body`; the head."""
+    run = world.run
+    head = run.push_new_head("later.txt")
+    again = run.land.review_pr._format_verdict_comment(
+        "code-reviewer", "CHANGES_REQUESTED", body, sha=head, base=run.github.base
+    )
+    run.github.comments.append(_comment(run, again))
+    return head
+
+
+def test_a_block_a_ruling_upheld_cannot_be_contested_at_a_later_head(judged, capsys) -> None:
+    """The ruling matches by reviewer, line and first line, whatever the verdict's head,
+    and the refusal names it; a judged block no ruling upheld is still contested
+    (DEC-091 point 2)."""
+    second = "- [block] (judged: a name says what its thing does) `report` names no export.\n"
+    world = judged()
+    world.contest()
+    world.rule("--upheld", "Exporting is a job of its own.")
+    ruling = world.run.github.comments[-1]
+    _raised_again(world, _JUDGED + second)
+    capsys.readouterr()
+    assert world.post("contest-block", "--finding", "third job", "--reason", "One job.") == 1
+    err = capsys.readouterr().err
+    assert "upheld" in err
+    assert ruling["url"] in err
+    assert world.post("contest-block", "--finding", "names no export", "--reason", "Fine.") == 0
+    said = world.run.land.judged_blocks.read(world.run.github.comments)
+    assert [(one.kind, one.block.line) for one in said][-1] == (
+        "contest",
+        "a name says what its thing does",
+    )
+
+
+def test_a_block_ruled_for_the_builder_is_contested_again_at_a_later_head(judged) -> None:
+    """Raised again at a later head, a block ruled for the builder is a new finding,
+    contested as any other (DEC-091 point 4)."""
+    world = judged()
+    world.contest()
+    world.rule("--for-builder")
+    head = _raised_again(world, _JUDGED)
+    assert world.post("contest-block", "--reason", "Still one job.") == 0
+    said = world.run.land.judged_blocks.read(world.run.github.comments)
+    assert (said[-1].kind, said[-1].block.head) == ("contest", head)
+
+
 def test_a_verdict_of_two_judged_blocks_needs_the_finding_named(judged) -> None:
     second = "- [block] (judged: a name says what its thing does) `report` names no export.\n"
     world = judged(_JUDGED + second)

@@ -156,6 +156,7 @@ sys.path.insert(0, str(_HERE))
 from _lib import (
     agent_runs,
     bootstrap_gate,
+    change_base,
     clashes,
     friction_answers,
     head_programs,
@@ -744,6 +745,19 @@ def review(
         )
         confined = not decided.may_start
 
+    # The change's base, named beside the head in each brief: the merge base of the
+    # head and the base branch's head read above, which the marker keeps (DEC-098
+    # point 1). A base the code host does not give is named how to take.
+    base_read: change_base.BaseRead | None = None
+    if to_run and reviewed and reviewed_base:
+        base_read = change_base.read(reviewed, reviewed_base, config, run=gh_run)
+        if base_read.problem:
+            print(
+                f"  [warn] the change's base could not be read: {base_read.problem}; each "
+                "brief names the two commits it is the merge base of.",
+                file=sys.stderr,
+            )
+
     # In a seat's clone, each reviewer works in a clone of its own (ADR-102): one
     # the review can have, or none of its reviewers runs.
     clone: agent_runs.ReviewerClone | None = None
@@ -779,6 +793,7 @@ def review(
                 confined=confined,
                 clone=clone,
                 issue=args.issue_number,
+                base_read=base_read,
             )
         except Exception as exc:
             blocks[name].say(f"  [{name}] invocation error: {exc}", file=sys.stderr)
@@ -986,6 +1001,7 @@ def _invoke_agent(
     confined: bool = False,
     clone: agent_runs.ReviewerClone | None = None,
     issue: int | None = None,
+    base_read: change_base.BaseRead | None = None,
 ) -> tuple[str | None, str]:
     """Run a reviewer agent against the PR diff.
 
@@ -1012,8 +1028,9 @@ def _invoke_agent(
 
     `base` and `head` are the PR's base branch and its branch, named in the
     brief's local-diff fallback (see `_review_brief`); `sha` is the PR head
-    commit the reviewer is to review, "" when it could not be read. `confined`
-    tells the reviewer to start nothing the head holds (`START_NOTHING`).
+    commit the reviewer is to review, "" when it could not be read. `base_read` is
+    the change's base read for that commit, named beside it (DEC-098 point 1).
+    `confined` tells the reviewer to start nothing the head holds (`START_NOTHING`).
 
     `clone`, in a seat's clone, is the clone of its own the reviewer works in,
     in place of `folder` (ADR-102). Its brief says so, and names the base through
@@ -1031,7 +1048,14 @@ def _invoke_agent(
     adapter's runner, not by editing this function (ADR-066 point 10).
     """
     prompt = _review_brief(
-        name, pr_number, base=base, head=head, sha=sha, confined=confined, clone=clone
+        name,
+        pr_number,
+        base=base,
+        head=head,
+        sha=sha,
+        confined=confined,
+        clone=clone,
+        base_read=base_read,
     )
 
     if clone is None:
@@ -1116,13 +1140,16 @@ def _review_brief(
     sha: str = "",
     confined: bool = False,
     clone: agent_runs.ReviewerClone | None = None,
+    base_read: change_base.BaseRead | None = None,
 ) -> str:
-    """The prompt each reviewer receives: the PR, the head under review, a
-    fallback for its diff, the verdict grammar, and the finding tags.
+    """The prompt each reviewer receives: the PR, the head under review and the
+    change's base, a fallback for its diff, the verdict grammar, and the finding tags.
 
     The brief names the head commit the reviewer is reviewing (#1179) — the
     one its verdict will be recorded against — so the reviewer can tell when
-    the PR moved under it. GitHub refuses `gh pr diff` for a PR changing more
+    the PR moved under it. Beside it, it names the change's base, `base_read`, where
+    a judged block reads the document it judges by (`change_base.brief`, DEC-098
+    point 1). GitHub refuses `gh pr diff` for a PR changing more
     than 300 files, so the brief also names the same diff in this checkout:
     the three-dot range from the PR's base branch to that head (to its branch
     when the head could not be read), which diffs from their merge base. An
@@ -1158,6 +1185,7 @@ def _review_brief(
     return (
         f"Review the diff of PR #{pr_number} in this repository. "
         f"{reviewing}"
+        f"{change_base.brief(base_read, sha, base)}"
         f"{in_clone}"
         f"If `gh pr diff {pr_number}` refuses it as too large (GitHub stops at "
         "300 changed files), read it from this checkout instead: "
