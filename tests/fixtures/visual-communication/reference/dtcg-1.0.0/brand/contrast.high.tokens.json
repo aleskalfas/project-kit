@@ -1,0 +1,50 @@
+{
+  "background": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.strong-paper}"
+  },
+  "family": {
+    "blue": {
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.strong-ink}"
+      }
+    },
+    "green": {
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.strong-ink}"
+      }
+    },
+    "orange": {
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.strong-ink}"
+      }
+    },
+    "purple": {
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.strong-ink}"
+      }
+    },
+    "red": {
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.strong-ink}"
+      }
+    }
+  },
+  "line": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.strong-ink}"
+  },
+  "text-primary": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.strong-ink}"
+  },
+  "text-secondary": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.ink}"
+  }
+}

@@ -1,0 +1,14 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit pm contest-block` now refuses a judged block a person's ruling upheld
+  when the reviewer raises it again on a later head's verdict, matching the
+  ruling by its reviewer, the line it judged and the finding's first line,
+  whatever the verdict's head, as project-management DEC-091 point 2 decides
+  (#3791). Before, it refused only a block ruled on at the verdict's own head,
+  so an upheld block raised again could be contested anew. The refusal names
+  the ruling: upheld or for the builder, the head of the verdict it was given
+  on, and its comment's address. A block ruled for the builder and raised again
+  at a later head is a new finding, and may still be contested.

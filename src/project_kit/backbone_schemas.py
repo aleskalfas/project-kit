@@ -794,6 +794,8 @@ def as_written(obj: Any) -> Any:
     only text keys. Every key downstream — grouping, lookup, the edit-distance
     suggestion — is therefore a string.
     """
+    if isinstance(obj, str):  # the most common value, and none of the forms below
+        return obj
     if isinstance(obj, Mapping):
         return {_key_as_written(k): as_written(v) for k, v in obj.items()}
     if isinstance(obj, list):

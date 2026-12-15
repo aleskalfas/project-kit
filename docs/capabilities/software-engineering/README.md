@@ -20,6 +20,7 @@ pkit:
         - "software-engineering:DEC-006"
         - "software-engineering:DEC-007"
         - "software-engineering:DEC-008"
+        - "software-engineering:DEC-009"
         - "software-engineering-python:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
@@ -28,6 +29,7 @@ pkit:
         - "project-management:DEC-055"
         - "project-management:DEC-060"
         - "project-management:DEC-065"
+        - "project-management:DEC-091"
         - COR-024
         - COR-050
         - COR-064
@@ -235,7 +237,7 @@ flowchart TD
   - `security-reviewer`: authentication, secrets on a command line, shell injection, cryptography and dependencies
   - `docs-reviewer`: whether the documentation keeps up with the code, and the answers the change wrote
 - **When each is required.** In agent review mode, project-management's gate requires all three on a pull request whose diff changes code. It also requires `docs-reviewer` on each pull request whose closing issue has a `type`. The reference says which files count as code ([the reference, "When each reviewer is required"](../../../.pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required)). In human review mode, their verdicts only advise (project-management DEC-032).
-- **The findings.** A reviewer withholds its approval only for an objective failure of the change in its remit, a `[block]` finding. A `[person]` finding goes to the person who authorises the merge, and an `[advisory]` one holds nothing ([the reference, "How a finding is tagged"](../../../.pkit/capabilities/software-engineering/README.md#how-a-finding-is-tagged)).
+- **The findings.** A reviewer withholds its approval only for a failure of the change in its remit, a `[block]` finding. That is an objective failure, or a judged block of the `code-reviewer`. A judged block names what the `code-reviewer` sees break a line of the page of good practice, such as that a function does one job. A `[person]` finding goes to the person who authorises the merge, and an `[advisory]` one holds nothing ([the reference, "How a finding is tagged"](../../../.pkit/capabilities/software-engineering/README.md#how-a-finding-is-tagged)).
 - **Its rules.** Wherever the capability is installed, every session also loads its two rules. `software-engineering:RS-SWE-001` says which tests a session runs while it builds. `software-engineering:RS-SWE-002` has a session that changes how your code behaves ship a test that fails without the change, or say why not.
 
 ## Turning it on
@@ -371,7 +373,8 @@ pkit project-management review-pr 12
 pkit project-management land-work 12
 ```
 
-- **Fix what blocks.** The agent fixes each `[block]` finding, and the fix is reviewed again. It records each `[advisory]` one in the pull request, with how it was answered ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)). A `[person]` finding waits for whoever authorises the merge.
+- **Fix what blocks.** The agent fixes each `[block]` finding, save a judged block it contests (below), and the fix is reviewed again. It records each `[advisory]` one in the pull request, with how it was answered ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)). A `[person]` finding waits for whoever authorises the merge.
+- **A judged block may be contested.** Say the `code-reviewer` names a CSV export as the third job of a function that loads orders and prints reports. Its judged block quotes the page's line that a function does one job. The agent moves the export into a function of its own, or contests the block: the export is part of printing reports. The change then waits for you to rule, and `land-work` lets a finding ruled for the agent pass ([project-management's README, "Findings a person judges"](../../../.pkit/capabilities/project-management/README.md#findings-a-person-judges-per-project-managementdec-028-agent-as-approver-paths-project-managementdec-055-pr-lists-answers-point-3-and-project-managementdec-091-judged-blocks)).
 - **Your tests are reviewed,** as software-engineering DEC-006 point 8 says. The `code-reviewer` blocks on a criterion with no test that runs it as a user would. It also blocks on a test that replaces your own code with a stand-in, or on no reported run of the tests at the base. So does a change to code with neither a test nor a reason that holds.
 - **What the `docs-reviewer` blocks on.** It reads the answers from the change check's own list, never from the author's account ([the reference](../../../.pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers)). Among its `[block]` findings are these:
   - a reason why a document is still accurate that does not hold against the change

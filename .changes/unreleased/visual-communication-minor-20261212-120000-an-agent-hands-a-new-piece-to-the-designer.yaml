@@ -1,0 +1,13 @@
+component: visual-communication
+kind: minor
+body: >
+  The `visual-author` skill now opens by having an agent that draws for a
+  person hand a new piece, or a page or part in a new form, to
+  `graphic-designer` before it builds anything, with what it was asked and
+  the person's words. A mend, or a change to words, facts or translations
+  that leaves the layout as it is, needs no hand-off, and a person drawing by
+  hand builds as they choose. The agent builds the piece itself only where
+  the project switched the designer off or the person asks it to, and one
+  that cannot start the designer asks whoever dispatched it to and builds
+  nothing meanwhile. The capability's README says who designs a new piece
+  (visual-communication DEC-090; #3950).

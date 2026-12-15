@@ -94,9 +94,10 @@ A claim names its seat, the seat's number and the clone's key. It counts only wh
 that clone holds that seat, and only where its comment id is higher than that of the
 clone's current take. A clone's take of a seat is the claim, on the seat's state
 issue, that made the clone the seat's holder. On a Task In Progress, a claim lapses
-once its work has not renewed it within the limit. The ownership-event comment is
-built by the audit-log facility's builder, which also builds every event of a state
-issue (point 3).
+once its work has not renewed it within the limit. The ownership-event comment's
+stamp is built by the audit-log facility's builder, which also builds every event of a
+state issue, and its text by the comment composer (point 3; refinement per
+[ADR-054](ADR-054-comment-render-seam.md) point 1).
 
 **A claim the seam cannot judge is never treated as free,** in any project: one
 whose author cannot be told from the expected assignee (point 1), and, in a
@@ -138,8 +139,9 @@ realized in a module of their own. The fold resolves an issue's owner from the
 comments and labels its caller passes, and the constructors build the event comment
 and the mirror body. The seam offers the one reader of a whole comment log, paged to
 its end, which the state-issue seam shares. The audit-log facility's builder builds
-and parses each event, and a guard test keeps every ownership stamp inside the seam
-and that builder.
+and parses each event's stamp, the comment composer builds its text, and a guard test
+keeps every ownership stamp inside the seam and that builder (refinement per
+[ADR-054](ADR-054-comment-render-seam.md) point 1).
 
 The lifecycle commands resolve ownership through the fold. `create-issue` claims
 what it files for its own account, except from a planner's seat, and `start-work`
@@ -277,7 +279,12 @@ each claim it cannot judge, with its reason: one whose author the backbone's one
 function that compares accounts cannot tell from the expected assignee
 ([ADR-094](ADR-094-acting-account-reading.md) point 3), in every project, and those
 that point 7 lists for a project with a topology (refinement per
-[ADR-094](ADR-094-acting-account-reading.md)).
+[ADR-094](ADR-094-acting-account-reading.md)). The claims it cannot judge include
+an ownership stamp it cannot read, a later version's among them, from the author it
+trusts; one from any other author is ignored, as any stamp of theirs is. The fold
+passes over every event in a comment the free-form comment command closed with its
+marker ([project-management:DEC-101-machine-notes-one-mechanism] point 5)
+(refinement per [ADR-119](ADR-119-machine-note-library.md) points 2 and 5).
 
 This is ADR-026's one-reader discipline applied to the ownership axis: the
 indirection — comment scan, `author.login` authenticity filter (DEC-043 point 3),
@@ -423,16 +430,19 @@ substrate:
 
 - **The ownership-event comment** (claim / handoff / abandon / release, and in a
   project with a topology the renewal of DEC-059 point 9; hidden stamp + human text)
-  is built by one builder, the audit-log facility's
+  has its stamp built by one builder, the audit-log facility's
   ([project-management:DEC-044](../../../.pkit/capabilities/project-management/decisions/DEC-044-audit-log-facility.md)),
-  and posted by one writer, this seam's. The same builder builds every event of a
+  through the machine-note library's writer, and its text built by the comment composer
+  around that stamp ([ADR-054](ADR-054-comment-render-seam.md) points 1 and 8); it is
+  posted by one writer, this seam's. The same builder builds every event of a
   state issue (DEC-058 point 4), and parses a comment back into its event, so the
   stamp's grammar and its version have one owner. Each seam names its own event
   types and payload, and neither builds an event's stamp itself. A mutating script obtains an
   ownership event **only by asking the writer** — `create-issue`'s claim-at-birth (DEC-035
   point 3), `start-work`'s commons-claim, `handoff-issue`'s push/pull/recursive modes
   (DEC-035 point 4), and the terminal release all reuse the same construction point;
-  none string-builds the stamped comment inline. The event log aligns with, and
+  none string-builds the stamped comment, or its text, inline (refinement per
+  [ADR-054](ADR-054-comment-render-seam.md) points 1 and 8). The event log aligns with, and
   does not duplicate, the handoff audit comment
   [project-management:DEC-026](../../../.pkit/capabilities/project-management/decisions/DEC-026-work-ownership-lifecycle.md)
   already posts (DEC-043 point 3).
@@ -814,9 +824,10 @@ enforced by the seam having no engine-side caller.
   2). Point 7 says how the fold judges renewal and lapse, and point 5 leaves parking
   to the check before writing (DEC-059 point 9).
 - **One event builder for two seams.** The audit-log facility's builder builds and
-  parses the ownership events and every event of a state issue (point 3). The
-  ownership seam's writer asks that builder for each event's body, and composes no
-  stamp of its own.
+  parses the stamps of the ownership events and of every event of a state issue
+  (point 3). The ownership seam's writer asks that builder for each event's stamp and
+  the comment composer for its text, and composes neither of its own (refinement per
+  [ADR-054](ADR-054-comment-render-seam.md) points 1 and 8).
 - **DEC-009 models the region.** The description-mirror region is capability-owned,
   do-not-edit, **derived** body content. DEC-009 places it in a third class of body
   content, which neither its wording rule nor its scope rule governs, and points

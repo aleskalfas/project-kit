@@ -13,6 +13,7 @@ pkit:
         - .pkit/capabilities/software-engineering/skills/**
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
         - .pkit/capabilities/software-engineering/good-practice.md
+        - tests/test_software_engineering_page.py
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/required_reviewers.py
@@ -135,8 +136,9 @@ The conventions corpus is the project's own coding standards, kept where the pro
 [`good-practice.md`](good-practice.md) is the capability's page of good practice ([software-engineering:DEC-007-page-of-good-practice]). It is the standard code is built to and reviewed by wherever the project's own conventions say nothing.
 
 - **What it holds.** It opens with the bar the code meets and where the codebase's own patterns rank among its lines. A checklist of established principles of modular code that holds up in use follows, from modules and boundaries to building a piece of work.
+- **Each line's name.** Each line ends with its name in brackets. That is the practice's common name where it has one, and otherwise a short name no other line of the page uses. A language's page names a line of this page by that name ([software-engineering:DEC-007-page-of-good-practice] points 1 and 5). `tests/test_software_engineering_page.py` fails on a line that ends with no name, and on two lines that share one.
 - **Each line's mark.** `[block]` marks a line a reviewer blocks on, and `[advisory]` marks the rest. The Security section is the exception: every line is `[block]`, and the security-reviewer's definition decides which breaks block. No block there rests on a judgement ([software-engineering:DEC-009-structure-lines-block]).
-  - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. The builder may contest such a block, and the person who authorises the merge then decides ([project-management:DEC-091-judged-blocks]). No change adds work to code already doing several jobs.
+  - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. How the builder may contest such a block is under "How a finding is tagged" below. No change adds work to code already doing several jobs.
   - **A trial line,** one that entered on neither evidence nor its standing, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
 - **How it reaches the agents.** Through the point of pages, a list of the pages of good practice that each agent reads when it runs ("The point of pages" below).
 
@@ -193,7 +195,8 @@ remove:
 - **Before it hands off,** it reads its diff again against the corpus, and corrects what does not conform. It checks the diff against the pages of good practice it reads and its short design too. No reviewer of the core's stack checks the corpus, since `convention-compliance-reviewer` checks only the methodology's own conventions ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). At the merge, `code-reviewer` blocks on a violation of a rule the corpus declares.
 - **What it commits.** It stages and commits only the paths its change touched, each by name, the answer files it wrote among them. It never stages the whole working tree, so another repository cloned inside the tree, or a file someone else left there, stays out. It may find a path changed that its change did not touch. It leaves that path unaltered and out of the commit, and names it in its hand-off.
 - **Judgement of the design** is its change's reviewers', and the `architect`'s where the work touches the big picture ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). They read the short design in the change's description. The agent invokes no reviewer, and merges nothing.
-- **Findings on its work.** It fixes each one its reviewer tags `[block]`. It records each `[advisory]` one in the pull request, with how it was answered, rather than widen the fix to take it in.
+- **Findings on its work.** It fixes each one its reviewer tags `[block]`, save a judged block it contests (below). It records each `[advisory]` one in the pull request, with how it was answered, rather than widen the fix to take it in.
+- **A judged block** it fixes, or contests in its hand-off with its reason: why what the finding names does not break the line. It contests no other block, and none a ruling upheld. Whoever runs the fix round posts the contest on the pull request ([project-management:DEC-091-judged-blocks] point 2). How the contest is ruled on is under "How a finding is tagged" below.
 - **What it does not do.** It gives no verdict and owns no corpus. It files no issue, opens no pull request as a step of the process, and starts no other agent.
 
 ### The answers it writes
@@ -281,9 +284,14 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 ### How a finding is tagged
 
-Each reviewer withholds `APPROVED` only on an objective failure of the change, in its remit ([software-engineering:DEC-002-code-review-panel] point 3). Each finding opens with one of three tags, which say what it does to the merge ([project-management:DEC-028-agent-as-approver-paths]):
+Each reviewer withholds `APPROVED` only on a failure of the change, in its remit. That is an objective failure ([software-engineering:DEC-002-code-review-panel] point 3), or a `code-reviewer`'s judged block on a structural line ([software-engineering:DEC-009-structure-lines-block] points 2 and 3). Each finding opens with one of three tags, which say what it does to the merge ([project-management:DEC-028-agent-as-approver-paths]):
 
-- **`[block]`** marks an objective failure of the change in the reviewer's remit. It withholds `APPROVED`.
+- **`[block]`** marks a failure of the change in the reviewer's remit. It withholds `APPROVED`. It is one of two kinds:
+  - **An objective failure,** one the reviewer's remit settles with no reading left to choose.
+  - **A judged block,** written `[block] (judged: <the line>)` ([project-management:DEC-091-judged-blocks]). It judges the change against a `[block]` line of a page of good practice, where seeing the line's break takes a reading.
+    - **The lines.** A function, a module or a file does one job. No change adds work to one already doing several. A function is never copied whole between modules.
+    - **What it names.** It names on the diff what the reviewer sees: the second job, the jobs already there and the work the change adds, or both copies. A finding on such a line that names nothing is `[advisory]`.
+    - **Its contest.** The builder fixes it, or contests it with its reason, and the person who authorises the merge rules on the contest. A ruling for the builder lets that finding pass, only through project-management's landing command ([project-management's README, "Findings a person judges"](../project-management/README.md#findings-a-person-judges-per-project-managementdec-028-agent-as-approver-paths-project-managementdec-055-pr-lists-answers-point-3-and-project-managementdec-091-judged-blocks)).
 - **`[person]`** marks a finding on a passage the change owns. It cites by id an accepted rule of the `<project-conventions>` corpus that binds on an artefact the change alters or brings under a rule. Judging the passage against that rule needs a reading the rule does not settle, or a fact the rule does not name. It withholds no approval, and it is shown to the person who authorises the merge.
 - **`[advisory]`** marks every other finding: everything softer, and every defect the change merely sits beside. It withholds nothing.
 
