@@ -49,6 +49,7 @@ catalogue, catalogue_checks, checks, pl, tokens = load(
 #: The roles the foundations' catalogue reads beside the test brand's.
 CATALOGUE_ROLES = {
     "type.code": ROLES["type.body"],
+    "type.strong": {**ROLES["type.body"], "fontWeight": 600},
     "size.site": ROLES["size.slide"],
 }
 
