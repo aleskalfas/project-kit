@@ -220,6 +220,7 @@ pkit:
         - visual-communication:DEC-091#6
         - visual-communication:DEC-091#7
         - visual-communication:DEC-089#3
+        - visual-communication:DEC-092#1
         - visual-communication:DEC-092#2
         - visual-communication:DEC-092#4
         - visual-communication:DEC-092#5
@@ -228,6 +229,7 @@ pkit:
         - .pkit/capabilities/visual-communication/components.md#options
         - .pkit/capabilities/visual-communication/components.md#parts
         - .pkit/capabilities/visual-communication/components.md#primitives
+        - .pkit/capabilities/visual-communication/components.md#sources
         - .pkit/capabilities/visual-communication/components.md#the-facts-of-an-export
         - .pkit/capabilities/visual-communication/components.md#ties-and-connectors
         - .pkit/capabilities/visual-communication/components.md#tokens
@@ -235,6 +237,7 @@ pkit:
         - .pkit/capabilities/visual-communication/components.md#what-a-scene-holds
         - .pkit/capabilities/visual-communication/components.md#a-physical-size
         - .pkit/capabilities/visual-communication/components.md#a-copy-that-carries-the-position
+        - .pkit/capabilities/visual-communication/files.md#a-catalogues-cases
         - .pkit/capabilities/visual-communication/files.md#axes-and-modes
         - .pkit/capabilities/visual-communication/files.md#keys-of-combinations
         - .pkit/capabilities/visual-communication/files.md#picture-roles
