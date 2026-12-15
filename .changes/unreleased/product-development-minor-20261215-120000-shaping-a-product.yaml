@@ -1,0 +1,36 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  You work out what your product is one question at a time, between its
+  intended experience and qualities and its principle uses (#4024, DEC-006).
+  The new `shaping` group writes, each on your word: `shaping point new
+  <product>`, one question, open, with its options, the variations it
+  belongs to, the skeleton point it replaces and the explorations and reports
+  that inform it, its id `<product>--sp-<NNN>-<slug>`; `shaping point
+  settle`, `set-aside` and `reopen`, each with why, a settled point naming
+  the qualities it answers; `shaping point add`, an option, an informing
+  exploration or report, or a variation; `shaping variation new <product>`,
+  one way of carrying the idea out, tried, its id
+  `<product>--va-<NNN>-<slug>`; and `shaping variation set-aside`,
+  `try-again`, `fold-in`, which makes the one variation still tried the
+  skeleton and is refused while another is tried, and `split-off --product
+  <new>`, which starts a product of its own from the variation's whole
+  skeleton, as it stood when it was set aside for one set aside, with copies
+  of the experience, qualities and factors, the factors' verdicts left
+  behind. A question is written once and every state is kept, with who and
+  the moment. `show` gives a shaping point, a variation with its whole
+  skeleton marked shared, replaced or own, and a product's skeleton and
+  variations; `status` lists the open shaping points of the skeleton and of
+  each variation tried. A settled shaping point needs a look when the
+  experience or a quality it answers changes, a replacing point when the
+  point it replaces changes, and `confirm` takes either. Beside each product
+  a Markdown copy of its shaping, `<product>--shaping.md`, is written for
+  reading. The check reports a shaping point naming what its product does
+  not hold, under `product` and `refers`, a replacement that does not hold,
+  under the new label `replaces`, and a point written to a variation after
+  its fold-in or split, under the new label `ended`. New schemas, format 1:
+  `product-development:shaping-point`, `product-development:variation` and
+  `product-development:split-from`, each owning its namespace. The skill
+  gains `shaping.md`, and the guide's briefing names the open shaping points.

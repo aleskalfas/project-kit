@@ -9,7 +9,11 @@ note within the repository's origin, `<origin>--rn-<number>`, and a factor's wit
 and named by a slug after its number, `<product>--ex-<number>-<slug>`, and each report answering
 it is its exploration's id, its part's number within the exploration and its part's slug,
 `<exploration>--<part>-<slug>`, such as `bike-repair--ex-002-battery-failures--01-roadside-repairs`
-(DEC-005 points 1 and 2). Each number of a record has three digits or more, a part's two or more,
+(DEC-005 points 1 and 2). A shaping point and a variation are numbered within their product and
+named by a slug after their number, as an exploration is, `<product>--sp-<number>-<slug>` and
+`<product>--va-<number>-<slug>`, and a product split off from a variation records where it came from
+as `<product>--split-from` (DEC-006 points 2, 4 and 6). Each number of a record has three digits or
+more, a part's two or more,
 and the part of an id before its number names its numbering. The kinds' names are also the
 namespaces a reference names. The schemas' shared shapes hold the same patterns, and a test holds
 the two equal."""
@@ -31,9 +35,16 @@ PRINCIPLE_USE_NAMESPACE = "principle-use"
 CHOICE_NAMESPACE = "choice"
 NOTE_NAMESPACE = "research-note"
 EXPLORATION_NAMESPACE = "exploration"
+SHAPING_POINT_NAMESPACE = "shaping-point"
+VARIATION_NAMESPACE = "variation"
+SPLIT_FROM_NAMESPACE = "split-from"
 
 #: How prose names a kind whose namespace is not its name in the capability's words.
-_SPOKEN = {CHOICE_NAMESPACE: "product choice", EXPERIENCE_NAMESPACE: "intended experience"}
+_SPOKEN = {
+    CHOICE_NAMESPACE: "product choice",
+    EXPERIENCE_NAMESPACE: "intended experience",
+    SPLIT_FROM_NAMESPACE: "record of where a product was split from",
+}
 
 #: Each numbered kind, as its ids write it.
 PRINCIPLE_KIND = "pri"
@@ -43,6 +54,16 @@ PRINCIPLE_USE_KIND = "pu"
 CHOICE_KIND = "ch"
 NOTE_KIND = "rn"
 EXPLORATION_KIND = "ex"
+SHAPING_POINT_KIND = "sp"
+VARIATION_KIND = "va"
+
+#: The kinds of a product's records numbered and named by a slug after their number, by the
+#: namespace each is (DEC-005 point 1; DEC-006 points 2 and 4).
+SLUGGED_KINDS = {
+    EXPLORATION_NAMESPACE: EXPLORATION_KIND,
+    SHAPING_POINT_NAMESPACE: SHAPING_POINT_KIND,
+    VARIATION_NAMESPACE: VARIATION_KIND,
+}
 
 #: The numbered kinds of a product's records, by the namespace each is.
 PRODUCT_KINDS = {
@@ -70,15 +91,16 @@ _RECORD = re.compile(
     rf"-(?P<number>[0-9]{{{DIGITS},}})\Z"
 )
 _NOTE = re.compile(rf"(?P<owner>{SEGMENT})--{NOTE_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z")
-_EXPLORATION = re.compile(
-    rf"(?P<product>{SEGMENT})--{EXPLORATION_KIND}-(?P<number>[0-9]{{{DIGITS},}})"
-    rf"-(?P<slug>{SEGMENT})\Z"
+_SLUGGED = re.compile(
+    rf"(?P<product>{SEGMENT})--(?P<kind>{'|'.join(SLUGGED_KINDS.values())})"
+    rf"-(?P<number>[0-9]{{{DIGITS},}})-(?P<slug>{SEGMENT})\Z"
 )
 _REPORT = re.compile(
     rf"(?P<exploration>{SEGMENT}--{EXPLORATION_KIND}-[0-9]{{{DIGITS},}}-{SEGMENT})"
     rf"--(?P<part>[0-9]{{{PART_DIGITS},}})-(?P<slug>{SEGMENT})\Z"
 )
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
+_SPLIT_FROM = re.compile(rf"(?P<product>{SEGMENT})--{SPLIT_FROM_NAMESPACE}\Z")
 _REFERENCE = re.compile(rf"\[(?P<namespace>{SEGMENT}):(?P<id>[a-z0-9-]+)\]\Z")
 _SLUG = re.compile(rf"{SLUG}\Z")
 
@@ -155,7 +177,27 @@ def is_note(text: object) -> bool:
 
 def exploration_id(product: str, number: int, slug: str) -> str:
     """The id of `product`'s exploration numbered `number` and named by `slug`."""
-    return f"{numbered_id(product, EXPLORATION_KIND, number)}-{slug}"
+    return slugged_id(product, EXPLORATION_KIND, number, slug)
+
+
+def slugged_id(product: str, kind: str, number: int, slug: str) -> str:
+    """The id of `product`'s record of `kind`, numbered `number` and named by `slug`: an
+    exploration's, a shaping point's or a variation's."""
+    return f"{numbered_id(product, kind, number)}-{slug}"
+
+
+def slug_of(text: object) -> str | None:
+    """The slug that names the record whose id is `text`, an exploration, a shaping point or a
+    variation, or None where it is none of them."""
+    if not isinstance(text, str):
+        return None
+    found = _SLUGGED.match(text)
+    return found["slug"] if found is not None else None
+
+
+def split_from_id(product: str) -> str:
+    """The id of the record of where `product` was split from."""
+    return f"{product}--{SPLIT_FROM_NAMESPACE}"
 
 
 def report_id(exploration: str, part: int, slug: str) -> str:
@@ -181,8 +223,8 @@ def experience_id(product: str) -> str:
 
 def read_numbered(text: object) -> Numbered | None:
     """`text` read as the id of a numbered record, a principle, one of a product's numbered records,
-    a research note, an exploration or a report, or None. A report's numbering is its
-    exploration's id, and its number its part's."""
+    a research note, an exploration, a shaping point, a variation or a report, or None. A report's
+    numbering is its exploration's id, and its number its part's."""
     if not isinstance(text, str):
         return None
     found = _PRINCIPLE.match(text)
@@ -194,9 +236,9 @@ def read_numbered(text: object) -> Numbered | None:
     found = _NOTE.match(text)
     if found is not None:
         return Numbered(numbering_of(found["owner"], NOTE_KIND), int(found["number"]))
-    found = _EXPLORATION.match(text)
+    found = _SLUGGED.match(text)
     if found is not None:
-        return Numbered(numbering_of(found["product"], EXPLORATION_KIND), int(found["number"]))
+        return Numbered(numbering_of(found["product"], found["kind"]), int(found["number"]))
     found = _REPORT.match(text)
     if found is not None:
         return Numbered(found["exploration"], int(found["part"]))
@@ -216,9 +258,13 @@ def named(text: object) -> Named | None:
     found = _EXPERIENCE.match(text)
     if found is not None:
         return Named(EXPERIENCE_NAMESPACE, found["product"])
-    found = _EXPLORATION.match(text)
+    found = _SLUGGED.match(text)
     if found is not None:
-        return Named(EXPLORATION_NAMESPACE, found["product"])
+        kind = next(name for name, short in SLUGGED_KINDS.items() if short == found["kind"])
+        return Named(kind, found["product"])
+    found = _SPLIT_FROM.match(text)
+    if found is not None:
+        return Named(SPLIT_FROM_NAMESPACE, found["product"])
     return None
 
 

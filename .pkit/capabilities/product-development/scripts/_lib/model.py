@@ -1,10 +1,10 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
-principle, intended experience, quality, factor, principle use, product choice and
-exploration by the id written in it, wherever in the location its file lies, each research file by
-the principle, factor or exploration it names, each findings file by the principle use it
-names, each research note by its id, each product by its folder, and each folder's evidence slugs. A
-file that names no schema of the capability is left out, and one that cannot be read is noted, so
-the check, the commands and the views read one answer."""
+principle, intended experience, quality, factor, principle use, product choice, exploration, shaping
+point, variation and record of where a product was split from by the id written in it, wherever in
+the location its file lies, each research file by the principle, factor or exploration it names,
+each findings file by the principle use it names, each research note by its id, each product by its
+folder, and each folder's evidence slugs. A file that names no schema of the capability is left out,
+and one that cannot be read is noted, so the check, the commands and the views read one answer."""
 
 from __future__ import annotations
 
@@ -25,6 +25,9 @@ KINDS = {
     layout.PRINCIPLE_USE: ids.PRINCIPLE_USE_NAMESPACE,
     layout.CHOICE: ids.CHOICE_NAMESPACE,
     layout.EXPLORATION: ids.EXPLORATION_NAMESPACE,
+    layout.SHAPING_POINT: ids.SHAPING_POINT_NAMESPACE,
+    layout.VARIATION: ids.VARIATION_NAMESPACE,
+    layout.SPLIT_FROM: ids.SPLIT_FROM_NAMESPACE,
 }
 
 #: The kinds whose studies the person gives a verdict on, each by the key its research file names

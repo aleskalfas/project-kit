@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "split-from.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "Where a product split off from a variation came from — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--split-from.yaml` (product-development DEC-006 point 6): the original product's id and the variation's, kept as text, never as a reference, since no file of one product refers to another's records (DEC-002 point 3); why the person split it off, who did and the moment. The split writes it with the new product, and leads a person to the original's research notes, explorations and reports, which stay there. Document-shaped schema: the file IS the resource, and owns the `split-from` namespace, one entry for each product split off, named by its `id` (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "product",
+    "variation",
+    "why",
+    "by",
+    "at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:split-from`.",
+      "const": "product-development:split-from"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The record's id, the new product's and `--split-from`, such as `cargo-bike--split-from`.",
+      "$ref": "product-shapes.schema.json#/$defs/split-from-id"
+    },
+    "product": {
+      "description": "The original product's id, as text.",
+      "$ref": "product-shapes.schema.json#/$defs/product-id"
+    },
+    "variation": {
+      "description": "The id of the variation split off, as text.",
+      "$ref": "product-shapes.schema.json#/$defs/variation-id"
+    },
+    "why": {
+      "description": "Why the person split it off.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "by": {
+      "description": "Who split it off.",
+      "$ref": "product-shapes.schema.json#/$defs/person"
+    },
+    "at": {
+      "description": "The moment they split it off.",
+      "$ref": "product-shapes.schema.json#/$defs/moment"
+    }
+  }
+}

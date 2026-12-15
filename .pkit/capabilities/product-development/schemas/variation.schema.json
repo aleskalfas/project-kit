@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "variation.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A variation — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--va-<NNN>-<slug>.yaml` (product-development DEC-006 point 4): one way of carrying a product's idea out, in a sentence or two, and the states the person set, the latest being its state: tried; set aside, with why, which trying it again, with why, undoes; folded in, with why, after which its shaping points count as skeleton points (point 5); or split off, with why and the new product's id, as text (point 6). The last two are final. Each state keeps who set it and the moment. It shares the product's skeleton; the shaping points that belong to it name it, never the reverse. That the file's name repeats its id is the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `variation` namespace, each variation one entry named by its `id`, which `[variation:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "idea",
+    "states"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:variation`.",
+      "const": "product-development:variation"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The variation's id, its product's, `va`, its number within the product and a slug naming it, such as `bike-repair--va-002-cargo-bike-mechanic`. It never changes.",
+      "$ref": "product-shapes.schema.json#/$defs/variation-id"
+    },
+    "idea": {
+      "description": "Its idea, in a sentence or two.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "states": {
+      "description": "Its states, in the order they were set; the latest is its state.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "Tried: when it is written, without why, and when it is tried again, with why.",
+            "type": "object",
+            "required": [
+              "state",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "tried"
+              },
+              "why": {
+                "description": "Why it is tried again.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who set it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they set it.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Set aside, folded in: with why.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "set-aside",
+                  "folded-in"
+                ]
+              },
+              "why": {
+                "description": "Why.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who set it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they set it.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Split off: with why and the new product's id, as text, never as a reference.",
+            "type": "object",
+            "required": [
+              "state",
+              "product",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "split-off"
+              },
+              "product": {
+                "description": "The new product's id.",
+                "$ref": "product-shapes.schema.json#/$defs/product-id"
+              },
+              "why": {
+                "description": "Why.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who set it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they set it.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

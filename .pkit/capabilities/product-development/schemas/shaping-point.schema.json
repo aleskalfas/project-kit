@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "shaping-point.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A shaping point — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--sp-<NNN>-<slug>.yaml` (product-development DEC-006 point 2): one question about what a product is and does, with the options weighed and the states the person set, the latest being its state: open, with a note of where it stands; settled, with the answer, why, and the qualities it answers; or set aside, with why. Each state keeps who set it and the moment. The question is written once, options are only added, and every state is kept, so the path stays. It names the variations it belongs to, none for a skeleton point; for a replacing point, the skeleton point it replaces; and the explorations and reports that inform it. A settled state keeps the fingerprint of the product's intended experience and of the qualities it answers, and a replacing point that of the point it replaces, beside its content (DEC-006 point 7); where one changes, it needs a look, and the person sets a state anew or confirms, with a reason, that it still holds, kept under `confirmed`. A shaping point a product split off from a variation took names, as text, the one it came from (point 6). That the records it names are its own product's, that a replacing point belongs to a variation and replaces a skeleton point, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `shaping-point` namespace, each shaping point one entry named by its `id`, which `[shaping-point:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "question",
+    "states"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:shaping-point`.",
+      "const": "product-development:shaping-point"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The shaping point's id, its product's, `sp`, its number within the product and a slug naming its question, such as `bike-repair--sp-004-how-fast-we-arrive`. It never changes.",
+      "$ref": "product-shapes.schema.json#/$defs/shaping-point-id"
+    },
+    "came-from": {
+      "description": "For a shaping point a product split off from a variation took, the id of the one it came from in the original product, as text, never as a reference.",
+      "$ref": "product-shapes.schema.json#/$defs/shaping-point-id"
+    },
+    "question": {
+      "description": "The question, in a sentence. It is written once: a changed question is a new shaping point.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "options": {
+      "description": "The options weighed, each in a sentence, in the order they were added. They are only added, never reworded or removed.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/text"
+      }
+    },
+    "variations": {
+      "description": "The variations it belongs to, each `[variation:<id>]`; left out for a skeleton point.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/variation-ref"
+      }
+    },
+    "replaces": {
+      "description": "For a replacing point, the skeleton point it replaces in its variations, `[shaping-point:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/shaping-point-ref"
+    },
+    "explorations": {
+      "description": "The explorations of the product that inform it, each `[exploration:<id>]`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/exploration-ref"
+      }
+    },
+    "reports": {
+      "description": "The reports of the product that inform it, each `[research-note:<id>]`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/research-note-ref"
+      }
+    },
+    "states": {
+      "description": "Its states, in the order they were set; the latest is its state.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "Open: not decided, with a note of where it stands, and, where it is opened again, why.",
+            "type": "object",
+            "required": [
+              "state",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "open"
+              },
+              "why": {
+                "description": "Why it is opened again.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "note": {
+                "description": "Where it stands, such as being tried in a variation.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who set it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they set it.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Settled: the answer, one of the options or another, why, and the qualities it answers, with the fingerprint of each and of the product's intended experience, as they stood when it was settled.",
+            "type": "object",
+            "required": [
+              "state",
+              "answer",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "settled"
+              },
+              "answer": {
+                "description": "The answer, in a sentence.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "why": {
+                "description": "Why it is the answer.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "qualities": {
+                "description": "The qualities of the product it answers, each `[quality:<id>]`.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "product-shapes.schema.json#/$defs/quality-ref"
+                }
+              },
+              "rests-on": {
+                "description": "The fingerprint of the product's intended experience and of each quality it answers, by its id.",
+                "$ref": "product-shapes.schema.json#/$defs/rests-on"
+              },
+              "by": {
+                "description": "Who set it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they set it.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Set aside: why the question, or the idea it stood for, is dropped.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "set-aside"
+              },
+              "why": {
+                "description": "Why it is set aside.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who set it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they set it.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "rests-on": {
+      "description": "For a replacing point not set aside, the fingerprint of the skeleton point it replaces, by its id.",
+      "$ref": "product-shapes.schema.json#/$defs/rests-on"
+    },
+    "confirmed": {
+      "description": "The person's confirmation that the shaping point still holds though a record it rests on changed since its fingerprints were taken: its reason, who gave it and the day. A new state drops it.",
+      "$ref": "product-shapes.schema.json#/$defs/confirmation"
+    }
+  }
+}

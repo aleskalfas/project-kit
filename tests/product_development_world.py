@@ -11,7 +11,7 @@ import io
 import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -33,6 +33,10 @@ NUMBERING = f"{LOCATION}/numbering.yaml"
 #: The person git names, and the day the commands act on.
 PERSON = "A. Person"
 DAY = date(2026, 12, 11)
+
+#: The moment a world's first command acts at; each command after acts a second later, so the
+#: states a product's shaping keeps stand in the order they were set.
+MORNING = datetime(2026, 12, 11, 9, 0, tzinfo=timezone(timedelta(hours=1)))
 
 #: The `_lib` modules the tests read, loaded with the commands so they share them.
 LIB_NAMES = ("acting", "backbone", "checks", "ids", "writes")
@@ -56,6 +60,16 @@ COMMANDS = (
     "research_add",
     "research_set_aside",
     "set_location",
+    "shaping_point_add",
+    "shaping_point_new",
+    "shaping_point_reopen",
+    "shaping_point_set_aside",
+    "shaping_point_settle",
+    "shaping_variation_fold_in",
+    "shaping_variation_new",
+    "shaping_variation_set_aside",
+    "shaping_variation_split_off",
+    "shaping_variation_try_again",
     "show",
     "state_experience",
     "status",
@@ -142,6 +156,7 @@ class World:
 
     root: Path
     pkit: Any
+    ticks: int = 0
 
     def run(
         self,
@@ -153,7 +168,9 @@ class World:
         on: date = DAY,
     ) -> Run:
         """Run the command `command` with `argv`, a person at the terminal answering `answers` in
-        turn where `terminal`."""
+        turn where `terminal`, a second after the run before it."""
+        at = MORNING + timedelta(seconds=self.ticks)
+        self.ticks += 1
         left = list(answers)
         asked: list[str] = []
 
@@ -169,6 +186,7 @@ class World:
             out=io.StringIO(),
             err=io.StringIO(),
             whom=lambda: who,
+            at=at,
         )
         script = SCRIPT[command]
         code = LIB["acting"].invoke(script.parser(), script.run, argv, ctx)

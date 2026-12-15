@@ -2,18 +2,32 @@
 id, taken as the record is written (DEC-002 point 7): an intended experience rests on the factors
 and principles it answers, a quality on its product's intended experience, a principle use's
 argument on its principle and on that intended experience, and a product choice on the principle
-uses, qualities and factors it names. A record that rests on nothing keeps no `rests-on`. Taking
-them again ends what a confirmation that the record still holds answered, so it drops one; the
-command that confirms adds its own after."""
+uses, qualities and factors it names. A settled shaping point keeps the fingerprints of the intended
+experience and the qualities it answers in the state that settled it, and a replacing point that of
+the skeleton point it replaces beside its content (DEC-006 point 7). A record that rests on nothing
+keeps no `rests-on`. Taking them again ends what a confirmation that the record still holds
+answered, so it drops one; the command that confirms adds its own after."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
-from _lib import confirmation, fingerprint, ids, kinds, model
+from _lib import confirmation, fingerprint, ids, kinds, model, shaping
 from _lib.model import Holdings
+from _lib.reading import as_list, as_mapping
 from _lib.writes import Refused
+
+
+@dataclass(frozen=True)
+class Kept:
+    """The fingerprint a record keeps of one record it rests on: where it lies, or would, as a JSON
+    Pointer, what lies there, and whether anything does."""
+
+    pointer: str
+    value: object
+    present: bool
 
 
 def rests_on(held_now: Holdings, record_ids: Iterable[str]) -> dict[str, Any]:
@@ -77,9 +91,66 @@ def on_choice(held_now: Holdings, choice: Mapping[str, Any]) -> dict[str, Any]:
     return resting(held_now, choice, kinds.RESTS.ids(choice))
 
 
+def on_shaping(held_now: Holdings, point: Mapping[str, Any]) -> dict[str, Any]:
+    """The shaping point `point` with no confirmation, its latest state, where it is settled,
+    resting on its product's intended experience, where it is stated, and the qualities it
+    answers, and, where it is a replacing point not set aside, resting on the skeleton point it
+    replaces, each as it now stands (DEC-006 point 7)."""
+    kept = {
+        key: value
+        for key, value in confirmation.without(point).items()
+        if key != fingerprint.RESTS_ON
+    }
+    state = shaping.latest(point)
+    target = shaping.replaced(point)
+    standing = shaping.grounds(point)
+    if state is not None and state.name == shaping.SETTLED:
+        entry = {key: value for key, value in state.entry.items() if key != fingerprint.RESTS_ON}
+        taken = rests_on(held_now, [ground for ground in standing if ground != target])
+        listed = list(as_list(point.get(shaping.STATES)))
+        listed[state.index] = {**entry, fingerprint.RESTS_ON: taken} if taken else entry
+        kept[shaping.STATES] = listed
+    if target is not None and target in standing:
+        taken = rests_on(held_now, [target])
+        if taken:
+            kept[fingerprint.RESTS_ON] = taken
+    return kept
+
+
+def on_replaced(held_now: Holdings, point: Mapping[str, Any]) -> dict[str, Any]:
+    """The shaping point `point`, a replacing point not set aside, resting on the skeleton point it
+    replaces as it now stands, all else kept as it is, a confirmation among it."""
+    target = shaping.replaced(point)
+    if target is None or target not in shaping.grounds(point):
+        return dict(point)
+    taken = rests_on(held_now, [target])
+    return {**point, fingerprint.RESTS_ON: taken} if taken else dict(point)
+
+
+def kept(kind: str, record: Mapping[str, Any]) -> dict[str, Kept]:
+    """The fingerprint the record `record`, of the kind `kind`, keeps of each record it rests on,
+    by that record's id: beside its content, or, for a shaping point's intended experience and
+    qualities, in the state that settled it."""
+    beside = as_mapping(record.get(fingerprint.RESTS_ON))
+    found: dict[str, Kept] = {}
+    state = shaping.latest(record) if kind == ids.SHAPING_POINT_NAMESPACE else None
+    target = shaping.replaced(record) if kind == ids.SHAPING_POINT_NAMESPACE else None
+    for ground in grounds(kind, record):
+        if state is not None and ground != target:
+            at = as_mapping(state.entry.get(fingerprint.RESTS_ON))
+            pointer = f"/{shaping.STATES}/{state.index}/{fingerprint.RESTS_ON}/{ground}"
+            found[ground] = Kept(pointer, at.get(ground), ground in at)
+        else:
+            pointer = f"/{fingerprint.RESTS_ON}/{ground}"
+            found[ground] = Kept(pointer, beside.get(ground), ground in beside)
+    return found
+
+
 def grounds(kind: str, record: Mapping[str, Any]) -> list[str]:
     """The ids of the records the record `record`, of the kind `kind`, rests on as it now names
     them, whether or not the location holds them; none for a kind that rests on nothing."""
+    if kind == ids.SHAPING_POINT_NAMESPACE:
+        return shaping.grounds(record)
     if kind == ids.EXPERIENCE_NAMESPACE:
         return kinds.ANSWERS.ids(record)
     if kind == ids.CHOICE_NAMESPACE:
@@ -100,6 +171,7 @@ RETAKE: dict[str, Callable[[Holdings, Mapping[str, Any]], dict[str, Any]]] = {
     ids.QUALITY_NAMESPACE: on_experience,
     ids.PRINCIPLE_USE_NAMESPACE: on_argument,
     ids.CHOICE_NAMESPACE: on_choice,
+    ids.SHAPING_POINT_NAMESPACE: on_shaping,
 }
 
 

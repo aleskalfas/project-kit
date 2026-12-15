@@ -3,12 +3,13 @@ each kind names among the location's records (DEC-002 points 5, 8 and 9; DEC-001
 principle; a product's intended experience, which also names the factors and principles it answers;
 a quality the product must have for that interaction; a factor of the product's context other than a
 principle, of one of three kinds; a principle use, the argument that its principle works in the
-product; a product choice, which names the principle uses, qualities and factors it rests on; and an
-exploration, its task and its purpose (DEC-005 point 1). Which factors bear on the product,
-the intended experience, a principle use's argument and what a product choice rests on are the
-person's judgements (DEC-001 point 3): a field that holds one is marked as such, and the intended
-experience and an exploration are each one whole, which its command takes the person's word
-for."""
+product; a product choice, which names the principle uses, qualities and factors it rests on; an
+exploration, its task and its purpose (DEC-005 point 1); and a shaping point, its question and what
+settles it, and a variation, its idea, with what a shaping point names (DEC-006 points 2 and 4).
+Which factors bear on the product, the intended experience, a principle use's argument and what a
+product choice rests on are the person's judgements (DEC-001 point 3): a field that holds one is
+marked as such, and the intended experience and an exploration are each one whole, which its command
+takes the person's word for."""
 
 from __future__ import annotations
 
@@ -181,3 +182,70 @@ EXPLORATION = Words(
 
 #: The fields of an exploration's task, which researchers are given.
 TASK = ("field", "cover", "depth", "bounds")
+
+#: A shaping point's words: its question, written once, and, while it is open, a note of where it
+#: stands (DEC-006 point 2).
+SHAPING_POINT = Words(
+    layout.SHAPING_POINT,
+    {
+        "question": Field(
+            "question",
+            "The question, in a sentence, such as how fast the mechanic must reach the rider. It "
+            "is written once: a changed question is a new shaping point.",
+        ),
+        "note": Field(
+            "note",
+            "Where the open question stands, such as being tried in a variation.",
+            optional=True,
+        ),
+    },
+)
+
+#: What settling a shaping point takes: the answer, one of its options or another, and why
+#: (DEC-006 point 2).
+SETTLING = Words(
+    layout.SHAPING_POINT,
+    {
+        "answer": Field("answer", "The answer, one of its options or another, in a sentence."),
+        "why": Field("why", "Why it is the answer, in your words."),
+    },
+)
+
+#: Why a state is set: setting aside a shaping point or a variation, opening a shaping point
+#: again, or trying a variation again, folding it in or splitting it off (DEC-006 points 2 to 6).
+WHY = Words(layout.SHAPING_POINT, {"why": Field("why", "Why, in your words.")})
+
+#: A variation's words: its idea, one way of carrying the product's idea out (DEC-006 point 4).
+VARIATION = Words(
+    layout.VARIATION,
+    {
+        "idea": Field(
+            "idea",
+            "Its idea in a sentence or two, such as a mechanic on a cargo bike, reaching riders "
+            "where a van cannot park.",
+        ),
+    },
+)
+
+#: The variations a shaping point belongs to, none for a skeleton point.
+BELONGS = Refs(
+    "variation",
+    {"variations": ids.VARIATION_NAMESPACE},
+    "The variations of the product it belongs to, by their ids; left out, it is the skeleton's.",
+)
+
+#: The skeleton point a variation's shaping point replaces.
+REPLACES = Refs(
+    "replaces",
+    {"replaces": ids.SHAPING_POINT_NAMESPACE},
+    "The skeleton point it replaces in its variations, by its id; given only with --variation.",
+    single=True,
+)
+
+#: The qualities a settled shaping point answers (DEC-006 point 7).
+ANSWERED = Refs(
+    "qualities",
+    {"qualities": ids.QUALITY_NAMESPACE},
+    "The qualities of the product its answer answers, by their ids; it rests on each.",
+    empty=True,
+)

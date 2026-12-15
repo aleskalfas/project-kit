@@ -78,6 +78,39 @@ commands:
     set-aside:
       script: scripts/research_set_aside.py
       help: "Set a research note aside, <note>, so it waits on you no longer, in the research file of the principle, factor or exploration it serves, which it starts where there is none, with who set it aside and the day (DEC-003 point 3). A report waits until you set it aside, and its exploration's Markdown copy is written again (DEC-005 points 2 and 3). It moves no support. Refused for a note the location does not hold, or one serving what it does not hold. The person's act: asks at a terminal, needs --person-decided off one."
+  shaping:
+    point:
+      new:
+        script: scripts/shaping_point_new.py
+        help: "Write a shaping point of a product, <product> --slug --question [--option <text>]... [--variation <id>...] [--replaces <id>] [--informed-by <id>...] [--note] (DEC-006 point 2): one question, the options weighed, the variations it belongs to, none for a skeleton point, the skeleton point it replaces, where it is a variation's, and the explorations and reports of the product that inform it, open, with who wrote it and the moment. Its id is the product's, `sp`, the next number never given within the product and the slug, `<product>--sp-<NNN>-<slug>`, in the product's folder. A changed question is a new shaping point. Refused for a product the location does not hold, a slug of another form, a variation of another product or one folded in or split off, a replacing point of no variation, one replacing a point that is not the skeleton's or is set aside, or that another replacing point of its variation, not set aside, replaces already, and an exploration or a report of another product. Your word: asks at a terminal, needs --person-decided off one. Prints the id it gives."
+      settle:
+        script: scripts/shaping_point_settle.py
+        help: "Settle a shaping point, <id> --answer --why [--qualities <id>...] (DEC-006 points 2 and 7): the answer, one of its options or another, why, and the qualities of the product it answers, a state added after the states before, with who and the moment. It keeps the fingerprint of the product's intended experience, where one is stated, and of each of those qualities, so it needs a look where either changes. Refused for a shaping point set aside, which `reopen` opens first, and a quality of another product. Your judgement: asks at a terminal, needs --person-decided off one."
+      set-aside:
+        script: scripts/shaping_point_set_aside.py
+        help: "Set a shaping point aside, <id> --why (DEC-006 point 2): why the question, or the idea it stood for, is dropped, a state added after the states before, with who and the moment. It stays, with its path. A replacing point set aside gives the skeleton point back to its variation. Refused for one set aside already. Your judgement: asks at a terminal, needs --person-decided off one."
+      reopen:
+        script: scripts/shaping_point_reopen.py
+        help: "Open a settled or set-aside shaping point again, <id> --why [--note] (DEC-006 point 2): why, and a note of where it stands, a state added after the states before, with who and the moment. Refused for one open already. Your judgement: asks at a terminal, needs --person-decided off one."
+      add:
+        script: scripts/shaping_point_add.py
+        help: "Add to a shaping point, <id> [--option <text>]... [--informed-by <id>...] [--variation <id>...] (DEC-006 point 2): an option weighed, an exploration or a report of its product that informs it, or a variation of its product it belongs to. Its question and states stay as they are. Refused for what it holds already, a record or a variation of another product, a variation folded in or split off, a variation added to a skeleton point, which stays the skeleton's, and a variation in which another replacing point, not set aside, replaces what it replaces. Your word: asks at a terminal, needs --person-decided off one."
+    variation:
+      new:
+        script: scripts/shaping_variation_new.py
+        help: "Write a variation of a product, <product> --slug --idea (DEC-006 point 4): one way of carrying its idea out, in a sentence or two, tried, with who wrote it and the moment. It shares the skeleton, adds shaping points of its own, and may replace a skeleton point by one of its own. Its id is the product's, `va`, the next number never given within the product and the slug, `<product>--va-<NNN>-<slug>`. Refused for a product the location does not hold, and a slug of another form. Your word: asks at a terminal, needs --person-decided off one. Prints the id it gives."
+      set-aside:
+        script: scripts/shaping_variation_set_aside.py
+        help: "Set a variation that is tried aside, <id> --why (DEC-006 point 4). It may be tried again, or split off later from its whole skeleton as it stood at this moment. Refused for one that is not tried. Your judgement: asks at a terminal, needs --person-decided off one."
+      try-again:
+        script: scripts/shaping_variation_try_again.py
+        help: "Try a variation that was set aside again, <id> --why (DEC-006 point 4). Refused for one that is not set aside. Your judgement: asks at a terminal, needs --person-decided off one."
+      fold-in:
+        script: scripts/shaping_variation_fold_in.py
+        help: "Fold the one variation still tried into the product's skeleton, <id> --why (DEC-006 point 5): it is marked folded in, a final state, so its shaping points not set aside count as skeleton points, and each skeleton point one of its replacing points, not set aside, takes the place of is set aside, its why naming the point that took its place. Nothing is copied or renumbered. Refused for one that is not tried, and while another variation of the product is tried, which the refusal names: set it aside or split it off first. Your judgement: asks at a terminal, needs --person-decided off one."
+      split-off:
+        script: scripts/shaping_variation_split_off.py
+        help: "Split a variation off as a product of its own, <id> --product <new> --why (DEC-006 point 6), all or none. A variation tried splits from its whole skeleton as it stands; one set aside, from its whole skeleton as it stood when it was set aside. The new product takes that skeleton, renumbered as its own skeleton points, each with its state and the original's who and when and naming the one it came from; copies of the original's intended experience, qualities and factors as they stand, the factors with no research file, so their support starts again as assumed; and `<new>--split-from`, the original product's id and the variation's, as text, in its own folder with an evidence file of its own. Each fingerprint that matched before is taken again over the copies. Principle uses, product choices, research notes, explorations and reports stay with the original. The variation is marked split off, naming the new product, a final state. Refused for a variation folded in or split off, and a new product's id of another form or one the location holds. Your judgement: asks at a terminal, needs --person-decided off one."
 validators:
   check:
     command: check

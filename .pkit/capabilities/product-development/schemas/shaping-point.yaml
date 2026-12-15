@@ -1,0 +1,56 @@
+# A shaping point (product-development DEC-006 point 2): one question about what a product is and
+# does, with the options weighed and the states the person set.
+#
+# - `id` — the product's id, `sp`, its number within the product and a slug naming its
+#   question, `<product>--sp-<number>-<slug>`, which the file's name repeats:
+#   `<location>/products/<product>/<id>.yaml`.
+# - `question` — the question, in a sentence, written once: a changed question is a new
+#   shaping point.
+# - `options` — the options weighed, each in a sentence, only ever added.
+# - `variations` — the variations it belongs to, each `[variation:<id>]`; left out, it is a
+#   skeleton point.
+# - `replaces` — for a variation's point that replaces a skeleton point, that point,
+#   `[shaping-point:<id>]`. Only a replacing point not set aside replaces.
+# - `explorations`, `reports` — the explorations and reports of the product that inform it.
+# - `came-from` — for a shaping point a product split off from a variation took, the id of the
+#   one it came from, as text.
+# - `states` — each state, in the order it was set, the latest being its state: `open`, with
+#   a `note` of where it stands and, opened again, `why`; `settled`, with its `answer`, `why`,
+#   the `qualities` it answers and, under `rests-on`, the fingerprint of the product's intended
+#   experience and of each of those qualities; or `set-aside`, with `why`. Each keeps who set it
+#   and the moment, under `by` and `at`.
+# - `rests-on` — for a replacing point not set aside, the fingerprint of the point it replaces.
+# - `confirmed` — where the person confirmed that it still holds though a record it rests on
+#   changed: `because`, `by` and `on`. A new state drops it.
+#
+# `pkit product shaping point new` writes it, on the person's yes; `settle`, `set-aside` and
+# `reopen` add a state, and `add` an option, an exploration or a report that informs it, or a
+# variation it belongs to, each on the person's word. The body below is the reference instance:
+# valid, the schema's self-test.
+
+pkit_schema: product-development:shaping-point
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: bike-repair--sp-004-how-fast-we-arrive
+question: How fast must the mechanic reach the rider?
+options:
+  - Within an hour
+  - Within forty minutes in the city centre
+explorations:
+  - "[exploration:bike-repair--ex-002-battery-failures]"
+states:
+  - state: open
+    note: Being tried in the cargo-bike variation
+    by: A. Person
+    at: "2026-12-15T09:12:00+01:00"
+  - state: settled
+    answer: Within an hour
+    why: Riders told us an hour is what they will wait by the roadside
+    rests-on:
+      bike-repair--experience:
+        form: 1
+        sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    by: A. Person
+    at: "2026-12-15T10:40:00+01:00"

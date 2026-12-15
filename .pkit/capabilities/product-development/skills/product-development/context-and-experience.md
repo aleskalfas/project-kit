@@ -1,6 +1,6 @@
 # Setting up a product: its context and its intended experience
 
-A product is what a person offers people, of any kind ([product-development:DEC-001-product-development-discipline] point 4). Setting one up records what in the world bears on it, its *context*, then what it means its people to feel, understand or be able to do, its *intended experience*, and the *qualities* it must have for that ([product-development:DEC-002-product-data-model] point 8). The person may start anywhere (DEC-001 point 3). Where they start from the experience they want, say that the capability takes it as a hypothesis, to hold against the context once the context is built.
+A product is what a person offers people, of any kind ([product-development:DEC-001-product-development-discipline] point 4). Setting one up records what in the world bears on it, its *context*, then what it means its people to feel, understand or be able to do, its *intended experience*, and the *qualities* it must have for that ([product-development:DEC-002-product-data-model] point 8). The person may start anywhere (DEC-001 point 3). Where they start from the experience they want, say that the capability takes it as a hypothesis, to hold against the context once the context is built. Once the experience and the qualities stand, the next step is working out what the product is, its shaping, as `shaping.md` says.
 
 ## 1. Start the product
 

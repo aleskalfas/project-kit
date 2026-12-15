@@ -3,7 +3,9 @@ words, is written with no question and no record of who or when; a judgement, su
 study, only on the person's word, given by `--person-decided`, which an agent passes once the person
 answered in its own conversation, or by a yes at a terminal, and with neither nothing is done and
 the question is printed. A judgement records who made it, git's `user.name`, and the day, which the
-command's script reads where it starts and hands in, so no module here reads the clock. Each write
+command's script reads where it starts and hands in, so no module here reads the clock; a command
+that sets a state of a shaping point or a variation hands in the moment too, so the states of a
+product's shaping keep their order (product-development DEC-006 point 2). Each write
 is built, held to the check and the data validation, and written; then it says what it did, the
 location or origin it recorded, the warnings it adds, and each error already in the files, which it
 left."""
@@ -15,7 +17,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -46,7 +48,8 @@ class Asked(Exception):
 @dataclass
 class Context:
     """What a command runs with: the project, the day it acts on, whether a person sits at the
-    terminal and how they are asked, where it prints, and who acts."""
+    terminal and how they are asked, where it prints, who acts, and, for a command that sets a
+    state, the moment it acts at."""
 
     root: Path
     on: date
@@ -55,6 +58,7 @@ class Context:
     out: TextIO
     err: TextIO
     whom: Callable[[], str | None]
+    at: datetime | None = None
     _who: str | None = field(default=None, init=False)
 
     @property
@@ -70,6 +74,13 @@ class Context:
                 )
             self._who = name
         return self._who
+
+    @property
+    def moment(self) -> datetime:
+        """The moment the command acts at. Raises Refused where its script handed in none."""
+        if self.at is None:
+            raise Refused("this command sets a state, and its script handed in no moment")
+        return self.at
 
     def say(self, line: str = "") -> None:
         print(line, file=self.out)
@@ -102,9 +113,9 @@ def _at_terminal(stream: TextIO | None) -> bool:
         return False
 
 
-def real_context(on: date) -> Context:
-    """The context a command runs in: the project it is installed in, the day `on` its script read
-    where it started, and git's user."""
+def real_context(on: date, at: datetime | None = None) -> Context:
+    """The context a command runs in: the project it is installed in, the day `on`, and the moment
+    `at` where it sets a state, that its script read where it started, and git's user."""
     root = project_root()
     return Context(
         root=root,
@@ -114,6 +125,7 @@ def real_context(on: date) -> Context:
         out=sys.stdout,
         err=sys.stderr,
         whom=lambda: git_user(root),
+        at=at,
     )
 
 
@@ -139,9 +151,10 @@ def invoke(parser: argparse.ArgumentParser, run: Run, argv: Sequence[str], ctx: 
     return DONE
 
 
-def main(parser: argparse.ArgumentParser, run: Run, on: date) -> int:
-    """A command's entry, as `pkit` starts it, acting on the day `on`."""
-    return invoke(parser, run, sys.argv[1:], real_context(on))
+def main(parser: argparse.ArgumentParser, run: Run, on: date, at: datetime | None = None) -> int:
+    """A command's entry, as `pkit` starts it, acting on the day `on`, at the moment `at` where it
+    sets a state."""
+    return invoke(parser, run, sys.argv[1:], real_context(on, at))
 
 
 def person_decided(parser: argparse.ArgumentParser) -> None:

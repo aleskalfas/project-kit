@@ -15,9 +15,12 @@ argument, its support from its principle's and the product choices that act thro
 from the choices that name it; a product choice, with what it rests on and whether it is at risk; an
 exploration, with its task, its purpose, what it follows from and its reports, each waiting
 or not; or a research note or a report, with its findings, and a report's leads and pictures
-(DEC-005 points 1 to 3); with who judged a record and when, where it is a judgement, whether it
-needs a look, and the person's confirmation that it still holds, or that a verdict does, where they
-gave one; read-only."""
+(DEC-005 points 1 to 3); a shaping point, with its question, options, states and what informs
+it; a variation, with its states and its whole skeleton, each shaping point marked shared, replaced
+or its own; or the record of where a product split off from a variation came from (DEC-006 points
+2 to 6); with who judged a record and when, where it is a judgement, whether it needs a look, and
+the person's confirmation that it still holds, or that a verdict does, where they gave one;
+read-only."""
 
 from __future__ import annotations
 
@@ -35,6 +38,7 @@ from _lib import (
     looks,
     model,
     notes,
+    shaping_views,
     support,
     uses,
     views,
@@ -67,19 +71,29 @@ _WORDS = {
 }
 
 
+#: How each kind of a product's shaping shows, by its kind (DEC-006 points 2 to 6).
+_SHAPING = {
+    ids.SHAPING_POINT_NAMESPACE: shaping_views.point_lines,
+    ids.VARIATION_NAMESPACE: shaping_views.variation_lines,
+    ids.SPLIT_FROM_NAMESPACE: shaping_views.split_from_lines,
+}
+
+
 def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product show",
         description="Show a principle, a product, its intended experience, a quality, a "
-        "factor, a principle use, a product choice, an exploration, a research note or a "
-        "report, with its support where it has one. Read-only.",
+        "factor, a principle use, a product choice, an exploration, a research note, a "
+        "report, a shaping point, a variation or where a product was split from, with its support "
+        "where it has one. Read-only.",
     )
     made.add_argument(
         "id",
         help="The id, such as `habits-lab--pri-007`, `habit-app`, `habit-app--experience`, "
         "`habit-app--qu-001`, `habit-app--fa-001`, `habit-app--pu-001`, `habit-app--ch-001`, "
         "`habit-app--rn-001`, `bike-repair--ex-002-battery-failures` or "
-        "`bike-repair--ex-002-battery-failures--01-roadside-repairs`.",
+        "`bike-repair--ex-002-battery-failures--01-roadside-repairs`, "
+        "`bike-repair--sp-004-how-fast-we-arrive` or `bike-repair--va-002-cargo-bike-mechanic`.",
     )
     made.add_argument(
         "--task",
@@ -118,6 +132,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         _choice(ctx, found.held, record_id, hit.record)
     elif hit.kind == ids.EXPLORATION_NAMESPACE:
         _exploration(ctx, found.held, record_id, hit.record)
+    elif hit.kind in _SHAPING:
+        for line in _SHAPING[hit.kind](found.held, record_id, hit.record):
+            ctx.say(line)
     else:
         ctx.say(f"{record_id}  {hit.record.data.get('title', '')}")
         _fields(ctx, _WORDS[hit.kind], hit.record, "  ")
@@ -188,6 +205,8 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     ctx.say("  explorations:" if explorations else "  explorations: none yet")
     for exploration_id, record in explorations.items():
         ctx.say(f"    {views.listed_exploration(exploration_id, record, held)}")
+    for line in shaping_views.product_lines(held, product, "  "):
+        ctx.say(line)
     for line in views.needing_a_look(looks.of_product(held, product), "  "):
         ctx.say(line)
     ctx.say(f"  folder: {held.products[product]}")
