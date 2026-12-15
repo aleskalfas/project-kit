@@ -1,7 +1,7 @@
 ---
 id: ADR-122
 title: A query may reach the network through the slot-entry means only where it declares so and its slot accepts it
-status: proposed
+status: accepted
 date: 2026-12-15
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
