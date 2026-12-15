@@ -1,0 +1,34 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+about: >-
+  One entry of a catalogue: the component it draws, by its library and its name, and under
+  it each of its cases, one under another. The catalogue draws one for each component its
+  content lists.
+
+# The keys of an entry of `:cases`, which the engine fills (DEC-092 point 5).
+fields:
+  type: object
+  properties:
+    component:
+      type: string
+      description: The component the entry draws, as `<library>/<component>`.
+    cases:
+      type: array
+      items: {type: object}
+      description: Each case the entry draws, with its id, its label and the component drawn in it.
+
+parts:
+  component:
+    text: {content: component, style: type.heading, fill: text-primary}
+    width: "=:width"
+  cases:
+    repeat: cases
+    draw: foundations/catalogue-case
+    y: "=component.bottom + @space.3"
+    width: "=:width"
+    column: {gap: "=@space.3"}
+
+preferred:
+  height: "=cases.bottom"

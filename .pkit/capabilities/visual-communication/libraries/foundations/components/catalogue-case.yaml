@@ -1,0 +1,32 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+about: >-
+  One case of a catalogue's entry: its label, which names the case as code does, and under
+  it the component drawn in that case, as wide as the case is.
+
+# The keys of a case of an entry of `:cases`, which the engine fills (DEC-092 point 5).
+fields:
+  type: object
+  properties:
+    label:
+      type: string
+      description: The case's state and the word of each option spread, as code names them.
+    case:
+      type: object
+      description: The component drawn in the case, as the component the engine places in it.
+
+parts:
+  label:
+    text: {content: label, style: type.code, fill: text-secondary}
+    width: "=:width"
+  # A component that asks for no width, such as a card, takes the case's; one that asks for
+  # its own is drawn at the case's width too.
+  case:
+    slot: case
+    y: "=label.bottom + @space.2"
+    width: "=:width"
+
+preferred:
+  height: "=case.bottom"

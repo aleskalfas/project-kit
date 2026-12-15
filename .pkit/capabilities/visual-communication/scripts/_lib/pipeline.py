@@ -58,6 +58,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib import (
+    catalogue,
     colour_steps,
     copies,
     keys,
@@ -235,8 +236,19 @@ class Piece:
         return dict(self.data.get("lock") or {})
 
     @property
-    def modes(self) -> dict[str, list[str]]:
-        return {axis: list(named) for axis, named in (self.data.get("modes") or {}).items()}
+    def modes(self) -> dict[str, list[str] | str]:
+        """The modes it names on each axis: a list, or `all`, every mode its brand gives
+        there, which a brand reads (`tokens.Brand.modes_named`, DEC-092 point 2)."""
+        named = self.data.get("modes") or {}
+        return {
+            axis: modes if modes == tokens.ALL else list(modes) for axis, modes in named.items()
+        }
+
+    @property
+    def cases(self) -> catalogue.Settings:
+        """The cases its catalogue draws of each component its content lists, as its `cases`
+        sets them; each one's normal case alone where it names none (DEC-092 point 2)."""
+        return catalogue.settings_of(self.data.get(catalogue.FIELD))
 
     @property
     def produced(self) -> Mapping[str, Any]:
@@ -401,7 +413,12 @@ def _read_piece_file(root: Path, location: str, name: str, references: _Referenc
         "a list of language tags",
     )
     _require(_is_lock(data.get("lock", {})), shown, "lock", "a mapping of libraries to versions")
-    _require(_is_modes(data.get("modes", {})), shown, "modes", "a mapping of axes to modes")
+    _require(
+        _is_modes(data.get("modes", {})), shown, "modes", "a mapping of axes to modes, or `all`"
+    )
+    problem = catalogue.settings_problem(data.get(catalogue.FIELD))
+    if problem is not None:
+        raise Refused(f"{shown}: `{catalogue.FIELD}` {problem}")
     _require(isinstance(data.get(COPY_PLACE, ""), str), shown, COPY_PLACE, "a path")
     problem = media_problem(data.get(MEDIA))
     if problem is not None:
@@ -497,7 +514,8 @@ def _is_version(text: Any) -> bool:
 
 def _is_modes(value: Any) -> bool:
     return isinstance(value, Mapping) and all(
-        isinstance(named, list) and all(isinstance(mode, str) for mode in named)
+        named == tokens.ALL
+        or (isinstance(named, list) and all(isinstance(mode, str) for mode in named))
         for named in value.values()
     )
 
@@ -733,7 +751,12 @@ class Project:
                 for size in self.size_keys:
                     sizes = sizes_at(self.scope.axes, size)
                     ctx = layout.Context(
-                        self.env.at(size), language, self.piece.stand_ins, sizes, choice
+                        self.env.at(size),
+                        language,
+                        self.piece.stand_ins,
+                        sizes,
+                        choice,
+                        self.piece.cases,
                     )
                     layout.place_top(ctx, self.piece.top, self.piece.contents[language])
                     for trace, why in ctx.misfits.items():
@@ -777,6 +800,7 @@ class Project:
                     facts=facts,
                     sizes=sizes_at(self.scope.axes, size),
                     choice=choice,
+                    cases=self.piece.cases,
                 ),
             )
             for language in self.piece.languages
@@ -1609,6 +1633,7 @@ class Fit:
         self.pictures: dict[str, PictureInfo | str] = {}
         self.folders: dict[Path, pictures.Folder] = {}
         self.declared: dict[Path, dict[str, tokens.Axis]] = {}
+        self.modifiers: dict[Path, dict[str, tuple[str, ...]]] = {}
         self._placed: dict[frozenset[str], _Placed] = {}
         self._lock: _Placed | None = None
 
@@ -1661,12 +1686,12 @@ class Fit:
             sized = self._size_axes(versions)
             placed = _Placed(sized)
             asked: set[str] = set()
-            for combination in self._size_combinations(sized):
+            for combination in self._size_combinations(sized, versions):
                 size = keys.key_of(combination, sized)
                 placed.sizes.append(size)
                 sizes = layout.Sizes(sized, combination)
                 for language in self.piece.languages:
-                    ctx = layout.Context(env, language, sizes=sizes)
+                    ctx = layout.Context(env, language, sizes=sizes, cases=self.piece.cases)
                     content = dict(self.piece.contents[language])
                     top = layout.place_top(ctx, self.piece.top, content)
                     asked |= ctx.asked()
@@ -1691,21 +1716,49 @@ class Fit:
                 self.declared[path] = {}
         return self.declared[path]
 
-    def _size_combinations(self, sized: Mapping[str, tokens.Axis]) -> list[dict[str, str]]:
+    def _brand_sizes(self, versions: Mapping[str, Library], axis: str) -> set[str]:
+        """The modes of the axis `axis` that the piece's brand among `versions`, or a brand it
+        builds on there, gives a context for, each brand's Resolver document read once across
+        the combinations judged (`tokens.modifier_modes`); none where `versions` hold no such
+        brand."""
+        given: set[str] = set()
+        library = versions.get(self.piece.brand)
+        seen: set[str] = set()
+        while library is not None and library.label not in seen:
+            seen.add(library.label)
+            if library.folder not in self.modifiers:
+                self.modifiers[library.folder] = tokens.modifier_modes(library.folder)
+            given |= set(self.modifiers[library.folder].get(axis, ()))
+            base = library.base
+            library = versions.get(base.name) if base is not None else None
+        return given
+
+    def _size_combinations(
+        self, sized: Mapping[str, tokens.Axis], versions: Mapping[str, Library]
+    ) -> list[dict[str, str]]:
         """Each combination of the modes the piece names on the size axes `sized` that they
         hold, in key order. A mode they lack is left out, such as one only a newer version
         of the foundations declares, and where the piece names none they hold on an axis
         there is no combination: under them it is drawn at no key it names (DEC-003 point
-        8). An axis it names that is not among them, a value axis or one they lack, takes no
-        part in a key. The one of their defaults alone where it names an axis with no mode,
-        or a mode twice, which the piece's own read refuses."""
+        8). Where it names `all` on an axis, it names each mode the brand among `versions`
+        gives there (`_brand_sizes`), and the axis's default where they hold none of them
+        (DEC-021 point 7, DEC-092 point 2). An axis it names that is not among them, a value
+        axis or one they lack, takes no part in a key. The one of their defaults alone where
+        it names an axis with no mode, or a mode twice, which the piece's own read refuses."""
         named: dict[str, list[str]] = {}
         for axis, modes in self.piece.modes.items():
-            if axis in sized:
-                held = [mode for mode in modes if mode in sized[axis].modes]
-                if modes and not held:
-                    return []
-                named[axis] = held
+            if axis not in sized:
+                continue
+            if modes == tokens.ALL:
+                given = self._brand_sizes(versions, axis)
+                held = [mode for mode in sized[axis].modes if mode in given]
+                if held:
+                    named[axis] = held
+                continue
+            held = [mode for mode in modes if mode in sized[axis].modes]
+            if modes and not held:
+                return []
+            named[axis] = held
         try:
             return keys.combinations(named, sized)
         except keys.BadKey:
