@@ -291,6 +291,23 @@ TERM-completed-close:
           - COR-009#2
           - COR-009#3
           - COR-009#5
+TERM-contest:
+  name: contest
+  status: active
+  definition: "comment on a pull request in which the builder holds that a judged block does not break its line, with the builder's reason"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/judged_block_verbs.py
+          - .pkit/capabilities/project-management/scripts/_lib/judged_blocks.py
+        record:
+          - project-management:DEC-091#2
+          - project-management:DEC-091#4
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
 TERM-deferred-build:
   name: deferred build
   noun-forms: [deferred builds]
@@ -509,6 +526,22 @@ TERM-journal:
           - COR-059#1
           - COR-001
           - COR-010
+TERM-judged-block:
+  name: judged block
+  noun-forms: [judged blocks]
+  status: active
+  definition: "finding that withholds an approval where, on a reading, what it names on the diff breaks a line its document marks as stopping the merge"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/judged_blocks.py
+        record:
+          - project-management:DEC-091#1
+          - COR-050#12
+          - COR-055#4
+          - COR-055#5
+          - COR-057#3
 TERM-kind-of-work:
   name: kind of work
   noun-forms: [kinds of work]
@@ -759,6 +792,26 @@ TERM-required-reviewer:
           - COR-031
           - COR-050#3
           - COR-050#6
+TERM-ruling:
+  name: ruling
+  noun-forms: [rulings]
+  status: active
+  definition: "decision on a contest by the person who authorises the merge, upheld or for the builder, posted with their reason on the pull request"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/project-management/scripts/_lib/judged_block_verbs.py
+          - .pkit/capabilities/project-management/scripts/_lib/judged_blocks.py
+          - .pkit/capabilities/project-management/scripts/_lib/judged_block_landing.py
+        record:
+          - project-management:DEC-091#3
+          - project-management:DEC-091#4
+          - project-management:DEC-091#5
+          - COR-009#1
+          - COR-009#2
+          - COR-009#3
+          - COR-009#5
 TERM-scope:
   name: scope
   status: active
@@ -1203,6 +1256,15 @@ Explained in [VIEW-issues-and-their-hierarchy](domain-model/010-issues-and-their
 - **A close through a merge:** a [Task](#term-task--task) whose [pull request](../core/glossary.md#term-pull-request--pull-request) merges closes through that merge, and takes no completed close (DEC-006).
 - **Close trigger:** the line on a [Milestone](#term-milestone--milestone) that says when the Milestone closes. A completed close ends a Task, and no Milestone takes one ([DEC-016](../../../.pkit/capabilities/project-management/decisions/DEC-016-time-bound-containers.md)).
 
+## TERM-contest — contest
+
+**Example:** the code-reviewer's [verdict](#term-verdict--verdict) on #1712's [pull request](../core/glossary.md#term-pull-request--pull-request) holds `[block] (judged: a function does one job)`. The builder holds that the CSV export is part of printing reports. `pkit pm contest-block 1712` posts a contest of that [judged block](#term-judged-block--judged-block), with this reason ([DEC-091 point 2](../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#2-a-fix-round-carries-it-and-the-builder-may-contest-it)).
+
+**Distinctions:**
+
+- **Fixing the finding:** what the builder does with every other `[block]` [finding](../core/glossary.md#term-finding--finding), and with a judged block a [ruling](#term-ruling--ruling) upheld. Neither may be contested (DEC-091 point 2).
+- **Bypass:** an override of a [reviewer](../core/glossary.md#term-reviewer--reviewer)'s verdict, made with a person's reason. A contest overrides nothing and holds the merge until the person rules on the contest ([DEC-091 point 3](../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#3-the-person-rules)).
+
 ## TERM-deferred-build — deferred build
 
 **Example:** the record `PRJ-104` names its point 4 a deferred build, a cache for the read path built once measurements show the same reads repeating. From before `PRJ-104` is accepted, an open [issue](#term-issue--issue)'s [build claim](#term-build-claim--build-claim) names the point (COR-076 points [2](../../../.pkit/decisions/core/COR-076-deferred-builds-named.md#2-a-deferred-build-is-a-point-of-its-own-named-in-the-front-matter-with-its-start) and [4](../../../.pkit/decisions/core/COR-076-deferred-builds-named.md#4-an-open-issue-claims-each-deferred-build-and-the-record-names-none)).
@@ -1348,6 +1410,16 @@ Explained in [VIEW-the-issue-lifecycle](domain-model/030-the-issue-lifecycle.md#
 - **Audit comment:** a comment on GitHub that carries a reason, or the [versions](../core/glossary.md#term-version--version) of a write. Where the journal is kept, the journal is the canonical record, and the comments project it ([DEC-049 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-049-audit-journal-model.md#1-where-the-canonical-audit-trail-lives-follows-the-projects-journal-setting)).
 - **The timeline:** GitHub's own record of each label added or removed. Where no journal is kept, the timeline is the canonical record (DEC-049 point 1).
 - **A journal kept in one clone:** one the project does not commit. It records only the moves made from that [clone](#term-clone--clone), and goes with the clone (DEC-049 point 1).
+
+## TERM-judged-block — judged block
+
+**Example:** a [reviewer](../core/glossary.md#term-reviewer--reviewer) judges by a page whose blocking line reads "a function does one job". Its [verdict](#term-verdict--verdict) on #1712's [pull request](../core/glossary.md#term-pull-request--pull-request) holds `[block] (judged: a function does one job)`, naming the CSV export the [change](../core/glossary.md#term-change--change) adds as the function's third job ([DEC-091 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#1-a-judged-block)).
+
+**Distinctions:**
+
+- **Any other `[block]` finding:** one not written in the judged block's form, `[block] (judged: <the line>)`. Only a judged block may be contested (DEC-091 point 1).
+- **A `[person]` finding:** one that cites an accepted [rule](../core/glossary.md#term-rule--rule) of a rule set. A judged block judges a line of another document, such as a page of good practice, and never a rule (DEC-091 point 1).
+- **An `[advisory]` finding on a blocking line:** one that names nothing on the diff it sees break the line (DEC-091 point 1).
 
 ## TERM-kind-of-work — kind of work
 
@@ -1526,6 +1598,15 @@ Explained in [VIEW-reviews-and-the-merge](domain-model/040-reviews-and-the-merge
 
 - **Reviewer:** the core's word for any agent or person who reports on a [change](../core/glossary.md#term-change--change). A required reviewer is one whose verdict project-management waits for ([DEC-032 point D1](../../../.pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md#d1--the-required-local-reviewer-set-resolves-from-the-prs-closing-issues)).
 - **An opted-out reviewer:** a contributed one that the [project](../core/glossary.md#term-project--project) declines in its settings, with its reason. It is not required ([DEC-032 point D2](../../../.pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md#d2--capabilities-contribute-reviewer-requirements-pm-collects-them-by-walking-the-manifest)).
+
+## TERM-ruling — ruling
+
+**Example:** shown the [contest](#term-contest--contest) on #1712's [pull request](../core/glossary.md#term-pull-request--pull-request), the developer rules for the builder. At their word, `pkit pm rule-contest 1712 --for-builder` posts the ruling with their reason, and `land-work 1712` lets that [finding](../core/glossary.md#term-finding--finding) pass (DEC-091 points [3](../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#3-the-person-rules) and [5](../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#5-a-ruling-for-the-builder-lands-through-the-landing-command-alone)).
+
+**Distinctions:**
+
+- **Authorising the merge:** the person's word that a [change](../core/glossary.md#term-change--change) may merge. Given before the contest, or standing, it decides no contest. A ruling is the person's own word, given after they were shown the contest (DEC-091 point 3).
+- **Verdict:** a [reviewer](../core/glossary.md#term-reviewer--reviewer)'s judgement of a change at its [head](../core/glossary.md#term-head--head). A ruling decides one contested finding and leaves the [verdict](#term-verdict--verdict) as it is: the finding keeps its `[block]` tag (DEC-091 point 3).
 
 ## TERM-scope — scope
 

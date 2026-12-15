@@ -1,0 +1,15 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The documentation check's filler and the whole-repository check repeat less
+  work, and their output is unchanged (#4000). Each commit's answer entries are
+  sorted by the artefact they name once, not walked again for each artefact.
+  The names each answer file reads are judged once for the file, not once for
+  each artefact's entry. A file's earlier names are walked once. The ADR folder
+  is read once for all of a state's records, where it ran `git` once for each
+  ADR. The fast reader of YAML text skips a pattern match on a list item that
+  holds no colon. On project-kit's own tree, the filler's processor time fell
+  by about 30 percent, from about 27 units of its budget test to about 20. No
+  migration: nothing a project holds changes.

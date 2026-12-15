@@ -12,7 +12,8 @@ Three layers:
 - the point through the real backbone, in an adopter with software-engineering
   installed: the general page alone, a language's page beside it, a page a removal
   override drops, and the two ways the point fails whole, a contribution out of step
-  and a project file that does not validate;
+  and a project file that does not validate; and Python's page, where
+  software-engineering-python is installed (#3738);
 - uninstall: a language's capability takes its page out of the point, and
   software-engineering's own uninstall leaves no file naming a page;
 - the four definitions: each reads the pages through the point, and names no page.
@@ -48,6 +49,8 @@ GENERAL = {"id": "software-engineering", "page": GENERAL_PAGE}
 LANGUAGE = "language-test"
 LANGUAGE_PAGE = f".pkit/capabilities/{LANGUAGE}/good-practice.md"
 LANGUAGE_ENTRY = {"id": LANGUAGE, "page": LANGUAGE_PAGE}
+PYTHON_PAGE = ".pkit/capabilities/software-engineering-python/good-practice.md"
+PYTHON_ENTRY = {"id": "software-engineering-python", "page": PYTHON_PAGE}
 AGENTS = ("software-engineer", "code-reviewer", "security-reviewer", "docs-reviewer")
 COMMAND = f"pkit connections resolve {POINT} --json"
 
@@ -244,6 +247,25 @@ def test_a_project_file_that_does_not_validate_leaves_the_whole_point_unresolved
     code, document = _resolve()
     assert code == 1
     assert (document["defined"], document["resolved"], document["value"]) == (True, False, None)
+
+
+def test_python_s_page_is_listed_wherever_its_capability_is_installed(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    """software-engineering-python adds its page under its own name, with neither a kind
+    nor the files it covers, so the installed schema reads it and the point resolves
+    (#3738; software-engineering DEC-007 point 5)."""
+    repo = make_adopter_repo(
+        capabilities=("project-management", "software-engineering", "software-engineering-python")
+    )
+    code, document = _resolve()
+    assert code == 0, document
+    assert document["outcome"] == "resolved"
+    assert [(e["origin"], e["value"]) for e in document["entries"]] == [
+        ("software-engineering-python", PYTHON_ENTRY),
+        ("the default", GENERAL),
+    ]
+    assert (repo.root / PYTHON_PAGE).is_file()
 
 
 # --- uninstall ---------------------------------------------------------------------------

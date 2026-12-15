@@ -651,6 +651,27 @@ def test_pm_reviewers_former_severities_are_aliases(av, verdict, head, tag) -> N
     assert (finding.tag, finding.tagged) == (tag, True)
 
 
+@pytest.mark.parametrize(
+    ("head", "judged"),
+    [
+        ("[block] (judged: a function does one job)", "a function does one job"),
+        (
+            "**[block]** (judged: one job (single responsibility)) (hard-reject)",
+            "one job (single responsibility)",
+        ),
+        ("[block] (hard-reject) (judged: a function does one job)", ""),
+        ("[hard-reject] (judged: a function does one job)", ""),
+        ("[block] (judged: a function does one job", ""),
+        ("[advisory] (judged: a function does one job)", ""),
+    ],
+)
+def test_a_judged_block_names_the_line_it_judges(av, head: str, judged: str) -> None:
+    """Only a `[block]` tag followed by `(judged: …)` makes a judged block, and the line
+    is read whole, its own parentheses included (project-management DEC-091 point 1)."""
+    (finding,) = av.findings(f"Reviewer agent: CHANGES_REQUESTED\n\n- {head} `orders.py`\n")
+    assert finding.judged == judged
+
+
 def test_a_severity_whose_verdict_is_unknown_reads_as_block(av) -> None:
     (finding,) = av.findings("- `bypassable-with-audit` — the changeset has no audit\n")
     assert finding.tag == av.TAG_BLOCK

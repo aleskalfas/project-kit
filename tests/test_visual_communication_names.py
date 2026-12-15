@@ -101,6 +101,7 @@ def test_a_library_name_is_neither_reserved_nor_a_shared_top_group() -> None:
     assert names.library_name_problem("test-brand", ("space", "type")) is None
     assert "reserved" in (names.library_name_problem("piece") or "")
     assert "reserved" in (names.library_name_problem("component") or "")
+    assert "reserved" in (names.library_name_problem("private") or "")
     assert "top group" in (names.library_name_problem("space", ("space", "type")) or "")
     assert "not a name" in (names.library_name_problem("Brand") or "")
 

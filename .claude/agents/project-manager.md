@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:project-management
-# pkit-digest: sha256:b06ed0194c7d41a738a698e57aa07be94a8b89e40486eee79a9049c2b2170590
+# pkit-digest: sha256:7a2efcaef366d94beafb1b96a9dd5de43cff64a3f68bdd2edc10253c23cbbe88
 # pkit-tool-access: withheld: ["Monitor", "PowerShell", "RemoteTrigger", "Workflow", "SendMessage", "ListAgents"]
 # pkit-overlay: {}
 name: project-manager
@@ -158,6 +158,8 @@ When you execute a transition-state operation that changed an issue's state, imm
 ### 8. Maintain audit trail
 
 For every bypassable-with-audit mutation that the user overrode, post the audit comment template from the validation-severity schema onto the affected issue or PR **before** the mutation runs. The comment preserves the why even if the mutation later fails. Format the comment per the schema's `audit_comment_template`, filled with the reason: it names no authoriser and no email, since the account that posts it shows who acted ([project-management:DEC-078-one-actor-per-act] point 2).
+
+A git operation no command runs takes its audit comment from `record-bypass`. Before a force-push to a feature branch after a person's review, or a `git commit --no-verify` the person authorised, run `pkit pm record-bypass <N> --rule <name> --reason "<reason>" --yes` on the issue or pull request, the rule named by its `name` in the git-conventions schema's `force-push` entry, and post no comment of your own for it. Run the git operation only once the command exits 0.
 
 ### 9. Run the fixers after each merge into the default branch
 

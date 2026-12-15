@@ -1,0 +1,133 @@
+{
+  "private": {
+    "test-brand": {
+      "scheme": {
+        "accent": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.blue.400}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "blue": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.blue.900}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.blue.400}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.blue.100}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "green": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.green.900}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.green.400}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.green.100}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "ink": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.night.50}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "ink-soft": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.night.400}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "orange": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.orange.900}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.orange.400}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.orange.100}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "paper": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.night.900}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "purple": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.purple.900}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.purple.400}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.purple.100}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "raised": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.night.800}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "red": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.red.900}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.red.400}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.red.100}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "rule": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.night.700}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "strong-ink": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.white}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "strong-paper": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.black}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        }
+      }
+    }
+  }
+}

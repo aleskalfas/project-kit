@@ -55,6 +55,10 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/text_size.py
         - .pkit/capabilities/visual-communication/scripts/_lib/letters.py
         - .pkit/capabilities/visual-communication/scripts/_lib/paragraph_ends.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/written_files.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/layers.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/layer_resolution.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/dtcg_declaration.py
       record:
         - visual-communication:DEC-002#4
         - visual-communication:DEC-002#6
@@ -210,6 +214,10 @@ pkit:
         - visual-communication:DEC-086#4
         - visual-communication:DEC-086#5
         - visual-communication:DEC-087#4
+        - visual-communication:DEC-091#3
+        - visual-communication:DEC-091#4
+        - visual-communication:DEC-091#5
+        - visual-communication:DEC-091#6
       artefact:
         - .pkit/capabilities/visual-communication/components.md#a-brands-drawing
         - .pkit/capabilities/visual-communication/components.md#a-components-file
@@ -494,7 +502,7 @@ A finding marked *stops the brand* leaves the brand unread: no piece that locks 
 
 | Label | What it means | Level |
 |---|---|---|
-| `roles-unreadable`, `roles-shape`, `role-name`, `role-type`, `role-default`, `axes-shape`, `axis-shape`, `families-shape`, `family-shape`, `shapes-shape`, `shape-shape`, `pairs-shape`, `pair-shape` | The foundations' `roles.yaml` cannot be read, or one of its roles, axes, families, shapes or pairs is not of its shape. A shape is not of its shape where its name is no name, or its outline is not `{d, fill-rule, square}`, path data SVG reads, filled by `nonzero` or `evenodd`, within a square of a positive side. Stops the brand. In a library's own `roles.yaml`, the same labels say that the file cannot be read, or that one of its roles or pairs is not of its shape: a role outside the group of the library's name, or under `component`; a pair that names none of its own roles, a component token, or a role that is no colour role it may reach. They stop nothing: what cannot be read is left out. | fails |
+| `roles-unreadable`, `roles-shape`, `role-name`, `role-type`, `role-default`, `axes-shape`, `axis-shape`, `families-shape`, `family-shape`, `shapes-shape`, `shape-shape`, `pairs-shape`, `pair-shape` | The foundations' `roles.yaml` cannot be read, or one of its roles, axes, families, shapes or pairs is not of its shape. A shared role is not of its shape where it lies under `component` or `private`, the group of the private tokens a code writer carries out (DEC-004 point 7). A shape is not of its shape where its name is no name, or its outline is not `{d, fill-rule, square}`, path data SVG reads, filled by `nonzero` or `evenodd`, within a square of a positive side. Stops the brand. In a library's own `roles.yaml`, the same labels say that the file cannot be read, or that one of its roles or pairs is not of its shape: a role outside the group of the library's name, or under `component`; a pair that names none of its own roles, a component token, or a role that is no colour role it may reach. They stop nothing: what cannot be read is left out. | fails |
 | `order-shape` | The foundations' `order` is not a mapping of `first`, `last`, `text` and `ground`, each naming a colour role they declare, four different roles; or a colour family holds one of the order's own three roles, its ends and its text ([`roles.yaml`](files.md#rolesyaml), DEC-032 point 1). A family named `order` is `family-shape`, since no family takes that name. Stops the brand. | fails |
 | `sign-outline` | A shape of the foundations is no closed outline within its square: a part of its path that draws a line or a curve ends with no `Z`, or a point it draws, a curve's whole sweep included, lies outside its square ([Signs](files.md#signs), DEC-036 point 8). It stops nothing, since the shape still draws. | fails |
 | `roles-declaration` | A library other than the foundations declares `axes`, `families`, `shapes` or `order`, which are the foundations' alone (DEC-032 point 7 for an order's ends). It is not read. | fails |
@@ -511,7 +519,7 @@ A finding marked *stops the brand* leaves the brand unread: no piece that locks 
 | `role-not-open` | The brand gives a value to a role its base does not open, a token of a brand along its chain among them, or to a library's role where its base does not reach the library's roles. The base's value, or the role's default, holds. A token of the brand's own components is none of these: no base holds it to open it, so the brand gives it a value with none (DEC-044 point 1). | fails |
 | `brand-unreadable` | The brand's `library.yaml` cannot be read. Stops the brand. It names the version its folder holds, `<version>/`, since the file cannot give it. So it asks for attention where the others do. | fails |
 | `brand-kind`, `brand-dtcg` | The library is not a brand, or names a DTCG version other than `2025.10`. Stops the brand. | fails |
-| `resolver-unreadable`, `resolver-shape`, `brand-file` | The Resolver document cannot be read, holds what format 1 does not read, or names a file the version folder does not hold. Stops the brand. | fails |
+| `resolver-unreadable`, `resolver-shape`, `brand-file` | The Resolver document cannot be read, holds what format 1 does not read, names a set by what is not a name of lower-case words joined by hyphens, which a code writer names a file after, or names a file the version folder does not hold. Stops the brand. | fails |
 | `brand-axis` | A modifier is no shared axis and declares no axis of the brand's own, or it gives a mode the shared axis lacks, gives no context for its default, or defaults to another mode. Stops the brand. | fails |
 | `own-axis` | A modifier that declares an axis of the brand's own gives no kind, `value` or `size`, in the capability's extension key, or the axis is not a name, or has fewer than two modes, a mode that is not a name, or a default that is none of its modes ([Axes and modes](files.md#axes-and-modes)). Stops the brand. | fails |
 | `own-axis-name` | An axis of the brand's own takes the name of a shared axis. Its name may meet a shared axis the foundations add later, which is why that is a break (DEC-004 point 5). Stops the brand. | fails |
@@ -705,14 +713,15 @@ Written code, its declaration and its record are described in [What is made from
 | Label | What it means | Level | Where it points |
 |---|---|---|---|
 | `code-name` | A declaration's file name is not a name. Rename the file. | fails | `<location>/code/<name>.yaml` |
-| `code-out` | `out` names no file the code may go to. Name a file of the project's tree. | fails | the declaration, `#out` |
-| `code-unchecked` | The code cannot be checked, as when the brand at the declaration's lock cannot be read. Mend the declaration, then write the code. | fails | the declaration |
-| `code-loss` | The writer has no form for a token, which it leaves out, or writes a token a size changes at the size axis's default. A picture role is such a token in the `css` writer, and in form 1 of the `json` writer ([the JSON code writer](outputs.md#the-json-code-writer)). The declaration does not accept the loss. Accept it under `accept-losses` ([accepting a loss](outputs.md#accepting-a-loss)), or have the code read the value another way. | asks for attention | the declaration, `#<token path>` |
+| `code-out` | `out` names no file the code may go to, or, for the `dtcg` writer, does not end in `.resolver.json` after a name, or its folder is reached through a link or lies where a file does. Name a file of the project's tree. | fails | the declaration, `#out` |
+| `code-unchecked` | The code cannot be checked, as when the brand at the declaration's lock cannot be read, or when its layers, merged as the `dtcg` writer's Resolver document merges them, give a token otherwise than the brand resolves it ([The DTCG code writer](outputs.md#the-dtcg-code-writer)). Mend the declaration or the brand, then write the code. | fails | the declaration |
+| `code-loss` | The writer has no form for a token, which it leaves out, or writes a token a size changes at the size axis's default. A picture role is such a token in the `css` writer, in form 1 of the `json` writer ([the JSON code writer](outputs.md#the-json-code-writer)) and in the `dtcg` writer. The `dtcg` writer also reports each font family, whose files it leaves out while it writes its names ([the DTCG code writer](outputs.md#the-dtcg-code-writer)). The declaration does not accept the loss. Accept it under `accept-losses` ([accepting a loss](outputs.md#accepting-a-loss)), or have the code read the value another way. | asks for attention | the declaration, `#<token path>` |
 | `code-not-written` | Neither the code nor its record is present. | states a fact | the declaration |
 | `code-record-missing` | The code has no record beside it. | fails | the code's file |
-| `code-missing` | The record names code that is missing. | fails | `<out>.record.yaml` |
-| `code-record-unreadable` | The record cannot be read, is not bound, or keeps no fingerprint and hash. | fails | the record |
-| `code-edited` | The code is not what its record says was written: it was edited, or written by something else. A checkout's CRLF line endings are read as LF. Change the brand or the declaration, and write it again. | fails | the code's file |
+| `code-missing` | The record names code that is missing: the file `out` names, or a file of the writer's folder beside it. | fails | `<out>.record.yaml` |
+| `code-file-unrecorded` | A file lies in the folder a writer writes beside the code, and the record does not name it: the folder holds the writer's files alone (DEC-091 point 6). Move the file out of the folder. | fails | the file |
+| `code-record-unreadable` | The record cannot be read, is not bound, keeps no fingerprint and hash, or, for a writer that writes a folder beside the code, names no file of it. | fails | the record |
+| `code-edited` | The code is not what its record says was written: it was edited, or written by something else. A checkout's CRLF line endings are read as LF. Change the brand or the declaration, and write it again. A file of a writer's folder that was edited makes the command refuse: remove it, or take the edit back, first. | fails | the code's file, or the file in the folder |
 | `code-stale` | The code is stale by a value or by its declaration ([what makes an output stale](#what-makes-an-output-stale)). | fails | the record |
 | `code-stale-writer` | The code is stale only by its writer's version. Its values still hold. | asks for attention | the record |
 
@@ -870,6 +879,7 @@ An identity says what was read, apart from where the work lies. So moving the lo
 | `{value, key}` | A brand's value at a token path, in the combination a key names. | the value's canonical text |
 | `{pixels, width, height}` | A variant's pixel size. | the identity's canonical text |
 | `{code}` | A declaration of written code, by its name. | the file's reading |
+| `{layers}` | The layers of a brand a code writer read, by the brand's name ([The DTCG code writer](outputs.md#the-dtcg-code-writer)). | the layers' canonical text, aliases included |
 | `{frame}` | An element's measured frame, by its trace id. No input set of form 1 holds one. | the frame's canonical text |
 
 ### The reading
@@ -889,7 +899,7 @@ A file is read once, one way, so the same file gives the same hash on every mach
 |---|---|---|
 | A piece's findings | `findings.yaml`, as `key` | The piece's own files. Every file of each version the lock names. Each font of the location's `fonts/` that its scenes read. |
 | A produced picture | the output's `record.yaml` ([its record](outputs.md#the-record-of-a-produced-output)) | The part of `piece.yaml` at `produced.<output>`. Each value its inputs name, in each combination the piece names. Each variant's pixel size. The producer's version. |
-| Written code | `<out>.record.yaml` ([its record](outputs.md#the-record-beside-the-code)) | The declaration's file. Each value written, in each combination of the brand's axes. The code writer's version. |
+| Written code | `<out>.record.yaml` ([its record](outputs.md#the-record-beside-the-code)) | The declaration's file. Each value written, in each combination of the brand's axes. The brand's layers, where the writer reads them, so layers that change while their values hold make the code stale (DEC-091 point 4). The code writer's version. |
 | An export | each version of `exports.yaml` ([the record of exports](outputs.md#the-record-of-exports)) | As a piece's findings, and the part of `piece.yaml` at `exports`. Two files are read as [What an export leaves out](#what-an-export-leaves-out) says. |
 | A released library version | its entry in the list, as `hash` ([files](files.md#the-library-folder)); for a version the capability ships, its entry in the library's record too ([files](files.md#the-libraries-the-capability-ships)) | Every file of the version's folder, its `library.yaml` with the release it needs included. |
 

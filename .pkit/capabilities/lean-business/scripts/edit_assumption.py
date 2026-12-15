@@ -13,7 +13,8 @@ where it comes from whole, `--side` alone changes the side of an input it comes 
 id never changes, and its rank is `rank`'s. The assumption is named as every command names
 one, read within the location (`naming.named`). An assumption a declared experiment tests
 is warned of, never refused: the declaration stays as it was declared, so the change reads
-only for later experiments.
+only for later experiments. Where its statement changes and it says what the first build
+needs, the command says that the answer may no longer fit (DEC-008 point 2).
 
 Usage:
   pkit lean edit-assumption <assumption> [--statement <text>]
@@ -38,7 +39,18 @@ from ruamel.yaml.comments import CommentedMap
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 
-from _lib import acting, assumptions, canvases, editing, experiments, ids, model, naming, writes
+from _lib import (
+    acting,
+    assumptions,
+    canvases,
+    editing,
+    experiments,
+    first_build,
+    ids,
+    model,
+    naming,
+    writes,
+)
 from _lib.acting import Context
 from _lib.writes import Refused
 
@@ -89,10 +101,12 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     canvas = canvases.open_variant(files, variant)
     listed = assumptions.open_list(files, variant)
     _, assumption = listed.find(assumption_id)
+    reworded = False
     if args.statement is not None:
         statement = str(args.statement).strip()
         if not statement:
             raise Refused("an assumption has words")
+        reworded = assumption.get("statement") != statement
         assumption["statement"] = statement
     if args.kind is not None:
         assumption["kind"] = args.kind
@@ -118,6 +132,12 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             f"warning: {named}, declared, {'tests' if len(tested) == 1 else 'test'} "
             f"`{assumption_id}`: a declaration stays as it was declared, so the change reads "
             f"only for later experiments"
+        )
+    if reworded and first_build.answer(assumption) is not None:
+        ctx.say(
+            f"note: `{assumption_id}` says what the first build needs, which may no longer fit "
+            f"its new words: `pkit lean set-first-build {assumption_id}` says it anew, or "
+            f"`--clear` removes it"
         )
 
 

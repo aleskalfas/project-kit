@@ -138,6 +138,7 @@ pairs:
         ("ink: {type: color}", "Ink: {type: color}", "role-name"),
         ("ink: {type: color}", "component.ink: {type: color}", "role-name"),
         ("gap: {type: dimension}", "ink.gap: {type: color}", "role-name"),
+        ("gap: {type: dimension}", "private.gap: {type: dimension}", "role-name"),
         ("gap: {type: dimension}", "gap: {type: dimension, default: ink}", "role-default"),
         ("gap: {type: dimension}", "gap: {type: dimension, default: '{ink}'}", "role-default"),
         ("default: light}", "default: dim}", "axis-shape"),
@@ -303,6 +304,19 @@ def test_a_brand_that_cannot_be_resolved_is_refused_naming_why(
     assert code in codes(raised.value.findings), raised.value.findings
     assert all(f.library == "test-brand@1.0.0" for f in raised.value.findings)
     assert all(f.file.startswith("test-brand/1.0.0/") for f in raised.value.findings)
+
+
+def test_a_set_whose_name_is_not_a_name_is_refused(tmp_path: Path, foundations: Any) -> None:
+    """A brand's sets take the name shape, since a code writer names its files after them
+    (DEC-004 point 4)."""
+    folder = brand_copy(tmp_path)
+    edit_json(folder / RESOLVER, setting("sets|Base", {"sources": []}))
+    with pytest.raises(tokens.TokenError) as raised:
+        tokens.read_brand(folder, foundations, root=tmp_path)
+    assert any(
+        f.code == "resolver-shape" and f.message.startswith("the set `Base` is not a name")
+        for f in raised.value.findings
+    ), raised.value.findings
 
 
 @pytest.mark.parametrize(

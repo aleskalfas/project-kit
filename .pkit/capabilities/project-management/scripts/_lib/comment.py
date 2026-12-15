@@ -361,7 +361,7 @@ def resolve_body(body: str | None) -> str | None:
     return body
 
 
-def _read_members(capability_root: Path, yaml_loader: YAML) -> list[dict]:
+def read_members(capability_root: Path, yaml_loader: YAML) -> list[dict]:
     path = capability_root / "project" / "members.yaml"
     if not path.is_file():
         return []
@@ -421,7 +421,7 @@ def run_comment_verb(subject: str) -> int:
 
     yaml_loader = YAML(typ="safe")
     config = load_adopter_config(capability_root)
-    members = _read_members(capability_root, yaml_loader)
+    members = read_members(capability_root, yaml_loader)
     invoker = resolve_invoker_identity(config=config)
     membership = check_membership(members, invoker)
     if not membership.allowed:
