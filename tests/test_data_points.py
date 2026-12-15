@@ -1141,14 +1141,16 @@ def test_resolve_prints_the_point_as_the_status_report_resolves_it(repo: Adopter
         "why": "",
         "value": [{"id": "p1", "role": "owner"}, "n1"],
         "origin": "",
+        "networked": None,
         "entries": [
             {
                 "id": "p1",
                 "origin": dp.PROJECT,
                 "replaces": [],
                 "value": {"id": "p1", "role": "owner"},
+                "networked": None,
             },
-            {"id": "n1", "origin": "notes", "replaces": [], "value": "n1"},
+            {"id": "n1", "origin": "notes", "replaces": [], "value": "n1", "networked": None},
         ],
         "removals": [{"id": "d1", "reason": "Not ours.", "removed_from": [dp.DEFAULT]}],
         "set_aside": [],
