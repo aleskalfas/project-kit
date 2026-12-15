@@ -27,6 +27,7 @@ metadata:
     - pkit lean add-assumption
     - pkit lean edit-assumption
     - pkit lean remove-assumption
+    - pkit lean set-first-build
     - pkit lean rank
     - pkit lean plan-cycle
     - pkit lean change-plan
@@ -75,6 +76,7 @@ reads:
     - .pkit/capabilities/lean-business/decisions/DEC-005-no-guess.md
     - .pkit/capabilities/lean-business/decisions/DEC-006-business-researcher.md
     - .pkit/capabilities/lean-business/decisions/DEC-007-hand-off.md
+    - .pkit/capabilities/lean-business/decisions/DEC-008-first-build-needs.md
     - .pkit/capabilities/lean-business/README.md
 ---
 
@@ -88,15 +90,15 @@ The capability splits the work three ways (DEC-001 point 3):
 - **This skill guides.** It asks the method's questions, in the method's order where the method fixes one. It explains, proposes, works out numbers and drafts content, and on each judgement it offers its suggestions with its recommendation.
 - **The commands hold what data can.** Each write goes through a `pkit lean` command, which gives ids, refuses at once what the data shows wrong, and warns where the method gives only a guideline.
 
-The rule is [lean-business:DEC-001-lean-business-discipline]. How an idea's files are kept is [lean-business:DEC-002-lean-business-data-model], and how a variant, an experiment and a cycle move is [lean-business:DEC-003-lean-business-process]. Whose answer an agent that follows this skill records, and how it explains the method, is [lean-business:DEC-004-lean-business-coach], which also ships the capability's lean coach, an agent that follows this skill for a whole session. That an estimate may be a deliberate "no guess" is [lean-business:DEC-005-no-guess]. Research on an idea's field, which the capability's business researcher does on the person's yes and which never validates, is [lean-business:DEC-006-business-researcher]. Every command, file and check is in `.pkit/capabilities/lean-business/README.md`.
+The rule is [lean-business:DEC-001-lean-business-discipline]. How an idea's files are kept is [lean-business:DEC-002-lean-business-data-model], and how a variant, an experiment and a cycle move is [lean-business:DEC-003-lean-business-process]. Whose answer an agent that follows this skill records, and how it explains the method, is [lean-business:DEC-004-lean-business-coach], which also ships the capability's lean coach, an agent that follows this skill for a whole session. That an estimate may be a deliberate "no guess" is [lean-business:DEC-005-no-guess]. Research on an idea's field, which the capability's business researcher does on the person's yes and which never validates, is [lean-business:DEC-006-business-researcher]. Handing a variant to the work that builds it is [lean-business:DEC-007-hand-off], and what a product's first build needs for each open assumption is [lean-business:DEC-008-first-build-needs]. Every command, file and check is in `.pkit/capabilities/lean-business/README.md`.
 
 ## Acceptance gate
 
-Verify each record in `gates:` is `accepted`, and the capability's six records with them. Halt if any is `proposed` or `superseded`. Where one of them is partially superseded by another, follow what the later one decides.
+Verify each record in `gates:` is `accepted`, and the capability's eight records with them. Halt if any is `proposed` or `superseded`. Where one of them is partially superseded by another, follow what the later one decides.
 
 - **COR-017**: the capability pattern. This skill works inside an installed capability.
 - **COR-020**: the composite folder form this skill follows.
-- **The capability's records,** DEC-001 to DEC-006: what this skill carries out.
+- **The capability's records,** DEC-001 to DEC-008: what this skill carries out.
 
 ## Start with the briefing
 
@@ -138,6 +140,7 @@ Then open `goal.md` or `sketch.md`, whichever the person starts with.
 | Record that life stopped a cycle, or resume it | `suspend.md` | `suspend`, `resume` |
 | Review a cycle at its end | `review.md` | `review-cycle` |
 | Research an idea's field, on the web | `research.md` | `research open`, then the business researcher's `research add` |
+| Say what the product's first build needs for each open assumption | `hand-off.md`, step 1 | `set-first-build` |
 | Hand a variant to the work that builds it | `hand-off.md` | `hand-off` |
 
 Each command runs as `pkit lean <command>`. Open the matching sub-procedure in this folder and follow it. The framing below applies to all of them.
@@ -161,7 +164,7 @@ The first sketch has no fixed order, and the person may set the goal before or a
 
 Two kinds of command write an idea's files, and you treat them differently (DEC-003 point 5).
 
-- **Content,** which the commands write without asking: a variant, its entries, sides, archetype and authors, the estimate's inputs, the traction target, assumptions, and a draft experiment's fields. You may run them as you draft with the person, then show the person what each wrote, such as the grid `pkit lean canvas` draws. Two parts of it are the person's to give, never yours to fill in:
+- **Content,** which the commands write without asking: a variant, its entries, sides, archetype and authors, the estimate's inputs, the traction target, assumptions and what the first build needs for each, and a draft experiment's fields. You may run them as you draft with the person, then show the person what each wrote, such as the grid `pkit lean canvas` draws. Two parts of it are the person's to give, never yours to fill in:
   - **their words,** in every entry (see "The person's words" below)
   - **the estimate's inputs,** which are the person's guesses: ask for each, and write the number they give
 - **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided` (DEC-003 point 5). Each records who decided and when, save the ranking, which records neither, and an estimate, which records its maker alone, and a skip its maker and day (DEC-002 points 2 and 9; DEC-005):
