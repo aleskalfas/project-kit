@@ -736,7 +736,7 @@ def test_the_means_deny_every_variable_on_the_runners_list_and_each_sign_in_file
     scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
     env = {"ANTHROPIC_API_KEY": REAL_KEY, "AWS_PROFILE": "x", "HOME": str(home)}
     credentials, denies = probe.means_entries(scratch, env, names, "linux")
-    # Each name is denied, set or not, as the runner denies it (ADR-119 point 2).
+    # Each name is denied, set or not, as the runner denies it (ADR-120 point 2).
     assert credentials["envVars"] == [{"name": name, "mode": "deny"} for name in names]
     real = (home / ".claude" / ".credentials.json").resolve()
     assert credentials["files"] == [

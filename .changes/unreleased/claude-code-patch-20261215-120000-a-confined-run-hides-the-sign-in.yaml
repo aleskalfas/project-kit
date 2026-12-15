@@ -4,7 +4,7 @@ custom:
   category: Security
 body: >
   A confined run's settings now hide the harness's sign-in from the programs
-  the run starts (ADR-119). Claude Code's credential setting,
+  the run starts (ADR-120). Claude Code's credential setting,
   `sandbox.credentials`, denies every sign-in variable on the runner's list,
   set or not, and each sign-in file and folder that exists, in each spelling:
   the harness's credentials file in its configuration folder, the cloud

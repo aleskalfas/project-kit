@@ -191,7 +191,7 @@ def confirmed_everywhere(runner: ModuleType, release: str) -> tuple[Any, ...]:
     """The sign-in declaration with each route and means it ships confirmed on *release*,
     on every platform, for every kind of run, as root and not: the declaration a run of
     these tests passes, whose sign-in variable the shipped one confirms on no release
-    the tested range of these tests holds (ADR-119 point 3)."""
+    the tested range of these tests holds (ADR-120 point 3)."""
     sign_in = runner.sign_in
     confirmations = tuple(
         sign_in.Confirmation(release, platform, sign_in.KINDS, root)
@@ -943,7 +943,7 @@ def test_no_harness_on_path_is_refused(runner: ModuleType, scene: Scene) -> None
         runner.run(request, {**scene.env(), "PATH": str(scene.pkit_folder)})
 
 
-# --- the harness's sign-in (ADR-119) ------------------------------------------------------
+# --- the harness's sign-in (ADR-120) ------------------------------------------------------
 
 
 def _settings(scene: Scene) -> dict[str, Any]:
@@ -969,7 +969,7 @@ def test_a_confined_runs_settings_deny_every_sign_in_variable_and_each_sign_in_f
 ) -> None:
     """Each name on the list, set or not, and the harness's credentials file in its
     configuration folder, in the credential setting and in a native Read deny
-    (ADR-119 point 2)."""
+    (ADR-120 point 2)."""
     credentials = scene.home / ".claude" / ".credentials.json"
     credentials.parent.mkdir()
     credentials.write_text("{}", encoding="utf-8")
@@ -992,7 +992,7 @@ def test_a_route_the_declaration_confirms_no_means_for_is_refused_before_the_sta
 ) -> None:
     """The shipped declaration confirms no means on the scene's release, so the sign-in
     variable the scene carries is refused, named with the release and the platform
-    (ADR-119 point 3)."""
+    (ADR-120 point 3)."""
     shipped = _load(ADAPTER / "_sign_in.py", "claude_code_sign_in_as_shipped")
     monkeypatch.setattr(runner.sign_in, "DECLARATION", shipped.DECLARATION)
     scene.harness([INIT, RESULT])
@@ -1060,7 +1060,7 @@ def test_a_sign_in_file_outside_the_home_and_the_runs_reads_needs_its_deny_confi
     means: str,
 ) -> None:
     """The run's reads close a sign-in file under the home; one elsewhere is closed by
-    its deny, a file's or a folder's, only where the declaration confirms it (ADR-119
+    its deny, a file's or a folder's, only where the declaration confirms it (ADR-120
     points 2 and 3)."""
     planted = tmp_path / "elsewhere" / "key"
     if folder:
@@ -1990,7 +1990,7 @@ def test_the_probe_holds_the_sign_in_refusal_open_and_keeps_its_reason(
     runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The probe measures the means on a release the declaration does not name yet, so
-    its run starts, and it keeps what the runner would have refused (ADR-119 point 3)."""
+    its run starts, and it keeps what the runner would have refused (ADR-120 point 3)."""
     probe = _load(PROBE, "claude_code_probe_sign_in_hold_under_test")
     monkeypatch.setattr(runner.sign_in, "DECLARATION", ())
     held = probe.hold_sign_in_open(runner)

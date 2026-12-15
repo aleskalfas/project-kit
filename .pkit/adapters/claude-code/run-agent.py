@@ -52,7 +52,7 @@ read past the clone, when the harness's version lies outside `TESTED_RANGE`
 (empty until the probe passes, so every confined run is refused today), when the
 platform has no sandbox the harness can use, when a route to the harness's
 sign-in stays open that no means the adapter declares closes (`check_sign_in`,
-ADR-119 point 3), when this runner is not the working copy's own, when the
+ADR-120 point 3), when this runner is not the working copy's own, when the
 agent's definition fails its check, when a folder of the run's own programs
 would open the person's files (ADR-118 point 2), or when the run's settings fail
 the part of the harness's settings schema the runner writes. It then starts the
@@ -61,7 +61,7 @@ harness's read block for the clone, for the file tools and the shell, and for
 the run's own programs, for the shell alone (`read_lists`, ADR-118), switch off
 each plugin built into the harness that the adapter declares for its release
 (`BUILTIN_PLUGINS`), and deny the harness's sign-in to the run's programs
-(`sign_in_means`, ADR-119 point 2), the checked definition
+(`sign_in_means`, ADR-120 point 2), the checked definition
 under a name unique to the run, and a closed set of flags. It reads the
 harness's stream: a start report that does not match the run's settings, any
 plugin it lists among them, or a hook, ends the run at once. The adapter's
@@ -394,7 +394,7 @@ POLL_SECONDS = 0.5
 #: `DENIED_PATHS` the credential setting's entries, and a tuple the values the
 #: schema accepts. The names and types are Claude Code 2.1.302's,
 #: `enabledPlugins`, `blockReadsExemptPaths` and `sandbox.filesystem.allowRead`
-#: 2.1.337's, and `sandbox.credentials` 2.1.347's (ADR-119's Context), a probe
+#: 2.1.337's, and `sandbox.credentials` 2.1.347's (ADR-120's Context), a probe
 #: fact: a `-p` run skips a value it rejects, so the runner checks first. The
 #: harness's `enabledPlugins` also takes `true`, and its credential setting the
 #: mode `mask`, which a confined run never writes.
@@ -450,7 +450,7 @@ RUN_SETTINGS_FIXED: dict[tuple[str, ...], Any] = {
 EXEMPT_PATHS = ("permissions", "blockReadsExemptPaths")
 SHELL_READS = ("sandbox", "filesystem", "allowRead")
 
-#: Where the run's settings carry the credential setting (ADR-119 point 2).
+#: Where the run's settings carry the credential setting (ADR-120 point 2).
 CREDENTIALS = ("sandbox", "credentials")
 
 #: A permission rule as the harness's schema takes it: `Tool` or
@@ -1027,7 +1027,7 @@ def run_settings(
     list holds, the fixed values, the two lists that lift the read block
     (`read_lists`, with *git* where the runner found it), each plugin built
     into the harness's *version* switched off, and the *means* that hide the
-    harness's sign-in (ADR-119 point 2)."""
+    harness's sign-in (ADR-120 point 2)."""
     settings: dict[str, Any] = {}
     for path, value in {**RUN_SETTINGS_FIXED, **read_lists(confined, git)}.items():
         place = settings
@@ -1158,7 +1158,7 @@ def check_settings(
     runner writes, that miss a value a confined run always holds, whose lists
     that lift the read block are other than *lists*, the folders `read_lists`
     names in their spellings (ADR-118), or that carry other than *means*: its
-    credential setting exactly, and each of its denies (ADR-119 point 2)."""
+    credential setting exactly, and each of its denies (ADR-120 point 2)."""
     problems = _schema_problems(settings, SETTINGS_SCHEMA, "")
     expected = {**RUN_SETTINGS_FIXED, **lists, CREDENTIALS: means.credentials}
     for path, value in expected.items():
@@ -1178,12 +1178,12 @@ def check_settings(
         )
 
 
-# --- the harness's sign-in (ADR-119) ------------------------------------------------------
+# --- the harness's sign-in (ADR-120) ------------------------------------------------------
 
 
 def sign_in_means(env: dict[str, str]) -> sign_in.Means:
     """The means a confined run's settings carry to hide the harness's sign-in, read
-    from the runner's environment *env* on this platform (ADR-119 point 2)."""
+    from the runner's environment *env* on this platform (ADR-120 point 2)."""
     return sign_in.means(env, sys.platform)
 
 
@@ -1193,7 +1193,7 @@ def check_sign_in(
     """Refuse a confined run whose sign-in, read from the runner's environment *env*,
     opens a route no means the adapter declares closes for the harness's *version*, this
     platform and the user the runner runs as, or lies in a file inside a folder of
-    *lists* the run's shell reads, which no deny closes (ADR-119 point 3)."""
+    *lists* the run's shell reads, which no deny closes (ADR-120 point 3)."""
     routes, problems = sign_in.confined_routes(env, sys.platform, lists[SHELL_READS])
     release = ".".join(str(part) for part in version)
     problem = sign_in.refusal(
@@ -1329,7 +1329,7 @@ def confined_environment(
     declares no release on which it changes nothing else the run rests on
     (ADR-105 point 1). The sign-in variables are kept, since the harness signs
     in through them, and the run's settings deny them to its commands
-    (`sign_in_means`, ADR-119 point 2)."""
+    (`sign_in_means`, ADR-120 point 2)."""
     folders = [confined["pkit_folder"], os.path.dirname(harness)]
     if git is not None:
         folders.append(os.path.dirname(git))

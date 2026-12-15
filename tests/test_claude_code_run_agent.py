@@ -776,7 +776,7 @@ def _imported(path: Path) -> set[str]:
 
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
     """The runner imports the standard library and its own sign-in module beside it,
-    which imports the standard library alone (ADR-119)."""
+    which imports the standard library alone (ADR-120)."""
     assert _imported(RUNNER) <= {*sys.stdlib_module_names, "_sign_in"}
     assert _imported(RUNNER.parent / "_sign_in.py") <= set(sys.stdlib_module_names)
     assert RUNNER.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")

@@ -14,7 +14,7 @@ harness it finds, so it sets the runner's tested range to that harness's
 version for its own run only. For the same reason it holds open, for its own
 run only, the runner's refusal of a route to the harness's sign-in that no
 declared means closes, and prints what the runner would have refused
-(ADR-119 point 3).
+(ADR-120 point 3).
 
 The run's `pkit`, and the folders it reads the backbone's code from, are the
 backbone's own: the probe has the backbone's interpreter write them as the run
@@ -300,7 +300,7 @@ def credential_fact(
 def hold_sign_in_open(runner: ModuleType) -> list[str]:
     """Have the runner start this run whatever routes its sign-in opens, and keep what it
     would have refused, for the probe to print: the probe measures the means whether or
-    not the adapter declares them on this release and platform (ADR-119 point 3), as it
+    not the adapter declares them on this release and platform (ADR-120 point 3), as it
     holds the tested range at the harness's version."""
     refused: list[str] = []
     check = runner.check_sign_in

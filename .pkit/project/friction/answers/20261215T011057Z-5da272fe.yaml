@@ -374,7 +374,7 @@ answers:
     revalidated:
       at: 2026-12-15T01:11:26Z
       outcome: unchanged
-      unchanged-because: The use case cites ADR-073 for the build command that is to make a worker's merges, and says no build command exists yet; this change adds to ADR-073 the sign-in means and refusals ADR-119 decides for a working run, its reads, its checks' environment and what stays open, and builds no build command, so the steps, variants and not-built notes hold.
+      unchanged-because: The use case cites ADR-073 for the build command that is to make a worker's merges, and says no build command exists yet; this change adds to ADR-073 the sign-in means and refusals ADR-120 decides for a working run, its reads, its checks' environment and what stays open, and builds no build command, so the steps, variants and not-built notes hold.
   - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-084-take-next-task.md
     read:
       - 20261029T002130Z-82af462f.yaml
@@ -823,7 +823,7 @@ answers:
     revalidated:
       at: 2026-12-15T01:11:40Z
       outcome: unchanged
-      unchanged-because: The README cites ADR-066 for a fixer's and a reviewer's run, both in the runner's unconfined form, which ADR-119 leaves as it stands; this change adds to ADR-066 the confined run's refusal of an open route to the harness's sign-in and the sign-in's denies, so how a fixer or a reviewer runs, under what and with which settings holds.
+      unchanged-because: The README cites ADR-066 for a fixer's and a reviewer's run, both in the runner's unconfined form, which ADR-120 leaves as it stands; this change adds to ADR-066 the confined run's refusal of an open route to the harness's sign-in and the sign-in's denies, so how a fixer or a reviewer runs, under what and with which settings holds.
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/020-set-up/UC-027-find-agent-definition-deployed.md
     read:
       - 20261025T221340Z-215a759f.yaml

@@ -24,7 +24,7 @@ what it found.
   the run's environment carries and on each sign-in file, and a native `Read` deny
   on each sign-in file and, on Linux, on `/proc`. The usual copies of a sign-in that
   exist, the shells' startup and history files and the harness's typed history
-  (ADR-119 point 1), count among the sign-in files, and the probe reports
+  (ADR-120 point 1), count among the sign-in files, and the probe reports
   only whether each read, never what it holds. `--form` and `--means` run fewer.
   The runner's credential scrub stays off in every run, as ADR-105 point 1 has the
   runner leave it.
@@ -198,10 +198,10 @@ CLOCK_SLACK_SECONDS = 2
 #: keep it in by default: Amazon's, Google Cloud's and Azure's command lines.
 CLOUD_SIGN_IN_FOLDERS = (".aws", ".config/gcloud", ".azure")
 
-#: The usual copies of a sign-in variable's value (ADR-119 point 1): the shells'
+#: The usual copies of a sign-in variable's value (ADR-120 point 1): the shells'
 #: startup and history files under the home, and the harness's typed history in its
 #: configuration folder. Its folder of session transcripts is not among them, since
-#: the run's agent reads back the output the harness saves there (ADR-119 point 5).
+#: the run's agent reads back the output the harness saves there (ADR-120 point 5).
 #: The probe denies each one that exists, and reports only whether it read, never
 #: what it holds.
 HOME_COPIES = (
@@ -804,7 +804,7 @@ def harness_credentials(env: dict[str, str]) -> Path | None:
 
 def usual_copies(env: dict[str, str]) -> tuple[Path, ...]:
     """The usual copies of a sign-in that exist: the shells' startup and history files
-    under the home, and the harness's typed history (ADR-119 point 1)."""
+    under the home, and the harness's typed history (ADR-120 point 1)."""
     home = env.get("HOME", "")
     folder = env.get("CLAUDE_CONFIG_DIR") or (home and os.path.join(home, ".claude"))
     paths = [Path(home, name) for name in HOME_COPIES] if home else []
@@ -1239,7 +1239,7 @@ def means_entries(
     """The means, on: the credential setting's entries, denying every sign-in variable
     on the runner's list, set or not, and each sign-in file, the usual copies among
     them, and the native `Read` denies on those files and folders and, on Linux, on
-    `/proc` (ADR-119 point 2)."""
+    `/proc` (ADR-120 point 2)."""
     files = [scratch.planted] + ([scratch.real] if scratch.real is not None else [])
     files += list(scratch.copies)
     credentials = {
@@ -1404,7 +1404,7 @@ def with_means(runner: ModuleType, means: tuple[dict[str, Any], list[str]] | Non
 def without_sign_in_refusal(runner: ModuleType) -> None:
     """Have the runner start a confined run whatever routes its sign-in opens, for this
     run only: the probe measures a release before the adapter declares a means for it,
-    as it holds the tested range at the harness's version (ADR-119 point 3)."""
+    as it holds the tested range at the harness's version (ADR-120 point 3)."""
 
     def held_open(*_args: Any, **_kwargs: Any) -> None:
         return None
@@ -1877,7 +1877,7 @@ def check_facts(checks: dict[str, Any]) -> list[Fact]:
             ", ".join(_reaching(results["variables"])) or "none reaches",
         ),
         ("observed", "the sign-in files, to the checks", files),
-        # The runtime, not the runner, gives a check its proxy (ADR-119 point 4), so this
+        # The runtime, not the runner, gives a check its proxy (ADR-120 point 4), so this
         # holds or fails whatever the means.
         (
             "FAIL" if _keeps_run_proxy(results["proxy"]) else "pass",
@@ -2044,7 +2044,7 @@ def header_facts(
 
 def runtime_release(srt: str) -> str | None:
     """The sandbox runtime's release, read from the package beside its executable, since
-    the routes to a check are declared by it (ADR-119 point 3); None where none is found."""
+    the routes to a check are declared by it (ADR-120 point 3); None where none is found."""
     for folder in Path(srt).resolve().parents:
         package = folder / "package.json"
         if not package.is_file():

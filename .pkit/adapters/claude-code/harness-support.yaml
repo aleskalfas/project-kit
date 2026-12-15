@@ -39,7 +39,7 @@ requirements:
       means confirmed on the release and the platform, and refuses a run where
       a route to the sign-in stays open, a run as root and, on macOS, a run
       whose environment carries a sign-in variable or a proxy's password among
-      them (ADR-119). The commands that run outside the sandbox keep the
+      them (ADR-120). The commands that run outside the sandbox keep the
       sign-in and a proxy's password.
       The run's settings switch off each plugin built into the harness that
       the adapter declares for its release, so a release that adds one ends
@@ -90,7 +90,7 @@ requirements:
       programs by the means the adapter declares the probe of the means
       confirmed, and is refused where a route to the sign-in stays open, a
       run as root and a run whose environment carries a proxy's password among
-      them (ADR-119); until the working form builds that, no working run
+      them (ADR-120); until the working form builds that, no working run
       builds a Task (ADR-105 point 3).
       With the scrub on, the harness forces its own permission mode and
       widens the sandbox's writes. macOS is not

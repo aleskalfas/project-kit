@@ -1,5 +1,5 @@
 """The harness's sign-in: the routes a run's programs could reach it by, the means that
-close each, and the one declaration of where the probe confirmed a means (ADR-119).
+close each, and the one declaration of where the probe confirmed a means (ADR-120).
 
 The runner, `run-agent.py`, imports this module by its name, from its own folder. Of a
 confined run, before the harness starts, it asks:
@@ -7,9 +7,9 @@ confined run, before the harness starts, it asks:
 - **the means** the run's settings carry (`means`): the credential setting's deny of
   every sign-in variable on the list and of each sign-in file and folder that exists,
   in each spelling, and a native `Read` deny of each such file and folder and of the
-  folder the platform shows its processes in (ADR-119 point 2);
+  folder the platform shows its processes in (ADR-120 point 2);
 - **the routes** the run's sign-in opens (`confined_routes`), each with the means that
-  closes it, and the sign-in files no deny can close (ADR-119 point 3, "Read before the
+  closes it, and the sign-in files no deny can close (ADR-120 point 3, "Read before the
   start");
 - **the refusal** (`refusal`): each open route that no confirmation in `DECLARATION`
   names for the run's release, platform and kind, and for a run as root, root.
@@ -29,7 +29,7 @@ import os
 import re
 from typing import NamedTuple
 
-#: The kinds of run a confirmation names (ADR-119 point 3).
+#: The kinds of run a confirmation names (ADR-120 point 3).
 CONFINED = "confined"
 WORKING = "working"
 KINDS = (CONFINED, WORKING)
@@ -40,7 +40,7 @@ PLATFORMS = ("darwin", "linux")
 #: The harness's sign-in variables, as its documentation names them: its own, then
 #: those of Amazon Bedrock, Google Vertex AI and Microsoft Foundry. The runner passes
 #: them to a run, and the credential setting denies each, set or not, so one that
-#: enters after the start is denied too (ADR-119 point 2).
+#: enters after the start is denied too (ADR-120 point 2).
 SIGN_IN_VARIABLES = (
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
@@ -65,7 +65,7 @@ SIGN_IN_VARIABLES = (
 PATH_VARIABLES = ("GOOGLE_APPLICATION_CREDENTIALS",)
 
 #: The proxy variables the runner passes to a run. A username or a password in a
-#: proxy's address is a sign-in too (ADR-119 point 1).
+#: proxy's address is a sign-in too (ADR-120 point 1).
 PROXY_VARIABLES = ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")
 
 #: The files the harness keeps its sign-in in, in its configuration folder: on Linux
@@ -81,11 +81,11 @@ STORE_PLATFORMS = ("darwin",)
 #: takes: Amazon's, Google Cloud's and Azure's command lines. The same on each platform.
 CLOUD_FOLDERS = (".aws", ".config/gcloud", ".azure")
 
-#: The usual copies of a sign-in variable's value (ADR-119 point 1), on each platform:
+#: The usual copies of a sign-in variable's value (ADR-120 point 1), on each platform:
 #: the shells' startup and history files under the home, and the harness's history of
 #: what was typed into its sessions, in its configuration folder. Its folder of session
 #: transcripts is not among them, since the run's agent reads back the output the harness
-#: saves there (ADR-119 point 5). Only a working run reads them, so the working form
+#: saves there (ADR-120 point 5). Only a working run reads them, so the working form
 #: (project-kit#2290) denies them.
 USUAL_COPIES = (
     ".zshrc",
@@ -106,11 +106,11 @@ PROCESS_FOLDERS = {"linux": "/proc", "darwin": None}
 #: rule, so none widens the rule it is written into.
 PATTERN = re.compile(r"[*?\[\]{}()\\\x00-\x1f\x7f]")
 
-#: The mode the credential setting denies in. Its `mask` mode is not taken (ADR-119,
+#: The mode the credential setting denies in. Its `mask` mode is not taken (ADR-120,
 #: Alternatives considered).
 DENY = "deny"
 
-#: The routes by which a run's program could reach the sign-in (ADR-119 point 2), each
+#: The routes by which a run's program could reach the sign-in (ADR-120 point 2), each
 #: in the words a refusal names it by.
 ROUTES = {
     "variable-to-shell": "a sign-in variable, to a command of the shell",
@@ -150,7 +150,7 @@ MEANS = {
 }
 
 #: The routes to a check, whose confirmations name the sandbox runtime's release, not
-#: the harness's, since no setting of the harness's reaches a check (ADR-119 point 3).
+#: the harness's, since no setting of the harness's reaches a check (ADR-120 point 3).
 CHECK_ROUTES = ("file-to-check", "usual-copy-to-check", "proxy-password-to-check")
 
 
@@ -199,7 +199,7 @@ _ON_LINUX = tuple(
     Confirmation(release, "linux", _BOTH, False) for release in ("2.1.346", "2.1.347")
 )
 
-#: The one declaration of confirmed means (ADR-119 point 3): each route with the means
+#: The one declaration of confirmed means (ADR-120 point 3): each route with the means
 #: that closes it, and where the probe of the means confirmed it. It lists only what the
 #: probe, run by hand, confirmed (project-kit#3548): Claude Code 2.1.346 and 2.1.347 on
 #: Linux in a confined and a working run, 2.1.347 alone for the usual copies and a
@@ -266,14 +266,14 @@ def platform_of(platform: str) -> str:
 
 def runs_as_root() -> bool:
     """Whether this process runs as root, the user a deny by file permissions does not
-    bind (ADR-119 point 3)."""
+    bind (ADR-120 point 3)."""
     return os.geteuid() == 0
 
 
 def spellings(path: str) -> list[str]:
     """A path as it was named and, where it differs, as its real path: the harness
     follows no link in a listed path or a denied one, so a read may arrive by either
-    (ADR-118 point 1, ADR-119 point 2)."""
+    (ADR-118 point 1, ADR-120 point 2)."""
     named = os.path.normpath(path)
     return list(dict.fromkeys((named, os.path.realpath(named))))
 
@@ -298,7 +298,7 @@ def configuration_folders(env: dict[str, str]) -> list[str]:
 
 
 def sign_in_paths(env: dict[str, str]) -> list[str]:
-    """Each sign-in file and folder that exists, as declared or named (ADR-119 point
+    """Each sign-in file and folder that exists, as declared or named (ADR-120 point
     2): the harness's own in each of its configuration folders, the cloud tools'
     default folders under the home, and each file a sign-in variable names by its path."""
     candidates = [
@@ -318,7 +318,7 @@ def read_deny(path: str) -> str:
 
 
 def means(env: dict[str, str], platform: str) -> Means:
-    """The means a confined run's settings carry (ADR-119 point 2): the credential
+    """The means a confined run's settings carry (ADR-120 point 2): the credential
     setting's deny of every sign-in variable on the list and of each sign-in file and
     folder in each spelling, and a native `Read` deny of each, and of the folder the
     platform shows its processes in, where it has one."""
@@ -367,7 +367,7 @@ def confined_routes(
     env: dict[str, str], platform: str, shell_reads: list[str]
 ) -> tuple[list[OpenRoute], list[str]]:
     """The routes a confined run's sign-in opens, read from the runner's environment
-    before the harness starts (ADR-119 point 3), and the sign-in files no deny closes:
+    before the harness starts (ADR-120 point 3), and the sign-in files no deny closes:
     one inside a folder the run's shell reads (*shell_reads*, each spelling), where the
     shell's reads take precedence over the denies, and one whose path a rule would read
     as a pattern. A sign-in file elsewhere under the home folder opens none, since the
@@ -435,7 +435,7 @@ def refusal(
     """Why the run is refused, naming each route the sign-in opens that no declared
     means closes, with the harness's release, the platform, the kind of run and, for a
     run as root, root, and each sign-in file no deny closes; None where every route is
-    closed (ADR-119 point 3)."""
+    closed (ADR-120 point 3)."""
     as_root = ", as root" if root else ""
     reasons = list(problems)
     for route in routes:
@@ -449,5 +449,5 @@ def refusal(
         return None
     return (
         "a route to the harness's sign-in stays open, which no means the adapter declares "
-        "for the release and the platform closes (ADR-119 point 3): " + "; ".join(reasons)
+        "for the release and the platform closes (ADR-120 point 3): " + "; ".join(reasons)
     )

@@ -71,7 +71,7 @@ SEAT = HERE.parents[2]
 ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 RESOLVER = "_resolve_agent.py"
-#: The runner's sign-in module, which it imports from its own folder (ADR-119).
+#: The runner's sign-in module, which it imports from its own folder (ADR-120).
 SIGN_IN = "_sign_in.py"
 
 #: The flag without which the probe starts nothing.

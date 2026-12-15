@@ -1,4 +1,4 @@
-"""The Claude Code adapter's sign-in module (ADR-119): the routes a confined run's
+"""The Claude Code adapter's sign-in module (ADR-120): the routes a confined run's
 sign-in opens, the means that close each, and the declaration of where the probe of
 the means confirmed one.
 
@@ -146,7 +146,7 @@ def test_the_shipped_declaration_starts_a_confined_run_only_where_the_probe_conf
     sign_in: ModuleType, home: Path, release: str, platform: str, refused: str | None
 ) -> None:
     """On macOS the probe confirmed no means for the harness's own environment, so a
-    confined run that carries a sign-in variable stays refused there (ADR-119
+    confined run that carries a sign-in variable stays refused there (ADR-120
     point 3)."""
     env = {"HOME": str(home), "ANTHROPIC_API_KEY": "k"}
     routes, problems = sign_in.confined_routes(env, platform, [])
@@ -163,7 +163,7 @@ def test_the_shipped_declaration_starts_a_confined_run_only_where_the_probe_conf
 
 def test_the_probe_checks_the_files_and_proxies_the_module_names(sign_in: ModuleType) -> None:
     """The probe keeps its own copies, since it runs inside the run's sandbox as well;
-    they stay the module's (ADR-119 point 6)."""
+    they stay the module's (ADR-120 point 6)."""
     probe = _load(ADAPTER / "probe-sign-in.py", "claude_code_probe_sign_in_for_lists")
     assert probe.HOME_COPIES == sign_in.USUAL_COPIES
     assert probe.HARNESS_COPIES == sign_in.HARNESS_COPIES
