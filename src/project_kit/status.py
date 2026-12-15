@@ -990,7 +990,7 @@ def _data_point_lines(point: ResolvedPoint) -> list[str]:
         f"{_LIST_INDENT}{point.policy} · inert {point.inert_policy}{default} — {outcome}",
     ]
     if point.networked is not None:
-        backs = "backs" if point.networked.person_decision else "backs no"
+        backs = "backs a" if point.networked.person_decision else "backs no"
         lines.append(
             f"{_LIST_INDENT}{'networked':<8} accepts commands that read over the network; "
             f"its answer {backs} person's decision"

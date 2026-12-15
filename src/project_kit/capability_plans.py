@@ -1115,7 +1115,7 @@ def _point_ref_text(point: PointRef) -> str:
 
 def _networked_text(networked: cx.Networked) -> str:
     """A slot's acceptance of commands that read over the network, in a line."""
-    backs = "backs" if networked.person_decision else "backs no"
+    backs = "backs a" if networked.person_decision else "backs no"
     return f"networked: its answer {backs} person's decision"
 
 

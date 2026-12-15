@@ -656,6 +656,19 @@ def test_status_and_resolve_name_the_networked_slot_and_each_entrys_command(
     assert "js — bundle-py; needs no network" in shown
 
 
+@pytest.mark.parametrize(
+    ("person_decision", "text"),
+    [
+        (True, "networked: its answer backs a person's decision"),
+        (False, "networked: its answer backs no person's decision"),
+    ],
+)
+def test_a_plan_says_whether_a_networked_slots_answer_backs_a_persons_decision(
+    person_decision: bool, text: str
+) -> None:
+    assert cp._networked_text(cx.Networked(person_decision)) == text
+
+
 def test_the_install_plan_names_the_networked_slot_its_connections_and_commands(
     repo: AdopterRepo, tmp_path: Path
 ) -> None:
