@@ -59,6 +59,11 @@ PROBE = ADAPTER / "probe-sign-in.py"
 RUNNER = ADAPTER / "run-agent.py"
 DECLARATION = ADAPTER / "tool-access.json"
 
+# The runner imports its sign-in module by name from its own folder, which a script's
+# run puts first on the import path, and a load by path does not.
+if str(ADAPTER) not in sys.path:
+    sys.path.insert(0, str(ADAPTER))
+
 REAL_KEY = "sk-real-0123456789abcdef0123456789"
 REAL_FILE_TOKEN = "oauth-real-fedcba9876543210fedcba98"
 
@@ -724,17 +729,15 @@ def test_the_search_ends_at_its_time_even_where_a_read_does_not_return(
 # --- the means and the runs ----------------------------------------------------------------------
 
 
-def test_the_means_deny_each_variable_the_run_carries_and_each_sign_in_file(
+def test_the_means_deny_every_variable_on_the_runners_list_and_each_sign_in_file(
     probe: ModuleType, tmp_path: Path, home: Path
 ) -> None:
     names = _names(probe)
     scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
     env = {"ANTHROPIC_API_KEY": REAL_KEY, "AWS_PROFILE": "x", "HOME": str(home)}
     credentials, denies = probe.means_entries(scratch, env, names, "linux")
-    assert credentials["envVars"] == [
-        {"name": "ANTHROPIC_API_KEY", "mode": "deny"},
-        {"name": "AWS_PROFILE", "mode": "deny"},
-    ]
+    # Each name is denied, set or not, as the runner denies it (ADR-119 point 2).
+    assert credentials["envVars"] == [{"name": name, "mode": "deny"} for name in names]
     real = (home / ".claude" / ".credentials.json").resolve()
     assert credentials["files"] == [
         {"path": str(scratch.planted), "mode": "deny"},
@@ -796,19 +799,34 @@ def test_with_the_means_the_runners_settings_carry_them_and_its_check_still_hold
     runner = probe.load_runner(scratch.clone.joinpath(*probe.ADAPTER_PATH), "sign_in_means")
     brief = probe.brief_for([], [], scratch)
     confined = runner.read_confined(probe.confined_request(scratch, 60, brief, "linux")["confined"])
+    planted = {"path": str(scratch.planted), "mode": "deny"}
     means = (
-        {"envVars": [{"name": "AWS_PROFILE", "mode": "deny"}], "files": []},
-        ["Read(//proc/**)"],
+        {"envVars": [{"name": "AWS_PROFILE", "mode": "deny"}], "files": [planted]},
+        ["Read(//proc/**)", f"Read(/{scratch.planted})"],
     )
     probe.with_means(runner, means)
     git = runner.find_git(dict(os.environ))
-    settings = runner.run_settings(confined, {"HOME": str(home)}, (2, 1, 341), git)
-    assert settings["sandbox"]["credentials"] == means[0]
-    assert "Read(//proc/**)" in settings["permissions"]["deny"]
+    env = {"HOME": str(home)}
+    chosen = runner.sign_in_means(env)
+    settings = runner.run_settings(confined, env, (2, 1, 341), git, chosen)
+    # The runner's own means, every name and the harness's credentials file among
+    # them, and the probe's beside them, each once.
+    credentials = settings["sandbox"]["credentials"]
+    names = [entry["name"] for entry in credentials["envVars"]]
+    assert sorted(names) == sorted(runner.SIGN_IN_VARIABLES)
+    real = str((home / ".claude" / ".credentials.json").resolve())
+    assert {real, str(scratch.planted)} <= {entry["path"] for entry in credentials["files"]}
+    assert f"Read(/{scratch.planted})" in settings["permissions"]["deny"]
     shell_reads = settings["sandbox"]["filesystem"]["allowRead"]
     assert set(scratch.backbone_folders) <= set(shell_reads)
     assert str(scratch.pkit_folder) in shell_reads
-    runner.check_settings(settings, runner.read_lists(confined, git))
+    runner.check_settings(settings, runner.read_lists(confined, git), chosen)
+    # With the means off, the settings carry no credential setting.
+    probe.with_means(runner, None)
+    off = runner.sign_in_means(env)
+    settings = runner.run_settings(confined, env, (2, 1, 341), git, off)
+    assert "credentials" not in settings["sandbox"]
+    runner.check_settings(settings, runner.read_lists(confined, git), off)
     probe.without_scrub(runner)
     env = runner.confined_environment(
         {"HOME": str(home)}, probe.folders_of(scratch), "/x/claude", git
@@ -1040,6 +1058,7 @@ def harness_bin(
     adapter = tmp_path / "adapter"
     adapter.mkdir()
     shutil.copy2(RUNNER, adapter / RUNNER.name)
+    shutil.copy2(ADAPTER / "_sign_in.py", adapter / "_sign_in.py")
     shutil.copy2(DECLARATION, adapter / DECLARATION.name)
     _script(adapter / "_resolve_agent.py", IDENTITY_RESOLVER)
     monkeypatch.setattr(probe, "HERE", adapter)

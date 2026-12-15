@@ -34,11 +34,13 @@ requirements:
       Needs the platform's sandbox, which Claude Code runs on macOS, and on
       Linux with bubblewrap; the runner refuses a confined run without it. On
       macOS an allowed command that starts `uv` runs outside the sandbox, held
-      by the run's rules alone. The runner sets no scrub of sign-in variables
-      (ADR-105), so on a release where nothing else keeps a sign-in variable
-      from the run's shell, the probe's fact on the credential variables fails
-      and no confined run starts there. A proxy's password reaches the
-      commands that run outside the sandbox, and may reach those inside it.
+      by the run's rules alone. The runner hides the harness's sign-in from
+      the run's programs by the means the adapter declares the probe of the
+      means confirmed on the release and the platform, and refuses a run where
+      a route to the sign-in stays open, a run as root and, on macOS, a run
+      whose environment carries a sign-in variable or a proxy's password among
+      them (ADR-119). The commands that run outside the sandbox keep the
+      sign-in and a proxy's password.
       The run's settings switch off each plugin built into the harness that
       the adapter declares for its release, so a release that adds one ends
       every confined run at its start report until it is declared; a built-in
@@ -84,10 +86,12 @@ requirements:
     cost: >-
       Holds on Linux with bubblewrap, and only where the run leaves Claude
       Code's scrub of sign-in variables off, as ADR-105 has the runner do on
-      this release. So a sign-in variable reaches every command the run
-      starts, a builder's commands could publish it in a commit or a post on
-      the Task, and no working run builds a Task until what hides it is
-      decided and built (ADR-105 point 3). A proxy's password stays open too.
+      this release. A working run is to hide the harness's sign-in from its
+      programs by the means the adapter declares the probe of the means
+      confirmed, and is refused where a route to the sign-in stays open, a
+      run as root and a run whose environment carries a proxy's password among
+      them (ADR-119); until the working form builds that, no working run
+      builds a Task (ADR-105 point 3).
       With the scrub on, the harness forces its own permission mode and
       widens the sandbox's writes. macOS is not
       probed, so it has no grade here. The producer agent's build in such a

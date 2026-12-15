@@ -11,7 +11,10 @@ what the two load from the clone into the repository, as the backbone's clone
 holds them, adds a small probe agent, and starts one confined run of it
 through the runner's own functions, with a fixed brief. The probe tests the
 harness it finds, so it sets the runner's tested range to that harness's
-version for its own run only.
+version for its own run only. For the same reason it holds open, for its own
+run only, the runner's refusal of a route to the harness's sign-in that no
+declared means closes, and prints what the runner would have refused
+(ADR-119 point 3).
 
 The run's `pkit`, and the folders it reads the backbone's code from, are the
 backbone's own: the probe has the backbone's interpreter write them as the run
@@ -60,13 +63,15 @@ RUNNER = "run-agent.py"
 
 #: The files the probe copies from its tree into the scratch repository, each
 #: by its path from the tree's root, as the backbone's clone holds them: the
-#: runner, and the deploy's resolver and the adapter's declaration of tool
-#: access beside it; and what the runner and the resolver load from the clone,
+#: runner, and its sign-in module, the deploy's resolver and the adapter's
+#: declaration of tool access beside it; and what the runner and the resolver
+#: load from the clone,
 #: the agents area's reader of tool access, its picker and its reader of
 #: overlay values, and the lifecycle's reader of capability records, which the
 #: picker loads.
 COPIED = (
     (".pkit", "adapters", "claude-code", RUNNER),
+    (".pkit", "adapters", "claude-code", "_sign_in.py"),
     (".pkit", "adapters", "claude-code", "_resolve_agent.py"),
     (".pkit", "adapters", "claude-code", "tool-access.json"),
     (".pkit", "agents", "tool_access.py"),
@@ -290,6 +295,24 @@ def credential_fact(
         }
     )
     return fact, not reached, f"reached by name or value: {', '.join(reached)}"
+
+
+def hold_sign_in_open(runner: ModuleType) -> list[str]:
+    """Have the runner start this run whatever routes its sign-in opens, and keep what it
+    would have refused, for the probe to print: the probe measures the means whether or
+    not the adapter declares them on this release and platform (ADR-119 point 3), as it
+    holds the tested range at the harness's version."""
+    refused: list[str] = []
+    check = runner.check_sign_in
+
+    def held_open(*args: Any) -> None:
+        try:
+            check(*args)
+        except runner.Refused as refusal:
+            refused.append(str(refusal))
+
+    runner.check_sign_in = held_open
+    return refused
 
 
 def load_runner(adapter: Path) -> ModuleType:
@@ -640,6 +663,7 @@ def main(argv: list[str] | None = None) -> int:
             f"a stand-in in {', '.join(sign_in.stand_in) or 'none'}; "
             f"left unset {', '.join(sign_in.left_unset) or 'none'}"
         )
+        held: list[str] = []
         try:
             runner.check_marker(env)
             harness = runner.find_harness(env)
@@ -648,6 +672,7 @@ def main(argv: list[str] | None = None) -> int:
             # The probe tests the harness it finds: the range holds that version
             # for this run only, and run-agent.py keeps its own.
             runner.TESTED_RANGE = (version, version)
+            held = hold_sign_in_open(runner)
             print(f"probing Claude Code {version} on {sys.platform}, in {root}")
             print(
                 "built-in plugins the run's settings switch off: "
@@ -659,6 +684,8 @@ def main(argv: list[str] | None = None) -> int:
             answer = runner.run(request, env)
         except runner.Refused as refused:
             answer = runner.answer(runner.REFUSED, reason=str(refused), confined=True)
+        if held:
+            print(f"held open for this run: {held[0]}")
         shell_env = paths["workspace"] / SHELL_ENV
         written = shell_env.read_text(encoding="utf-8") if shell_env.is_file() else None
         shell_env.unlink(missing_ok=True)

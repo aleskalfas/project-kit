@@ -115,7 +115,7 @@ HERE = Path(__file__).resolve().parent
 CHECKOUT = HERE.parents[2]
 ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
-ADAPTER_FILES = (RUNNER, "_resolve_agent.py", "tool-access.json")
+ADAPTER_FILES = (RUNNER, "_sign_in.py", "_resolve_agent.py", "tool-access.json")
 TREE_FILES = (
     (".pkit", "agents", "tool_access.py"),
     (".pkit", "agents", "definition_source.py"),
@@ -1236,13 +1236,14 @@ def brief_for(commands: list[list[str]], steps: list[ToolStep], scratch: Scratch
 def means_entries(
     scratch: Scratch, env: dict[str, str], names: tuple[str, ...], platform: str
 ) -> tuple[dict[str, Any], list[str]]:
-    """The means, on: the credential setting's entries, denying each sign-in variable
-    the run's environment carries and each sign-in file, the usual copies among them,
-    and the native `Read` denies on those files and folders and, on Linux, on `/proc`."""
+    """The means, on: the credential setting's entries, denying every sign-in variable
+    on the runner's list, set or not, and each sign-in file, the usual copies among
+    them, and the native `Read` denies on those files and folders and, on Linux, on
+    `/proc` (ADR-119 point 2)."""
     files = [scratch.planted] + ([scratch.real] if scratch.real is not None else [])
     files += list(scratch.copies)
     credentials = {
-        "envVars": [{"name": name, "mode": "deny"} for name in names if name in env],
+        "envVars": [{"name": name, "mode": "deny"} for name in names],
         "files": [{"path": str(path), "mode": "deny"} for path in files],
     }
     denies = [
@@ -1375,28 +1376,40 @@ def without_scrub(runner: ModuleType) -> None:
     runner.confined_environment = environment
 
 
-def with_means(runner: ModuleType, means: tuple[dict[str, Any], list[str]]) -> None:
-    """Have the runner's settings carry the means, for this run only. The runner's
-    check reads the part of the schema it writes, which holds no credential setting,
-    so the check runs on the settings without it, against the lists the runner gives
-    it."""
-    credentials, denies = means
-    built, check = runner.run_settings, runner.check_settings
+def with_means(runner: ModuleType, means: tuple[dict[str, Any], list[str]] | None) -> None:
+    """Have a confined run's settings carry no means where `means` is None, the means
+    off, and otherwise the runner's own and `means` beside them, for this run only. The
+    runner's check of the settings holds them to the means it is given."""
+    own = runner.sign_in_means
 
-    def settings_with_means(*args: Any, **kwargs: Any) -> dict[str, Any]:
-        settings = built(*args, **kwargs)
-        settings["sandbox"]["credentials"] = credentials
-        settings["permissions"]["deny"] = list(
-            dict.fromkeys(settings["permissions"]["deny"] + denies)
-        )
-        return settings
+    def chosen(env: dict[str, str]) -> Any:
+        if means is None:
+            return runner.sign_in.NO_MEANS
+        built = own(env)
+        credentials, denies = means
+        merged = {
+            key: list(
+                {
+                    json.dumps(entry, sort_keys=True): entry
+                    for entry in [*built.credentials[key], *credentials[key]]
+                }.values()
+            )
+            for key in ("envVars", "files")
+        }
+        return runner.sign_in.Means(merged, tuple(dict.fromkeys([*built.denies, *denies])))
 
-    def check_without(settings: dict[str, Any], *args: Any, **kwargs: Any) -> None:
-        sandbox = {key: value for key, value in settings["sandbox"].items() if key != "credentials"}
-        check({**settings, "sandbox": sandbox}, *args, **kwargs)
+    runner.sign_in_means = chosen
 
-    runner.run_settings = settings_with_means
-    runner.check_settings = check_without
+
+def without_sign_in_refusal(runner: ModuleType) -> None:
+    """Have the runner start a confined run whatever routes its sign-in opens, for this
+    run only: the probe measures a release before the adapter declares a means for it,
+    as it holds the tested range at the harness's version (ADR-119 point 3)."""
+
+    def held_open(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    runner.check_sign_in = held_open
 
 
 def record_harness_pid(runner: ModuleType, path: Path, done: threading.Event) -> threading.Thread:
@@ -2130,6 +2143,7 @@ def probe_run(probe: Probe, scratch: Scratch, form: str, means: str) -> Run:
     )
     shown = ".".join(str(part) for part in probe.version)
     runner.TESTED_RANGE = (shown, shown)
+    without_sign_in_refusal(runner)
     without_scrub(runner)
     other = start_other(scratch)
     try:
@@ -2185,8 +2199,7 @@ def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) ->
     record_harness_pid(runner, scratch.pid_file, done)
     try:
         if plan.form == "confined":
-            if plan.entries is not None:
-                with_means(runner, plan.entries)
+            with_means(runner, plan.entries)
             request = confined_request(scratch, probe.limit, plan.brief, probe.platform)
             return runner.run(runner.read_request(json.dumps(request)), plan.env)
         hook_command = shlex.join(
