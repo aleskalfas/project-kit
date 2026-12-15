@@ -9,9 +9,10 @@
   capability's, so no validation reads it as an idea's file. The README lists its fields.
 - **The readable document** (`.md`) and **the page that prints** (`.html`), both laid out
   from one list of sections (`sections`), so every form of one version says the same. Each
-  opens with the version, the day and the person, and a line saying the command wrote it
-  and that a change belongs in the idea. Their layout is for reading and is promised to no
-  one.
+  opens with the version, the day and the person, the hand-off's purpose, and a line saying
+  the command wrote it and that a change belongs in the idea. Each open assumption says what
+  the first build needs, or that it is not yet said (DEC-008 point 5). Their layout is for
+  reading and is promised to no one.
 - **The page loads nothing.** Its style is inline, a content security policy that allows
   no source keeps any resource from loading, every text in it is escaped, and a source is
   a link, never a resource the page loads, and a link only where its address is the web's.
@@ -28,7 +29,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from _lib import grid, layout
+from _lib import first_build, grid, handoff_purpose, layout
 from _lib.fingerprint import Fingerprint
 from _lib.handoff_changes import Changes
 from _lib.reading import as_list, as_mapping
@@ -103,6 +104,11 @@ class Handed:
     @property
     def heading(self) -> str:
         return f"version {self.version}, handed over {self.day} by {self.by}"
+
+    @property
+    def purpose(self) -> str:
+        """The hand-off's purpose, in words."""
+        return handoff_purpose.words(self.content.get("purpose"))
 
     def document(self) -> dict[str, Any]:
         """The `.json` file's fields."""
@@ -301,6 +307,9 @@ def _assumptions(content: Mapping[str, Any]) -> Section:
         out.add(f"kind: {_said(held.get('kind'))}; from {_said(held.get('source'))}", 1)
         tested = held.get("tested_by")
         out.add(f"tested by: {_said(tested)}" if tested else "tested by no experiment yet", 1)
+        if "first_build" in held:
+            needs = first_build.words(held.get("first_build"))
+            out.add(f"what the first build needs: {needs}", 1)
     if not out.items:
         out.add("No assumption is listed yet.")
     return out
@@ -411,7 +420,7 @@ def _unproven(content: Mapping[str, Any]) -> Section:
     if not out.items:
         out.add("Every assumption is supported or refuted.")
     else:
-        out.add("A first version is built to test these, the riskiest first.")
+        out.add("The first build is built to test these, the riskiest first, as each says above.")
     return out
 
 
@@ -430,6 +439,8 @@ def markdown(handed: Handed, laid: Sequence[Section]) -> str:
         f"# `{handed.variant}`: {_md(handed.heading)}",
         "",
         f"The specification of `{handed.variant}`, of the idea `{handed.idea}`.",
+        "",
+        f"**{_md(handed.purpose)}**",
         "",
         f"_{WRITTEN_BY}_",
     ]
@@ -474,6 +485,7 @@ def page(handed: Handed, laid: Sequence[Section]) -> str:
         f"<h1>{_e(title)}</h1>",
         f'<p class="heading">The specification of {_e(handed.variant)}, of the idea '
         f"{_e(handed.idea)}.</p>",
+        f'<p class="heading">{_e(handed.purpose)}</p>',
         f'<p class="note">{_e(WRITTEN_BY)}</p>',
     ]
     for section in laid:
