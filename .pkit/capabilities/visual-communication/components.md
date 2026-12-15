@@ -37,6 +37,10 @@ pkit:
         - tests/fixtures/visual-communication/drawings/cover.yaml
         - tests/visual_engine.py
         - tests/test_visual_communication_scene.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/catalogue.py
+        - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
+        - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-entry.yaml
+        - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-case.yaml
       record:
         - visual-communication:DEC-001#4
         - visual-communication:DEC-001#6
@@ -165,6 +169,9 @@ pkit:
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#4
         - visual-communication:DEC-085#3
+        - visual-communication:DEC-092#1
+        - visual-communication:DEC-092#2
+        - visual-communication:DEC-092#5
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -207,7 +214,7 @@ One model binds every component. A pattern, an item component and a block are ro
 - **A pattern** arranges items. It has a `repeat` part over a list of the content, and decides how its items lie. `tests/steps` is a pattern.
 - **An item component** draws one item of a list. The pattern names its default in `draw`. Content may name another for the whole list, in a field the pattern declares for the list ([Lists](#lists)). An item may name its own in `use`, a pattern included. Which of them draws an item is in [Repeating over a list](#repeating-over-a-list-row-and-column).
 - **A block** is a small component, such as a card, that a pattern draws its items with, or that content places alone (DEC-007 point 1). `tests/card` and `tests/picture` are blocks.
-- **A top component** declares `layouts`. A piece names one as its top ([`piece.yaml`](files.md#pieceyaml)). The foundations' `figure` is one, with one layout. Their `deck` is one whose layouts are the forms its pages take, a cover and a slide. Their `site` is one too, whose pages are web pages ([The foundations](files.md#the-foundations), [Layouts](#layouts)).
+- **A top component** declares `layouts`. A piece names one as its top ([`piece.yaml`](files.md#pieceyaml)). The foundations' `figure` is one, with one layout. Their `deck` is one whose layouts are the forms its pages take, a cover and a slide. Their `site` is one too, whose pages are web pages. Their version being built adds `catalogue`, which marks one list as its catalogue's and draws each component it lists in its cases ([The foundations](files.md#the-foundations), [Layouts](#layouts), [Fields](#fields)).
 - **A local component** belongs to one piece. Its `use` is `piece/<component>`, and a library component's is `<library>/<component>` ([Shapes](files.md#shapes)), or in a piece its place's, below ([A part by its place](#a-part-by-its-place)). The lock alone says which version of a library is read ([The lock](files.md#the-lock)).
 
 ### A part by its place
@@ -291,12 +298,19 @@ The status says what the component's library promises (DEC-003 point 7), which a
 - **`items`, `minItems` and `maxItems`:** what a list holds, and how many. **`enum` and `const`:** the values a field may hold.
 - **`description`,** and **`x-pkit-prose: true`,** which marks a field that holds prose. No command reads the mark.
 - **`x-pkit-pages: true`,** which marks the list field of a top that holds its pages, where its layouts are its pages' forms ([Layouts](#layouts)).
+- **`x-pkit-catalogue: true`,** which marks the list field of a top that is its catalogue's list, below.
 - **`x-pkit-runs: [<word>, ...]`,** which marks a *field of runs*, below.
 - **`x-pkit-paths: true`,** which marks a *field of paths*, below.
 - **`$ref`:** a reference that starts with `#/`, read within the component's own `fields`.
 - **`additionalProperties`:** only `false`. Leaving it out means the same.
 
 A field whose `type` is `array`, or a list of types that holds it, such as `[array, null]`, is a *list field*. A `repeat` part draws its items, and an option may name one of them. How content is judged against `fields` is in *checks*. A list field whose schema admits entries that are not mappings, such as texts, and that carries neither `x-pkit-runs` nor `x-pkit-paths`, holds no items, runs or paths: content that gives one is read against the field's schema alone, so nothing the format gives a list, such as an item's id or a path's check, reaches it. The check asks the component's releaser for attention (`list-unmarked`, DEC-056 point 5).
+
+A *catalogue's list* is the list field whose items name the components a catalogue draws, each in the cases the piece's `cases` spreads (DEC-092 point 1; [A catalogue's cases](files.md#a-catalogues-cases)).
+
+- **One at most, on a top.** The mark lies on one of a top's own list fields, never below a field nor on the schema of all the fields, and never on the field that holds the top's pages. A component that is no top marks none. A top's own drawing of a layout, and a brand's, read the mark of the top that declares the layout.
+- **Drawn only through `:cases`.** No part repeats over the marked list itself: a part that repeats over `:cases` draws it ([Repeating over a list](#repeating-over-a-list-row-and-column)). The top may declare the list's component field under `lists`, as for any list.
+- **What is refused** when the component is read: a mark below a field or on the schema of all the fields, a mark on a component that is no top, two marked fields, a marked field that is no list field or that holds the top's pages, and a part that repeats over the marked list.
 
 A *field of runs* is a field of text whose content may give it as *runs*: spans of its text, each set in a style of its own, such as the prompt, the command and the comment of a terminal's line (DEC-012 points 1 and 2). How content gives runs is in [content files](files.md#content-files).
 
@@ -518,7 +532,7 @@ parts:
 ```
 
 - **A key both declare.** Where an item's component declares a field or an option named as an arrangement field of the item's list, neither reads the key on that item. The component's field stays unfilled, and the arrangement field takes its default. Named as an end field, the tie lacks that end, and is left out. The check reports such a key (*checks*).
-- **What is refused** when the component is read: an entry for a list no part of the component repeats over, or for the field that holds a top's pages ([Layouts](#layouts)); a component field that is no field of the component, holds a list, takes runs, or is placed or passed on by a part; an arrangement field with no word, a word twice, or a reserved key's name; a weight whose shares miss a word, name another, or are not above zero; a second weight; and `sizes: shares` on a part whose list has no weight. So is `ends` that are not two names, no reserved key's, each once, and none an arrangement field of the list.
+- **What is refused** when the component is read: an entry for a list no part of the component repeats over, save its catalogue's list, which a part over `:cases` draws, or for the field that holds a top's pages ([Layouts](#layouts)); a component field that is no field of the component, holds a list, takes runs, or is placed or passed on by a part; an arrangement field with no word, a word twice, or a reserved key's name; a weight whose shares miss a word, name another, or are not above zero; a second weight; and `sizes: shares` on a part whose list has no weight. So is `ends` that are not two names, no reserved key's, each once, and none an arrangement field of the list.
 
 ### Exposes
 
@@ -627,7 +641,7 @@ A brand may hold a drawing of its own of a layout of a top, as a component of th
 - **What it takes.** It declares nothing the content gives. It takes the layout's slots and the lists the layout declares for them, the top's other fields, its options with their words, its states and its colour, so its file holds none of `fields`, `options`, `states`, `colour`, `lists`, `layouts` and `ends`. Content is written against the top, whichever drawing draws it.
 - **What it holds.** Its `about`, its `parts`, its own `values`, its own `tokens`, the parts it `exposes`, by the names the top exposes them by, and the size it asks for. It reads none of the top's component tokens ([Tokens](#tokens)), and carries no `status` ([A component's file](#a-components-file)).
 - **The sizes it writes** (DEC-034 point 2). A drawing of a page's form writes its page's height alone, `preferred: {height: <formula>}`, as the layout's own drawing does. It must write it where the top asks for no height, and may where the top asks for one, by a formula or through its [physical size](#a-physical-size). It writes no width, since a page gets the top's. A drawing of a top whose one layout is the whole top writes its own `preferred`, whole: the top's parts are that layout's drawing, so the size the top asks for is its drawing's. Where that top declares a physical size, the drawing writes no height: the engine sets it from the width the drawing asks for, in the size's proportion, and a height the drawing writes is refused and not read.
-- **What shows a field is named after it** (DEC-034 point 5). Each field it shows is shown by a part named after the field, and a part named after a field shows that field. A part *shows* a field where it places the field's component, draws its text or the picture it names, or repeats over it. A field shown only through a component it places by `use`, which shows it one level down, breaks the rule.
+- **What shows a field is named after it** (DEC-034 point 5). Each field it shows is shown by a part named after the field, and a part named after a field shows that field. A part *shows* a field where it places the field's component, draws its text or the picture it names, or repeats over it, or, for the list a top marks as its catalogue's, repeats over `:cases`. A field shown only through a component it places by `use`, which shows it one level down, breaks the rule.
 - **Where it fits.** It *takes* a field where a part of it shows the field, or passes it on, where the content gives it; a word the content chose for an option, where a switch or a `when` of it reads that word; a part the content's `override` points at another role, where it paints that part; each part the top exposes, where a component places the top; a run's word, where a text that shows the field chooses by the field's words, and the first word alone where none does; and each end of the ties it draws, where the end is found under it. It takes no word that a switch of it leaves out, the default word of an option included, and no run of a field it passes on, so it then takes the field's text alone (DEC-012 point 2). A part that a `when` leaves out at a key, such as one a size hides, takes nothing there. A drawing takes every state, since a state gives its colour by the top's states. It *fits* an instance where it takes all of it in every language the piece holds and at every key over the size axes the piece names (DEC-034 point 6).
 - **Where it does not fit,** the top's own drawing draws that instance, whole, in every language and at every key, and the piece states it ([Checks](checks.md)). The engine places the piece in each language and at each key before it draws any scene, so a preview of one language at one size is drawn by the drawing chosen for the whole piece.
 - **Along a chain of brands** (DEC-009 point 4). A brand *serves* a top where it holds a drawing of one of the top's layouts, or holds the top itself. Under a brand built on a base, the brand nearest the root that serves a top keeps its form: its drawings draw, and the top's own drawing draws each layout it leaves. A brand built on it draws none of that top, and each piece under it states each drawing of it that draws nothing ([Checks](checks.md)). A brand built on a base that serves no layout of a top draws the top by its own drawings.
@@ -843,6 +857,7 @@ The part's *layout operator*, `row` or `column`, lays the items along a line, ac
 - **An item that `cross-size` sizes** asks for its size as before, and the check takes it to ask across for more than zero besides. Where the formula gives it less than it asks for, zero or less included, it is reported at the content as a component that gets less than it asks for. Where it gives zero or less, the item gets zero, so its frame never inverts. Ties, references, the checks and every renderer read its frame as any item's (DEC-038 points 5 and 6).
 - **In the starter,** `layers` with `shape: steps` lays its levels with `align-items: center` and `cross-size: "=levels.width * (:places + :place) / (2 * :places)"`. In a column 400 px wide, of four levels the first is 250 px wide and the last 400 px.
 - **In the tests' figure,** where `@space.2` is 8 px, `tests/steps` lays three steps with `row: {gap: "=gap", sizes: equal, align-items: stretch}` in a row 608 px wide. Each step is 197.33 px wide, and as tall as the tallest.
+- **Over `:cases`** (DEC-005 point 2, DEC-092 point 5). In a top that marks a list as its catalogue's, and in a drawing of one of its layouts, the top's own or a brand's, `repeat: ":cases"` draws `draw` once for each entry of the list `:cases`, an entry for each item of the marked list, in its order. An entry holds `id`, `component` and `cases`, and the component `draw` names repeats over its `cases` in turn, each a case with `id`, `label` and `case`, the item's component drawn in that case, which its drawing places in a slot ([A catalogue's cases](files.md#a-catalogues-cases)). An item that is not a mapping, repeats an id, names no component, or names a component that takes ends, is reported and left out. A component drawn in a case reads `:index` and `:count` as a list's one item, 1. The part shows the marked list, so it takes that field's name. `:cases` read in any other component is refused (`cases-read`), and so is a part that repeats over the marked list itself (`cases-list`). The foundations' `catalogue` repeats `foundations/catalogue-entry` over it, which repeats `foundations/catalogue-case` over each entry's cases, a case's label over the component drawn in it.
 - **Over a list of ties,** the part takes neither `row` nor `column`. Each tie lies in the part's whole frame, by default the component's, and is drawn between its ends ([Ties and connectors](#ties-and-connectors)). A tie whose component takes no ends is left out.
 
 **A list that changes direction** has two `repeat` parts over it, a `row` and a `column`, each with a `when` by a size ([Switches](#switches)). At each mode, exactly one of them says yes, so each item is drawn once. `tests/steps` could lay its steps down a phone:
@@ -975,6 +990,7 @@ The *scene* is every element's final frame, values and source, for one language 
 - **Each scene reads each role at its key.** So a frame, a width or a text's lines may differ from one size to another.
 - **And each switch on a size at its key.** So a part drawn at one size may be hidden at another, and a list may change direction ([Switches](#switches)).
 - **A piece drawn only in each size axis's default** has one scene for each language, at the key `default`.
+- **`all` on an axis** names every mode the piece's brand, or a brand it builds on, gives there, its default among them, read under the piece's lock before any scene is computed, so nothing the engine computes sees the word. On a size axis the brand gives none of, the piece is drawn at the axis's default. The search for a lock reads the modes of each candidate's brand instead ([The lock](files.md#the-lock); DEC-005 point 6, DEC-021 point 7).
 - **A picture role stays its role,** as a colour does. For each combination it draws, the engine takes the role's file from the brand's values, and hands it to the renderer (DEC-025 point 7).
 
 A scene is computed, never committed. Under one release of the capability, the same files and facts give the same scene on every machine.
@@ -1080,6 +1096,7 @@ Every element carries its *trace*, an id that comes from the path of instances, 
 - **The top component's** id is its component's name: `figure`.
 - **A part's** id is its component's id, `/`, and the part's name: `figure/body`. A component placed by `use` or `slot` takes its part's id.
 - **An item's** id is its `repeat` part's id followed by `[<id>]`, or by `#<place>`, from 1, where the item has no id: `figure/body/steps[plan]`, `figure/body/steps#2`.
+- **A catalogue's entry and case** (DEC-092 point 5). An entry's step is its item's id, else its place in the marked list, so an item left out for a fault shifts no other's: `catalogue/components[button]`, `catalogue/components#2`. A case's step is its id within its entry's drawing, and its component's parts run below it: `catalogue/components[button]/cases[state_disabled]/case/label`.
 - **A page of a top whose layouts are its pages' forms** takes the top's id, `/`, and the field that holds the pages, followed by `[<id>]` or `#<place>` as an item's: `deck/slides[cover]`. Each part of its drawing takes the page's id: `deck/slides[cover]/title`.
 - **Under every drawing** (DEC-034 point 5). An instance of a layout keeps its id whichever drawing draws it, the top's own or a brand's: the top's name, or its page's path, never the drawing's name. What a field shows keeps the instance's id and the field's name, `deck/slides[cover]/title`, since each drawing shows it by a part named after the field. A drawing's other parts take ids of their own, which differ between drawings. The instance's group names the drawing that drew it as its `component`, `test-brand/cover`, with its brand's version, so each element traces back to its drawing.
 
@@ -1090,6 +1107,7 @@ Each drawn property names its source in `sources`:
 - **`content:<field path>`:** a field of the content, such as `content:body.steps[plan].head`. The path names the keys the content file writes, joined by `.`, an item of a list as `[<id>]`, or as `#<place>` from 1 where it has no id. It names the list field, where a trace id names the `repeat` part. Under a `use` part that passes a field on under another name, at any depth, it keeps the name the content file writes. A value an item takes from its list's component field names that field, such as `content:body.kind.tone`. A run of a list of runs is named by its place among its field's runs, as an item with no id: `content:body.say#2`. The run's style comes from `<its source>.style` where it names one, and its family from `<its source>.concept`.
 - **`fact:<word>`:** a fact a text shows, such as `fact:version`, whether a stand-in or real text fills it, or `fact:page`, the number of the page it lies on ([The facts of an export](#the-facts-of-an-export)).
 - **`option:<name>`:** a value a switch on that option chose.
+- **`case:<id>`:** a value a catalogue's case set: a case's label and id, and a property that the case's state or option word sets, such as the word of an option the case spreads or a paint its state's family gives (DEC-092 point 5). A case's fields keep their item's key path in the content file, so their sources name the item, as `content:components[button].label`, and an entry's `component` names the item's `use`.
 - **`size:<axis>`:** a value a switch on that size axis chose, such as `size:device`.
 - **`:as`:** a value a switch on `:as` chose, by whether its instance is a page ([Switches](#switches)). It is a kind of its own, and names neither value.
 - **`default:<library>/<component>`:** the component's own value, such as the picture file an image names by `file`. A field that a `use` part does not pass on is the placing component's, which gives it nothing.
