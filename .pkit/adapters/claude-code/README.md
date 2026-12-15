@@ -66,6 +66,8 @@ pkit:
         - ADR-107
         - ADR-110
         - ADR-118
+        - "ADR-122#1"
+        - "ADR-122#5"
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"

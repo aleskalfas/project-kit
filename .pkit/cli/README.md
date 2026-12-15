@@ -224,6 +224,10 @@ pkit:
         - "ADR-110#4"
         - "ADR-110#5"
         - "ADR-118#2"
+        - "ADR-122#1"
+        - "ADR-122#3"
+        - "ADR-122#5"
+        - "ADR-122#6"
       artefact:
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#an-undefined-category
@@ -2531,7 +2535,7 @@ Runs the command that the entry `<entry>` of the data point `<address>` names, a
 - **It resolves the point** as `connections resolve` does, from the working tree, the run cache inside a run of `pkit validate` included. A point that does not resolve is refused, whatever the entry.
 - **It takes the entry,** and refuses one the point does not hold, one resolution set aside and one the judgement of its command refuses. Validation reports each such entry, so the means refuses nothing validation passed, and runs nothing validation reports.
 - **It reads the input,** one JSON document on standard input, read whole before anything runs, and gives the command the bytes it read. It checks only that they are one document. What the input holds is the point's schema's to define, and the consumer's to compose.
-- **It runs the command** under the query policy: from the project root, with `--json` alone, no shell command built, the offline marker set, and the base override and the change's own head removed. A project's file runs as the working tree holds it, its interpreter line choosing what runs it.
+- **It runs the command** under the query policy: from the project root, with `--json` alone, no shell command built, the offline marker set save as the next point says, and the base override and the change's own head removed. A project's file runs as the working tree holds it, its interpreter line choosing what runs it.
 - **A command that reads over the network** ([ADR-122](../../tech-docs/architecture/decisions/ADR-122-networked-slot-commands.md)), one that carries `query-contract: networked`, on a point whose declaration accepts it, starts with `PKIT_OFFLINE` removed and `UV_OFFLINE=1` kept. The call is held offline where `PKIT_OFFLINE` holds a value that is not empty in the means' own environment, as it does inside every query and every confined agent run: then the means judges the entry as for any call, starts nothing, writes no line announcing a run, and ends `not-started`, its `why` naming the marker. Where the point does not accept such a command, the judgement refuses the entry as it refuses one without the declaration.
 - **The bound** is the longer of the entry's bound and `--bound`, the bound the project sets in the consumer's own file. A shorter `--bound` is not applied and is no error. Inside another bounded run, the bound is capped by the time the caller has left. Past it, the command's whole process group is stopped.
 - **A person sees the run.** Just before the command starts, the means writes one line on its standard error naming the point, the entry and the bound applied, with where it came from. It then passes on what the command writes on standard error, line by line as it arrives, every terminal escape sequence and control character removed. What the command prints on standard output reaches the consumer only inside the envelope.

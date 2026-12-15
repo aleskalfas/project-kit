@@ -48,6 +48,8 @@ pkit:
         - ADR-102
         - ADR-103
         - ADR-109
+        - "ADR-122#1"
+        - "ADR-122#5"
       artefact:
         - .pkit/decisions/README.md#checking-a-changes-numbering
 ---

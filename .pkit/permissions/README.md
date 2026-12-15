@@ -46,6 +46,7 @@ pkit:
         - ADR-066
         - ADR-095
         - ADR-099
+        - "ADR-122#1"
       artefact:
         - .pkit/cli/README.md#surface
         - .pkit/cli/README.md#agents-rules-capabilitycommand---agent-agent---json
@@ -480,7 +481,7 @@ A command that starts agents nobody can answer during their runs may confine eac
 **The run's privileges take the catalog's entry shape, with three forms of their own,** which only a run fills in. They live in the run's file and never in the session catalog:
 
 - `args`: the words a command starts with after its `cmd`, where `{working-copy}` and `{workspace}` stand for the run's folders, as in `git -C {working-copy} log`. A path-scoped privilege names those folders too.
-- `kit`: `reading`, the backbone's reading commands, or `queries`. `queries` gives each command another installed component declares a query with `query-contract: true`, as `pkit <component or alias> <command>`. The backbone fills in both from the commit. `reading` leaves out `pkit connections run`, so it starts no command that reads over the network ([ADR-122](../../tech-docs/architecture/decisions/ADR-122-networked-slot-commands.md) point 1).
+- `kit`: `reading`, the backbone's reading commands, or `queries`. `queries` gives each command another installed component declares a query with `query-contract: true`, as `pkit <component or alias> <command>`. The backbone fills in both from the commit. `reading` leaves out `pkit connections run`, so it starts no command that reads over the network.
 - `except`: a call the rest of the recognizer matches, or every call where it has no other key, that none of the named privileges recognizes.
 
 **How the projection holds each deny.** The first deny becomes an allowlist: each privilege it leaves open, in a native rule's form. The other denies are the run's floor, and the session model's denies for every agent or for the run's agent. Each is held in one of two ways:
