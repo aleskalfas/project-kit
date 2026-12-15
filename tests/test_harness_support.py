@@ -98,9 +98,13 @@ def _load(path: Path, name: str) -> ModuleType:
     return module
 
 
-def test_the_confined_runs_version_bound_is_the_runners_tested_range() -> None:
+def test_the_confined_runs_version_bound_is_the_runners_tested_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Only the author who ran the probe widens either (COR-047 point 2, ADR-066
     point 12): the declaration claims the versions the runner admits, no more."""
+    # The runner imports its sign-in module by name from its own folder.
+    monkeypatch.syspath_prepend(str(ADAPTERS / "claude-code"))
     runner = _load(ADAPTERS / "claude-code" / "run-agent.py", "claude_code_runner_for_support")
     document = harness_support.load_declaration(REPO, "claude-code")
     assert document is not None
