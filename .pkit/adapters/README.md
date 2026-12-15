@@ -348,6 +348,7 @@ A start report that does not match the run's settings ends the run at once, as `
   - only its own settings, and a checked definition
   - no flag, setting, definition field or variable that bypasses the run's rules
   - the run's rules as native rules, which fail closed
+  - the part of the offline marker a command reads, `PKIT_OFFLINE`, kept in the harness's environment where the backbone set it. So the run is held offline ([ADR-122](../../tech-docs/architecture/decisions/ADR-122-networked-slot-commands.md) point 1).
   - the shell writing only the workspace, and reaching no host
 
 What the backbone does around a confined run, and the command itself, are [the CLI reference's, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. The Claude Code adapter's runner is `run-agent.py` ([its README, "The agent runner"](claude-code/README.md#the-agent-runner-run-agentpy)).

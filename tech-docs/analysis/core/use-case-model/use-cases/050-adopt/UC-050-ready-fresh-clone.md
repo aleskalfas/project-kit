@@ -108,7 +108,7 @@ pkit:
 
 - the [skills](../../../glossary.md#term-skill--skill) and [agent definitions](../../../glossary.md#term-agent-definition--agent-definition) are deployed where the [harness](../../../glossary.md#term-harness--harness) reads them
 - the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace) exists
-- each [query command](../../../glossary.md#term-query-command--query-command) answers offline
+- each [query command](../../../glossary.md#term-query-command--query-command) runs with no dependency to fetch, and one that needs no network answers offline
 
 **Minimal guarantees:**
 
