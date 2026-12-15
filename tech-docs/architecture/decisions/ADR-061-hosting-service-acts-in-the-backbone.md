@@ -38,7 +38,7 @@ The acts that land a pull request are computed in one backbone module and nowher
 `pkit repository` answers from the project's declaration and git's local references, the remote-tracking reference first and the local branch only where there is no remote (COR-054 points 2 and 5), so it needs no network. The comparison the cross-repository guard makes (point 6) is read there too, because it is local in the same way: it answers from the session's anchor and the repository's own git configuration. A pull request's state is a fact held by the hosting service: it is read over the network and can change between two readings. So the two commands stay apart:
 - nothing under `repository` reaches the hosting service;
 - a reading of the default branch never falls back on the service's answer (COR-054 point 4);
-- no command bound by the query contract, which is bounded, deterministic, needing no network and read-only (ADR-057 point 3), calls `pull-request`: all its subcommands reach the network, and some change the service.
+- no command bound by the query contract's offline value, which is bounded, deterministic, needing no network and read-only (ADR-057 point 3), calls `pull-request`: all its subcommands reach the network, and some change the service. A command bound by its networked value, which reads over the network and changes nothing in the system it reads, may call the readings (point 6), and never the wait or a subcommand that changes the service (refinement per [ADR-122](ADR-122-networked-slot-commands.md) point 1).
 
 ### 3. GitHub only, through `gh`, labelled, provisionally
 
