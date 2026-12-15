@@ -1,0 +1,31 @@
+# A variation (product-development DEC-006 point 4): one way of carrying a product's idea out.
+#
+# - `id` — the product's id, `va`, its number within the product and a slug naming it,
+#   `<product>--va-<number>-<slug>`, which the file's name repeats:
+#   `<location>/products/<product>/<id>.yaml`.
+# - `idea` — its idea, in a sentence or two.
+# - `states` — each state, in the order it was set, the latest being its state: `tried`, with
+#   `why` when it is tried again; `set-aside`, with `why`; `folded-in`, with `why`; or
+#   `split-off`, with `why` and the new `product`'s id, as text. The last two are final. Each
+#   keeps who set it and the moment, under `by` and `at`.
+#
+# It shares the product's skeleton: the shaping points that belong to it name it under their
+# `variations`. `pkit product shaping variation new` writes it, tried, on the person's yes, and
+# `set-aside`, `try-again`, `fold-in` and `split-off` add a state, each on the person's word. The
+# body below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:variation
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: bike-repair--va-001-repair-van
+idea: A repair van that comes to the rider, carrying the parts most repairs need
+states:
+  - state: tried
+    by: A. Person
+    at: "2026-12-15T09:00:00+01:00"
+  - state: set-aside
+    why: The van cannot park where most riders break down
+    by: A. Person
+    at: "2026-12-15T11:30:00+01:00"

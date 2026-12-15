@@ -2,7 +2,7 @@
 
 A *principle use* is a principle in one product, with the person's argument that it works there ([product-development:DEC-001-product-development-discipline] point 6). A *product choice* is one thing the product is or does, such as the home screen showing progress first, and names the principle uses, qualities and factors it rests on (DEC-001 point 1). A product choice names a principle use, never the bare principle, so a principle reaches a product's choices through the argument that it works there ([product-development:DEC-002-product-data-model] point 9).
 
-Both rest on what comes before them in the chain: the principles, as `principles.md` records them, and the product with its intended experience, qualities and factors, as `context-and-experience.md` sets them up.
+Both rest on what comes before them in the chain: the principles, as `principles.md` records them, the product with its intended experience, qualities and factors, as `context-and-experience.md` sets them up, and what the product is, its shaping, as `shaping.md` works it out. A principle use is argued on a shaped product, not on a first idea. How a settled shaping point leads into a principle use or a product choice is not decided yet ([product-development:DEC-006-shaping-a-product], "Not decided here"), so neither names one: say so where the person asks.
 
 ## 1. Argue a principle use
 

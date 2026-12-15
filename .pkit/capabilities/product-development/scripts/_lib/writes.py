@@ -76,9 +76,12 @@ def _another_kind(root: Path, folder: str) -> str | None:
 
 
 def _copy_of_ours(root: Path, rel: str) -> bool:
-    """Whether `rel` is the Markdown copy of a file that names a schema of the capability's."""
+    """Whether `rel` is the Markdown copy of a file that names a schema of the capability's, or of
+    a product's shaping."""
     if not rel.endswith(layout.COPY_SUFFIX):
         return False
+    if layout.is_shaping_copy(rel):
+        return True
     record = f"{rel.removesuffix(layout.COPY_SUFFIX)}{layout.SUFFIX}"
     return layout.schema_named(root, record) is not None
 

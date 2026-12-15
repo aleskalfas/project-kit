@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "product-shapes.schema.json",
   "title": "Shared shapes of the product-development capability's files",
-  "description": "The shapes every schema of the capability shares, so each is written once: the ids and the references between files (product-development DEC-002 point 6; DEC-005 points 1 and 2), a product's among them, a calendar day and who acted (point 10), a person's words, a fingerprint, and the person's confirmation that a judgement still holds (point 7). Each reference is marked with the namespace it names, so the core's data validation resolves it (COR-029). The capability's Python reads the same patterns (`scripts/_lib/ids.py`), and a test holds the two equal. Each pattern that matches a whole value ends `$(?!\\n)`, so a validator that runs it with Python's regular expressions lets no final line feed through.",
+  "description": "The shapes every schema of the capability shares, so each is written once: the ids and the references between files (product-development DEC-002 point 6; DEC-005 points 1 and 2; DEC-006 points 2, 4 and 6), a product's among them, a calendar day, a moment and who acted (point 10), a person's words, a fingerprint, and the person's confirmation that a judgement still holds (point 7). Each reference is marked with the namespace it names, so the core's data validation resolves it (COR-029). The capability's Python reads the same patterns (`scripts/_lib/ids.py`), and a test holds the two equal. Each pattern that matches a whole value ends `$(?!\\n)`, so a validator that runs it with Python's regular expressions lets no final line feed through.",
   "$defs": {
     "segment": {
       "description": "One part of an id: words of lower-case letters and digits, the first beginning with a letter, joined by single hyphens (DEC-002 point 6). An origin is one segment.",
@@ -95,6 +95,33 @@
       "type": "string",
       "pattern": "^\\[exploration:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--ex-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\]$(?!\\n)"
     },
+    "shaping-point-id": {
+      "description": "A shaping point's id: its product's id, `--sp-`, its number within the product, of three digits or more, and a slug naming its question, such as `bike-repair--sp-004-how-fast-we-arrive` (DEC-006 point 2).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--sp-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+    },
+    "shaping-point-ref": {
+      "description": "A reference to a shaping point, by its id: `[shaping-point:<id>]` (COR-019; DEC-006 point 4). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029); that it names a skeleton point of the same product is the capability's check's to hold.",
+      "x-pkit-reference-namespace": "shaping-point",
+      "type": "string",
+      "pattern": "^\\[shaping-point:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--sp-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\]$(?!\\n)"
+    },
+    "variation-id": {
+      "description": "A variation's id: its product's id, `--va-`, its number within the product, of three digits or more, and a slug naming it, such as `bike-repair--va-002-cargo-bike-mechanic` (DEC-006 point 4).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--va-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+    },
+    "variation-ref": {
+      "description": "A reference to a variation, by its id: `[variation:<id>]` (COR-019; DEC-006 point 2). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029); that it names a variation of the same product is the capability's check's to hold.",
+      "x-pkit-reference-namespace": "variation",
+      "type": "string",
+      "pattern": "^\\[variation:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--va-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\]$(?!\\n)"
+    },
+    "split-from-id": {
+      "description": "The id of the record of where a product split off from a variation came from: the product's id and `--split-from`, such as `cargo-bike--split-from` (DEC-006 point 6).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--split-from$(?!\\n)"
+    },
     "study-slug": {
       "description": "A study, by the slug of its record in the evidence file of the folder that holds the research file, the form the evidence capability gives a record's id (DEC-002 point 8; evidence DEC-001). That the slug is a record there is the capability's check's to hold.",
       "type": "string",
@@ -109,6 +136,11 @@
       "description": "A calendar day, `YYYY-MM-DD`.",
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$(?!\\n)"
+    },
+    "moment": {
+      "description": "A moment: a calendar day, a time to the second and its offset from UTC, `YYYY-MM-DDTHH:MM:SS+HH:MM` or `Z` for UTC, so the states of a product's shaping keep their order across its files (DEC-006 point 2).",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|[+-][0-9]{2}:[0-9]{2})$(?!\\n)"
     },
     "person": {
       "description": "Who made a judgement, in words: a name, as version control names them.",
@@ -144,10 +176,10 @@
       }
     },
     "rests-on": {
-      "description": "The fingerprint of each record a record rests on, by that record's id, taken as the record was last written (DEC-002 point 7). It is kept beside the record's content, so no fingerprint of the record covers it.",
+      "description": "The fingerprint of each record a record rests on, by that record's id, taken as the record was last written (DEC-002 point 7), a shaping point's among them (DEC-006 point 7). It is kept beside the record's content, so no fingerprint of the record covers it.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:pri-[0-9]{3,}|fa-[0-9]{3,}|qu-[0-9]{3,}|pu-[0-9]{3,}|experience)$(?!\\n)"
+        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:pri-[0-9]{3,}|fa-[0-9]{3,}|qu-[0-9]{3,}|pu-[0-9]{3,}|sp-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*|experience)$(?!\\n)"
       },
       "additionalProperties": {
         "$ref": "#/$defs/fingerprint"

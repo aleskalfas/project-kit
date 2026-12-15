@@ -1,0 +1,22 @@
+# Where a product split off from a variation came from (product-development DEC-006 point 6).
+#
+# - `id` — the new product's id and `--split-from`, which the file's name repeats:
+#   `<location>/products/<product>/<id>.yaml`.
+# - `product`, `variation` — the original product's id and the variation's, as text, never as
+#   references, since no file of one product refers to another's records.
+# - `why`, `by`, `at` — why the person split it off, who did and the moment.
+#
+# `pkit product shaping variation split-off` writes it with the new product. The body below is
+# the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:split-from
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: repair-van--split-from
+product: bike-repair
+variation: bike-repair--va-001-repair-van
+why: The van is worth trying for riders out of town
+by: A. Person
+at: "2026-12-15T12:00:00+01:00"

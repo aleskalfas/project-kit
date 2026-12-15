@@ -8,8 +8,10 @@ product, a study a research file or a research note names that the evidence file
 holding what it serves does not hold, and a research file, a findings file or a research note
 serving, or a record or a note set aside naming, a kind of record the location holds none of, which
 the core only warns of, and an exploration following a report or a lead that does not
-resolve; and, as a warning, each judgement that needs a look (`looks`), and each Markdown copy of a
-report or an exploration that differs from what it is generated from, or is missing (`copies`). What
+resolve; what a product's shaping holds broken (`shaping_checks`); and, as a warning, each
+judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
+product's shaping that differs from what it is generated from, or is missing (`copies`,
+`shaping_copy`). What
 is at risk, a factor's support and the findings taken against an earlier version are the status's,
 never the check's. Each finding's label is listed in the README's "The check"."""
 
@@ -18,7 +20,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from _lib import config, copies, fingerprint, ids, kinds, layout, listing, looks, model, notes
+from _lib import (
+    config,
+    copies,
+    ids,
+    kinds,
+    layout,
+    listing,
+    looks,
+    model,
+    notes,
+    shaping_checks,
+    shaping_copy,
+)
 from _lib import location as locations
 from _lib.findings import ERROR, WARNING, Finding, ordered
 from _lib.reading import as_list, as_mapping
@@ -31,7 +45,16 @@ SHAPE = (
 )
 
 #: The kinds of a product's records, each kept in its product's folder.
-_OF_PRODUCT = (ids.EXPERIENCE_NAMESPACE, *ids.PRODUCT_KINDS, ids.EXPLORATION_NAMESPACE)
+_OF_PRODUCT = (
+    ids.EXPERIENCE_NAMESPACE,
+    *ids.PRODUCT_KINDS,
+    *ids.SLUGGED_KINDS,
+    ids.SPLIT_FROM_NAMESPACE,
+)
+
+
+#: What the person does to a record that needs a look, where it is not edited, by its kind.
+_LOOKED = {ids.SHAPING_POINT_NAMESPACE: "settle it again, set it aside or open it again"}
 
 
 @dataclass
@@ -74,6 +97,7 @@ def check(root: Path) -> Report:
             found.append(_serves_nothing(findings, model.FINDINGS_SERVE, served_id))
     found.extend(_notes(root, held))
     found.extend(_follows(held))
+    found.extend(shaping_checks.findings(held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
@@ -182,11 +206,11 @@ def _looks(held: model.Holdings) -> list[Finding]:
     for record_id, needs in looks.everything(held).items():
         for look in needs.looks:
             message = (
-                f"the {ids.spoken(needs.kind)} `{record_id}` needs a look: {look.said()}; edit it, "
-                f"or confirm that it still holds, `pkit product confirm {record_id} --because "
-                f"<reason>`"
+                f"the {ids.spoken(needs.kind)} `{record_id}` needs a look: {look.said()}; "
+                f"{_LOOKED.get(needs.kind, 'edit it')}, or confirm that it still holds, "
+                f"`pkit product confirm {record_id} --because <reason>`"
             )
-            place = f"{needs.record.rel}#/{fingerprint.RESTS_ON}/{look.ground}"
+            place = f"{needs.record.rel}#{look.place}"
             found.append(Finding(WARNING, place, message, "look"))
     return found
 
@@ -289,10 +313,12 @@ def _follows(held: model.Holdings) -> list[Finding]:
 
 
 def _copies(root: Path, held: model.Holdings) -> list[Finding]:
-    """Each Markdown copy of a report or an exploration that is missing, or differs from
-    what it is generated from, as a warning (DEC-002 point 11; DEC-005 point 2)."""
+    """Each Markdown copy of a report, an exploration or a product's shaping that is missing, or
+    differs from what it is generated from, as a warning (DEC-002 point 11; DEC-005 point 2;
+    DEC-006 point 8)."""
     found: list[Finding] = []
-    for rel, text in copies.expected(root, held).items():
+    expected = {**copies.expected(root, held), **shaping_copy.expected(held)}
+    for rel, text in expected.items():
         path = root / rel
         try:
             standing = path.read_bytes().decode("utf-8") if path.is_file() else None
@@ -302,8 +328,8 @@ def _copies(root: Path, held: model.Holdings) -> list[Finding]:
             continue
         said = "is missing" if standing is None else "differs from what it is generated from"
         message = (
-            f"the Markdown copy {said}: the commands write it again whenever its record or its "
-            f"exploration's reports change; until then, restore it from version control, such as "
+            f"the Markdown copy {said}: the commands write it again whenever what it is generated "
+            f"from changes; until then, restore it from version control, such as "
             f"`git restore {rel}`, and never edit it"
         )
         found.append(Finding(WARNING, rel, message, "copy"))

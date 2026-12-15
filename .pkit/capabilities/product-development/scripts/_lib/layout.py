@@ -7,7 +7,11 @@ evidence file, `evidence.yaml`, the evidence capability's, and its folder of res
 `notes/`, each note as `<id>.yaml` (DEC-003 point 1); each exploration in its product's
 folder as `<id>.yaml`, the reports it set aside in a research file beside it, and each report in the
 product's `notes/`, each exploration and report with its Markdown copy beside it, `<id>.md`, for the
-person to read (DEC-005 points 1 to 3); and the ids given, `numbering.yaml`, at the location's top.
+person to read (DEC-005 points 1 to 3); each shaping point and variation in its product's folder
+as `<id>.yaml`, the record of where a product split off from a variation came from as
+`<product>--split-from.yaml`, and the Markdown copy of the product's shaping beside them,
+`<product>--shaping.md` (DEC-006 points 2, 4, 6 and 8); and the ids given, `numbering.yaml`, at the
+location's top.
 A file is known by the schema it names, and a record by the id written in it, never by its path."""
 
 from __future__ import annotations
@@ -53,9 +57,25 @@ CHOICE = f"{CAPABILITY}:choice"
 FINDINGS = f"{CAPABILITY}:findings"
 NOTE = f"{CAPABILITY}:research-note"
 EXPLORATION = f"{CAPABILITY}:exploration"
+SHAPING_POINT = f"{CAPABILITY}:shaping-point"
+VARIATION = f"{CAPABILITY}:variation"
+SPLIT_FROM = f"{CAPABILITY}:split-from"
 
 #: The schemas of a product's own records, each in the product's folder.
-PRODUCT_SCHEMAS = (EXPERIENCE, QUALITY, FACTOR, PRINCIPLE_USE, CHOICE, EXPLORATION)
+PRODUCT_SCHEMAS = (
+    EXPERIENCE,
+    QUALITY,
+    FACTOR,
+    PRINCIPLE_USE,
+    CHOICE,
+    EXPLORATION,
+    SHAPING_POINT,
+    VARIATION,
+    SPLIT_FROM,
+)
+
+#: The name of a product's shaping copy, after the product's id (DEC-006 point 8).
+SHAPING_COPY = "--shaping.md"
 
 #: The schemas whose files belong in the location, and nowhere else (DEC-002 point 1).
 LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED, FINDINGS, NOTE, *PRODUCT_SCHEMAS)
@@ -113,6 +133,17 @@ def copy_path(record_rel: str) -> str:
     """Where the Markdown copy of the record whose file is `record_rel` lies: beside it, sharing
     its name."""
     return f"{record_rel.removesuffix(SUFFIX)}{COPY_SUFFIX}"
+
+
+def shaping_copy_path(location: str, product: str) -> str:
+    """Where the Markdown copy of the shaping of `product` lies: in its folder, named by its id."""
+    return f"{product_folder(location, product)}/{product}{SHAPING_COPY}"
+
+
+def is_shaping_copy(rel: str) -> bool:
+    """Whether `rel` lies where a product's folder keeps the Markdown copy of its shaping."""
+    path = PurePosixPath(rel)
+    return path.name == f"{path.parent.name}{SHAPING_COPY}" and path.parent.parent.name == PRODUCTS
 
 
 def numbering_path(location: str) -> str:

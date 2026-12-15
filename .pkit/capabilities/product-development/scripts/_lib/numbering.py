@@ -56,7 +56,13 @@ def next_number(
 def given(held: Holdings, numbering: str, number: int) -> dict[str, object]:
     """The content of `numbering.yaml` once `number` is given in `numbering`, every other line
     kept."""
-    highest = {**kept(held), numbering: number}
+    return given_all(held, {numbering: number})
+
+
+def given_all(held: Holdings, numbers: Mapping[str, int]) -> dict[str, object]:
+    """The content of `numbering.yaml` once the highest number of each numbering `numbers` names is
+    given, every other line kept."""
+    highest = {**kept(held), **numbers}
     return {
         "pkit_schema": layout.NUMBERED,
         "schema_version": 1,

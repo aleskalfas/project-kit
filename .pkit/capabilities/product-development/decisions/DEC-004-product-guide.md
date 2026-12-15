@@ -39,7 +39,7 @@ The skill holds every step and every rule on judgements, and the definition cite
 
 ### 3. It briefs in its first reply
 
-Its first reply, whatever the person's first message, says where the principles and products stand and what waits for the person, from `pkit product status`: the judgements that need a look, the choices *at risk* and the research notes that wait ([product-development:DEC-002-product-data-model] point 11). Then it answers the message.
+Its first reply, whatever the person's first message, says where the principles and products stand and what waits for the person, from `pkit product status`: the judgements that need a look, the choices *at risk*, the research notes that wait ([product-development:DEC-002-product-data-model] point 11), and the open shaping points and those that need a look (refinement per [product-development:DEC-006-shaping-a-product]). Then it answers the message.
 
 ### 4. Where no person answers, it writes nothing
 

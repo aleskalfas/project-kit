@@ -6,8 +6,9 @@ mapping, so a field left out and one written empty are one content; then the can
 the content, such as the fingerprints a record keeps of what it rests on, who judged it and when,
 and the person's confirmation that it still holds: a fingerprint of a principle, a factor or an
 intended experience covers its file but those, under `of: <kind>`, so one kind's fingerprint never
-stands for another's. The form's version fixes what each kind covers, and every form the capability
-shipped stays here."""
+stands for another's. A shaping point's covers less than its file: its question, its latest state
+and that state's answer (DEC-006 point 7). The form's version fixes what each kind covers, and every
+form the capability shipped stays here."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from _lib import ids, shaping
 from _lib.canonical import CanonicalError, utf8
 
 #: The form this version takes fingerprints with, and every form it can check one under.
@@ -63,7 +65,9 @@ def normalised(value: Any) -> Any:
 
 def covers(of: str, record: Mapping[str, Any]) -> dict[str, Any]:
     """What a fingerprint of the record `record`, of the kind `of`, covers: its file but its binding
-    and what it keeps beside its content."""
+    and what it keeps beside its content; for a shaping point, what `shaping.covered` names."""
+    if of == ids.SHAPING_POINT_NAMESPACE:
+        return {"of": of, "content": shaping.covered(record)}
     content = {key: value for key, value in record.items() if key not in (*BINDING, *BESIDE)}
     return {"of": of, "content": content}
 

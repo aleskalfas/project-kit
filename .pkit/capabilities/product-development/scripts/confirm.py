@@ -15,7 +15,9 @@ principle's or a factor's research file keeps on that study, given on an earlier
 takes the verdict's fingerprint again, so the verdict counts once more, and keeps the confirmation
 beside the verdict. One that needs no look is left as it is, and a principle or a factor, which
 rests on nothing, is refused without `--study`. The person's judgement: asked at a terminal, needed
-off one."""
+off one. A shaping point that needs a look is confirmed as any record is, its fingerprints taken
+again where its latest state and its replacement keep them, and its product's shaping copy written
+again (DEC-006 points 7 and 8)."""
 
 from __future__ import annotations
 
@@ -87,8 +89,10 @@ def _record(
         return
     confirmed = Confirmation(because, ctx.who, ctx.on.isoformat())
     retaken = resting.RETAKE[hit.kind](held, hit.record.data)
-    files.put(hit.record.rel, {**retaken, KEY: confirmed.as_data()})
-    title = hit.record.data.get("title")
+    record = model.Record(hit.record.rel, {**retaken, KEY: confirmed.as_data()})
+    files.put(record.rel, record.data)
+    recording.put_copies(files, held.with_record(hit.kind, record), record)
+    title = hit.record.data.get("title") or hit.record.data.get("question")
     called = f", {title}," if isinstance(title, str) and title else ""
     reasons = "; ".join(look.said() for look in found)
     acting.act(
