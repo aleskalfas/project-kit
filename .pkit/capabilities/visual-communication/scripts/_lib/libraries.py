@@ -503,7 +503,7 @@ class Held:
     def file_fault(self, name: str, version: Version) -> str | None:
         """Why a version held cannot be read as its folder names it, or None: its
         `library.yaml` cannot be read, or names another library or version than its
-        folder. Only its owner corrects that in a released version."""
+        folder. Only its releaser corrects that in a released version."""
         try:
             library = self.library(name, version)
         except LibraryError as exc:
@@ -679,7 +679,7 @@ class Held:
                     )
                 elif newer is not None:
                     # The number is no fault in the version, so the finding names no
-                    # version, which a released one would give to its owner: the project
+                    # version, which a released one would give to its releaser: the project
                     # corrects it, released or not (DEC-014 point 5, DEC-002 point 7).
                     found.append(
                         Finding(

@@ -68,7 +68,7 @@ point 5).
   foundations it locks: a library that is no notation, a file that cannot be read, a
   concept that maps to no colour family the foundations declare, a sign that cannot be read
   or an icon that is no closed outline within its square; and a concept that maps no sign,
-  which asks the notation's owner for attention (DEC-004 points 10 and 11, DEC-036 point
+  which asks the notation's releaser for attention (DEC-004 points 10 and 11, DEC-036 point
   8);
 - the ids in each content file, a list of runs or of paths skipped, and each content file
   against the fields and options of the components it fills, each list of runs against the
@@ -139,7 +139,7 @@ reads and before a lock finding stops the piece, so each of these stands beside 
   would give it asks for attention, read from the paths the record holds
   (`copy_position.findings`, DEC-085 points 3 and 5). A copy made over a stale output asks
   for attention. A copy made with a number or a date let through fails, at the component
-  the text did not fit, so it asks for attention in a released library, naming its owner
+  the text did not fit, so it asks for attention in a released library, naming its releaser
   (DEC-016 point 6). A
   copy made with an element of a switching file let through asks for attention, naming
   whoever maintains the capability (DEC-018 point 1);
@@ -152,7 +152,7 @@ it does not guard against, stops that piece alone: it fails as `unexpected-error
 the error, and the check goes on to the next piece.
 
 **Severity** is computed when a finding is read: a failing finding in a released library
-version asks for attention instead, naming the library's owner; in a copy of a library the
+version asks for attention instead, naming the library's releaser; in a copy of a library the
 capability ships, released or not, it names whoever maintains the capability
 (`findings.as_read`). Whether a version is released, and a library's source, are read from
 the list. A released version whose folder no longer matches what was released is the
@@ -231,7 +231,7 @@ from _lib.findings import (
     Finding,
     accepted,
     as_read,
-    owner_of,
+    releaser_of,
 )
 from _lib.findings import loss_finding as _loss_finding
 from _lib.layout import (
@@ -1285,7 +1285,7 @@ def drawing_findings(
     whose top a brand holds (`pipeline.held_top_findings`, DEC-034 point 4). Given `brand`,
     the version read over its base, what it shows of the forms it draws is judged too
     (`pipeline.brand_findings`, DEC-009 point 9). A top's own drawing that shows a field by
-    no part named after it asks the top's owner for attention, and never fails
+    no part named after it asks the top's releaser for attention, and never fails
     (`layout.own_drawing_findings`). A component that cannot be read is the scene's to
     report."""
     ctx = layout.Context(env, "")
@@ -1486,7 +1486,7 @@ def lock_findings(held: Held, piece: pl.Piece) -> list[Finding]:
       is no version to move from, and that lock is no move (`copies.WRITE_BACK`).
     - `lock-not-held`: restoring the version.
     - `lock-unreadable`: upgrading the capability, or restoring the version's `library.yaml`.
-      A fault in a released version still as it was released is its owner's to correct, in
+      A fault in a released version still as it was released is its releaser's to correct, in
       a new release, which only a move would reach, so it states a fact.
     - `lock-incomplete`, `lock-majors`: only a move mends them, so each states a fact.
     - `lock-not-released` takes the level `_not_released` gives it."""
@@ -1747,9 +1747,9 @@ def published_findings(
     back to published is held to it. A copy made over a stale output asks for attention. A
     copy made with a number or a date let through fails in the library version of the
     component the text did not fit, so it asks for attention in a released one, naming its
-    owner, until a version that fits writes the copy (DEC-016 point 6). A copy made with an
+    releaser, until a version that fits writes the copy (DEC-016 point 6). A copy made with an
     element of a switching file let through asks for attention, and names whoever maintains
-    the capability as the fault's owner (DEC-018 point 1)."""
+    the capability as who corrects the fault (DEC-018 point 1)."""
     record = piece.file(pl.EXPORTS_FILE)
     if entry is None:
         said = f"the published piece `{piece.name}` has no current copy of its own"
@@ -3405,10 +3405,10 @@ def _of_paragraph_ends(
 ) -> list[tuple[SceneCheck, Finding]]:
     """What the check of a paragraph that ends on a word kept off a line's end finds in
     `scene`, reading no paragraph that a line feed the engine added ends (`result.added`):
-    each finding where the text is written, a library version's naming its owner (DEC-075
+    each finding where the text is written, a library version's naming its releaser (DEC-075
     point 2)."""
     found = paragraph_ends.kept_word_ends(
-        scene, result.added, lambda version: _owner_of(project.held, version)
+        scene, result.added, lambda version: _releaser_of(project.held, version)
     )
     return [(paragraph_ends.CHECK, finding) for finding in found]
 
@@ -3416,7 +3416,7 @@ def _of_paragraph_ends(
 def _step_given(project: pl.Project, size: str, text: Mapping[str, Any]) -> letters.Given:
     """Where the brand gives the step `text`'s lines take at the key `size`, every value axis
     at its default (DEC-053, Context): the role the scene names as its line height's source,
-    the file and the field that give its number, and who owns that version; and the version
+    the file and the field that give its number, and who releases that version; and the version
     that holds the word, where it counts (point 4). The word counts where each role whose
     line height is the step carries it on its token, and that token and the number its line
     height takes lie in one version's file."""
@@ -3435,7 +3435,7 @@ def _step_given(project: pl.Project, size: str, text: Mapping[str, Any]) -> lett
     size_of = _font_size(env, role)
     primary = found[role]
     if primary is None:
-        who = f"the owner of the brand {project.said(brand.name)}"
+        who = f"the releaser of the brand {project.said(brand.name)}"
         return letters.Given(role, step, size_of, "", "", "", who)
     word = ""
     each = [found[style] for style in giving]
@@ -3443,7 +3443,7 @@ def _step_given(project: pl.Project, size: str, text: Mapping[str, Any]) -> lett
         versions = {v for given in each if given for v in (given.token_version, given.version)}
         if len(versions) == 1:
             word = versions.pop()
-    who = _owner_of(project.held, primary.version)
+    who = _releaser_of(project.held, primary.version)
     return letters.Given(
         role, step, size_of, primary.file, primary.field, primary.version, who, word
     )
@@ -3468,16 +3468,16 @@ def _font_size(env: pl.ProjectEnv, role: str) -> float:
         return 0.0
 
 
-def _owner_of(held: Held, version: str) -> str:
-    """Who owns the library version `version` (`<name>@<version>`), by the source the list
+def _releaser_of(held: Held, version: str) -> str:
+    """Who releases the library version `version` (`<name>@<version>`), by the source the list
     gives its library (DEC-053 point 2): whoever maintains the capability, for a copy of a
     library it ships (DEC-003 point 9); the project, for one of its own; else the library's
-    owner. It names the library by its place too (DEC-084 point 4)."""
+    releaser. It names the library by its place too (DEC-084 point 4)."""
     name = version.partition("@")[0]
     source = held.source(name)
     if source in (None, PROJECT_SOURCE):
         return PROJECT
-    return owner_of(version, shipped=source == SHIPPED_SOURCE, said=held.said(name))
+    return releaser_of(version, shipped=source == SHIPPED_SOURCE, said=held.said(name))
 
 
 #: The finding on a piece drawn at a size at which its top is as wide as at the default
@@ -3520,7 +3520,7 @@ def _widths(
                 file=pl.PIECE_FILE,
                 where="brand",
                 fix="draw the piece in a brand that gives the top's width at each size it "
-                "names, or ask the brand's owner to; where the piece means one width at every "
+                "names, or ask the brand's releaser to; where the piece means one width at every "
                 "size, leave it",
                 who="the piece's author",
             ),

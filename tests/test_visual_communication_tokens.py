@@ -138,6 +138,7 @@ pairs:
         ("ink: {type: color}", "Ink: {type: color}", "role-name"),
         ("ink: {type: color}", "component.ink: {type: color}", "role-name"),
         ("gap: {type: dimension}", "ink.gap: {type: color}", "role-name"),
+        ("gap: {type: dimension}", "private.gap: {type: dimension}", "role-name"),
         ("gap: {type: dimension}", "gap: {type: dimension, default: ink}", "role-default"),
         ("gap: {type: dimension}", "gap: {type: dimension, default: '{ink}'}", "role-default"),
         ("default: light}", "default: dim}", "axis-shape"),
@@ -305,6 +306,19 @@ def test_a_brand_that_cannot_be_resolved_is_refused_naming_why(
     assert all(f.file.startswith("test-brand/1.0.0/") for f in raised.value.findings)
 
 
+def test_a_set_whose_name_is_not_a_name_is_refused(tmp_path: Path, foundations: Any) -> None:
+    """A brand's sets take the name shape, since a code writer names its files after them
+    (DEC-004 point 4)."""
+    folder = brand_copy(tmp_path)
+    edit_json(folder / RESOLVER, setting("sets|Base", {"sources": []}))
+    with pytest.raises(tokens.TokenError) as raised:
+        tokens.read_brand(folder, foundations, root=tmp_path)
+    assert any(
+        f.code == "resolver-shape" and f.message.startswith("the set `Base` is not a name")
+        for f in raised.value.findings
+    ), raised.value.findings
+
+
 @pytest.mark.parametrize(
     ("old", "new", "code"),
     [
@@ -421,7 +435,7 @@ def test_a_translucent_ground_asks_for_attention(tmp_path: Path, foundations: An
     found = tokens.read_brand(folder, foundations).findings
     assert codes(found) == {"pair-translucent"}
     assert {f.level for f in found} == {findings.ATTENTION}
-    assert {f.who for f in found} == {"the owner of the brand `test-brand`"}
+    assert {f.who for f in found} == {"the releaser of the brand `test-brand`"}
 
 
 # --- a brand built on another (DEC-004 point 6) -------------------------------------------------
@@ -1220,7 +1234,7 @@ def test_a_token_under_a_library_the_brand_does_not_name_stays_private_and_asks_
     brand = tokens.read_brand(folder, parts)
     (finding,) = brand.findings
     assert (finding.code, finding.level) == ("library-token-private", findings.ATTENTION)
-    assert finding.who == "the owner of the brand `test-brand`"
+    assert finding.who == "the releaser of the brand `test-brand`"
     assert brand.resolve("test-parts.ink", {}) == brand.resolve("text-primary", {})
     assert tokens.read_brand(folder, tokens.read_declarations(ROLES)).findings == ()
 

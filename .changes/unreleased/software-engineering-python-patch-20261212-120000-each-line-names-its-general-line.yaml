@@ -1,0 +1,9 @@
+component: software-engineering-python
+kind: patch
+custom:
+  category: Changed
+body: >
+  Each line of the page of Python practice ends with the name of the general
+  line whose form it gives, and no longer quotes a general line's opening
+  words (#3988). The line on shared packages, for example, now ends
+  "(import by name)". No line's rule or mark changes.

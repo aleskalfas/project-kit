@@ -20,7 +20,7 @@
   its line than the upper's (`_touching`). Only two letters whose boxes meet at the step are
   read by their outlines, since a letter's box holds its outline, so the reach of two lines
   that touch is exact.
-- **The finding** (point 2) asks the owner of the version that gives the step for attention,
+- **The finding** (point 2) asks the releaser of the version that gives the step for attention,
   at the text, naming each two lines that touch, the letters that meet and their reach, and
   the step, with the role it comes from and the file and the field that give it (`Given`). It
   carries the version that holds a word that counts for the step (`Given.word`,
@@ -223,7 +223,7 @@ def _touch(
         "Two lines part at a step above their reach",
         where=trace,
         fix=f"a wider line step for `{at.role}`, above {_em(widest / size)}, at {gives}; where "
-        "its brand means the setting, its owner may mark the role's token `tight-lines` instead",
+        "its brand means the setting, its releaser may mark the role's token `tight-lines` instead",
         who=at.who,
         lies_over_in=at.word,
     )

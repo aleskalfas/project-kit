@@ -304,8 +304,8 @@ def test_a_library_yaml_not_read_as_its_folder_names_it_asks_its_owner_once_rele
     finding, level = unreadable_as_checked(tmp_path, cause, released)
     assert finding.library == "charts@1.0.0"
     if released:
-        owner = "the owner of `charts` (at `charts/parts`), who corrects it in a new release"
-        assert (level, finding.who) == ("attention", owner)
+        releaser = "the releaser of `charts` (at `charts/parts`), who corrects it in a new release"
+        assert (level, finding.who) == ("attention", releaser)
     else:
         assert (level, finding.who) == ("fails", "")
 

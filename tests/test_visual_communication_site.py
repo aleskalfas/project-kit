@@ -465,6 +465,8 @@ def test_a_size_at_which_the_top_is_as_wide_as_on_a_desktop_asks_for_attention(
     assert message.startswith("`device.phone`: the top is 1440 px wide, as at the default size")
     assert "test-brand@1.1.0" in message
     assert "foundations/" not in message
+    [fix] = [f.fix for f, _ in report.judged if f.code == checks.SIZE_WIDTH]
+    assert "or ask the brand's releaser to;" in fix
     assert not report.failed()
 
 

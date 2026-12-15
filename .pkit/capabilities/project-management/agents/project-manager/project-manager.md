@@ -152,6 +152,8 @@ When you execute a transition-state operation that changed an issue's state, imm
 
 For every bypassable-with-audit mutation that the user overrode, post the audit comment template from the validation-severity schema onto the affected issue or PR **before** the mutation runs. The comment preserves the why even if the mutation later fails. Format the comment per the schema's `audit_comment_template`, filled with the reason: it names no authoriser and no email, since the account that posts it shows who acted ([project-management:DEC-078-one-actor-per-act] point 2).
 
+A git operation no command runs takes its audit comment from `record-bypass`. Before a force-push to a feature branch after a person's review, or a `git commit --no-verify` the person authorised, run `pkit pm record-bypass <N> --rule <name> --reason "<reason>" --yes` on the issue or pull request, the rule named by its `name` in the git-conventions schema's `force-push` entry, and post no comment of your own for it. Run the git operation only once the command exits 0.
+
 ### 9. Run the fixers after each merge into the default branch
 
 When a pull request you landed merges into the default branch, run `pkit pm fix-drift` in the same session, and bring what the fixers proposed to the person in one batch ([project-management:DEC-056-drift-fixers] points 3 and 6). The `fix-drift` sub-procedure walks it: the run, the batch through `show-proposals`, and each decision through `refuse-proposals`, `answer-question` and `apply-proposals`. Reach the queue only through these commands, never with file tools. What the person accepts goes through an ordinary change: a Task, its branch, `apply-proposals`, a pull request, and the merge they authorise.

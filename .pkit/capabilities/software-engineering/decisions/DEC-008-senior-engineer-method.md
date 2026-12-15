@@ -6,7 +6,7 @@ date: 2026-12-03
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-*Partially superseded by [software-engineering:DEC-009-structure-lines-block], [software-engineering:DEC-010-design-before-code] and [software-engineering:DEC-011-comments-that-restate-block].* DEC-010 overturns point 5's "A blocking line enters only on evidence, where its break is objective on a diff", for the line of its point 7. DEC-011 overturns point 5's "A blocking line enters only on evidence, where its break is objective on a diff", for the comment line of its point 1.
+*Partially superseded by [software-engineering:DEC-009-structure-lines-block], [software-engineering:DEC-010-design-before-code], [software-engineering:DEC-011-comments-that-restate-block] and [software-engineering:DEC-013-pages-by-kind-of-software].* DEC-010 overturns point 5's "A blocking line enters only on evidence, where its break is objective on a diff", for the line of its point 7. DEC-011 overturns point 5's "A blocking line enters only on evidence, where its break is objective on a diff", for the comment line of its point 1. DEC-013 overturns point 5's "A blocking line enters only on evidence, where its break is objective on a diff", for the Security lines of a kind's page and of a language's page for a kind, which its point 12 marks with no evidence asked. The passage stays as it stood.
 
 **In plain terms:** the software-engineer reads before it writes, designs before it codes, weighs what a change can break, names its judgement calls and checks its work. How code is shaped stays on the pages of good practice, where the general page becomes a checklist of well-known principles, each an advisory line entering on its standing: because it is widely established, with no evidence asked.
 
@@ -35,7 +35,7 @@ The definition says the agent works as a senior software engineer, answerable fo
 ### 2. The method asks, and the conventions and the pages answer
 
 - **The method holds no answer on how code is shaped,** such as when to extract, how to name or when to restructure. The definition's step on cheap upfront robustness and speculative abstraction moves to the general page.
-- **The project's conventions win** wherever they speak to what the method asks, as they win over a page ([ADR-113](../../../../tech-docs/architecture/decisions/ADR-113-shipped-conventions-pages.md) point 3). What an accepted record asks, such as the short design, binds above both.
+- **The project's conventions win** wherever they speak to what the method asks, as they win over a page ([software-engineering:DEC-013-pages-by-kind-of-software] point 8). What an accepted record asks, such as the short design, binds above both.
 - **The definition asks nothing it cannot do.** Its expectation of `critic` goes, since it starts no agent. Its design is judged by others: its change's reviewers, and the architect where it touches the big picture.
 
 ### 3. The codebase's patterns, ranked in the page's preamble
@@ -84,6 +84,6 @@ These hold for every shipped page, a language's among them.
   - **DEC-006:** point 4's short design names the code reused, the modules, their boundaries and dependencies, each pattern and the trade-offs; its "Practice" item restructures only under tests that pass.
   - **DEC-007:** drops "short"; point 1 takes the preamble's ranking, the unmarked Security section, no cap, point 5, and a general-page line one language's floor holds, for the others; point 2 holds the principles and widens its restructuring trial line; point 7 places the Security section. Its edit of point 1's fourth bullet follows project-kit#3735's edit of that bullet, keeping its wording.
 - **Tasks filed under project-kit#3628,** each citing this record: the software-engineer's definition; the `code-reviewer`'s lens, leaving the page's Security section to the security-reviewer; the general page; software-engineering's README and user guide; and its analysis (project-kit#3740).
-- **Not decided here,** and relied on by nothing: pages for kinds of software (project-kit#3751); when a design is reviewed before code, who reads whole modules, and whether a review blocks where a diff breaks its own short design (project-kit#3629, project-kit#3711, project-kit#3712); and how the floor holds dependency contracts (project-kit#3747).
+- **Not decided here,** and relied on by nothing: pages for kinds of software, which [software-engineering:DEC-013-pages-by-kind-of-software] decides; when a design is reviewed before code, who reads whole modules, and whether a review blocks where a diff breaks its own short design (project-kit#3629, project-kit#3711, project-kit#3712); and how the floor holds dependency contracts (project-kit#3747).
 - **No measure yet:** a comparison in project-kit#2658's trial form judges whether the method and the established lines pay.
 - **Surface change:** each Task declares its changeset. **No migration:** no file a project owns changes.

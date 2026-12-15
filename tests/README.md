@@ -79,10 +79,10 @@ in.
   tests alone. The option takes one token.
 
 **A pull request's run may hold only the tests its change can reach** (ADR-114).
-Once planted faults prove the selector, a pull request's full run runs, in its
-slices and its remainder, each test its change can reach, and every test the map
-does not know. Until then the switch is off, and every run runs the whole suite.
-A run on `main`, a merge queue's run and the hook always do.
+Selection is on, since planted faults proved the selector (#3853). So a pull
+request's full run runs, in its slices and its remainder, each test its change can
+reach, and every test the map does not know. While the switch is off, every run
+runs the whole suite. A run on `main`, a merge queue's run and the hook always do.
 
 - **The map** says which files each test reaches. On each push to `main`, a
   workflow of its own, `.github/workflows/test-reach.yml`, runs the whole suite

@@ -222,7 +222,7 @@ class _Lines:
             rest = content[2:]
             stripped = rest.lstrip(" ")
             inner = column + 2 + (len(rest) - len(stripped))
-            if _KEY_LINE.fullmatch(stripped):
+            if ":" in stripped and _KEY_LINE.fullmatch(stripped):
                 items.append(self.mapping(inner, stripped))
             else:
                 self.at += 1

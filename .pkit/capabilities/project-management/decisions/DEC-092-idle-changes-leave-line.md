@@ -47,7 +47,7 @@ The command turns the pull request back into a draft, then posts one comment on 
 
 - **Its commits, reviews and verdicts stay.** Verdicts count as fresh or stale by the head they were given on, as before. This gives up one guard `back-to-draft` keeps: where reviews are a person's, an approval the host does not tie to a commit stays, so an author who comes back, pushes more work and marks the change ready again could see it merged on that old approval. A project whose reviews are a person's keeps the host's setting that dismisses an approval on a new push, which DEC-026 notes gives the same guard.
 - **A change let go ahead of it** keeps the place it was given (DEC-090 point 7). The idle change takes its new place behind it when it comes back.
-- **Where the project runs seats,** the Task stays in Review with its owner, and the claim rules of DEC-059 point 9 are unchanged. The owner's work loop finds its pull request a draft that this record returned, and marks it ready again once it has made its move. Its claim does not lapse while the Task is in Review, as after `back-to-draft`, so a Task whose owner never comes back keeps its claim until a person releases the seat.
+- **Where the project runs seats,** the Task stays in Review with its owner, and the claim rules of DEC-059 point 9 are unchanged. The owner's work loop finds its pull request a draft that this record returned, and marks it ready again once it has made its move, save while its Task is kept, which it marks ready only once the Task's base build is borne out and pushed (refinement per [project-management:DEC-099-stuck-tasks] point 5). Its claim does not lapse while the Task is in Review, as after `back-to-draft`, so a Task whose owner never comes back keeps its claim until a person releases the seat.
 
 ## Rationale
 
@@ -67,7 +67,7 @@ Acting only on a change that clashes with the one being tested ties the act to t
 
 - The commands that test before review and before merge return an idle change that holds the change they test, post the comment, and say in their output which pull requests they returned. The view of the work marks a holding change that is idle.
 - The capability's project configuration gains `idle_change_days`, seven days where it is absent. The release notes say that the first test after an upgrade may return an old idle pull request to draft.
-- The project-management README's section on the clash checks says when a change counts as idle, what happens to it and how its author brings it back. The pm skill's work loop says that a worker marks ready again its pull request this record returned to draft, once it has made its move.
+- The project-management README's section on the clash checks says when a change counts as idle, what happens to it and how its author brings it back. The pm skill's work loop says that a worker marks ready again its pull request this record returned to draft, once it has made its move, save while its Task is kept ([project-management:DEC-099-stuck-tasks] point 5).
 - `schemas/workflow.yaml` gains no row: its rows bind a command to an issue's move, and this return moves no issue and has no command of its own.
 - The change that adds this record is a decision only, and declares no surface change; the change that builds it declares one.
 - Edits to accepted records, made once this record is accepted:

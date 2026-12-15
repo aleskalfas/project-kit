@@ -1,7 +1,9 @@
 """The seam between the engine and its plugins (visual-communication DEC-005 points 8, 9 and 12).
 
 What the engine hands its plugins and takes back: the scene or the values
-document, each plugin's declaration, and the loss report. The seam's version
+document, a brand's layers for a code writer whose declaration says it reads them
+(`layers`, visual-communication DEC-091 point 4), each plugin's declaration, and the
+loss report. The seam's version
 rises only when a plugin must read something differently; the engine refuses a
 plugin that does not read the version it writes.
 

@@ -1,0 +1,488 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "format.schema.json",
+  "title": "A DTCG 2025.10 token file, as the capability's tests read it",
+  "description": "The rules of the Design Tokens Format Module 2025.10 (https://www.designtokens.org/tr/2025.10/format/) that a token file is held to, transcribed for the types the capability's brands take: a file is a group; a group holds groups and tokens by names that neither start with `$` nor hold `{`, `}` or `.`, and the group properties `$type`, `$description`, `$deprecated` and `$extensions`; a token holds `$value`, and may hold `$type`, `$description`, `$deprecated` and `$extensions`; an alias is `{<path>}`; and each type's value takes its shape. Hermetic: the tests read it, and nothing fetches the specification.",
+  "$ref": "#/$defs/group",
+  "$defs": {
+    "group": {
+      "type": "object",
+      "properties": {
+        "$type": {
+          "enum": [
+            "color",
+            "dimension",
+            "fontFamily",
+            "fontWeight",
+            "duration",
+            "cubicBezier",
+            "number",
+            "strokeStyle",
+            "border",
+            "transition",
+            "shadow",
+            "gradient",
+            "typography"
+          ]
+        },
+        "$description": {
+          "type": "string"
+        },
+        "$deprecated": {
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "$extensions": {
+          "type": "object"
+        }
+      },
+      "patternProperties": {
+        "^\\$(?!type$|description$|deprecated$|extensions$)": false,
+        "^[^${}.][^{}.]*$": {
+          "if": {
+            "type": "object",
+            "required": [
+              "$value"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/token"
+          },
+          "else": {
+            "$ref": "#/$defs/group"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "token": {
+      "type": "object",
+      "required": [
+        "$value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "$value": {},
+        "$type": {
+          "enum": [
+            "color",
+            "dimension",
+            "fontFamily",
+            "fontWeight",
+            "duration",
+            "cubicBezier",
+            "number",
+            "strokeStyle",
+            "border",
+            "transition",
+            "shadow",
+            "gradient",
+            "typography"
+          ]
+        },
+        "$description": {
+          "type": "string"
+        },
+        "$deprecated": {
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "$extensions": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "const": "color"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "colorSpace",
+                      "components"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "colorSpace": {
+                        "enum": [
+                          "srgb",
+                          "srgb-linear",
+                          "hsl",
+                          "hwb",
+                          "lab",
+                          "lch",
+                          "oklab",
+                          "oklch",
+                          "display-p3",
+                          "a98-rgb",
+                          "prophoto-rgb",
+                          "rec2020",
+                          "xyz-d65",
+                          "xyz-d50"
+                        ]
+                      },
+                      "components": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "const": "none"
+                            }
+                          ]
+                        }
+                      },
+                      "alpha": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "hex": {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "const": "dimension"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "unit"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "value": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "enum": [
+                          "px",
+                          "rem"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "const": "fontFamily"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "const": "fontWeight"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  {
+                    "enum": [
+                      "thin",
+                      "hairline",
+                      "extra-light",
+                      "ultra-light",
+                      "light",
+                      "normal",
+                      "regular",
+                      "book",
+                      "medium",
+                      "semi-bold",
+                      "demi-bold",
+                      "bold",
+                      "extra-bold",
+                      "ultra-bold",
+                      "black",
+                      "heavy",
+                      "extra-black",
+                      "ultra-black"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "const": "number"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "const": "typography"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "fontFamily",
+                      "fontSize",
+                      "fontWeight",
+                      "letterSpacing",
+                      "lineHeight"
+                    ],
+                    "properties": {
+                      "fontFamily": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      },
+                      "fontSize": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "value",
+                              "unit"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "value": {
+                                "type": "number"
+                              },
+                              "unit": {
+                                "enum": [
+                                  "px",
+                                  "rem"
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "fontWeight": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                          },
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 1000
+                          },
+                          {
+                            "enum": [
+                              "thin",
+                              "hairline",
+                              "extra-light",
+                              "ultra-light",
+                              "light",
+                              "normal",
+                              "regular",
+                              "book",
+                              "medium",
+                              "semi-bold",
+                              "demi-bold",
+                              "bold",
+                              "extra-bold",
+                              "ultra-bold",
+                              "black",
+                              "heavy",
+                              "extra-black",
+                              "ultra-black"
+                            ]
+                          }
+                        ]
+                      },
+                      "letterSpacing": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "value",
+                              "unit"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "value": {
+                                "type": "number"
+                              },
+                              "unit": {
+                                "enum": [
+                                  "px",
+                                  "rem"
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "lineHeight": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\{[^{}$.][^{}$]*\\}$"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

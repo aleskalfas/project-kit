@@ -3,7 +3,7 @@ component:
   kind: capability
   name: software-engineering-python
   version: 0.1.0
-description: Python's checks for software-engineering's floor of checks — ruff lints and formats the Python a change touches, pyright checks the types of the whole program, a counter of its own holds files and functions to limits on size and complexity and comments to caps on their length, and a finder of its own reports code alike other code across the program, from the project's own environment, under settings a project extends in one line.
+description: Python's checks for software-engineering's floor of checks — ruff lints and formats the Python a change touches, pyright checks the types of the whole program, a counter of its own holds files and functions to limits on size and complexity and comments to caps on their length, and a finder of its own reports code alike other code across the program, from the project's own environment, under settings a project extends in one line; and its page of Python practice, which the software-engineer and the code-review panel read beside software-engineering's page of good practice.
 # The floor reads this capability's mandatory mark on its contribution at install,
 # upgrade and uninstall, which the backbone does from the release this capability
 # first ships with; its changeset raises the floor to it (`requires_backbone:
@@ -16,7 +16,9 @@ commands:
     query-contract: true
 
 # Connection points (COR-053): the bundle this capability brings to
-# software-engineering's floor of checks (software-engineering:DEC-005 point 4).
+# software-engineering's floor of checks (software-engineering:DEC-005 point 4), and
+# its page of Python practice, added to the point of pages
+# (software-engineering:DEC-007 point 5).
 connections:
   extensions:
     contributes:
@@ -90,3 +92,12 @@ connections:
               - .pkit/capabilities/software-engineering-python/settings/**
             command: check
             bound: 300
+      # Not mandatory: a page added to a point no installed capability provides is
+      # silent (ADR-113). It gives no `kind` or `covers`, which the point's schema at
+      # version 1 refuses, so it binds on every file (ADR-116 point 4).
+      - point: pkit::good-practice:pages
+        schema_version: 1
+        description: Python's page of good practice, the form the general page's lines take in Python.
+        value:
+          - id: software-engineering-python
+            page: .pkit/capabilities/software-engineering-python/good-practice.md

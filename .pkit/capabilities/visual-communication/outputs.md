@@ -53,6 +53,11 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/css_declaration.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/json.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/json_declaration.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/dtcg.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/dtcg_declaration.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/layers.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/layer_resolution.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/written_files.py
         - .pkit/capabilities/visual-communication/schemas/defs.schema.json
         - .pkit/capabilities/visual-communication/schemas/piece.schema.json
         - .pkit/capabilities/visual-communication/schemas/exports.schema.json
@@ -61,6 +66,7 @@ pkit:
         - .pkit/capabilities/visual-communication/schemas/code-record.schema.json
         - .pkit/capabilities/visual-communication/schemas/values.schema.json
         - .pkit/capabilities/visual-communication/schemas/values-2.schema.json
+        - .pkit/capabilities/visual-communication/schemas/layers.schema.json
         - .pkit/capabilities/visual-communication/schemas/review.schema.json
         - .pkit/capabilities/visual-communication/schemas/look-report.schema.json
         - .pkit/capabilities/visual-communication/scripts/_lib/reading.py
@@ -71,6 +77,9 @@ pkit:
         - visual-communication:DEC-002#1
         - visual-communication:DEC-002#8
         - visual-communication:DEC-003#9
+        - visual-communication:DEC-004#5
+        - visual-communication:DEC-004#6
+        - visual-communication:DEC-004#7
         - visual-communication:DEC-005#4
         - visual-communication:DEC-005#5
         - visual-communication:DEC-005#7
@@ -201,6 +210,14 @@ pkit:
         - visual-communication:DEC-087#4
         - visual-communication:DEC-087#5
         - visual-communication:DEC-087#6
+        - visual-communication:DEC-089#2
+        - visual-communication:DEC-091#1
+        - visual-communication:DEC-091#2
+        - visual-communication:DEC-091#3
+        - visual-communication:DEC-091#4
+        - visual-communication:DEC-091#5
+        - visual-communication:DEC-091#6
+        - visual-communication:DEC-091#7
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
         - .pkit/capabilities/visual-communication/components.md#options
@@ -262,17 +279,18 @@ Every plugin is the capability's, and a project adds none (DEC-005 point 12): no
 - the `html` renderer, at version 1.10.0
 - the `css` code writer, at version 1.0.0
 - the `json` code writer, at version 1.0.0
+- the `dtcg` code writer, at version 1.0.0
 
 No producer ships yet.
 
-Each plugin declares what it can take, so the capability knows it without running the plugin. A renderer declares each primitive it draws, and each drawn property of it. No renderer declares that it draws a property no element draws, such as which component drew a group, and none reports a loss of one ([What a scene holds](components.md#what-a-scene-holds), DEC-078 point 2). A renderer may still write such a property into its file as a *handle*, for a tool to read: writing it draws nothing. Under `physical-size` it also declares whether its format has a physical page, `page`, and whether it maps a top's physical size onto it, `maps` (DEC-034 point 3). A producer declares its inputs, each a role of one *value type* (a token's DTCG type, such as `color`), and the value types it uses. A code writer declares the value types its language has a form for, the forms of its spelling, the kinds of axis it spells, and whether it takes a `prefix`.
+Each plugin declares what it can take, so the capability knows it without running the plugin. A renderer declares each primitive it draws, and each drawn property of it. No renderer declares that it draws a property no element draws, such as which component drew a group, and none reports a loss of one ([What a scene holds](components.md#what-a-scene-holds), DEC-078 point 2). A renderer may still write such a property into its file as a *handle*, for a tool to read: writing it draws nothing. Under `physical-size` it also declares whether its format has a physical page, `page`, and whether it maps a top's physical size onto it, `maps` (DEC-034 point 3). A producer declares its inputs, each a role of one *value type* (a token's DTCG type, such as `color`), and the value types it uses. A code writer declares the value types its language has a form for, the forms of its spelling, the kinds of axis it spells, and whether it takes a `prefix`. One that writes a brand's layers says so, `layers`, and names the ending of its file's name, `folder`, where it writes a folder beside its file; it names too each value type whose files it leaves out while it writes its value, `files-left-out`.
 
-Each plugin also declares what it needs beyond the project's files: the outside programs it calls (`programs`) and the services it reaches (`services`), each a list of names (DEC-005 point 9). The SVG, PDF and HTML renderers and the CSS and JSON code writers call no outside program and reach no service. A producer that names a service is refused before it runs, since a plugin that reaches a service runs only where the project's configuration turns it on, and format 1's configuration turns none on (DEC-002 point 8). So is a producer that names a program the machine lacks.
+Each plugin also declares what it needs beyond the project's files: the outside programs it calls (`programs`) and the services it reaches (`services`), each a list of names (DEC-005 point 9). The SVG, PDF and HTML renderers and the CSS, JSON and DTCG code writers call no outside program and reach no service. A producer that names a service is refused before it runs, since a plugin that reaches a service runs only where the project's configuration turns it on, and format 1's configuration turns none on (DEC-002 point 8). So is a producer that names a program the machine lacks.
 
 ### Versions
 
 - **A plugin's own version,** `X.Y.Z`, is apart from the capability's. It rises when the same input could give another output. Reference outputs pinned to it in the capability's tests catch a change made without a new version (DEC-005 point 9).
-- **The seam's version** is 9. A plugin's declaration names the seam version it reads, and the capability refuses a plugin of another version. Version 2 hands a renderer a text's runs, each with its own paint and fonts ([What a scene holds](components.md#what-a-scene-holds)). Version 3 hands it a line's arrowheads, and a tie's connector with its points and the elements its ends meet (DEC-011). Version 4 hands a renderer of a format that holds modes every key of one file in one call ([Modes](#modes)). Version 5 hands a renderer, for each language and combination it draws, the picture each image shows there, by the image's trace id: the file and its kind, a PNG or a JPEG (DEC-025 point 7). It is handed one for every source of an image, and reads nothing else for a picture. Version 6 hands a renderer the physical size of the piece's top on the scene's root ([What a scene holds](components.md#what-a-scene-holds)). Version 7 hands it a path, the outline of a concept's sign, mapped into its frame (DEC-036 point 1). Version 8 hands it, on a text's line, each run's sign and ground with the run's piece and the room the engine gave them (DEC-036 point 3). Version 9 hands it a paint that names a step of an order, and the step's value in each combination it draws, among that combination's colours, by the step's name ([What a scene holds](components.md#what-a-scene-holds), DEC-032 point 5). What a producer and a code writer are handed and return is as version 1 had it, the document of values apart.
+- **The seam's version** is 9. A plugin's declaration names the seam version it reads, and the capability refuses a plugin of another version. Version 2 hands a renderer a text's runs, each with its own paint and fonts ([What a scene holds](components.md#what-a-scene-holds)). Version 3 hands it a line's arrowheads, and a tie's connector with its points and the elements its ends meet (DEC-011). Version 4 hands a renderer of a format that holds modes every key of one file in one call ([Modes](#modes)). Version 5 hands a renderer, for each language and combination it draws, the picture each image shows there, by the image's trace id: the file and its kind, a PNG or a JPEG (DEC-025 point 7). It is handed one for every source of an image, and reads nothing else for a picture. Version 6 hands a renderer the physical size of the piece's top on the scene's root ([What a scene holds](components.md#what-a-scene-holds)). Version 7 hands it a path, the outline of a concept's sign, mapped into its frame (DEC-036 point 1). Version 8 hands it, on a text's line, each run's sign and ground with the run's piece and the room the engine gave them (DEC-036 point 3). Version 9 hands it a paint that names a step of an order, and the step's value in each combination it draws, among that combination's colours, by the step's name ([What a scene holds](components.md#what-a-scene-holds), DEC-032 point 5). What a producer and a code writer are handed and return is as version 1 had it, the document of values apart, and a brand's layers, which only a code writer that declares it reads them is handed ([The DTCG code writer](#the-dtcg-code-writer)). No plugin that existed reads anything differently, so the seam stayed at 9 when they came.
 - **What rose with ties.** The seam rose to 3, since a renderer must read a line's new properties. The SVG renderer stays at 1.0.1, and the CSS code writer at 1.0.0. A scene of seam 2 holds no arrowhead and no connector, and each draws it as before. The PDF renderer reads seam 3 from its first version, 1.0.0.
 - **What rose with modes.** The seam rose to 4, and every plugin's declaration names it, the code writers' included. No output of the SVG and PDF renderers or the code writers changes, so their versions stay. The HTML renderer rose to 1.1.0, since its file now holds modes.
 - **What rose with picture files.** The seam rose to 5, and every plugin's declaration names it. The SVG renderer rose to 1.1.0, and the HTML renderer to 1.2.0, since each draws a picture file and a JPEG. The PDF renderer rose to 1.1.0 when it came to draw every image. The code writers draw nothing new, so their versions stay.
@@ -290,7 +308,8 @@ Each plugin also declares what it needs beyond the project's files: the outside 
 - **What came with Firefox's print.** The HTML renderer's version 1.10.0, the one a run's ground beneath its lines raised it to, also came with the change for Firefox's print (*Firefox and a page at another width* in [Printing](#printing)). Each length comes to the same on the page as before. It reads nothing new from the scene, so the seam stayed at 9, and no other plugin's version rose.
 - **The document of values** that producers and code writers read has its own version, 2 ([The hand-over](#the-hand-over)). Version 2 holds the file a brand gives each picture role, and version 1 held none.
 - **What rose with picture roles.** The document rose to 2, and the seam stayed at 5. A brand with no picture role gets the same code, so the code writers' versions stay. Each renderer draws a picture role's file as it draws any picture it is handed, so the renderers' versions stay too.
-- **A code writer's spelling** has versions of its own, called *forms*. A declaration of written code names its form, and a writer keeps writing every form it shipped (DEC-005 point 8). The CSS writer writes form 1. The JSON writer writes forms 1 and 2, each that version of the document of values ([The JSON code writer](#the-json-code-writer)).
+- **A code writer's spelling** has versions of its own, called *forms*. A declaration of written code names its form, and a writer keeps writing every form it shipped (DEC-005 point 8). The CSS writer writes form 1. The JSON writer writes forms 1 and 2, each that version of the document of values ([The JSON code writer](#the-json-code-writer)). The DTCG writer writes form 1 ([The DTCG code writer](#the-dtcg-code-writer)).
+- **A brand's layers,** which the engine hands a code writer that writes them, have their own version, 1. Its schema is `.pkit/capabilities/visual-communication/schemas/layers.schema.json`.
 - **None of these versions** is the format number of the files a project keeps.
 
 ### The loss report
@@ -814,22 +833,22 @@ out: web/brand.css
 
 | Field | What it holds |
 |---|---|
-| `writer` | the code writer: `css` or `json` |
+| `writer` | the code writer: `css`, `json` or `dtcg` |
 | `form` | the form of the writer's spelling: `1`; the `json` writer also takes `2` |
 | `brand` | the brand, by its library's name |
 | `lock` | a version of the brand and of every library it builds on, and of any other library whose roles the code holds, each one the project holds and the capability reads, whose majors fit what each builds on |
-| `out` | where the code goes: a file of the project's tree |
-| `prefix` | optional: a name that opens every name the code writes. The `json` writer takes none ([The JSON code writer](#the-json-code-writer)) |
+| `out` | where the code goes: a file of the project's tree. The `dtcg` writer's ends in `.resolver.json` ([The DTCG code writer](#the-dtcg-code-writer)) |
+| `prefix` | optional: a name that opens every name the code writes. The `json` and `dtcg` writers take none ([The JSON code writer](#the-json-code-writer)) |
 | `accept-losses` | optional: the losses a person accepted ([Accepting a loss](#accepting-a-loss)) |
 
 - **The lock is the declaration's own.** A person moves it on purpose, and no command moves it (DEC-005 point 7). So the code changes only when the declaration changes, or when the person names the declaration to `pkit visual add`. Naming it lets the command replace a copy not yet released that the lock names, under the same number ([The lock](files.md#the-lock), DEC-013 point 5). The run that leaves the copy prints the difference in the code first.
 - **What the code holds:** the document of values under the lock: every token the brand exports, and every other role of each library of components the lock names, at the brand's value or at its default (DEC-008 point 5), and so the tokens of the components each brand the lock names holds, the brand's own and its chain's among them (DEC-044 point 1), at the versions the lock names. It holds them in every combination of the brand's axes ([Axes and modes](files.md#axes-and-modes)) whose kind the writer spells, each other axis at its default. A library's role that has no value under the brand is left out. Code that reads a library's role names that library's major in its lock, since the library promises its names by major. A brand built on a base is read over the base the lock names. The code follows no piece's modes.
-- **Where `out` may not lie:** outside the repository, under `.pkit/`, under a hidden folder, or in the location's library folder, its `code/` folder, its `pieces/` folder or its `series/` folder. Nor may it be reached through a link, or be a folder.
+- **Where `out` may not lie:** outside the repository, under `.pkit/`, under a hidden folder, or in the location's library folder, its `code/` folder, its `pieces/` folder or its `series/` folder. Nor may it be reached through a link, or be a folder. A writer that writes a folder beside its file, as the `dtcg` writer does, writes it only where `out` may lie: never reached through a link, nor where a file lies.
 - **Committing the code** is the project's choice, as for any file its build writes. Its record goes with it (DEC-006 point 4).
 
 ### The record beside the code
 
-`pkit visual write-code` writes a record beside the code, `<out>.record.yaml`, such as `web/brand.css.record.yaml`. After its binding, it holds the `fingerprint` of what the code was written from (*The fingerprint* in *What the check reports*), the `sha256` of the code as written, and what is only `recorded`, never compared: the writer with its version (`plugins`), the outside programs (`programs`, none), the `machine`, the `time` in UTC, and the release of the `capability`.
+`pkit visual write-code` writes a record beside the code, `<out>.record.yaml`, such as `web/brand.css.record.yaml`. After its binding, it holds the `fingerprint` of what the code was written from (*The fingerprint* in *What the check reports*), the `sha256` of the code as written, for a writer that writes a folder beside it each file of the folder by its path within it with its hash as written (`files`), and what is only `recorded`, never compared: the writer with its version (`plugins`), the outside programs (`programs`, none), the `machine`, the `time` in UTC, and the release of the `capability`.
 
 ### The CSS code writer
 
@@ -892,6 +911,85 @@ The check reads this code as it reads any written code (*Written code* in *What 
         "colour-scheme.dark": {"alpha":1,"colorSpace":"srgb","components":[0.2667,0.5765,0.9725]},
         "contrast.high": {"alpha":1,"colorSpace":"srgb","components":[0.0353,0.4118,0.8549]},
         "colour-scheme.dark+contrast.high": {"alpha":1,"colorSpace":"srgb","components":[0.2667,0.5765,0.9725]}
+      }
+    }
+  }
+}
+```
+
+### The DTCG code writer
+
+The DTCG writer writes a brand's values as design tokens in the DTCG format, version 2025.10, for a design-token tool or a code pipeline that reads the format (DEC-089 point 2). It writes them in every mode the brand has, value modes and sizes alike, and in each combination of them, as the brand's own files lie: one Resolver document, the format's index of modes, and token files beside it (DEC-091). A declaration names `writer: dtcg`, `form: 1` and an `out` that ends in `.resolver.json`, such as `design/brand.resolver.json`. The command refuses another `out`, naming why.
+
+- **Its files, form 1.** The Resolver document lies at `out`. The token files lie in a folder beside it, named as `out` without `.resolver.json`, such as `design/brand/`:
+  - `defaults.tokens.json`, the defaults of the roles and component tokens it writes;
+  - `<brand>/<set>.tokens.json`, for each set of the brand's Resolver document;
+  - `<axis>.<mode>.tokens.json`, for each mode that changes a value.
+- **Its Resolver document** holds a set for each of those files: `defaults`, and `<brand>.<set>` for each brand's set. It holds a modifier for each axis the brand has, value and size axes alike, with the axis's default and a context for each mode. A mode that changes nothing has an empty context. Its resolution order is `defaults`, then the brand's own order of its sets and modifiers. Each `$ref` names a token file from the Resolver document's own folder, such as `brand/defaults.tokens.json`.
+- **A tool picks a combination** by picking a context of each modifier, such as `dark` of `colour-scheme` and `phone` of `device`. It merges the sources in the resolution order, a later token replacing an earlier one at its path, and resolves the aliases.
+- **What the files hold:** every token the code holds ([The declaration](#the-declaration)), at the brand's value or at its default, a default kept as its alias. Each token keeps its `$type`, its `$value`, an alias kept as one, its `$description` and its `$deprecated`. A value is in its canonical DTCG form, such as a colour with `alpha` and no `hex`.
+- **Private tokens.** A brand's other tokens, such as the palette its roles alias, go out only where a token written aliases them, directly or through each other. Each lies under the group `private`, then its brand's name and its path in that brand's files, such as `private.test-brand.palette.blue.600`, and every alias to it is rewritten so. Each carries the *private mark*, `"$extensions": {"pkit.visual-communication": {"private": true}}`. No library, and no top group of the shared roles, takes the name `private`. The brand promises only what it exports (DEC-004 point 5), so code that reads a private token risks its rename when a person moves the lock. No other extension goes out.
+- **Names.** A token keeps the path the brand exports, such as `space.1`. So the writer takes no `prefix`, and refuses a declaration that names one, saying why.
+- **A brand built on another** is written whole, as one brand, so code reads one brand's files and never its bases' (DEC-004 point 6). Its sets come after its root's, the brand built on no other, in the order of the chain, after the root's last set. A modifier for an axis only a later brand varies comes after the modifiers before it. Each mode's file holds what every brand of the chain gives in that mode, a later brand's value winning.
+- **The engine checks the files before the writer runs.** For each combination the code holds, it merges the files as the Resolver document orders them, resolves their aliases, and checks that every token comes out exactly at the brand's value there. Where one does not, the command refuses, naming the token and the combination, and writes nothing. So code reads exactly the values a picture was made from. Say a base gives `accent` at high contrast, and the brand built on it gives it only in dark: at dark and high contrast the brand's value wins, but the contrast file, merged later, gives the base's. The command refuses until the brand gives `accent` at high contrast too.
+- **The files it owns.** The folder holds the writer's files alone. The record beside the Resolver document names each file of the folder with its hash ([The record beside the code](#the-record-beside-the-code)). A file the brand no longer gives, the command removes, where the record names it and its hash matches. It refuses, naming the path, where the folder holds a file the record does not name, where a file the record names was edited since it was written, or where the record is missing and the folder holds any file. The check fails a file in the folder the record does not name (`code-file-unrecorded`), and a file the record names that is missing or edited, as it fails code missing or edited (*Written code* in *What the check reports*).
+- **The text.** Each file's groups follow the token paths, each group's members in the order of their names. An object opens one line for each of its keys, two spaces deeper, down to a token, whose members each keep to one line in the capability's canonical text. The Resolver document opens a line for each key and each entry down to a set's sources and a modifier's contexts, each context on one line. Each file ends in one line feed. So a changed value changes one line, and the same brand gives the same files on every machine.
+- **Losses.** A picture role, such as a logo, is left out, since DTCG has no type for a file. A font family gives its names, and its files are left out. Each is reported as a loss known before the writer runs ([Accepting a loss](#accepting-a-loss)).
+
+The check reads this code as it reads any written code (*Written code* in *What the check reports*). The test brand gives this Resolver document, its modifiers cut short:
+
+```json
+{
+  "version": "2025.10",
+  "name": "test-brand",
+  "sets": {
+    "defaults": {
+      "sources": [
+        {"$ref":"brand/defaults.tokens.json"}
+      ]
+    },
+    "test-brand.palette": {
+      "sources": [
+        {"$ref":"brand/test-brand/palette.tokens.json"}
+      ]
+    },
+    "test-brand.base": {
+      "sources": [
+        {"$ref":"brand/test-brand/base.tokens.json"}
+      ]
+    }
+  },
+  "modifiers": {
+    "colour-scheme": {
+      "contexts": {
+        "light": [],
+        "dark": [{"$ref":"brand/colour-scheme.dark.tokens.json"}]
+      },
+      "default": "light"
+    }
+  },
+  "resolutionOrder": [
+    {"$ref":"#/sets/defaults"},
+    {"$ref":"#/sets/test-brand.palette"},
+    {"$ref":"#/sets/test-brand.base"},
+    {"$ref":"#/modifiers/colour-scheme"},
+    {"$ref":"#/modifiers/contrast"}
+  ]
+}
+```
+
+And in `brand/colour-scheme.dark.tokens.json`, cut short:
+
+```json
+{
+  "private": {
+    "test-brand": {
+      "scheme": {
+        "accent": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.blue.400}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        }
       }
     }
   }
