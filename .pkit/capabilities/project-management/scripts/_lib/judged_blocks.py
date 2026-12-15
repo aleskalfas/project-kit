@@ -104,6 +104,15 @@ class JudgedBlock:
             return None
         return cls(reviewer, head, finding.judged, finding.first_line.strip())
 
+    def same_finding(self, other: JudgedBlock) -> bool:
+        """Whether `other` is this finding at any head: the same reviewer, line and
+        first line, as a reviewer raises it again on a later head's verdict."""
+        return (self.reviewer, self.line, self.finding) == (
+            other.reviewer,
+            other.line,
+            other.finding,
+        )
+
 
 @dataclass(frozen=True)
 class Said:

@@ -13,10 +13,13 @@ mutating verb does, and posts its comment once (`_lib.comment.post_audit_once`).
     rule-contest  <PR> --reviewer <name> [--finding <words>] (--for-builder | --upheld)
                        --reason "<the person's reason>"
 
-`contest-block` refuses a block a ruling upheld, or ruled for the builder: only a
-judged block no ruling decided may be contested (DEC-091 point 2). `rule-contest`
-refuses a block no contest names, since the person rules on a contest (point 3), and
-is run only at the person's word, with their reason (point 4).
+`contest-block` refuses a block a ruling upheld, at the verdict's head or any other,
+matched by reviewer, line and first line, and one ruled for the builder at the
+verdict's head: only a judged block no ruling decided may be contested (DEC-091
+point 2). A block ruled for the builder and raised again at a later head is a new
+finding, contested as any other (point 4). `rule-contest` refuses a block no contest
+names, since the person rules on a contest (point 3), and is run only at the
+person's word, with their reason (point 4).
 
 Exit codes:
   0  posted, or already there (or a dry run printed it)
@@ -38,6 +41,7 @@ try:
     import judged_blocks  # type: ignore[import-not-found]
     import session_guard  # type: ignore[import-not-found]
     from agent_verdicts import Verdict, marked_candidates  # type: ignore[import-not-found]
+    from audit import short_sha  # type: ignore[import-not-found]
     from comment import post_audit_once, read_members  # type: ignore[import-not-found]
     from gh import gh_run, load_adopter_config  # type: ignore[import-not-found]
     from membership import (  # type: ignore[import-not-found]
@@ -49,6 +53,7 @@ try:
 except ImportError:  # pragma: no cover
     from _lib import judged_blocks, session_guard  # type: ignore[no-redef]
     from _lib.agent_verdicts import Verdict, marked_candidates  # type: ignore[no-redef]
+    from _lib.audit import short_sha  # type: ignore[no-redef]
     from _lib.comment import post_audit_once, read_members  # type: ignore[no-redef]
     from _lib.gh import gh_run, load_adopter_config  # type: ignore[no-redef]
     from _lib.membership import (  # type: ignore[no-redef]
@@ -260,14 +265,25 @@ def _block(
 def _may_post(
     kind: str, block: judged_blocks.JudgedBlock, said: tuple[judged_blocks.Said, ...]
 ) -> None:
-    """Refuse a contest of a block a ruling decided, and a ruling on a block no contest
-    names (DEC-091 points 2 and 3)."""
-    rulings = [one for one in said if one.kind == judged_blocks.RULING and one.block == block]
+    """Refuse a contest of a block a ruling decided at the verdict's head, or upheld at
+    any head, and a ruling on a block no contest names (DEC-091 points 2 and 3)."""
+    rulings = [
+        one
+        for one in said
+        if one.kind == judged_blocks.RULING
+        and (
+            one.block == block
+            or (one.ruling == judged_blocks.UPHELD and one.block.same_finding(block))
+        )
+    ]
     if kind == judged_blocks.CONTEST and rulings:
+        ruling = rulings[-1]
+        where = f"; {ruling.url}" if ruling.url else ""
         raise _Refused(
             EXIT_REFUSED,
-            f"the person already ruled on this block ({_ruled(rulings[-1].ruling)}), so it "
-            "cannot be contested",
+            f"the person already ruled on this block ({_ruled(ruling.ruling)}, on "
+            f"{ruling.block.reviewer}'s verdict at {short_sha(ruling.block.head)}{where}), "
+            "so it cannot be contested",
         )
     contested = any(one.kind == judged_blocks.CONTEST and one.block == block for one in said)
     if kind == judged_blocks.RULING and not contested:
