@@ -2488,10 +2488,13 @@ def connections_run(address: str, entry_id: str, passed_bound: float | None) -> 
     with `--json` alone, no base override, the consumer's input — one JSON
     document, read from standard input — on its standard input, and the longer
     of the entry's bound and `--bound`, its whole process group stopped on
-    overrun. While it runs, a line naming the run, then what the command
-    writes on standard error, appear on standard error. Prints one JSON
-    envelope: how the run ended, and what the command printed, as text, only
-    where it answered; the consumer validates it. Exit 0 when the run
+    overrun. A command that declares it reads over the network, on a point
+    that accepts that, runs without the marker a command reads (PKIT_OFFLINE),
+    save where PKIT_OFFLINE is set here, which holds the call offline: it then
+    starts nothing and ends not started. While it runs, a line naming the run,
+    then what the command writes on standard error, appear on standard error.
+    Prints one JSON envelope: how the run ended, and what the command printed,
+    as text, only where it answered; the consumer validates it. Exit 0 when the run
     answered; 1 otherwise; 2 on a usage error, with no envelope.
     """
     import json
@@ -2526,8 +2529,16 @@ def connections_run(address: str, entry_id: str, passed_bound: float | None) -> 
 
     try:
         with _stops_on_signal():
+            # In a process of its own, the environment alone holds the call
+            # offline (ADR-122 point 5).
             run = slot_commands.run_entry(
-                target_root, address, entry_id, data, passed_bound=passed_bound, say=say
+                target_root,
+                address,
+                entry_id,
+                data,
+                held_offline=False,
+                passed_bound=passed_bound,
+                say=say,
             )
     except _AskedToStop as stopped:
         sys.exit(128 + stopped.signum)

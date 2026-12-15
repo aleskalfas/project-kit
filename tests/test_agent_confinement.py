@@ -76,6 +76,7 @@ Path(os.environ["STUB_RECORD"]).write_text(json.dumps({
     "cwd": os.getcwd(),
     "script": os.path.abspath(__file__),
     "bytecode": os.environ.get("PYTHONDONTWRITEBYTECODE"),
+    "offline": os.environ.get("PKIT_OFFLINE"),
 }))
 clone = Path(request["confined"]["working_copy"])
 workspace = Path(request["confined"]["workspace"])
@@ -252,6 +253,8 @@ def test_a_confined_run_reaches_the_clones_runner_in_the_confined_form(
     assert Path(seen["script"]).is_relative_to(clone)
     assert Path(seen["cwd"]).resolve() == clone.resolve()
     assert seen["bytecode"] == "1"
+    # Held offline: every process of the run inherits the marker (ADR-122 point 1).
+    assert seen["offline"] == "1"
     # The run's rules were read in the clone, for this command and agent.
     assert project.rules.calls == [(clone, RULES_OF, AGENT, clone, workspace)]
     assert run.as_json() | {"output": None} == {

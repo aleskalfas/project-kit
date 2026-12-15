@@ -1,0 +1,27 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  A data point can accept commands that read over the network (ADR-122,
+  COR-077). A command declares it with the declaration's second value,
+  `query-contract: networked`, and stays a query. A point accepts such
+  commands with `networked: {person-decision: true | false}` in its
+  declaration, which also says whether its answer backs a gate a person's
+  decision passes. `pkit connections run` starts a networked command on an
+  accepting point without `PKIT_OFFLINE`, keeping `UV_OFFLINE=1`, and starts
+  nothing, ending `not-started`, where the call is held offline: inside any
+  query, inside a confined agent run, which `pkit agents run` now starts with
+  `PKIT_OFFLINE=1`, or under a marker a person or a pipeline sets. Validation
+  reports the networked value on a validator, a command filler, an anchor
+  kind's resolver, a write category's default query and a question, `reads`
+  beside it, the key on a point whose entries name no command, a
+  person-decision point whose marks admit the project's files, and two
+  providers of one point that disagree on it; the judgement of an entry
+  refuses a networked command on a point that does not accept it, reading a
+  project's entry by the value it gives. The status report, `connections
+  resolve --json` (`networked`, `entries[].networked`), the means' envelope
+  (`read.networked`), `capabilities show` and the install plan name each
+  networked point and command. `kit: queries` in an agent run's rules grants
+  only commands with the offline value. A component that declares either new
+  key needs a backbone that reads it.

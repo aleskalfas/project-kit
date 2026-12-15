@@ -977,7 +977,9 @@ def _data_point_lines(point: ResolvedPoint) -> list[str]:
     enforced (COR-050 point 2): nothing holds a command to no network (ADR-057
     point 4). One that reads beyond the working tree, once asked, says what it
     read and at which commit, since its answer depends on them (COR-052 point
-    7).
+    7). A point that accepts commands that read over the network says so, and
+    whether its answer backs a person's decision; each entry that names a
+    command says whether the command reads over the network (ADR-122 point 6).
     """
     from project_kit.data_points import reads_described
 
@@ -987,10 +989,23 @@ def _data_point_lines(point: ResolvedPoint) -> list[str]:
         f"    {point.address}",
         f"{_LIST_INDENT}{point.policy} · inert {point.inert_policy}{default} — {outcome}",
     ]
+    if point.networked is not None:
+        backs = "backs" if point.networked.person_decision else "backs no"
+        lines.append(
+            f"{_LIST_INDENT}{'networked':<8} accepts commands that read over the network; "
+            f"its answer {backs} person's decision"
+        )
     if point.entries:
         for entry in point.entries:
             replaces = f", replaces {', '.join(entry.replaces)}" if entry.replaces else ""
-            lines.append(f"{_LIST_INDENT}{'entry':<8} {entry.id} — {entry.origin}{replaces}")
+            reads = (
+                ""
+                if entry.networked is None
+                else "; reads over the network"
+                if entry.networked
+                else "; needs no network"
+            )
+            lines.append(f"{_LIST_INDENT}{'entry':<8} {entry.id} — {entry.origin}{replaces}{reads}")
     elif point.resolved and point.origin:
         lines.append(f"{_LIST_INDENT}{'value':<8} {_compact(point.value)} — {point.origin}")
     elif point.resolved:
