@@ -138,7 +138,11 @@ DEC-012).
   center end`), `justify-content` (`start center end space-between`) and `sizes` (`own`,
   each item its preferred size along the line, `equal`, the line shared equally, or
   `shares`, the line shared in proportion to the shares its list's weight gives its
-  items, equally where they are all the same). `cross-size`, a formula that may switch and
+  items, equally where they are all the same). A row may say `flex-wrap: wrap` (`nowrap`
+  the default): it then lays its items on as many lines as they need, against the width its
+  part gives it, `gap` between lines too, and takes `own` or a length under `sizes`, the
+  width of each item that asks for none (DEC-093, `_wrapped_along`, `_wrapped_across`).
+  `cross-size`, a formula that may switch and
   whose branch may give none, gives each item its size across the line by its place, which
   it alone reads as `:place` and `:places` (DEC-038 points 1 and 2). Such a *sized item* is
   placed as one of set size, a `stretch` drawn as `start`, and the part asks across its line
@@ -291,7 +295,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
-from _lib import colour_steps, names, places, trunks
+from _lib import colour_steps, names, places, trunks, wrapping
 from _lib import formula as fm
 from _lib.env import (
     Env,
@@ -397,11 +401,17 @@ WORDS: Mapping[str, tuple[str, ...]] = {
     "align-items": ("stretch", "start", "center", "end"),
     "justify-content": ("start", "center", "end", "space-between"),
     "sizes": ("own", "equal", "shares"),
+    "flex-wrap": ("nowrap", "wrap"),
     "marker-start": ("none", "arrow"),
     "marker-end": ("none", "arrow"),
     "connect": ("straight", "corners"),
 }
-OPERATOR_WORDS = ("align-items", "justify-content", "sizes")
+OPERATOR_WORDS = ("align-items", "justify-content", "sizes", "flex-wrap")
+
+#: The operator's setting by which a row lays its items on as many lines as they need, and
+#: the word that turns it on (DEC-093 point 1).
+FLEX_WRAP = "flex-wrap"
+WRAP = "wrap"
 
 #: The operator's setting that gives each item its size across the line, by a formula on
 #: the item's place (DEC-038 point 1).
@@ -1747,16 +1757,19 @@ class Component:
             self.lies_over[name] = tuple(named)
 
     def _read_paged_sizes(self) -> None:
-        """A list whose items are pages takes no `cross-size` (DEC-038 point 1): it repeats
-        over a slot of pages, known once the layouts are read."""
+        """A list whose items are pages takes no `cross-size` (DEC-038 point 1), and no
+        `flex-wrap` (DEC-093 point 1): it repeats over a slot of pages, known once the
+        layouts are read."""
         for part in self.parts.values():
             listed = part.spec.get("repeat")
-            if part.kind == "repeat" and CROSS_SIZE in part.settings:
-                if isinstance(listed, str) and listed in self.pages:
+            if part.kind != "repeat" or not (isinstance(listed, str) and listed in self.pages):
+                continue
+            for key in (CROSS_SIZE, FLEX_WRAP):
+                if key in part.settings:
                     self._shape(
-                        f"parts.{part.name}.{part.operator}.{CROSS_SIZE}",
-                        f"the list `{part.name}` repeats over pages, and takes no "
-                        f"`{CROSS_SIZE}`: a page gets its size from the top that holds it",
+                        f"parts.{part.name}.{part.operator}.{key}",
+                        f"the list `{part.name}` repeats over pages, and takes no `{key}`: a "
+                        "page gets its size from the top that holds it",
                     )
 
     def _read_physical_size(self, data: Mapping[str, Any]) -> None:
@@ -2152,6 +2165,14 @@ class Component:
                     lambda w, text: self._formula(w, text, fm.LENGTH, by_place=True),
                     nothing=True,
                 )
+            elif key == "sizes":
+                self._switched(at, value, self._sizes)
+            elif key == FLEX_WRAP and operators[0] != "row":
+                self._shape(
+                    at,
+                    f"the column `{part.name}` takes no `{FLEX_WRAP}`: only a row wraps its "
+                    "items onto further lines",
+                )
             elif key in OPERATOR_WORDS:
                 self._switched(at, value, self._words(WORDS[key]))
             else:
@@ -2165,6 +2186,75 @@ class Component:
             )
         if CROSS_SIZE in settings:
             self._read_cross_size(part)
+        if FLEX_WRAP in settings or "sizes" in settings:
+            self._read_wrap(part)
+
+    def _sizes(self, where: str, value: Any) -> None:
+        """`sizes`: one of its words, or a formula that gives a length, the width a row that
+        wraps gives each item that asks for none (DEC-093 point 2)."""
+        if fm.is_formula(value):
+            self._formula(where, value, fm.LENGTH)
+        else:
+            self._words(WORDS["sizes"])(where, value)
+
+    def _read_wrap(self, part: Part) -> None:
+        """What a list's `flex-wrap` and its `sizes` may not do together, judged for each set
+        of the options, the size axes and `:as` that hold together (DEC-093 point 9): a length
+        under `sizes` where the row does not wrap; `equal` or `shares` where it wraps, or a
+        `cross-size` that gives a size, each a key its format does not allow; and a length
+        that reads the row's height, itself or through a named value, which it may not reach
+        (point 2). Each is reported once, at the branch that breaks it, for the first set
+        that does."""
+        settings = part.settings
+        base = f"parts.{part.name}.{part.operator}"
+        keys = (FLEX_WRAP, "sizes", CROSS_SIZE)
+        reported: set[tuple[str, str]] = set()
+
+        def report(code: str, where: str, message: str) -> None:
+            if (code, where) not in reported:
+                reported.add((code, where))
+                self._issue(code, where, message)
+
+        for chosen in self._choices([settings[key] for key in keys if key in settings]):
+            at = _described(chosen)
+            wraps = False
+            if FLEX_WRAP in settings and part.operator == "row":
+                wraps = self._chosen(f"{base}.{FLEX_WRAP}", settings[FLEX_WRAP], chosen)[1] == WRAP
+            if "sizes" in settings:
+                where, sizes = self._chosen(f"{base}.sizes", settings["sizes"], chosen)
+                if fm.is_formula(sizes) and not wraps:
+                    report(
+                        "component-shape",
+                        where,
+                        f"the list `{part.name}` gives a length under `sizes`{at}, and does not "
+                        f"wrap: only a row that says `{FLEX_WRAP}: {WRAP}` takes one, the width "
+                        "of each item that asks for none",
+                    )
+                elif wraps and sizes in ("equal", "shares"):
+                    report(
+                        "component-shape",
+                        where,
+                        f"the row `{part.name}` wraps{at}, and shares its line by `sizes: "
+                        f"{sizes}`, which fits every item on one line, so none would wrap: it "
+                        "takes `own` or a length",
+                    )
+                elif wraps and fm.is_formula(sizes) and self.reads_across(part, sizes, chosen):
+                    report(
+                        "formula-reach",
+                        where,
+                        f"the length `{sizes}` under `sizes` of the row `{part.name}` reads the "
+                        f"row's height{at}, which rests on its lines, and so on the widths the "
+                        "length gives: it may read the row's width",
+                    )
+            if wraps and CROSS_SIZE in settings:
+                where, value = self._chosen(f"{base}.{CROSS_SIZE}", settings[CROSS_SIZE], chosen)
+                if value is not None:
+                    report(
+                        "component-shape",
+                        where,
+                        f"the row `{part.name}` wraps{at}, and gives `{CROSS_SIZE}`: each line "
+                        "of a row that wraps is as tall as its items ask",
+                    )
 
     def _read_trunk(self, part: Part) -> None:
         """The end field of its list at which the ties a part draws share a trunk (DEC-043
@@ -3840,12 +3930,14 @@ class Context:
 @dataclass(frozen=True)
 class Arrangement:
     """A list's items along one axis: each item's offset and size, the size they ask for
-    together, and, along the line, the length its gaps take."""
+    together, and, along the line, the length its gaps take and, in a row that wraps, the
+    line each item lies on, from 0 (DEC-093 point 3)."""
 
     offsets: tuple[float, ...]
     sizes: tuple[float, ...]
     asked: float
     gaps: float = 0.0
+    lines: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -5251,6 +5343,8 @@ class Instance:
             return self.parent.get("part", self.part_name, size)
         if self.is_item:
             part = self.parent.nodes[self.part_name].part
+            if size == part.cross and self.parent.keeps_across(self.part_name):
+                return self.get("preferred", size)
             axis = "main" if size == part.main else "cross"
             return self.parent.get(axis, self.part_name).sizes[self.position]
         placed = self.parent.get("part", self.part_name, size)
@@ -5306,10 +5400,41 @@ class Instance:
         where it gives none."""
         part = self.nodes[name].part
         raw = part.settings.get(CROSS_SIZE)
-        if raw is None or self.component.ties(part) is not None:
-            return None
+        if raw is None or self.component.ties(part) is not None or self.wraps(name):
+            return None  # a row that wraps gives none, which was refused (DEC-093 point 2)
         where, value, _ = self.pick(f"parts.{name}.{part.operator}.{CROSS_SIZE}", raw)
         return where if value is not None else None
+
+    def wraps(self, name: str) -> bool:
+        """Whether the list `name` is a row that lays its items on as many lines as they
+        need at this instance, by `flex-wrap: wrap` (DEC-093 point 1). A column and a list
+        of pages or of ties, on which `flex-wrap` was refused, never wrap."""
+        part = self.nodes[name].part
+        listed = part.spec.get("repeat")
+        return (
+            part.operator == "row"
+            and FLEX_WRAP in part.settings
+            and self.component.ties(part) is None
+            and not (isinstance(listed, str) and listed in self.component.pages)
+            and self.setting(name, FLEX_WRAP) == WRAP
+        )
+
+    def row_length(self, name: str) -> tuple[str, Any] | None:
+        """The key path and the value of the length under `sizes` by which the row `name`,
+        where it wraps, gives each item that asks for no width its width (DEC-093 point 2);
+        None where it gives none."""
+        if not self.wraps(name):
+            return None
+        where = f"parts.{name}.row.sizes"
+        raw = self.nodes[name].part.settings.get("sizes")
+        _, value, _ = self.pick(where, raw)
+        return (where, raw) if fm.is_formula(value) else None
+
+    def keeps_across(self, name: str) -> bool:
+        """Whether each item of the list `name` gets across its line the size it asks for,
+        whatever line it lies on: a row that wraps and does not stretch its items (DEC-093
+        point 4). So an item whose width reads its own height breaks no line by it."""
+        return self.wraps(name) and self.setting(name, "align-items") != "stretch"
 
     def _is_sized(self, size: str) -> bool:
         """Whether this instance is an item its list sizes across its line by place, and
@@ -5425,10 +5550,13 @@ class Instance:
         return value if isinstance(value, str) else default
 
     def setting(self, name: str, key: str) -> str:
-        """A list's operator setting, or its default."""
+        """A list's operator setting, or its default where it gives none of the setting's
+        words, such as a length under `sizes`, which a row that wraps alone reads
+        (`row_length`)."""
         part = self.nodes[name].part
         where = f"parts.{name}.{part.operator}.{key}"
-        return self.word(where, part.settings.get(key), WORDS[key][0])
+        word = self.word(where, part.settings.get(key), WORDS[key][0])
+        return word if word in WORDS[key] else WORDS[key][0]
 
     def _arrange(self, name: str, axis: str) -> Arrangement:
         """A list's items laid out along its line (`main`) or across it (`cross`). Along
@@ -5439,6 +5567,8 @@ class Instance:
         size and the gap. A list asks for what its items' held sizes come to, and one that
         shares its line for the line it is given, so its items carry the finding (DEC-073
         point 3)."""
+        if self.wraps(name):
+            return self._wrapped_along(name) if axis == "main" else self._wrapped_across(name)
         node = self.nodes[name]
         part, items = node.part, node.items
         count = len(items)
@@ -5458,8 +5588,7 @@ class Instance:
             shift = {"center": 0.5, "end": 1.0}.get(align, 0.0)
             offsets = tuple((line - each) * shift for each in sizes)
             return Arrangement(offsets, tuple(sizes), max(asked) if asked else line)
-        raw = part.settings.get("gap")
-        gap = self.number(f"parts.{name}.{part.operator}.gap", raw) if raw is not None else 0.0
+        gap = self._gap(name)
         gaps = gap * max(count - 1, 0)
         sharing = self.setting(name, "sizes")
         shares = self._item_shares(name, items) if sharing == "shares" else []
@@ -5486,6 +5615,56 @@ class Instance:
             offsets.append(at)
             at += each + gap
         return Arrangement(tuple(offsets), tuple(sizes), asked, gaps)
+
+    def _gap(self, name: str) -> float:
+        """The space between two items of the list `name` along its line, and between two
+        lines of a row that wraps (DEC-093 point 3); zero where it gives none."""
+        part = self.nodes[name].part
+        raw = part.settings.get("gap")
+        return self.number(f"parts.{name}.{part.operator}.gap", raw) if raw is not None else 0.0
+
+    def _wrapped_along(self, name: str) -> Arrangement:
+        """A row that wraps, along its line (DEC-093 points 1 to 5): each item gets the width
+        it asks for, and one that asks for none the row's length (`row_length`), each held at
+        zero, laid on lines against the width its part gives it (`wrapping.lay_along`). The
+        row asks for the width of its widest item, and is given no size where its part gives
+        no width."""
+        node = self.nodes[name]
+        if "width" not in node.part.spec:
+            message = f"{self.trace}/{name}: the row wraps its items, and is given no width"
+            raise self._fail("no-size", message, where=f"{self.trace}/{name}")
+        given = self.get("part", name, "width")
+        sizes = [self._wrapped_width(name, item) for item in node.items]
+        justify = self.setting(name, "justify-content")
+        offsets, lines = wrapping.lay_along(sizes, self._gap(name), given, justify)
+        return Arrangement(offsets, tuple(sizes), max(sizes, default=0.0), lines=lines)
+
+    def _wrapped_width(self, name: str, item: Instance) -> float:
+        """The width a row that wraps gives `item`: what it asks for, else the row's length,
+        held at zero. Where the row gives no length, an item that asks for none is given
+        none, as under `sizes: own` (DEC-093 point 2)."""
+        length = self.row_length(name)
+        if item.component.asks_for("width") or length is None:
+            return _held_at_zero(item.get("preferred", "width"))
+        return _held_at_zero(self.number(*length))
+
+    def _wrapped_across(self, name: str) -> Arrangement:
+        """A row that wraps, across its lines (DEC-093 points 4 and 5), as `wrapping.lay_across`
+        lays them: each item asks for its held height, and under `stretch` one that asks for
+        none asks nothing of its line. The row asks for its lines and their gaps."""
+        node = self.nodes[name]
+        part, items = node.part, node.items
+        align = self.setting(name, "align-items")
+        asked = [
+            _held_at_zero(item.get("preferred", "height"))
+            if item.component.asks_for("height") or align != "stretch"
+            else 0.0
+            for item in items
+        ]
+        given = self.get("part", name, "height") if "height" in part.spec else None
+        lines = self.get("main", name).lines
+        offsets, sizes, taken = wrapping.lay_across(lines, asked, self._gap(name), given, align)
+        return Arrangement(offsets, sizes, taken)
 
     def _sized_across(self, name: str, given: float | None) -> Arrangement:
         """A list's items across its line, each the size its `cross-size` gives at the
@@ -6742,7 +6921,12 @@ class Instance:
         where = f"parts.{name}.{size}"
         raw = part.spec.get(size)
         rests = raw is not None and parent.rests_on_placing(where, raw)
-        if self.is_item and size == part.main:
+        length = parent.row_length(name) if self.is_item and size == part.main else None
+        if length is not None:
+            _, value, _ = parent.pick(*length)
+            by = f"by the length of its row `{name}`, `{value}`"
+            rests = parent.rests_on_placing(*length)
+        elif self.is_item and size == part.main:
             line = parent.get("part", name, size)
             gaps = parent.get("main", name).gaps
             by = (
@@ -6781,6 +6965,9 @@ class Instance:
         part = parent.nodes[self.part_name].part
         if not self.is_item:
             return size in part.spec
+        if size == part.main and parent.wraps(self.part_name):
+            length = parent.row_length(self.part_name)
+            return length is not None and not self.component.asks_for(size)
         if size == part.main:
             return parent.setting(self.part_name, "sizes") != "own"
         sized = parent.sized_by_place(self.part_name) is not None
