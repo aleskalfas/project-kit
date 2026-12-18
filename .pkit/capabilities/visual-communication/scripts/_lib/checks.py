@@ -2522,7 +2522,7 @@ class _Fields:
             if listed == catalogue.CASES:
                 # A part over `:cases` draws the list the top marks as its catalogue's, each
                 # item by the component it names (DEC-092 point 5).
-                listed, draw = layout.catalogue_field(component), None
+                listed, draw = catalogue_checks.marked_field(component), None
             if isinstance(listed, str):
                 fields = declared.get(listed, layout.ListFields(None, {}))
                 repeats[listed] = _Listed(draw, fields, fields.component)

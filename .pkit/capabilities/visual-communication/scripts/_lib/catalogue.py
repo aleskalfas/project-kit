@@ -24,21 +24,28 @@ mappings it gives a top in place of content.
   option spread with its word, by option name in alphabetical order, as in `disabled, fill:
   tint`, untranslated. Where that names nothing, as for the normal case of a component
   whose states alone are spread, the label is the case's id, `normal`.
-- **What a top reads as `:cases`** (point 5, `Given`): an entry for each item of the list
-  the top marks as its catalogue's, `{id?, component, cases}`, and in each a case for each
-  case, `{id, label, case}`, `case` the item's component drawn in that case. Each carries the
-  key path in the content file of the fields it hands on, and the source of each key the
-  engine sets.
+- **The mark** (point 1, `marked_list`, `mark_problems`). A top marks one list field of its
+  own `x-pkit-catalogue: true` as its catalogue's list, and the engine reads the list it
+  marks so; a mark anywhere else is refused where the component is read.
+- **Where `:cases` is read** (point 5, `repeat_issue`, `drawn_through_cases`). Only a top
+  that marks its catalogue's list, or a drawing of one of its layouts, repeats over
+  `:cases`, and no part repeats over the marked list itself.
+- **What a top reads as `:cases`** (point 5, `entries`, `Given`): an entry for each item of
+  the list the top marks as its catalogue's, `{id?, component, cases}`, and in each a case
+  for each case, `{id, label, case}`, `case` the item's component drawn in that case. Each
+  carries the key path in the content file of the fields it hands on, and the source of
+  each key the engine sets.
 
-Standard library only.
+Standard library only: the engine hands in what it reads of a component and the services
+of an instance, so this module imports none of it.
 """
 
 from __future__ import annotations
 
 import itertools
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 #: The marked name by which a top reads its catalogue's cases (DEC-092 point 5).
 CASES = ":cases"
@@ -73,6 +80,15 @@ CASE_KEYS = ("id", "label", "case")
 
 #: The start of the source of a value a case sets (DEC-005 point 5).
 SOURCE = "case:"
+
+#: The source of a key of an entry that no key of the content file gives.
+ENGINE = "engine"
+
+#: The findings on a catalogue's cases (DEC-092 point 5): `:cases` read by a component that
+#: marks no list as its catalogue's and draws no layout of a top that does; and a part that
+#: repeats over the marked list itself, which is drawn only through `:cases`.
+CASES_READ = "cases-read"
+CASES_LIST = "cases-list"
 
 
 @dataclass(frozen=True)
@@ -193,3 +209,231 @@ class Given(dict[str, Any]):
         self.sources = dict(sources or {})
         self.step = step
         self.one_item = one_item
+
+
+# -- the list a top marks as its catalogue's
+
+
+def marked_list(fields: Mapping[str, Any], lists: Collection[str]) -> str | None:
+    """The list field `fields` marks as its catalogue's (DEC-092 point 1), where it marks one
+    field alone, `x-pkit-catalogue: true`, and that field is one of its list fields, `lists`;
+    else None."""
+    marked = [
+        name
+        for name, schema in fields.items()
+        if isinstance(schema, Mapping) and schema.get(MARK) is True
+    ]
+    return marked[0] if len(marked) == 1 and marked[0] in lists else None
+
+
+def mark_problems(
+    fields: Mapping[str, Any],
+    declared: Any,
+    lists: Collection[str],
+    pages: Collection[str],
+    *,
+    top: bool,
+    marks_below: Callable[[Any, str], list[str]],
+) -> list[tuple[str, str]]:
+    """Where a component marks its catalogue's list as no component may, and why, as `(key
+    path, message)` (DEC-092 point 1). Only a top's own list field, one at most, that holds
+    no pages, takes the mark, directly on it, never below a field nor on the schema of all its
+    fields. `fields` are its fields, `declared` the schema of all of them, `lists` its list
+    fields, `pages` those that hold a top's pages, and `top` whether it is a top;
+    `marks_below` gives the key path of each mark below a field's schema."""
+    problems: list[tuple[str, str]] = []
+    marked: list[str] = []
+    for name, schema in fields.items():
+        problems.extend(
+            (
+                below,
+                f"marks a schema below the field `{name}` as its catalogue's list: only a "
+                "top's own list field takes the mark",
+            )
+            for below in marks_below(schema, f"fields.properties.{name}")
+        )
+        if isinstance(schema, Mapping) and MARK in schema:
+            marked.append(str(name))
+    if isinstance(declared, Mapping) and MARK in declared:
+        problems.append((f"fields.{MARK}", "marks the schema of all its fields"))
+    if marked and not top:
+        problems.append(("fields", f"marks a field `{MARK}`, and is no top component"))
+    elif len(marked) > 1:
+        named = ", ".join(f"`{name}`" for name in marked)
+        problems.append(
+            ("fields", f"marks {named} `{MARK}: true`: a top marks one list as its catalogue's")
+        )
+    for name in marked:
+        where = f"fields.properties.{name}"
+        if name not in lists:
+            problems.append(
+                (where, f"the field `{name}` is its catalogue's list, and no list field")
+            )
+        elif name in pages:
+            problems.append((where, f"the field `{name}` holds its pages and its catalogue's list"))
+    return problems
+
+
+def repeat_issue(part: str, listed: Any, marked: str | None) -> tuple[str, str] | None:
+    """The finding, as `(code, message)`, on the part `part` that repeats over `listed`, in a
+    component that marks `marked` as its catalogue's list, or a drawing of a layout of a top
+    that does (DEC-092 point 5): `:cases` where it marks none (`CASES_READ`), and the marked
+    list itself, which is drawn only through `:cases` (`CASES_LIST`); None where neither."""
+    if listed == CASES:
+        if marked is not None:
+            return None
+        return (
+            CASES_READ,
+            f"the list `{part}` repeats over `{CASES}`, which only a top that marks a list "
+            f"field `{MARK}: true`, or a drawing of one of its layouts, reads",
+        )
+    if marked is None or listed != marked:
+        return None
+    return (
+        CASES_LIST,
+        f"the list `{part}` repeats over `{listed}`, the list it marks as its catalogue's, "
+        f"which is drawn only through `{CASES}`",
+    )
+
+
+def drawn_through_cases(listed: str, marked: str | None, repeats: Iterable[Any]) -> bool:
+    """Whether `listed` is the list marked as the catalogue's, `marked`, and one of `repeats`,
+    what each part that repeats repeats over, is `:cases`, which draws it (DEC-092 point 5)."""
+    return marked is not None and listed == marked and CASES in repeats
+
+
+# -- what `:cases` holds
+
+
+class _Worded(Protocol):
+    @property
+    def words(self) -> Sequence[str]: ...
+
+
+class Drawing(Protocol):
+    """What the cases read of the component that draws an item: the `<library>/<component>`
+    it is, whether it takes ends, its states, and its options, each with its words, in the
+    order it declares them."""
+
+    @property
+    def use(self) -> str: ...
+
+    @property
+    def takes_ends(self) -> bool: ...
+
+    @property
+    def states(self) -> Mapping[str, Any]: ...
+
+    @property
+    def options(self) -> Mapping[str, _Worded]: ...
+
+
+def entries(
+    listed: Sequence[Any],
+    *,
+    name: str,
+    trace: str,
+    path: str | None,
+    by_field: tuple[Drawing | None, Mapping[str, Any], str] | None,
+    drawing_of: Callable[[Any, str], Drawing | None],
+    note: Callable[[str, str], None],
+    settings: Settings,
+    content: str,
+) -> list[Given]:
+    """What `:cases` holds (DEC-092 point 5): an entry for each item of `listed`, the list
+    `name` a top marks as its catalogue's, at the key path `path` in the content file and the
+    trace `trace`, in the content's order, each with a case for each case `settings` spread
+    (`_entry`). An item is drawn by the component its own `use` names, by `drawing_of`, else
+    by the one its list's component field names, `by_field`: that component, the keys the
+    field gives each item that names none, and the field's source. An item that is no
+    mapping, repeats an id or names no component is left out, and reported to `note`, with
+    its trace; so is one whose component takes ends, which the check of the content reports,
+    since a tie is drawn only between its ends (point 1). An entry's step is its item's id,
+    else its item's place in the list, so an item left out shifts no other's. `content` is
+    the start of the source of a value the content gave."""
+    found: list[Given] = []
+    seen: set[str] = set()
+    for index, item in enumerate(listed, start=1):
+        key = item.get("id") if isinstance(item, Mapping) else None
+        step = f"[{key}]" if key is not None else f"#{index}"
+        at = f"{trace}{step}"
+        if not isinstance(item, Mapping) or key in seen:
+            note(at, f"{at}: an item of `{name}` is no mapping, or repeats its id")
+            continue
+        if key is not None:
+            seen.add(key)
+        given: dict[str, Any] = dict(item)
+        sources: dict[str, str] = {}
+        if "use" in item:
+            component = drawing_of(item["use"], at)
+        elif by_field is not None:
+            component, from_field, field_source = by_field
+            taken = {k: v for k, v in from_field.items() if k not in item}
+            use = component.use if component is not None else None
+            given = {**taken, **item, "use": use}
+            sources = {k: f"{field_source}.{k}" for k in (*taken, "use")}
+        else:
+            note(
+                at,
+                f"{at}: an item of `{name}` names no component, by `use` or its list's "
+                "component field",
+            )
+            continue
+        if component is None or component.takes_ends:
+            continue
+        # The cases choose the state, so an item's own, or its list's, is not read.
+        given.pop(STATE, None)
+        sources.pop(STATE, None)
+        item_path = None if path is None else f"{path}{step}"
+        found.append(_entry(component, given, sources, item_path, step, settings, content))
+    return found
+
+
+def _entry(
+    component: Drawing,
+    given: Mapping[str, Any],
+    sources: Mapping[str, str],
+    item_path: str | None,
+    step: str,
+    settings: Settings,
+    content: str,
+) -> Given:
+    """The entry of `:cases` for an item drawn by `component`, given `given`, whose keys
+    come from `sources` where the list's component field gave them, else from the item
+    at `item_path` in the content file (DEC-092 point 5): its id, where the item has one;
+    its component, `<library>/<component>`; and a case for each case `settings` spread, from
+    the states and options of words the component declares, each holding its id, its label
+    and the item drawn in that case. A key the case sets, its state or an option's word that
+    differs from the normal case's, names the case as its source; each other keeps the
+    item's, so a field's source names the item."""
+    options = {name: option.words for name, option in component.options.items() if option.words}
+    normal = {
+        name: given[name] if given.get(name) in words else words[0]
+        for name, words in options.items()
+    }
+    held = {"case": item_path} if item_path is not None else {}
+    cases: list[Given] = []
+    for case in cases_of(tuple(component.states), options, normal, settings):
+        source = f"{SOURCE}{case.id}"
+        drawn, drawn_sources = dict(given), dict(sources)
+        if case.state is not None:
+            drawn[STATE], drawn_sources[STATE] = case.state, source
+        for name, word in case.words.items():
+            if word != normal[name]:
+                drawn[name], drawn_sources[name] = word, source
+        placed = Given(drawn, sources=drawn_sources, one_item=True)
+        values = {"id": case.id, "label": case.label, "case": placed}
+        named = {"id": source, "label": source}
+        cases.append(Given(values, paths=held, sources=named))
+    entry: dict[str, Any] = {"component": component.use, "cases": cases}
+    entry_sources = {"component": sources.get("use", _item_source(content, item_path, "use"))}
+    if "id" in given:
+        entry["id"] = given["id"]
+        entry_sources["id"] = _item_source(content, item_path, "id")
+    return Given(entry, sources=entry_sources, step=step)
+
+
+def _item_source(content: str, item_path: str | None, key: str) -> str:
+    """The source of the key `key` of the item at `item_path` in the content file, whose
+    sources start `content`, or the engine's where no key of the file gives it."""
+    return f"{content}{item_path}.{key}" if item_path is not None else ENGINE

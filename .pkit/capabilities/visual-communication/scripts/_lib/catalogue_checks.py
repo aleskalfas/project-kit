@@ -15,7 +15,7 @@
   content of the piece's source language, naming what any of its languages lists.
 
 The engine leaves out of `:cases` each item these refuse, and draws no item's own state, so
-the scene says nothing of them twice (`layout.Instance._entries`).
+the scene says nothing of them twice (`catalogue.entries`).
 """
 
 from __future__ import annotations
@@ -36,13 +36,26 @@ CASES_TIE = "cases-tie"
 CASES_UNLISTED = "cases-unlisted"
 
 
+def marked_field(data: Any) -> str | None:
+    """The list field a top component's data marks as its catalogue's (DEC-092 point 1), as
+    the engine reads it (`catalogue.marked_list`); None where it marks none, or is no top."""
+    if not isinstance(data, Mapping) or "layouts" not in data:
+        return None
+    fields = data.get("fields")
+    properties = fields.get("properties") if isinstance(fields, Mapping) else None
+    if not isinstance(properties, Mapping):
+        return None
+    lists = {name for name, schema in properties.items() if layout.is_list(schema)}
+    return catalogue.marked_list(properties, lists)
+
+
 def findings(project: pl.Project) -> list[Finding]:
     """What the check finds of the piece's catalogue: `cases` where its top marks no list as
     its catalogue's, and else, in each language, each state an item or the list's component
     field gives and each item that names a tie, then each component the list leaves out."""
     piece = project.piece
     top = _data(project, piece.top)
-    marked = layout.catalogue_field(top)
+    marked = marked_field(top)
     if marked is None:
         if catalogue.FIELD not in piece.data:
             return []
