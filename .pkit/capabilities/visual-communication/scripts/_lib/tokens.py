@@ -1758,39 +1758,6 @@ class Brand:
         return f"neither the brand {self.said} nor its base {self.base.said} gives"
 
 
-def modifier_modes(folder: Path) -> dict[str, tuple[str, ...]]:
-    """The modes each modifier of the brand version in `folder` gives a context for, by its
-    axis, read from its Resolver document alone, with no token read: what the search for a
-    lock reads of a candidate brand's sizes where a piece names `all` (DEC-021 point 7,
-    DEC-092 point 2). Empty where its `library.yaml` or its Resolver document cannot be read,
-    or the document names no modifier of that shape, which the brand's own check reports."""
-    try:
-        library = read_yaml(folder / "library.yaml")
-        resolver = library.get("resolver") if isinstance(library, Mapping) else None
-        inside = isinstance(resolver, str) and _within(resolver)
-        doc = read_json(folder / resolver) if inside else None
-    except (ReadError, OSError):
-        return {}
-    modifiers = doc.get("modifiers") if isinstance(doc, Mapping) else None
-    return {
-        str(axis): tuple(map(str, spec["contexts"]))
-        for axis, spec in (modifiers if isinstance(modifiers, Mapping) else {}).items()
-        if isinstance(spec, Mapping) and isinstance(spec.get("contexts"), Mapping)
-    }
-
-
-def _within(rel: str) -> bool:
-    """Whether the path `rel` names a file inside the folder it is read from, as a brand's
-    reader takes one (`_BrandReader._inside`)."""
-    path = PurePosixPath(rel)
-    return (
-        bool(rel)
-        and not path.is_absolute()
-        and ".." not in path.parts
-        and not {"\\", "#"} & set(rel)
-    )
-
-
 def read_brand(
     folder: Path,
     scope: Scope | Declarations,

@@ -67,6 +67,7 @@ from _lib import (
     pictures,
     places,
     records,
+    resolver_modes,
     tokens,
     values,
 )
@@ -1719,15 +1720,15 @@ class Fit:
     def _brand_sizes(self, versions: Mapping[str, Library], axis: str) -> set[str]:
         """The modes of the axis `axis` that the piece's brand among `versions`, or a brand it
         builds on there, gives a context for, each brand's Resolver document read once across
-        the combinations judged (`tokens.modifier_modes`); none where `versions` hold no such
-        brand."""
+        the combinations judged (`resolver_modes.modifier_modes`); none where `versions` hold
+        no such brand."""
         given: set[str] = set()
         library = versions.get(self.piece.brand)
         seen: set[str] = set()
         while library is not None and library.label not in seen:
             seen.add(library.label)
             if library.folder not in self.modifiers:
-                self.modifiers[library.folder] = tokens.modifier_modes(library.folder)
+                self.modifiers[library.folder] = resolver_modes.modifier_modes(library.folder)
             given |= set(self.modifiers[library.folder].get(axis, ()))
             base = library.base
             library = versions.get(base.name) if base is not None else None

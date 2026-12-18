@@ -120,6 +120,7 @@ pkit:
         - .pkit/capabilities/visual-communication/schemas/config.yaml
         - .pkit/capabilities/visual-communication/scripts/_lib/catalogue.py
         - .pkit/capabilities/visual-communication/scripts/_lib/catalogue_checks.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/resolver_modes.py
       record:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5

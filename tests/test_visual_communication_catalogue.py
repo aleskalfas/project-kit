@@ -42,8 +42,8 @@ from tests.visual_engine import (
     top,
 )
 
-catalogue, catalogue_checks, checks, pl, tokens = load(
-    "visual-communication", "catalogue", "catalogue_checks", "checks", "pipeline", "tokens"
+catalogue, catalogue_checks, checks, pl, resolver_modes = load(
+    "visual-communication", "catalogue", "catalogue_checks", "checks", "pipeline", "resolver_modes"
 )
 
 #: The roles the foundations' catalogue reads beside the test brand's.
@@ -489,11 +489,11 @@ def test_all_names_each_mode_the_brand_gives_and_no_other_mode_of_its_axis(
 
 
 def test_the_modes_a_brand_s_resolver_gives_are_read_without_its_tokens(tmp_path: Path) -> None:
-    assert tokens.modifier_modes(TEST_BRAND) == {
+    assert resolver_modes.modifier_modes(TEST_BRAND) == {
         "colour-scheme": ("light", "dark"),
         "contrast": ("standard", "high"),
     }
-    assert tokens.modifier_modes(tmp_path) == {}
+    assert resolver_modes.modifier_modes(tmp_path) == {}
 
 
 def test_the_lock_search_judges_each_size_the_candidate_brand_gives_under_all(
