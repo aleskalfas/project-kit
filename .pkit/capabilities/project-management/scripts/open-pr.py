@@ -45,6 +45,17 @@ Inputs:
     carries one — both its markers and the heading directly above — is dropped,
     with a warning. A start marker with no end marker draws a warning, and the
     text stays as it is.
+  * The base of a closing issue that names an integration branch (DEC-013): an
+    issue whose body carries an `Integration: integration/<slug>` marker opens
+    its pull request against that branch, so a pull request to any other base
+    for such an issue, as `--base` or another closing issue's marker may ask,
+    is refused at bypassable-with-audit (`git-conventions.yaml`'s
+    `pr_target_rule`). `--bypass "<reason>"` opens it anyway, on the person's
+    word: the reason is posted on each such issue as an audit comment before
+    the pull request opens
+    ([project-management:DEC-103-comments-read-alike] point 5). A closing
+    issue whose `Integration:` marker names no branch in that form is refused,
+    and `--bypass` does not open it: the base it asks for cannot be told.
   * `--doc-impact-from-friction` (opt-in) — fill an unwritten `## Doc
     impact` (the template's placeholder, empty, or absent) with one line
     counting the documents the change's answers are on, pointing at the change
@@ -63,9 +74,11 @@ Or via the dispatcher (per COR-021):
 
 Exit codes:
   0  PR opened (or dry-run reported)
-  1  membership refusal / validation refusal
+  1  membership refusal / validation refusal / a pull request to a base other
+     than the integration branch a closing issue names, without --bypass / a
+     closing issue's `Integration:` marker that names no branch
   2  usage error (not on a feature branch; closing issue not found)
-  3  gh failure
+  3  gh failure, the audit comment of --bypass among them (nothing opened)
 """  # noqa: E501 — a usage line is a command, kept whole
 
 from __future__ import annotations
@@ -90,10 +103,12 @@ import contextlib
 from _lib import (
     axis_labels,
     bootstrap_gate,
+    bypass_audit,
     classification_rules,
     default_branch,
     doc_impact,
     friction_answers,
+    integration_base,
     pr_head,
     pr_validation,
     provenance,
@@ -223,6 +238,18 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--bypass",
+        default=None,
+        metavar="REASON",
+        help=(
+            "Open a pull request to a base other than the integration branch a "
+            "closing issue's body names, which is refused otherwise "
+            "(bypassable-with-audit per DEC-014, DEC-013's pr_target_rule): the "
+            "reason is posted on each such issue as an audit comment before the "
+            "pull request opens (DEC-103 point 5). Pass it on the person's word."
+        ),
+    )
+    parser.add_argument(
         "--capability-root",
         type=Path,
         default=None,
@@ -307,9 +334,12 @@ def main() -> int:
         return 2
     # Every other closing issue must exist too — a typo would otherwise ride
     # into the body as a `Closes #N` that closes the wrong issue on merge.
+    closing_records = {issue_number: issue}
     for other in closing_issues[1:]:
-        if _gh_get_issue(other, config) is None:
+        record = _gh_get_issue(other, config)
+        if record is None:
             return 2
+        closing_records[other] = record
 
     issue_title = str(issue.get("title", ""))
     issue_labels = [
@@ -334,6 +364,14 @@ def main() -> int:
     summary = args.summary or _summary_from_issue_title(issue_title)
     pr_title = f"{conv_type}({args.scope}): {summary}" if args.scope else f"{conv_type}: {summary}"
 
+    # A marker that names no branch it can read is refused whatever --bypass says:
+    # the base it asks for is never guessed, not even as the default branch.
+    unreadable = integration_base.unreadable(closing_records)
+    if unreadable:
+        for line in integration_base.unreadable_refusal("open-pr", unreadable):
+            print(line, file=sys.stderr)
+        return 1
+
     # Base branch (DEC-013, #903): --base, else the closing issue's integration
     # marker, else default_branch — the resolution start-work cut the branch by.
     try:
@@ -341,6 +379,16 @@ def main() -> int:
     except default_branch.Unanswered as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+
+    # A closing issue that names an integration branch opens its pull request
+    # against that branch (DEC-013); any other base is refused unless --bypass
+    # gives the person's reason, posted on each such issue before the PR opens.
+    off_branch = integration_base.off_branch(closing_records, base)
+    bypass_why = bypass_audit.reason(args.bypass)
+    if off_branch and not bypass_why:
+        for line in integration_base.off_branch_refusal("open-pr", off_branch, base):
+            print(line, file=sys.stderr)
+        return 1
 
     # Build the PR body.
     body = _build_pr_body(
@@ -425,6 +473,11 @@ def main() -> int:
         print(f"  doc impact: {doc_impact_note}")
     if args.draft:
         print("  draft:   yes")
+    for number, slug in off_branch:
+        print(
+            f"  bypass:  #{number} names `integration/{slug}`; --bypass posts the reason on "
+            "it before the PR opens"
+        )
 
     if args.dry_run:
         print("\n[dry-run] gh would be invoked; nothing written.")
@@ -434,6 +487,24 @@ def main() -> int:
         if reply not in ("y", "yes"):
             print("aborted.", file=sys.stderr)
             return 0
+
+    # The bypass's audit comment lands first, so the record survives a failed open.
+    for number, slug in off_branch:
+        if not bypass_audit.post(
+            capability_root,
+            config,
+            "issue",
+            number,
+            writer=integration_base.AUDIT_WRITER,
+            why=bypass_why,
+            act=integration_base.audit_act(number, slug, branch=branch, base=base),
+        ):
+            print(
+                f"error: the audit comment --bypass posts on #{number} could not be written, "
+                "so no pull request was opened.",
+                file=sys.stderr,
+            )
+            return 3
 
     url = _gh_pr_create(
         title=pr_title,

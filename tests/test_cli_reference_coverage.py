@@ -77,13 +77,22 @@ def option_names(command: click.Command) -> list[str]:
     """Every name a person can type for one of the command's options.
 
     Click's own ``--help`` is no parameter of the command, so it is not here.
+    An option the command parses by hand, from an argument that takes its
+    tokens unprocessed, is one too, named in that argument's metavar.
     """
-    return [
+    declared = [
         name
         for param in command.params
         if isinstance(param, click.Option) and not param.hidden
         for name in (*param.opts, *param.secondary_opts)
     ]
+    parsed = [
+        name
+        for param in command.params
+        if isinstance(param, click.Argument) and param.type is click.UNPROCESSED and param.metavar
+        for name in _LONG_OPTION.findall(param.metavar)
+    ]
+    return [*declared, *parsed]
 
 
 def runs_or_takes_options(command: click.Command) -> bool:

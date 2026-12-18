@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -129,8 +130,40 @@ def _shell(script: str, cwd: Path, env: dict[str, str]) -> subprocess.CompletedP
 def test_checks_run_on_the_merge_the_queue_is_about_to_make(workflow) -> None:
     triggers = workflow["on"]
     assert triggers["merge_group"] == {"types": ["checks_requested"]}
-    assert triggers["pull_request"]["branches"] == ["main"]
     assert triggers["push"]["branches"] == ["main"]
+
+
+def _github_branch_filter_matches(pattern: str, branch: str) -> bool:
+    """Whether a workflow's branch filter takes `branch`, as GitHub reads the pattern:
+    `**` matches any characters, `*` any but `/`. Only those two are read here, so a
+    pattern using another of GitHub's special characters fails the test."""
+    special = set("?+[]!")
+    assert not special & set(pattern), f"a pattern this reading does not know: {pattern}"
+    regex = "".join(
+        ".*" if part == "**" else "[^/]*" if part == "*" else re.escape(part)
+        for part in re.split(r"(\*\*|\*)", pattern)
+    )
+    return re.fullmatch(regex, branch) is not None
+
+
+@pytest.mark.parametrize(
+    ("base", "runs"),
+    [
+        ("main", True),
+        ("integration/product-development-first-version", True),
+        ("integration/a/b", True),
+        ("integration", False),
+        ("feat/4041-a-change", False),
+        ("release/2.2.0", False),
+    ],
+)
+def test_a_pull_request_into_main_or_an_integration_branch_runs_the_checks(
+    workflow, base: str, runs: bool
+) -> None:
+    """A Task built on an integration branch lands on a passing `checks`, as one built on
+    `main` does (project-management DEC-013)."""
+    patterns = workflow["on"]["pull_request"]["branches"]
+    assert any(_github_branch_filter_matches(p, base) for p in patterns) is runs
 
 
 def test_the_jobs_are_the_deciding_job_the_parts_and_checks(workflow) -> None:
@@ -443,11 +476,16 @@ def test_a_base_that_cannot_be_pinned_fails_the_deciding_job_and_names_none(
 STUB_UV = '#!/bin/sh\necho "$PWD|$*" >> "$STUB_LOG"\n'
 
 
-class Decider:
-    """A clone of an `origin` whose `main` holds the decider or not, and the step's
-    environment."""
+#: The bases a pull request may target: `main`, or an integration branch
+#: (project-management DEC-013).
+BASES = ["main", "integration/a-first-version"]
 
-    def __init__(self, root: Path, *, base_has_decider: bool) -> None:
+
+class Decider:
+    """A clone of an `origin` whose base branch, `main` by default, holds the decider
+    or not, and the step's environment."""
+
+    def __init__(self, root: Path, *, base_has_decider: bool, base: str = "main") -> None:
         origin = root / "origin"
         (origin / "scripts").mkdir(parents=True)
         if base_has_decider:
@@ -455,7 +493,7 @@ class Decider:
         else:
             (origin / "scripts" / "check.sh").write_text("# no decider yet\n")
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
-        subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+        subprocess.run(["git", "init", "-q", "-b", base, str(origin)], check=True)
         sign_nothing(origin)
         subprocess.run([*git, "-C", str(origin), "add", "-A"], check=True)
         subprocess.run([*git, "-C", str(origin), "commit", "-q", "-m", "base"], check=True)
@@ -479,7 +517,7 @@ class Decider:
             "RUNNER_TEMP": str(self.temp),
             "GITHUB_STEP_SUMMARY": str(self.summary),
             "GITHUB_OUTPUT": str(self.output),
-            "PKIT_DECIDER_BASE": "main",
+            "PKIT_DECIDER_BASE": base,
         }
 
     def run(self, script: str, event: str) -> subprocess.CompletedProcess[str]:
@@ -489,10 +527,11 @@ class Decider:
         return self.log.read_text().splitlines() if self.log.exists() else []
 
 
+@pytest.mark.parametrize("base", BASES)
 def test_on_a_pull_request_the_base_s_decider_decides_against_this_tree(
-    workflow, tmp_path: Path
+    workflow, tmp_path: Path, base: str
 ) -> None:
-    decider = Decider(tmp_path, base_has_decider=True)
+    decider = Decider(tmp_path, base_has_decider=True, base=base)
 
     done = decider.run(_decider(workflow)["run"], "pull_request")
 
@@ -1427,10 +1466,11 @@ def _selector(workflow: dict[str, Any]) -> dict[str, Any]:
 
 
 class Selector(Decider):
-    """A clone of an `origin` whose `main` holds the selector or not."""
+    """A clone of an `origin` whose base branch, `main` by default, holds the selector
+    or not."""
 
-    def __init__(self, root: Path, *, base_has_selector: bool) -> None:
-        super().__init__(root, base_has_decider=True)
+    def __init__(self, root: Path, *, base_has_selector: bool, base: str = "main") -> None:
+        super().__init__(root, base_has_decider=True, base=base)
         if base_has_selector:
             origin = root / "origin"
             (origin / "scripts" / "suite_selection").mkdir()
@@ -1439,7 +1479,7 @@ class Selector(Decider):
             subprocess.run([*git, "add", "-A"], check=True)
             subprocess.run([*git, "commit", "-q", "-m", "selector"], check=True)
             subprocess.run(["git", "-C", str(self.checkout), "fetch", "-q"], check=True)
-        self.env["PKIT_SELECTOR_BASE"] = "main"
+        self.env["PKIT_SELECTOR_BASE"] = base
 
 
 def test_the_selector_runs_on_a_pull_request_alone_holds_the_token_and_fails_nothing(
@@ -1456,10 +1496,11 @@ def test_the_selector_runs_on_a_pull_request_alone_holds_the_token_and_fails_not
     }
 
 
+@pytest.mark.parametrize("base", BASES)
 def test_the_base_s_selector_selects_in_the_base_s_tree_against_this_checkout(
-    workflow, tmp_path: Path
+    workflow, tmp_path: Path, base: str
 ) -> None:
-    selector = Selector(tmp_path, base_has_selector=True)
+    selector = Selector(tmp_path, base_has_selector=True, base=base)
 
     done = selector.run(_selector(workflow)["run"], "pull_request")
 

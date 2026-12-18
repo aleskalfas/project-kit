@@ -21,12 +21,12 @@ from dataclasses import dataclass
 
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
-from _lib import canvases, editing, layout
+from _lib import canvases, editing, first_build, layout
 from _lib.fingerprint import STEPS
 from _lib.writes import Files, Refused
 
 #: An assumption's keys, in the order the schema's reference instance writes them.
-ORDER = ("id", "statement", "source", "kind", "rank")
+ORDER = ("id", "statement", "source", "kind", "rank", first_build.FIELD)
 
 #: A source's keys, in order.
 SOURCE_ORDER = ("entry", "input", "side")
