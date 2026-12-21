@@ -25,6 +25,7 @@ the parked index and files back, so what was staged is staged again.
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -52,7 +53,8 @@ class Trees:
 
 
 class ParkingFailed(Exception):
-    """The worktree could not be parked, so it is kept; the message says why."""
+    """Git refused a step of building a worktree's trees or its copy, so the worktree
+    is kept; the message says why."""
 
 
 def trees(tree: usage.Worktree, runtime: Sequence[str]) -> Trees:
@@ -64,7 +66,10 @@ def trees(tree: usage.Worktree, runtime: Sequence[str]) -> Trees:
         second = Path(scratch) / "parked"
         for target in (first, second):
             if index.is_file():
-                target.write_bytes(index.read_bytes())
+                # With its time: git trusts an entry older than the index file without
+                # reading the file again, so a newer copy hides an edit of the same size
+                # made in the second the index was written.
+                shutil.copy2(index, target)
         index_tree = _write_tree(tree.path, first)
         _add(tree.path, second, ["add", "--all", "--", "."])
         paths = [rel.rstrip("/") for rel in runtime]
@@ -137,11 +142,9 @@ def _commit(path: Path, tree_id: str, parents: list[str], message: str) -> str:
 
 
 def matches(tree: usage.Worktree, runtime: Sequence[str], copy: Copy) -> bool:
-    """Whether the worktree as it stands still builds the trees its copy holds."""
-    try:
-        now = trees(tree, runtime)
-    except ParkingFailed:
-        return False
+    """Whether the worktree as it stands still builds the trees its copy holds. Raises
+    `ParkingFailed` where git refuses to build them, which says nothing of a change."""
+    now = trees(tree, runtime)
     return (now.index_tree, now.parked_tree) == (copy.index_tree, copy.parked_tree)
 
 
