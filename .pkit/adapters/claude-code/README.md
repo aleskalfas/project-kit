@@ -40,6 +40,7 @@ pkit:
         - COR-070
         - COR-074
         - COR-075
+        - "COR-079#6"
         - ADR-002
         - ADR-004
         - ADR-005
