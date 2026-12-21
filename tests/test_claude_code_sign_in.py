@@ -161,13 +161,11 @@ def test_the_shipped_declaration_starts_a_confined_run_only_where_the_probe_conf
 # --- the probe's lists -----------------------------------------------------------------------
 
 
-def test_the_probe_checks_the_files_and_proxies_the_module_names(sign_in: ModuleType) -> None:
-    """The probe keeps its own copies, since it runs inside the run's sandbox as well;
-    they stay the module's (ADR-120 point 6)."""
-    probe = _load(ADAPTER / "probe-sign-in.py", "claude_code_probe_sign_in_for_lists")
-    assert probe.HOME_COPIES == sign_in.USUAL_COPIES
-    assert probe.HARNESS_COPIES == sign_in.HARNESS_COPIES
-    assert probe.CLOUD_SIGN_IN_FOLDERS == sign_in.CLOUD_FOLDERS
-    assert probe.RUN_PROXY_VARIABLES == sign_in.PROXY_VARIABLES
-    assert (probe.HARNESS_CREDENTIALS,) == sign_in.HARNESS_FILES
-    assert probe.FILE_VARIABLE in sign_in.PATH_VARIABLES
+def test_what_the_probe_runs_inside_a_run_names_the_modules_proxies_and_file_variable(
+    sign_in: ModuleType,
+) -> None:
+    """The file the probe copies into a run imports nothing beside it, so it keeps its own
+    copy of these; they stay the module's (ADR-120 point 6)."""
+    inside = _load(ADAPTER / "_sign_in_probe_inside.py", "claude_code_probe_inside_for_lists")
+    assert inside.RUN_PROXY_VARIABLES == sign_in.PROXY_VARIABLES
+    assert inside.FILE_VARIABLE in sign_in.PATH_VARIABLES

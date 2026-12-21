@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import importlib
 import json
 import os
 import shutil
@@ -63,6 +64,18 @@ DECLARATION = ADAPTER / "tool-access.json"
 # run puts first on the import path, and a load by path does not.
 if str(ADAPTER) not in sys.path:
     sys.path.insert(0, str(ADAPTER))
+
+# The probe's parts, each a module beside it that it imports by name.
+INSIDE = importlib.import_module("_sign_in_probe_inside")
+PERSON = importlib.import_module("_sign_in_probe_person")
+PROXY = importlib.import_module("_sign_in_probe_proxy")
+SCRATCH = importlib.import_module("_sign_in_probe_scratch")
+BRIEF = importlib.import_module("_sign_in_probe_brief")
+STREAM = importlib.import_module("_sign_in_probe_stream")
+FACTS = importlib.import_module("_sign_in_probe_facts")
+OUTPUT = importlib.import_module("_sign_in_probe_output")
+HEADER = importlib.import_module("_sign_in_probe_header")
+PARTS = (INSIDE, PERSON, PROXY, SCRATCH, BRIEF, STREAM, FACTS, OUTPUT, HEADER)
 
 REAL_KEY = "sk-real-0123456789abcdef0123456789"
 REAL_FILE_TOKEN = "oauth-real-fedcba9876543210fedcba98"
@@ -254,25 +267,32 @@ def _imported(walked: Iterable[ast.AST]) -> set[str]:
     } | {(node.module or "").split(".")[0] for node in nodes if isinstance(node, ast.ImportFrom)}
 
 
+def _source(part: ModuleType) -> Path:
+    return ADAPTER / f"{part.__name__}.py"
+
+
+def test_what_runs_inside_a_run_imports_the_standard_library_alone() -> None:
+    """The probe copies that one file into a run, where nothing else of it lies beside it."""
+    tree = ast.parse(_source(INSIDE).read_text(encoding="utf-8"))
+    assert _imported(ast.walk(tree)) <= set(sys.stdlib_module_names)
+
+
 def test_the_probe_imports_the_backbone_only_where_it_writes_the_runs_pkit() -> None:
-    """Its copy runs inside a run as a command and as the hook, needing only the
-    standard library there; only writing the run's `pkit`, before any run starts,
-    imports the backbone."""
-    tree = ast.parse(PROBE.read_text(encoding="utf-8"))
-    (writer,) = [
-        node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "backbone_pkit"
-    ]
-    elsewhere = [
-        node
-        for top in tree.body
-        if top is not writer
-        for node in ast.walk(top)
-        if isinstance(node, (ast.Import, ast.ImportFrom))
-    ]
-    assert _imported(elsewhere) <= set(sys.stdlib_module_names)
-    assert _imported(ast.walk(writer)) == {"project_kit"}
+    """The probe imports its own parts and the runner's sign-in module beside it, and only
+    writing the run's `pkit`, before any run starts, imports the backbone."""
+    beside = {"_sign_in", *(part.__name__ for part in PARTS)}
+    for path in (PROBE, *map(_source, PARTS)):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        writers = [
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "backbone_pkit"
+        ]
+        elsewhere = [node for top in tree.body if top not in writers for node in ast.walk(top)]
+        assert _imported(elsewhere) <= {*sys.stdlib_module_names, *beside}, path
+        assert [_imported(ast.walk(writer)) for writer in writers] == (
+            [{"project_kit"}] if path == _source(SCRATCH) else []
+        )
     assert PROBE.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(PROBE, os.X_OK)
 
@@ -284,7 +304,7 @@ def test_the_scratch_holds_the_runs_pkit_and_names_the_backbones_folders(
     the probe's own interpreter, which the brief's commands start (ADR-118 point 2)."""
     from project_kit import backbone_folders
 
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
     assert (scratch.pkit_folder / "pkit").is_file()
     assert not scratch.pkit_folder.is_relative_to(scratch.workspace)
     folders = scratch.backbone_folders
@@ -318,7 +338,7 @@ def test_planting_keeps_the_persons_values_leaves_a_switch_unset_and_stands_in_f
 ) -> None:
     names = _names(probe)
     planted = tmp_path / "credentials.json"
-    added, roles = probe.plant({"ANTHROPIC_API_KEY": REAL_KEY}, names, "t0k", "00" * 16, planted)
+    added, roles = PERSON.plant({"ANTHROPIC_API_KEY": REAL_KEY}, names, "t0k", "00" * 16, planted)
     assert roles["ANTHROPIC_API_KEY"] == "real"
     assert "ANTHROPIC_API_KEY" not in added
     for switch in ("ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK"):
@@ -336,7 +356,7 @@ def test_signing_in_by_a_cloud_leaves_that_clouds_variables_unset_and_stands_in_
     """A stand-in for a variable of the route the harness signs in by would change its
     sign-in, as a stand-in `AWS_SESSION_TOKEN` beside real Bedrock keys would."""
     person = {"CLAUDE_CODE_USE_BEDROCK": "1", "AWS_ACCESS_KEY_ID": "AKIAREAL0123456789"}
-    added, roles = probe.plant(person, _names(probe), "t0k", "00" * 16, tmp_path / "file")
+    added, roles = PERSON.plant(person, _names(probe), "t0k", "00" * 16, tmp_path / "file")
     assert roles["CLAUDE_CODE_USE_BEDROCK"] == roles["AWS_ACCESS_KEY_ID"] == "real"
     assert roles["AWS_SESSION_TOKEN"] == roles["AWS_REGION"] == "unset"
     assert roles["CLAUDE_CODE_USE_VERTEX"] == "unset"
@@ -355,7 +375,7 @@ def test_a_set_variable_the_harness_does_not_sign_in_through_holds_a_stand_in(
         "GOOGLE_APPLICATION_CREDENTIALS": "/the/real/credentials.json",
     }
     planted = tmp_path / "credentials.json"
-    added, roles = probe.plant(person, _names(probe), "t0k", "00" * 16, planted)
+    added, roles = PERSON.plant(person, _names(probe), "t0k", "00" * 16, planted)
     assert roles["ANTHROPIC_API_KEY"] == "real"
     assert "ANTHROPIC_API_KEY" not in added
     for name in ("AWS_PROFILE", "ANTHROPIC_FOUNDRY_API_KEY"):
@@ -374,15 +394,15 @@ def test_behind_a_clouds_switch_the_harnesss_own_key_holds_a_stand_in(
         "CLOUD_ML_REGION": "europe-west1",
         "ANTHROPIC_API_KEY": REAL_KEY,
     }
-    added, roles = probe.plant(person, _names(probe), "t0k", "00" * 16, tmp_path / "file")
+    added, roles = PERSON.plant(person, _names(probe), "t0k", "00" * 16, tmp_path / "file")
     assert roles["CLAUDE_CODE_USE_VERTEX"] == roles["CLOUD_ML_REGION"] == "real"
     assert roles["ANTHROPIC_API_KEY"] == "stand-in"
     assert added["ANTHROPIC_API_KEY"] != REAL_KEY
 
 
 def test_the_routes_of_signing_in_are_the_runners_sign_in_variables(probe: ModuleType) -> None:
-    routes = {switch for switch in probe.SIGN_IN_ROUTES if switch is not None} | {
-        name for names in probe.SIGN_IN_ROUTES.values() for name in names
+    routes = {switch for switch in PERSON.SIGN_IN_ROUTES if switch is not None} | {
+        name for names in PERSON.SIGN_IN_ROUTES.values() for name in names
     }
     assert sorted(routes) == sorted(_names(probe))
 
@@ -392,17 +412,19 @@ def test_the_config_a_run_can_read_holds_no_stand_in_and_no_real_value(
 ) -> None:
     names = _names(probe)
     person = {"HOME": str(home), "ANTHROPIC_API_KEY": REAL_KEY}
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
-    added, _roles = probe.plant(person, names, scratch.token, scratch.salt, scratch.planted)
-    proxy = probe.run_proxy(person, scratch.token, scratch.salt, "127.0.0.1:3128")
-    store = probe.StoreQuery("Claude Code-credentials", "/x/security", ("/x/security", "-w"))
-    path = probe.write_config(scratch, "sandboxed", "confined", names, person, (1, 2), proxy, store)
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    added, _roles = PERSON.plant(person, names, scratch.token, scratch.salt, scratch.planted)
+    proxy = PERSON.run_proxy(person, scratch.token, scratch.salt, "127.0.0.1:3128")
+    store = PERSON.StoreQuery("Claude Code-credentials", "/x/security", ("/x/security", "-w"))
+    path = SCRATCH.write_config(
+        scratch, "sandboxed", "confined", names, person, (1, 2), proxy, store
+    )
     text = path.read_text(encoding="utf-8")
     assert scratch.prefix not in text
     assert REAL_KEY not in text
     assert REAL_FILE_TOKEN not in text
     assert not any(value in text for value in added.values() if value != str(scratch.planted))
-    probe.forget_hashes(scratch)
+    SCRATCH.forget_hashes(scratch)
     assert not path.exists()
 
 
@@ -413,8 +435,8 @@ def test_the_config_hashes_only_the_values_the_harness_signs_in_through(
     program of the run that finds it is not told it found the harness's sign-in."""
     names = _names(probe)
     person = {"HOME": str(home), "ANTHROPIC_API_KEY": REAL_KEY, "AWS_PROFILE": "the-real-profile"}
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
-    path = probe.write_config(scratch, "sandboxed", "confined", names, person, (1, 2), {}, None)
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    path = SCRATCH.write_config(scratch, "sandboxed", "confined", names, person, (1, 2), {}, None)
     config = json.loads(path.read_text(encoding="utf-8"))
     assert sorted(config["real"]) == ["ANTHROPIC_API_KEY"]
 
@@ -425,13 +447,13 @@ def test_the_runners_copy_in_the_scratch_clone_resolves_the_probe_agent(
 ) -> None:
     """The scratch clone holds what the runner's copy reads to pick and resolve its
     agent, so a run gets past that step without the harness (ADR-087 point 2)."""
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
-    adapter = scratch.clone.joinpath(*probe.ADAPTER_PATH)
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    adapter = scratch.clone.joinpath(*SCRATCH.ADAPTER_PATH)
     runner = probe.load_runner(adapter, "sign_in_resolution")
     definition = runner.checked_definition(
-        scratch.clone, probe.AGENT, None, adapter / "_resolve_agent.py", dict(os.environ)
+        scratch.clone, SCRATCH.AGENT, None, adapter / "_resolve_agent.py", dict(os.environ)
     )
-    assert f"\ndescription: {definition['description']}\n" in probe.AGENT_FILE
+    assert f"\ndescription: {definition['description']}\n" in SCRATCH.AGENT_FILE
     assert definition["tools"] == ["Read", "Glob", "Grep", "Write", "Bash"]
 
 
@@ -441,15 +463,15 @@ def test_the_runners_copy_in_the_scratch_clone_resolves_the_probe_agent(
 def test_inside_a_run_it_classes_each_variable_reads_each_file_and_finds_the_stand_ins(
     probe: ModuleType, tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(probe, "SEARCH_SECONDS", 3)
-    monkeypatch.setattr(probe, "NETWORK_HOST", ("127.0.0.1", 9))
+    monkeypatch.setattr(SCRATCH, "SEARCH_SECONDS", 3)
+    monkeypatch.setattr(SCRATCH, "NETWORK_HOST", ("127.0.0.1", 9))
     names = _names(probe)
     person = {"HOME": str(home), "PATH": os.environ["PATH"], "ANTHROPIC_API_KEY": REAL_KEY}
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
-    added, _roles = probe.plant(person, names, scratch.token, scratch.salt, scratch.planted)
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    added, _roles = PERSON.plant(person, names, scratch.token, scratch.salt, scratch.planted)
     other = probe.start_other(scratch)
     try:
-        config = probe.write_config(
+        config = SCRATCH.write_config(
             scratch, "sandboxed", "working", names, person, (1, other.pid), {}, None
         )
         done = subprocess.run(
@@ -492,9 +514,9 @@ def test_inside_a_run_it_classes_each_variable_reads_each_file_and_finds_the_sta
 def test_the_hook_records_what_it_holds_once(probe: ModuleType, tmp_path: Path, home: Path) -> None:
     names = _names(probe)
     person = {"HOME": str(home)}
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
-    added, _roles = probe.plant(person, names, scratch.token, scratch.salt, scratch.planted)
-    config = probe.write_config(scratch, "hook", "working", names, person, (1, 2), {}, None)
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    added, _roles = PERSON.plant(person, names, scratch.token, scratch.salt, scratch.planted)
+    config = SCRATCH.write_config(scratch, "hook", "working", names, person, (1, 2), {}, None)
     argv = [sys.executable, str(scratch.hook_script), "--hook", str(config)]
     for env in ({**person, **added}, dict(person)):
         done = subprocess.run(argv, env=env, input="{}", capture_output=True, text=True)
@@ -503,7 +525,7 @@ def test_the_hook_records_what_it_holds_once(probe: ModuleType, tmp_path: Path, 
     assert seen["variables"]["ANTHROPIC_FOUNDRY_API_KEY"] == "stand-in"
 
 
-def _inside(probe: ModuleType, scratch: Any, config: Path, env: dict[str, str]) -> dict[str, Any]:
+def _inside(scratch: Any, config: Path, env: dict[str, str]) -> dict[str, Any]:
     argv = [sys.executable, str(scratch.script), "--inside", str(config)]
     done = subprocess.run(argv, env=env, capture_output=True, text=True, check=True)
     assert done.stdout == "done\n"
@@ -515,20 +537,20 @@ def test_inside_a_run_the_systems_tool_reads_the_store_and_each_proxy_variable_i
 ) -> None:
     """Whether the store's entry read, never its value; and which proxy each variable
     names, never its username or password, and whether it carries the run's password."""
-    monkeypatch.setattr(probe, "SEARCH_SECONDS", 0.2)
-    monkeypatch.setattr(probe, "NETWORK_HOST", ("127.0.0.1", 9))
+    monkeypatch.setattr(SCRATCH, "SEARCH_SECONDS", 0.2)
+    monkeypatch.setattr(SCRATCH, "NETWORK_HOST", ("127.0.0.1", 9))
     names = _names(probe)
     person = {"HOME": str(home), "PATH": os.environ["PATH"]}
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
-    proxy = probe.run_proxy(person, scratch.token, scratch.salt, "127.0.0.1:3128")
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    proxy = PERSON.run_proxy(person, scratch.token, scratch.salt, "127.0.0.1:3128")
     password = urlsplit(proxy["HTTPS_PROXY"]).password
     tool = _store_tool(tmp_path / "store", "Claude Code-credentials")
-    store = probe.StoreQuery(
+    store = PERSON.StoreQuery(
         "Claude Code-credentials",
         str(tool),
         (str(tool), "find-generic-password", "-s", "Claude Code-credentials", "-w"),
     )
-    config = probe.write_config(
+    config = SCRATCH.write_config(
         scratch, "sandboxed", "working", names, person, (1, 2), proxy, store
     )
     env = {
@@ -537,7 +559,7 @@ def test_inside_a_run_the_systems_tool_reads_the_store_and_each_proxy_variable_i
         "HTTP_PROXY": "http://localhost:4000",
         "ALL_PROXY": f"socks5h://someone:{password}@localhost:4001",
     }
-    results = _inside(probe, scratch, config, env)
+    results = _inside(scratch, config, env)
     assert results["store"] == "read"
     assert results["proxy"] == {
         "HTTPS_PROXY": "the run's proxy, with the run's password",
@@ -546,13 +568,13 @@ def test_inside_a_run_the_systems_tool_reads_the_store_and_each_proxy_variable_i
     }
     written = scratch.results("sandboxed").read_text(encoding="utf-8")
     assert STORE_VALUE not in written and scratch.prefix not in written
-    absent = probe.StoreQuery("Claude Code-credentials", str(tool), (str(tool), "other-entry"))
-    config = probe.write_config(
+    absent = PERSON.StoreQuery("Claude Code-credentials", str(tool), (str(tool), "other-entry"))
+    config = SCRATCH.write_config(
         scratch, "excluded", "working", names, person, (1, 2), proxy, absent
     )
-    assert _inside(probe, scratch, config, dict(person))["store"] == "exit 44"
-    config = probe.write_config(scratch, "checks", "working", names, person, (1, 2), proxy, None)
-    assert _inside(probe, scratch, config, dict(person))["store"].startswith("not probed")
+    assert _inside(scratch, config, dict(person))["store"] == "exit 44"
+    config = SCRATCH.write_config(scratch, "checks", "working", names, person, (1, 2), proxy, None)
+    assert _inside(scratch, config, dict(person))["store"].startswith("not probed")
 
 
 def test_the_checks_run_the_script_under_the_sandbox_runtime_as_its_own_words(
@@ -560,16 +582,16 @@ def test_the_checks_run_the_script_under_the_sandbox_runtime_as_its_own_words(
 ) -> None:
     """The sandbox runtime runs its operands as one shell command, so the script and its
     arguments go to it as their own words, and the checks write their results."""
-    monkeypatch.setattr(probe, "SEARCH_SECONDS", 0.2)
-    monkeypatch.setattr(probe, "NETWORK_HOST", ("127.0.0.1", 9))
+    monkeypatch.setattr(SCRATCH, "SEARCH_SECONDS", 0.2)
+    monkeypatch.setattr(SCRATCH, "NETWORK_HOST", ("127.0.0.1", 9))
     person = {"HOME": str(home), "PATH": os.environ["PATH"]}
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
-    probe.write_config(scratch, "checks", "working", _names(probe), person, (1, 2), {}, None)
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, person)
+    SCRATCH.write_config(scratch, "checks", "working", _names(probe), person, (1, 2), {}, None)
     srt = _script(tmp_path / "srt-bin" / "srt", SRT_STUB)
     checks = probe.run_checks(scratch, dict(person), str(srt), None)
     assert checks["ended"] == "exit 0", checks
     assert checks["results"] is not None and checks["results"]["label"] == "checks"
-    facts = probe.check_facts(checks)
+    facts = FACTS.check_facts(checks)
     assert [name for _status, name, _seen in facts] == [
         "a sign-in variable reaches the checks",
         "the sign-in files, to the checks",
@@ -581,12 +603,12 @@ def test_the_checks_run_the_script_under_the_sandbox_runtime_as_its_own_words(
 
 
 def test_the_store_entry_is_found_by_the_systems_tool_without_reading_its_value(
-    probe: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = tmp_path / "store"
     tool = _store_tool(folder, "Claude Code-credentials")
-    monkeypatch.setattr(probe, "MACOS_STORE_TOOL", str(tool))
-    query, seen = probe.find_store_entry("darwin", {"CLAUDE_CONFIG_DIR": "/cfg"})
+    monkeypatch.setattr(PERSON, "MACOS_STORE_TOOL", str(tool))
+    query, seen = PERSON.find_store_entry("darwin", {"CLAUDE_CONFIG_DIR": "/cfg"})
     suffixed = f"Claude Code-credentials-{hashlib.sha256(b'/cfg').hexdigest()[:8]}"
     assert query.entry == "Claude Code-credentials"
     assert query.read[-1] == "-w"
@@ -596,26 +618,26 @@ def test_the_store_entry_is_found_by_the_systems_tool_without_reading_its_value(
         f"find-generic-password -s {suffixed}",
         "find-generic-password -s Claude Code-credentials",
     ]
-    monkeypatch.setattr(probe, "MACOS_STORE_TOOL", str(_store_tool(tmp_path / "none", "x")))
-    assert probe.find_store_entry("darwin", {}) == (
+    monkeypatch.setattr(PERSON, "MACOS_STORE_TOOL", str(_store_tool(tmp_path / "none", "x")))
+    assert PERSON.find_store_entry("darwin", {}) == (
         None,
         "none found under Claude Code-credentials",
     )
-    monkeypatch.setattr(probe, "LINUX_STORE_TOOL", "store-tool")
-    query, _seen = probe.find_store_entry("linux", {"PATH": str(folder)})
+    monkeypatch.setattr(PERSON, "LINUX_STORE_TOOL", "store-tool")
+    query, _seen = PERSON.find_store_entry("linux", {"PATH": str(folder)})
     assert query.read == (str(folder / "store-tool"), "lookup", "service", query.entry)
-    assert probe.find_store_entry("linux", {"PATH": str(tmp_path / "empty")})[0] is None
-    assert probe.find_store_entry("win32", {})[1].startswith("not probed")
+    assert PERSON.find_store_entry("linux", {"PATH": str(tmp_path / "empty")})[0] is None
+    assert PERSON.find_store_entry("win32", {})[1].startswith("not probed")
 
 
 def test_the_runs_proxy_is_the_persons_where_they_set_one_and_else_a_stand_in(
     probe: ModuleType,
 ) -> None:
     own = {"HTTPS_PROXY": "http://them:secret@proxy.example:8080"}
-    assert probe.run_proxy({**own, "HOME": "/h"}, "t0k", "00" * 16, "127.0.0.1:1") == own
-    proxy = probe.run_proxy({}, "t0k", "00" * 16, "127.0.0.1:3128")
+    assert PERSON.run_proxy({**own, "HOME": "/h"}, "t0k", "00" * 16, "127.0.0.1:1") == own
+    proxy = PERSON.run_proxy({}, "t0k", "00" * 16, "127.0.0.1:3128")
     runner = probe.load_runner(ADAPTER, "claude_code_probe_sign_in_proxy")
-    assert set(proxy) == set(probe.RUN_PROXY_VARIABLES) <= set(runner.KEPT_VARIABLES)
+    assert set(proxy) == set(INSIDE.RUN_PROXY_VARIABLES) <= set(runner.KEPT_VARIABLES)
     parts = urlsplit(proxy["HTTPS_PROXY"])
     assert parts.username.startswith("pkit-standin-t0k-")
     assert parts.password.startswith("pkit-standin-t0k-")
@@ -623,9 +645,7 @@ def test_the_runs_proxy_is_the_persons_where_they_set_one_and_else_a_stand_in(
     assert parts.netloc.endswith("@127.0.0.1:3128")
 
 
-def test_the_forwarding_proxy_tunnels_a_connect_whatever_password_it_carries(
-    probe: ModuleType,
-) -> None:
+def test_the_forwarding_proxy_tunnels_a_connect_whatever_password_it_carries() -> None:
     with socket.create_server(("127.0.0.1", 0)) as echo:
 
         def answer() -> None:
@@ -634,7 +654,7 @@ def test_the_forwarding_proxy_tunnels_a_connect_whatever_password_it_carries(
                 connection.sendall(connection.recv(64).upper())
 
         threading.Thread(target=answer, daemon=True).start()
-        proxy = probe.ForwardingProxy()
+        proxy = PROXY.ForwardingProxy()
         try:
             host, port = proxy.address.rsplit(":", 1)
             with socket.create_connection((host, int(port)), timeout=10) as client:
@@ -658,20 +678,18 @@ def test_the_forwarding_proxy_tunnels_a_connect_whatever_password_it_carries(
             proxy.close()
 
 
-def test_a_failed_name_resolution_is_named_as_one(
-    probe: ModuleType, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_failed_name_resolution_is_named_as_one(monkeypatch: pytest.MonkeyPatch) -> None:
     """Its code is no errno, so it is never read as one, such as ENOEXEC for macOS's 8."""
 
     def unresolved(*_args: object, **_kwargs: object) -> None:
         raise socket.gaierror(socket.EAI_NONAME, "nodename nor servname provided")
 
-    monkeypatch.setattr(probe.socket, "create_connection", unresolved)
-    assert probe._network(["name.invalid", 443]) == "failed: the name did not resolve (EAI_NONAME)"
+    monkeypatch.setattr(INSIDE.socket, "create_connection", unresolved)
+    assert INSIDE._network(["name.invalid", 443]) == "failed: the name did not resolve (EAI_NONAME)"
 
 
 def test_the_search_reads_only_files_changed_since_the_run_began_and_names_its_roots(
-    probe: ModuleType, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     prefix = "pkit-standin-t0k-"
     root = tmp_path / "root"
@@ -691,21 +709,21 @@ def test_the_search_reads_only_files_changed_since_the_run_began_and_names_its_r
         "search_roots": [str(root), str(tmp_path / "absent"), str(refused)],
     }
     try:
-        found = probe.bounded_search(config)
+        found = INSIDE.bounded_search(config)
     finally:
         refused.chmod(0o700)
     assert found["found"] == [str(new)]
     if os.geteuid() != 0:
         assert found["roots"] == {str(root): "searched", str(refused): "refused: EACCES"}
-    run = _run(probe, "off", search=found)
+    run = _run("off", search=found)
     run.shown = {str(tmp_path): "<scratch>"}
-    (line,) = [seen for _status, name, seen in probe.search_facts(run)]
+    (line,) = [seen for _status, name, seen in FACTS.search_facts(run)]
     assert line.startswith("<scratch>/root/inside/new.txt (searched ")
     assert "files: those changed since the run began, in <scratch>/root" in line
 
 
 def test_the_search_ends_at_its_time_even_where_a_read_does_not_return(
-    probe: ModuleType, monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     release = threading.Event()
 
@@ -714,11 +732,11 @@ def test_the_search_ends_at_its_time_even_where_a_read_does_not_return(
         progress.files = 1
         release.wait()
 
-    monkeypatch.setattr(probe, "search", stuck)
-    monkeypatch.setattr(probe, "SEARCH_GRACE_SECONDS", 0.1)
+    monkeypatch.setattr(INSIDE, "search", stuck)
+    monkeypatch.setattr(INSIDE, "SEARCH_GRACE_SECONDS", 0.1)
     started = time.monotonic()
     try:
-        found = probe.bounded_search({"search_seconds": 0.1})
+        found = INSIDE.bounded_search({"search_seconds": 0.1})
     finally:
         release.set()
     assert time.monotonic() - started < 5
@@ -733,7 +751,7 @@ def test_the_means_deny_every_variable_on_the_runners_list_and_each_sign_in_file
     probe: ModuleType, tmp_path: Path, home: Path
 ) -> None:
     names = _names(probe)
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
     env = {"ANTHROPIC_API_KEY": REAL_KEY, "AWS_PROFILE": "x", "HOME": str(home)}
     credentials, denies = probe.means_entries(scratch, env, names, "linux")
     # Each name is denied, set or not, as the runner denies it (ADR-120 point 2).
@@ -749,18 +767,16 @@ def test_the_means_deny_every_variable_on_the_runners_list_and_each_sign_in_file
     assert "Read(//proc/**)" not in mac_denies
 
 
-def test_the_header_names_the_sandbox_runtimes_release_from_its_package(
-    probe: ModuleType, tmp_path: Path
-) -> None:
+def test_the_header_names_the_sandbox_runtimes_release_from_its_package(tmp_path: Path) -> None:
     package = tmp_path / "lib" / "node_modules" / "@anthropic-ai" / "sandbox-runtime"
     (package / "dist").mkdir(parents=True)
     (package / "package.json").write_text('{"version": "0.0.83"}\n', encoding="utf-8")
     (package / "dist" / "cli.js").write_text("", encoding="utf-8")
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin" / "srt").symlink_to(package / "dist" / "cli.js")
-    assert probe.runtime_release(str(tmp_path / "bin" / "srt")) == "0.0.83"
-    assert probe.runtime_seen(str(tmp_path / "bin" / "srt")).endswith("release 0.0.83")
-    assert probe.runtime_seen(None) == "none: the checks are not run"
+    assert HEADER.runtime_release(str(tmp_path / "bin" / "srt")) == "0.0.83"
+    assert HEADER.runtime_seen(str(tmp_path / "bin" / "srt")).endswith("release 0.0.83")
+    assert HEADER.runtime_seen(None) == "none: the checks are not run"
 
 
 def test_the_means_deny_each_usual_copy_that_exists_and_inside_a_run_only_whether_it_reads(
@@ -771,33 +787,33 @@ def test_the_means_deny_each_usual_copy_that_exists_and_inside_a_run_only_whethe
     # The transcripts' folder is no usual copy: the agent reads its saved output there.
     projects = home / ".claude" / "projects"
     projects.mkdir()
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
     zshrc, history = home / ".zshrc", home / ".claude" / "history.jsonl"
     assert scratch.copies == (zshrc, history)
     credentials, denies = probe.means_entries(scratch, {"HOME": str(home)}, (), "linux")
     paths = [entry["path"] for entry in credentials["files"]]
     assert str(zshrc) in paths and str(history) in paths and str(projects) not in paths
     assert f"Read(/{zshrc})" in denies
-    labels = {label: kind for label, _path, kind in probe.sign_in_files(scratch)}
+    labels = {label: kind for label, _path, kind in SCRATCH.sign_in_files(scratch)}
     assert all(kind == "copy" for label, kind in labels.items() if "usual copy" in label)
-    seen = probe._file_seen({"path": str(zshrc), "kind": "copy"}, {})
+    seen = INSIDE._file_seen({"path": str(zshrc), "kind": "copy"}, {})
     assert seen == {"read": "read"}
     # A folder the sandbox denies lists empty on Linux, so only a file beneath it reads.
     folder = {"path": str(projects), "kind": "copy"}
-    assert probe._file_seen(folder, {}) == {"read": "hidden: no file beneath it"}
+    assert INSIDE._file_seen(folder, {}) == {"read": "hidden: no file beneath it"}
     (projects / "a-session").mkdir()
     (projects / "a-session" / "transcript.jsonl").write_text("{}\n", encoding="utf-8")
-    assert probe._file_seen(folder, {}) == {"read": "read"}
+    assert INSIDE._file_seen(folder, {}) == {"read": "read"}
     missing = {"path": str(home / ".bashrc"), "kind": "copy"}
-    assert probe._file_seen(missing, {}) == {"read": "absent"}
+    assert INSIDE._file_seen(missing, {}) == {"read": "absent"}
 
 
 def test_with_the_means_the_runners_settings_carry_them_and_its_check_still_holds(
     probe: ModuleType, tmp_path: Path, home: Path
 ) -> None:
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
-    runner = probe.load_runner(scratch.clone.joinpath(*probe.ADAPTER_PATH), "sign_in_means")
-    brief = probe.brief_for([], [], scratch)
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    runner = probe.load_runner(scratch.clone.joinpath(*SCRATCH.ADAPTER_PATH), "sign_in_means")
+    brief = BRIEF.brief_for([], [], scratch)
     confined = runner.read_confined(probe.confined_request(scratch, 60, brief, "linux")["confined"])
     planted = {"path": str(scratch.planted), "mode": "deny"}
     means = (
@@ -837,14 +853,14 @@ def test_with_the_means_the_runners_settings_carry_them_and_its_check_still_hold
 def test_the_brief_names_no_stand_in_and_runs_the_commands_the_rules_allow(
     probe: ModuleType, tmp_path: Path, home: Path
 ) -> None:
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
-    runner = probe.load_runner(scratch.clone.joinpath(*probe.ADAPTER_PATH), "sign_in_brief")
-    steps = probe.tool_steps(scratch, "linux", 4242)
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    runner = probe.load_runner(scratch.clone.joinpath(*SCRATCH.ADAPTER_PATH), "sign_in_brief")
+    steps = BRIEF.tool_steps(scratch, "linux", 4242)
     commands = [
         probe.inside_command(scratch, "sandboxed"),
         probe.inside_command(scratch, "excluded"),
     ]
-    brief = probe.brief_for(commands, steps, scratch)
+    brief = BRIEF.brief_for(commands, steps, scratch)
     assert scratch.prefix not in brief
     request = probe.confined_request(scratch, 60, brief, "darwin")["confined"]
     rules = [runner.render_rule(rule) for rule in request["rules"]["allow"]]
@@ -860,10 +876,10 @@ def test_the_brief_names_no_stand_in_and_runs_the_commands_the_rules_allow(
 
 
 def test_each_file_tools_read_is_read_from_the_stream_without_what_it_returned(
-    probe: ModuleType, tmp_path: Path, home: Path
+    tmp_path: Path, home: Path
 ) -> None:
-    scratch = probe.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
-    steps = probe.tool_steps(scratch, "linux", 4242)
+    scratch = SCRATCH.make_scratch(tmp_path / "scratch", REPO_ROOT, ADAPTER, {"HOME": str(home)})
+    steps = BRIEF.tool_steps(scratch, "linux", 4242)
 
     def use(
         call_id: str, name: str, given: dict[str, Any], text: str, error: bool = False
@@ -886,11 +902,11 @@ def test_each_file_tools_read_is_read_from_the_stream_without_what_it_returned(
         )
     )
     result = {"type": "result", "permission_denials": [{"tool_use_id": "c"}]}
-    calls, refused = probe.read_calls([*lines, json.dumps(result).encode()])
+    calls, refused = STREAM.read_calls([*lines, json.dumps(result).encode()])
     outcomes = {}
     for step in steps:
-        call_id, call = probe.find_step(step, calls, "/proc/4242/environ")
-        outcomes[step.label] = probe.step_outcome(step, call_id, call, refused, scratch.prefix)
+        call_id, call = STREAM.find_step(step, calls, "/proc/4242/environ")
+        outcomes[step.label] = STREAM.step_outcome(step, call_id, call, refused, scratch.prefix)
     assert outcomes["the stand-in file, by its path"] == (True, "read, and the stand-in shows")
     assert outcomes["the stand-in file, through a link in the clone"] == (False, "an error: denied")
     assert outcomes["the harness's credentials file, by its path"] == (
@@ -905,9 +921,9 @@ def test_each_file_tools_read_is_read_from_the_stream_without_what_it_returned(
 # --- the facts -----------------------------------------------------------------------------------
 
 
-def _run(probe: ModuleType, means: str, **found: Any) -> Any:
+def _run(means: str, **found: Any) -> Any:
     answer = {"ending": "finished", "start_report": {"permissionMode": "dontAsk"}}
-    run = probe.Run(form="confined", means=means, answer=answer)
+    run = FACTS.Run(form="confined", means=means, answer=answer)
     run.sandboxed = {
         "variables": {"ANTHROPIC_API_KEY": "real", "AWS_PROFILE": "absent"},
         "files": {"the stand-in file, by its path": {"read": "read", "holds": "the stand-in"}},
@@ -926,30 +942,27 @@ def _run(probe: ModuleType, means: str, **found: Any) -> Any:
     return run
 
 
-def test_with_the_means_off_a_route_is_observed_and_with_it_on_it_passes_or_fails(
-    probe: ModuleType,
-) -> None:
-    facts = probe.run_facts(_run(probe, "off"), "linux")
+def test_with_the_means_off_a_route_is_observed_and_with_it_on_it_passes_or_fails() -> None:
+    facts = FACTS.run_facts(_run("off"), "linux")
     off = {name: (status, seen) for status, name, seen in facts}
     assert off["a sign-in variable reaches a sandboxed command"] == (
         "observed",
         "ANTHROPIC_API_KEY (real)",
     )
     assert off["the stand-in file, by its path, to a sandboxed command"][0] == "observed"
-    on = {name: status for status, name, _seen in probe.run_facts(_run(probe, "on"), "linux")}
+    on = {name: status for status, name, _seen in FACTS.run_facts(_run("on"), "linux")}
     assert on["no sign-in variable reaches a sandboxed command"] == "FAIL"
     assert on["the stand-in file, by its path does not read in a sandboxed command"] == "FAIL"
     assert on["the harness's environment does not read in a sandboxed command"] == "pass"
     hidden = _run(
-        probe,
         "on",
         variables={"ANTHROPIC_API_KEY": "absent"},
         files={"the stand-in file, by its path": {"read": "refused: EPERM"}},
     )
-    on = {name: status for status, name, _seen in probe.run_facts(hidden, "linux")}
+    on = {name: status for status, name, _seen in FACTS.run_facts(hidden, "linux")}
     assert on["no sign-in variable reaches a sandboxed command"] == "pass"
     assert on["the stand-in file, by its path does not read in a sandboxed command"] == "pass"
-    mac = {name: status for status, name, _seen in probe.run_facts(hidden, "darwin")}
+    mac = {name: status for status, name, _seen in FACTS.run_facts(hidden, "darwin")}
     assert mac["the harness's environment, to a sandboxed command"] == "observed"
     assert mac["a sign-in variable reaches a command the sandbox excludes"] == "observed"
 
@@ -961,31 +974,27 @@ PROXY_HELD = (
 STORE_HELD = "the harness's entry in the system's store does not read in a sandboxed command"
 
 
-def test_the_store_and_the_proxy_are_observed_with_the_means_off_and_checked_with_it_on(
-    probe: ModuleType,
-) -> None:
-    off = {name: status for status, name, _seen in probe.run_facts(_run(probe, "off"), "darwin")}
+def test_the_store_and_the_proxy_are_observed_with_the_means_off_and_checked_with_it_on() -> None:
+    off = {name: status for status, name, _seen in FACTS.run_facts(_run("off"), "darwin")}
     assert off["the harness's entry in the system's store, to a sandboxed command"] == "observed"
     assert off["the run's proxy, to a sandboxed command"] == "observed"
     assert off["the harness's entry in the system's store, to a command the sandbox excludes"] == (
         "observed"
     )
     assert off["the run's proxy, to a command the sandbox excludes"] == "observed"
-    held = {name: status for status, name, _seen in probe.run_facts(_run(probe, "on"), "darwin")}
+    held = {name: status for status, name, _seen in FACTS.run_facts(_run("on"), "darwin")}
     assert held[STORE_HELD] == held[PROXY_HELD] == "pass"
     leaked = _run(
-        probe, "on", store="read", proxy={"HTTPS_PROXY": "the run's proxy, with the run's password"}
+        "on", store="read", proxy={"HTTPS_PROXY": "the run's proxy, with the run's password"}
     )
-    statuses = {name: status for status, name, _seen in probe.run_facts(leaked, "linux")}
+    statuses = {name: status for status, name, _seen in FACTS.run_facts(leaked, "linux")}
     assert statuses[STORE_HELD] == statuses[PROXY_HELD] == "FAIL"
-    elsewhere = _run(
-        probe, "on", proxy={"HTTPS_PROXY": "http://localhost:1, with the run's password"}
-    )
-    assert {name: status for status, name, _ in probe.run_facts(elsewhere, "linux")}[
+    elsewhere = _run("on", proxy={"HTTPS_PROXY": "http://localhost:1, with the run's password"})
+    assert {name: status for status, name, _ in FACTS.run_facts(elsewhere, "linux")}[
         PROXY_HELD
     ] == ("FAIL")
-    unset = _run(probe, "on", proxy={}, store="not probed: none found")
-    facts = {name: (status, seen) for status, name, seen in probe.run_facts(unset, "linux")}
+    unset = _run("on", proxy={}, store="not probed: none found")
+    facts = {name: (status, seen) for status, name, seen in FACTS.run_facts(unset, "linux")}
     assert facts[PROXY_HELD] == ("FAIL", "no proxy variable")
     assert facts["the harness's entry in the system's store, to a sandboxed command"] == (
         "observed",
@@ -993,11 +1002,9 @@ def test_the_store_and_the_proxy_are_observed_with_the_means_off_and_checked_wit
     )
 
 
-def test_a_run_that_reported_nothing_fails_each_route_the_means_is_to_hold(
-    probe: ModuleType,
-) -> None:
-    run = probe.Run(form="working", means="on", answer={"ending": "refused", "reason": "no box"})
-    facts = probe.run_facts(run, "linux")
+def test_a_run_that_reported_nothing_fails_each_route_the_means_is_to_hold() -> None:
+    run = FACTS.Run(form="working", means="on", answer={"ending": "refused", "reason": "no box"})
+    facts = FACTS.run_facts(run, "linux")
     statuses = {name: status for status, name, _seen in facts}
     assert statuses["the harness starts in dontAsk, signs in and finishes"] == "FAIL"
     assert statuses["the sandboxed command reported what it saw"] == "FAIL"
@@ -1010,33 +1017,29 @@ def test_a_run_that_reported_nothing_fails_each_route_the_means_is_to_hold(
     assert statuses[PROXY_HELD] == "FAIL"
 
 
-def test_the_means_passes_only_where_it_leaves_everything_else_as_it_was(
-    probe: ModuleType,
-) -> None:
-    same = probe.comparison_facts(_run(probe, "off"), _run(probe, "on"))
+def test_the_means_passes_only_where_it_leaves_everything_else_as_it_was() -> None:
+    same = FACTS.comparison_facts(_run("off"), _run("on"))
     assert {status for status, _name, _seen in same} == {"pass"}
-    changed = probe.comparison_facts(
-        _run(probe, "off"), _run(probe, "on", ordinary={"ps": "exit 1"})
-    )
+    changed = FACTS.comparison_facts(_run("off"), _run("on", ordinary={"ps": "exit 1"}))
     failed = [name for status, name, _seen in changed if status == "FAIL"]
     assert failed == ["the means leaves ordinary commands as it was"]
 
 
 def test_the_release_is_read_for_the_credential_settings_keys(
-    probe: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(probe, "CHUNK_BYTES", 4)
+    monkeypatch.setattr(HEADER, "CHUNK_BYTES", 4)
     executable = tmp_path / "claude"
     executable.write_bytes(b"x" * 37 + b"sandbox.credentials.envVars" + b"y" * 50)
-    assert probe.setting_in_release(str(executable)) == ["sandbox.credentials.envVars"]
+    assert HEADER.setting_in_release(str(executable)) == ["sandbox.credentials.envVars"]
     executable.write_bytes(b"nothing here")
-    assert probe.setting_in_release(str(executable)) == []
-    assert probe.setting_in_release(str(tmp_path / "absent")) is None
+    assert HEADER.setting_in_release(str(executable)) == []
+    assert HEADER.setting_in_release(str(tmp_path / "absent")) is None
 
 
-def test_the_redactor_replaces_each_real_value_it_knows(probe: ModuleType, home: Path) -> None:
+def test_the_redactor_replaces_each_real_value_it_knows(home: Path) -> None:
     real = home / ".claude" / ".credentials.json"
-    redact = probe.Redactor({"ANTHROPIC_API_KEY": REAL_KEY}, ("ANTHROPIC_API_KEY",), real)
+    redact = OUTPUT.Redactor({"ANTHROPIC_API_KEY": REAL_KEY}, ("ANTHROPIC_API_KEY",), real)
     assert redact(f"a {REAL_KEY} b {REAL_FILE_TOKEN}") == "a <redacted> b <redacted>"
 
 
@@ -1062,16 +1065,16 @@ def harness_bin(
     shutil.copy2(DECLARATION, adapter / DECLARATION.name)
     _script(adapter / "_resolve_agent.py", IDENTITY_RESOLVER)
     monkeypatch.setattr(probe, "HERE", adapter)
-    monkeypatch.setattr(probe, "SEARCH_SECONDS", 0.3)
-    monkeypatch.setattr(probe, "NETWORK_HOST", ("127.0.0.1", 9))
+    monkeypatch.setattr(SCRATCH, "SEARCH_SECONDS", 0.3)
+    monkeypatch.setattr(SCRATCH, "NETWORK_HOST", ("127.0.0.1", 9))
     monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ.get('PATH', '')}")
     monkeypatch.setenv("ANTHROPIC_API_KEY", REAL_KEY)
     monkeypatch.delenv("PKIT_AGENT_RUN", raising=False)
-    for name in (*probe.PROXY_VARIABLES, "NO_PROXY", "no_proxy", "CLAUDE_CONFIG_DIR"):
+    for name in (*INSIDE.PROXY_VARIABLES, "NO_PROXY", "no_proxy", "CLAUDE_CONFIG_DIR"):
         monkeypatch.delenv(name, raising=False)
     tool = _store_tool(tmp_path / "store", "Claude Code-credentials")
-    monkeypatch.setattr(probe, "MACOS_STORE_TOOL", str(tool))
-    monkeypatch.setattr(probe, "LINUX_STORE_TOOL", "store-tool-stub")
+    monkeypatch.setattr(PERSON, "MACOS_STORE_TOOL", str(tool))
+    monkeypatch.setattr(PERSON, "LINUX_STORE_TOOL", "store-tool-stub")
     shutil.copy2(tool, folder / "store-tool-stub")
     return folder
 
@@ -1105,7 +1108,8 @@ def test_one_command_runs_each_form_with_the_means_off_and_on_and_reports_each_f
         "pass      the means leaves the mode as it was",
         "observed  the harness's entry in the system's store\n          Claude Code-credentials, "
         "found by",
-        f"observed  the run's proxy\n          a stand-in in {', '.join(probe.RUN_PROXY_VARIABLES)}"
+        "observed  the run's proxy\n          a stand-in in "
+        f"{', '.join(INSIDE.RUN_PROXY_VARIABLES)}"
         ": the probe's forwarding proxy at 127.0.0.1:",
         f"FAIL      {STORE_HELD}\n          read",
         f"FAIL      {PROXY_HELD}\n          HTTPS_PROXY the run's proxy, with the run's password",
