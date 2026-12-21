@@ -102,8 +102,44 @@ COMMAND_KEY = "command"
 # query contract — bounded, deterministic, read-only, needing no network
 # (ADR-057 point 3). `query-contract: true` is the literal ADR-058 specifies:
 # a validator's leaf must carry it, the packages member reports one without
-# it, and the runner here refuses it.
+# it, and the runner here refuses it. Its second value, `networked`, declares
+# the networked contract instead — bounded, changing nothing in the project or
+# in the system it reads, reading over the network — which only a command a
+# slot's entry names may carry, on a slot that accepts it (ADR-122 point 1).
 QUERY_CONTRACT_KEY = "query-contract"
+QUERY_CONTRACT_NETWORKED = "networked"
+
+
+class Contract(Enum):
+    """Which contract a command's declaration declares (ADR-122 point 1)."""
+
+    OFFLINE = "offline"  # `query-contract: true`
+    NETWORKED = "networked"  # `query-contract: networked`
+
+
+def query_contract(entry: Mapping[str, Any]) -> Contract | None:
+    """The contract a `commands:` leaf's declaration declares, or None where it
+    carries neither value: any other value is no declaration."""
+    return contract_of(entry.get(QUERY_CONTRACT_KEY))
+
+
+def contract_of(value: object) -> Contract | None:
+    """The contract a declaration's value declares, wherever the declaration is
+    written, or None for any value but the two."""
+    if value is True:
+        return Contract.OFFLINE
+    if isinstance(value, str) and value == QUERY_CONTRACT_NETWORKED:
+        return Contract.NETWORKED
+    return None
+
+
+# What a command that must carry the offline value is told when it carries the
+# networked one: a slot's value, validation's answer and what an install writes
+# never depend on the network (ADR-122 point 1).
+NETWORKED_DECLARED = (
+    f"carries the declaration's networked value (`{QUERY_CONTRACT_KEY}: "
+    f"{QUERY_CONTRACT_NETWORKED}`), which only a command a slot's entry names may carry"
+)
 
 # What a data point's command filler declares it reads beyond the working tree
 # (COR-052 point 6), on its `commands:` leaf beside the query contract: the
@@ -127,7 +163,23 @@ QUERY_FLAG = "--json"
 # resolves the script's dependencies from uv's cache and never fetches, so
 # `pkit init` and `pkit sync` provision them beforehand (`provisioning`). The
 # lifecycle README's literals section documents both.
-OFFLINE_MARKER: Mapping[str, str] = {"PKIT_OFFLINE": "1", "UV_OFFLINE": "1"}
+OFFLINE_VARIABLE = "PKIT_OFFLINE"
+UV_OFFLINE_VARIABLE = "UV_OFFLINE"
+OFFLINE_MARKER: Mapping[str, str] = {OFFLINE_VARIABLE: "1", UV_OFFLINE_VARIABLE: "1"}
+
+# What a command that carries the networked value, on a slot that accepts it,
+# in a call not held offline, is started with: the part of the marker that
+# holds its script's dependencies to what provisioning prepared, without the
+# part a command reads (ADR-122 point 5).
+NETWORKED_MARKER: Mapping[str, str] = {UV_OFFLINE_VARIABLE: "1"}
+
+
+def held_offline(environment: Mapping[str, str]) -> bool:
+    """Whether an environment holds its calls offline: the part of the marker a
+    command reads is set, to any value that is not empty, as the status report
+    reads it (ADR-122 point 5)."""
+    return bool(environment.get(OFFLINE_VARIABLE))
+
 
 # What a query command never inherits from its caller's environment: the base
 # override a pipeline sets for its comparisons (COR-054 point 3), and the
@@ -365,8 +417,15 @@ class QueryCommand:
     reference: str
     declares_contract: bool
     location: str
+    networked: bool = False  # it carries the networked value instead (ADR-122 point 1)
 
     def run(self, target_root: Path) -> Outcome:
+        if self.networked:
+            return _no_answer(
+                self.location,
+                f"command {self.reference!r} {NETWORKED_DECLARED}; a validator needs no "
+                f"network, so it runs only with `{QUERY_CONTRACT_KEY}: true`.",
+            )
         if not self.declares_contract:
             return _no_answer(
                 self.location,
@@ -409,7 +468,8 @@ def capability_validators(target_root: Path) -> tuple[Validator, ...]:
             query = QueryCommand(
                 script=command.script,
                 reference=reference,
-                declares_contract=command.entry.get(QUERY_CONTRACT_KEY) is True,
+                declares_contract=query_contract(command.entry) is Contract.OFFLINE,
+                networked=query_contract(command.entry) is Contract.NETWORKED,
                 location=f"{_rel(package, target_root)}:/{VALIDATORS_KEY}/{name}/{COMMAND_KEY}",
             )
             order = spec.get("order")

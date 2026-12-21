@@ -1,0 +1,11 @@
+component: project-management
+kind: patch
+custom:
+  category: Changed
+body: >
+  A drift fixer's run is granted only the queries other components declare
+  with the offline value of the declaration, and is held offline, so a call
+  of `pkit connections run` inside it starts no command that reads over the
+  network (DEC-056 point 5, as ADR-122 refines it). The privileges
+  `component-queries` and `methodology-writers` say so, and so does the
+  README's "The rules of a fixer's run".

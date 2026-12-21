@@ -602,8 +602,8 @@ def test_a_data_points_question_is_no_query(schema: dict[str, Any], component_di
         f"{_ACCEPTED}/question": (
             "point 'pkit::documentation:reading-evidence' names command 'publish' as its "
             "question, which declares the query contract (`query-contract: true`): a question "
-            "records the person's answers, so it writes and is no query (COR-061 point 1). "
-            "Drop the declaration, or name another command."
+            "records the person's answers, so it writes and is no query of either contract "
+            "(COR-061 point 1, ADR-122 point 1). Drop the declaration, or name another command."
         )
     }
 
@@ -1960,6 +1960,16 @@ def test_a_write_category_is_held_to_what_the_capability_ships(
     )
     assert path in errors, errors
     assert says in errors[path]
+
+
+def test_a_default_query_that_carries_the_networked_value_is_refused(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    raw = _declaring_writes(component_dir)
+    raw["commands"]["create"]["page"]["query-contract"] = "networked"
+    errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
+    says = "carries the declaration's networked value (`query-contract: networked`)"
+    assert says in errors["/write_categories/demo.work/default-query"]
 
 
 def test_a_default_query_that_reads_beyond_the_working_tree_is_refused(

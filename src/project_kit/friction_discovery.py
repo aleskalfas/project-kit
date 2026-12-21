@@ -2191,6 +2191,7 @@ class ResolverCommand:
     query_contract: bool = False
     script: Path | None = None
     shared_with: tuple[str, ...] = ()
+    networked: bool = False  # it carries the declaration's networked value (ADR-122 point 1)
 
     @property
     def registrants(self) -> tuple[str, ...]:
@@ -2210,6 +2211,12 @@ def refuse_resolver_without_query_contract(resolver: ResolverCommand) -> str | N
     """
     if resolver.query_contract:
         return None
+    if resolver.networked:
+        return (
+            f"the resolver `{resolver.command}` that {resolver.capability} registers for it "
+            f"{validators.NETWORKED_DECLARED}; a resolver needs no network, so it runs only "
+            f"with `{validators.QUERY_CONTRACT_KEY}: true`"
+        )
     return (
         f"the resolver `{resolver.command}` that {resolver.capability} registers for it "
         f"does not declare the query contract (bounded, deterministic, read-only, "
@@ -2281,6 +2288,10 @@ def registered_anchor_kinds(
                     command=reference,
                     query_contract=(
                         leaf is not None and leaf.entry.get(validators.QUERY_CONTRACT_KEY) is True
+                    ),
+                    networked=(
+                        leaf is not None
+                        and validators.query_contract(leaf.entry) is validators.Contract.NETWORKED
                     ),
                     script=None if leaf is None else leaf.script,
                 )
