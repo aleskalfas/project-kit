@@ -6896,8 +6896,8 @@ class Instance:
         part = node.part
         where, raw = node.gives(size) or (f"parts.{name}.{size}", None)
         rests = raw is not None and parent.rests_on_placing(where, raw)
-        row = parent.wrapped_row(name) if self.is_item and size == part.main else None
-        length = row.length_of(self) if row is not None else None
+        row = parent.wrapped_row(name) if self.is_item else None
+        length = row.length_of(self) if row is not None and size == part.main else None
         if length is not None:
             _, value, _ = parent.pick(*length)
             by = f"by the length of its row `{name}`, `{value}`"
@@ -6911,7 +6911,7 @@ class Instance:
             )
             rests = rests or line > 0.0  # more items than its gaps leave room for
         elif self.is_item:
-            line = parent.get("part", name, size)
+            line = row.stretched_to(self) if row is not None else parent.get("part", name, size)
             by = f"by its list `{name}`, which stretches it across its line of {_said(line)} px"
         else:
             _, value, _ = parent.pick(where, raw)

@@ -70,6 +70,10 @@ class Row:
             return None
         return where, raw
 
+    def stretched_to(self, item: Item) -> float:
+        """The height a `stretch` gives `item`: its own line's, never the row's (point 4)."""
+        return item.get("size", "height")
+
     def keeps_heights(self) -> bool:
         """Whether each item gets the height it asks for, whatever line it lies on: where the
         row does not stretch its items (point 4). So an item whose width reads its own height
