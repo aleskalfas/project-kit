@@ -1,0 +1,47 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+about: >-
+  One entry of a catalogue, as a strip: a rule over it, the component it draws, by its
+  library and its name, in a narrow column at its left, and its cases side by side to its
+  right, their tops on one line with the name. The catalogue draws one for each component
+  its content lists.
+
+# The keys of an entry of `:cases`, which the engine fills (DEC-092 point 5).
+fields:
+  type: object
+  properties:
+    component:
+      type: string
+      description: The component the entry draws, as `<library>/<component>`.
+    cases:
+      type: array
+      items: {type: object}
+      description: Each case the entry draws, with its id, its label and the component drawn in it.
+
+values:
+  # The name's column takes a sixth of the strip, and the cases the rest, so every strip's
+  # cases start on one edge.
+  gutter: "=round(:width / 6)"
+
+parts:
+  # The rule opens the strip and spans it whole, so it parts this component from the one
+  # above it.
+  rule:
+    box: {fill: line}
+    width: "=:width"
+    height: "=@stroke.thin"
+  component:
+    text: {content: component, style: type.strong, fill: text-primary}
+    y: "=rule.bottom + @space.3"
+    width: "=gutter - @space.3"
+  cases:
+    repeat: cases
+    draw: foundations/catalogue-case
+    x: "=gutter"
+    y: "=rule.bottom + @space.3"
+    row: {gap: "=@space.3", align-items: start}
+
+preferred:
+  height: "=max(component.bottom, cases.bottom)"

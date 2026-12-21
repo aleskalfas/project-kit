@@ -1,0 +1,15 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit repository base` reads where a given commit left the base, not only
+  HEAD: `--head <rev>` names the commit, and the reading's `base.fork` is that
+  commit's merge base with the base, `base.outdated` whether the base moved on
+  since, in the human view and in `--json`; `--base` still names the base as
+  given, and `default_branch` and `head` read as without it. A component's
+  script takes a change's fork point from the backbone this way, without
+  checking the change out (COR-054 point 5). A `<rev>` the clone does not hold
+  is the base's problem, naming the revision and the fetch that brings it, and
+  nothing is compared; the command still exits 0, as for a base that resolves
+  nowhere. The CLI reference says so.

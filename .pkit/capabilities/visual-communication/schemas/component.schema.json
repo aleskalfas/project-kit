@@ -300,7 +300,7 @@
   },
   "$defs": {
     "field-schema": {
-      "description": "The subset of JSON Schema 2020-12 a component's `fields` takes in format 1 (v3 of the walking skeleton's design): `type`, `properties`, `required`, `items`, `minItems`, `maxItems`, `enum`, `const`, `description`, `x-pkit-prose`, `x-pkit-pages`, `x-pkit-runs`, `x-pkit-paths`, a local `$ref`, and `additionalProperties` only as `false`, which its absence means too. No property takes a reserved key's name.",
+      "description": "The subset of JSON Schema 2020-12 a component's `fields` takes in format 1 (v3 of the walking skeleton's design): `type`, `properties`, `required`, `items`, `minItems`, `maxItems`, `enum`, `const`, `description`, `x-pkit-prose`, `x-pkit-pages`, `x-pkit-runs`, `x-pkit-paths`, `x-pkit-catalogue`, a local `$ref`, and `additionalProperties` only as `false`, which its absence means too. No property takes a reserved key's name.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -429,6 +429,10 @@
         },
         "x-pkit-paths": {
           "description": "The field holds a path, or a list of paths, each naming one file of the repository from its root, which the check finds (visual-communication DEC-056 points 1 and 2). Only one of the component's own fields, or a slot of a layout that draws a page, takes it, and only where its `type` is `string` alone, or `array` alone with `items` of `type: string` alone, neither holding `enum`, `const` or `$ref`, and it takes no runs.",
+          "const": true
+        },
+        "x-pkit-catalogue": {
+          "description": "The field is the list a top marks as its catalogue's, whose items name the components the catalogue draws, each in the cases the piece's settings spread (visual-communication DEC-092 point 1). Only one list field of a top's own fields takes it, and a top marks one at most.",
           "const": true
         },
         "$ref": {
@@ -1889,8 +1893,15 @@
       "additionalProperties": false,
       "properties": {
         "repeat": {
-          "description": "The list field whose items it draws.",
-          "$ref": "defs.schema.json#/$defs/name"
+          "description": "The list field whose items it draws; or `:cases`, the cases of the list a top marks as its catalogue's, which only such a top, or a drawing of one of its layouts, reads (visual-communication DEC-092 point 5).",
+          "oneOf": [
+            {
+              "$ref": "defs.schema.json#/$defs/name"
+            },
+            {
+              "const": ":cases"
+            }
+          ]
         },
         "draw": {
           "description": "The component that draws an item that names none of its own, where the list declares no component field or the field is not filled.",
