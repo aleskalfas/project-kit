@@ -37,6 +37,7 @@ pkit:
         - src/project_kit/package_validate.py
         - hatch_build.py
         - .pkit/capabilities/project-management/scripts/_lib/merge_queue.py
+        - .pkit/capabilities/software-engineering/scripts/_lib/conventions.py
         - .pkit/migrations/backbone/2.0.0/002-move-answers-to-files.sh
         - .pkit/schemas/backbone/package.schema.json
         - .pkit/schemas/backbone/config.schema.json

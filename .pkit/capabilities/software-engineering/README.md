@@ -245,7 +245,9 @@ The answer lists the pages in the order to read them, from place 3 to place 1, a
   - The agents' overlay, or the list of the kinds' names, cannot be read at the commit.
   - The registry of what is installed, or a capability's package file, cannot be read at the commit.
   - The core's reader of the overlay, or its rule for comparing paths, cannot be loaded from the checkout.
-  - The clone does not hold the commit or the base branch, the two share no history, or the commit's files cannot be copied.
+  - The clone does not hold the commit or the base branch.
+  - The commit and the base branch share no history.
+  - The commit's files cannot be copied.
 - **What the agents do then.** The software-engineer changes nothing, and reports it. A reviewer requests changes, naming it, as for a diff it cannot read. Both do the same for a command that does not run.
 - **A repair.** The project's own file for either point may be the whole cause. Where every path given is one of those two files, the answer then comes as though the broken file were empty. It gives no kind where the declaration is broken, and no page where the list of pages is. So a change that edits nothing else can be built, reviewed and landed.
 
