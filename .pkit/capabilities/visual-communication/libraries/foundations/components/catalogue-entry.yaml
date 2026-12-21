@@ -4,9 +4,9 @@ schema_version: 1
 status: experimental
 about: >-
   One entry of a catalogue, as a strip: a rule over it, the component it draws, by its
-  library and its name, in a narrow column at its left, and its cases side by side to its
-  right, their tops on one line with the name. The catalogue draws one for each component
-  its content lists.
+  library and its name, in a narrow column at its left, and its cases to its right, which
+  wrap onto further lines, the first line's tops level with the name. On a phone the name
+  lies over the cases. The catalogue draws one for each component its content lists.
 
 # The keys of an entry of `:cases`, which the engine fills (DEC-092 point 5).
 fields:
@@ -22,8 +22,9 @@ fields:
 
 values:
   # The name's column takes a sixth of the strip, and the cases the rest, so every strip's
-  # cases start on one edge.
-  gutter: "=round(:width / 6)"
+  # cases start on one edge. On a phone a sixth is narrower than a name, so the name lies
+  # over the cases, and both take the strip's whole width.
+  gutter: {by: ":device", desktop: "=round(:width / 6)", phone: "=0 * :width"}
 
 parts:
   # The rule opens the strip and spans it whole, so it parts this component from the one
@@ -35,13 +36,17 @@ parts:
   component:
     text: {content: component, style: type.strong, fill: text-primary}
     y: "=rule.bottom + @space.3"
-    width: "=gutter - @space.3"
+    width: {by: ":device", desktop: "=gutter - @space.3", phone: "=:width"}
+  # The cases follow one another, each as wide as it asks for, and start a new line where the
+  # next does not fit. The gap, between two cases and between two lines, is larger than the
+  # one a case keeps between its label and its drawing.
   cases:
     repeat: cases
     draw: foundations/catalogue-case
     x: "=gutter"
-    y: "=rule.bottom + @space.3"
-    row: {gap: "=@space.3", align-items: start}
+    y: {by: ":device", desktop: "=rule.bottom + @space.3", phone: "=component.bottom + @space.3"}
+    width: "=:width - gutter"
+    row: {gap: "=@space.4", sizes: own, flex-wrap: wrap, align-items: start}
 
 preferred:
   height: "=max(component.bottom, cases.bottom)"

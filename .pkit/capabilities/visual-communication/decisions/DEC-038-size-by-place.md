@@ -27,7 +27,7 @@ Terms:
 
 ### 1. `cross-size` gives each item its size across the line
 
-A row or a column takes `cross-size`, a formula that gives a length, which may switch, as any of a part's values may, on an option or a size, or in a drawing of a layout on `:as`. A branch of its switch may give none, leaving the list without `cross-size` there. Where a part gives it, each item its list draws, a *sized item*, gets across the line the formula's value at that item's place, and `cross-size` is that size's one writer (DEC-005 point 3). A part whose items are pages takes none.
+A row or a column takes `cross-size`, a formula that gives a length, which may switch, as any of a part's values may, on an option or a size, or in a drawing of a layout on `:as`. A branch of its switch may give none, leaving the list without `cross-size` there. Where a part gives it, each item its list draws, a *sized item*, gets across the line the formula's value at that item's place, and `cross-size` is that size's one writer (DEC-005 point 3). A part whose items are pages takes none, nor does a row that wraps (refinement per [visual-communication:DEC-093-row-wraps] point 2).
 
 ### 2. The formula reads what the pattern reads, and the item's place by names of its own
 

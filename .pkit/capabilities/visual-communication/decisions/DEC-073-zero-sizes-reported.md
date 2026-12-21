@@ -44,8 +44,8 @@ Its limit: a component inside one of no size, whose own size a formula gives fro
 ### 3. No frame has a size below zero
 
 The engine holds at zero every size it computes below zero for a frame: the size a component gets, the size a list gives each item, and the size a part's formula gives its part. Every reader of frames reads the size so held: a formula, a tie's end, the checks and every renderer (DEC-038 point 6). It names its source as before.
-- **Where held items lie.** Each item of a list lies along its line as before: its place advances from the one before by that one's held size and the gap. So an item held at zero keeps its gaps, and where the gaps take the whole line or more, the last items lie past the line's end.
-- **What a list asks for** follows from the sizes it holds: under `sizes: own`, its items' held sizes and its gaps along the line, and across, the greatest size it holds. A list that shares its line asks for the line it is given, as before, so its items carry the finding, never the list.
+- **Where held items lie.** Each item of a list lies along its line as before: its place advances from the one before by that one's held size and the gap. So an item held at zero keeps its gaps, and where the gaps take the whole line or more, the last items lie past the line's end. In a row that wraps, an item's place advances so within its line (refinement per [visual-communication:DEC-093-row-wraps] point 3).
+- **What a list asks for** follows from the sizes it holds: under `sizes: own`, its items' held sizes and its gaps along the line, and across, the greatest size it holds. A list that shares its line asks for the line it is given, as before, so its items carry the finding, never the list. A row that wraps asks as its own record says (refinement per [visual-communication:DEC-093-row-wraps] point 5).
 
 ### 4. The finding lies where the size can be mended
 
@@ -55,7 +55,7 @@ The finding lies at the trace of the component given no room: at the content whe
   - **A list that shares its line** rests on it where its gaps take a line of more than zero, since the content gave it more items than its gaps leave room for. Where its line is zero, the part's formula decides.
 - **One that asks for less than zero** has its finding in the library of its own component, since its own formula is at fault, or at the content where that formula rests on what the content placed, as one that reads `:count` does.
 - **An item its list sizes by place** keeps its finding at the content (DEC-038 point 5).
-- **Its message** names what gave the size: the list, with its line, its gaps and how many items it draws; the list's stretch, with its line; or the part, with its formula. For one that asks for less than zero, it names that formula.
+- **Its message** names what gave the size: the list, with its line, its gaps and how many items it draws; the list's stretch, with its line; the part, with its formula; or the row's length (refinement per [visual-communication:DEC-093-row-wraps] point 9). For one that asks for less than zero, it names that formula.
 
 ## Rationale
 
