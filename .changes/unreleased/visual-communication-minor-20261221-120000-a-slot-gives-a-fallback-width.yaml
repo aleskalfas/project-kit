@@ -1,0 +1,11 @@
+component: visual-communication
+kind: minor
+body: >
+  A `slot` part may give `fallback-width`, a formula for the width its
+  component gets only where that component asks for none. So one cell can hold
+  a button, which keeps its label's width, and a card, which asks for no width
+  and takes the fallback. A slot gives `width`, `fallback-width` or neither:
+  the check refuses both together, and `fallback-width` on any other kind of
+  part. The formula is checked whatever the slot holds, and computed only where
+  it is used. A slot that gives no `fallback-width` draws exactly as before, and
+  the seam stays as it is (visual-communication DEC-094; #4038).

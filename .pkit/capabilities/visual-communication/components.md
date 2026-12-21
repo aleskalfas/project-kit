@@ -18,6 +18,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/wrapping.py
         - .pkit/capabilities/visual-communication/scripts/_lib/wrapped_rows.py
         - .pkit/capabilities/visual-communication/scripts/_lib/wrapping_checks.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/slot_width.py
         - .pkit/capabilities/visual-communication/scripts/_lib/boxes.py
         - .pkit/capabilities/visual-communication/scripts/_lib/canvas.py
         - .pkit/capabilities/visual-communication/scripts/_lib/text.py
@@ -182,6 +183,9 @@ pkit:
         - visual-communication:DEC-093#5
         - visual-communication:DEC-093#6
         - visual-communication:DEC-093#9
+        - visual-communication:DEC-094#1
+        - visual-communication:DEC-094#2
+        - visual-communication:DEC-094#3
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -401,7 +405,7 @@ parts:
 | `image` | `x y width height` | `width` |
 | `sign` | `x y width height` | `width height` |
 | `use` | `x y width height fields options` | |
-| `slot` | `x y width height` | |
+| `slot` | `x y width height`, or `fallback-width` in place of `width` | |
 | `repeat` | `x y width height draw colour`, and `row` or `column` | `draw`, and one of `row` and `column`, except over a list of ties, which takes neither |
 
 - **Places and sizes** are formulas that give a length, in the component's own frame. A missing `x` or `y` is zero. A size that comes out below zero is held at zero, and every formula that reads the part reads it so (DEC-073 point 3). A component the part places that asks for no size there, given zero, is reported as [What an element asks for, and what it gets](#what-an-element-asks-for-and-what-it-gets) says.
@@ -831,6 +835,11 @@ A primitive's properties lie in its own mapping, under SVG's names.
 - **`use: <library>/<component>`** places that component. `fields` maps each of its fields to a field of this component, whose content it passes on. `options` gives each of its options a word, or a switch on an option of this component.
 - **A component never places itself,** directly or through others, except over the items of its content, which end. The engine reports the chain of components.
 - **`slot: <field>`** places the component the content gives in that field: `{use: <library>/<component>}`, with that component's fields and options beside `use`. Where the field is empty, the slot is not drawn.
+- **`fallback-width`,** on a `slot` part alone, is a width its component gets only where that component asks for none of its own (DEC-094). With `case: {slot: case, fallback-width: "=@space.4 * 6"}`, where `@space.4` is 32 px, a card, which asks for no width, is drawn 192 px wide, and a button, which asks for its label's, stays as wide as its label.
+  - **What it takes.** A formula that gives a length, which reads and switches as the part's `width` may. A slot gives `width`, `fallback-width` or neither. One that gives both is refused, and drawn at its `width`, which holds whatever its component asks for.
+  - **Where its component asks for no width,** the part draws as though it gave `width` with the same formula, its [source](#sources) included. Where the component asks for a width, zero included, the part draws as though it gave neither. The component drawn is the one asked, so under a brand's drawing it is the drawing.
+  - **Checked always, computed in use.** The formula is checked when the component is read, whatever the slot holds, and computed only where it gives a width.
+  - **Test such a slot with both kinds,** a component that asks for a width and one that asks for none, since some faults show under one alone. Where a component asks for its slot's width, `width: "=case.width"`, and the slot's `fallback-width` reads `:width`, a card makes a loop, and a button draws with no finding.
 
 ### Repeating over a list: `row` and `column`
 
@@ -977,8 +986,8 @@ parts:
 ### What an element asks for, and what it gets
 
 - **Each element asks** for its `preferred` size, and **gets** one (DEC-005 point 3). It gets a size from what places it. A top component gets what it asks for. A page of a top whose layouts are its pages' forms gets the size [Layouts](#layouts) gives it.
-- **A brand's drawing writes what its instance asks for, and the top what a page gets** (DEC-034 point 2). Each size is the drawing's or the top's by the file it is written in. A page drawn by a brand's drawing asks for the height its drawing writes, and gets the top's width, and the top's height where the top asks for one. A top whose one layout is the whole top, drawn by a brand's drawing, asks for the drawing's `preferred`. A component placed by `use` or `slot` gets its part's size, else what it asks for, unless [a stretch reaches it](#what-an-element-asks-for-and-what-it-gets). An item gets what the operator gives it. A formula reads the size it gets as `:width` and `:height`.
-- **A stretch reaches the part drawn last** (DEC-038 point 3). An item that `stretch` or `cross-size` makes larger across than it asks for passes the rest on to the last part it draws. That part takes it where it places a component by `use` or `slot` and gives no size across. Its component gets as much more, and passes it on the same way. So a panel that holds panels of its own ends where the row's other panels end.
+- **A brand's drawing writes what its instance asks for, and the top what a page gets** (DEC-034 point 2). Each size is the drawing's or the top's by the file it is written in. A page drawn by a brand's drawing asks for the height its drawing writes, and gets the top's width, and the top's height where the top asks for one. A top whose one layout is the whole top, drawn by a brand's drawing, asks for the drawing's `preferred`. A component placed by `use` or `slot` gets its part's size, else what it asks for, or a slot's [`fallback-width`](#placing-a-component-use-and-slot) where it asks for no width, unless [a stretch reaches it](#what-an-element-asks-for-and-what-it-gets). An item gets what the operator gives it. A formula reads the size it gets as `:width` and `:height`.
+- **A stretch reaches the part drawn last** (DEC-038 point 3). An item that `stretch` or `cross-size` makes larger across than it asks for passes the rest on to the last part it draws. That part takes it where it places a component by `use` or `slot` and gives no size across. Its component gets as much more, and passes it on the same way. So a panel that holds panels of its own ends where the row's other panels end. A slot's `fallback-width` gives one only where its component asks for no width, so in a column a stretch reaches a button there, and not a card (DEC-094 point 2).
   - **What the item asks for is unchanged.** Its formulas still read that part at the size the part asks for.
   - **The size passed on names `engine` as its source** ([Sources](#sources)).
   - **Only a list passes on,** by a stretch or by `cross-size`, and only from an item that asks for its size across. A component that a part's formula gives more than it asks for keeps its parts as they ask.
@@ -986,7 +995,7 @@ parts:
 - **Each value has one owner:** a part's formula, its measured text, or its parent's layout.
 - **A component that gets less than it asks for** is reported.
 - **A component placed below the top needs more than zero** along each axis, width and height, unless it asks for zero there (DEC-073 point 1). One that gets zero or less is reported as a component that gets less than it asks for.
-  - **One that asks for no size there** takes what it is given, whatever gives it: a list that shares its line whose gaps take the whole line or more, a stretch across a line of no size, a part's formula, such as `width: "=:width - 2 * @space.4"` in a component narrower than the insets, or a top's slot of pages.
+  - **One that asks for no size there** takes what it is given, whatever gives it: a list that shares its line whose gaps take the whole line or more, a stretch across a line of no size, a part's formula, a slot's `fallback-width` included, such as `width: "=:width - 2 * @space.4"` in a component narrower than the insets, or a top's slot of pages.
   - **One whose own formula asks for less than zero,** such as `=@space.1 - @space.2`, is reported where it gets no more than zero. Where its part gives it more, it draws at that size.
   - **Not inside one with no size.** A component that asks for no size there, and lies in one with no size there, is not reported for it, since that one asked for zero, is reported itself or lies in turn in one of no size there, save in the top and a tie (DEC-073 point 2). An item that `cross-size` sizes is reported wherever it lies (DEC-038 point 5). A component lies in the one whose part places it or repeats over its list, and a page in its top.
   - **The top and a tie are not judged so.** The top gets what it asks for. A tie lies in its part's whole frame and is drawn between its ends.

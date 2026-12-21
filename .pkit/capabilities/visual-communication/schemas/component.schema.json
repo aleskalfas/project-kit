@@ -1880,7 +1880,17 @@
         },
         "height": {
           "$ref": "#/$defs/number-value"
+        },
+        "fallback-width": {
+          "description": "The width the component placed here gets only where it asks for none of its own; one that asks for a width keeps it (visual-communication DEC-094 points 1 and 2).",
+          "$ref": "#/$defs/number-value"
         }
+      },
+      "not": {
+        "required": [
+          "width",
+          "fallback-width"
+        ]
       }
     },
     "repeat-part": {

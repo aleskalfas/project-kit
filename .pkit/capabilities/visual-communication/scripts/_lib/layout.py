@@ -129,7 +129,9 @@ DEC-012).
   come from the foundations' roles `SIGN_GAP`, `GROUND_ROOM` and `GROUND_CORNER`;
 - `use: <library>/<component>`, a component the part places, with `fields` (its field ->
   a field of this component) and `options` (its option -> a word, or a switch);
-- `slot: <field>`, the component the content places in that field;
+- `slot: <field>`, the component the content places in that field, which gets the part's
+  `fallback-width`, where it gives one, only where it asks for no width (`slot_width`,
+  DEC-094);
 - `repeat: <list field>`, each item drawn by the item's own `use`, else by the one its
   list's component field names, else by `draw` (a use). An item that names none takes
   each key the field gives that it does not give itself, and names the field as its
@@ -295,7 +297,16 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
-from _lib import catalogue, colour_steps, names, places, trunks, wrapped_rows, wrapping_checks
+from _lib import (
+    catalogue,
+    colour_steps,
+    names,
+    places,
+    slot_width,
+    trunks,
+    wrapped_rows,
+    wrapping_checks,
+)
 from _lib import formula as fm
 from _lib.arrangement import Arrangement, held_at_zero
 from _lib.env import (
@@ -333,7 +344,7 @@ PART_KEYS: Mapping[str, tuple[str, ...]] = {
     "image": ("x", "y", "width", "height"),
     "sign": ("x", "y", "width", "height"),
     "use": ("x", "y", "width", "height", "fields", "options"),
-    "slot": ("x", "y", "width", "height"),
+    "slot": ("x", "y", "width", "height", slot_width.FALLBACK_WIDTH),
     "repeat": ("x", "y", "width", "height", "draw", "colour", "row", "column", "trunk"),
 }
 
@@ -1967,6 +1978,8 @@ class Component:
                 )
             elif key not in (kind, "when", LIES_OVER, *PART_KEYS[kind]):
                 self._shape(f"{where}.{key}", f"the {kind} `{part.name}` takes no `{key}`")
+            elif key == slot_width.FALLBACK_WIDTH and "width" in spec:
+                self._shape(f"{where}.{key}", slot_width.two_widths(part.name))
         connects = kind == "line" and "connect" in spec
         for key in REQUIRED.get(kind, ()):
             if key not in spec and not connects:
@@ -1975,7 +1988,7 @@ class Component:
             self._read_connect(part)
         if "when" in spec:
             self._read_when(f"{where}.when", spec["when"])
-        for key in GEOMETRY:
+        for key in (*GEOMETRY, slot_width.FALLBACK_WIDTH):
             if key in spec and key in PART_KEYS[kind]:
                 self._number(f"{where}.{key}", spec[key], fm.LENGTH)
         if kind in PRIMITIVES:
@@ -3985,6 +3998,11 @@ class Node:
     # A sign: the outline of its instance's concept's sign (DEC-036 point 2).
     outline: Outline | None = None
 
+    def gives(self, size: str) -> tuple[str, Any] | None:
+        """The key path and the formula by which the part gives its place or its `size`; None
+        where it gives none (`slot_width.given`)."""
+        return slot_width.given(self.part.name, self.part.kind, self.part.spec, size, self.child)
+
     @property
     def line_height(self) -> float:
         """A text's line height: the greatest among the roles its runs take (DEC-012 point
@@ -5468,7 +5486,7 @@ class Instance:
         read, stays the size it asks for, so what this instance asks for is unchanged."""
         node = self.nodes[name]
         drawn = [each for each, other in self.nodes.items() if other.present]
-        if drawn[-1:] != [name] or node.child is None or size in node.part.spec:
+        if drawn[-1:] != [name] or node.child is None or node.gives(size) is not None:
             return 0.0  # only a `use` or a `slot` part places a component, its `child`
         return self.get("stretch", size)
 
@@ -5498,8 +5516,9 @@ class Instance:
         if part.kind == "text" and not (key == "width" and "width" in spec):
             lines = self.get("lines", name)
             return lines.natural if key == "width" else len(lines.lines) * node.line_height
-        if key in spec:
-            return self.number(where, spec[key])
+        given = node.gives(key)
+        if given is not None:
+            return self.number(*given)
         if part.kind == "image" and key == "height" and node.picture is not None:
             pixels = node.picture.variants[first_variant(node.picture)]["pixels"]
             return self.get("part", name, "width") * pixels["height"] / pixels["width"]
@@ -6428,13 +6447,11 @@ class Instance:
                 node = self.nodes.get(ref.steps[0].name)
                 if node is not None and _connects(node):
                     return chosen, str(value)
-                part = node.part if node is not None else None
-                if part is not None and len(ref.steps) == 1:
+                if node is not None and len(ref.steps) == 1:
                     for key in GEOMETRY:
-                        if found is None and key in part.spec and key in PART_KEYS[part.kind]:
-                            found = self._reads_line(
-                                f"parts.{part.name}.{key}", part.spec[key], seen
-                            )
+                        given = node.gives(key) if key in PART_KEYS[node.part.kind] else None
+                        if found is None and given is not None:
+                            found = self._reads_line(*given, seen)
             if found is not None:
                 return found
         return None
@@ -6877,8 +6894,7 @@ class Instance:
         name = self.part_name
         node = parent.nodes[name]
         part = node.part
-        where = f"parts.{name}.{size}"
-        raw = part.spec.get(size)
+        where, raw = node.gives(size) or (f"parts.{name}.{size}", None)
         rests = raw is not None and parent.rests_on_placing(where, raw)
         row = parent.wrapped_row(name) if self.is_item and size == part.main else None
         length = row.length_of(self) if row is not None else None
@@ -6922,9 +6938,10 @@ class Instance:
             return False
         if self._is_forms_page or self.tie is not None:
             return True
-        part = parent.nodes[self.part_name].part
+        node = parent.nodes[self.part_name]
+        part = node.part
         if not self.is_item:
-            return size in part.spec
+            return node.gives(size) is not None
         row = parent.wrapped_row(self.part_name)
         if row is not None and size == part.main:
             return row.length_of(self) is not None
@@ -7004,8 +7021,9 @@ class Instance:
                 for end in ends
                 if end in spec
             )
-        if key in spec:
-            return self.rests_on_placing(f"parts.{name}.{key}", spec[key], seen)
+        given = node.gives(key)
+        if given is not None:
+            return self.rests_on_placing(*given, seen)
         if key in ("x", "y") or not node.present:
             return False
         if part.kind in ("text", "image"):

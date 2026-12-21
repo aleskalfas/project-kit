@@ -484,9 +484,9 @@ class _Emitter:
         )
 
     def _source(self, instance: Instance, node: Node, key: str) -> str:
-        spec = node.part.spec
-        if key in spec and not (node.part.kind == "text" and key == "height"):
-            return instance.source(f"parts.{node.part.name}.{key}", spec[key])
+        given = node.gives(key)
+        if given is not None and not (node.part.kind == "text" and key == "height"):
+            return instance.source(*given)
         if node.child is not None and key in ("width", "height"):
             # A stretch its instance passes on sets the size, beside what the child asks, and
             # the engine sets the height a child asks for through its physical size.
