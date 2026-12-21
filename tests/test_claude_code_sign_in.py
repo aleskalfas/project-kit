@@ -158,6 +158,25 @@ def test_the_shipped_declaration_starts_a_confined_run_only_where_the_probe_conf
     assert sign_in.refusal(routes, problems, release, platform, sign_in.CONFINED, True)
 
 
+@pytest.mark.parametrize("release", ["2.1.345", "2.1.346", "2.1.347"])
+@pytest.mark.parametrize("platform", ["linux", "darwin"])
+def test_the_shipped_declaration_refuses_every_confined_run_as_root(
+    sign_in: ModuleType,
+    home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    release: str,
+    platform: str,
+) -> None:
+    """Whatever the harness signs in through: here its credentials file alone, which the
+    run's reads close (ADR-120 point 3, "So, as it ships")."""
+    (home / ".claude").mkdir()
+    (home / ".claude" / ".credentials.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(sign_in, "runs_as_root", lambda: True)
+    reason = sign_in.confined_refusal({"HOME": str(home)}, platform, [], release)
+    assert reason is not None
+    assert f"no probe confirmed a confined run as root on release {release} on {platform}" in reason
+
+
 # --- the probe's lists -----------------------------------------------------------------------
 
 

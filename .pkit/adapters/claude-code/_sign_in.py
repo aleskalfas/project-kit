@@ -13,7 +13,7 @@ confined run, before the harness starts, it asks:
   start");
 - **the refusal** (`confined_refusal`): each open route that no confirmation in
   `DECLARATION` names for the run's release, platform and kind, and for a run as root,
-  root;
+  root; and every run as root where no confirmation there was made as root;
 - **the credential setting's shape** (`CREDENTIALS_SCHEMA`, `denied_problems`), which the
   runner's check of the run's settings holds it to.
 
@@ -462,6 +462,20 @@ def confirmed(
     return False
 
 
+def probed_as_root(release: str, platform: str, kind: str) -> bool:
+    """Whether the declaration names any confirmation made as root for a run of *kind* on
+    *release* and *platform*. Without one, nothing shows that what hides the sign-in, the
+    run's own reads among it, binds a run as root (ADR-120 point 3)."""
+    found = platform_of(platform)
+    return any(
+        confirmation.root
+        and (confirmation.release, confirmation.platform) == (release, found)
+        and kind in confirmation.kinds
+        for declared in DECLARATION
+        for confirmation in declared.confirmations
+    )
+
+
 def refusal(
     routes: list[OpenRoute],
     problems: list[str],
@@ -472,10 +486,16 @@ def refusal(
 ) -> str | None:
     """Why the run is refused, naming each route the sign-in opens that no declared
     means closes, with the harness's release, the platform, the kind of run and, for a
-    run as root, root, and each sign-in file no deny closes; None where every route is
-    closed (ADR-120 point 3)."""
+    run as root, root, each sign-in file no deny closes, and a run as root itself, whatever
+    routes it opens, where no probe ran as root; None where every route is closed (ADR-120
+    point 3)."""
     as_root = ", as root" if root else ""
     reasons = list(problems)
+    if root and not probed_as_root(release, platform, kind):
+        reasons.append(
+            f"no probe confirmed a {kind} run as root on release {release} "
+            f"on {platform_of(platform)}"
+        )
     for route in routes:
         if not confirmed(route.route, route.means, release, platform, kind, root):
             reasons.append(

@@ -1030,6 +1030,28 @@ def test_a_run_as_root_is_refused_where_no_confirmation_ran_as_root(
     assert _run(runner, scene)["ending"] == "finished"
 
 
+def test_a_run_as_root_whose_only_sign_in_is_the_credentials_file_is_refused(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The credentials file under the home opens no route, and no probe ran as root, so
+    the run is refused for root alone (ADR-120 point 3). The platform's store is held
+    empty, since a harness that signs in through its file keeps no entry there."""
+    credentials = scene.home / ".claude" / ".credentials.json"
+    credentials.parent.mkdir()
+    credentials.write_text("{}", encoding="utf-8")
+    env = {name: value for name, value in scene.env().items() if name != "ANTHROPIC_API_KEY"}
+    monkeypatch.setattr(runner.sign_in, "STORE_PLATFORMS", ())
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner))
+    scene.harness([INIT, RESULT])
+    request = runner.read_request(json.dumps(scene.request()))
+    assert runner.run(request, env)["ending"] == "finished"
+    monkeypatch.setattr(runner.sign_in, "runs_as_root", lambda: True)
+    with pytest.raises(runner.Refused, match=r"as root on release 2\.1\.302 on"):
+        runner.run(request, env)
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner, root=True))
+    assert runner.run(request, env)["ending"] == "finished"
+
+
 def test_a_sign_in_file_in_a_folder_the_shell_reads_is_refused_whatever_is_declared(
     runner: ModuleType, scene: Scene
 ) -> None:
