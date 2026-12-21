@@ -395,9 +395,9 @@ POLL_SECONDS = 0.5
 #: The part of the harness's settings schema the runner writes, as data
 #: (ADR-066 point 3). A nested dict is an object with only those keys, `bool` a
 #: boolean, `RULES` a list of permission rules, `STRINGS` a list of strings,
-#: `PLUGINS_OFF` an object of plugin ids each set to `false`, `DENIED_NAMES` and
-#: `DENIED_PATHS` the credential setting's entries, and a tuple the values the
-#: schema accepts. The names and types are Claude Code 2.1.302's,
+#: `PLUGINS_OFF` an object of plugin ids each set to `false`, and a tuple the
+#: values the schema accepts. The credential setting's part is the sign-in
+#: module's. The names and types are Claude Code 2.1.302's,
 #: `enabledPlugins`, `blockReadsExemptPaths` and `sandbox.filesystem.allowRead`
 #: 2.1.337's, and `sandbox.credentials` 2.1.347's (ADR-120's Context), a probe
 #: fact: a `-p` run skips a value it rejects, so the runner checks first. The
@@ -406,8 +406,6 @@ POLL_SECONDS = 0.5
 RULES = "permission rules"
 STRINGS = "strings"
 PLUGINS_OFF = "plugins switched off"
-DENIED_NAMES = "variables denied"
-DENIED_PATHS = "files denied"
 SETTINGS_SCHEMA: dict[str, Any] = {
     "permissions": {
         "allow": RULES,
@@ -425,7 +423,7 @@ SETTINGS_SCHEMA: dict[str, Any] = {
         "excludedCommands": STRINGS,
         "network": {"allowedDomains": STRINGS},
         "filesystem": {"allowRead": STRINGS},
-        "credentials": {"envVars": DENIED_NAMES, "files": DENIED_PATHS},
+        "credentials": sign_in.CREDENTIALS_SCHEMA,
     },
     "autoMemoryEnabled": bool,
     "enabledPlugins": PLUGINS_OFF,
@@ -1101,8 +1099,8 @@ def _schema_problems(value: Any, schema: Any, where: str) -> list[str]:
         return [] if value in schema else [f"{where} {value!r} is not one of {', '.join(schema)}"]
     if schema == PLUGINS_OFF:
         return _plugins_off_problems(value, where)
-    if schema in (DENIED_NAMES, DENIED_PATHS):
-        return _denied_problems(value, where, "name" if schema == DENIED_NAMES else "path")
+    if schema in sign_in.DENIED_KEYS:
+        return sign_in.denied_problems(value, where, sign_in.DENIED_KEYS[schema])
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         return [f"{where} is not a list of strings"]
     if schema == RULES:
@@ -1131,31 +1129,6 @@ def _plugins_off_problems(value: Any, where: str) -> list[str]:
     return problems
 
 
-def _denied_problems(value: Any, where: str, key: str) -> list[str]:
-    """What makes *value* other than a list of the credential setting's entries,
-    each an object of *key*, a name or an absolute path, and the mode `deny`: a
-    confined run's settings hide the sign-in, and show no stand-in of it."""
-    if not isinstance(value, list):
-        return [f"{where} is not a list"]
-    problems = []
-    for entry in value:
-        named = entry.get(key) if isinstance(entry, dict) else None
-        if (
-            not isinstance(entry, dict)
-            or set(entry) != {key, "mode"}
-            or not isinstance(named, str)
-            or not named
-            or (key == "path" and not named.startswith("/"))
-        ):
-            problems.append(f"{where} entry {json.dumps(entry)} is not an object of {key} and mode")
-        elif entry["mode"] != sign_in.DENY:
-            problems.append(
-                f"{where} entry {json.dumps(entry)} is in the mode {entry['mode']!r}; a confined "
-                f"run only denies"
-            )
-    return problems
-
-
 def check_settings(
     settings: dict[str, Any], lists: dict[tuple[str, ...], list[str]], means: sign_in.Means
 ) -> None:
@@ -1181,31 +1154,6 @@ def check_settings(
             "the run's settings fail the harness's settings schema, or the confined form: "
             + "; ".join(problems)
         )
-
-
-# --- the harness's sign-in (ADR-120) ------------------------------------------------------
-
-
-def sign_in_means(env: dict[str, str]) -> sign_in.Means:
-    """The means a confined run's settings carry to hide the harness's sign-in, read
-    from the runner's environment *env* on this platform (ADR-120 point 2)."""
-    return sign_in.means(env, sys.platform)
-
-
-def check_sign_in(
-    env: dict[str, str], lists: dict[tuple[str, ...], list[str]], version: tuple[int, int, int]
-) -> None:
-    """Refuse a confined run whose sign-in, read from the runner's environment *env*,
-    opens a route no means the adapter declares closes for the harness's *version*, this
-    platform and the user the runner runs as, or lies in a file inside a folder of
-    *lists* the run's shell reads, which no deny closes (ADR-120 point 3)."""
-    routes, problems = sign_in.confined_routes(env, sys.platform, lists[SHELL_READS])
-    release = ".".join(str(part) for part in version)
-    problem = sign_in.refusal(
-        routes, problems, release, sys.platform, sign_in.CONFINED, sign_in.runs_as_root()
-    )
-    if problem is not None:
-        raise Refused(problem)
 
 
 # --- the harness, its version and its platform -------------------------------------------
@@ -2378,6 +2326,23 @@ def watch(
         refused_calls=stream.refused_calls(),
         start_report=stream.report,
     )
+
+
+def sign_in_means(env: dict[str, str]) -> sign_in.Means:
+    """The means a confined run's settings carry to hide the harness's sign-in, read
+    from the runner's environment *env* on this platform (ADR-120 point 2)."""
+    return sign_in.means(env, sys.platform)
+
+
+def check_sign_in(
+    env: dict[str, str], lists: dict[tuple[str, ...], list[str]], version: tuple[int, int, int]
+) -> None:
+    """Refuse a confined run a route to the harness's sign-in stays open in, as the
+    sign-in module reads it (ADR-120 point 3)."""
+    release = ".".join(str(part) for part in version)
+    problem = sign_in.confined_refusal(env, sys.platform, lists[SHELL_READS], release)
+    if problem is not None:
+        raise Refused(problem)
 
 
 def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:

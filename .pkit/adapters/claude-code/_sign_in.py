@@ -11,8 +11,11 @@ confined run, before the harness starts, it asks:
 - **the routes** the run's sign-in opens (`confined_routes`), each with the means that
   closes it, and the sign-in files no deny can close (ADR-120 point 3, "Read before the
   start");
-- **the refusal** (`refusal`): each open route that no confirmation in `DECLARATION`
-  names for the run's release, platform and kind, and for a run as root, root.
+- **the refusal** (`confined_refusal`): each open route that no confirmation in
+  `DECLARATION` names for the run's release, platform and kind, and for a run as root,
+  root;
+- **the credential setting's shape** (`CREDENTIALS_SCHEMA`, `denied_problems`), which the
+  runner's check of the run's settings holds it to.
 
 A route a confined run's reads close is not open: a sign-in file under the home folder
 and outside the folders the run's shell reads, which the shell and the file tools never
@@ -25,9 +28,10 @@ Standard library only, and Python 3.9's, as the runner.
 
 from __future__ import annotations
 
+import json
 import os
 import re
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 #: The kinds of run a confirmation names (ADR-120 point 3).
 CONFINED = "confined"
@@ -109,6 +113,14 @@ PATTERN = re.compile(r"[*?\[\]{}()\\\x00-\x1f\x7f]")
 #: The mode the credential setting denies in. Its `mask` mode is not taken (ADR-120,
 #: Alternatives considered).
 DENY = "deny"
+
+#: The credential setting as the runner writes it, in the form of its schema of the
+#: harness's settings: a list of variables denied and a list of files denied, each by
+#: the key its entries name the thing by.
+DENIED_NAMES = "variables denied"
+DENIED_PATHS = "files denied"
+DENIED_KEYS = {DENIED_NAMES: "name", DENIED_PATHS: "path"}
+CREDENTIALS_SCHEMA = {"envVars": DENIED_NAMES, "files": DENIED_PATHS}
 
 #: The routes by which a run's program could reach the sign-in (ADR-120 point 2), each
 #: in the words a refusal names it by.
@@ -335,6 +347,31 @@ def means(env: dict[str, str], platform: str) -> Means:
     return Means(credentials, tuple(dict.fromkeys(denies)))
 
 
+def denied_problems(value: Any, where: str, key: str) -> list[str]:
+    """What makes *value* other than a list of the credential setting's entries,
+    each an object of *key*, a name or an absolute path, and the mode `deny`: a
+    confined run's settings hide the sign-in, and show no stand-in of it."""
+    if not isinstance(value, list):
+        return [f"{where} is not a list"]
+    problems = []
+    for entry in value:
+        named = entry.get(key) if isinstance(entry, dict) else None
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != {key, "mode"}
+            or not isinstance(named, str)
+            or not named
+            or (key == "path" and not named.startswith("/"))
+        ):
+            problems.append(f"{where} entry {json.dumps(entry)} is not an object of {key} and mode")
+        elif entry["mode"] != DENY:
+            problems.append(
+                f"{where} entry {json.dumps(entry)} is in the mode {entry['mode']!r}; a confined "
+                f"run only denies"
+            )
+    return problems
+
+
 def _carried(env: dict[str, str]) -> tuple[list[str], list[str]]:
     """The sign-in variables a run's environment carries with a value, and the proxy
     variables whose address carries a username or a password."""
@@ -451,3 +488,15 @@ def refusal(
         "a route to the harness's sign-in stays open, which no means the adapter declares "
         "for the release and the platform closes (ADR-120 point 3): " + "; ".join(reasons)
     )
+
+
+def confined_refusal(
+    env: dict[str, str], platform: str, shell_reads: list[str], release: str
+) -> str | None:
+    """Why a confined run is refused, or None: its sign-in, read from the runner's
+    environment *env*, opens a route no means the adapter declares closes for the
+    harness's *release*, the *platform* and the user this process runs as, or lies in a
+    file no deny closes, such as one inside a folder of *shell_reads*, which the run's
+    shell reads (ADR-120 point 3)."""
+    routes, problems = confined_routes(env, platform, shell_reads)
+    return refusal(routes, problems, release, platform, CONFINED, runs_as_root())
