@@ -9,8 +9,8 @@ confined run, before the harness starts, it asks:
   in each spelling, and a native `Read` deny of each such file and folder and of the
   folder the platform shows its processes in (ADR-120 point 2);
 - **the routes** the run's sign-in opens (`confined_routes`), each with the means that
-  closes it, and the sign-in files no deny can close (ADR-120 point 3, "Read before the
-  start");
+  closes it, and what no deny can close, such as a sign-in file in a folder the run's
+  shell reads (ADR-120 point 3, "Read before the start");
 - **the refusal** (`confined_refusal`): each open route that no confirmation in
   `DECLARATION` names for the run's release, platform and kind, and for a run as root,
   root; and every run as root where no confirmation there was made as root;
@@ -23,7 +23,8 @@ the shell and the file tools never read (ADR-118 point 2). The probe of a confin
 confirms those reads on each release of the tested range (ADR-066 point 12), which the
 runner checks first, so that means needs no confirmation here.
 
-Standard library only, and Python 3.9's, as the runner.
+It imports the standard library, Python 3.9's, as the runner, and beside it
+`_sign_in_links.py`, which finds the links that lead out of a sign-in folder.
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ import json
 import os
 import re
 from typing import Any, NamedTuple
+
+from _sign_in_links import links_out_of
 
 #: The kinds of run a confirmation names (ADR-120 point 3).
 CONFINED = "confined"
@@ -312,7 +315,10 @@ def configuration_folders(env: dict[str, str]) -> list[str]:
 def sign_in_paths(env: dict[str, str]) -> list[str]:
     """Each sign-in file and folder that exists, as declared or named (ADR-120 point
     2): the harness's own in each of its configuration folders, the cloud tools'
-    default folders under the home, and each file a sign-in variable names by its path."""
+    default folders under the home, and each file a sign-in variable names by its
+    absolute path; and each link in one of those folders that leads out of it, since the
+    file a tool reads its sign-in from there lies elsewhere. A relative path is
+    `_relative_path_problems`' to refuse."""
     candidates = [
         os.path.join(folder, name)
         for folder in configuration_folders(env)
@@ -320,7 +326,9 @@ def sign_in_paths(env: dict[str, str]) -> list[str]:
     ]
     candidates += [os.path.join(_home(env), folder) for folder in CLOUD_FOLDERS]
     candidates += [env[name] for name in PATH_VARIABLES if os.path.isabs(env.get(name, ""))]
-    return [path for path in dict.fromkeys(candidates) if os.path.exists(path)]
+    paths = [path for path in dict.fromkeys(candidates) if os.path.exists(path)]
+    links = [link for path in paths if os.path.isdir(path) for link in links_out_of(path)]
+    return list(dict.fromkeys(paths + links))
 
 
 def read_deny(path: str) -> str:
@@ -380,6 +388,17 @@ def _carried(env: dict[str, str]) -> tuple[list[str], list[str]]:
     return variables, proxies
 
 
+def _relative_path_problems(env: dict[str, str]) -> list[str]:
+    """Why no deny closes the file a sign-in variable names by a relative path: which
+    file that is depends on the folder each program starts in. The value is left out,
+    since a person may have set the variable to the key itself."""
+    return [
+        f"the sign-in variable {name} holds a relative path, so no deny can name its file"
+        for name in PATH_VARIABLES
+        if env.get(name) and not os.path.isabs(env[name])
+    ]
+
+
 def _file_route(path: str, shell_reads: list[str], home: str) -> tuple[OpenRoute | None, str]:
     """The route a sign-in file or folder opens in a confined run, or None where the
     run's reads close it; and, where no deny can close it, why."""
@@ -406,11 +425,11 @@ def confined_routes(
     """The routes a confined run's sign-in opens, read from the runner's environment
     before the harness starts (ADR-120 point 3), and the sign-in files no deny closes:
     one inside a folder the run's shell reads (*shell_reads*, each spelling), where the
-    shell's reads take precedence over the denies, and one whose path a rule would read
-    as a pattern. A sign-in file elsewhere under the home folder, in each spelling, opens
-    none, since the run's reads close it (ADR-118 point 2), and none reaches the file
-    tools, which read the clone alone (ADR-118 point 1), itself among the shell's
-    folders."""
+    shell's reads take precedence over the denies, one whose path a rule would read
+    as a pattern, and one a variable names by a relative path. A sign-in file elsewhere
+    under the home folder, in each spelling, opens none, since the run's reads close it
+    (ADR-118 point 2), and none reaches the file tools, which read the clone alone
+    (ADR-118 point 1), itself among the shell's folders."""
     found = platform_of(platform)
     variables, proxies = _carried(env)
     routes: list[OpenRoute] = []
@@ -427,7 +446,7 @@ def confined_routes(
         routes.append(
             OpenRoute("store-to-shell", "sandbox-keeps-store", "the harness's entry there")
         )
-    problems: list[str] = []
+    problems = _relative_path_problems(env)
     for path in sign_in_paths(env):
         route, problem = _file_route(path, shell_reads, _home(env))
         if route is not None:
@@ -518,6 +537,6 @@ def confined_refusal(
     environment *env*, opens a route no means the adapter declares closes for the
     harness's *release*, the *platform* and the user this process runs as, or lies in a
     file no deny closes, such as one inside a folder of *shell_reads*, which the run's
-    shell reads (ADR-120 point 3)."""
+    shell reads, or one named by a relative path (ADR-120 point 3)."""
     routes, problems = confined_routes(env, platform, shell_reads)
     return refusal(routes, problems, release, platform, CONFINED, runs_as_root())

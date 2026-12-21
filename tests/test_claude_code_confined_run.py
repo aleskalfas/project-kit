@@ -1163,6 +1163,116 @@ def test_a_link_under_the_home_to_a_sign_in_outside_it_needs_its_deny_confirmed(
     assert {str(link), os.path.realpath(real)} <= set(denied)
 
 
+@pytest.mark.parametrize(
+    ("place", "folder", "means"),
+    [
+        ("credentials", False, "credential-setting"),
+        ("sso/cache/token.json", False, "credential-setting"),
+        ("sso", True, "credential-setting-folder"),
+    ],
+)
+def test_a_link_inside_a_sign_in_folder_to_outside_the_home_needs_its_deny_confirmed(
+    runner: ModuleType,
+    scene: Scene,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    place: str,
+    folder: bool,
+    means: str,
+) -> None:
+    """The run's reads close the folder under the home, and not what a link in it, at any
+    depth, leads to elsewhere (ADR-120 point 3)."""
+    real = tmp_path / "elsewhere" / "sign-in"
+    if folder:
+        real.mkdir(parents=True)
+    else:
+        real.parent.mkdir()
+        real.write_text("{}", encoding="utf-8")
+    link = scene.home / ".aws" / place
+    link.parent.mkdir(parents=True)
+    link.symlink_to(real)
+    monkeypatch.setattr(
+        runner.sign_in, "DECLARATION", _declaring(runner, but=("file-to-shell", means))
+    )
+    scene.harness([INIT, RESULT])
+    reason = _refusal(runner, scene)
+    assert f"a sign-in file or folder, to a command of the shell ({link})" in reason
+    assert not scene.started()
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner))
+    assert _run(runner, scene)["ending"] == "finished"
+    settings = _settings(scene)
+    denied = [entry["path"] for entry in settings["sandbox"]["credentials"]["files"]]
+    assert os.path.realpath(real) in denied
+    inner = f"/{os.path.realpath(real)}" + ("/**" if folder else "")
+    assert f"Read({inner})" in settings["permissions"]["deny"]
+
+
+def test_a_link_out_of_a_folder_a_sign_in_folder_links_to_opens_the_route_too(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A linked folder under the home is closed by the run's reads, and what a link in it
+    leads to outside the home is not. A link back up, which forms a loop, ends the search
+    all the same."""
+    real = tmp_path / "elsewhere-key"
+    real.write_text("{}", encoding="utf-8")
+    kept = scene.home / "dotfiles" / "sso"
+    kept.mkdir(parents=True)
+    (kept / "token").symlink_to(real)
+    sign_in_folder = scene.home / ".aws"
+    sign_in_folder.mkdir()
+    (sign_in_folder / "sso").symlink_to(kept)
+    (kept / "back").symlink_to(sign_in_folder)
+    monkeypatch.setattr(
+        runner.sign_in,
+        "DECLARATION",
+        _declaring(runner, but=("file-to-shell", "credential-setting")),
+    )
+    scene.harness([INIT, RESULT])
+    link = sign_in_folder / "sso" / "token"
+    assert f"to a command of the shell ({link})" in _refusal(runner, scene)
+    assert not scene.started()
+
+
+def test_a_link_inside_a_sign_in_folder_that_stays_under_the_home_opens_no_route(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A link to a file beside it, one to another place under the home, and one that leads
+    nowhere: the run's reads close the first two, and the last opens nothing."""
+    folder = scene.home / ".aws"
+    folder.mkdir()
+    elsewhere = scene.home / "key.json"
+    for path in (folder / "config", elsewhere):
+        path.write_text("{}", encoding="utf-8")
+    (folder / "beside").symlink_to("config")
+    (folder / "credentials").symlink_to(elsewhere)
+    (folder / "gone").symlink_to("/no/such/key")
+    monkeypatch.setattr(
+        runner.sign_in,
+        "DECLARATION",
+        _declaring(runner, but=("file-to-shell", "credential-setting")),
+    )
+    scene.harness([INIT, RESULT])
+    assert _run(runner, scene)["ending"] == "finished"
+
+
+@pytest.mark.parametrize("value", ["keys/key.json", "~/key.json", '{"private_key": "k"}'])
+def test_a_relative_path_in_a_sign_in_variable_is_refused_whatever_is_declared(
+    runner: ModuleType, scene: Scene, value: str
+) -> None:
+    """No deny can name the file, so the scene's declaration, which confirms every means,
+    starts no run. The reason names the variable and not its value, which may be the key
+    itself."""
+    scene.harness([INIT, RESULT])
+    request = runner.read_request(json.dumps(scene.request()))
+    env = {**scene.env(), "GOOGLE_APPLICATION_CREDENTIALS": value}
+    with pytest.raises(runner.Refused) as refused:
+        runner.run(request, env)
+    reason = str(refused.value)
+    assert "the sign-in variable GOOGLE_APPLICATION_CREDENTIALS holds a relative path" in reason
+    assert value not in reason
+    assert not scene.started()
+
+
 # --- the agent's definition ---------------------------------------------------------------
 
 
@@ -2145,6 +2255,17 @@ def test_where_the_harness_signs_in_through_a_cloud_the_probe_leaves_that_clouds
     # Behind the cloud's switch, the harness's own key does not change its sign-in.
     assert "ANTHROPIC_API_KEY" in sign_in.stand_in
     assert "ANTHROPIC_FOUNDRY_API_KEY" in sign_in.stand_in
+
+
+def test_the_probes_stand_ins_give_the_runner_no_refusal_of_their_own(
+    probe: ModuleType, runner: ModuleType, scene: Scene
+) -> None:
+    """What the probe prints as held open is what the runner would refuse of the person's
+    sign-in, so its stand-in for a file's path is no relative one."""
+    env, sign_in = probe.sign_in_environment(scene.env(), runner.SIGN_IN_VARIABLES)
+    assert "GOOGLE_APPLICATION_CREDENTIALS" in sign_in.stand_in
+    _routes, problems = runner.sign_in.confined_routes(env, sys.platform, [])
+    assert problems == []
 
 
 def test_a_set_variable_the_harness_does_not_sign_in_through_holds_a_stand_in(
