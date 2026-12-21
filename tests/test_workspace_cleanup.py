@@ -239,6 +239,87 @@ def test_a_worktree_that_changed_after_it_was_parked_does_not_match_its_copy(
     assert not parking.matches(found, [], copy)
 
 
+def test_an_edit_of_the_same_size_and_time_as_the_index_is_parked_and_comes_back(
+    tmp_path: Path,
+) -> None:
+    clone = _clone(tmp_path)
+    # A test can set a file's modification time and not its status-change time, so git
+    # goes by the first alone here, as it does where both fall in one second.
+    clone.git("config", "core.trustctime", "false")
+    tree = _worktree(clone, "wt-same", "feat/same")
+    held = int(time.time()) - DAY
+    tracked = tree.root / "tracked.txt"
+    tree.write({"tracked.txt": "one\n"})
+    os.utime(tracked, (held, held))
+    tree.git("add", "tracked.txt")
+    tree.git("commit", "-q", "-m", "base")
+    tree.write({"tracked.txt": "two\n"})
+    os.utime(tracked, (held, held))
+    index = Path(_run(tree.root, "rev-parse", "--path-format=absolute", "--git-path", "index"))
+    os.utime(index, (held, held))
+    later = _later()
+    cleanup.record_listing(_read(clone, now=later))
+    named = cleanup.run_named(
+        clone.root,
+        ["wt-same"],
+        set_aside={},
+        delete_branches=(),
+        clearance=_clearance(clone),
+        now=later,
+    )
+    assert [r.item for r in named.removed] == ["wt-same"]
+    parking.restore(clone.root, "wt-same", None, None)
+    assert tracked.read_text() == "two\n"
+
+
+def test_a_worktree_git_cannot_check_against_its_copy_is_kept_with_gits_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone = _clone(tmp_path)
+    tree = _worktree(clone, "wt-unread", "feat/unread")
+    tree.write({"draft.txt": "draft\n"})
+    later = _later()
+    cleanup.record_listing(_read(clone, now=later))
+    _git_that_builds_no_tree_once_a_copy_is_parked(tmp_path / "bin", monkeypatch)
+    named = cleanup.run_named(
+        clone.root,
+        ["wt-unread"],
+        set_aside={},
+        delete_branches=(),
+        clearance=_clearance(clone),
+        now=later,
+    )
+    assert [r.item for r in named.kept] == ["wt-unread"]
+    assert named.kept[0].parked is not None
+    assert "disk is full" in named.kept[0].why
+    assert "changed" not in named.kept[0].why
+    assert (tree.root / "draft.txt").read_text() == "draft\n"
+
+
+def _git_that_builds_no_tree_once_a_copy_is_parked(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Put first on PATH a git that fails `write-tree` once a parked copy exists, so
+    parking a worktree succeeds and checking it against its copy does not."""
+    real = shutil.which("git")
+    assert real is not None
+    folder.mkdir()
+    stand_in = folder / "git"
+    stand_in.write_text(
+        "#!/bin/sh\n"
+        'case " $* " in\n'
+        '*" write-tree "*)\n'
+        f"  if [ -n \"$('{real}' for-each-ref refs/pkit/parked)\" ]; then\n"
+        '    echo "fatal: the disk is full" >&2\n'
+        "    exit 128\n"
+        "  fi ;;\n"
+        "esac\n"
+        f"exec '{real}' \"$@\"\n"
+    )
+    stand_in.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ.get('PATH', '')}")
+
+
 def test_restore_refuses_a_taken_path_and_a_copy_it_cannot_find(tmp_path: Path) -> None:
     clone = _clone(tmp_path)
     with pytest.raises(parking.RestoreRefused, match="no parked copy"):
