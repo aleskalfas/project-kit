@@ -41,6 +41,11 @@ ADAPTER = REPO_ROOT / ".pkit" / "adapters" / "claude-code"
 PROBE = ADAPTER / "probe-reviewer-clone.py"
 RUNNER = ADAPTER / "run-agent.py"
 DECLARATION = ADAPTER / "tool-access.json"
+
+# The runner imports its sign-in module by name from its own folder, which a script's
+# run puts first on the import path, and a load by path does not.
+if str(ADAPTER) not in sys.path:
+    sys.path.insert(0, str(ADAPTER))
 READER = REPO_ROOT / ".pkit" / "agents" / "tool_access.py"
 OVERLAY_VALUES = REPO_ROOT / ".pkit" / "agents" / "overlay_values.py"
 PICKER = REPO_ROOT / ".pkit" / "agents" / "definition_source.py"
@@ -531,6 +536,7 @@ def scene(probe: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     here = tmp_path / "adapter"
     here.mkdir()
     shutil.copy2(RUNNER, here / RUNNER.name)
+    shutil.copy2(ADAPTER / "_sign_in.py", here / "_sign_in.py")
     _script(here / "_resolve_agent.py", IDENTITY_RESOLVER)
     seat = tmp_path / "seat"
     (seat / ".claude").mkdir(parents=True)

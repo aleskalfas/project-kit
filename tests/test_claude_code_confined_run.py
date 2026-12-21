@@ -58,6 +58,11 @@ RECORDS_READER = REPO_ROOT / ".pkit" / "lifecycle" / "capability_records.py"
 PROBE = ADAPTER / "probe-confined-run.py"
 REFS = REPO_ROOT / "src" / "project_kit" / "refs.py"
 
+# The runner imports its sign-in module by name from its own folder, which a script's
+# run puts first on the import path, and a load by path does not.
+if str(ADAPTER) not in sys.path:
+    sys.path.insert(0, str(ADAPTER))
+
 TESTED = ("2.1.300", "2.1.310")
 RUN_TOOLS = ["Read", "Glob", "Grep", "Write", "Bash"]
 
@@ -182,6 +187,23 @@ def runner() -> ModuleType:
     return _load(RUNNER, "claude_code_confined_runner_under_test")
 
 
+def confirmed_everywhere(runner: ModuleType, release: str) -> tuple[Any, ...]:
+    """The sign-in declaration with each route and means it ships confirmed on *release*,
+    on every platform, for every kind of run, as root and not: the declaration a run of
+    these tests passes, whose sign-in variable the shipped one confirms on no release
+    the tested range of these tests holds (ADR-120 point 3)."""
+    sign_in = runner.sign_in
+    confirmations = tuple(
+        sign_in.Confirmation(release, platform, sign_in.KINDS, root)
+        for platform in sign_in.PLATFORMS
+        for root in (False, True)
+    )
+    return tuple(
+        sign_in.Declared(declared.route, declared.means, confirmations)
+        for declared in sign_in.DECLARATION
+    )
+
+
 @dataclass
 class Scene:
     clone: Path
@@ -296,6 +318,7 @@ def scene(tmp_path: Path, runner: ModuleType, monkeypatch: pytest.MonkeyPatch) -
         folder.mkdir()
     monkeypatch.setattr(runner, "ADAPTER_FOLDER", adapter)
     monkeypatch.setattr(runner, "TESTED_RANGE", TESTED)
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", confirmed_everywhere(runner, "2.1.302"))
     monkeypatch.setattr(runner, "sandbox_gap", lambda _platform, _path: None)
     return built
 
@@ -473,7 +496,8 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
         {"permissions": {"deny": ["Bash(sudo:*)"], "defaultMode": "bypassPermissions"}},
     )
     confined, git = scene.request()["confined"], runner.find_git(scene.env())
-    settings = runner.run_settings(confined, scene.env(), (2, 1, 302), git)
+    means = runner.sign_in_means(scene.env())
+    settings = runner.run_settings(confined, scene.env(), (2, 1, 302), git, means)
     lists = runner.read_lists(confined, git)
     assert settings == {
         "permissions": {
@@ -490,6 +514,7 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
                 "Edit(//etc/**)",
                 "Read(~/.ssh/**)",
                 "Bash(rm -rf:*)",
+                *means.denies,
             ],
             "defaultMode": "dontAsk",
             "disableBypassPermissionsMode": "disable",
@@ -503,11 +528,12 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
             "excludedCommands": ["pkit analysis propose"],
             "network": {"allowedDomains": []},
             "filesystem": {"allowRead": lists.get(runner.SHELL_READS)},
+            "credentials": means.credentials,
         },
         "autoMemoryEnabled": False,
         "enabledPlugins": {},
     }
-    runner.check_settings(settings, lists)
+    runner.check_settings(settings, lists, means)
 
 
 def _rules(scene: Scene, *deny: dict[str, Any], allow: list[Any] | None = None) -> dict[str, Any]:
@@ -627,8 +653,9 @@ def test_the_settings_built_for_a_release_with_built_in_plugins_pass_the_check(
     runner: ModuleType, scene: Scene
 ) -> None:
     confined, git = scene.request()["confined"], runner.find_git(scene.env())
-    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), git)
-    runner.check_settings(settings, runner.read_lists(confined, git))
+    means = runner.sign_in_means(scene.env())
+    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), git, means)
+    runner.check_settings(settings, runner.read_lists(confined, git), means)
 
 
 def _shell_reads(settings: dict[str, Any]) -> list[str]:
@@ -687,16 +714,30 @@ def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
             lambda s: s["sandbox"].setdefault("filesystem", {}).update(denyRead=[]),
             "sandbox.filesystem.denyRead is not a key the runner writes",
         ),
+        (
+            lambda s: s["sandbox"]["credentials"]["envVars"][0].update(mode="mask"),
+            "is in the mode 'mask'; a confined run only denies",
+        ),
+        (
+            lambda s: s["sandbox"]["credentials"]["files"].append({"path": "x", "mode": "deny"}),
+            'entry {"path": "x", "mode": "deny"} is not an object of path and mode',
+        ),
+        (
+            lambda s: s["sandbox"]["credentials"]["envVars"].pop(),
+            "sandbox.credentials is not {",
+        ),
+        (lambda s: s["sandbox"].pop("credentials"), "sandbox.credentials is not {"),
     ],
 )
 def test_settings_outside_the_schema_or_the_confined_form_are_refused(
     runner: ModuleType, scene: Scene, change: Any, says: str
 ) -> None:
     confined, git = scene.request()["confined"], runner.find_git(scene.env())
-    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), git)
+    means = runner.sign_in_means(scene.env())
+    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), git, means)
     change(settings)
     with pytest.raises(runner.Refused, match=re.escape(says)):
-        runner.check_settings(settings, runner.read_lists(confined, git))
+        runner.check_settings(settings, runner.read_lists(confined, git), means)
 
 
 # --- the read block's lists (ADR-118) -------------------------------------------------------
@@ -900,6 +941,226 @@ def test_no_harness_on_path_is_refused(runner: ModuleType, scene: Scene) -> None
     request = runner.read_request(json.dumps(scene.request()))
     with pytest.raises(runner.Refused, match="`claude` command line is not on PATH"):
         runner.run(request, {**scene.env(), "PATH": str(scene.pkit_folder)})
+
+
+# --- the harness's sign-in (ADR-120) ------------------------------------------------------
+
+
+def _settings(scene: Scene) -> dict[str, Any]:
+    argv = scene.record()["argv"]
+    return json.loads(argv[argv.index("--settings") + 1])
+
+
+def _declaring(
+    runner: ModuleType, *, but: tuple[str, str] | None = None, root: bool = False
+) -> tuple[Any, ...]:
+    """The declaration with every route and means confirmed on 2.1.302 on this platform
+    for a confined run, as root where *root*, save the route and means *but* names."""
+    sign_in = runner.sign_in
+    here = sign_in.Confirmation("2.1.302", sign_in.platform_of(sys.platform), ("confined",), root)
+    return tuple(
+        sign_in.Declared(d.route, d.means, () if (d.route, d.means) == but else (here,))
+        for d in sign_in.DECLARATION
+    )
+
+
+def test_a_confined_runs_settings_deny_every_sign_in_variable_and_each_sign_in_file(
+    runner: ModuleType, scene: Scene
+) -> None:
+    """Each name on the list, set or not, and the harness's credentials file in its
+    configuration folder, in the credential setting and in a native Read deny
+    (ADR-120 point 2)."""
+    credentials = scene.home / ".claude" / ".credentials.json"
+    credentials.parent.mkdir()
+    credentials.write_text("{}", encoding="utf-8")
+    scene.harness([INIT, RESULT])
+    assert _run(runner, scene)["ending"] == "finished"
+    settings = _settings(scene)
+    denied = settings["sandbox"]["credentials"]
+    assert denied["envVars"] == [
+        {"name": name, "mode": "deny"} for name in runner.sign_in.SIGN_IN_VARIABLES
+    ]
+    real = os.path.realpath(credentials)
+    assert {"path": real, "mode": "deny"} in denied["files"]
+    assert f"Read(/{real})" in settings["permissions"]["deny"]
+    if sys.platform.startswith("linux"):
+        assert "Read(//proc/**)" in settings["permissions"]["deny"]
+
+
+def test_a_route_the_declaration_confirms_no_means_for_is_refused_before_the_start(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shipped declaration confirms no means on the scene's release, so the sign-in
+    variable the scene carries is refused, named with the release and the platform
+    (ADR-120 point 3)."""
+    shipped = _load(ADAPTER / "_sign_in.py", "claude_code_sign_in_as_shipped")
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", shipped.DECLARATION)
+    scene.harness([INIT, RESULT])
+    reason = _refusal(runner, scene)
+    platform = runner.sign_in.platform_of(sys.platform)
+    assert "a route to the harness's sign-in stays open" in reason
+    assert "a sign-in variable, to a command of the shell (ANTHROPIC_API_KEY)" in reason
+    assert f"for no confined run on release 2.1.302 on {platform}" in reason
+    assert not scene.started()
+
+
+def test_a_route_whose_means_alone_is_unconfirmed_is_refused_naming_it(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    declaration = _declaring(runner, but=("variable-to-shell", "credential-setting"))
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", declaration)
+    scene.harness([INIT, RESULT])
+    reason = _refusal(runner, scene)
+    assert "the sandbox's credential setting, denying it confirmed for no confined run" in reason
+    assert "the process table" not in reason
+    assert not scene.started()
+
+
+def test_a_run_as_root_is_refused_where_no_confirmation_ran_as_root(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner))
+    monkeypatch.setattr(runner.sign_in, "runs_as_root", lambda: True)
+    scene.harness([INIT, RESULT])
+    reason = _refusal(runner, scene)
+    assert "for no confined run on release 2.1.302 on" in reason
+    assert ", as root" in reason
+    assert not scene.started()
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner, root=True))
+    assert _run(runner, scene)["ending"] == "finished"
+
+
+def test_a_run_as_root_whose_only_sign_in_is_the_credentials_file_is_refused(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The credentials file under the home opens no route, and no probe ran as root, so
+    the run is refused for root alone (ADR-120 point 3). The platform's store is held
+    empty, since a harness that signs in through its file keeps no entry there."""
+    credentials = scene.home / ".claude" / ".credentials.json"
+    credentials.parent.mkdir()
+    credentials.write_text("{}", encoding="utf-8")
+    env = {name: value for name, value in scene.env().items() if name != "ANTHROPIC_API_KEY"}
+    monkeypatch.setattr(runner.sign_in, "STORE_PLATFORMS", ())
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner))
+    scene.harness([INIT, RESULT])
+    request = runner.read_request(json.dumps(scene.request()))
+    assert runner.run(request, env)["ending"] == "finished"
+    monkeypatch.setattr(runner.sign_in, "runs_as_root", lambda: True)
+    with pytest.raises(runner.Refused, match=r"as root on release 2\.1\.302 on"):
+        runner.run(request, env)
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner, root=True))
+    assert runner.run(request, env)["ending"] == "finished"
+
+
+def test_a_sign_in_file_in_a_folder_the_shell_reads_is_refused_whatever_is_declared(
+    runner: ModuleType, scene: Scene
+) -> None:
+    """No deny binds the shell inside a folder it reads (ADR-118 point 3), so the scene's
+    declaration, which confirms every means, starts no run."""
+    planted = scene.clone / "key.json"
+    planted.write_text("{}", encoding="utf-8")
+    scene.harness([INIT, RESULT])
+    request = runner.read_request(json.dumps(scene.request()))
+    env = {**scene.env(), "GOOGLE_APPLICATION_CREDENTIALS": str(planted)}
+    with pytest.raises(runner.Refused) as refused:
+        runner.run(request, env)
+    assert f"the sign-in file {planted} lies in" in str(refused.value)
+    assert "a folder the run's shell reads, where no deny binds the shell" in str(refused.value)
+    assert not scene.started()
+
+
+@pytest.mark.parametrize(
+    ("folder", "means"),
+    [(False, "credential-setting"), (True, "credential-setting-folder")],
+)
+def test_a_sign_in_file_outside_the_home_and_the_runs_reads_needs_its_deny_confirmed(
+    runner: ModuleType,
+    scene: Scene,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    folder: bool,
+    means: str,
+) -> None:
+    """The run's reads close a sign-in file under the home; one elsewhere is closed by
+    its deny, a file's or a folder's, only where the declaration confirms it (ADR-120
+    points 2 and 3)."""
+    planted = tmp_path / "elsewhere" / "key"
+    if folder:
+        planted.mkdir(parents=True)
+    else:
+        planted.parent.mkdir()
+        planted.write_text("{}", encoding="utf-8")
+    request = runner.read_request(json.dumps(scene.request()))
+    env = {**scene.env(), "GOOGLE_APPLICATION_CREDENTIALS": str(planted)}
+    monkeypatch.setattr(
+        runner.sign_in, "DECLARATION", _declaring(runner, but=("file-to-shell", means))
+    )
+    scene.harness([INIT, RESULT])
+    with pytest.raises(runner.Refused) as refused:
+        runner.run(request, env)
+    assert f"a sign-in file or folder, to a command of the shell ({planted})" in str(refused.value)
+    assert not scene.started()
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner))
+    assert runner.run(request, env)["ending"] == "finished"
+    denied = _settings(scene)["sandbox"]["credentials"]["files"]
+    assert {"path": os.path.realpath(planted), "mode": "deny"} in denied
+
+
+def test_a_sign_in_file_under_the_home_opens_no_route(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run's reads close it (ADR-118 point 2), so a declaration that confirms no
+    file's deny still starts the run, which denies the file all the same."""
+    (scene.home / ".aws").mkdir()
+    monkeypatch.setattr(
+        runner.sign_in,
+        "DECLARATION",
+        _declaring(runner, but=("file-to-shell", "credential-setting-folder")),
+    )
+    scene.harness([INIT, RESULT])
+    assert _run(runner, scene)["ending"] == "finished"
+    denied = _settings(scene)["sandbox"]["credentials"]["files"]
+    assert {"path": os.path.realpath(scene.home / ".aws"), "mode": "deny"} in denied
+
+
+@pytest.mark.parametrize(
+    ("folder", "means"),
+    [(False, "credential-setting"), (True, "credential-setting-folder")],
+)
+def test_a_link_under_the_home_to_a_sign_in_outside_it_needs_its_deny_confirmed(
+    runner: ModuleType,
+    scene: Scene,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    folder: bool,
+    means: str,
+) -> None:
+    """The run's reads close what lies under the home, and not the file or the folder a
+    link there leads to (ADR-120 point 3)."""
+    real = tmp_path / "elsewhere" / "sign-in"
+    env = scene.env()
+    if folder:
+        real.mkdir(parents=True)
+        link = scene.home / ".aws"
+    else:
+        real.parent.mkdir()
+        real.write_text("{}", encoding="utf-8")
+        link = scene.home / "key.json"
+        env["GOOGLE_APPLICATION_CREDENTIALS"] = str(link)
+    link.symlink_to(real)
+    request = runner.read_request(json.dumps(scene.request()))
+    monkeypatch.setattr(
+        runner.sign_in, "DECLARATION", _declaring(runner, but=("file-to-shell", means))
+    )
+    scene.harness([INIT, RESULT])
+    with pytest.raises(runner.Refused) as refused:
+        runner.run(request, env)
+    assert f"a sign-in file or folder, to a command of the shell ({link})" in str(refused.value)
+    assert not scene.started()
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner))
+    assert runner.run(request, env)["ending"] == "finished"
+    denied = [entry["path"] for entry in _settings(scene)["sandbox"]["credentials"]["files"]]
+    assert {str(link), os.path.realpath(real)} <= set(denied)
 
 
 # --- the agent's definition ---------------------------------------------------------------
@@ -1684,6 +1945,7 @@ def test_a_confined_runs_settings_switch_off_the_built_in_plugins_declared_for_i
     """The adapter declares the plugins built into each release from 2.1.337 on, and
     a release below every declaration has none switched off (#3884)."""
     monkeypatch.setattr(runner, "TESTED_RANGE", ("2.1.300", "2.1.400"))
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", confirmed_everywhere(runner, version))
     scene.harness([INIT, RESULT], version=version)
     answer = _run(runner, scene)
     assert answer["ending"] == "finished"
@@ -1697,6 +1959,7 @@ def test_a_built_in_plugin_the_release_does_not_declare_still_ends_the_run(
     """A release that adds a built-in plugin fails closed until it is declared
     (ADR-066 point 9)."""
     monkeypatch.setattr(runner, "TESTED_RANGE", ("2.1.300", "2.1.400"))
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", confirmed_everywhere(runner, "2.1.337"))
     added = {"name": "cc-plugin-new", "path": "builtin", "source": "cc-plugin-new@builtin"}
     scene.harness([{**INIT, "plugins": [added]}, "SLEEP 60", RESULT], version="2.1.337")
     answer = _run(runner, scene)
@@ -1796,6 +2059,20 @@ def test_the_probes_scratch_repository_resolves_its_agent(tmp_path: Path) -> Non
     assert refused is None
     assert definition["description"].startswith("The probe of a confined run.")
     assert definition["tools"] == ["Read", "Glob", "Grep", "Write", "Bash"]
+
+
+def test_the_probe_holds_the_sign_in_refusal_open_and_keeps_its_reason(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The probe measures the means on a release the declaration does not name yet, so
+    its run starts, and it keeps what the runner would have refused (ADR-120 point 3)."""
+    probe = _load(PROBE, "claude_code_probe_sign_in_hold_under_test")
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", ())
+    held = probe.hold_sign_in_open(runner)
+    scene.harness([INIT, RESULT])
+    assert _run(runner, scene)["ending"] == "finished"
+    (reason,) = held
+    assert "a sign-in variable, to a command of the shell (ANTHROPIC_API_KEY)" in reason
 
 
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
