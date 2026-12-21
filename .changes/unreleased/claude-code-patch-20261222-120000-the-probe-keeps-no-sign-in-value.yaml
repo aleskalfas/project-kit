@@ -1,0 +1,13 @@
+component: claude-code
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The probe of a confined run, `probe-confined-run.py`, deletes the file its
+  run's shell writes its environment to on every exit, an interruption or an
+  error of the runner's among them, and with `--keep` too, since the file may
+  hold the key the harness signs in with. Before, it deleted the file only
+  where the runner returned or refused. Its run's rules now allow `printenv`
+  only in commands that begin as the two forms its brief runs, the one that
+  prints the marker and the one that writes that file, where before they
+  allowed `printenv` with any arguments.

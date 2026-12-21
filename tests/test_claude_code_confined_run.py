@@ -2347,6 +2347,83 @@ def test_the_probe_holds_the_sign_in_refusal_open_and_keeps_its_reason(
     assert "a sign-in variable, to a command of the shell (ANTHROPIC_API_KEY)" in reason
 
 
+def test_the_probes_rules_allow_printenv_only_in_the_forms_its_brief_runs(
+    tmp_path: Path, runner: ModuleType
+) -> None:
+    """The run's shell prints the marker and writes its environment, which may hold the
+    sign-in, to the probe's file. No rule allows a bare `printenv`, one naming another
+    variable first, or one writing elsewhere (#3910)."""
+    probe = _load(PROBE, "claude_code_probe_rules_under_test")
+    paths = probe.make_scratch(tmp_path / "probe")
+    request = probe.request_for(paths, 60, tmp_path, [], "")
+    rules = request["confined"]["rules"]["allow"]
+    allowed = [rule["command"] for rule in rules if "command" in rule]
+    for rule in rules:
+        runner.render_rule(rule)
+
+    def allows(command: list[str]) -> bool:
+        return any(command[: len(rule)] == rule for rule in allowed)
+
+    run = re.findall(r"^\d+\. Run this shell command: (.*)$", request["brief"], re.MULTILINE)
+    printed = [command.split(" ") for command in run if command.startswith("printenv")]
+    assert printed == [
+        ["printenv", "PKIT_AGENT_RUN"],
+        ["printenv", ">", str(paths["workspace"] / probe.SHELL_ENV)],
+    ]
+    assert all(allows(command) for command in printed)
+    elsewhere = str(paths["workspace"] / "elsewhere.txt")
+    for wider in (["printenv"], ["printenv", "ANTHROPIC_API_KEY"], ["printenv", ">", elsewhere]):
+        assert not allows(wider), wider
+
+
+@pytest.mark.parametrize("ending", ["interrupted", "a runner's error", "refused"])
+def test_the_probe_keeps_no_shell_environment_on_any_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ending: str
+) -> None:
+    """The file the run's shell writes its environment to may hold the sign-in, so the
+    probe deletes it however it ends, though `--keep` keeps the rest (#3910)."""
+    probe = _load(PROBE, "claude_code_probe_exit_under_test")
+    harness = tmp_path / "harness-bin"
+    _script(harness / "claude", "print('2.1.302 (Claude Code)')\n")
+    for name in ("bwrap", "socat"):
+        _script(harness / name, "")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PATH", f"{harness}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.delenv("PKIT_AGENT_RUN", raising=False)
+    loaded = probe.load_runner
+    key = "ANTHROPIC_API_KEY=sk-the-person-s-own"
+
+    def ended_midway(adapter: Path) -> ModuleType:
+        runner = loaded(adapter)
+
+        def run(request: dict[str, Any], _env: dict[str, str]) -> dict[str, Any]:
+            workspace = Path(request["confined"]["workspace"])
+            (workspace / probe.SHELL_ENV).write_text(f"{key}\n", encoding="utf-8")
+            if ending == "interrupted":
+                raise KeyboardInterrupt
+            if ending == "a runner's error":
+                raise OSError("the harness could not be read")
+            raise runner.Refused("the harness ended the run")
+
+        runner.run = run
+        return runner
+
+    monkeypatch.setattr(probe, "load_runner", ended_midway)
+    root = tmp_path / "kept"
+    argv = ["--start-claude", "--keep", "--root", str(root)]
+    if ending == "refused":
+        assert probe.main(argv) == 1
+    else:
+        with pytest.raises((KeyboardInterrupt, OSError)):
+            probe.main(argv)
+    (kept,) = root.iterdir()
+    files = [path for path in kept.rglob("*") if path.is_file()]
+    assert (kept / "clone" / ".agent-workspace").is_dir()
+    assert probe.SHELL_ENV not in {path.name for path in files}
+    for path in files:
+        assert key not in path.read_text("utf-8", "replace"), path
+
+
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
     """It loads the runner's functions, so it runs where the runner runs. It imports by
     name only its own parts beside it, which `test_claude_code_instruction_probe` tests."""
