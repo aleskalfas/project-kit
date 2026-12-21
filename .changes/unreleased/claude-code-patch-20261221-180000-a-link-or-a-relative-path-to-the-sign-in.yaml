@@ -10,9 +10,11 @@ body: >
   the folder, and refuses the run, naming the link, where that lies outside
   the home folder and the adapter declares no confirmed means for the
   harness's release and the platform, or where it lies in a folder the run's
-  shell reads. Where `GOOGLE_APPLICATION_CREDENTIALS` holds a relative path,
-  the runner refuses the run and names the variable, never its value, since
-  no deny can name the file. To clear a refusal, point the variable at an
+  shell reads. A Python virtual environment's own links to its interpreter,
+  such as those in `~/.config/gcloud/virtenv`, are left out. Where
+  `GOOGLE_APPLICATION_CREDENTIALS` holds a relative path, the runner refuses
+  the run and names the variable, never its value, since no deny can name the
+  file. To clear a refusal, point the variable at an
   absolute path, or move the file the link leads to under the home folder.
   The search for links lives in a new module beside the runner,
   `_sign_in_links.py`. The README says which probe each "not probed" means,

@@ -1255,6 +1255,100 @@ def test_a_link_inside_a_sign_in_folder_that_stays_under_the_home_opens_no_route
     assert _run(runner, scene)["ending"] == "finished"
 
 
+def _virtual_environment(scene: Scene, tmp_path: Path) -> Path:
+    """The Google Cloud CLI's own virtual environment, laid out as `python3 -m venv` lays
+    one out from a Homebrew Python: its interpreter leads, through the folder its file
+    names, to one outside the home folder."""
+    installed = tmp_path / "cellar" / "python3.13"
+    installed.parent.mkdir()
+    installed.write_text("", encoding="utf-8")
+    installed.chmod(0o755)
+    base = tmp_path / "opt" / "bin"
+    base.mkdir(parents=True)
+    (base / "python3.13").symlink_to(installed)
+    environment = scene.home / ".config" / "gcloud" / "virtenv"
+    (environment / "bin").mkdir(parents=True)
+    (environment / "pyvenv.cfg").write_text(
+        f"home = {base}\ninclude-system-site-packages = false\n", encoding="utf-8"
+    )
+    (environment / "bin" / "python3.13").symlink_to(base / "python3.13")
+    for name in ("python", "python3"):
+        (environment / "bin" / name).symlink_to("python3.13")
+    return environment
+
+
+def test_a_virtual_environments_links_to_its_interpreter_open_no_route(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The interpreter is no sign-in, so it refuses no run and is not denied either."""
+    _virtual_environment(scene, tmp_path)
+    monkeypatch.setattr(
+        runner.sign_in,
+        "DECLARATION",
+        _declaring(runner, but=("file-to-shell", "credential-setting")),
+    )
+    scene.harness([INIT, RESULT])
+    assert _run(runner, scene)["ending"] == "finished"
+    denied = [entry["path"] for entry in _settings(scene)["sandbox"]["credentials"]["files"]]
+    assert str(scene.home / ".config" / "gcloud") in denied
+    assert not [path for path in denied if "python" in path]
+
+
+@pytest.mark.parametrize(
+    "place",
+    ["bin/key", "bin/python3.12", "lib/python3", "credentials.db"],
+    ids=["another name", "an interpreter's name, leading elsewhere", "another folder", "beside"],
+)
+def test_another_link_in_a_virtual_environment_still_opens_the_route(
+    runner: ModuleType,
+    scene: Scene,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    place: str,
+) -> None:
+    """Its target is executable, as every file on a drive mounted under WSL is."""
+    environment = _virtual_environment(scene, tmp_path)
+    real = tmp_path / "elsewhere-key"
+    real.write_text("{}", encoding="utf-8")
+    real.chmod(0o755)
+    link = environment / place
+    link.parent.mkdir(exist_ok=True)
+    link.symlink_to(real)
+    monkeypatch.setattr(
+        runner.sign_in,
+        "DECLARATION",
+        _declaring(runner, but=("file-to-shell", "credential-setting")),
+    )
+    scene.harness([INIT, RESULT])
+    assert f"to a command of the shell ({link})" in _refusal(runner, scene)
+    assert not scene.started()
+
+
+@pytest.mark.parametrize("file", [None, "version = 3.13.11\n", "home = opt/bin\n"])
+def test_an_interpreters_link_opens_the_route_where_no_environment_accounts_for_it(
+    runner: ModuleType,
+    scene: Scene,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    file: str | None,
+) -> None:
+    """The environment's file is missing, or names no folder its interpreter lies in."""
+    environment = _virtual_environment(scene, tmp_path)
+    if file is None:
+        (environment / "pyvenv.cfg").unlink()
+    else:
+        (environment / "pyvenv.cfg").write_text(file, encoding="utf-8")
+    monkeypatch.setattr(
+        runner.sign_in,
+        "DECLARATION",
+        _declaring(runner, but=("file-to-shell", "credential-setting")),
+    )
+    scene.harness([INIT, RESULT])
+    link = environment / "bin" / "python3.13"
+    assert f"to a command of the shell ({link})" in _refusal(runner, scene)
+    assert not scene.started()
+
+
 @pytest.mark.parametrize("value", ["keys/key.json", "~/key.json", '{"private_key": "k"}'])
 def test_a_relative_path_in_a_sign_in_variable_is_refused_whatever_is_declared(
     runner: ModuleType, scene: Scene, value: str
