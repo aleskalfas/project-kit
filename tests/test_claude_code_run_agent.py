@@ -774,16 +774,19 @@ def _imported(path: Path) -> set[str]:
     }
 
 
-#: The modules the runner imports from its own folder.
-MODULES = ("_sign_in", "_carried_rules")
+#: The modules the runner imports from its own folder, and the one its sign-in module imports.
+MODULES = ("_sign_in", "_sign_in_links", "_carried_rules")
 
 
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """The runner imports the standard library and its own two modules beside it, each of
-    which imports the standard library alone (ADR-120, ADR-123)."""
-    assert _imported(RUNNER) <= {*sys.stdlib_module_names, *MODULES}
-    for module in MODULES:
-        assert _imported(RUNNER.parent / f"{module}.py") <= set(sys.stdlib_module_names)
+    """The runner imports the standard library and its own two modules beside it. Of those
+    the sign-in module imports its search for links too, and nothing else does more than
+    the standard library (ADR-120, ADR-123)."""
+    library = set(sys.stdlib_module_names)
+    assert _imported(RUNNER) <= {*library, "_sign_in", "_carried_rules"}
+    assert _imported(RUNNER.parent / "_sign_in.py") <= {*library, "_sign_in_links"}
+    for module in ("_sign_in_links", "_carried_rules"):
+        assert _imported(RUNNER.parent / f"{module}.py") <= library
     assert RUNNER.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(RUNNER, os.X_OK)
 

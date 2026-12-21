@@ -33,6 +33,7 @@ RUNNER = "run-agent.py"
 ADAPTER_FILES = (
     RUNNER,
     "_sign_in.py",
+    "_sign_in_links.py",
     "_carried_rules.py",
     "_resolve_agent.py",
     "tool-access.json",

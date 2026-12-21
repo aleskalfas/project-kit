@@ -80,6 +80,7 @@ RUNNER = "run-agent.py"
 COPIED = (
     (".pkit", "adapters", "claude-code", RUNNER),
     (".pkit", "adapters", "claude-code", "_sign_in.py"),
+    (".pkit", "adapters", "claude-code", "_sign_in_links.py"),
     (".pkit", "adapters", "claude-code", "_carried_rules.py"),
     (".pkit", "adapters", "claude-code", "_resolve_agent.py"),
     (".pkit", "adapters", "claude-code", "tool-access.json"),
@@ -254,6 +255,11 @@ SIGN_IN_ROUTES: dict[str, tuple[str | None, tuple[str, ...]]] = {
 }
 
 
+#: The sign-in variable that names a file by its path. The runner refuses a relative
+#: one, so its stand-in is an absolute path, of no file (ADR-120 point 3).
+FILE_VARIABLE = "GOOGLE_APPLICATION_CREDENTIALS"
+
+
 class SignIn(NamedTuple):
     """The sign-in variables as the probe set them for its run (ADR-105 point 4).
 
@@ -291,7 +297,8 @@ def sign_in_environment(
             if name not in env:
                 left_unset.append(name)
         else:
-            started[name] = f"pkit-probe-{secrets.token_hex(12)}"
+            stand_in_value = f"pkit-probe-{secrets.token_hex(12)}"
+            started[name] = f"/{stand_in_value}" if name == FILE_VARIABLE else stand_in_value
             stand_in.append(name)
     values = {name: started[name] for name in passed if name in started}
     return started, SignIn(values, tuple(stand_in), tuple(left_unset))

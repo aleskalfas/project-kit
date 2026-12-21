@@ -1061,7 +1061,7 @@ def harness_bin(
     adapter = tmp_path / "adapter"
     adapter.mkdir()
     shutil.copy2(RUNNER, adapter / RUNNER.name)
-    for name in ("_sign_in.py", "_carried_rules.py"):
+    for name in ("_sign_in.py", "_sign_in_links.py", "_carried_rules.py"):
         shutil.copy2(ADAPTER / name, adapter / name)
     shutil.copy2(DECLARATION, adapter / DECLARATION.name)
     _script(adapter / "_resolve_agent.py", IDENTITY_RESOLVER)
