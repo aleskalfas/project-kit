@@ -231,3 +231,9 @@ requirements:
       transcript the harness recorded, held the deployed copy's body whole,
       from its first line to the workspace sentence the resolver ends it
       with, and no line of its front matter.
+  # session-agent-start-narrowed, helper-start-narrowed and
+  # started-agent-is-deployed are left unanswered, so each reads as
+  # indeterminate (COR-047 point 3): COR-079 point 6 names them, and nobody has
+  # measured Claude Code against them yet (COR-079's rationale, "Why the
+  # adapter declares the narrowing measured"). Only whoever measures them
+  # answers them.

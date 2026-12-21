@@ -1,0 +1,15 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  The harness requirements gain the three that a grant reaching the agent a
+  project chose among a connection point's candidates rests on (COR-079
+  point 6): `session-agent-start-narrowed`, that a session's agent granted
+  the tool that starts an agent, narrowed to named agents, starts no other
+  agent, observed from outside a session; `helper-start-narrowed`, the same
+  for a helper, observed only inside a session; and
+  `started-agent-is-deployed`, that an agent started by a name runs the copy
+  the deploy wrote under that name, observed after a run. No adapter answers
+  them yet, so `pkit harness report` resolves each `indeterminate`. The
+  adapters README says so.

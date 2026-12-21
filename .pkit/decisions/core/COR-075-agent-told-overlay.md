@@ -28,7 +28,7 @@ A copy can also say the wrong thing about the overlay. Where the deploy refuses 
 
 An agent's *instructions* are the text its harness gives it to run by, made from its deployed copy. The *statement of its overlay* is a passage the deploy writes into them:
 
-- **What it names.** Each category the agent's definition names by a placeholder in one of the reference fields COR-013 point 2 gives an agent. That includes a write grant (COR-073 point 1), a read and a hook. It names no other category.
+- **What it names.** Each category the agent's definition names by a placeholder in one of the reference fields COR-013 point 2 gives an agent. That includes a write grant (COR-073 point 1), a read and a hook. It also names each agent category the definition names in a grant, its value, and whether the deploy wrote it or why not (COR-079 point 4) (refinement per [COR-079](COR-079-agent-grant-from-point.md)). It names no other category.
 - **What it gives each one.** The value the overlay gives that category for that agent, read as point 9 says, where an override for the agent replaces the top-level value (COR-013 point 5). Where the overlay names nothing for the category, the statement says so. An empty list is a value, and the statement gives it as one, apart from nothing.
 - **Only this agent's.** It gives no value the overlay sets for another agent.
 - **Where it stands.** At the opening of the instructions, before the definition's own text, so the agent reads it before the first placeholder.
@@ -37,7 +37,7 @@ An agent's *instructions* are the text its harness gives it to run by, made from
 
 ### 2. It depends only on the definition and the overlay
 
-The statement states a *mapping*: from each category it names to the value the overlay gives it, or to nothing. The mapping is a function of the definition and the overlay: the same definition and the same overlay give the same mapping, whether the agent is deployed or started unattended, whatever the harness, the machine or the hour. Nothing of a run, a session or the environment enters it. An adapter chooses the words its statement puts around the mapping. So a copy's mapping can be held against the overlay, and every part that hands an agent its instructions states the mapping the deploy states.
+The statement states a *mapping*: from each category it names to the value the overlay gives it, or to nothing. The mapping is a function of the definition and the overlay: the same definition and the same overlay give the same mapping, whether the agent is deployed or started unattended, whatever the harness, the machine or the hour. Nothing of a run, a session or the environment enters it. An adapter chooses the words its statement puts around the mapping. So a copy's mapping can be held against the overlay, and every part that hands an agent its instructions states the mapping the deploy states. The line naming whether an agent category's entry was written is a fact beside the mapping, not part of it: it also reads the agent point, and is reported where it changes (COR-079 points 4 and 9) (refinement per [COR-079](COR-079-agent-grant-from-point.md)).
 
 ### 3. Every adapter delivers it
 
@@ -84,7 +84,7 @@ A part that reads a deployed copy for what its agent holds, such as the paths it
 
 - **Skills.** The overlay resolves an agent's placeholders, not a skill's (COR-013 point 5), so a skill gets no statement. A skill that comes to need a project's values needs a record of its own.
 - **An agent written straight into a harness's own folder.** It is no place's definition, and no adapter deploys it (COR-013 point 8). Its author writes its paths into it.
-- **A placeholder outside the reference fields,** such as one in the description a session reads to choose which agent to start. The statement gives no value for it, so a session that reads that description to dispatch the agent reads the category's token, not its value.
+- **A placeholder outside the reference fields,** such as one in the description a session reads to choose which agent to start, save an agent category's placeholder in a grant, which the deploy resolves and the statement names (COR-079 point 4) (refinement per [COR-079](COR-079-agent-grant-from-point.md)). The statement gives no value for it, so a session that reads that description to dispatch the agent reads the category's token, not its value.
 
 ### 9. Every part reads one text for each value
 
@@ -92,7 +92,7 @@ Core ships one *reader of overlay values*: the part that reads what the overlay 
 
 - **An entry is the text written.** An entry YAML would read as a number, a boolean or a date, such as `1.10`, `0x1F` or `2026-01-01`, is the text written, its quoting and escapes undone.
 - **An entry with no value gives nothing.** An entry written with no value, or as YAML's null, names nothing. A key so written names nothing for its category, as an absent key does. A category is *required* where the deploy refuses an agent whose overlay leaves it undefined, as it does for a category in `owns` (COR-073). A required category written so still keeps the agent from deploying. In an agent's override, such a key still replaces the top-level value, so the agent's category names nothing whatever the top level gives. Within a list, such an entry is no entry, and the list stays a value, empty where no entry remains. Of every way an entry can be written, this is the one that changes what it gives.
-- **No entry is refused for its form.** An entry written as a list or a mapping names no path, record or hook, yet it gives one text for what it holds, the same text in every part. No entry stops an agent deploying for how it is written.
+- **No entry is refused for its form,** save an agent category's value, which gives an agent only where it is one agent's name (COR-079 point 4); the agent still deploys (refinement per [COR-079](COR-079-agent-grant-from-point.md)). An entry written as a list or a mapping names no path, record or hook, yet it gives one text for what it holds, the same text in every part. No entry stops an agent deploying for how it is written.
 - **An overlay that does not read tells nothing.** An overlay does not read where its text cannot be read, or where it lacks the form COR-013 point 5 gives an overlay: a mapping of keys at its top level, and under its reserved `overrides:` key a mapping from each agent to a mapping of that agent's keys. An `overrides:` or an agent's key under it left with no value is in that form, and names no override, as any key with no value names nothing. Whether an overlay reads is a property of its text, not of the agent asked. Where a part cannot read the overlay, it cannot tell what the overlay gives, and says so, naming why. No part reads such an overlay as naming nothing, nor an override not in that form as naming no override. The deploy then writes, keeps and removes no copy it needed the overlay to resolve, as COR-013 point 8 has a part change nothing where it cannot tell which definition is the agent.
 
 ## Rationale

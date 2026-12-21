@@ -1949,7 +1949,7 @@ Explained in [VIEW-parts-of-the-system](domain-model/020-parts-of-the-system.md#
 
 - **AI agent:** the runtime that runs an agent definition, or works as the main session under none (`ACT-ai-agent`). [COR-006](../../../.pkit/decisions/core/COR-006-artifact-roles.md) and [COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) call the definition itself an agent.
 - **Skill:** a procedure an AI agent loads for a task. An agent definition sets the remit the agent works within (COR-006).
-- **Overlay:** the project-owned file whose paths fill each [placeholder](#term-placeholder--placeholder) of an agent definition when the [adapter](#term-adapter--adapter) deploys it ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)).
+- **Overlay:** the project-owned file whose paths fill each [placeholder](#term-placeholder--placeholder) of an agent definition when the [adapter](#term-adapter--adapter) deploys it ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
 
 ## TERM-agent-workspace — agent workspace
 
@@ -2817,7 +2817,7 @@ Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissio
 
 **Distinctions:**
 
-- **Placeholder:** a `<category>` in an agent definition's source. The deploy replaces it in the front matter with the overlay's paths for that category ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)). In the body it stays as written.
+- **Placeholder:** a `<category>` in an agent definition's source. The deploy replaces it in the front matter with the overlay's paths for that category ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)). In the body it stays as written.
 - **Override:** a value under `overrides.<agent>` in the overlay. It replaces a category's value for that agent definition alone, and is never merged with it (COR-013 point 5).
 - **Optional read:** an [overlay category](#term-overlay-category--overlay-category) an agent definition reads only through `reads.patterns`. Where the overlay lacks it, the deploy drops the item rather than skipping the agent definition ([ADR-052](../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md)).
 
@@ -2829,7 +2829,7 @@ Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissio
 
 **Distinctions:**
 
-- **Placeholder:** the `<category>` an [agent definition](#term-agent-definition--agent-definition) writes, which the deploy fills from the overlay category of that name ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)).
+- **Placeholder:** the `<category>` an [agent definition](#term-agent-definition--agent-definition) writes, which the deploy fills from the overlay category of that name ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
 - **Override:** a value under `overrides.<agent>` that replaces an overlay category's value for one agent definition (COR-013 point 5).
 
 ## TERM-package-metadata — package metadata
@@ -2925,7 +2925,7 @@ Explained in [VIEW-agents-and-permissions](domain-model/080-agents-and-permissio
 
 **Distinctions:**
 
-- **In the body:** a placeholder stays as written, as text the agent reads ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)).
+- **In the body:** a placeholder stays as written, as text the agent reads ([COR-013 point 5](../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)).
 - **A stand-in in text:** something a [stamp](#term-stamp--stamp) or a person leaves to be filled, such as `<why it still holds>`. It shares only the word.
 - **An unset overlay category:** an [agent definition](#term-agent-definition--agent-definition) that needs it is skipped, never deployed with the placeholder in it ([ADR-052](../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md)).
 
