@@ -406,6 +406,35 @@ def test_the_conventions_are_the_files_the_overlay_names_at_the_commit(
     assert [u["entry"] for u in conventions["unread"]] == ["docs/gone.md"]
 
 
+@pytest.mark.parametrize(
+    ("entry", "found"),
+    [
+        ("{root}/docs/ours.md", ["docs/ours.md"]),
+        (" docs/ours.md ", ["docs/ours.md"]),
+        ("{root}", None),
+        ("/docs/ours.md", []),
+        ("../docs/ours.md", []),
+    ],
+    ids=["absolute", "spaced", "the root", "absolute elsewhere", "above the root"],
+)
+def test_an_overlay_s_path_is_read_by_the_one_rule_for_comparing_paths(
+    adopter: AdopterRepo, entry: str, found: list[str] | None
+) -> None:
+    """ADR-110 point 1. `found` is None where the entry names every file the commit holds."""
+    written = entry.format(root=adopter.root)
+    adopter.commit(
+        "write our conventions",
+        {OVERLAY: json.dumps({"project-conventions": [written]}), "docs/ours.md": "# Ours\n"},
+    )
+    conventions = answer(adopter, "--commit", "HEAD")["conventions"]
+    files = [f["path"] for f in conventions["files"]]
+    if found is None:
+        assert {"docs/ours.md", OVERLAY} <= set(files)
+    else:
+        assert files == found
+        assert [u["entry"] for u in conventions["unread"]] == ([] if found else [written])
+
+
 def test_the_conventions_are_the_agent_s_own_where_the_overlay_gives_it_others(
     adopter: AdopterRepo,
 ) -> None:

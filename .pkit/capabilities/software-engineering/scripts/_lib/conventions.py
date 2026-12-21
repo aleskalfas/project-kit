@@ -1,19 +1,22 @@
 """The project's conventions corpus as one commit holds it: each file the agents' overlay
 names under `project-conventions` at that commit, with its text there (ADR-116 point 6).
 
-The overlay's values are read by their one reader, `.pkit/agents/overlay_values.py`, as the
-core installs it (COR-075 point 9, ADR-110 point 1).
+The overlay's values are read by their one reader, `.pkit/agents/overlay_values.py`, and
+each is compared with the commit's paths by the one rule for comparing paths, the ownership
+module's, both as the core installs them (COR-075 point 9, ADR-110 point 1).
 """
 
 from __future__ import annotations
 
 import posixpath
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from _lib import patterns, tree_module
 from _lib.commit_tree import CommitTree, Unresolved
+from _lib.reach import OWNERSHIP
 
 #: The overlay that names the corpus, its reader, and the category.
 OVERLAY = ".pkit/agents/project/overlay.yaml"
@@ -35,15 +38,11 @@ class Conventions:
 
 def read(root: Path, tree: CommitTree, agent: str | None) -> Conventions:
     """The project's conventions at the commit, as its overlay names them for `agent`, or at
-    its top level where `agent` is None. The reader is the one installed at `root`."""
+    its top level where `agent` is None. The reader of the overlay, and the rule for
+    comparing paths, are those installed at `root`."""
     if not tree.holds(OVERLAY):
         return Conventions()
-    try:
-        reader = tree_module.load(root, OVERLAY_READER, "_agents_overlay_values")
-    except Exception as exc:  # any failure to load is no answer
-        raise Unresolved(
-            f"{OVERLAY_READER} cannot be loaded here ({exc})", "run `pkit sync`"
-        ) from exc
+    reader = _installed(root, OVERLAY_READER, "_agents_overlay_values")
     try:
         overlay = reader.read(tree.text(OVERLAY))
     except (reader.DoesNotRead, OSError, UnicodeDecodeError) as exc:
@@ -53,10 +52,13 @@ def read(root: Path, tree: CommitTree, agent: str | None) -> Conventions:
         ) from exc
     given = overlay.given(agent, CATEGORY) if agent else overlay.top_level(CATEGORY)
     entries = tuple(given.values or ())
+    if not entries:
+        return Conventions()
+    rule = _installed(root, OWNERSHIP, "_lifecycle_ownership").repository_path
     files: dict[str, str] = {}
     unread: list[tuple[str, str]] = []
     for entry in entries:
-        named = _named(entry, tree.files)
+        named = _named(entry, tree.files, lambda path: rule(root, path))
         if not named:
             unread.append((entry, "it names no file the commit holds"))
         for path in named:
@@ -67,10 +69,22 @@ def read(root: Path, tree: CommitTree, agent: str | None) -> Conventions:
     return Conventions(entries, tuple(files.items()), tuple(unread))
 
 
-def _named(entry: str, files: Sequence[str]) -> list[str]:
+def _installed(root: Path, path: Path, name: str) -> Any:
+    """The core's module at `path`, as installed at `root`."""
+    try:
+        return tree_module.load(root, path, name)
+    except Exception as exc:  # any failure to load is no answer
+        raise Unresolved(f"{path} cannot be loaded here ({exc})", "run `pkit sync`") from exc
+
+
+def _named(entry: str, files: Sequence[str], rule: Callable[[str], str | None]) -> list[str]:
     """The commit's files an overlay entry names: the file, each file under the folder, or
-    each file the pattern matches."""
-    path = posixpath.normpath(entry)
-    if any(char in path for char in _GLOB):
-        return [file for file in files if patterns.matches(file, path)]
+    each file the pattern matches. `rule` gives a path from the repository's root, or None
+    for one outside the repository. It normalises no pattern."""
+    if any(char in entry for char in _GLOB):
+        pattern = posixpath.normpath(entry)
+        return [file for file in files if patterns.matches(file, pattern)]
+    path = rule(entry)
+    if path is None:
+        return []
     return [file for file in files if file == path or path == "." or file.startswith(f"{path}/")]
