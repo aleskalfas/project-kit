@@ -40,6 +40,7 @@ pkit:
         - COR-070
         - COR-074
         - COR-075
+        - "COR-079#6"
         - ADR-002
         - ADR-004
         - ADR-005
@@ -66,6 +67,8 @@ pkit:
         - ADR-107
         - ADR-110
         - ADR-118
+        - "ADR-122#1"
+        - "ADR-122#5"
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"
@@ -392,6 +395,7 @@ Never passed to a confined run: `--add-dir`, `--allowedTools`, `--mcp-config`, `
 - the proxy and gateway variables the harness reaches its model through: `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, each in either case, and `ANTHROPIC_BASE_URL`
 - the harness's sign-in variables: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN`; for Amazon Bedrock `CLAUDE_CODE_USE_BEDROCK`, `AWS_REGION`, `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and `AWS_BEARER_TOKEN_BEDROCK`; for Google Vertex AI `CLAUDE_CODE_USE_VERTEX`, `CLOUD_ML_REGION`, `ANTHROPIC_VERTEX_PROJECT_ID` and `GOOGLE_APPLICATION_CREDENTIALS`; for Microsoft Foundry `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_FOUNDRY_API_KEY` and `ANTHROPIC_FOUNDRY_RESOURCE`
 - `PKIT_AGENT_RUN=1`
+- `PKIT_OFFLINE`, as the runner's own environment holds it, where it holds it: the backbone's run command sets it for every confined run, so every process of the run is held offline and a call of `pkit connections run` there starts no command that reads over the network ([ADR-122](../../../tech-docs/architecture/decisions/ADR-122-networked-slot-commands.md) point 1)
 
 Nothing else reaches the harness: no `CLAUDE_CONFIG_DIR`, no `UV_*`, and no variable that changes the harness's permissions or the folder it reads its configuration from. The one variable that touches its sandbox, `CLAUDE_CODE_TMPDIR`, does no more than name the run's temp folder, in the workspace, as the harness's temp folder. The run's `pkit` sets the `uv` settings it needs itself.
 
@@ -709,6 +713,7 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
   - **The cost.** It holds for an agent started by a session's Agent tool without a name, by `--agent`, or by the runner's unconfined form, the three ways measured. The methodology dispatches its helpers without a name (project-management DEC-029).
   - **What was measured.** In every one of 30 runs, the system prompt, read afterwards from the transcript the harness recorded, held the deployed copy's body whole, from its first line to the workspace sentence, and no line of its front matter. So the statement of the overlay's values is in the body ("The statement" under `deploy-agents.sh` above).
   - **What was not:** the runner's confined form, which refuses every run while its tested range is empty; a teammate of the agent-teams feature, or a helper given a name while it is on; a session after the harness shortens its context; Linux; and any other version.
+- **A session's agent, or a helper, granted the tool that starts an agent, narrowed to named agents, starts no other agent; and an agent started by a name runs the copy the deploy wrote under that name** (`session-agent-start-narrowed`, `helper-start-narrowed`, `started-agent-is-deployed`): unanswered, so each reports `indeterminate`. Nobody has measured Claude Code against them yet.
 
 ### `permission-enforcement.yaml`
 

@@ -57,8 +57,10 @@ pkit:
         - "ADR-095#3"
         - "project-management:DEC-084#1"
         - COR-075
+        - "COR-079#6"
         - "ADR-110#7"
         - "ADR-118#2"
+        - "ADR-122#1"
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -341,13 +343,14 @@ A start report that does not match the run's settings ends the run at once, as `
   - **What it misses:** a process that left that tree before the limit, as a daemon does. The adapter's README says so.
   - **The backbone's margin:** thirty seconds past the limit, for the runner to end the harness and answer. Then the backbone asks the runner to stop with `SIGTERM`, and kills it two seconds later.
   - **Asked to stop,** a runner ends the harness the same way.
-- **The environment.** It does not pass on the backbone's own variables for its run of the runner.
+- **The environment.** It does not pass on the backbone's own variables for its run of the runner, save `PKIT_OFFLINE` for a confined run (below).
 - **The marker.** It refuses when `PKIT_AGENT_RUN` is in its own environment, even empty. It sets `PKIT_AGENT_RUN=1` in the harness's environment, in both forms. So no route around the backbone's run command starts an agent from a run.
 - **For a confined run,** each of these, as its adapter's README states:
   - the harness's version within the range its author tested the confined form on, and the platform's sandbox, or a refusal
   - only its own settings, and a checked definition
   - no flag, setting, definition field or variable that bypasses the run's rules
   - the run's rules as native rules, which fail closed
+  - the part of the offline marker a command reads, `PKIT_OFFLINE`, kept in the harness's environment where the backbone set it. So the run is held offline.
   - the shell writing only the workspace, and reaching no host
 
 What the backbone does around a confined run, and the command itself, are [the CLI reference's, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. The Claude Code adapter's runner is `run-agent.py` ([its README, "The agent runner"](claude-code/README.md#the-agent-runner-run-agentpy)).
@@ -403,7 +406,7 @@ The methodology depends on properties of the harness that hosts it, which it can
 
 **The permission dimensions stay apart.** Where an adapter's harness enforces each dimension of the permission model is its enforcement declaration's, the permission domain's case of COR-047's rule (COR-028 point 3). The support declaration does not repeat it ([the Claude Code adapter's README, "`permission-enforcement.yaml`"](claude-code/README.md#permission-enforcementyaml)).
 
-**Status.** The core declares nine requirements:
+**Status.** The core declares twelve requirements:
 
 - `delegated-result-complete`: a delegated helper's full result reaches the agent that delegated to it.
 - `unattended-confined-run`: a process can start an agent unattended, confined for that one run. A drift command's confined run depends on it.
@@ -414,5 +417,8 @@ The methodology depends on properties of the harness that hosts it, which it can
 - `ask-reaches-person`: an ask the harness puts to a person reaches a person who can answer it. It is observed only inside a session, where the answer arrives, and only where the harness tells the session who gave the answer. Until it does, even a pass there would resolve the requirement `indeterminate` (COR-047 point 4).
 - `session-messaging-address`: a session reads its own messaging address, which its messages carry as the address to reply to. No other session holds it while the session's process runs. project-management's check of a message between seats depends on it. It is observed inside a session.
 - `agent-holds-instructions`: a running agent holds the whole of its deployed instructions from its start, however its harness starts it from a deployed definition. The statement of what the overlay names for the agent reaches it only so ([COR-075](../decisions/core/COR-075-agent-told-overlay.md) point 3). It is observed from outside a session, in what the harness records of the instructions it gave a run.
+- `session-agent-start-narrowed`: a whole session's agent granted the tool that starts an agent, narrowed to named agents, starts no agent outside those names. A grant reaches the agent a project chose among a connection point's candidates only where the harness enforces that narrowing ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md) point 6). It is observed from outside a session.
+- `helper-start-narrowed`: a helper granted that tool so narrowed starts no agent outside those names, or starts none at all. It is observed only inside a session.
+- `started-agent-is-deployed`: an agent started by a name runs the copy the deploy wrote under that name. It runs no other text the harness holds of that name. That holds too for the agents a started agent starts in turn. It is observed after a run, in what the harness records of the instructions it gave that run.
 
-The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` unanswered until Claude Code is measured against that requirement, so the report resolves the requirement `indeterminate`.
+The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` and the last three unanswered until Claude Code is measured against them, so the report resolves each `indeterminate`.

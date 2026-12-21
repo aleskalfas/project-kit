@@ -1,0 +1,42 @@
+pkit_schema: visual-communication:component
+schema_version: 1
+
+status: experimental
+about: >-
+  One case of a catalogue's entry, as a cell of its strip: its label, which names the case
+  as code does, and just under it the component drawn in that case, as wide as the cell.
+
+# The keys of a case of an entry of `:cases`, which the engine fills (DEC-092 point 5).
+fields:
+  type: object
+  properties:
+    label:
+      type: string
+      description: The case's state and the word of each option spread, as code names them.
+    case:
+      type: object
+      description: The component drawn in the case, as the component the engine places in it.
+
+values:
+  # A cell is a quarter of the strip's cases, the strip less the name's column, so the
+  # cells of every strip share four columns, or, for a component with more than four cases,
+  # an equal share of them, unrounded, so a strip ends on the rule's right edge.
+  column: "=@size.site - 2 * @space.4"
+  rest: "=column - round(column / 6)"
+  cell: "=min(round((rest - 3 * @space.3) / 4), (rest - (:count - 1) * @space.3) / :count)"
+
+parts:
+  label:
+    text: {content: label, style: type.code, fill: text-secondary}
+    width: "=:width"
+  # The drawing lies a small step under its label, and the next cell a larger step aside, so
+  # each label reads with the drawing it names. A component that asks for no width, such as
+  # a card, takes the cell's; one that asks for its own is drawn at the cell's width too.
+  case:
+    slot: case
+    y: "=label.bottom + @space.1"
+    width: "=:width"
+
+preferred:
+  width: "=cell"
+  height: "=case.bottom"

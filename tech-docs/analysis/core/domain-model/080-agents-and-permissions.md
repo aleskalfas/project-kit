@@ -161,7 +161,7 @@ flowchart LR
 
 Defined in [TERM-overlay](../glossary.md#term-overlay--overlay).
 
-**Why:** An [agent definition](../glossary.md#term-agent-definition--agent-definition) the [methodology](../glossary.md#term-methodology--methodology) ships reads and owns paths of each [project](../glossary.md#term-project--project), such as its code and its documents ([COR-013 point 5](../../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)). The methodology cannot know them, so each project states them once, in one file of its own (COR-013 point 5).
+**Why:** An [agent definition](../glossary.md#term-agent-definition--agent-definition) the [methodology](../glossary.md#term-methodology--methodology) ships reads and owns paths of each [project](../glossary.md#term-project--project), such as its code and its documents ([COR-013 point 5](../../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)). The methodology cannot know them, so each project states them once, in one file of its own (COR-013 point 5).
 
 An overlay is the project's own file, `.pkit/agents/project/overlay.yaml`, that gives each [overlay category](../glossary.md#term-overlay-category--overlay-category) the project's paths. As the [adapter](../glossary.md#term-adapter--adapter) deploys an agent definition, it replaces each [placeholder](../glossary.md#term-placeholder--placeholder) in the front matter with those paths.
 
@@ -185,7 +185,7 @@ An overlay is the project's own file, `.pkit/agents/project/overlay.yaml`, that 
 
 Defined in [TERM-overlay-category](../glossary.md#term-overlay-category--overlay-category).
 
-**Why:** An [agent definition](../glossary.md#term-agent-definition--agent-definition) the [methodology](../glossary.md#term-methodology--methodology) ships cannot hold a [project](../glossary.md#term-project--project)'s own paths, since they differ from project to project ([COR-013 point 5](../../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)). So it names a kind of path instead, and each project gives its paths for that kind once, in one file (COR-013 point 5).
+**Why:** An [agent definition](../glossary.md#term-agent-definition--agent-definition) the [methodology](../glossary.md#term-methodology--methodology) ships cannot hold a [project](../glossary.md#term-project--project)'s own paths, since they differ from project to project ([COR-013 point 5](../../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)). So it names a kind of path instead, and each project gives its paths for that kind once, in one file (COR-013 point 5).
 
 An overlay category is a named kind of path, such as `code-paths` or `adr-records`. The [overlay](../glossary.md#term-overlay--overlay) lists the project's paths under it. Each [placeholder](../glossary.md#term-placeholder--placeholder) of that name takes those paths as an [adapter](../glossary.md#term-adapter--adapter) deploys an agent definition.
 
@@ -209,7 +209,7 @@ An overlay category is a named kind of path, such as `code-paths` or `adr-record
 
 Defined in [TERM-placeholder](../glossary.md#term-placeholder--placeholder).
 
-**Why:** The [methodology](../glossary.md#term-methodology--methodology)'s [agent definitions](../glossary.md#term-agent-definition--agent-definition) serve every [project](../glossary.md#term-project--project), so no project's path can be written into them ([COR-013 point 5](../../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)). A marker standing for the path lets each deploy write the project's own paths there (COR-013 point 5).
+**Why:** The [methodology](../glossary.md#term-methodology--methodology)'s [agent definitions](../glossary.md#term-agent-definition--agent-definition) serve every [project](../glossary.md#term-project--project), so no project's path can be written into them ([COR-013 point 5](../../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)). A marker standing for the path lets each deploy write the project's own paths there (COR-013 point 5).
 
 A placeholder is a marker such as `<code-paths>` in an agent definition's source, which names an [overlay category](../glossary.md#term-overlay-category--overlay-category). As an [adapter](../glossary.md#term-adapter--adapter) deploys the agent definition, it replaces each placeholder in the front matter with the paths the [overlay](../glossary.md#term-overlay--overlay) gives that overlay category. The [harness](../glossary.md#term-harness--harness) reads the agent definition as deployed, with the paths in place.
 

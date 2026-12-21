@@ -1,0 +1,7 @@
+component: claude-code
+kind: none
+body: >
+  Internal. The adapter's README says it leaves unanswered the three harness
+  requirements a grant reaching a chosen agent rests on (COR-079 point 6), so
+  each reports `indeterminate`. Its declaration is unchanged, and nothing you
+  run changes.

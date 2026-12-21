@@ -70,7 +70,7 @@ pkit:
 **Assumptions:**
 
 - The clone has fetched the [default branch](../../../glossary.md#term-default-branch--default-branch) as the remote holds it. A check tells that its [base](../../../glossary.md#term-base--base) moved on only as far as this clone can tell ([COR-050 point 6](../../../../../../.pkit/decisions/core/COR-050-anchors-and-friction.md#6-friction-in-two-checks)).
-- The [pull request](../../../glossary.md#term-pull-request--pull-request) targets the branch the developer's checks read as their base, as project-kit's pull requests target the default branch (`.github/workflows/checks.yml`).
+- The [pull request](../../../glossary.md#term-pull-request--pull-request) targets the branch the developer's checks read as their base, as a pull request into project-kit's default branch does (`.github/workflows/checks.yml`).
 
 **Trigger:** The developer is about to push the [change](../../../glossary.md#term-change--change).
 

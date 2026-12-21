@@ -34,6 +34,8 @@ pkit:
         - COR-061#5
         - COR-070#1
         - PRJ-002#D4
+        - ADR-122#2
+        - ADR-122#6
       artefact:
         - TERM-capability
         - TERM-range
@@ -311,6 +313,7 @@ A data point is a declared interface through which the [capability](../glossary.
   - entries merge by id
   - entries merge and any collision fails
 - optionally a question, which asks a person about the data point and records the reply ([COR-061 point 1](../../../../.pkit/decisions/core/COR-061-point-questions.md#1-a-data-point-may-declare-a-question))
+- optionally, where its entries name commands, whether it accepts commands that read over the network ([ADR-122 point 2](../../../architecture/decisions/ADR-122-networked-slot-commands.md#2-a-slot-accepts-it-in-its-declaration-and-says-whether-a-persons-decision-rests-on-it)). It then says whether a person's decision rests on what its commands print.
 
 **Relations:**
 
@@ -416,6 +419,8 @@ An install plan is a dry run that predicts, from what a capability declares, the
 **Attributes:**
 
 - the connections the install would make and break, and the conflicts to resolve, such as a [role](../glossary.md#term-role--role) another installed capability provides already ([COR-053 point 8](../../../../.pkit/decisions/core/COR-053-connection-points.md#8-discovery-a-plan-predicts-the-wiring-exactly))
+- each connection to or from a [data point](../glossary.md#term-data-point--data-point) that accepts commands that read over the network ([ADR-122 point 6](../../../architecture/decisions/ADR-122-networked-slot-commands.md#6-what-a-person-sees))
+- each command the capability registers that reads over the network (ADR-122 point 6)
 
 **Relations:**
 

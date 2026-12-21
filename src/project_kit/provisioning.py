@@ -109,14 +109,16 @@ class Provisioning:
 
 def query_commands(target_root: Path, *, component: str | None = None) -> list[QueryScript]:
     """Every command a registered component — capability or adapter — declares
-    under the query contract (`query-contract: true` on its `commands:` leaf),
-    in manifest order, then declaration order; only `component`'s when named."""
+    under the query contract, with either of its values (`query-contract: true`
+    or `networked` on its `commands:` leaf, ADR-122 point 1: a networked run
+    fetches no dependency either), in manifest order, then declaration order;
+    only `component`'s when named."""
     return [
         QueryScript(owner, command.reference, command.script)
         for owner, component_dir, _package in installed_package_files(target_root)
         if component is None or owner == component
         for command in registered_commands(component_dir).values()
-        if command.entry.get(validators.QUERY_CONTRACT_KEY) is True
+        if validators.query_contract(command.entry) is not None
     ]
 
 
