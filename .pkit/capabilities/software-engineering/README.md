@@ -238,11 +238,16 @@ The answer lists the pages in the order to read them, from place 3 to place 1, a
 - **A commit where nothing provides the pages,** such as the base of the change that installs this capability, gives the conventions and no page. One whose version predates the declaration of kinds has no kind.
 - **Set aside.** A page whose kind this capability does not name reaches no agent. The answer lists it apart, with the reason.
 - **For information.** A language's page whose entry names no files binds on every file, beside the general page. The answer names the capability to upgrade.
-- **Unresolved.** The answer then gives why, and the fix, and no page. It is unresolved where either point does not resolve, or where the commit does not hold a listed page.
-  - The software-engineer changes nothing, and reports it.
-  - A reviewer requests changes, naming it, as for a diff it cannot read.
-  - Both do the same for a command that does not run.
-- **A repair.** The project's own file for either point may be the whole cause. Where every path given is one of those two files, the answer then comes as though the broken file were empty. So a change that edits nothing else can be built, reviewed and landed.
+- **Unresolved.** The answer then gives why, and the fix, and no page. Save for a repair (below), it is unresolved in these cases:
+  - Either point does not resolve. A project with no declaration is no such case. Nor is a commit where nothing provides the pages, or one that predates the declaration of kinds (above).
+  - A capability, and not the project's own file, declares the kinds.
+  - A listed page is not in the commit, or cannot be read there.
+  - The agents' overlay, or the list of the kinds' names, cannot be read at the commit.
+  - The registry of what is installed, or a capability's package file, cannot be read at the commit.
+  - The core's reader of the overlay, or its rule for comparing paths, cannot be loaded from the checkout.
+  - The clone does not hold the commit or the base branch, the two share no history, or the commit's files cannot be copied.
+- **What the agents do then.** The software-engineer changes nothing, and reports it. A reviewer requests changes, naming it, as for a diff it cannot read. Both do the same for a command that does not run.
+- **A repair.** The project's own file for either point may be the whole cause. Where every path given is one of those two files, the answer then comes as though the broken file were empty. It gives no kind where the declaration is broken, and no page where the list of pages is. So a change that edits nothing else can be built, reviewed and landed.
 
 **The document** `--json` prints has these keys:
 
@@ -330,7 +335,7 @@ The foundation comes first where the Tasks of new work would share a choice that
   - The methodology neither manages it nor copies it in (`.pkit/lifecycle/ownership.py`). A rule set a component ships fails that test.
   - It lies in no other agent's `owns`.
 - **No location found.** Where no location passes, or more than one does, the agent writes none and says so in its hand-off. The hand-off lists each convention with the entry it would have written, so a person can name a location before the slices are planned.
-- **A foundation's conventions only.** A Task that changes a convention a foundation set changes the convention's entry, where it has one, with the code. A person accepts the changed entry with that change. Beyond a foundation's conventions, nothing here has the software-engineer write to the corpus.
+- **A foundation's conventions only.** A Task that changes a convention a foundation set changes the convention's entry, where it has one, with the code. An entry that departs from a line marked blocking is the exception (below). A person accepts the changed entry with that change. Beyond a foundation's conventions, nothing here has the software-engineer write to the corpus.
 - **An entry that departs from a line marked blocking** lands first, in a Task of its own. A second Task then brings the code to it ([software-engineering:DEC-013-pages-by-kind-of-software] point 9).
   - **Why two.** A change is judged by what its base holds. So code brought to the entry in the entry's own change would break the line it departs from.
   - **In a skeleton's change,** the agent writes no such entry and builds to the base's lines. Its hand-off names the two Tasks and what each waits on, for a person to file.
