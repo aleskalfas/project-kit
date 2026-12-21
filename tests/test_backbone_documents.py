@@ -29,6 +29,7 @@ import click
 import pytest
 
 from project_kit import answer_files as af
+from project_kit import connections as cx
 from project_kit import data_points as dp
 from project_kit import decisions_check_diff as numbering
 from project_kit import decisions_landing as landing
@@ -506,6 +507,8 @@ DATA_POINT = Contract(
                 "why": "str",
                 "value": ANY,
                 "origin": "str",
+                "networked": "object|null",
+                "networked.person_decision": "bool",
                 "entries": "list",
                 "entries[]": "object",
                 "entries[].id": "str",
@@ -513,6 +516,7 @@ DATA_POINT = Contract(
                 "entries[].replaces": "list",
                 "entries[].replaces[]": "str",
                 "entries[].value": ANY,
+                "entries[].networked": "bool|null",
                 "removals": "list",
                 "removals[]": "object",
                 "removals[].id": "str",
@@ -577,7 +581,9 @@ DATA_POINT = Contract(
 _ADDRESS = "pkit::work-tracking:doc-check"
 
 
-def _point(outcome: dp.Outcome, value: Any) -> dp.ResolvedPoint:
+def _point(
+    outcome: dp.Outcome, value: Any, networked: cx.Networked | None = None
+) -> dp.ResolvedPoint:
     reads = (
         dp.FillerRead("history", "HEAD", "c" * 40, shallow=False),
         dp.FillerRead("settled", None, None),
@@ -597,10 +603,19 @@ def _point(outcome: dp.Outcome, value: Any) -> dp.ResolvedPoint:
         outcome=outcome,
         value=value,
         origin="living-docs",
-        entries=(dp.Entry("one", {"any": ["payload"]}, "living-docs", ("project filler",)),),
+        entries=(
+            dp.Entry(
+                "one",
+                {"any": ["payload"]},
+                "living-docs",
+                ("project filler",),
+                None if networked is None else True,
+            ),
+        ),
         removals=(dp.Removal("two", "not wanted", ("living-docs",)),),
         why="why",
         set_aside=(dp.SetAside("three", "it names no file"), dp.SetAside(None, "it has no id")),
+        networked=networked,
     )
 
 
@@ -608,7 +623,7 @@ def test_the_data_point_document_holds_its_contract(make_adopter_repo: Any) -> N
     make_adopter_repo()
     undefined = document_of(invoke("connections", "resolve", _ADDRESS, JSON_OPTION))
     defined = [
-        dp.point_document(_point(dp.Outcome.RESOLVED, [{"id": "one"}])),
+        dp.point_document(_point(dp.Outcome.RESOLVED, [{"id": "one"}], cx.Networked(True))),
         dp.point_document(_point(dp.Outcome.NO_ANSWER, None), source=dp.FROM_RUN_CACHE),
     ]
     check(
@@ -637,6 +652,7 @@ ENTRY_RUN = Contract(
                 "passed_bound": "float|null",
                 "read": "object|null",
                 "read.bound": "int|float",
+                "read.networked": "bool",
                 "read.command": "object|null",
                 "read.command.capability": "str",
                 "read.command.reference": "str",

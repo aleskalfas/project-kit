@@ -62,6 +62,9 @@ pkit:
         - ADR-057
         - ADR-076#2
         - ADR-111
+        - ADR-122#1
+        - ADR-122#3
+        - ADR-122#5
       artefact:
         - TERM-anchor
         - TERM-dead-anchor
@@ -1035,7 +1038,7 @@ Defined in [TERM-query-command](../glossary.md#term-query-command--query-command
 
 A query command is a script the backbone runs. A command that resolves a kind of anchor is one, and so are a command that fills a [data point](../glossary.md#term-data-point--data-point) and a [validator](../glossary.md#term-validator--validator). A [component](../glossary.md#term-component--component) registers each of these for the backbone to run and read, and declares it offline, read-only and deterministic. The backbone bounds the time of every query command.
 
-In one kind, a data point's [provider](../glossary.md#term-provider--provider) reads the output instead: a command an entry of that data point names ([COR-052 point 8](../../../../.pkit/decisions/core/COR-052-slots.md#8-a-command-a-slots-entry-names-which-the-consumer-runs)). It is one the entry's capability registers, or a file of the [project](../glossary.md#term-project--project)'s own, which no component registers. It keeps the same obligations, and its entry declares its bound.
+In one kind, a data point's [provider](../glossary.md#term-provider--provider) reads the output instead: a command an entry of that data point names ([COR-052 point 8](../../../../.pkit/decisions/core/COR-052-slots.md#8-a-command-a-slots-entry-names-which-the-consumer-runs)). It is one the entry's capability registers, or a file of the [project](../glossary.md#term-project--project)'s own, which no component registers. It keeps the same obligations, and its entry declares its bound. On a data point that accepts it, it may declare instead that it reads over the network ([ADR-122 point 1](../../../architecture/decisions/ADR-122-networked-slot-commands.md#1-a-command-declares-the-networked-contract-with-the-declarations-second-value)).
 
 **Attributes:**
 
@@ -1043,6 +1046,7 @@ In one kind, a data point's [provider](../glossary.md#term-provider--provider) r
   - needs no network
   - changes nothing in the project
   - gives the same output for the same inputs
+- or its declaration's networked value, in place of that. The command then reads over the network, and changes nothing here or in the service it reads. A command that carries it and that nothing names is legal and inert. Only a command a data point's entry names runs with the network (ADR-122 point 1).
 
 **Relations:**
 
@@ -1057,6 +1061,7 @@ In one kind, a data point's [provider](../glossary.md#term-provider--provider) r
 
 **Always true:**
 
+- The means starts a command that reads over the network only for a data point that accepts it. It never starts one in a call held offline (ADR-122 points [3](../../../architecture/decisions/ADR-122-networked-slot-commands.md#3-one-judgement-reports-a-mismatch-and-the-means-refuses-what-it-reports) and [5](../../../architecture/decisions/ADR-122-networked-slot-commands.md#5-the-means-leaves-the-marker-off-only-outside-a-run-held-offline)).
 - The backbone runs no query command that lacks its declaration (ADR-057 point 3). [Validation](../glossary.md#term-validation--validation) reports one, in package metadata or, for a project's file, in the data point's entry (COR-052 point 8).
 - The means refuses an entry that validation reports, so the two never disagree on an entry ([ADR-111 point 1](../../../architecture/decisions/ADR-111-slot-entry-command-means.md#1-one-home-in-the-binary-reached-by-components-through-one-command)).
 - Its obligations are declared and trusted, never enforced. A project that needs a boundary confines the command where it runs it ([ADR-057 point 4](../../../architecture/decisions/ADR-057-backbone-engines-and-command-limits.md#4-what-nothing-here-confines-stated)).

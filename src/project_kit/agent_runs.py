@@ -34,6 +34,10 @@ starts the harness (ADR-066 point 1). This module is that command's work:
   `MARKER_ENV` in the harness's environment, so every process of the run
   inherits it. The run command refuses whenever it is set, empty included,
   before it reads or writes anything. Nothing in the backbone sets it.
+- **A confined run is held offline** (ADR-122 point 1). The run command sets
+  `HELD_OFFLINE`, the part of the offline marker a command reads, in a confined
+  run's runner's environment, and the runner keeps it in the harness's. So no
+  call of the means in the run starts a command that reads over the network.
 
 What crosses the boundary is ADR-066 point 2's, in two forms:
 
@@ -78,7 +82,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from project_kit import agent_confinement, agent_policy, command_runner, review_clones
+from project_kit import agent_confinement, agent_policy, command_runner, review_clones, validators
 from project_kit.agent_confinement import CHECK_NOT_RUN, Check, Confinement
 from project_kit.command_runner import END_GRACE_SECONDS, Ending, registered_commands
 from project_kit.manifest import read_backbone_manifest
@@ -115,6 +119,14 @@ AGENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 #: The marker of a run (ADR-066 point 8). The runner sets it in the harness's
 #: environment; the run command refuses wherever it is set, empty included.
 MARKER_ENV = "PKIT_AGENT_RUN"
+
+#: What holds a confined run offline (ADR-122 point 1): the part of the offline
+#: marker a command reads, set in the runner's environment, which the runner
+#: keeps in the harness's. Every process of the run inherits it, so a call of
+#: the means in the run starts no command that reads over the network.
+HELD_OFFLINE: Mapping[str, str] = {
+    validators.OFFLINE_VARIABLE: validators.OFFLINE_MARKER[validators.OFFLINE_VARIABLE]
+}
 
 #: A confined run's commit: a full commit id.
 COMMIT_ID = re.compile(r"[0-9a-f]{40}")
@@ -573,7 +585,7 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
         found.script,
         [],
         cwd=made.clone,
-        extra_env={"PYTHONDONTWRITEBYTECODE": "1"},
+        extra_env={"PYTHONDONTWRITEBYTECODE": "1", **HELD_OFFLINE},
         bound_seconds=request.limit_seconds + RUNNER_MARGIN_SECONDS,
         stdin=json.dumps(payload).encode("utf-8"),
         grace_seconds=END_GRACE_SECONDS,
