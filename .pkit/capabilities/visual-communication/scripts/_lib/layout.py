@@ -18,7 +18,7 @@ DEC-012).
   or passes it on, and a text part shows it as one text, a path to a paragraph (DEC-056
   points 1 and 2). A field or a slot whose schema admits a list of entries that are not
   mappings, and carries neither mark, holds no items, runs or paths, which asks the
-  component's owner for attention (`list-unmarked`, point 5);
+  component's releaser for attention (`list-unmarked`, point 5);
 - `options`: each a list of words, the first the default; or `{item: <list field>}`,
   which names an item of that list by its id; or `{item: <list field>, point: true}`,
   which names an item and one of its exposed points, `{item: <id>, point: <name>}`. Such
@@ -40,6 +40,11 @@ DEC-012).
   a fixed length for `paper` is refused on a top that declares a physical size, whose
   brand's width sets its print's scale. The check of a text's size reads it of the piece's
   top alone (`text_size`);
+- `copy-carries-position`, on a top alone: `true` where the current copy of a piece it
+  starts carries the piece's position in its series, `false` where it does not (DEC-085
+  point 3). A top that declares nothing, or a value of another shape, which is a finding,
+  leaves the position out (`carries_position`). No brand's drawing declares it, and no
+  scene reads it: an export and the check read it of the piece's top;
 - `parts`: drawn in order (below);
 - `lists`: for each list field a `repeat` part of its own repeats over, the fields DEC-010
   gives that list, `{component: <field>, arrangement: {<field>: {words: [<word>, ...],
@@ -124,7 +129,9 @@ DEC-012).
   come from the foundations' roles `SIGN_GAP`, `GROUND_ROOM` and `GROUND_CORNER`;
 - `use: <library>/<component>`, a component the part places, with `fields` (its field ->
   a field of this component) and `options` (its option -> a word, or a switch);
-- `slot: <field>`, the component the content places in that field;
+- `slot: <field>`, the component the content places in that field, which gets the part's
+  `fallback-width`, where it gives one, only where it asks for no width (`slot_width`,
+  DEC-094);
 - `repeat: <list field>`, each item drawn by the item's own `use`, else by the one its
   list's component field names, else by `draw` (a use). An item that names none takes
   each key the field gives that it does not give itself, and names the field as its
@@ -133,7 +140,11 @@ DEC-012).
   center end`), `justify-content` (`start center end space-between`) and `sizes` (`own`,
   each item its preferred size along the line, `equal`, the line shared equally, or
   `shares`, the line shared in proportion to the shares its list's weight gives its
-  items, equally where they are all the same). `cross-size`, a formula that may switch and
+  items, equally where they are all the same). A row may say `flex-wrap: wrap` (`nowrap`
+  the default): it then lays its items on as many lines as they need, against the width its
+  part gives it, `gap` between lines too, and takes `own` or a length under `sizes`, the
+  width of each item that asks for none (DEC-093, `wrapped_rows`).
+  `cross-size`, a formula that may switch and
   whose branch may give none, gives each item its size across the line by its place, which
   it alone reads as `:place` and `:places` (DEC-038 points 1 and 2). Such a *sized item* is
   placed as one of set size, a `stretch` drawn as `start`, and the part asks across its line
@@ -286,8 +297,18 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
-from _lib import colour_steps, names, places, trunks
+from _lib import (
+    catalogue,
+    colour_steps,
+    names,
+    places,
+    slot_width,
+    trunks,
+    wrapped_rows,
+    wrapping_checks,
+)
 from _lib import formula as fm
+from _lib.arrangement import Arrangement, held_at_zero
 from _lib.env import (
     Env,
     OrderRoles,
@@ -302,6 +323,7 @@ from _lib.keys import AxisLike, key_order
 from _lib.outlines import Outline
 from _lib.pictures import Judged, Picture
 from _lib.text import Broken, Faces, Marks, Run, Style, break_runs
+from _lib.wrapping import FLEX_WRAP, WRAP
 
 PRIMITIVES = ("box", "ellipse", "text", "line", "image", "sign")
 PLACING = ("use", "slot", "repeat")
@@ -322,7 +344,7 @@ PART_KEYS: Mapping[str, tuple[str, ...]] = {
     "image": ("x", "y", "width", "height"),
     "sign": ("x", "y", "width", "height"),
     "use": ("x", "y", "width", "height", "fields", "options"),
-    "slot": ("x", "y", "width", "height"),
+    "slot": ("x", "y", "width", "height", slot_width.FALLBACK_WIDTH),
     "repeat": ("x", "y", "width", "height", "draw", "colour", "row", "column", "trunk"),
 }
 
@@ -392,11 +414,12 @@ WORDS: Mapping[str, tuple[str, ...]] = {
     "align-items": ("stretch", "start", "center", "end"),
     "justify-content": ("start", "center", "end", "space-between"),
     "sizes": ("own", "equal", "shares"),
+    "flex-wrap": ("nowrap", "wrap"),
     "marker-start": ("none", "arrow"),
     "marker-end": ("none", "arrow"),
     "connect": ("straight", "corners"),
 }
-OPERATOR_WORDS = ("align-items", "justify-content", "sizes")
+OPERATOR_WORDS = ("align-items", "justify-content", "sizes", "flex-wrap")
 
 #: The operator's setting that gives each item its size across the line, by a formula on
 #: the item's place (DEC-038 point 1).
@@ -441,7 +464,7 @@ STAND_INS: Mapping[str, str] = {"version": "v88", "date": "2088-08-28"}
 COMPONENT_KEYS = (
     "pkit_schema", "schema_version", "status", "about", "fields", "options", "states",
     "colour", "values", "preferred", "parts", "lists", "exposes", "ends", "tokens",
-    "physical-size", "smallest-text", "layouts", "draws",
+    "physical-size", "smallest-text", "copy-carries-position", "layouts", "draws",
 )  # fmt: skip
 
 #: The key under which a top whose pages print at one size declares it, its trim width and
@@ -451,6 +474,10 @@ PHYSICAL_SIZE = "physical-size"
 #: The key under which a top declares the smallest text size of each medium its pages are
 #: made for (DEC-055 point 2).
 SMALLEST_TEXT = "smallest-text"
+
+#: The key under which a top declares whether the current copy of a piece it starts carries
+#: the piece's position in its series (DEC-085 point 3).
+CARRIES_POSITION = "copy-carries-position"
 
 #: The media a page reaches a reader's eye in, by the capability's words, which a piece
 #: names and a top declares a smallest text size for (DEC-055 point 1): a screen at hand,
@@ -663,7 +690,7 @@ def _is_field(value: Any, fields: Mapping[str, Any] | set[str]) -> bool:
     return isinstance(value, str) and value in fields
 
 
-def _is_list(schema: Any) -> bool:
+def is_list(schema: Any) -> bool:
     """Whether a field's schema makes it a list field: its `type` is `array`, or a list of
     types that holds `array`, such as `[array, null]`."""
     kind = schema.get("type") if isinstance(schema, Mapping) else None
@@ -1171,6 +1198,9 @@ class Part:
     name: str
     kind: str
     spec: Mapping[str, Any]
+    # The list field its component marks as its catalogue's, which a part over `:cases`
+    # shows (DEC-092 point 5).
+    catalogue: str | None = None
 
     @property
     def props(self) -> Mapping[str, Any]:
@@ -1189,12 +1219,14 @@ class Part:
     @property
     def shows(self) -> str | None:
         """The field the part shows (DEC-034 point 5): the one a slot places, a repeat
-        repeats over, a text draws, or an image names the picture of; None where it shows
-        none."""
+        repeats over, the list its component marks as its catalogue's for a repeat over
+        `:cases` (DEC-092 point 5), a text draws, or an image names the picture of; None
+        where it shows none."""
         spec, props = self.spec, self.props
+        listed = spec.get("repeat")
         shown = {
             "slot": spec.get("slot"),
-            "repeat": spec.get("repeat"),
+            "repeat": self.catalogue if listed == catalogue.CASES else listed,
             "text": props.get("content"),
             "image": props.get("produced", props.get("content")),
         }.get(self.kind)
@@ -1245,7 +1277,7 @@ class Component:
         # In a brand's drawing, each option or field of runs a switch of it reads, with each
         # word a switch on it leaves out, by the key path of the first such switch; and each
         # field of runs a part passes on, by the key path where it does (DEC-009 point 9,
-        # DEC-012 point 8). Each asks the brand's owner for attention, never failing.
+        # DEC-012 point 8). Each asks the brand's releaser for attention, never failing.
         self.switch_gaps: dict[str, dict[str, str]] = {}
         self.runs_passed: dict[str, str] = {}
         # The one layout of a top whose one layout is the whole top.
@@ -1279,7 +1311,7 @@ class Component:
         fields = data.get("fields")
         properties = fields.get("properties") if isinstance(fields, Mapping) else None
         self.fields: Mapping[str, Any] = properties if isinstance(properties, Mapping) else {}
-        self.lists = {name for name, schema in self.fields.items() if _is_list(schema)}
+        self.lists = {name for name, schema in self.fields.items() if is_list(schema)}
         # Each field of runs, with its words; and those some text part chooses by.
         self.runs = runs_of(self.fields)
         self.chosen_by: set[str] = set()
@@ -1287,7 +1319,14 @@ class Component:
         # point 1).
         self.paths = paths_of(self.fields)
         self.path_lists = frozenset(name for name in self.paths if name in self.lists)
-        # What asks the component's owner for attention, never failing, as `(code, key
+        # The list field it marks as its catalogue's, which a part over `:cases` reads: on a
+        # top, or a drawing of one of its layouts, that marks one list field and no other
+        # (DEC-092 point 1).
+        drawing = layout is not None or draws is not None
+        self.catalogue = (
+            catalogue.marked_list(self.fields, self.lists) if self.top or drawing else None
+        )
+        # What asks the component's releaser for attention, never failing, as `(code, key
         # path, message)`: a list that holds no items, runs or paths (DEC-056 point 5).
         self.attention: list[tuple[str, str, str]] = []
         # The parts each part names under `lies-over` that it lies over, by its name, each
@@ -1320,6 +1359,7 @@ class Component:
         self._read(data)
         self._read_runs(data)
         self._read_paths(data)
+        self._read_catalogue(data)
 
     @property
     def drawn(self) -> tuple[str, str] | None:
@@ -1698,6 +1738,7 @@ class Component:
         self._read_paged_sizes()
         self._read_physical_size(data)
         self._read_smallest_text(data)
+        self._read_carries_position(data)
 
     def _read_lies_over(self) -> None:
         """The parts each part names under `lies-over`, which it lies over on purpose
@@ -1737,16 +1778,19 @@ class Component:
             self.lies_over[name] = tuple(named)
 
     def _read_paged_sizes(self) -> None:
-        """A list whose items are pages takes no `cross-size` (DEC-038 point 1): it repeats
-        over a slot of pages, known once the layouts are read."""
+        """A list whose items are pages takes no `cross-size` (DEC-038 point 1), and no
+        `flex-wrap` (DEC-093 point 1): it repeats over a slot of pages, known once the
+        layouts are read."""
         for part in self.parts.values():
             listed = part.spec.get("repeat")
-            if part.kind == "repeat" and CROSS_SIZE in part.settings:
-                if isinstance(listed, str) and listed in self.pages:
+            if part.kind != "repeat" or not (isinstance(listed, str) and listed in self.pages):
+                continue
+            for key in (CROSS_SIZE, FLEX_WRAP):
+                if key in part.settings:
                     self._shape(
-                        f"parts.{part.name}.{part.operator}.{CROSS_SIZE}",
-                        f"the list `{part.name}` repeats over pages, and takes no "
-                        f"`{CROSS_SIZE}`: a page gets its size from the top that holds it",
+                        f"parts.{part.name}.{part.operator}.{key}",
+                        f"the list `{part.name}` repeats over pages, and takes no `{key}`: a "
+                        "page gets its size from the top that holds it",
                     )
 
     def _read_physical_size(self, data: Mapping[str, Any]) -> None:
@@ -1830,6 +1874,27 @@ class Component:
             else:
                 self.smallest_text[medium] = float(value)
 
+    def _read_carries_position(self, data: Mapping[str, Any]) -> None:
+        """Whether the top may declare, as it does, whether the current copy of a piece it
+        starts carries the piece's position (DEC-085 point 3): a top alone declares it, as
+        `true` or `false`. The key on a component that is no top, and a value of another
+        shape, are each a finding, and leave the position out (`carries_position`). A brand's
+        drawing that declares it is refused where the drawing is read (`Context._drawing`)."""
+        if CARRIES_POSITION not in data:
+            return
+        if not self.top:
+            self._shape(
+                CARRIES_POSITION,
+                "declares whether its current copy carries the position, and is no top "
+                "component: only a piece's top declares it",
+            )
+        elif not isinstance(data[CARRIES_POSITION], bool):
+            self._shape(
+                CARRIES_POSITION,
+                f"`{CARRIES_POSITION}` takes `true` or `false`: whether the current copy of a "
+                "piece the top starts carries its position in its series",
+            )
+
     def _share(self, where: str, text: str) -> fm.Formula | None:
         """A smallest text size given as a share of the page, read at `where`: a formula that
         gives a length, and reads only numbers and the size of the page a run lies on,
@@ -1892,7 +1957,7 @@ class Component:
         if len(kinds) != 1:
             self._shape(where, f"the part `{name}` is not exactly one of {', '.join(KINDS)}")
             return
-        self.parts[name] = Part(name, kinds[0], spec)
+        self.parts[name] = Part(name, kinds[0], spec, self.catalogue)
         # Every list's repeat is known before any formula is read, so a formula may read an
         # item option whose list a later part repeats over.
         listed = spec.get("repeat")
@@ -1913,6 +1978,8 @@ class Component:
                 )
             elif key not in (kind, "when", LIES_OVER, *PART_KEYS[kind]):
                 self._shape(f"{where}.{key}", f"the {kind} `{part.name}` takes no `{key}`")
+            elif key == slot_width.FALLBACK_WIDTH and "width" in spec:
+                self._shape(f"{where}.{key}", slot_width.two_widths(part.name))
         connects = kind == "line" and "connect" in spec
         for key in REQUIRED.get(kind, ()):
             if key not in spec and not connects:
@@ -1921,7 +1988,7 @@ class Component:
             self._read_connect(part)
         if "when" in spec:
             self._read_when(f"{where}.when", spec["when"])
-        for key in GEOMETRY:
+        for key in (*GEOMETRY, slot_width.FALLBACK_WIDTH):
             if key in spec and key in PART_KEYS[kind]:
                 self._number(f"{where}.{key}", spec[key], fm.LENGTH)
         if kind in PRIMITIVES:
@@ -2061,7 +2128,7 @@ class Component:
                     )
                 elif ours in self.runs and self.draws is not None:
                     # A brand's drawing that passes it on takes none of its runs, which asks
-                    # the brand's owner for attention (DEC-012 points 2 and 8).
+                    # the brand's releaser for attention (DEC-012 points 2 and 8).
                     self.runs_passed.setdefault(ours, f"{where}.fields.{theirs}")
                 elif ours in self.runs:
                     self._shape(
@@ -2079,7 +2146,10 @@ class Component:
     def _read_repeat(self, part: Part) -> None:
         where = f"parts.{part.name}"
         listed = part.spec["repeat"]
-        if not _is_field(listed, self.lists):
+        issue = catalogue.repeat_issue(part.name, listed, self.catalogue)
+        if issue is not None:
+            self._issue(issue[0], f"{where}.repeat", issue[1])
+        elif listed != catalogue.CASES and not _is_field(listed, self.lists):
             self._shape(f"{where}.repeat", f"repeats over `{listed}`, which is no list field")
         elif listed in self.path_lists:
             self._shape(
@@ -2121,6 +2191,10 @@ class Component:
                     lambda w, text: self._formula(w, text, fm.LENGTH, by_place=True),
                     nothing=True,
                 )
+            elif key == "sizes":
+                self._switched(at, value, self._sizes)
+            elif key == FLEX_WRAP and operators[0] != "row":
+                self._shape(at, wrapping_checks.on_a_column(part.name))
             elif key in OPERATOR_WORDS:
                 self._switched(at, value, self._words(WORDS[key]))
             else:
@@ -2134,6 +2208,26 @@ class Component:
             )
         if CROSS_SIZE in settings:
             self._read_cross_size(part)
+        if FLEX_WRAP in settings or "sizes" in settings:
+            for issue in wrapping_checks.problems(
+                part.name,
+                part.operator,
+                settings,
+                cross_size=CROSS_SIZE,
+                sets=self._choices,
+                taken=self._chosen,
+                described=_described,
+                reads_height=lambda text, chosen: self.reads_across(part, text, chosen),
+            ):
+                self._issue(*issue)
+
+    def _sizes(self, where: str, value: Any) -> None:
+        """`sizes`: one of its words, or a formula that gives a length, the width a row that
+        wraps gives each item that asks for none (DEC-093 point 2)."""
+        if fm.is_formula(value):
+            self._formula(where, value, fm.LENGTH)
+        else:
+            self._words(WORDS["sizes"])(where, value)
 
     def _read_trunk(self, part: Part) -> None:
         """The end field of its list at which the ties a part draws share a trunk (DEC-043
@@ -2407,7 +2501,10 @@ class Component:
                     "no arrangement field and no end field",
                 )
                 continue
-            if listed not in self.repeats_over:
+            repeats = (p.spec.get("repeat") for p in self.parts.values() if p.kind == "repeat")
+            if listed not in self.repeats_over and not catalogue.drawn_through_cases(
+                listed, self.catalogue, repeats
+            ):
                 self._shape(
                     where, f"declares fields for `{listed}`, over which no part of it repeats"
                 )
@@ -2812,7 +2909,7 @@ class Component:
         `$ref` leads to a marked schema; a marked field holds a path or a list of paths
         (`paths_problem`). Each field or such slot whose schema admits a list of entries that
         are not mappings, and that carries neither the mark of runs nor that of paths, asks
-        the component's owner for attention (`LIST_UNMARKED`): such a list holds no items,
+        the component's releaser for attention (`LIST_UNMARKED`): such a list holds no items,
         runs or paths. A field that holds a top's pages holds pages, which the check reads
         as mappings, so it takes none. A top's own drawing of a layout, and a brand's, leave
         all of this to the top that declares it."""
@@ -2858,7 +2955,7 @@ class Component:
                 if problem is not None:
                     self._shape(f"{at}.{PATHS}", problem)
             elif (
-                _is_list(schema)
+                is_list(schema)
                 and RUNS not in schema
                 and schema.get(PAGES) is not True
                 and _admits_texts(schema, root)
@@ -2873,6 +2970,26 @@ class Component:
                         "as an item's id or a path's check, reaches what it holds",
                     )
                 )
+
+    # -- the catalogue's list
+
+    def _read_catalogue(self, data: Mapping[str, Any]) -> None:
+        """The list field the component marks as its catalogue's (DEC-092 point 1): a top's
+        own list field, one at most, that holds no pages, the mark directly on it, never below
+        a field (`catalogue.mark_problems`). A top's own drawing of a layout, and a brand's,
+        leave this to the top that declares it."""
+        if self.layout is not None or self.draws is not None:
+            return
+        pages = {name for name in self.lists if self.fields[name].get(PAGES) is True}
+        for where, message in catalogue.mark_problems(
+            self.fields,
+            data.get("fields"),
+            self.lists,
+            pages,
+            top=self.top,
+            marks_below=lambda schema, at: _marks_below(schema, at, catalogue.MARK),
+        ):
+            self._shape(where, message)
 
     # -- values, which may switch on an option
 
@@ -2891,7 +3008,7 @@ class Component:
         them (DEC-012 point 2), and its runs' signs and grounds (DEC-036 point 3). It names
         each of their words and no other. In a brand's
         drawing, a word it leaves out is one the drawing does not take, which asks the
-        brand's owner for attention and never fails (`switch_gaps`, DEC-009 point 9, DEC-012
+        brand's releaser for attention and never fails (`switch_gaps`, DEC-009 point 9, DEC-012
         point 8); a word the top does not declare still fails."""
         if not (isinstance(value, Mapping) and SWITCH in value):
             check(where, value)
@@ -3257,12 +3374,12 @@ def unread_token_findings(
     """A finding for each component token `component` declares that its file reads nowhere
     (DEC-035 point 9), in its file `file` of the library version `library`. A brand's value
     for it is only wasted, so none fails. In an experimental component it asks the
-    library's owner for attention, since the component may drop the token at once; in a
+    library's releaser for attention, since the component may drop the token at once; in a
     stable or deprecated one it states a fact, since the token stays until the library's
     next major (DEC-035 point 6). A brand's drawing carries no status, so one of its tokens
     is kept only where it is among `kept`, the tokens its brand gives a value or opens,
-    which it states as a fact, and asks the brand's owner for attention otherwise (DEC-034
-    point 8, DEC-044 point 4). The owner is named by `said`, the library as a message names
+    which it states as a fact, and asks the brand's releaser for attention otherwise (DEC-034
+    point 8, DEC-044 point 4). The releaser is named by `said`, the library as a message names
     it, by its name and its place (DEC-084 point 4), else by its name."""
     name = component.use.partition("/")[0]
     said = said or f"`{name}`"
@@ -3290,7 +3407,7 @@ def unread_token_findings(
                 where=f"{TOKENS}.{path.rpartition('.')[2]}",
                 fix="" if promised else "read it where a part draws, or take it out of `tokens`",
                 library=library,
-                who="" if promised else f"the owner of {said}",
+                who="" if promised else f"the releaser of {said}",
             )
         )
     return found
@@ -3335,7 +3452,7 @@ def own_drawing_findings(component: Component, *, file: str, library: str) -> li
     """A call for attention for each break, in a top's own drawing of a layout, of the rule
     that names what shows a field after the field (`Component.field_breaks`, DEC-034 point
     5), in its file `file` of the version `library`: what the field shows would take
-    another trace id under a brand's drawing. It names the top's owner, and never fails,
+    another trace id under a brand's drawing. It names the top's releaser, and never fails,
     since the drawing was accepted before the rule."""
     drawings = [("", component)] if component.drawn is not None else []
     drawings += [(f"layouts.{name}.", each) for name, each in sorted(component.drawings.items())]
@@ -3347,7 +3464,7 @@ def own_drawing_findings(component: Component, *, file: str, library: str) -> li
             file=file,
             where=f"{at}{where}",
             fix="name the part that shows each field after the field, in a version of its own",
-            who="the top's owner",
+            who="the top's releaser",
             library=library,
         )
         for at, drawing in drawings
@@ -3382,7 +3499,8 @@ class Context:
     A context that computes no scene takes the stand-ins and no state: what it judges reads
     no text. One given no sizes knows no size axis. Its `choice` says which drawing draws
     each instance of a layout, and `misfits` keeps, by its trace, what each instance a
-    brand's drawing drew gives that the drawing does not take (`Instance.misfit`)."""
+    brand's drawing drew gives that the drawing does not take (`Instance.misfit`). Its
+    `cases` are the piece's settings of the cases its catalogue draws (DEC-092 point 2)."""
 
     def __init__(
         self,
@@ -3391,12 +3509,16 @@ class Context:
         facts: Facts | None = None,
         sizes: Sizes | None = None,
         choice: Choice | None = None,
+        cases: catalogue.Settings | None = None,
     ) -> None:
         self.env = env
         self.language = language
         self.facts = facts if facts is not None else stand_ins("")
         self.sizes = sizes if sizes is not None else Sizes()
         self.choice = choice if choice is not None else Choice()
+        # The piece's settings of its catalogue's cases, each listed component's normal
+        # case alone where it names none (DEC-092 point 2).
+        self.cases = cases if cases is not None else catalogue.Settings()
         self.misfits: dict[str, str] = {}
         # How many pages are placed so far, which numbers the next (`next_page`).
         self.placed_pages = 0
@@ -3549,7 +3671,7 @@ class Context:
                         fix=f"mark the field `{PATHS}: true` where its entries are paths, or "
                         "give its `items` the type `object`, where they are items",
                         library=self.library(use),
-                        who="the component's owner",
+                        who="the component's releaser",
                         extra={"component": use},
                     )
                 )
@@ -3591,6 +3713,11 @@ class Context:
             issues.append(
                 ("component-shape", SMALLEST_TEXT, "declares a smallest text size, and is a "
                  "drawing: the piece's top alone declares it, and no brand gives it")
+            )  # fmt: skip
+        if CARRIES_POSITION in data:
+            issues.append(
+                ("component-shape", CARRIES_POSITION, "declares whether its current copy "
+                 "carries the position, and is a drawing: the piece's top alone declares it")
             )  # fmt: skip
         draws = data.get(DRAWS)
         top_use = draws.get("top") if isinstance(draws, Mapping) else None
@@ -3802,17 +3929,6 @@ class Context:
 
 
 @dataclass(frozen=True)
-class Arrangement:
-    """A list's items along one axis: each item's offset and size, the size they ask for
-    together, and, along the line, the length its gaps take."""
-
-    offsets: tuple[float, ...]
-    sizes: tuple[float, ...]
-    asked: float
-    gaps: float = 0.0
-
-
-@dataclass(frozen=True)
 class Shortfall:
     """A size an instance gets that is less than it asks for: the size, what it gets, and
     what it asks for, None where it asks for more than zero, for the reason `why` gives
@@ -3881,6 +3997,11 @@ class Node:
     unvalued: str = ""
     # A sign: the outline of its instance's concept's sign (DEC-036 point 2).
     outline: Outline | None = None
+
+    def gives(self, size: str) -> tuple[str, Any] | None:
+        """The key path and the formula by which the part gives its place or its `size`; None
+        where it gives none (`slot_width.given`)."""
+        return slot_width.given(self.part.name, self.part.kind, self.part.spec, size, self.child)
 
     @property
     def line_height(self) -> float:
@@ -3981,6 +4102,7 @@ class Instance:
         through_pages: bool = False,
         by_content: bool = True,
         tie: ListFields | None = None,
+        one_item: bool = False,
     ) -> None:
         self.ctx = ctx
         # A brand's drawing draws it in place of its top's own, where the choice says so.
@@ -4006,6 +4128,9 @@ class Instance:
         self.parent = parent
         self.part_name = part
         self.is_item = is_item  # an item its parent's list draws
+        # Drawn as a list's one item, as a catalogue's case is, so its place reads 1
+        # (DEC-092 point 1).
+        self.one_item = one_item
         self.position = 0  # its place among the items its list draws, from 0
         # The word each arrangement field of its list takes on it, where it is an item.
         self.arranged: dict[str, str] = {}
@@ -4709,10 +4834,15 @@ class Instance:
             node.present = False
             return
         component = self._component(node, placed["use"], trace, by_content=True)
+        # What a catalogue's case places carries the source of each key the case sets, and
+        # is drawn as a list's one item (DEC-092 points 1 and 5).
+        case = placed if isinstance(placed, catalogue.Given) else None
         if component is not None:
             node.child = Instance(
                 self.ctx, component, placed, trace=trace, content_path=self.field_path(name),
-                parent=self, part=node.part.name, through_pages=name in self.component.pages,
+                sources=case.sources if case is not None else None, parent=self,
+                part=node.part.name, through_pages=name in self.component.pages,
+                one_item=case is not None and case.one_item,
             )  # fmt: skip
 
     def _build_items(self, node: Node, trace: str) -> None:
@@ -4736,9 +4866,10 @@ class Instance:
         part's `draw` does. A piece's own pattern is judged where it is drawn."""
         spec = node.part.spec
         name = spec["repeat"]
-        listed = self.given.get(name)
+        cases = name == catalogue.CASES
+        listed = self._cases(node, trace) if cases else self.given.get(name)
         listed = listed if isinstance(listed, list) else []
-        path = self.field_path(name)
+        path = None if cases else self.field_path(name)
         declared = self.component.list_fields.get(name, ListFields(None, {}))
         ties = declared if declared.ends is not None else None
         chosen = self._list_component(node, declared, trace)
@@ -4749,6 +4880,8 @@ class Instance:
         for index, item in enumerate(listed, start=1):
             key = item.get("id") if isinstance(item, Mapping) else None
             step = f"[{key}]" if key is not None else f"#{index}"
+            # An entry of `:cases` takes its item's step in the marked list (DEC-092 point 5).
+            step = item.step or step if isinstance(item, catalogue.Given) else step
             at = f"{trace}{step}"
             if not isinstance(item, Mapping) or key in seen:
                 self._note(
@@ -4762,6 +4895,8 @@ class Instance:
                 seen.add(key)
             given: Mapping[str, Any] = item
             sources: dict[str, str] = {}
+            if isinstance(item, catalogue.Given):
+                sources = dict(item.sources)
             if "use" in item:
                 component = self._component(node, item["use"], at, by_content=True)
             elif chosen is not None:
@@ -4785,6 +4920,7 @@ class Instance:
                 self.ctx, component,
                 {k: v for k, v in given.items() if k not in declared.keys},
                 trace=at, content_path=None if path is None else f"{path}{step}",
+                paths=item.paths if isinstance(item, catalogue.Given) else None,
                 sources=sources, parent=self, part=node.part.name, is_item=True,
                 place_colour=place, through_pages=name in self.component.pages, tie=ties,
             )  # fmt: skip
@@ -4798,6 +4934,27 @@ class Instance:
                 if field_name not in claimed:
                     instance.end_values[which] = item.get(field_name)
             node.items.append(instance)
+
+    def _cases(self, node: Node, trace: str) -> list[catalogue.Given]:
+        """What `:cases` holds for this instance (`catalogue.entries`, DEC-092 point 5), from
+        the list its component marks as its catalogue's, as its content gives it, and the
+        component its list's component field names; empty where it marks none."""
+        name = self.component.catalogue
+        listed = self.given.get(name) if name is not None else None
+        if name is None or not isinstance(listed, list):
+            return []
+        declared = self.component.list_fields.get(name, ListFields(None, {}))
+        return catalogue.entries(
+            listed,
+            name=name,
+            trace=trace,
+            path=self.field_path(name),
+            by_field=self._list_component(node, declared, trace),
+            drawing_of=lambda use, at: self._component(node, use, at, by_content=True),
+            note=lambda at, message: self._note("content-shape", message, where=at, given=name),
+            settings=self.ctx.cases,
+            content=CONTENT,
+        )
 
     def _places(self, node: Node, count: int) -> list[tuple[str, str] | None]:
         """The family the part gives each of the `count` places its list draws, in turn, and
@@ -5107,7 +5264,7 @@ class Instance:
     def _compute(self, cell: tuple[str, ...]) -> Any:
         kind, name = cell[0], cell[1]
         if kind == "size":
-            return _held_at_zero(self._size(name))  # no frame below zero (DEC-073 point 3)
+            return held_at_zero(self._size(name))  # no frame below zero (DEC-073 point 3)
         if kind == "stretch":
             return self._stretch(name)
         if kind == "preferred":
@@ -5126,7 +5283,7 @@ class Instance:
             return self.number(f"values.{name}", self.component.values[name])
         if kind == "part":
             value = self._geometry(name, cell[2])
-            return _held_at_zero(value) if cell[2] in ("width", "height") else value
+            return held_at_zero(value) if cell[2] in ("width", "height") else value
         if kind == "lines":
             return self._lines(name)
         if kind == "points":
@@ -5174,6 +5331,8 @@ class Instance:
                 if at is None:
                     raise Fault()  # refused when the component was read
                 return float(at[0] if ref.name == "place" else at[1])
+            if self.one_item:
+                return 1.0
             if not self.is_item or self.parent is None:
                 message = f"{self.trace}: {self.component.use} reads :{ref.name} but is no item"
                 raise self._fail("formula-reach", message)
@@ -5215,6 +5374,9 @@ class Instance:
             return self.parent.get("part", self.part_name, size)
         if self.is_item:
             part = self.parent.nodes[self.part_name].part
+            row = self.parent.wrapped_row(self.part_name)
+            if row is not None and size == part.cross and row.keeps_heights():
+                return self.get("preferred", size)
             axis = "main" if size == part.main else "cross"
             return self.parent.get(axis, self.part_name).sizes[self.position]
         placed = self.parent.get("part", self.part_name, size)
@@ -5272,8 +5434,26 @@ class Instance:
         raw = part.settings.get(CROSS_SIZE)
         if raw is None or self.component.ties(part) is not None:
             return None
+        if self.wrapped_row(name) is not None:
+            return None  # a row that wraps gives none, which was refused (DEC-093 point 2)
         where, value, _ = self.pick(f"parts.{name}.{part.operator}.{CROSS_SIZE}", raw)
         return where if value is not None else None
+
+    def wrapped_row(self, name: str) -> wrapped_rows.Row | None:
+        """The list `name` where it is a row that lays its items on as many lines as they need
+        at this instance, by `flex-wrap: wrap` (DEC-093 point 1); else None. A column and a
+        list of pages or of ties, on which `flex-wrap` was refused, never wrap."""
+        node = self.nodes[name]
+        part, listed = node.part, node.part.spec.get("repeat")
+        if (
+            part.operator != "row"
+            or FLEX_WRAP not in part.settings
+            or self.component.ties(part) is not None
+            or (isinstance(listed, str) and listed in self.component.pages)
+            or self.setting(name, FLEX_WRAP) != WRAP
+        ):
+            return None
+        return wrapped_rows.Row(name, part.spec, part.settings, node.items, self, self._fail)
 
     def _is_sized(self, size: str) -> bool:
         """Whether this instance is an item its list sizes across its line by place, and
@@ -5306,7 +5486,7 @@ class Instance:
         read, stays the size it asks for, so what this instance asks for is unchanged."""
         node = self.nodes[name]
         drawn = [each for each, other in self.nodes.items() if other.present]
-        if drawn[-1:] != [name] or node.child is None or size in node.part.spec:
+        if drawn[-1:] != [name] or node.child is None or node.gives(size) is not None:
             return 0.0  # only a `use` or a `slot` part places a component, its `child`
         return self.get("stretch", size)
 
@@ -5336,8 +5516,9 @@ class Instance:
         if part.kind == "text" and not (key == "width" and "width" in spec):
             lines = self.get("lines", name)
             return lines.natural if key == "width" else len(lines.lines) * node.line_height
-        if key in spec:
-            return self.number(where, spec[key])
+        given = node.gives(key)
+        if given is not None:
+            return self.number(*given)
         if part.kind == "image" and key == "height" and node.picture is not None:
             pixels = node.picture.variants[first_variant(node.picture)]["pixels"]
             return self.get("part", name, "width") * pixels["height"] / pixels["width"]
@@ -5389,10 +5570,13 @@ class Instance:
         return value if isinstance(value, str) else default
 
     def setting(self, name: str, key: str) -> str:
-        """A list's operator setting, or its default."""
+        """A list's operator setting, or its default where it gives none of the setting's
+        words, such as a length under `sizes`, which a row that wraps alone reads
+        (`wrapped_rows.Row.length_of`)."""
         part = self.nodes[name].part
         where = f"parts.{name}.{part.operator}.{key}"
-        return self.word(where, part.settings.get(key), WORDS[key][0])
+        word = self.word(where, part.settings.get(key), WORDS[key][0])
+        return word if word in WORDS[key] else WORDS[key][0]
 
     def _arrange(self, name: str, axis: str) -> Arrangement:
         """A list's items laid out along its line (`main`) or across it (`cross`). Along
@@ -5403,6 +5587,9 @@ class Instance:
         size and the gap. A list asks for what its items' held sizes come to, and one that
         shares its line for the line it is given, so its items carry the finding (DEC-073
         point 3)."""
+        row = self.wrapped_row(name)
+        if row is not None:
+            return row.along() if axis == "main" else row.across()
         node = self.nodes[name]
         part, items = node.part, node.items
         count = len(items)
@@ -5416,19 +5603,18 @@ class Instance:
             stretched = align == "stretch" and given is not None
             asked = None
             if not stretched:
-                asked = [_held_at_zero(item.get("preferred", size)) for item in items]
+                asked = [held_at_zero(item.get("preferred", size)) for item in items]
             line = given if given is not None else max(asked or [0.0])
             sizes = [line] * count if align == "stretch" else list(asked or [])
             shift = {"center": 0.5, "end": 1.0}.get(align, 0.0)
             offsets = tuple((line - each) * shift for each in sizes)
             return Arrangement(offsets, tuple(sizes), max(asked) if asked else line)
-        raw = part.settings.get("gap")
-        gap = self.number(f"parts.{name}.{part.operator}.gap", raw) if raw is not None else 0.0
+        gap = self.gap(name)
         gaps = gap * max(count - 1, 0)
         sharing = self.setting(name, "sizes")
         shares = self._item_shares(name, items) if sharing == "shares" else []
         if sharing == "own":
-            sizes = [_held_at_zero(item.get("preferred", size)) for item in items]
+            sizes = [held_at_zero(item.get("preferred", size)) for item in items]
         elif given is None:
             how = "equally" if sharing == "equal" else "by its items' weights"
             message = f"{self.trace}/{name}: the list shares its {size} {how}, and is given none"
@@ -5439,7 +5625,7 @@ class Instance:
         else:
             sizes = [(given - gaps) / count] * count if count else []
         asked = sum(sizes) + gaps
-        sizes = [_held_at_zero(each) for each in sizes]
+        sizes = [held_at_zero(each) for each in sizes]
         free = given - asked if given is not None else 0.0
         justify = self.setting(name, "justify-content")
         if justify == "space-between" and count > 1 and free > 0:
@@ -5450,6 +5636,13 @@ class Instance:
             offsets.append(at)
             at += each + gap
         return Arrangement(tuple(offsets), tuple(sizes), asked, gaps)
+
+    def gap(self, name: str) -> float:
+        """The space between two items of the list `name` along its line, and between two
+        lines of a row that wraps (DEC-093 point 3); zero where it gives none."""
+        part = self.nodes[name].part
+        raw = part.settings.get("gap")
+        return self.number(f"parts.{name}.{part.operator}.gap", raw) if raw is not None else 0.0
 
     def _sized_across(self, name: str, given: float | None) -> Arrangement:
         """A list's items across its line, each the size its `cross-size` gives at the
@@ -6254,13 +6447,11 @@ class Instance:
                 node = self.nodes.get(ref.steps[0].name)
                 if node is not None and _connects(node):
                     return chosen, str(value)
-                part = node.part if node is not None else None
-                if part is not None and len(ref.steps) == 1:
+                if node is not None and len(ref.steps) == 1:
                     for key in GEOMETRY:
-                        if found is None and key in part.spec and key in PART_KEYS[part.kind]:
-                            found = self._reads_line(
-                                f"parts.{part.name}.{key}", part.spec[key], seen
-                            )
+                        given = node.gives(key) if key in PART_KEYS[node.part.kind] else None
+                        if found is None and given is not None:
+                            found = self._reads_line(*given, seen)
             if found is not None:
                 return found
         return None
@@ -6703,10 +6894,15 @@ class Instance:
         name = self.part_name
         node = parent.nodes[name]
         part = node.part
-        where = f"parts.{name}.{size}"
-        raw = part.spec.get(size)
+        where, raw = node.gives(size) or (f"parts.{name}.{size}", None)
         rests = raw is not None and parent.rests_on_placing(where, raw)
-        if self.is_item and size == part.main:
+        row = parent.wrapped_row(name) if self.is_item else None
+        length = row.length_of(self) if row is not None and size == part.main else None
+        if length is not None:
+            _, value, _ = parent.pick(*length)
+            by = f"by the length of its row `{name}`, `{value}`"
+            rests = parent.rests_on_placing(*length)
+        elif self.is_item and size == part.main:
             line = parent.get("part", name, size)
             gaps = parent.get("main", name).gaps
             by = (
@@ -6715,7 +6911,7 @@ class Instance:
             )
             rests = rests or line > 0.0  # more items than its gaps leave room for
         elif self.is_item:
-            line = parent.get("part", name, size)
+            line = row.stretched_to(self) if row is not None else parent.get("part", name, size)
             by = f"by its list `{name}`, which stretches it across its line of {_said(line)} px"
         else:
             _, value, _ = parent.pick(where, raw)
@@ -6742,9 +6938,13 @@ class Instance:
             return False
         if self._is_forms_page or self.tie is not None:
             return True
-        part = parent.nodes[self.part_name].part
+        node = parent.nodes[self.part_name]
+        part = node.part
         if not self.is_item:
-            return size in part.spec
+            return node.gives(size) is not None
+        row = parent.wrapped_row(self.part_name)
+        if row is not None and size == part.main:
+            return row.length_of(self) is not None
         if size == part.main:
             return parent.setting(self.part_name, "sizes") != "own"
         sized = parent.sized_by_place(self.part_name) is not None
@@ -6821,8 +7021,9 @@ class Instance:
                 for end in ends
                 if end in spec
             )
-        if key in spec:
-            return self.rests_on_placing(f"parts.{name}.{key}", spec[key], seen)
+        given = node.gives(key)
+        if given is not None:
+            return self.rests_on_placing(*given, seen)
         if key in ("x", "y") or not node.present:
             return False
         if part.kind in ("text", "image"):
@@ -7052,11 +7253,6 @@ def _said(value: float) -> str:
     return f"{trunks.held(value):g}"
 
 
-def _held_at_zero(size: float) -> float:
-    """A size of a frame, held at zero where it comes out below (DEC-073 point 3)."""
-    return max(size, 0.0)
-
-
 def _width(line: _Line | None) -> float:
     return line.width if line is not None else 0.0
 
@@ -7277,6 +7473,15 @@ def smallest_text(ctx: Context, top: str) -> SmallestText | None:
     if component is None or component.draws is not None:
         return None
     return SmallestText(top, ctx.library(top), dict(component.smallest_text))
+
+
+def carries_position(top: Mapping[str, Any] | None) -> bool:
+    """Whether the current copy of a piece the top `top` starts carries the piece's position,
+    from the top's data as its file holds it, None where it cannot be read: only where it
+    declares `true` (DEC-085 point 3). A top that declares nothing, or a value of another
+    shape, which is the component's own finding (`Component._read_carries_position`), leaves
+    the position out, so a copy keeps the name a page links."""
+    return top is not None and top.get(CARRIES_POSITION) is True
 
 
 def page_heights(top: Instance) -> dict[str, PageHeight]:

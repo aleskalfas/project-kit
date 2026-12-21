@@ -1,6 +1,6 @@
 """The command's interpreter: the plain form of TOML the command reads, so it runs on Python
 3.9, which reads no TOML: a table's header and its `name = value` lines, each value a
-number, a string, or a list of strings on one line.
+number, a boolean, a string, or a list of strings on one line.
 """
 
 from __future__ import annotations
@@ -15,9 +15,11 @@ _KEY_VALUE = re.compile(
 
 
 def value(text: str) -> Any:
-    """A value in the plain form: a number, a string, or a list of strings on one line;
-    `None` for any other."""
+    """A value in the plain form: a number, a boolean, a string, or a list of strings on one
+    line; `None` for any other."""
     text = re.sub(r"\s+#.*$", "", text.strip())
+    if text in ("true", "false"):
+        return text == "true"
     if re.fullmatch(r"[+-]?[0-9][0-9_]*", text):
         return int(text.replace("_", ""))
     if re.fullmatch(r'"[^"]*"|\'[^\']*\'', text):

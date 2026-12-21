@@ -1,10 +1,11 @@
 """The command's interpreter: the counter's side of the command, its run and its part of the
-full answer ([software-engineering-python:DEC-001-python-floor] points 4, 5, 7 and 9).
+full answer ([software-engineering-python:DEC-001-python-floor] points 4, 5, 7, 9 and 12).
 
 The counter (`counter.py`), run by the project's interpreter, measures each file's lines and
-each function's statements, complexity and parameters, and reads the forms of suppression
-the files hold. Each measure goes out with its limit in force. pytest's settings say what the
-counter takes for a test, read in the plain form of TOML or as an ini file.
+each function's statements, complexity and parameters, holds comment blocks and docstrings to
+their caps, and reads the forms of suppression the files hold. Each measure goes out with its
+limit in force, and the counter is handed the caps' numbers in force. pytest's settings say
+what the counter takes for a test, read in the plain form of TOML or as an ini file.
 """
 
 from __future__ import annotations
@@ -41,7 +42,12 @@ def part(
         return answer.Part(missing=[tools.missing(environment, answer.COUNTER, install)]), []
     if not files:
         return answer.Part(), []
-    document = {"tree": str(tree), "files": files, "tests": read_tests(tree)}
+    document = {
+        "tree": str(tree),
+        "files": files,
+        "tests": read_tests(tree),
+        "caps": {name: values[name] for name in answer.CAPS},
+    }
     counted = {
         "measures": [],
         "exceptions": [],

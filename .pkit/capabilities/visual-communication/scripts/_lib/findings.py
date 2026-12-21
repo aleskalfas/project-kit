@@ -6,7 +6,7 @@ where it lies: in a file the project can correct, it takes the level its record
 sets. In a library version the project does not correct, a failing finding asks
 for attention instead, and names who corrects it (DEC-002 point 7):
 
-- in a released version, still as it was released, the library's owner, in a new
+- in a released version, still as it was released, the library's releaser, in a new
   release;
 - in a copy of a library the capability ships, released or not, whoever maintains
   the capability, since the command that brings the library in writes it as it is
@@ -106,7 +106,7 @@ def level_where(finding: Finding, released: bool, *, shipped: bool = False) -> s
 
     A finding that would fail asks for attention instead in a library version the
     project does not correct: a released one (`released`), which only the library's
-    owner corrects, in a new release; or a copy of a library the capability ships
+    releaser corrects, in a new release; or a copy of a library the capability ships
     (`shipped`), which only whoever maintains the capability corrects.
     """
     if finding.level == FAILS and finding.library and (released or shipped):
@@ -114,16 +114,16 @@ def level_where(finding: Finding, released: bool, *, shipped: bool = False) -> s
     return finding.level
 
 
-def owner_of(library: str, *, shipped: bool = False, said: str = "") -> str:
+def releaser_of(library: str, *, shipped: bool = False, said: str = "") -> str:
     """Who corrects a finding in the library version `library` (`<name>@<version>`)
     that the project does not correct: whoever maintains the capability, in a copy of
-    a library it ships (`shipped`); else the library's owner, in a new release. `said` names
-    the library as a message names it, by its place too (DEC-084 point 4), where the caller
-    knows its place; else it is named by its name."""
+    a library it ships (`shipped`); else the library's releaser, in a new release.
+    `said` names the library as a message names it, by its place too (DEC-084 point 4),
+    where the caller knows its place; else it is named by its name."""
     named = said or f"`{library.partition('@')[0]}`"
     if shipped:
         return f"whoever maintains the capability, who corrects {named} where it is authored"
-    return f"the owner of {named}, who corrects it in a new release"
+    return f"the releaser of {named}, who corrects it in a new release"
 
 
 def as_read(
@@ -131,13 +131,13 @@ def as_read(
 ) -> tuple[Finding, str]:
     """A finding as it reads where it lies, with its level there (`level_where`).
     A failing finding that asks for attention instead names who corrects it
-    (`owner_of`, DEC-002 point 7, DEC-005 point 14, DEC-013 point 6). `released`
+    (`releaser_of`, DEC-002 point 7, DEC-005 point 14, DEC-013 point 6). `released`
     says whether its version is released and still as it was released; `shipped`,
     whether it is a copy of a library the capability ships, other than a released
     copy whose files no longer match its hash; `said`, the library as a message names it."""
     level = level_where(finding, released, shipped=shipped)
     if level != finding.level:
-        who = owner_of(finding.library, shipped=shipped, said=said)
+        who = releaser_of(finding.library, shipped=shipped, said=said)
         return replace(finding, who=who), level
     return finding, level
 

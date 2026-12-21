@@ -65,3 +65,7 @@ preferred:
 smallest-text:
   screen: 11
   paper: 10.67
+
+# Other pages link or embed a figure, and a link cannot follow a name that moves, so its
+# current copy keeps its name, with no position in its series (DEC-085 point 3).
+copy-carries-position: false

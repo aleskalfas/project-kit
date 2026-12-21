@@ -97,8 +97,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from _lib import catalogue, names, signs
 from _lib import formula as fm
-from _lib import names, signs
 from _lib.env import Env
 from _lib.findings import ATTENTION, FACT, Finding
 from _lib.layout import (
@@ -313,6 +313,7 @@ def compute_scene(
     facts: Facts,
     sizes: Sizes | None = None,
     choice: Choice | None = None,
+    cases: catalogue.Settings | None = None,
 ) -> SceneResult:
     """The scene of a piece in one language and size combination, with what computing it
     found. `facts` fills the facts of its export, and no caller takes one by default (DEC-016
@@ -320,9 +321,10 @@ def compute_scene(
     (DEC-021 point 3); none where it is not given. `choice` says which drawing draws each
     instance of a layout, the piece's for every scene, and the scene states, at the piece,
     each instance it leaves to its top's own drawing (DEC-034 point 6); with none, every
-    top draws its own layouts. Raises `MissingFont`, or `MissingGlyph`, before anything is
-    laid out."""
-    ctx = Context(env, language, facts, sizes, choice)
+    top draws its own layouts. `cases` are the piece's settings of the cases its catalogue
+    draws, each listed component's normal case alone where it is not given (DEC-092 point
+    2). Raises `MissingFont`, or `MissingGlyph`, before anything is laid out."""
+    ctx = Context(env, language, facts, sizes, choice, cases)
     for trace, why in sorted(ctx.choice.refused.items()):
         message = (
             f"{trace} is drawn by its top's own drawing, in every language and at every size: "
@@ -482,9 +484,9 @@ class _Emitter:
         )
 
     def _source(self, instance: Instance, node: Node, key: str) -> str:
-        spec = node.part.spec
-        if key in spec and not (node.part.kind == "text" and key == "height"):
-            return instance.source(f"parts.{node.part.name}.{key}", spec[key])
+        given = node.gives(key)
+        if given is not None and not (node.part.kind == "text" and key == "height"):
+            return instance.source(*given)
         if node.child is not None and key in ("width", "height"):
             # A stretch its instance passes on sets the size, beside what the child asks, and
             # the engine sets the height a child asks for through its physical size.
@@ -668,7 +670,7 @@ class _Emitter:
                         f"which shows in no colour: {why} paints it with a role",
                         where=element.id,
                         fix="give the run a style its component paints from its colour family, "
-                        "or drop the override; or ask the owner of what paints the style to "
+                        "or drop the override; or ask the releaser of what paints the style to "
                         "paint it from a colour family",
                         who="the piece's author",
                     )
@@ -834,18 +836,22 @@ class _Emitter:
     def _items(self, element: Element, instance: Instance, node: Node) -> None:
         """A list's items, each a group in its frame. An item's size across its line that a
         `cross-size` gives names what a part's formula names as its source (DEC-038 point
-        6); the engine sets the rest."""
+        6), and so does the width a row that wraps gives by its length an item that asks
+        for none (DEC-093 point 2); the engine sets the rest."""
         name, part = node.part.name, node.part
         sizes = {"width": ENGINE, "height": ENGINE}
         if instance.sized_by_place(name) is not None:
             where = f"parts.{name}.{part.operator}.{CROSS_SIZE}"
             sizes[part.cross] = instance.source(where, part.settings[CROSS_SIZE])
+        row = instance.wrapped_row(name)
         for item in node.items:
             frame = self.ctx.attempt(
                 lambda i=item: instance.item_frame(name, i.position), (0.0, 0.0, 0.0, 0.0)
             )
+            length = row.length_of(item) if row is not None else None
+            width = instance.source(*length) if length is not None else sizes["width"]
             group = self.group(
-                item, (frame[0], frame[1]), (ENGINE, ENGINE), (sizes["width"], sizes["height"])
+                item, (frame[0], frame[1]), (ENGINE, ENGINE), (width, sizes["height"])
             )
             element.children.append(group)
         if instance.component.ties(part) is not None:

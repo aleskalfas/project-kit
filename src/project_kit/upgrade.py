@@ -494,6 +494,14 @@ def run_upgrade(
     click.echo()
     click.echo("Upgrade complete.")
 
+    # What the harness leaves unmet, from the files the transition left: a warning,
+    # never a failure, before the questions (COR-047 point 8). A dry run left the
+    # project's files at the release it leaves, so it reads none.
+    if not dry_run:
+        from project_kit import harness_support
+
+        click.echo(harness_support.report_at_boundary(target_root), nl=False)
+
     # After the transition (COR-061; ADR-065 point 4): every question a data
     # point declares, once the transition is complete and the pin written, asked
     # where a person can answer and named otherwise. No step of the transition.

@@ -6,6 +6,7 @@ and the report of what the project's harness leaves unmet.
   adapter's version bound on the confined run is the runner's tested range, and it answers
   a session's agent withheld tools from the measurement and leaves a helper unanswered;
   it answers that an ask reaches a person at a cost, for the version the trial measured;
+  it leaves unanswered the three requirements a grant reaching a chosen agent rests on;
 - each requirement resolves to exactly one of satisfied, unsatisfied or indeterminate.
   The pass reads files only, so it confirms nothing: silence, an answer for no version or
   for versions it cannot check, and a `supported` or `at-cost` answer are indeterminate,
@@ -54,8 +55,17 @@ HOOKED = Requirement("hooked", "Seen at the hooks", "interposed-runtime")
 
 #: The requirements each shipped adapter leaves unanswered until someone measures them
 #: on its harness, so they read as indeterminate (COR-047 point 3): a helper's tools are
-#: visible only inside a session (ADR-085 point 3).
-UNANSWERED: dict[str, tuple[str, ...]] = {"claude-code": ("helper-withheld-tools",)}
+#: visible only inside a session (ADR-085 point 3), and nobody has yet measured whether
+#: the harness narrows the tool that starts an agent and starts the deployed copy
+#: (COR-079 point 6).
+START_REQUIREMENTS = (
+    "session-agent-start-narrowed",
+    "helper-start-narrowed",
+    "started-agent-is-deployed",
+)
+UNANSWERED: dict[str, tuple[str, ...]] = {
+    "claude-code": ("helper-withheld-tools", *START_REQUIREMENTS)
+}
 
 
 def _shipped_adapters() -> list[str]:
@@ -98,9 +108,13 @@ def _load(path: Path, name: str) -> ModuleType:
     return module
 
 
-def test_the_confined_runs_version_bound_is_the_runners_tested_range() -> None:
+def test_the_confined_runs_version_bound_is_the_runners_tested_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Only the author who ran the probe widens either (COR-047 point 2, ADR-066
     point 12): the declaration claims the versions the runner admits, no more."""
+    # The runner imports its sign-in module by name from its own folder.
+    monkeypatch.syspath_prepend(str(ADAPTERS / "claude-code"))
     runner = _load(ADAPTERS / "claude-code" / "run-agent.py", "claude_code_runner_for_support")
     document = harness_support.load_declaration(REPO, "claude-code")
     assert document is not None
@@ -112,7 +126,8 @@ def test_that_a_session_loads_the_rules_is_reported_indeterminate() -> None:
     """Whether a session holds every layer's loaded files shows only while it runs, so a
     report run from outside every session resolves it indeterminate, never satisfied
     (COR-070 point 6; ADR-076 point 7). Claude Code's answer is at a cost, vouches for no
-    version until a session is observed, and names its runner's gap apart, with #2352."""
+    version until a session is observed, counts a confined run among those that hold the
+    rules, and names apart its runner's gap, a working run's, with #2290 (ADR-123 point 7)."""
     (requirement,) = [
         r for r in harness_support.requirements(REPO) if r.id == "session-loads-rules"
     ]
@@ -121,8 +136,11 @@ def test_that_a_session_loads_the_rules_is_reported_indeterminate() -> None:
     assert document is not None
     answer = document["requirements"]["session-loads-rules"]
     assert (answer["grade"], answer["harness_versions"]) == ("at-cost", [])
-    assert "omitClaudeMd" in answer["cost"] and "#2352" not in answer["cost"]
-    assert "#2352" in answer["evidence"]
+    cost = " ".join(answer["cost"].split())
+    assert "omitClaudeMd" in cost and "#2290" not in cost
+    assert "A confined run loads no CLAUDE.md, and holds every layer's rules" in cost
+    assert "whether a confined run's rules hold after the harness shortens its context" in cost
+    assert "#2290" in answer["evidence"] and "#2352" not in answer["evidence"]
     (report,) = harness_support.report(REPO, ["claude-code"])
     (result,) = [r for r in report.results if r.requirement.id == "session-loads-rules"]
     assert result.result == harness_support.INDETERMINATE
@@ -178,6 +196,27 @@ def test_a_sessions_messaging_address_is_answered_for_the_versions_measured() ->
     (report,) = harness_support.report(REPO, ["claude-code"])
     (result,) = [r for r in report.results if r.requirement.id == "session-messaging-address"]
     assert (result.result, result.grade) == (INDETERMINATE, AT_COST)
+
+
+def test_the_requirements_a_chosen_agents_reach_rests_on_are_declared_and_unanswered() -> None:
+    """COR-079 point 6 names three requirements, each with its observation point: a
+    session's agent is seen from outside a session, a helper only inside one, and which
+    copy a started agent runs only after the run. Claude Code answers none until they are
+    measured, so the report resolves each indeterminate, with no grade."""
+    points = {r.id: r.observation_point for r in harness_support.requirements(REPO)}
+    assert [points[r] for r in START_REQUIREMENTS] == [
+        "out-of-session",
+        "in-session",
+        "out-of-session",
+    ]
+    document = harness_support.load_declaration(REPO, "claude-code")
+    assert document is not None
+    assert not set(START_REQUIREMENTS) & set(document["requirements"])
+    (report,) = harness_support.report(REPO, ["claude-code"])
+    results = {r.requirement.id: r for r in report.results}
+    for requirement in START_REQUIREMENTS:
+        assert (results[requirement].result, results[requirement].grade) == (INDETERMINATE, None)
+        assert "no declaration" in results[requirement].reason
 
 
 # --- resolution -------------------------------------------------------------------------
@@ -414,6 +453,56 @@ def test_the_command_refuses_an_unknown_adapter(
     assert _run(root, monkeypatch, "--adapter", "nowhere").exit_code == 2
     done = _run(root, monkeypatch, "--adapter", "one")
     assert done.exit_code == 1 and "ONE — " in done.stdout
+
+
+# --- at a lifecycle boundary (COR-047 point 8; #1864) ------------------------------------
+
+
+def _rows(text: str) -> list[list[str]]:
+    return [line.split()[:2] for line in text.splitlines() if line.startswith("  ")]
+
+
+def test_the_boundary_report_lists_each_unmet_requirement_under_its_adapter(
+    tmp_path: Path,
+) -> None:
+    root = _project(tmp_path, {"one": ANSWERED, "two": None})
+    text = harness_support.report_at_boundary(root)
+    assert text.startswith("\nHarness requirements — 4 unmet of 4")
+    assert "⚠ a warning: it stops nothing" in text
+    assert "ONE — .pkit/adapters/one/harness-support.yaml" in text
+    assert "TWO — no support declaration" in text
+    assert [row for row in _rows(text) if row[1] in ("outside", "inside")] == [
+        ["unsatisfied", "outside"],
+        ["indeterminate", "inside"],
+        ["indeterminate", "outside"],
+        ["indeterminate", "inside"],
+    ]
+    assert "pkit harness report" in text.split("Commands\n")[1]
+
+
+def test_the_boundary_report_with_no_adapter_lists_every_requirement(tmp_path: Path) -> None:
+    text = harness_support.report_at_boundary(_project(tmp_path, {}))
+    assert "NO ADAPTER — none is registered" in text
+    assert [row for row in _rows(text) if row[1] in ("outside", "inside")] == [
+        ["indeterminate", "outside"],
+        ["indeterminate", "inside"],
+    ]
+
+
+def test_the_boundary_report_says_nothing_where_nothing_is_unmet(tmp_path: Path) -> None:
+    root = _project(tmp_path, {"one": ANSWERED})
+    (root / ".pkit" / "schemas" / "harness-requirements.yaml").write_text(
+        "schema_version: 1\nrequirements: {}\n", encoding="utf-8"
+    )
+    assert harness_support.report_at_boundary(root) == ""
+
+
+def test_a_boundary_report_it_cannot_make_is_a_warning_and_never_raises(tmp_path: Path) -> None:
+    root = _project(tmp_path, {"one": "schema_version: 1\nrequirements:\n  outside: yes\n"})
+    text = harness_support.report_at_boundary(root)
+    assert text.startswith("\n⚠ WARNING: the harness requirements were not reported (")
+    assert ".pkit/adapters/one/harness-support.yaml" in text
+    assert "It stops nothing" in text
 
 
 def test_validate_reports_a_shape_the_schema_refuses_and_passes_silence(tmp_path: Path) -> None:

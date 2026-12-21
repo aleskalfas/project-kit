@@ -106,7 +106,7 @@ pkit:
 > [!WARNING]
 > **Not built yet:** `pkit sync` runs no such check. ADR-034 point 1 decides that every `pkit` command that writes runs it, and #1765 tracks it.
 
-9. Each [adapter](../../../glossary.md#term-adapter--adapter)'s `deploy-agents.sh` deploys the agent definition where its [harness](../../../glossary.md#term-harness--harness) reads it, with each [placeholder](../../../glossary.md#term-placeholder--placeholder) filled from `.pkit/agents/project/overlay.yaml` ([COR-013 point 5](../../../../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit)). The `claude-code` adapter, for one, writes `.claude/agents/<name>.md`.
+9. Each [adapter](../../../glossary.md#term-adapter--adapter)'s `deploy-agents.sh` deploys the agent definition where its [harness](../../../glossary.md#term-harness--harness) reads it, with each [placeholder](../../../glossary.md#term-placeholder--placeholder) filled from `.pkit/agents/project/overlay.yaml` ([COR-013 point 5](../../../../../../.pkit/decisions/core/COR-013-agent-architecture.md#5-adopter-overlay-for-paths-outside-pkit-and-through-an-agent-category-which-agents-an-agent-may-start)). The `claude-code` adapter, for one, writes `.claude/agents/<name>.md`.
 10. The developer runs `pkit validate`. Its `refs` member checks that the agent definition's body cites what its front matter declares ([COR-013 point 3](../../../../../../.pkit/decisions/core/COR-013-agent-architecture.md#3-reference-graph-and-bidirectional-consistency)). It also checks that the agent definition and its storyboard declare each other (COR-016).
 
 **Variants:**

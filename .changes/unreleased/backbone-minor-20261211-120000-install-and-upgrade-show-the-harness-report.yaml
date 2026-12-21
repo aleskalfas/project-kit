@@ -1,0 +1,13 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit init`, and a `pkit upgrade` that moves the project, now print the
+  harness requirements the project's harness leaves unmet once they are
+  done: for each adapter, each `unsatisfied` or `indeterminate` requirement
+  with its title, and `pkit harness report` for each one's grade, cost and
+  reason (COR-047 point 8). It is a warning and changes neither command's
+  exit; a report they cannot make is one warning line naming the cause. A
+  dry run prints none. The CLI and adapters references say so. No migration:
+  nothing a project holds changes.

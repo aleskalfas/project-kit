@@ -1,0 +1,14 @@
+component: product-development
+kind: minor
+body: >
+  The product-development capability gains three records. Its data model keeps every
+  record as YAML bound to the capability's schemas, one file for each
+  thing something else rests on, principles shared and each product in a
+  folder of its own, a principle's id carrying its origin, and a
+  fingerprint asking for a look when what a judgement rests on changes.
+  Its research record saves a researcher's note beside the principle or
+  factor it serves, moving nothing until you judge each study. Its guide
+  record decides the session agent you work with, which has no web tools
+  and never pushes. The first record is refined to match. Nothing is
+  built yet: the commands, the skill and the agents come in later
+  releases.

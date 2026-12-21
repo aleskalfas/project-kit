@@ -6,6 +6,8 @@ date: 2026-10-26
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [project-management:DEC-097-step-back].** Where software-engineering is installed, an entry of the conventions corpus that departs from a line marked blocking at the change's base lands first, in a Task of its own, and a Task whose change must meet, at its base, what a change to the foundation writes steps back. Overturned: point 2's "are also written into that corpus, in the change that builds it" and point 5's "that Task also changes the entry, and a person accepts the changed entry with that Task's change", where software-engineering is installed, for an entry that departs from a line marked blocking at the change's base, which lands first in a Task of its own (DEC-097 point 4); and its Implications' "A Task In Progress waits for a change to the foundation", for a Task whose change must meet, at its base, what the change to the foundation writes, which steps back (DEC-097 point 1). Each passage stays as it stood. The rest stands.
+
 **In plain terms:** vertical slices built at once go wrong when each slice must make the same choice alone, such as which library to use or how the code is laid out. So where the Tasks of new work would share a choice that nothing settles yet, planning goes in two stages. The first plans only the work's foundation: a record of each shared architectural choice, which the person accepts, and then a walking skeleton, a thin slice end to end whose code sets the patterns. Only once the foundation is done does the second stage plan the slices, against records and code that exist. Work whose shared choices are already settled skips the first stage.
 
 ## Context

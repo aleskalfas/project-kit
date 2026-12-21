@@ -1,0 +1,26 @@
+component: software-engineering-python
+kind: minor
+custom:
+  category: Added
+body: >
+  The Python bundle checks types with pyright (DEC-001, #3636). pyright runs
+  from the project's environment over every `.py` and `.pyi` file of the
+  program, at the change and at its base, so a change that breaks a caller it
+  did not touch fails on that caller's file; each diagnostic, at whatever
+  severity, is a finding of the tool `pyright` keyed by its rule. A project's
+  pyright configuration extends the capability's `settings/pyright.json`,
+  standard mode with `# type: ignore` refused, in one line, which
+  `pkit software-engineering check` prints where it is missing; with no
+  pyright configuration at the repository's root, pyright is not run and the
+  check fails with that line. Each editable install of the project's own
+  package is pointed at the tree under check, so the base's callers are typed
+  against the base's code. pyright is missing, with how to install it, where
+  the environment has no `pyright`, no Node runtime of its `nodejs` extra, or
+  an editable install made in another clone. The settings in force for each
+  touched file are resolved as pyright resolves them, so a rule of the
+  bundle's turned off, whether set to a severity or on or off, is a
+  loosening that needs its reason.
+  `# pyright: ignore[<rules>]  # <reason>` excepts a line, one naming no rule
+  is the finding `ignore-names-no-rule`, and `# pyright: basic` or a rule
+  lowered or turned off in a file's comment is a loosening whose reason is
+  the comment on the line above.

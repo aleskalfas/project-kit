@@ -197,6 +197,10 @@
         }
       }
     },
+    "copy-carries-position": {
+      "description": "Whether the current copy of a piece the top starts carries the piece's position in its series, such as `01-pkit.en.default.pdf` (DEC-085 point 3): `true` for a top whose pieces are opened from their folder and read in order, such as a deck, `false` for one whose pieces other pages link or embed, such as a figure or a web page. A top alone declares it, and a top that declares nothing leaves the position out. Changing it breaks, since a page that links a copy would lose it at the piece's next export (DEC-003 point 6).",
+      "type": "boolean"
+    },
     "layouts": {
       "description": "A top component's layouts, by name: one, whose slots name the top's fields; or, where the layouts are the forms its pages take, one or more, each drawing a page with its own parts.",
       "type": "object",
@@ -296,7 +300,7 @@
   },
   "$defs": {
     "field-schema": {
-      "description": "The subset of JSON Schema 2020-12 a component's `fields` takes in format 1 (v3 of the walking skeleton's design): `type`, `properties`, `required`, `items`, `minItems`, `maxItems`, `enum`, `const`, `description`, `x-pkit-prose`, `x-pkit-pages`, `x-pkit-runs`, `x-pkit-paths`, a local `$ref`, and `additionalProperties` only as `false`, which its absence means too. No property takes a reserved key's name.",
+      "description": "The subset of JSON Schema 2020-12 a component's `fields` takes in format 1 (v3 of the walking skeleton's design): `type`, `properties`, `required`, `items`, `minItems`, `maxItems`, `enum`, `const`, `description`, `x-pkit-prose`, `x-pkit-pages`, `x-pkit-runs`, `x-pkit-paths`, `x-pkit-catalogue`, a local `$ref`, and `additionalProperties` only as `false`, which its absence means too. No property takes a reserved key's name.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -425,6 +429,10 @@
         },
         "x-pkit-paths": {
           "description": "The field holds a path, or a list of paths, each naming one file of the repository from its root, which the check finds (visual-communication DEC-056 points 1 and 2). Only one of the component's own fields, or a slot of a layout that draws a page, takes it, and only where its `type` is `string` alone, or `array` alone with `items` of `type: string` alone, neither holding `enum`, `const` or `$ref`, and it takes no runs.",
+          "const": true
+        },
+        "x-pkit-catalogue": {
+          "description": "The field is the list a top marks as its catalogue's, whose items name the components the catalogue draws, each in the cases the piece's settings spread (visual-communication DEC-092 point 1). Only one list field of a top's own fields takes it, and a top marks one at most.",
           "const": true
         },
         "$ref": {
@@ -836,7 +844,7 @@
       }
     },
     "sizes-value": {
-      "description": "`sizes`: one of own, equal, shares, the first the default; or a switch of them on an option of words. `shares` shares the line among the items by their list's weight.",
+      "description": "`sizes`: one of own, equal, shares, the first the default; a formula that gives a length, in a row that wraps alone; or a switch of them on an option of words. `shares` shares the line among the items by their list's weight. A row that wraps takes `own` or a length, a fallback for items that ask for no width (visual-communication DEC-093 point 2).",
       "anyOf": [
         {
           "enum": [
@@ -846,12 +854,15 @@
           ]
         },
         {
+          "$ref": "#/$defs/formula"
+        },
+        {
           "$ref": "#/$defs/sizes-switch"
         }
       ]
     },
     "sizes-switch": {
-      "description": "A switch of `sizes` words on an option of words.",
+      "description": "A switch of `sizes` words or lengths on an option of words.",
       "type": "object",
       "required": [
         "by"
@@ -868,6 +879,40 @@
       },
       "additionalProperties": {
         "$ref": "#/$defs/sizes-value"
+      }
+    },
+    "flex-wrap-value": {
+      "description": "`flex-wrap`: one of nowrap, wrap, the first the default; or a switch of them on an option of words. A row that says `wrap` lays its items on as many lines as they need, against the width its part gives it; a column and a list of pages take none (visual-communication DEC-093 point 1).",
+      "anyOf": [
+        {
+          "enum": [
+            "nowrap",
+            "wrap"
+          ]
+        },
+        {
+          "$ref": "#/$defs/flex-wrap-switch"
+        }
+      ]
+    },
+    "flex-wrap-switch": {
+      "description": "A switch of `flex-wrap` words on an option of words.",
+      "type": "object",
+      "required": [
+        "by"
+      ],
+      "minProperties": 2,
+      "propertyNames": {
+        "$ref": "defs.schema.json#/$defs/name"
+      },
+      "properties": {
+        "by": {
+          "description": "The option of words the value switches on, or the size axis, by its marked name.",
+          "$ref": "#/$defs/chooser"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/flex-wrap-value"
       }
     },
     "marker-value": {
@@ -1502,6 +1547,9 @@
         },
         "sizes": {
           "$ref": "#/$defs/sizes-value"
+        },
+        "flex-wrap": {
+          "$ref": "#/$defs/flex-wrap-value"
         }
       }
     },
@@ -1832,7 +1880,17 @@
         },
         "height": {
           "$ref": "#/$defs/number-value"
+        },
+        "fallback-width": {
+          "description": "The width the component placed here gets only where it asks for none of its own; one that asks for a width keeps it (visual-communication DEC-094 points 1 and 2).",
+          "$ref": "#/$defs/number-value"
         }
+      },
+      "not": {
+        "required": [
+          "width",
+          "fallback-width"
+        ]
       }
     },
     "repeat-part": {
@@ -1845,8 +1903,15 @@
       "additionalProperties": false,
       "properties": {
         "repeat": {
-          "description": "The list field whose items it draws.",
-          "$ref": "defs.schema.json#/$defs/name"
+          "description": "The list field whose items it draws; or `:cases`, the cases of the list a top marks as its catalogue's, which only such a top, or a drawing of one of its layouts, reads (visual-communication DEC-092 point 5).",
+          "oneOf": [
+            {
+              "$ref": "defs.schema.json#/$defs/name"
+            },
+            {
+              "const": ":cases"
+            }
+          ]
         },
         "draw": {
           "description": "The component that draws an item that names none of its own, where the list declares no component field or the field is not filled.",

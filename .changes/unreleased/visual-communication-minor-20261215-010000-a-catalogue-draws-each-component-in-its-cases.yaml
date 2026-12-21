@@ -1,0 +1,28 @@
+component: visual-communication
+kind: minor
+body: >
+  A catalogue piece draws each component its content lists in each of its
+  cases, as the picture code builds to. The foundations' version being built
+  gains the top `catalogue`, whose list `components` names the components, and
+  the two components its drawing places, `catalogue-entry` and
+  `catalogue-case`. It draws each component as a strip across the page,
+  opened by a thin rule, its name in a narrow column at the left and its
+  cases to the right, each case's label just over its drawing. The cases wrap
+  onto as many lines as they need: a component that asks for a width, such as
+  a button, keeps it, and one that asks for none, such as a card, is drawn
+  three to a line, on a tablet two and on a phone one, where the name lies
+  over the cases.
+  A top marks its catalogue's list with `x-pkit-catalogue: true`, and
+  repeats over `:cases`, an entry for each item and a case for each value
+  spread. A piece's new field `cases` spreads the listed components' states
+  and options, alone or together, and `cases: full` spreads both together. A
+  case's id, such as `state_disabled_size_large`, names it in trace ids, and
+  each property its state or option word sets names it as its source,
+  `case:<id>`. A piece's `modes` may name `all` on an axis: every mode its
+  brand, or a brand it builds on, gives there, read under the lock, and the
+  search for a lock reads it from each candidate's brand. The engine refuses
+  `:cases` outside a catalogue's top and a part over the marked list itself,
+  and the check fails `cases` on a top that marks no list, a state on a listed
+  item and an item that names a tie, and states each component of a listed
+  library that no item names. The seam stays at 9 (visual-communication
+  DEC-092; #4011).

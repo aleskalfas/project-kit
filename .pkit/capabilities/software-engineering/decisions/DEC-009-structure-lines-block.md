@@ -71,5 +71,5 @@ No change adds work to a function, module or file that already does several jobs
   - software-engineering-python's record of its duplicate-code check: its tool, the smallest block it counts, and the finding on the copy's lines;
   - that check's build in the Python bundle.
 - **Tasks already named under project-kit#3628:** the one that points the `code-reviewer`'s lens to the pages takes points 2 and 3, and the one that writes the software-engineer's definition takes the builder's contest of a judged block.
-- **Not decided here, and relied on by nothing:** code that follows a design approved before it (project-kit#3711's record); import cycles and dependency contracts (project-kit#3747's record); and pages for kinds of software, with any blocking line on structure they hold (project-kit#3751).
+- **Not decided here, and relied on by nothing:** code that follows a design approved before it (project-kit#3711's record); import cycles and dependency contracts (project-kit#3747's record); and pages for kinds of software, with any blocking line on structure they hold, which [software-engineering:DEC-013-pages-by-kind-of-software] decides.
 - **No migration:** no file a project owns changes.

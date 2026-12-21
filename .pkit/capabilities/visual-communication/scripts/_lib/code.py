@@ -9,11 +9,12 @@
 - **Where the code goes.** `out` is a file of the project's tree. It is refused outside
   the repository, under `.pkit/`, under a hidden folder, reached through a link, as a
   folder, in the location's library folder, whose copies only the command that brings a
-  shipped library in writes (DEC-002 point 9, DEC-013 point 5), and in its folder of
-  declarations, where the record would read as one. Its record lies beside it,
-  `<out>.record.yaml` (format `code-record`). The CRLF line endings a checkout may give the
-  code are read as the LF it was written with, by the check and by a run alike
-  (`as_written`), so a run leaves such code as it is.
+  shipped library in writes (DEC-002 point 9, DEC-013 point 5), in its folder of
+  declarations, where the record would read as one, in its folder of pieces, and in its
+  folder of series, which holds what a person or a series' command writes (DEC-085
+  point 1). Its record lies beside it, `<out>.record.yaml` (format `code-record`). The
+  CRLF line endings a checkout may give the code are read as the LF it was written with,
+  by the check and by a run alike (`as_written`), so a run leaves such code as it is.
 - **The lock is the declaration's,** which a person moves on purpose (DEC-005 point 7).
   The command reads the brand at the versions it names, and never moves it.
 - **A run** resolves every token the brand exports, and every other role of the
@@ -33,6 +34,15 @@
   fails, both are as they were before the run, or each file the run could not put back is
   named, so the check never reads new code beside its old record as code edited by hand.
   Where the record verifies and the code is what it would write, nothing is written.
+- **A writer of a brand's layers** (DEC-091), whose declaration says it reads them, is
+  handed them beside the document of values (`layers`), once the engine has checked that,
+  merged, they resolve to exactly that document in every combination; where one token does
+  not, the declaration is refused, naming it and the combination (`layer_resolution`). The
+  record's fingerprint then compares the layers too. Such a writer's declaration names the
+  ending of its file's name, `folder`: `out` must end in it, and the writer's other files
+  lie in a folder beside `out`, which the record names with their hashes, and which the
+  writer owns alone (`written_files`). A token of a type whose files the writer leaves out
+  (`files-left-out`), such as a font family's, is reported as a loss known before it runs.
 - **The findings** (DEC-006 points 4 and 8): a record missing beside the code, or naming
   code that is missing, fails; code stale by a value or by its declaration fails, and so
   does code that differs from what was written; code stale only by its writer's version
@@ -53,7 +63,18 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from _lib import fingerprint, keys, libraries, records, tokens, values
+from _lib import (
+    fingerprint,
+    keys,
+    layer_resolution,
+    layers,
+    libraries,
+    records,
+    series,
+    tokens,
+    values,
+    written_files,
+)
 from _lib import location as loc
 from _lib.files import (
     FORMAT,
@@ -69,6 +90,7 @@ from _lib.libraries import FOUNDATIONS
 from _lib.names import is_name
 from _lib.plugins import seam
 from _lib.reading import ReadError, load_yaml, read_yaml, sha256
+from _lib.written_files import as_written
 
 #: The folder of the location that holds the declarations, one file each.
 FOLDER = "code"
@@ -122,8 +144,10 @@ class Plan:
     - `document`: the values document the writer gets: the tokens it has a form for, in
       each combination of those axes.
     - `losses`: each token left out, or written at the default of an axis the writer does
-      not spell, whether a person accepted it or not.
+      not spell, or whose files it leaves out, whether a person accepted it or not.
     - `sources`: what the record's input set is worked out from, but the writer.
+    - `layers`: the brand's layers, for a writer that reads them, checked to resolve to
+      exactly `document`; else None (DEC-091 point 4).
     """
 
     declaration: Declaration
@@ -132,6 +156,14 @@ class Plan:
     document: dict[str, Any]
     losses: tuple[seam.Loss, ...]
     sources: dict[str, Any]
+    layers: dict[str, Any] | None = None
+
+    @property
+    def folder(self) -> str | None:
+        """The folder beside the code that holds the writer's other files, relative to the
+        project root, for a writer that writes one; else None."""
+        ending = self.writer.get("folder")
+        return None if ending is None else written_files.folder_of(self.declaration.out, ending)
 
     @property
     def unaccepted(self) -> list[seam.Loss]:
@@ -227,6 +259,10 @@ def out_problem(root: Path, location: str, out: str) -> str | None:
         # The location's folder of pieces (`pipeline.PIECES`, not imported: a command that
         # writes code measures no text).
         ("pieces", "lies in the folder of pieces, whose files the piece's commands write"),
+        (
+            series.FOLDER,
+            "lies in the folder of series, whose files a person and the series' commands write",
+        ),
     ):
         inside = f"{location}/{folder}"
         if out == inside or out.startswith(f"{inside}/"):
@@ -302,6 +338,9 @@ def plan(
             f"{declaration.file}: the {writer['name']} writer takes no `prefix`, since a token "
             f"path stays as the brand exports it: remove `prefix: {declaration.prefix}`"
         )
+    problem = folder_problem(root, declaration.out, writer)
+    if problem is not None:
+        raise CodeRefused(f"{declaration.file}: `out: {declaration.out}` {problem}")
     brand = _brand(root, location, declaration, held)
     spells = writer.get("axis-kinds", ())
     ordered = sorted(brand.axes.values(), key=lambda axis: axis.name)
@@ -318,23 +357,32 @@ def plan(
     kinds = kinds_of(writer, declaration.form)
     written = {path: token for path, token in document["tokens"].items() if token["type"] in kinds}
     form = f"form {declaration.form} of the {writer['name']} writer"
-    losses = tuple(
-        seam.Loss(
-            writer["name"], path, seam.LEFT_OUT, f"{form} has no form for a {token['type']} value"
+    losses = (
+        tuple(
+            seam.Loss(
+                writer["name"],
+                path,
+                seam.LEFT_OUT,
+                f"{form} has no form for a {token['type']} value",
+            )
+            for path, token in document["tokens"].items()
+            if path not in written
         )
-        for path, token in document["tokens"].items()
-        if path not in written
-    ) + tuple(
-        seam.Loss(
-            writer["name"],
-            path,
-            seam.APPROXIMATED,
-            f"{form} spells no {' or '.join(sorted({axis.kind for axis in by}))} axis, so it "
-            f"writes the value at "
-            + " and ".join(f"`{axis.name}`'s default, `{axis.default}`" for axis in by),
+        + tuple(
+            seam.Loss(
+                writer["name"],
+                path,
+                seam.APPROXIMATED,
+                f"{form} spells no {' or '.join(sorted({axis.kind for axis in by}))} axis, so it "
+                f"writes the value at "
+                + " and ".join(f"`{axis.name}`'s default, `{axis.default}`" for axis in by),
+            )
+            for path, by in _changed_by(brand, written, at_default).items()
         )
-        for path, by in _changed_by(brand, written, at_default).items()
+        + _files_left_out(writer, form, written)
     )
+    handed = {**document, "tokens": written}
+    layered = _layers(declaration, brand, handed) if writer.get("layers") else None
     sources = {
         "name": declaration.name,
         "declaration": root / declaration.file,
@@ -343,15 +391,63 @@ def plan(
             for path, token in written.items()
             for key, value in token["values"].items()
         },
+        "layers": None if layered is None else (declaration.brand, layered),
     }
     return Plan(
         declaration=declaration,
         writer=writer,
         axes=axes,
-        document={**document, "tokens": written},
+        document=handed,
         losses=losses,
         sources=sources,
+        layers=layered,
     )
+
+
+def folder_problem(root: Path, out: str, writer: Mapping[str, Any]) -> str | None:
+    """Why the writer `writer`, which writes a folder beside its file, cannot write `out`
+    and that folder; None for a writer that writes none, or where it can (DEC-091 point
+    1)."""
+    ending = writer.get("folder")
+    return None if ending is None else written_files.out_problem(root, out, ending)
+
+
+def _files_left_out(
+    writer: Mapping[str, Any], form: str, written: Mapping[str, Mapping[str, Any]]
+) -> tuple[seam.Loss, ...]:
+    """A loss for each token of a type whose files the writer leaves out while it writes
+    its value, such as a font family's, which DTCG has no type for (DEC-091 point 5)."""
+    left_out = writer.get("files-left-out", ())
+    return tuple(
+        seam.Loss(
+            writer["name"],
+            path,
+            seam.LEFT_OUT,
+            f"{form} gives a {token['type']} value and leaves out its files, which it has no "
+            f"form for",
+        )
+        for path, token in written.items()
+        if token["type"] in left_out
+    )
+
+
+def _layers(
+    declaration: Declaration, brand: tokens.Brand, document: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The brand's layers, flattened along its chain, holding each token of `document`,
+    once checked to resolve to exactly it in every combination it holds (DEC-091 points 3
+    and 4). Raises CodeRefused, naming the first token and combination that does not, as a
+    loss known before the writer runs."""
+    layered = layers.of(brand, document["tokens"])
+    found = layer_resolution.first_difference(layered, document)
+    if found is not None:
+        raise CodeRefused(
+            f"{declaration.file}: the brand's layers, merged in the order its sets and modes "
+            f"take, give `{found.path}` otherwise than the brand resolves it at `{found.key}`: "
+            f"{found.why}. Give `{found.path}` its value in the brand's own files where its "
+            f"sets and modes meet, so the two agree"
+        )
+    return layered
 
 
 def kinds_of(writer: Mapping[str, Any], form: int) -> tuple[str, ...]:
@@ -387,15 +483,29 @@ def _changed_by(
 
 
 def text_of(planned: Plan) -> str:
-    """The code the declaration's writer writes of `planned`. Raises CodeRefused."""
+    """The code the declaration's writer writes of `planned` to `out`. Raises CodeRefused."""
+    return files_of(planned)[planned.declaration.out]
+
+
+def files_of(planned: Plan) -> dict[str, str]:
+    """Each file the declaration's writer writes of `planned`, by its path relative to the
+    project root: `out`, and, for a writer of a brand's layers, each file of its folder
+    beside it. Raises CodeRefused."""
     declaration = planned.declaration
     implementation = seam.implementation(declaration.writer)
+    folder = planned.folder
     try:
-        return implementation.write(
-            planned.document, planned.axes, form=declaration.form, prefix=declaration.prefix
+        if planned.layers is None or folder is None:
+            text = implementation.write(
+                planned.document, planned.axes, form=declaration.form, prefix=declaration.prefix
+            )
+            return {declaration.out: text}
+        resolver, files = implementation.write_layers(
+            planned.layers, form=declaration.form, folder=folder.rpartition("/")[2]
         )
     except ValueError as exc:
         raise CodeRefused(f"the {declaration.writer} writer refused: {exc}") from exc
+    return {declaration.out: resolver, **{f"{folder}/{path}": files[path] for path in files}}
 
 
 def write(root: Path, location: str, name: str, *, now: datetime | None = None) -> Written:
@@ -405,17 +515,32 @@ def write(root: Path, location: str, name: str, *, now: datetime | None = None) 
     were before the run, or named."""
     declaration = read(root, location, name)
     planned = plan(root, location, declaration)
-    data = text_of(planned).encode("utf-8")
+    every = {path: text.encode("utf-8") for path, text in files_of(planned).items()}
+    data = every[declaration.out]
+    folder = planned.folder
+    inside = (
+        {}
+        if folder is None
+        else {path[len(folder) + 1 :]: every[path] for path in every if path != declaration.out}
+    )
     taken = fingerprint.fingerprint(planned.inputs)
     code, record = root / declaration.out, root / declaration.record
     unaccepted = tuple(planned.unaccepted)
-    if _up_to_date(code, record, taken, data):
+    before = _kept_files(record) if folder is not None else None
+    if _up_to_date(code, record, taken, data) and (
+        folder is None or written_files.up_to_date(root, folder, before, inside)
+    ):
         return Written(declaration.out, declaration.record, changed=False, losses=unaccepted)
+    if folder is not None:
+        problem = written_files.refusal(root, folder, before, declaration.record)
+        if problem is not None:
+            raise CodeRefused(problem)
     kept = {
         "pkit_schema": schema_of("code-record"),
         "schema_version": FORMAT,
         "fingerprint": taken,
         "sha256": sha256(data),
+        **({} if folder is None else {written_files.FILES: written_files.hashes(inside)}),
         "recorded": {
             "plugins": {planned.writer["name"]: planned.writer["version"]},
             "programs": {},
@@ -427,6 +552,11 @@ def write(root: Path, location: str, name: str, *, now: datetime | None = None) 
     record_text = _record_text(declaration, kept)
     change = Change(root)
     change.write(code, data)
+    for path in sorted(inside):
+        change.write(root / f"{folder}/{path}", inside[path])
+    for path in sorted(set(before or ()) - set(inside)):
+        if (root / f"{folder}/{path}").is_file():
+            change.remove(root / f"{folder}/{path}")
     change.write(record, record_text.encode("utf-8"))
     change.commit()
     return Written(declaration.out, declaration.record, changed=True, losses=unaccepted)
@@ -533,10 +663,15 @@ def _check_lock(held: libraries.Held, declaration: Declaration) -> set[str]:
     return reached
 
 
-def as_written(code: Path) -> bytes:
-    """The code's bytes as the writer wrote them: the CRLF line endings a checkout may give
-    it read as LF. The check and a run compare the code so."""
-    return code.read_bytes().replace(b"\r\n", b"\n")
+def _kept_files(record: Path) -> dict[str, str] | None:
+    """The files the record at `record` names in the writer's folder, with their hashes, or
+    None where it is missing, cannot be read or names none."""
+    if not record.is_file():
+        return None
+    try:
+        return written_files.recorded(records.read(record, "code-record"))
+    except records.RecordError:
+        return None
 
 
 def _up_to_date(code: Path, record: Path, taken: Mapping[str, Any], data: bytes) -> bool:
@@ -612,7 +747,9 @@ def _findings_of(root: Path, location: str, name: str) -> list[Finding]:
     declaration = _parsed(name, rel, data)
     if declaration is None:
         return []
-    problem = out_problem(root, location, declaration.out)
+    problem = out_problem(root, location, declaration.out) or _writer_folder_problem(
+        root, declaration
+    )
     if problem is not None:
         return [
             Finding(
@@ -707,6 +844,21 @@ def _written(root: Path, planned: Plan) -> list[Finding]:
             )
         ]
     found = []
+    folder = planned.folder
+    if folder is not None:
+        listed = written_files.recorded(kept)
+        if listed is None:
+            return [
+                Finding(
+                    "code-record-unreadable",
+                    FAILS,
+                    f"the record {declaration.record} names no file of the folder {folder}, "
+                    f"which its writer writes beside the code",
+                    file=declaration.record,
+                    fix=fix,
+                )
+            ]
+        found.extend(written_files.findings(root, folder, listed, declaration.record, fix))
     if sha256(as_written(code)) != kept["sha256"]:
         found.append(
             Finding(
@@ -719,6 +871,17 @@ def _written(root: Path, planned: Plan) -> list[Finding]:
             )
         )
     return found + _staleness(planned, kept["fingerprint"])
+
+
+def _writer_folder_problem(root: Path, declaration: Declaration) -> str | None:
+    """Why the declaration's writer, where it writes a folder beside its file, cannot write
+    `out` (`folder_problem`); None for a writer the capability does not know, which the run's
+    refusal names instead."""
+    try:
+        writer = seam.declaration(declaration.writer, seam.CODE_WRITER)
+    except seam.PluginError:
+        return None
+    return folder_problem(root, declaration.out, writer)
 
 
 def _record(path: Path) -> tuple[dict[str, Any] | None, str]:

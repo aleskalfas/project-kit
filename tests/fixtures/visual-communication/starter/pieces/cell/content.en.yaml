@@ -6,9 +6,21 @@ pages:
     layout: standard
     main:
       use: starter/table
+      # The table names a concept, which no cell takes: each draws the sign of its own alone.
+      concept: test-notation/person
       rows:
         - id: kinds
           cells:
             - {id: head, head: A head alone}
             - {id: text, text: "A text alone, broken to the width of its cell."}
             - {id: both, head: A head, text: And a text under it.}
+        - id: signs
+          cells:
+            - {id: head, concept: test-notation/person, head: A person's head}
+            - id: text
+              concept: test-notation/person
+              text: "A person's text, broken beside its sign."
+            - id: both
+              concept: test-notation/person
+              head: A person
+              text: And a text under the sign.

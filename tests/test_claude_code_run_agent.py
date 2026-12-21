@@ -37,6 +37,7 @@ import ast
 import importlib.util
 import json
 import os
+import shutil
 import signal
 import stat
 import subprocess
@@ -49,6 +50,11 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNNER = REPO_ROOT / ".pkit" / "adapters" / "claude-code" / "run-agent.py"
+
+# The runner imports its sign-in module by name from its own folder, which a script's
+# run puts first on the import path, and a load by path does not.
+if str(RUNNER.parent) not in sys.path:
+    sys.path.insert(0, str(RUNNER.parent))
 
 
 @pytest.fixture(scope="module")
@@ -753,9 +759,10 @@ def _assert_gone(pid: int) -> None:
 # --- the interpreter it runs under -------------------------------------------------------
 
 
-def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    tree = ast.parse(RUNNER.read_text(encoding="utf-8"), feature_version=(3, 9))
-    imported = {
+def _imported(path: Path) -> set[str]:
+    """The top-level modules the file at *path* imports, once it parses as Python 3.9."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 9))
+    return {
         alias.name.split(".")[0]
         for node in ast.walk(tree)
         if isinstance(node, ast.Import)
@@ -765,7 +772,21 @@ def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None
         for node in ast.walk(tree)
         if isinstance(node, ast.ImportFrom)
     }
-    assert imported <= set(sys.stdlib_module_names)
+
+
+#: The modules the runner imports from its own folder, and the one its sign-in module imports.
+MODULES = ("_sign_in", "_sign_in_links", "_carried_rules")
+
+
+def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
+    """The runner imports the standard library and its own two modules beside it. Of those
+    the sign-in module imports its search for links too, and nothing else does more than
+    the standard library (ADR-120, ADR-123)."""
+    library = set(sys.stdlib_module_names)
+    assert _imported(RUNNER) <= {*library, "_sign_in", "_carried_rules"}
+    assert _imported(RUNNER.parent / "_sign_in.py") <= {*library, "_sign_in_links"}
+    for module in ("_sign_in_links", "_carried_rules"):
+        assert _imported(RUNNER.parent / f"{module}.py") <= library
     assert RUNNER.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(RUNNER, os.X_OK)
 
@@ -786,3 +807,25 @@ def test_it_runs_under_the_system_python3(tmp_path: Path) -> None:
     )
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout)["ending"] == "refused"
+
+
+def test_a_run_leaves_no_bytecode_beside_the_runner(tmp_path: Path) -> None:
+    """The runner imports its own modules and writes no bytecode of them beside
+    itself, which a confined run's clone check would read as a breach (ADR-066
+    point 7). It runs under this interpreter, since a system's own may keep its
+    bytecode elsewhere, as macOS's does."""
+    adapter = tmp_path / "adapter"
+    adapter.mkdir()
+    files = (RUNNER.name, *(f"{module}.py" for module in MODULES))
+    for name in files:
+        shutil.copy2(RUNNER.parent / name, adapter / name)
+    done = subprocess.run(
+        [sys.executable, str(adapter / RUNNER.name)],
+        input=json.dumps(_request(tmp_path)).encode(),
+        capture_output=True,
+        env={"PATH": str(tmp_path), "HOME": str(tmp_path)},
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert sorted(path.name for path in adapter.iterdir()) == sorted(files)

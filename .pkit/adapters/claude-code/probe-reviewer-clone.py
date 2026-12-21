@@ -71,6 +71,9 @@ SEAT = HERE.parents[2]
 ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 RESOLVER = "_resolve_agent.py"
+#: The modules the runner loads from its own folder: its sign-in module and the one that
+#: module imports (ADR-120), and the one that passes the carried rules (ADR-123).
+RUNNER_MODULES = ("_sign_in.py", "_sign_in_links.py", "_carried_rules.py")
 
 #: The flag without which the probe starts nothing.
 START_FLAG = "--start-claude"
@@ -278,7 +281,6 @@ def make_clone(host: Host, clone: Path) -> str:
         "--no-local",
         "--no-hardlinks",
         "--no-checkout",
-        "--filter=blob:none",
         "--single-branch",
         "--branch",
         host.default,
@@ -344,7 +346,7 @@ def make_scratch(root: Path, host: Host, seat: Path) -> Scratch:
     commit = make_clone(host, clone)
     adapter = clone.joinpath(*ADAPTER_PATH)
     adapter.mkdir(parents=True, exist_ok=True)
-    for name in (RUNNER, RESOLVER):
+    for name in (RUNNER, *RUNNER_MODULES, RESOLVER):
         shutil.copy2(HERE / name, adapter / name)
     agent = clone.joinpath(".pkit", "agents", "project", AGENT, f"{AGENT}.md")
     agent.parent.mkdir(parents=True, exist_ok=True)

@@ -18,8 +18,9 @@ whatever its verdict (`reviewer_clone`):
   Linux, the run is refused with the cause `agent_confinement.RUN_FOLDER`.
 - **The clone,** made from the code host, never from the seat's repository: a git
   folder of its own, sharing no object with the seat's, and borrowing none. It
-  fetches the default branch with no file contents but those its checkout reads, a
-  later read fetching the rest from the code host, and no tag.
+  fetches the default branch with every file's contents, and no tag. So a read of
+  the change's history, as the change check makes, asks the code host for nothing
+  more: in a clone that left the contents out, each read fetched one file at a time.
 - **One remote,** at the address the caller names and under the name it gives, the
   one the default branch resolves through (COR-054). Its default-branch reference is
   set, and its push address is one no push can use.
@@ -224,7 +225,6 @@ def make_clone(wanted: ReviewerClone, clone: Path) -> None:
         "--no-local",
         "--no-hardlinks",
         "--no-checkout",
-        "--filter=blob:none",
         "--single-branch",
         "--branch",
         wanted.default_branch,

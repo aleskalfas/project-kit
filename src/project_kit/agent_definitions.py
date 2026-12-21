@@ -72,7 +72,7 @@ def answer(target_root: Path, *, release: Path | None = None) -> Any:
     except picker.RecordsUnreachable as exc:
         raise Unreachable(
             f"the picker of an agent's definition cannot read the records: {exc}; "
-            f"{_fix(target_root, release)}"
+            f"{agent_tool_access.fix(target_root, release)}"
         ) from None
 
 
@@ -141,10 +141,12 @@ def _load(
     path = tree / module
     shown = path.as_posix() if release is not None else (Path(".pkit") / module).as_posix()
     if not path.is_file():
-        raise Unreachable(f"{shown} is not there; {_fix(target_root, release)}")
+        raise Unreachable(f"{shown} is not there; {agent_tool_access.fix(target_root, release)}")
     spec = importlib.util.spec_from_file_location(_MODULE_NAMES[module], path)  # noqa: TID251  # the module is the named .pkit tree's own, not this package's
     if spec is None or spec.loader is None:
-        raise Unreachable(f"{shown} cannot be loaded; {_fix(target_root, release)}")
+        raise Unreachable(
+            f"{shown} cannot be loaded; {agent_tool_access.fix(target_root, release)}"
+        )
     loaded = importlib.util.module_from_spec(spec)
     previous = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
@@ -152,7 +154,7 @@ def _load(
         spec.loader.exec_module(loaded)
     except Exception as exc:
         raise Unreachable(
-            f"{shown} cannot be loaded ({exc}); {_fix(target_root, release)}"
+            f"{shown} cannot be loaded ({exc}); {agent_tool_access.fix(target_root, release)}"
         ) from None
     finally:
         sys.dont_write_bytecode = previous
@@ -160,13 +162,6 @@ def _load(
     if missing:
         raise Unreachable(
             f"{shown} has no {', '.join(missing)}, which this command calls; "
-            f"{_fix(target_root, release)}"
+            f"{agent_tool_access.fix(target_root, release)}"
         )
     return loaded
-
-
-def _fix(target_root: Path, release: Path | None) -> str:
-    """Which side to bring up to date: the project's tree or this command."""
-    if release is not None:
-        return "the running pkit's own tree lacks it: reinstall or upgrade pkit"
-    return agent_tool_access.behind(target_root)

@@ -146,8 +146,8 @@ def test_the_finder_runs_on_the_project_interpreter_and_is_missing_without_one(
     code, document, stderr = _run(tree, only_ruff, ["a.py"], checkouts=[tree])
     assert code == 0, stderr
     _valid(document)
-    assert [m["tool"] for m in document["missing"]] == ["counter", "finder"]
-    assert "finder runs on the project's own interpreter" in document["missing"][1]["install"]
+    assert [m["tool"] for m in document["missing"]] == ["pyright", "counter", "finder"]
+    assert "finder runs on the project's own interpreter" in document["missing"][2]["install"]
     assert _copies(document) == {}
 
 
@@ -210,7 +210,9 @@ def test_the_full_answer_is_unchanged_for_a_program_with_no_copies(
     assert document["exceptions"] == []
     counted = [n for n in document["numbers"] if n["tool"] == "counter"]
     assert [n["measure"] for n in counted] == [
+        "comment-lines",
         "complexity",
+        "docstring-paragraphs",
         "file-lines",
         "function-statements",
         "parameters",
@@ -223,9 +225,13 @@ def test_the_full_answer_is_unchanged_for_a_program_with_no_copies(
 
 def test_the_entry_declares_the_finder_a_tool_that_reads_the_program() -> None:
     package = YAML(typ="safe").load((PY / "package.yaml").read_text(encoding="utf-8"))
-    (contribution,) = package["connections"]["extensions"]["contributes"]
+    (contribution,) = [
+        c
+        for c in package["connections"]["extensions"]["contributes"]
+        if c["point"] == "pkit::code-checks:bundles"
+    ]
     (bundle,) = contribution["value"]
-    assert [(t["name"], t["reads"], t["line"]) for t in bundle["tools"][1:]] == [
+    assert [(t["name"], t["reads"], t["line"]) for t in bundle["tools"][2:]] == [
         ("counter", "file", None),
         ("finder", "program", None),
     ]

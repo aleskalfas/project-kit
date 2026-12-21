@@ -501,6 +501,34 @@ def test_a_reader_that_cannot_load_is_unreachable(tmp_path: Path) -> None:
         agent_tool_access.load_reader(root, ("tool_access",))
 
 
+#: Backbone manifests that cannot be read, each failing another way.
+UNREAD_MANIFESTS = {
+    "not YAML": b"backbone_version: [2.1.0\n",
+    "a component without a kind": b"backbone_version: 2.1.0\ncomponents:\n  - name: x\n",
+    "a component that is no mapping": b"backbone_version: 2.1.0\ncomponents: [x]\n",
+    "a document that is no mapping": b"- backbone_version\n",
+    "a schema version that is no number": b"schema_version: one\nbackbone_version: 2.1.0\n",
+    "not UTF-8": b"backbone_version: 2.1.0\n# \xff\n",
+}
+
+
+@pytest.mark.parametrize("manifest", sorted(UNREAD_MANIFESTS))
+def test_a_manifest_that_cannot_be_read_records_no_version_in_the_hint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, manifest: str
+) -> None:
+    """However the backbone manifest fails to read, the hint reads it as recording no
+    version, and the load still raises its own error; the manifest's validation reports
+    it at its path (ADR-115 point 1)."""
+    monkeypatch.setattr("project_kit.__version__", "2.2.0")
+    root = _tree(tmp_path)
+    (root / ".pkit" / "manifest.yaml").write_bytes(UNREAD_MANIFESTS[manifest])
+    with pytest.raises(agent_tool_access.Unreachable) as unreachable:
+        agent_tool_access.load_reader(root, ("tool_access",))
+    message = str(unreachable.value)
+    assert "holds no reader of an agent's tool access" in message
+    assert "(not recorded) is not newer than this pkit's, 2.2.0: run `pkit sync`" in message
+
+
 def _adapter(root: Path, name: str, *, deploy: bool = False, runner: bool = False) -> None:
     folder = root / ".pkit" / "adapters" / name
     folder.mkdir(parents=True)

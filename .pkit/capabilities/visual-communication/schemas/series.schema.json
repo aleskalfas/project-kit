@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "series.schema.json",
+  "title": "A series of pieces — visual-communication capability",
+  "description": "Formal shape of a series `series/<name>.yaml` in the location (DEC-085 point 1): the pieces it groups, by their names, in reading order, a final piece's with its pin. Document-shaped schema. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "pieces"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023; DEC-002 point 3): `visual-communication:series`.",
+      "const": "visual-communication:series"
+    },
+    "schema_version": {
+      "description": "The format number, shared by every schema of the capability (DEC-003 point 1).",
+      "type": "integer",
+      "const": 1
+    },
+    "pieces": {
+      "description": "The pieces, in the order they are read. A piece's position is where it stands here, from 1, each taking the next number after the one before it that no pin holds (DEC-085 point 2). A series with no piece asks for attention.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "description": "A piece, by its name.",
+            "$ref": "defs.schema.json#/$defs/name"
+          },
+          {
+            "description": "A final piece, by its name, and its pin: the position its version handed out carries, which it keeps; or, where the location no longer holds the piece, the number a removed final piece left reserved (DEC-085 point 4). Each entry of a pair at one number may also say `shared: true`, a person's word that both pins are kept (DEC-085 points 1 and 4); an entry may keep that word with no pin, where writing the pins back took its pin off, and the check then asks for its removal.",
+            "type": "object",
+            "required": [
+              "piece"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "pin"
+                ]
+              },
+              {
+                "required": [
+                  "shared"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "piece": {
+                "$ref": "defs.schema.json#/$defs/name"
+              },
+              "pin": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "shared": {
+                "description": "A person's word that each pin of a pair at one number is kept, written on each of the pair's entries. Optional, and `true` is its one value: no command adds it or takes it off, and each command that rewrites the series keeps it where it stands (DEC-085 point 1).",
+                "const": true
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+component: project-management
+kind: none
+body: >
+  Design-ahead: the record DEC-063 point 4 now says that the operational rules
+  a builder works under come from the default branch, never from the Task's
+  branch, and that the person's own instructions to the harness do not reach
+  its run ([pkit:ADR-123]). No behaviour changes until the working form of a
+  run is built (#2290).

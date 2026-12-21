@@ -9,7 +9,8 @@ it is checked with: the newest version held of each major it builds on, and of e
 those build on (`libraries.newest_of_majors`).
 
 - **Its files.** Each file of the capability's format in the version, against its binding
-  and its schema (`file_findings`). The core's data validation reads no file under
+  and its schema (`file_findings`), a brand's brief among them in a brand's version, which
+  nothing else here reads (DEC-086 point 5). The core's data validation reads no file under
   `.pkit/`, so a version the capability ships meets its schemas here alone.
 - **Read by the engine.** The foundations' declarations and the version's own roles and
   its components' tokens, a brand's own components' among them, the scope of the versions
@@ -105,17 +106,23 @@ def read(held: libraries.Held, name: str, version: libraries.Version) -> FullRea
     """The version `name@version` the location `held` holds, read in full: each of its files
     against its schema, then read by the engine with the versions it is checked with."""
     folder = held.root / held.where(name, version)
-    found = file_findings(folder, held.files(name, version), f"{name}@{version}", held.root)
+    place = held.place_of(name, version)
+    brand = place is not None and place.word == places.BRAND
+    label = f"{name}@{version}"
+    found = file_findings(folder, held.files(name, version), label, held.root, brand=brand)
     engine = _engine(held, name, version)
     return replace(engine, findings=(*found, *engine.findings))
 
 
-def file_findings(folder: Path, files_: Sequence[Path], label: str, root: Path) -> list[Finding]:
+def file_findings(
+    folder: Path, files_: Sequence[Path], label: str, root: Path, *, brand: bool
+) -> list[Finding]:
     """Each file of the capability's format among `files_`, the files of the version folder
-    `folder`, against its binding and its schema."""
+    `folder`, against its binding and its schema; a brand's brief among them where `brand`
+    says the version is a brand's (DEC-086 point 5)."""
     found = []
     for path in files_:
-        kind = libraries.kind_within(path.relative_to(folder).parts)
+        kind = libraries.kind_within(path.relative_to(folder).parts, brand=brand)
         if kind is not None:
             found.extend(shape_findings(path, kind, label, root))
     return found

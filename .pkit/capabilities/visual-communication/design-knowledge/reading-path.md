@@ -18,8 +18,11 @@ Where the eye enters a page, and how its path can follow the order of explanatio
 
 - Which part weighs most, and why? Where none does, does the direction of writing start the explanation?
 - On a page a reader scrolls, what does its first screen show at each size? Does a reader meet there the page's head, its focal point or the action it asks, or only parts its point does not need?
+- Before you trace the eye, name the order the content's relations give: what comes first, what leads to what, and what carries what.
 - Trace the path in each language: where does the eye enter, and what does it meet first, second and third? Is that the order of explanation?
+- Is each relation the explanation turns on drawn on the parts it joins, or only written beside them? Heiser and Tversky's readers described a diagram without arrows by its parts, not by what happens.
 - Does each arrow point along that path? Where against it, which of Mayer's cues shows the order?
+- Where the page draws one arrow, or one strong cue, does it fall on the relation the point turns on? Mayer's cues point to what is essential, and help most when used sparingly.
 - Read the parts in the content's order, as a screen reader does. Do they explain in that order too?
 
 ## Works

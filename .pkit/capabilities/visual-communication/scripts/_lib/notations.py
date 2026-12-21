@@ -22,7 +22,7 @@ whose sign cannot be read keeps its colour family, and has no sign.
 
 The checks of signs read two more findings in it (DEC-036 point 8). An icon that is no
 closed outline within its square fails, and the concept keeps it as its sign, since it
-draws. A concept that maps no sign, neither an icon nor a shape, asks the notation's owner
+draws. A concept that maps no sign, neither an icon nor a shape, asks the notation's releaser
 for attention, and never fails: a piece then tells it apart by its colour alone. A shape is
 judged where the foundations declare it.
 
@@ -106,7 +106,7 @@ def read_notation(
     location, `<place>/<version>/`, does not give the library's name, so a reader of a
     location names it; without one, it is the name of the folder above `folder`, as in a
     folder named for its library. Findings name its files relative to `root` when given,
-    else to the version folder, and the version and its owner by its `place` too, where it
+    else to the version folder, and the version and its releaser by its `place` too, where it
     lies at one (DEC-084 point 4). Never raises: what cannot be read is a finding."""
     name = folder.parent.name if name is None else name
     label = f"{name}@{folder.name}"
@@ -171,7 +171,7 @@ def read_notation(
                 "piece tells it apart by its colour alone"
             )
             fix = "give the concept an `icon`, or map it to a `shape` the foundations declare"
-            who = f"the owner of {place_said(name, place)}"
+            who = f"the releaser of {place_said(name, place)}"
             where = f"concepts.{concept}"
             unsigned = finding(CONCEPT_UNSIGNED, message, FILE, where, ATTENTION, fix=fix, who=who)
             found.append(unsigned)

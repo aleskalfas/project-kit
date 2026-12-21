@@ -107,7 +107,7 @@ from _lib.files import (
 )
 from _lib.findings import ATTENTION, FAILS, Finding, accepted, loss_finding
 from _lib.libraries import FOUNDATIONS
-from _lib.names import COMPONENT, is_name, is_token_path
+from _lib.names import COMPONENT, is_name, is_token_path, name_problem
 from _lib.plugins import seam
 from _lib.reading import ReadError, load_yaml, sha256
 from _lib.root import LOCAL
@@ -696,8 +696,9 @@ def declaration_problem(found: Mapping[str, Any]) -> str | None:
 
 
 def _piece_folder(root: Path, location: str, piece: str) -> Path:
-    if not is_name(piece):
-        raise Refused(f"`{piece}` is not a piece's name, lower-case words joined by hyphens")
+    problem = name_problem(piece, "a piece's")
+    if problem is not None:
+        raise Refused(f"`{piece}` is not a piece's name: {problem}")
     return root / location / PIECES / piece
 
 

@@ -66,12 +66,12 @@ Three things stand in the way:
 
 ### 6. The size is the page's, not the slot's
 
-A component reads the size the piece is drawn at, whatever room its placer gives it. So a row at `desktop` stays a row in a narrow slot, and no placer changes that. A component answers to its slot only by formulas on `:width`, which change numbers. A drawing of a layout also answers to whether its instance is a page (refinement per [visual-communication:DEC-034-brand-drawings] point 7).
+A component reads the size the piece is drawn at, whatever room its placer gives it. So a row at `desktop` stays a row in a narrow slot, and no placer changes that. A component answers to its slot only by formulas on `:width`, which change numbers, and by a row that wraps, whose number of items to a line follows the width it is given, and which stays a row (refinement per [visual-communication:DEC-093-row-wraps] points 1 and 3). A drawing of a layout also answers to whether its instance is a page (refinement per [visual-communication:DEC-034-brand-drawings] point 7).
 
 ### 7. What the scene and the checks read
 
 - **The scene.** A value a size chose names the axis as its source, a kind of its own (DEC-005 point 5).
-- **The search for a lock** places a piece at each key it names, in each language. An end lost at one key holds its versions back, and what the render states names the key (DEC-011 point 4).
+- **The search for a lock** places a piece at each key it names, in each language. An end lost at one key holds its versions back, and what the render states names the key (DEC-011 point 4). Where the piece names `all` on an axis, it reads the modes of each candidate's brand (refinement per [visual-communication:DEC-092-catalogue-of-cases]).
 - **A library checked alone** places nothing, at any size or under any option, so a size adds no new blind spot. A fault shows in a piece, and a component's reference renders draw each mode it names (DEC-007 point 3).
 - **Fails validation,** as the record of files and validation decides ([visual-communication:DEC-002-files-and-validation] point 7):
   - a `when` or a switch by a marked name that reads no size axis a piece can name, or names a mode the foundations lack, other than one by `:as` in a drawing of a layout (refinement per [visual-communication:DEC-034-brand-drawings] point 7)
@@ -116,7 +116,7 @@ A component reads the size the piece is drawn at, whatever room its placer gives
 - **A role that holds a word a brand gives.** Rejected. DTCG has no such type, and the search for a lock reads no brand's values.
 - **A formula that compares `:width`.** Rejected. A formula holds no comparison, and values come after parts.
 - **A drawing for each size.** Rejected. It copies the parts, and each copy must be kept in step.
-- **A row that wraps.** Rejected. It neither hides a part nor forces a column.
+- **A row that wraps.** Rejected. It neither hides a part nor forces a column. A row may wrap, though not as a size's answer (refinement per [visual-communication:DEC-093-row-wraps] point 1).
 - **A `when` that lists a size's words, as it lists an option's.** Rejected, for the reason above.
 - **One `repeat` part whose direction switches.** Rejected. `row` and `column` are fixed keys the engine reads throughout, and two parts already work.
 - **One line that declares the axes a component follows.** Rejected. It says again what the marked name says, and a check or a reference render can read the marked names.

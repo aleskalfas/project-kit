@@ -58,6 +58,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib import (
+    catalogue,
     colour_steps,
     copies,
     keys,
@@ -66,6 +67,7 @@ from _lib import (
     pictures,
     places,
     records,
+    resolver_modes,
     tokens,
     values,
 )
@@ -76,7 +78,7 @@ from _lib.findings import ATTENTION, FACT, FAILS, Finding
 from _lib.fingerprint import COPY_PLACE
 from _lib.libraries import FOUNDATIONS, Held, Library, LibraryError, Misfit, Version
 from _lib.location import files as listed_files
-from _lib.names import PIECE, is_language, is_name, split_use
+from _lib.names import PIECE, is_language, is_name, name_problem, split_use
 from _lib.outlines import Outline
 from _lib.plugins import seam
 from _lib.reading import ReadError, read_yaml, sha256
@@ -114,11 +116,22 @@ def content_file(language: str) -> str:
     return f"content.{language}.yaml"
 
 
+def piece_name_problem(name: str) -> str | None:
+    """Why `name` cannot name a piece, naming the part of the shape it breaks, such as that a
+    piece's name begins with a letter (DEC-002 point 4, DEC-085 point 3), or None."""
+    return name_problem(name, "a piece's")
+
+
+def _require_piece_name(name: str) -> None:
+    problem = piece_name_problem(name)
+    if problem is not None:
+        raise Refused(f"`{name}` is not a piece's name: {problem}")
+
+
 def new_piece_folder(root: Path, location: str, name: str) -> Path:
     """The folder of a new piece `name` in `location`. Raises Refused where `name` is not a
     piece's name, or anything lies there already, so a new piece never writes over a file."""
-    if not is_name(name):
-        raise Refused(f"`{name}` is not a piece's name: lower-case words joined by hyphens")
+    _require_piece_name(name)
     rel = f"{location}/{PIECES}/{name}"
     target = root / rel
     if target.exists() or target.is_symlink():
@@ -224,8 +237,19 @@ class Piece:
         return dict(self.data.get("lock") or {})
 
     @property
-    def modes(self) -> dict[str, list[str]]:
-        return {axis: list(named) for axis, named in (self.data.get("modes") or {}).items()}
+    def modes(self) -> dict[str, list[str] | str]:
+        """The modes it names on each axis: a list, or `all`, every mode its brand gives
+        there, which a brand reads (`tokens.Brand.modes_named`, DEC-092 point 2)."""
+        named = self.data.get("modes") or {}
+        return {
+            axis: modes if modes == tokens.ALL else list(modes) for axis, modes in named.items()
+        }
+
+    @property
+    def cases(self) -> catalogue.Settings:
+        """The cases its catalogue draws of each component its content lists, as its `cases`
+        sets them; each one's normal case alone where it names none (DEC-092 point 2)."""
+        return catalogue.settings_of(self.data.get(catalogue.FIELD))
 
     @property
     def produced(self) -> Mapping[str, Any]:
@@ -357,8 +381,7 @@ def read_piece_file(root: Path, location: str, name: str, *, held: Held | None =
 
 
 def _read_piece_file(root: Path, location: str, name: str, references: _References) -> Piece:
-    if not is_name(name):
-        raise Refused(f"`{name}` is not a piece's name: lower-case words joined by hyphens")
+    _require_piece_name(name)
     rel = f"{location}/{PIECES}/{name}"
     path = root / rel / PIECE_FILE
     if not path.is_file():
@@ -391,7 +414,12 @@ def _read_piece_file(root: Path, location: str, name: str, references: _Referenc
         "a list of language tags",
     )
     _require(_is_lock(data.get("lock", {})), shown, "lock", "a mapping of libraries to versions")
-    _require(_is_modes(data.get("modes", {})), shown, "modes", "a mapping of axes to modes")
+    _require(
+        _is_modes(data.get("modes", {})), shown, "modes", "a mapping of axes to modes, or `all`"
+    )
+    problem = catalogue.settings_problem(data.get(catalogue.FIELD))
+    if problem is not None:
+        raise Refused(f"{shown}: `{catalogue.FIELD}` {problem}")
     _require(isinstance(data.get(COPY_PLACE, ""), str), shown, COPY_PLACE, "a path")
     problem = media_problem(data.get(MEDIA))
     if problem is not None:
@@ -487,7 +515,8 @@ def _is_version(text: Any) -> bool:
 
 def _is_modes(value: Any) -> bool:
     return isinstance(value, Mapping) and all(
-        isinstance(named, list) and all(isinstance(mode, str) for mode in named)
+        named == tokens.ALL
+        or (isinstance(named, list) and all(isinstance(mode, str) for mode in named))
         for named in value.values()
     )
 
@@ -723,7 +752,12 @@ class Project:
                 for size in self.size_keys:
                     sizes = sizes_at(self.scope.axes, size)
                     ctx = layout.Context(
-                        self.env.at(size), language, self.piece.stand_ins, sizes, choice
+                        self.env.at(size),
+                        language,
+                        self.piece.stand_ins,
+                        sizes,
+                        choice,
+                        self.piece.cases,
                     )
                     layout.place_top(ctx, self.piece.top, self.piece.contents[language])
                     for trace, why in ctx.misfits.items():
@@ -767,6 +801,7 @@ class Project:
                     facts=facts,
                     sizes=sizes_at(self.scope.axes, size),
                     choice=choice,
+                    cases=self.piece.cases,
                 ),
             )
             for language in self.piece.languages
@@ -1346,7 +1381,7 @@ def brand_findings(
       brand's among the versions read (`drawing-unnamed`). Where no version read holds the
       top, it takes the place of the engine's finding that the drawing draws no layout of a
       top. And each of two drawings or more of one layout (`drawing-twice`).
-    - **Asks the brand's owner for attention, never failing:** a drawing of a top that a
+    - **Asks the brand's releaser for attention, never failing:** a drawing of a top that a
       brand nearer the root of its chain serves, to remove it (`drawing-base-serves`); and
       each thing a drawing that draws does not take of what its top declares
       (`drawing-lacks`, `layout.Component.untaken`).
@@ -1359,7 +1394,7 @@ def brand_findings(
     (`held_top_findings`), of no layout of a top, unnamed or twice, takes none of the
     others. A file that cannot be read is the engine's to report."""
     label, said = brand.label, brand.said
-    who = f"the owner of {brand.scope.said(brand.name)}"
+    who = f"the releaser of {brand.scope.said(brand.name)}"
     declared, held = _declared(brand)
     kept = brand_drawings(brand).kept
     found: list[Finding] = []
@@ -1599,6 +1634,7 @@ class Fit:
         self.pictures: dict[str, PictureInfo | str] = {}
         self.folders: dict[Path, pictures.Folder] = {}
         self.declared: dict[Path, dict[str, tokens.Axis]] = {}
+        self.modifiers: dict[Path, dict[str, tuple[str, ...]]] = {}
         self._placed: dict[frozenset[str], _Placed] = {}
         self._lock: _Placed | None = None
 
@@ -1651,12 +1687,12 @@ class Fit:
             sized = self._size_axes(versions)
             placed = _Placed(sized)
             asked: set[str] = set()
-            for combination in self._size_combinations(sized):
+            for combination in self._size_combinations(sized, versions):
                 size = keys.key_of(combination, sized)
                 placed.sizes.append(size)
                 sizes = layout.Sizes(sized, combination)
                 for language in self.piece.languages:
-                    ctx = layout.Context(env, language, sizes=sizes)
+                    ctx = layout.Context(env, language, sizes=sizes, cases=self.piece.cases)
                     content = dict(self.piece.contents[language])
                     top = layout.place_top(ctx, self.piece.top, content)
                     asked |= ctx.asked()
@@ -1681,21 +1717,49 @@ class Fit:
                 self.declared[path] = {}
         return self.declared[path]
 
-    def _size_combinations(self, sized: Mapping[str, tokens.Axis]) -> list[dict[str, str]]:
+    def _brand_sizes(self, versions: Mapping[str, Library], axis: str) -> set[str]:
+        """The modes of the axis `axis` that the piece's brand among `versions`, or a brand it
+        builds on there, gives a context for, each brand's Resolver document read once across
+        the combinations judged (`resolver_modes.modifier_modes`); none where `versions` hold
+        no such brand."""
+        given: set[str] = set()
+        library = versions.get(self.piece.brand)
+        seen: set[str] = set()
+        while library is not None and library.label not in seen:
+            seen.add(library.label)
+            if library.folder not in self.modifiers:
+                self.modifiers[library.folder] = resolver_modes.modifier_modes(library.folder)
+            given |= set(self.modifiers[library.folder].get(axis, ()))
+            base = library.base
+            library = versions.get(base.name) if base is not None else None
+        return given
+
+    def _size_combinations(
+        self, sized: Mapping[str, tokens.Axis], versions: Mapping[str, Library]
+    ) -> list[dict[str, str]]:
         """Each combination of the modes the piece names on the size axes `sized` that they
         hold, in key order. A mode they lack is left out, such as one only a newer version
         of the foundations declares, and where the piece names none they hold on an axis
         there is no combination: under them it is drawn at no key it names (DEC-003 point
-        8). An axis it names that is not among them, a value axis or one they lack, takes no
-        part in a key. The one of their defaults alone where it names an axis with no mode,
-        or a mode twice, which the piece's own read refuses."""
+        8). Where it names `all` on an axis, it names each mode the brand among `versions`
+        gives there (`_brand_sizes`), and the axis's default where they hold none of them
+        (DEC-021 point 7, DEC-092 point 2). An axis it names that is not among them, a value
+        axis or one they lack, takes no part in a key. The one of their defaults alone where
+        it names an axis with no mode, or a mode twice, which the piece's own read refuses."""
         named: dict[str, list[str]] = {}
         for axis, modes in self.piece.modes.items():
-            if axis in sized:
-                held = [mode for mode in modes if mode in sized[axis].modes]
-                if modes and not held:
-                    return []
-                named[axis] = held
+            if axis not in sized:
+                continue
+            if modes == tokens.ALL:
+                given = self._brand_sizes(versions, axis)
+                held = [mode for mode in sized[axis].modes if mode in given]
+                if held:
+                    named[axis] = held
+                continue
+            held = [mode for mode in modes if mode in sized[axis].modes]
+            if modes and not held:
+                return []
+            named[axis] = held
         try:
             return keys.combinations(named, sized)
         except keys.BadKey:
@@ -1891,6 +1955,7 @@ def drawn(
     keys: Sequence[str] | None = None,
     *,
     form: str | None = None,
+    preview: str | None = None,
 ) -> Iterator[tuple[str, tuple[str, ...], Any]]:
     """Each file the renderer `renderer` draws in the format `form`, its own name by default, of
     the combinations the piece names, or of those that serve one of `keys`, from the scene of
@@ -1906,7 +1971,11 @@ def drawn(
     for each file, grouped by the signal pairs it names there (`files_of`, DEC-023 points 1
     and 2), each key with its combination, colours and pictures. A file holds every key its
     group gives it, whichever `keys` asks for. Any other format's renderer is handed one key at
-    a time."""
+    a time.
+
+    `preview`, the piece's name, is handed only where it is given, to a renderer that draws
+    one key at a time and marks its file a preview of that piece in the file's own data, as
+    the PDF renderer does (DEC-087 point 2). An export hands none."""
     declared = seam.declaration(renderer, seam.RENDERER)
     implementation = seam.implementation(renderer)
     pairs = declared.get("holds-modes", {}).get(renderer if form is None else form)
@@ -1927,12 +1996,14 @@ def drawn(
             if scene is None:
                 continue
             if pairs is None:
+                marked = {} if preview is None else {"preview": preview}
                 made = implementation.render(
                     scene,
                     key=group[0],
                     colours=colours_at(document, group[0], scene),
                     font_file=project.brand.font_file,
                     pictures=project.env.handed(scene, group[0]),
+                    **marked,
                 )
             else:
                 made = implementation.render(
@@ -1991,6 +2062,18 @@ def preview_files(
     for index, page in enumerate(pages, start=1):
         number = f".{index}" if len(pages) > 1 else ""
         yield f"{piece}.{language}.{key}{number}.svg", page.svg
+
+
+#: The word a PDF preview's name holds where an export's name holds its version's number
+#: (DEC-087 point 2).
+PREVIEW_WORD = "preview"
+
+
+def pdf_preview_name(piece: str, language: str, key: str) -> str:
+    """The name of a piece's PDF preview in `language` and the combination `key`, which holds
+    every page: `<piece>.preview.<language>.<key>.pdf`. So it never takes an export's name,
+    which holds a number there, nor a current copy's, which holds nothing there."""
+    return f"{piece}.{PREVIEW_WORD}.{language}.{key}.pdf"
 
 
 # --- the inputs of a fingerprint, worked out from the current files -----------------------------

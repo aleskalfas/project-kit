@@ -16,10 +16,11 @@ points 3 and 5, DEC-029 point 4).
 - **A library by its name or its place** (DEC-084 point 4): the top, the brand and each
   notation are read as a person types them, by the library's name or its place, and the
   piece's file holds them as typed.
-- **Refused before any write** (`plan`): a name taken or not a piece's name, a choice the
-  piece's schema refuses, a place that holds no library, a library the location lacks, or
-  holds no version of that the installed capability reads, a top its library lacks, and a
-  file reached through a link.
+- **Refused before any write** (`plan`): a name taken or not a piece's name, a name a series
+  holds, as its own or as a reserved entry's (`series_names`), a choice the piece's schema
+  refuses, a place that holds no library, a library the location lacks, or holds no version
+  of that the installed capability reads, a top its library lacks, and a file reached through
+  a link.
 - **Written as one change** (`write`): the new folder is staged whole beside its place, then
   moved in at once, so it never writes over a file and a write that fails leaves no part of
   it.
@@ -32,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from _lib import libraries, places, records
+from _lib import libraries, places, records, series_names
 from _lib import pipeline as pl
 from _lib.config_text import scalar
 from _lib.files import (
@@ -98,6 +99,7 @@ def plan(root: Path, location: str, name: str, chosen: Chosen) -> Planned:
     """The new piece `name` in `location`, from what `chosen` holds, every file it writes
     checked. Raises Refused, naming what stops it, so `write` refuses nothing."""
     target = pl.new_piece_folder(root, location, name)
+    series_names.refuse_new_piece(root, location, name)
     piece = _piece(chosen)
     problem = pl.media_problem(piece.get(pl.MEDIA))
     if problem is not None:

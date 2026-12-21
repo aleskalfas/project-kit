@@ -81,12 +81,19 @@ FILES = {"Source Sans Pro": FONT, "Source Sans Pro Semibold": SEMIBOLD}
 
 
 def draw(
-    drawn: dict[str, Any], *, key: str = "default", files: Any = None, pictures: Any = None
+    drawn: dict[str, Any],
+    *,
+    key: str = "default",
+    files: Any = None,
+    pictures: Any = None,
+    **marked: str,
 ) -> Any:
+    """`drawn` drawn by the renderer; `marked` holds the piece a preview is marked for, as
+    `preview`, where it is one."""
     found = files or FILES
     return pdf.render(
         drawn, key=key, colours=COLOURS, font_file=lambda family: found.get(family, FONT),
-        pictures=pictures or {},
+        pictures=pictures or {}, **marked,
     )  # fmt: skip
 
 
@@ -1027,6 +1034,20 @@ def test_the_file_names_its_language_and_its_renderer() -> None:
     assert file.value(root) == "<< /Type /Catalog /Pages 2 0 R /Lang (en) >>"
     info = int(re.findall(r"/Info (\d+) 0 R", file.trailer)[0])
     assert file.value(info) == "<< /Producer (pkit visual-communication pdf 1.6.0) >>"
+
+
+def test_a_preview_names_the_piece_in_its_own_data_and_draws_what_an_export_draws() -> None:
+    """A render's PDF preview is marked in the file's own data, beside its language and its
+    renderer, and nothing drawn changes (visual-communication DEC-087 point 2)."""
+    plain = read(draw(SHAPES).document)
+    marked = read(draw(SHAPES, preview="flow").document)
+    info = int(re.findall(r"/Info (\d+) 0 R", marked.trailer)[0])
+    assert marked.value(info) == (
+        "<< /Producer (pkit visual-communication pdf 1.6.0) /Preview (flow) >>"
+    )
+    assert [marked.content(page) for page in marked.pages()] == [
+        plain.content(page) for page in plain.pages()
+    ]
 
 
 # --- the same bytes -----------------------------------------------------------------------------

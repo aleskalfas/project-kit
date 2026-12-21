@@ -26,6 +26,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/location.py
         - .pkit/capabilities/visual-communication/scripts/_lib/pipeline.py
         - .pkit/capabilities/visual-communication/scripts/_lib/exports.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_standing.py
         - .pkit/capabilities/visual-communication/scripts/_lib/switching.py
         - .pkit/capabilities/visual-communication/scripts/_lib/current_copy.py
         - .pkit/capabilities/visual-communication/scripts/_lib/marking.py
@@ -52,6 +53,11 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/css_declaration.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/json.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/json_declaration.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/dtcg.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/plugins/dtcg_declaration.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/layers.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/layer_resolution.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/written_files.py
         - .pkit/capabilities/visual-communication/schemas/defs.schema.json
         - .pkit/capabilities/visual-communication/schemas/piece.schema.json
         - .pkit/capabilities/visual-communication/schemas/exports.schema.json
@@ -60,16 +66,21 @@ pkit:
         - .pkit/capabilities/visual-communication/schemas/code-record.schema.json
         - .pkit/capabilities/visual-communication/schemas/values.schema.json
         - .pkit/capabilities/visual-communication/schemas/values-2.schema.json
+        - .pkit/capabilities/visual-communication/schemas/layers.schema.json
         - .pkit/capabilities/visual-communication/schemas/review.schema.json
         - .pkit/capabilities/visual-communication/schemas/look-report.schema.json
         - .pkit/capabilities/visual-communication/scripts/_lib/reading.py
         - tests/fixtures/visual-communication/libraries/tests/1.0.0/components/stamp.yaml
         - .pkit/capabilities/visual-communication/scripts/_lib/scene_checks.py
+        - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
       record:
         - visual-communication:DEC-001#2
         - visual-communication:DEC-002#1
         - visual-communication:DEC-002#8
         - visual-communication:DEC-003#9
+        - visual-communication:DEC-004#5
+        - visual-communication:DEC-004#6
+        - visual-communication:DEC-004#7
         - visual-communication:DEC-005#4
         - visual-communication:DEC-005#5
         - visual-communication:DEC-005#7
@@ -190,18 +201,43 @@ pkit:
         - visual-communication:DEC-078#2
         - visual-communication:DEC-080#1
         - visual-communication:DEC-080#4
+        - visual-communication:DEC-085#2
+        - visual-communication:DEC-085#3
+        - visual-communication:DEC-085#5
         - ADR-097
+        - visual-communication:DEC-087#1
+        - visual-communication:DEC-087#2
+        - visual-communication:DEC-087#3
+        - visual-communication:DEC-087#4
+        - visual-communication:DEC-087#5
+        - visual-communication:DEC-087#6
+        - visual-communication:DEC-089#2
+        - visual-communication:DEC-091#1
+        - visual-communication:DEC-091#2
+        - visual-communication:DEC-091#3
+        - visual-communication:DEC-091#4
+        - visual-communication:DEC-091#5
+        - visual-communication:DEC-091#6
+        - visual-communication:DEC-091#7
+        - visual-communication:DEC-089#3
+        - visual-communication:DEC-092#1
+        - visual-communication:DEC-092#2
+        - visual-communication:DEC-092#4
+        - visual-communication:DEC-092#5
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
         - .pkit/capabilities/visual-communication/components.md#options
         - .pkit/capabilities/visual-communication/components.md#parts
         - .pkit/capabilities/visual-communication/components.md#primitives
+        - .pkit/capabilities/visual-communication/components.md#sources
         - .pkit/capabilities/visual-communication/components.md#the-facts-of-an-export
         - .pkit/capabilities/visual-communication/components.md#ties-and-connectors
         - .pkit/capabilities/visual-communication/components.md#tokens
         - .pkit/capabilities/visual-communication/components.md#trace-ids
         - .pkit/capabilities/visual-communication/components.md#what-a-scene-holds
         - .pkit/capabilities/visual-communication/components.md#a-physical-size
+        - .pkit/capabilities/visual-communication/components.md#a-copy-that-carries-the-position
+        - .pkit/capabilities/visual-communication/files.md#a-catalogues-cases
         - .pkit/capabilities/visual-communication/files.md#axes-and-modes
         - .pkit/capabilities/visual-communication/files.md#keys-of-combinations
         - .pkit/capabilities/visual-communication/files.md#picture-roles
@@ -251,17 +287,18 @@ Every plugin is the capability's, and a project adds none (DEC-005 point 12): no
 - the `html` renderer, at version 1.10.0
 - the `css` code writer, at version 1.0.0
 - the `json` code writer, at version 1.0.0
+- the `dtcg` code writer, at version 1.0.0
 
 No producer ships yet.
 
-Each plugin declares what it can take, so the capability knows it without running the plugin. A renderer declares each primitive it draws, and each drawn property of it. No renderer declares that it draws a property no element draws, such as which component drew a group, and none reports a loss of one ([What a scene holds](components.md#what-a-scene-holds), DEC-078 point 2). A renderer may still write such a property into its file as a *handle*, for a tool to read: writing it draws nothing. Under `physical-size` it also declares whether its format has a physical page, `page`, and whether it maps a top's physical size onto it, `maps` (DEC-034 point 3). A producer declares its inputs, each a role of one *value type* (a token's DTCG type, such as `color`), and the value types it uses. A code writer declares the value types its language has a form for, the forms of its spelling, the kinds of axis it spells, and whether it takes a `prefix`.
+Each plugin declares what it can take, so the capability knows it without running the plugin. A renderer declares each primitive it draws, and each drawn property of it. No renderer declares that it draws a property no element draws, such as which component drew a group, and none reports a loss of one ([What a scene holds](components.md#what-a-scene-holds), DEC-078 point 2). A renderer may still write such a property into its file as a *handle*, for a tool to read: writing it draws nothing. Under `physical-size` it also declares whether its format has a physical page, `page`, and whether it maps a top's physical size onto it, `maps` (DEC-034 point 3). A producer declares its inputs, each a role of one *value type* (a token's DTCG type, such as `color`), and the value types it uses. A code writer declares the value types its language has a form for, the forms of its spelling, the kinds of axis it spells, and whether it takes a `prefix`. One that writes a brand's layers says so, `layers`, and names the ending of its file's name, `folder`, where it writes a folder beside its file; it names too each value type whose files it leaves out while it writes its value, `files-left-out`.
 
-Each plugin also declares what it needs beyond the project's files: the outside programs it calls (`programs`) and the services it reaches (`services`), each a list of names (DEC-005 point 9). The SVG, PDF and HTML renderers and the CSS and JSON code writers call no outside program and reach no service. A producer that names a service is refused before it runs, since a plugin that reaches a service runs only where the project's configuration turns it on, and format 1's configuration turns none on (DEC-002 point 8). So is a producer that names a program the machine lacks.
+Each plugin also declares what it needs beyond the project's files: the outside programs it calls (`programs`) and the services it reaches (`services`), each a list of names (DEC-005 point 9). The SVG, PDF and HTML renderers and the CSS, JSON and DTCG code writers call no outside program and reach no service. A producer that names a service is refused before it runs, since a plugin that reaches a service runs only where the project's configuration turns it on, and format 1's configuration turns none on (DEC-002 point 8). So is a producer that names a program the machine lacks.
 
 ### Versions
 
 - **A plugin's own version,** `X.Y.Z`, is apart from the capability's. It rises when the same input could give another output. Reference outputs pinned to it in the capability's tests catch a change made without a new version (DEC-005 point 9).
-- **The seam's version** is 9. A plugin's declaration names the seam version it reads, and the capability refuses a plugin of another version. Version 2 hands a renderer a text's runs, each with its own paint and fonts ([What a scene holds](components.md#what-a-scene-holds)). Version 3 hands it a line's arrowheads, and a tie's connector with its points and the elements its ends meet (DEC-011). Version 4 hands a renderer of a format that holds modes every key of one file in one call ([Modes](#modes)). Version 5 hands a renderer, for each language and combination it draws, the picture each image shows there, by the image's trace id: the file and its kind, a PNG or a JPEG (DEC-025 point 7). It is handed one for every source of an image, and reads nothing else for a picture. Version 6 hands a renderer the physical size of the piece's top on the scene's root ([What a scene holds](components.md#what-a-scene-holds)). Version 7 hands it a path, the outline of a concept's sign, mapped into its frame (DEC-036 point 1). Version 8 hands it, on a text's line, each run's sign and ground with the run's piece and the room the engine gave them (DEC-036 point 3). Version 9 hands it a paint that names a step of an order, and the step's value in each combination it draws, among that combination's colours, by the step's name ([What a scene holds](components.md#what-a-scene-holds), DEC-032 point 5). What a producer and a code writer are handed and return is as version 1 had it, the document of values apart.
+- **The seam's version** is 9. A plugin's declaration names the seam version it reads, and the capability refuses a plugin of another version. Version 2 hands a renderer a text's runs, each with its own paint and fonts ([What a scene holds](components.md#what-a-scene-holds)). Version 3 hands it a line's arrowheads, and a tie's connector with its points and the elements its ends meet (DEC-011). Version 4 hands a renderer of a format that holds modes every key of one file in one call ([Modes](#modes)). Version 5 hands a renderer, for each language and combination it draws, the picture each image shows there, by the image's trace id: the file and its kind, a PNG or a JPEG (DEC-025 point 7). It is handed one for every source of an image, and reads nothing else for a picture. Version 6 hands a renderer the physical size of the piece's top on the scene's root ([What a scene holds](components.md#what-a-scene-holds)). Version 7 hands it a path, the outline of a concept's sign, mapped into its frame (DEC-036 point 1). Version 8 hands it, on a text's line, each run's sign and ground with the run's piece and the room the engine gave them (DEC-036 point 3). Version 9 hands it a paint that names a step of an order, and the step's value in each combination it draws, among that combination's colours, by the step's name ([What a scene holds](components.md#what-a-scene-holds), DEC-032 point 5). What a producer and a code writer are handed and return is as version 1 had it, the document of values apart, and a brand's layers, which only a code writer that declares it reads them is handed ([The DTCG code writer](#the-dtcg-code-writer)). No plugin that existed reads anything differently, so the seam stayed at 9 when they came.
 - **What rose with ties.** The seam rose to 3, since a renderer must read a line's new properties. The SVG renderer stays at 1.0.1, and the CSS code writer at 1.0.0. A scene of seam 2 holds no arrowhead and no connector, and each draws it as before. The PDF renderer reads seam 3 from its first version, 1.0.0.
 - **What rose with modes.** The seam rose to 4, and every plugin's declaration names it, the code writers' included. No output of the SVG and PDF renderers or the code writers changes, so their versions stay. The HTML renderer rose to 1.1.0, since its file now holds modes.
 - **What rose with picture files.** The seam rose to 5, and every plugin's declaration names it. The SVG renderer rose to 1.1.0, and the HTML renderer to 1.2.0, since each draws a picture file and a JPEG. The PDF renderer rose to 1.1.0 when it came to draw every image. The code writers draw nothing new, so their versions stay.
@@ -279,7 +316,8 @@ Each plugin also declares what it needs beyond the project's files: the outside 
 - **What came with Firefox's print.** The HTML renderer's version 1.10.0, the one a run's ground beneath its lines raised it to, also came with the change for Firefox's print (*Firefox and a page at another width* in [Printing](#printing)). Each length comes to the same on the page as before. It reads nothing new from the scene, so the seam stayed at 9, and no other plugin's version rose.
 - **The document of values** that producers and code writers read has its own version, 2 ([The hand-over](#the-hand-over)). Version 2 holds the file a brand gives each picture role, and version 1 held none.
 - **What rose with picture roles.** The document rose to 2, and the seam stayed at 5. A brand with no picture role gets the same code, so the code writers' versions stay. Each renderer draws a picture role's file as it draws any picture it is handed, so the renderers' versions stay too.
-- **A code writer's spelling** has versions of its own, called *forms*. A declaration of written code names its form, and a writer keeps writing every form it shipped (DEC-005 point 8). The CSS writer writes form 1. The JSON writer writes forms 1 and 2, each that version of the document of values ([The JSON code writer](#the-json-code-writer)).
+- **A code writer's spelling** has versions of its own, called *forms*. A declaration of written code names its form, and a writer keeps writing every form it shipped (DEC-005 point 8). The CSS writer writes form 1. The JSON writer writes forms 1 and 2, each that version of the document of values ([The JSON code writer](#the-json-code-writer)). The DTCG writer writes form 1 ([The DTCG code writer](#the-dtcg-code-writer)).
+- **A brand's layers,** which the engine hands a code writer that writes them, have their own version, 1. Its schema is `.pkit/capabilities/visual-communication/schemas/layers.schema.json`.
 - **None of these versions** is the format number of the files a project keeps.
 
 ### The loss report
@@ -307,24 +345,34 @@ accept-losses:
     reason: Thin.
 ```
 
-An entry matches a loss by its `plugin` and its `what` alone, whatever its `key`. The command that runs the plugin no longer prints an accepted loss, and the check no longer reports it (*Losses* in *What the check reports*).
+An entry matches a loss by its `plugin` and its `what` alone, whatever its `key`. In a catalogue, an element's trace id names its case by the case's id, `catalogue/components[button]/cases[state_disabled]/case/box`, so an accepted loss stays with its case while its component gains a state, an option or a later option word ([A catalogue's cases](files.md#a-catalogues-cases)). The command that runs the plugin no longer prints an accepted loss, and the check no longer reports it (*Losses* in *What the check reports*).
 
 ## The SVG renderer
 
-The `svg` renderer draws a scene as SVG files: one for each page, each language and each combination of modes the piece names. The previews and the SVG exports are its files. Each is a *one-key file*, the file of one combination, which a key names. In the format `svg-modes` it draws a *switching file* instead, which holds several combinations and follows the reader's mode ([The switching file](#the-switching-file)).
+The `svg` renderer draws a scene as SVG files: one for each page, each language and each combination of modes the piece names. Every preview but a PDF one, and the SVG exports, are its files. Each is a *one-key file*, the file of one combination, which a key names. In the format `svg-modes` it draws a *switching file* instead, which holds several combinations and follows the reader's mode ([The switching file](#the-switching-file)).
 
 - **Elements.** A group is drawn as `<g>`, a box as `<rect>`, an ellipse as `<ellipse>`, a line as `<line>`, a text as `<text>`, an image as `<image>` and a path as `<path>`, its outline as `d`, with `fill-rule` where its rule is `evenodd`. A tie's connector whose route turns is drawn as `<polyline>`, through each of its points, or as a `<path>` of lines and arcs, `L` and `A`, where its turns are round ([Ties and connectors](components.md#ties-and-connectors)). Every element carries its trace id as `data-id`. A connector names the elements its ends meet, `data-start` and `data-end`. A group a component drew names it as `data-component`, and its library's version, if any, as `data-version`, the page's own group included.
 - **The file.** The `<svg>` element names the piece, the page's trace id, the language, the combination's key, and the renderer with its version: `data-piece`, `data-page`, `data-language`, `data-key`, `data-renderer`.
 - **Colours.** A colour stays a role in the scene. The renderer takes its value from the brand's resolved values in the combination it draws, as `#rrggbb`, with a `fill-opacity` or `stroke-opacity` where the colour is translucent. A step of an order takes the value that comes with the scene in that combination, as a role's, and the renderer spreads nothing ([What a scene holds](components.md#what-a-scene-holds)).
 - **Shapes and text.** A box's stroke lies inside its frame, and a path's on its outline. An arrowhead is a `<marker>` that the page's `<defs>` holds once for each colour it is drawn in. It is a triangle five strokes long, in the line's stroke, placed by its base where the line stops ([Primitives](components.md#primitives)). Each line of a text is drawn as the engine broke it, at its own baseline, anchored at the start, the middle or the end of the text's width. The `<text>` takes the font and the paint of the text's first run. Each run that looks otherwise, in its family, size, weight or paint, is drawn in a `<tspan>` of its own that names all four. So a text of one run is drawn as it was before runs. A run's ground and sign are each a `<path>` before the `<text>`, marked `data-ground` and `data-sign` with the text's trace id. The ground is a box behind its span, its corners rounded where it starts and ends, in its role. The sign is its outline, moved into place, in the run's paint. On a line that holds either, each `<tspan>` stands at the place the engine gave it, and the line at its start, so the room lies where the engine left it.
 - **Pictures.** Each picture is embedded whole, as the data of its kind: a PNG as PNG data, a JPEG as JPEG data. A colour profile it carries stays with it (DEC-025 point 5). A produced picture draws the variant that serves the combination drawn ([Variants](#variants)), and a picture role the file the brand gives it there ([Primitives](components.md#primitives)). A picture file draws itself.
-- **Fonts.** Each font the page draws in, for each family and weight a run is drawn in, is embedded as an `@font-face` rule, from the brand's committed font file, never from the machine's fonts, cut down to the characters drawn in it. The renderer draws in the brand's default font profile. A family's name is written as a CSS string in double quotes, in its `@font-face` rule and in each text's `font-family`. A `"` or a `\` takes a `\` before it. Each `<`, `>` and `&`, each control character and each character XML 1.0 does not allow is written as the escape of its code point: a `\`, the code point in hexadecimal, and a space. So no name a brand gives can end the drawing's `<style>` element, or leave the file malformed XML.
+- **Fonts.** Each font the page draws in, for each family and weight a run is drawn in, is embedded as an `@font-face` rule, from the brand's font file in the checkout, never from the machine's fonts, cut down to the characters drawn in it. The renderer draws in the brand's default font profile. A family's name is written as a CSS string in double quotes, in its `@font-face` rule and in each text's `font-family`. A `"` or a `\` takes a `\` before it. Each `<`, `>` and `&`, each control character and each character XML 1.0 does not allow is written as the escape of its code point: a `\`, the code point in hexadecimal, and a space. So no name a brand gives can end the drawing's `<style>` element, or leave the file malformed XML.
 - **A physical size.** An SVG file is a picture, drawn at the size whatever shows it gives, so its format has no physical page. Its declaration says so under `physical-size`, and it draws a top with a physical size as any other, losing nothing (DEC-034 point 3).
 - **The same bytes.** Lengths are written to 1/100 px, and attributes in one order, so the same scene and values give the same file.
 
 ### Previews
 
-A *preview* is a render for a person to look at, which `pkit visual render` draws. It uses up no version number, and is never an export (DEC-006 point 7). Where a component shows a version's number or its date, a preview shows them as this clone's next export would, where it can ([The facts of an export](components.md#the-facts-of-an-export)). The previews of a piece lie in `.pkit/capabilities/visual-communication/project/local/previews/<piece>/`, a folder local to the clone, of which no file is committed (DEC-002 point 1; [The clone's local folder](files.md#the-clones-local-folder)). Each is named `<piece>.<language>.<key>.svg`, such as `flow.en.colour-scheme.dark.svg`, where the key names the combination of modes ([Keys of combinations](files.md#keys-of-combinations)). A piece of more than one page adds the page's number, from 1: `<piece>.<language>.<key>.<n>.svg`. The scenes `pkit visual add` draws both ways take the same names ([The clone's local folder](files.md#the-clones-local-folder)).
+A *preview* is a render for a person to look at, which `pkit visual render` draws. It uses up no version number, writes nothing to the record of exports, and is never an export (DEC-006 point 7). Where a component shows a version's number or its date, a preview shows them as this clone's next export would, where it can ([The facts of an export](components.md#the-facts-of-an-export)). The previews of a piece lie in `.pkit/capabilities/visual-communication/project/local/previews/<piece>/`, a folder local to the clone, of which no file is committed (DEC-002 point 1; [The clone's local folder](files.md#the-clones-local-folder)). Each SVG preview is named `<piece>.<language>.<key>.svg`, such as `flow.en.colour-scheme.dark.svg`, where the key names the combination of modes ([Keys of combinations](files.md#keys-of-combinations)). A piece of more than one page adds the page's number, from 1: `<piece>.<language>.<key>.<n>.svg`. The scenes `pkit visual add` draws both ways take the same names ([The clone's local folder](files.md#the-clones-local-folder)).
+
+**A PDF preview, when asked.** `pkit visual render <piece> --pdf` also draws a PDF preview through [the PDF renderer](#the-pdf-renderer), for each language and each combination of modes the piece names. It lies beside the SVG previews, drawn from the same scenes, and holds every page in order, as a PDF export does (DEC-087 point 1). Any piece may draw one, whether or not it exports PDF, since a preview is not handed out (DEC-087 point 3).
+
+- **A preview, never an export.** It takes no number, writes nothing to the record of exports and makes no current copy. So no library version its lock names counts as handed out. It lies in the clone's local folder and is never committed (DEC-087 point 2).
+- **Its facts.** It shows a version's number and its date as the SVG previews of the same render do: as this clone's next export would, or the stand-ins where it cannot read the next number, and always on a final piece.
+- **Marked in its name.** It is named `<piece>.preview.<language>.<key>.pdf`, such as `deck.preview.en.default.pdf`. The word `preview` stands where an export's name holds its version's number, so it never takes an export's name or a current copy's.
+- **Marked in its own data.** The file names the piece it previews, `/Preview`, beside its language and its renderer ([The PDF renderer](#the-pdf-renderer)). Neither mark changes what is drawn, so the person reviews what the next export would draw.
+- **Its losses.** The render prints each loss the PDF renderer reports, found before it draws or while it draws, after the SVG renderer's. A loss is accepted only where its output is declared ([Accepting a loss](#accepting-a-loss)). So where the piece exports PDF, the render leaves out a loss the piece accepts, and where it does not, it prints every one. The PDF format is not read whole, so a loss of the reader's side is reported as in an export. Neither the findings record nor the check counts a preview's losses, so the same files give the same answer, whoever asked for a PDF (DEC-087 point 4).
+- **Replaced whole.** A render that succeeds replaces every file in the piece's previews folder from before, whether or not it was asked for a PDF. So a PDF preview there was drawn by the latest render that succeeded. A render that removes a PDF preview prints its path (DEC-087 point 5).
+- **A PDF renderer that fails.** Where the PDF renderer stops without drawing a preview, the render refuses whole and names the failure. It leaves the lock, the findings record and every preview as they were. A loss the renderer reports is no failure (DEC-087 point 6).
 
 ### The switching file
 
@@ -364,16 +412,16 @@ In a [switching file](#the-switching-file) of several keys, a fill, a stroke or 
 
 ## The PDF renderer
 
-The `pdf` renderer draws a scene as one PDF file for each language and each combination of modes the piece names. The file holds the scene's pages in order, one PDF page for each. It draws the exports a piece declares as `pdf` ([Exports](#exports)); previews stay SVG.
+The `pdf` renderer draws a scene as one PDF file for each language and each combination of modes the piece names. The file holds the scene's pages in order, one PDF page for each. It draws the exports a piece declares as `pdf` ([Exports](#exports)), and a piece's PDF previews when a render is asked for them ([Previews](#previews)). Every other preview stays SVG.
 
 - **Pages.** Where the scene's root holds the physical size of the piece's top ([A physical size](components.md#a-physical-size)), every page is that size, at 72 pt to 25.4 mm, and is drawn by one scale: the page's width in pt over its width in px (DEC-034 point 3). The page's height follows its width in that proportion, so the scale fits it too. So the page's width, a brand's value, sets how large the brand's type prints: a poster 640 px wide at A1, 594 by 841 mm, is drawn at about 2.63 pt to a px. Elsewhere a page is as large as its frame, each px of the scene 0.75 pt of the page, CSS's 96 px to the inch. The renderer's declaration states that mapping as its `unit` (DEC-001 point 2), and says under `physical-size` that its format has a physical page and that it maps a top's physical size onto it.
 - **The largest page.** A PDF reader holds a page of at most 14,400 pt on a side, which is 19,200 px at 0.75 pt to a px, or 5,080 mm. A larger page, such as a phone's page of a long site, is drawn smaller to fit. It keeps its proportions, and its long side is 14,400 pt. The renderer reports it ([What the PDF renderer loses](#what-the-pdf-renderer-loses)).
 - **Shapes and lines.** A box's stroke lies inside its frame, as in the SVG renderer. Rounded corners and ellipses are cubic Bézier curves. A path is drawn through its outline's moves, lines and curves, filled by its rule, nonzero or even-odd, with its stroke on its outline. A line, or a tie's connector through each of its points, is stroked with SVG's miter limit. A round turn is the cubic Bézier curve of its arc. An arrowhead is the SVG renderer's triangle: five strokes long, its base where the line stops ([Primitives](components.md#primitives)), in the line's stroke.
 - **Colours.** A colour stays a role in the scene. The renderer takes its value from the brand's resolved values in the combination it draws, as DeviceRGB. A translucent colour takes an opacity of its own. A step of an order takes the value that comes with the scene in that combination, as a role's.
-- **Text.** Each line of a text is drawn as the engine broke it, at its own baseline, anchored at the start, the middle or the end of the text's width. Each run is drawn in its own font, size and paint. A run's ground and sign are drawn before the line's text, as the SVG renderer draws them, and on a line that holds either each span stands at the place the engine gave it. The renderer shapes each span again with HarfBuzz from the committed font file, as the engine shaped it (DEC-005 point 4). It places each glyph at the advance shaped, so kerning is kept.
-- **Fonts.** Each family a run draws in is embedded once in the file, from the brand's committed font file, never from the machine's fonts. It is cut down to the glyphs the file draws in it. Each keeps a map from each glyph back to its characters, so the text can be searched and copied. A CFF font is embedded as CFF, and a TrueType font as TrueType. A font of other outlines is not embedded ([What the PDF renderer loses](#what-the-pdf-renderer-loses)).
+- **Text.** Each line of a text is drawn as the engine broke it, at its own baseline, anchored at the start, the middle or the end of the text's width. Each run is drawn in its own font, size and paint. A run's ground and sign are drawn before the line's text, as the SVG renderer draws them, and on a line that holds either each span stands at the place the engine gave it. The renderer shapes each span again with HarfBuzz from the brand's font file in the checkout, as the engine shaped it (DEC-005 point 4). It places each glyph at the advance shaped, so kerning is kept.
+- **Fonts.** Each family a run draws in is embedded once in the file, from the brand's font file in the checkout, never from the machine's fonts. It is cut down to the glyphs the file draws in it. Each keeps a map from each glyph back to its characters, so the text can be searched and copied. A CFF font is embedded as CFF, and a TrueType font as TrueType. A font of other outlines is not embedded ([What the PDF renderer loses](#what-the-pdf-renderer-loses)).
 - **Pictures.** Each picture lies in its frame as the SVG renderer draws it ([Primitives](components.md#primitives)). A produced picture draws the variant that serves the combination drawn ([Variants](#variants)), and a picture role the file the brand gives it there. A picture file draws itself. A JPEG is embedded as its own data. A PNG keeps its transparency: an alpha channel's or a palette's as a soft mask, and one transparent colour as a colour key. A colour profile a picture carries goes into the file with it, so a PDF viewer draws its colours as a browser does (DEC-025 point 5). Each picture lies once in the file, however often it is drawn.
-- **The file** names its language, `/Lang`, and the renderer with its version, `/Producer`.
+- **The file** names its language, `/Lang`, and the renderer with its version, `/Producer`. A preview's file also names the piece it previews, `/Preview`, so a tool tells it from an export's. That changes nothing drawn, and an export's file holds no such entry (DEC-087 point 2).
 - **The same bytes.** The file holds no date. A picture keeps its file's own data, and what the renderer decodes, such as a soft mask, it writes uncompressed, as it writes its other streams. So the same scene and values give the same file on every machine.
 
 ### What the PDF renderer does not carry yet
@@ -402,7 +450,7 @@ While it draws, the renderer reports six losses of its own:
 
 ## The HTML renderer
 
-The `html` renderer draws a scene as one *page file*: the scene's pages in one web document. [Modes](#modes) says which keys a file serves, and how it holds their modes. Writing it takes no browser. It draws the exports a piece declares as `html` ([Exports](#exports)); previews stay SVG. The viewing step draws its pages through a browser ([The HTML renderer's pages](#the-html-renderers-pages)).
+The `html` renderer draws a scene as one *page file*: the scene's pages in one web document. [Modes](#modes) says which keys a file serves, and how it holds their modes. Writing it takes no browser. It draws the exports a piece declares as `html` ([Exports](#exports)); it draws no previews. The viewing step draws its pages through a browser ([The HTML renderer's pages](#the-html-renderers-pages)).
 
 The capability supports one browser, Chrome, as Google ships it in its current stable release. A page file is built for Chrome, checked through Chrome's engine and looked at in Chrome as shipped. No work tests it or looks at it in another browser, so another browser may show a fault no work looked for (DEC-074 points 1 and 2).
 
@@ -413,7 +461,7 @@ The capability supports one browser, Chrome, as Google ships it in its current s
 - **Pages** follow each other down the document in the scene's order, each in the middle of the window, 24 px apart. Each keeps its own size. The file sets no colour value around them. It holds no rule on a window's width. A deck's slides lie inside a keyline, on a backdrop ([Fixed pages](#fixed-pages)). In print the pages follow each other down the sheets ([Printing](#printing)).
 - **A physical size.** A page file is read in a window, and prints on the sheets its reader picks, since it holds no page rule (DEC-026 point 4). So its format has no physical page of its own, and it draws a top with a physical size as any other, losing nothing (DEC-034 point 3). The PDF export draws each page at that size.
 - **The head** declares the file's encoding, UTF-8, its language and its viewport.
-- **What the file holds.** A file asks for nothing. Its pictures lie inside it, each as the SVG renderer embeds it ([The SVG renderer](#the-svg-renderer)). Each font lies once, from the brand's committed font file, cut down to every character the file draws in it. Each arrowhead lies once for each colour role, and every page reaches it.
+- **What the file holds.** A file asks for nothing. Its pictures lie inside it, each as the SVG renderer embeds it ([The SVG renderer](#the-svg-renderer)). Each font lies once, from the brand's font file in the checkout, cut down to every character the file draws in it. Each arrowhead lies once for each colour role, and every page reaches it.
 - **Names and words.** A family's name is written as the SVG renderer writes it. Whatever else a brand or a piece names is escaped. So none of it can end the file's `<style>` element or start another element.
 - **Marks.** A page takes `data-page` and a text `data-text`, each holding its trace id. A shape keeps `data-id`. A layer takes `data-layer`, a line `data-line`, the part of a run on one line `data-span`, and a run's sign `data-sign`. A line's ground takes `data-ground`, holding its text's trace id. A line opens with an empty `data-strut`, which places its baseline. The `<html>` element names the piece, the file's key, and the renderer with its version: `data-piece`, `data-key`, `data-renderer`.
 - **The same bytes.** The same scene and values give the same file.
@@ -498,10 +546,11 @@ An *export* is a set of files a piece is handed out as. Each export run is one *
 
 - **Formats.** A piece names its formats under `exports` in its `piece.yaml`. Format 1 knows four. The SVG renderer draws `svg` and `svg-modes`, the PDF renderer `pdf`, and the HTML renderer `html`. `svg-modes` is an addition format 1 allows (DEC-003 point 3). A piece names `svg` or `svg-modes`, never both, since the two write files of one name.
 - **What a run makes:** for `svg`, one file for each page, each language and each combination of modes the piece names; for `svg-modes`, one [switching file](#the-switching-file) for each page, each language and each set of combinations that share one; for `pdf`, one file for each language and combination, which holds every page in order. For `html`, it makes the [page files](#the-html-renderer) that serve every language and combination the piece names ([Modes](#modes)). Each is drawn from the scenes under the lock `piece.yaml` holds.
-- **The number.** A run takes the number one higher than the highest version the piece's `exports.yaml` records or any file of its exports folder carries, or 1 where there is none. Every file of the run carries it, so version 3 in English matches version 3 in Czech. A file the record does not name, such as one a failed run could not remove, is never overwritten, and refuses no later run.
+- **The number.** A run takes the number one higher than the highest version the piece's `exports.yaml` records or any file of the piece carries in a folder of the exports folder, or 1 where there is none. It reads the piece's own folder and each series' folder, a file of the piece under any position, of any width, or none, and never another piece's file: `01-pkit.v2.en.default.pdf` is the piece `pkit`'s, and `pkit-intro.v1.en.default.pdf` is not (DEC-085 point 3). Every file of the run carries it, so version 3 in English matches version 3 in Czech. A file the record does not name, such as one a failed run could not remove, is never overwritten, and refuses no later run.
 - **What a file shows of its export.** A component may show the version's number and its date. Each file shows the run's own ([The facts of an export](components.md#the-facts-of-an-export)).
 - **The name:** `<piece>.v<N>.<language>.<key>.<format>`, such as `flow.v1.en.colour-scheme.dark.svg`. It carries the piece and the version, since an exported file travels alone. An SVG file of a piece of more than one page adds the page's number, from 1, as a [preview](#previews) does: `<piece>.v<N>.<language>.<key>.<n>.svg`, such as `deck.v1.en.default.2.svg`. A switching file is named as an SVG file, under the first key it serves: `flow.v1.en.default.svg`. A PDF holds every page, so its name carries none: `deck.v1.en.default.pdf`. A [page file](#the-html-renderer)'s name carries none either, and takes the file's key ([Modes](#modes)): `deck.v1.en.default.html`.
-- **Where:** `.pkit/capabilities/visual-communication/project/local/exports/<piece>/`, local to the clone and never committed. No export overwrites another. What is committed lies in the piece's folder: the record of exports, a published piece's [current copy](#the-current-copy), but for a copy at a place it names, and the files of the version handed out ([The lock](files.md#the-lock)).
+- **A piece in a series** ([A series](files.md#a-series) <!-- unanchored: names where a series is described; what this bullet states rests on DEC-085 point 3 -->) puts its position before each file's name: `<position>-<piece>.v<N>.<language>.<key>.<format>`, such as `01-pkit.v2.en.default.pdf`, and `02-deck.v1.en.default.2.svg` for a page. So a series' files sort in reading order wherever they travel, while the piece's name never changes. The position is the one the series gives when the run starts, and a version already exported keeps its names (DEC-085 point 3).
+- **Where:** `.pkit/capabilities/visual-communication/project/local/exports/<piece>/`, local to the clone and never committed. The pieces of a series write into one folder named by the series instead, `exports/<series>/`, such as `exports/pkit/01-pkit.v2.en.default.pdf` beside `exports/pkit/02-capabilities.v1.en.default.pdf`. A version's files stay where its run wrote them, so a piece that joined or left a series has versions in both folders (DEC-085 point 3). No export overwrites another. What is committed lies in the piece's folder: the record of exports, a published piece's [current copy](#the-current-copy), but for a copy at a place it names, and the files of the version handed out ([The lock](files.md#the-lock)).
 
 ### The current copy
 
@@ -511,6 +560,8 @@ A published piece keeps a *current copy*, an unnumbered copy of each file of an 
 - **When.** Each export of a published piece writes it, in the same change as the numbered files. So does the export run of `pkit visual upgrade`, under the same rules ([The lock](files.md#the-lock)). A piece in any other state writes none, and a copy it already holds stays. `pkit visual render` writes none.
 - **Replaced whole.** A run replaces the folder whole, so a file the new version does not write goes. The folder holds nothing else (DEC-017 point 7).
 - **A file's name** is its version's with the number left out: `flow.v3.en.colour-scheme.dark.svg` gives `flow.en.colour-scheme.dark.svg`.
+- **The position.** A piece in a series keeps its position in front of its copy's name where the piece's top declares that its copy carries it ([A copy that carries the position](components.md#a-copy-that-carries-the-position)), in every format: `01-pkit.v3.en.default.pdf` gives `01-pkit.en.default.pdf`. The foundations' deck declares so, so a folder of decks' copies sorts in reading order. Any other piece's copy leaves the position out with the number, as the foundations' figure and site declare, and as a top that declares nothing does: `03-flow.v2.en.default.svg` gives `flow.en.default.svg`, so a page that links it never breaks on a change of order (DEC-085 point 3, DEC-018 point 2).
+- **Renamed at the next export** wherever the position it would carry changes: a change of the series' order, its positions widened past 99, such as `01` to `001`, the piece put into a series or taken out of one, and a change of its top or a move of its lock that changes what the top declares. In `current-copy/` the export replaces the folder whole, so the old name is gone. At a place, it leaves the old file behind and names it: mend each page that links it, then remove it. Until you do, a later export that would write that name again refuses, as after the piece joins a series and then leaves it ([What refuses an export](#what-refuses-an-export)). Until the renaming export, the check asks for attention (DEC-085 points 3 and 5; [What the check reports](checks.md#exports) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 - **A file's bytes** are its version's, so the two keep one hash, the SHA-256 of the whole file.
 - **Whose it is.** A current copy is a piece's own where the record of exports names that piece, or a piece the location no longer holds. So a rename keeps it, and a folder copied by hand brings none while the original stands.
 - **At a place.** A piece that names `copy-place` ([`piece.yaml`](files.md#pieceyaml)) takes its copy in that folder, in place of `current-copy/`. Where a documentation page shows the copy, name the folder the documentation's rules give that page's produced images. The export takes the path as you write it, and reads no rule of the documentation. Commit the copy there (DEC-006 point 7, DEC-017 point 8).
@@ -536,7 +587,7 @@ versions:
 | `version` | the version's number, from 1 |
 | `fingerprint` | the version's fingerprint, whose inputs *The input set of each kind* in *What the check reports* lists |
 | `files` | each file the run made, by name, with the SHA-256 of the file |
-| `recorded` | only recorded, never compared, so a new release of the capability makes no export stale: the `time` in UTC, the piece's `state` then ([`piece.yaml`](files.md#pieceyaml)), the release of the `capability`, each of the `renderers` with its version, each produced output the run used with the version of its picture, the `value` of its record's fingerprint (`used`), and each of those it used while it was stale (`used-stale`). A version that let a number or a date through names each under `let-through`, and one that let an element of a switching file through names each under `differing` (below) |
+| `recorded` | only recorded, never compared, so a new release of the capability makes no export stale: the `time` in UTC, the piece's `state` then ([`piece.yaml`](files.md#pieceyaml)), the release of the `capability`, each of the `renderers` with its version, each produced output the run used with the version of its picture, the `value` of its record's fingerprint (`used`), and each of those it used while it was stale (`used-stale`). A version of a piece in a series names the `series` and its `position` then, as a number, such as `series: pkit` and `position: 1` (DEC-085 point 3). A version that let a number or a date through names each under `let-through`, and one that let an element of a switching file through names each under `differing` (below) |
 
 A version that let a version's number or its date through, though it does not fit ([What refuses an export](#what-refuses-an-export)), names each text in `recorded`:
 
@@ -598,6 +649,7 @@ An export run is refused, and writes nothing, when:
 - the piece names no format under `exports`;
 - the piece names both `svg` and `svg-modes`, which write files of one name;
 - the piece exports as `svg-modes`, and its combinations differ in a value axis's mode of no pair that format reads ([The switching file](#the-switching-file));
+- the piece lies in a series that fails the check, on any finding. The refusal names each finding and its fix (DEC-085 point 3);
 - the piece has no lock yet, or its lock does not hold: a version the project does not hold or cannot read, a library the piece uses that the lock leaves out, or a major that does not fit what a library builds on;
 - the piece is published, and its lock names a version not yet released (DEC-003 point 9);
 - the brand cannot be read, or the piece names a mode its brand lacks;
@@ -771,6 +823,8 @@ The engine maps the point from the variant's pixels into the frame the picture f
 
 *Written code* is a brand written out by a code writer, such as the CSS custom properties a web page reads. A project declares it in the location, as it declares a piece (DEC-002 point 1).
 
+**The picture code builds to** is a catalogue piece, beside the tokens (DEC-089 point 3, DEC-092). Its top is the foundations' `catalogue`, and its content lists each component of the design that code builds a built component from. It draws each in each case its `cases` spreads, under its label, in each language and mode the piece names, and exports as any piece ([Exports](#exports)). With `cases: full`, every language the design needs and `all` on each axis but the font profile's, it draws every case DEC-089 point 3 names, save two drawn only as the content gives them: a tie, which a listed component that holds it shows, and an option that names something in the piece. Each property a case's state or option word sets names the case as its source, `case:<id>`, so a developer finds the case by one name in every language ([A catalogue's cases](files.md#a-catalogues-cases), [Sources](components.md#sources)).
+
 ### The declaration
 
 A declaration is `code/<name>.yaml` in the location. Its name is the file's name, of the name shape, and `pkit visual write-code <name>` writes the code it asks for:
@@ -789,22 +843,22 @@ out: web/brand.css
 
 | Field | What it holds |
 |---|---|
-| `writer` | the code writer: `css` or `json` |
+| `writer` | the code writer: `css`, `json` or `dtcg` |
 | `form` | the form of the writer's spelling: `1`; the `json` writer also takes `2` |
 | `brand` | the brand, by its library's name |
 | `lock` | a version of the brand and of every library it builds on, and of any other library whose roles the code holds, each one the project holds and the capability reads, whose majors fit what each builds on |
-| `out` | where the code goes: a file of the project's tree |
-| `prefix` | optional: a name that opens every name the code writes. The `json` writer takes none ([The JSON code writer](#the-json-code-writer)) |
+| `out` | where the code goes: a file of the project's tree. The `dtcg` writer's ends in `.resolver.json` ([The DTCG code writer](#the-dtcg-code-writer)) |
+| `prefix` | optional: a name that opens every name the code writes. The `json` and `dtcg` writers take none ([The JSON code writer](#the-json-code-writer)) |
 | `accept-losses` | optional: the losses a person accepted ([Accepting a loss](#accepting-a-loss)) |
 
 - **The lock is the declaration's own.** A person moves it on purpose, and no command moves it (DEC-005 point 7). So the code changes only when the declaration changes, or when the person names the declaration to `pkit visual add`. Naming it lets the command replace a copy not yet released that the lock names, under the same number ([The lock](files.md#the-lock), DEC-013 point 5). The run that leaves the copy prints the difference in the code first.
 - **What the code holds:** the document of values under the lock: every token the brand exports, and every other role of each library of components the lock names, at the brand's value or at its default (DEC-008 point 5), and so the tokens of the components each brand the lock names holds, the brand's own and its chain's among them (DEC-044 point 1), at the versions the lock names. It holds them in every combination of the brand's axes ([Axes and modes](files.md#axes-and-modes)) whose kind the writer spells, each other axis at its default. A library's role that has no value under the brand is left out. Code that reads a library's role names that library's major in its lock, since the library promises its names by major. A brand built on a base is read over the base the lock names. The code follows no piece's modes.
-- **Where `out` may not lie:** outside the repository, under `.pkit/`, under a hidden folder, or in the location's library folder, its `code/` folder or its `pieces/` folder. Nor may it be reached through a link, or be a folder.
+- **Where `out` may not lie:** outside the repository, under `.pkit/`, under a hidden folder, or in the location's library folder, its `code/` folder, its `pieces/` folder or its `series/` folder. Nor may it be reached through a link, or be a folder. A writer that writes a folder beside its file, as the `dtcg` writer does, writes it only where `out` may lie: never reached through a link, nor where a file lies.
 - **Committing the code** is the project's choice, as for any file its build writes. Its record goes with it (DEC-006 point 4).
 
 ### The record beside the code
 
-`pkit visual write-code` writes a record beside the code, `<out>.record.yaml`, such as `web/brand.css.record.yaml`. After its binding, it holds the `fingerprint` of what the code was written from (*The fingerprint* in *What the check reports*), the `sha256` of the code as written, and what is only `recorded`, never compared: the writer with its version (`plugins`), the outside programs (`programs`, none), the `machine`, the `time` in UTC, and the release of the `capability`.
+`pkit visual write-code` writes a record beside the code, `<out>.record.yaml`, such as `web/brand.css.record.yaml`. After its binding, it holds the `fingerprint` of what the code was written from (*The fingerprint* in *What the check reports*), the `sha256` of the code as written, for a writer that writes a folder beside it each file of the folder by its path within it with its hash as written (`files`), and what is only `recorded`, never compared: the writer with its version (`plugins`), the outside programs (`programs`, none), the `machine`, the `time` in UTC, and the release of the `capability`.
 
 ### The CSS code writer
 
@@ -867,6 +921,85 @@ The check reads this code as it reads any written code (*Written code* in *What 
         "colour-scheme.dark": {"alpha":1,"colorSpace":"srgb","components":[0.2667,0.5765,0.9725]},
         "contrast.high": {"alpha":1,"colorSpace":"srgb","components":[0.0353,0.4118,0.8549]},
         "colour-scheme.dark+contrast.high": {"alpha":1,"colorSpace":"srgb","components":[0.2667,0.5765,0.9725]}
+      }
+    }
+  }
+}
+```
+
+### The DTCG code writer
+
+The DTCG writer writes a brand's values as design tokens in the DTCG format, version 2025.10, for a design-token tool or a code pipeline that reads the format (DEC-089 point 2). It writes them in every mode the brand has, value modes and sizes alike, and in each combination of them, as the brand's own files lie: one Resolver document, the format's index of modes, and token files beside it (DEC-091). A declaration names `writer: dtcg`, `form: 1` and an `out` that ends in `.resolver.json`, such as `design/brand.resolver.json`. The command refuses another `out`, naming why.
+
+- **Its files, form 1.** The Resolver document lies at `out`. The token files lie in a folder beside it, named as `out` without `.resolver.json`, such as `design/brand/`:
+  - `defaults.tokens.json`, the defaults of the roles and component tokens it writes;
+  - `<brand>/<set>.tokens.json`, for each set of the brand's Resolver document;
+  - `<axis>.<mode>.tokens.json`, for each mode that changes a value.
+- **Its Resolver document** holds a set for each of those files: `defaults`, and `<brand>.<set>` for each brand's set. It holds a modifier for each axis the brand has, value and size axes alike, with the axis's default and a context for each mode. A mode that changes nothing has an empty context. Its resolution order is `defaults`, then the brand's own order of its sets and modifiers. Each `$ref` names a token file from the Resolver document's own folder, such as `brand/defaults.tokens.json`.
+- **A tool picks a combination** by picking a context of each modifier, such as `dark` of `colour-scheme` and `phone` of `device`. It merges the sources in the resolution order, a later token replacing an earlier one at its path, and resolves the aliases.
+- **What the files hold:** every token the code holds ([The declaration](#the-declaration)), at the brand's value or at its default, a default kept as its alias. Each token keeps its `$type`, its `$value`, an alias kept as one, its `$description` and its `$deprecated`. A value is in its canonical DTCG form, such as a colour with `alpha` and no `hex`.
+- **Private tokens.** A brand's other tokens, such as the palette its roles alias, go out only where a token written aliases them, directly or through each other. Each lies under the group `private`, then its brand's name and its path in that brand's files, such as `private.test-brand.palette.blue.600`, and every alias to it is rewritten so. Each carries the *private mark*, `"$extensions": {"pkit.visual-communication": {"private": true}}`. No library, and no top group of the shared roles, takes the name `private`. The brand promises only what it exports (DEC-004 point 5), so code that reads a private token risks its rename when a person moves the lock. No other extension goes out.
+- **Names.** A token keeps the path the brand exports, such as `space.1`. So the writer takes no `prefix`, and refuses a declaration that names one, saying why.
+- **A brand built on another** is written whole, as one brand, so code reads one brand's files and never its bases' (DEC-004 point 6). Its sets come after its root's, the brand built on no other, in the order of the chain, after the root's last set. A modifier for an axis only a later brand varies comes after the modifiers before it. Each mode's file holds what every brand of the chain gives in that mode, a later brand's value winning.
+- **The engine checks the files before the writer runs.** For each combination the code holds, it merges the files as the Resolver document orders them, resolves their aliases, and checks that every token comes out exactly at the brand's value there. Where one does not, the command refuses, naming the token and the combination, and writes nothing. So code reads exactly the values a picture was made from. Say a base gives `accent` at high contrast, and the brand built on it gives it only in dark: at dark and high contrast the brand's value wins, but the contrast file, merged later, gives the base's. The command refuses until the brand gives `accent` at high contrast too.
+- **The files it owns.** The folder holds the writer's files alone. The record beside the Resolver document names each file of the folder with its hash ([The record beside the code](#the-record-beside-the-code)). A file the brand no longer gives, the command removes, where the record names it and its hash matches. It refuses, naming the path, where the folder holds a file the record does not name, where a file the record names was edited since it was written, or where the record is missing and the folder holds any file. The check fails a file in the folder the record does not name (`code-file-unrecorded`), and a file the record names that is missing or edited, as it fails code missing or edited (*Written code* in *What the check reports*).
+- **The text.** Each file's groups follow the token paths, each group's members in the order of their names. An object opens one line for each of its keys, two spaces deeper, down to a token, whose members each keep to one line in the capability's canonical text. The Resolver document opens a line for each key and each entry down to a set's sources and a modifier's contexts, each context on one line. Each file ends in one line feed. So a changed value changes one line, and the same brand gives the same files on every machine.
+- **Losses.** A picture role, such as a logo, is left out, since DTCG has no type for a file. A font family gives its names, and its files are left out. Each is reported as a loss known before the writer runs ([Accepting a loss](#accepting-a-loss)).
+
+The check reads this code as it reads any written code (*Written code* in *What the check reports*). The test brand gives this Resolver document, its modifiers cut short:
+
+```json
+{
+  "version": "2025.10",
+  "name": "test-brand",
+  "sets": {
+    "defaults": {
+      "sources": [
+        {"$ref":"brand/defaults.tokens.json"}
+      ]
+    },
+    "test-brand.palette": {
+      "sources": [
+        {"$ref":"brand/test-brand/palette.tokens.json"}
+      ]
+    },
+    "test-brand.base": {
+      "sources": [
+        {"$ref":"brand/test-brand/base.tokens.json"}
+      ]
+    }
+  },
+  "modifiers": {
+    "colour-scheme": {
+      "contexts": {
+        "light": [],
+        "dark": [{"$ref":"brand/colour-scheme.dark.tokens.json"}]
+      },
+      "default": "light"
+    }
+  },
+  "resolutionOrder": [
+    {"$ref":"#/sets/defaults"},
+    {"$ref":"#/sets/test-brand.palette"},
+    {"$ref":"#/sets/test-brand.base"},
+    {"$ref":"#/modifiers/colour-scheme"},
+    {"$ref":"#/modifiers/contrast"}
+  ]
+}
+```
+
+And in `brand/colour-scheme.dark.tokens.json`, cut short:
+
+```json
+{
+  "private": {
+    "test-brand": {
+      "scheme": {
+        "accent": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.blue.400}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        }
       }
     }
   }

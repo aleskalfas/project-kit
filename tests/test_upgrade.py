@@ -11,9 +11,19 @@ from typing import Any
 
 import click
 import pytest
+from click.testing import CliRunner
 from packaging.version import Version
 
-from project_kit import candidates, install, manifest, release_candidate, router, upgrade
+from project_kit import (
+    candidates,
+    harness_support,
+    install,
+    manifest,
+    release_candidate,
+    router,
+    upgrade,
+)
+from project_kit.cli import main
 from tests.adopter_repo import MakeAdopterRepo
 
 
@@ -300,6 +310,59 @@ def test_upgrade_dry_run_writes_nothing(
     post = manifest.read_backbone_manifest(installed_target)
     assert post is not None
     assert post.backbone_version == "0.1.0"  # unchanged
+
+
+def _unmet_rows(target: Path) -> set[tuple[str, str]]:
+    """Each requirement the harness report leaves unmet for *target*, as (result, id)."""
+    return {
+        (found.result, found.requirement.id)
+        for adapter in harness_support.report(target)
+        for found in adapter.unmet
+    }
+
+
+def _printed_rows(output: str) -> set[tuple[str, str]]:
+    """The first two words of each printed line that has two."""
+    return {
+        (words[0], words[1])
+        for words in (line.split() for line in output.splitlines())
+        if len(words) > 1
+    }
+
+
+def test_a_version_transition_prints_each_harness_requirement_the_harness_leaves_unmet(
+    installed_target: Path,
+) -> None:
+    """A version transition shows the harness report's unmet and indeterminate
+    requirements once it is complete, as a warning that fails nothing (COR-047 point
+    8; #1864)."""
+    m = manifest.read_backbone_manifest(installed_target)
+    assert m is not None
+    m.backbone_version = "0.1.0"
+    manifest.write_backbone_manifest(installed_target, m)
+
+    result = CliRunner().invoke(main, ["upgrade", "--no-self-update", "--no-pin"])
+
+    assert result.exit_code == 0, result.output
+    assert "Upgrade complete." in result.output
+    unmet = _unmet_rows(installed_target)
+    assert unmet, "the shipped adapter leaves requirements unconfirmed"
+    assert unmet <= _printed_rows(result.output.split("Upgrade complete.", 1)[1])
+
+
+def test_a_dry_run_transition_prints_no_harness_report(
+    installed_target: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A dry run leaves the project's files at the release it would leave, so it
+    reports nothing of them (#1864)."""
+    m = manifest.read_backbone_manifest(installed_target)
+    assert m is not None
+    m.backbone_version = "0.1.0"
+    manifest.write_backbone_manifest(installed_target, m)
+
+    upgrade.run_upgrade(installed_target, dry_run=True)
+
+    assert not _unmet_rows(installed_target) & _printed_rows(capsys.readouterr().out)
 
 
 def test_upgrade_updates_recorded_version_when_run_for_real(

@@ -13,6 +13,8 @@ pkit:
         - .pkit/capabilities/software-engineering/skills/**
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
         - .pkit/capabilities/software-engineering/good-practice.md
+        - .pkit/capabilities/software-engineering/good-practice/**
+        - tests/test_software_engineering_page.py
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
         - .pkit/capabilities/project-management/scripts/_lib/required_reviewers.py
@@ -22,7 +24,9 @@ pkit:
         - "software-engineering:DEC-007"
         - "software-engineering:DEC-009"
         - "software-engineering:DEC-012"
+        - "software-engineering:DEC-013"
         - ADR-113
+        - ADR-116
         - "COR-052#2"
         - "COR-052#3"
         - "COR-052#5"
@@ -116,17 +120,18 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 - **What it deploys.** The producer, `software-engineer`, and the three reviewers of the code-review panel: `code-reviewer`, `security-reviewer` and `docs-reviewer`. The adapter deploys each as it deploys any agent, in Claude Code into `.claude/agents/` (COR-013). There the project's `software-engineer` shadows the harness's own agent of that name.
 - **Its reviewer contributions.** `review-contributions.yaml` registers the three reviewers in project-management's merge gate ([project-management:DEC-032]). Installing the capability turns them on, with no switch of their own ("When each reviewer is required" below). Opting one out is project-management's ("Basic or complex review" below).
 - **Its rules.** `rule-sets/swe.md` and `rules.md` are its loaded rule set and the file generated from it ("Its operational rules" below).
-- **What it writes.** Nothing of the project's configuration. It writes no conventions either, since the corpus is the project's own ("The conventions corpus" below). Its page of good practice stays in its own folder ("The page of good practice" below).
+- **What it writes.** Nothing of the project's configuration. It writes no conventions either, since the corpus is the project's own ("The conventions corpus" below). Its pages of good practice stay in its own folder ("The page of good practice" below).
 
 ## The conventions corpus
 
 The conventions corpus is the project's own coding standards, kept where the project names them. Each agent of the capability reads it before it writes or judges code ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 2).
 
 - **Where it is named.** The `project-conventions` category of the project's agent overlay lists the paths that hold it ([the agents README, "Adopter overlay"](../../agents/README.md#adopter-overlay)). `pkit agents reconcile --write` appends a stub of the category, to fill in.
-- **How an agent finds it.** `pkit sync` opens each agent's instructions with a statement of the paths the category gives, and the agent reads them there ([the agents README, "Deploy mechanics"](../../agents/README.md#deploy-mechanics)). Its text keeps the placeholder `<project-conventions>`, which stands for those paths. The deployed copy's front matter lists them too, under `reads.patterns`, for the tools that read it.
+- **How an agent finds it.** `pkit sync` opens each agent's instructions with a statement of the paths the category gives ([the agents README, "Deploy mechanics"](../../agents/README.md#deploy-mechanics)). The agent's text keeps the placeholder `<project-conventions>`, which stands for those paths. The deployed copy's front matter lists them too, under `reads.patterns`, for the tools that read it.
+- **As the change's base holds it.** For a change, the agent takes the corpus from the answer that gives its pages ("The answer the agents take" below).
 - **Optional.** With the category undefined, each agent still deploys. Its statement says the overlay names nothing for the category, and the read drops from its front matter. `pkit agents` lists the category as optional, and `pkit agents reconcile` proposes it as optional, never as a blocker.
-- **Empty or silent.** An agent that finds no corpus, an empty one, or nothing on a choice says so. It then works by ordinary judgement, and never invents a convention to fill the gap ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 5). A walking skeleton is the one case where the software-engineer writes to the corpus ("A foundation fills the corpus" below).
-- **Growing.** Each agent reads the corpus when it runs, so a convention added later applies with no new install. A path added to the category applies from the next `pkit sync`.
+- **Empty or silent.** An agent that finds no corpus, an empty one, or nothing on a choice says so. It then works by ordinary judgement, and never invents a convention to fill the gap ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 5). A foundation's conventions are the one case where the software-engineer writes to the corpus ("A foundation fills the corpus" below).
+- **Growing.** A convention, or a path added to the category, applies with no new install to each change whose base holds it. So a change that adds one is not judged by it, and the next change is ([software-engineering:DEC-013-pages-by-kind-of-software] point 4).
 - **Owned by the project.** The corpus lives where the project's overlay points, so uninstalling the capability removes none of it ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 2).
 - **Read by the reviewers too** ("Knowledge split" below).
 
@@ -135,24 +140,27 @@ The conventions corpus is the project's own coding standards, kept where the pro
 [`good-practice.md`](good-practice.md) is the capability's page of good practice ([software-engineering:DEC-007-page-of-good-practice]). It is the standard code is built to and reviewed by wherever the project's own conventions say nothing.
 
 - **What it holds.** It opens with the bar the code meets and where the codebase's own patterns rank among its lines. A checklist of established principles of modular code that holds up in use follows, from modules and boundaries to building a piece of work.
+- **Each line's name.** Each line ends with its name in brackets. That is the practice's common name where it has one, and otherwise a short name no other line of the page uses. A language's page names a line of this page by that name ([software-engineering:DEC-007-page-of-good-practice] points 1 and 5). `tests/test_software_engineering_page.py` fails on a line that ends with no name, and on two lines that share one.
 - **Each line's mark.** `[block]` marks a line a reviewer blocks on, and `[advisory]` marks the rest. The Security section is the exception: every line is `[block]`, and the security-reviewer's definition decides which breaks block. No block there rests on a judgement ([software-engineering:DEC-009-structure-lines-block]).
-  - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. The builder may contest such a block, and the person who authorises the merge then decides ([project-management:DEC-091-judged-blocks]). No change adds work to code already doing several jobs.
+  - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. How the builder may contest such a block is under "How a finding is tagged" below. No change adds work to code already doing several jobs.
   - **A trial line,** one that entered on neither evidence nor its standing, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
-- **How it reaches the agents.** Through the point of pages, a list of the pages of good practice that each agent reads when it runs ("The point of pages" below).
+- **How it reaches the agents.** Through the point of pages, a list of the pages of good practice. One answer gives each agent its pages from that list ("The answer the agents take" below).
+
+**A page for each kind of software.** What code is to those who use it brings practice of its own, which the general page leaves out ([software-engineering:DEC-013-pages-by-kind-of-software]). The capability names these kinds, and ships a page for each. A page reaches the agents only where the project declares its kind, and binds on that kind's files alone ("The kinds a project declares" below):
+
+- **`command-line-tool`:** a program run as a command, by people and by scripts. Its page is [`good-practice/command-line-tool.md`](good-practice/command-line-tool.md).
 
 ### The point of pages
 
-The *point of pages* lists the pages of good practice, and the software-engineer and the three reviewers read each page it lists. No agent's definition names a page. The capability provides the role `pkit::good-practice`, and defines the point under it as `pkit::good-practice:pages`, a data point (COR-052, and [software-engineering:DEC-007-page-of-good-practice] point 6).
+The *point of pages* lists the pages of good practice. No agent's definition names a page, and none reads this list for itself ("The answer the agents take" below). The capability provides the role `pkit::good-practice`, and defines the point under it as `pkit::good-practice:pages`, a data point (COR-052, and [software-engineering:DEC-007-page-of-good-practice] point 6).
 
-- **Its entries.** Each entry is `{id, page}`: the page's id, and its path from the repository's root. A shipped page's id is the name of the capability that ships it. A page of the project's own takes an id the project chooses. The companion schema, `schemas/good-practice-pages.schema.json`, gives their form.
-- **The default.** This capability's own page, `{id: software-engineering, page: .pkit/capabilities/software-engineering/good-practice.md}`, always takes part.
-- **A language's page.** A capability for a language adds its page as a contribution, given as a value. Contributing names no dependency, so such a capability works with or without this one.
+- **Its entries.** Each entry has an `id` and a `page`, the page's path from the repository's root. Two optional fields say what the page is written for. `kind` names a kind of software, and `covers` gives the files of a language, by path pattern. The companion schema, `schemas/good-practice-pages.schema.json`, gives their form.
+- **Its ids.** A shipped page written for no kind takes the name of the capability that ships it, and one written for a kind takes `<capability>.<kind>`. A page of the project's own takes an id the project chooses.
+- **The default.** This capability's own pages, the general page, `software-engineering`, and the page of each kind, such as `software-engineering.command-line-tool`, always take part.
+- **A language's page.** A capability for a language adds its pages as a contribution, given as a value. Contributing names no dependency, so such a capability works with or without this one.
 - **Additive, inert `fail`.** While its capability is installed, a page leaves only through the project's removal override. A contribution the point cannot take, such as one at another version, leaves the whole point unresolved. So does a project file for the point that does not validate. As for any data point with inert `fail`, `pkit validate` fails on either, naming it ([the lifecycle reference, "How a data point resolves"](../../lifecycle/README.md#how-a-data-point-resolves)).
-- **How an agent reads it.** Each runs `pkit connections resolve pkit::good-practice:pages --json` when it runs, in the tree it works in, before it reads `<project-conventions>`. The command prints the *resolved list*. Where the resolved list's `outcome` is `resolved`, the agent reads each listed page, this capability's first, then the others in the order listed. It reads no page the resolved list does not hold.
-- **The order is the precedence.** An agent reads this capability's page, then each language's, then the project's conventions. Where two speak to one choice, the later one holds. Two languages' pages each hold only what their language adds, and where two do speak to one choice, the project's conventions settle it.
-- **Unresolved.** Any other outcome leaves the point unresolved, and so do a command that does not run and a listed page the agent cannot read. The software-engineer then changes nothing, and reports it with the fix `pkit validate` names. A reviewer requests changes, naming it, as for a diff it cannot read.
 - **Which lines each reviewer judges.** Each line has one reviewer, so one defect draws one block:
-  - `security-reviewer`: the lines on a defect class of its remit, which are the general page's Security section and each such line of a language's page.
+  - `security-reviewer`: the lines on a defect class of its remit, which are each page's Security section and each such line outside one.
   - `docs-reviewer`: the lines on how code is documented and explained outside the code. They are the general page's Explanations section, and each line of a language's page on how its interface documentation is made.
   - `code-reviewer`: every other line.
 - **What a break does.** A break of a `[block]` line blocks, and a break of an `[advisory]` line advises. `code-reviewer` blocks on a structural line only by a judged block, `[block] (judged: <the line>)`, naming the job or the copies it sees ([software-engineering:DEC-009-structure-lines-block] point 2, [project-management:DEC-091-judged-blocks]).
@@ -167,20 +175,122 @@ remove:
     reason: Our conventions corpus holds the standard we build to.
 ```
 
-- **From the next run on,** the resolved list leaves the page out, so no agent reads it. Nothing needs to be deployed or synced first.
+- **From the next change on,** the resolved list leaves the page out, so no agent reads it. Each change is built and judged by the list its base holds. Nothing needs to be deployed or synced first.
 - **For the whole project.** The point resolves to one list, so a page dropped is dropped for the software-engineer and every reviewer alike.
-- **Any page,** this capability's included. A removal drops its own id only, so a language's capability installed later still reaches the agents.
+- **Any page,** this capability's included. A removal drops its own id only, so the page of a language's capability installed later still reaches the agents. A project with no code of a kind drops nothing: it does not declare the kind.
 - **Shown with its reason.** `pkit status`, and `pkit connections resolve pkit::good-practice:pages`, show each removal with its reason. A removal that matches no installed page is reported as information, as for any data point ([the lifecycle reference, "How a data point resolves"](../../lifecycle/README.md#how-a-data-point-resolves)). It stays: the page stays dropped if its capability comes back.
 - **To replace a page,** drop it, and write what the project wants in its own conventions.
-- **A page of the project's own** may be listed under `value`, with an id of its own. The agents read it as they read a shipped page, after this capability's.
+- **A page of the project's own** may be listed under `value`, with an id of its own. It binds as its fields say, as a shipped page does. So a page for a kind of software this capability does not name gives `covers`, the files it speaks to, and no `kind`.
 
-**Uninstall leaves nothing.** An uninstalled capability's contribution leaves with its package, so the point lists its page nowhere. Uninstalling this capability leaves the point undefined. The project's file names only the ids it drops, never a page's path, and stays the project's.
+**Uninstall leaves nothing.** An uninstalled capability's contribution leaves with its package, so the point lists its page nowhere. Uninstalling this capability leaves the point undefined. The project's file names only the ids it drops, never a shipped page's path, and stays the project's. So does its declaration of kinds, which no agent then reads.
+
+### The kinds a project declares
+
+A project says once which kinds of software its code is, and which files each kind covers. It does so in its file for the data point `pkit::good-practice:kinds` ([software-engineering:DEC-013-pages-by-kind-of-software] point 2). The file is `<internal-root>/pkit/fillers/pkit/good-practice/kinds.yaml`, under `docs/` by default ([the lifecycle reference, "Where a project filler file lives"](../../lifecycle/README.md#where-a-project-filler-file-lives-the-address-to-path-mapping)). This one declares a tool whose code lies under `src/`:
+
+```yaml
+schema_version: 1
+value:
+  command-line-tool:
+    covers:
+      - src/**
+    excludes:
+      - pattern: src/vendor/**
+        reason: It is another project's code, kept as released.
+```
+
+- **Each kind once,** by its name. The one list of the names is the point's companion schema, `schemas/good-practice-kinds.schema.json`.
+- **A file is the kind's** where one of `covers` matches it and none of `excludes` does. The patterns take the form the floor's bundles use: `*` matches inside one folder, and `**/` matches any number of folders. A file two kinds cover is bound by both kinds' pages.
+- **An exclusion gives its reason,** and validation fails on one that gives none.
+- **No file, no kind.** The project's agents then read the pages written for no kind. The capability ships no default, and a declaration only the project makes: one a capability contributes leaves the answer unresolved.
+- **Never taken for none.** A file that names another kind, or cannot be read, leaves the answer unresolved, and `pkit validate` fails on it. A file saved under a name no point has is reported by `pkit validate` as a warning.
+- **Its edits bind from the next change on,** as a page's and a convention's do.
+
+### The answer the agents take
+
+The software-engineer and each reviewer take their pages, and the project's conventions, from one answer ([software-engineering:DEC-013-pages-by-kind-of-software] points 3 and 4). `pkit software-engineering pages` gives it for one commit, the change's base, so all of them read the same text whatever the change edits:
+
+- `pkit software-engineering pages --commit <commit> [<path>...]` answers at the commit named, such as the change's base a brief names.
+- `pkit software-engineering pages --head <commit> --base <branch> [<path>...]` answers at the change's base itself, the merge base of the head and its base branch. It reads the branch as this clone holds it, so fetch it first.
+- `--agent <name>` gives the conventions as the overlay names them for that agent, where it overrides them for one. `--json` prints one document for a program, below. Without it, the answer is text for an agent, with each page and each file of the conventions in full.
+
+**Which files a page binds on.** Given paths, which need not exist, the answer names for each the pages that bind on it. An agent takes these from the answer, never from its own reading of a pattern. What a page is written for sets both its files and its *place*:
+
+| The page is written for | Its entry has | It binds on | Place |
+| --- | --- | --- | --- |
+| one language's code of one kind | `kind` and `covers` | the kind's files that `covers` matches | 1 |
+| a kind of software | `kind` | the kind's files, as the project declares them | 2 |
+| a language | `covers` | the files `covers` matches | 2 |
+| every kind and language, the general page | neither | every file | 3 |
+
+**Which line holds,** where two speak to one choice on one file ([software-engineering:DEC-013-pages-by-kind-of-software] points 8, 10 and 11):
+
+- **The project's conventions** hold over every page wherever they speak.
+- **Then the higher place,** 1 over 2 and 2 over 3. It may refine the form of a lower page's `[block]` line, and never makes it advisory or sets it aside.
+- **Pages at one place are peers.** The software-engineer names a clash of two as a judgement call.
+- **A line whose mark an accepted record sets,** such as a Security line, stands outside the order. Where a page's line contradicts it, the software-engineer follows the marked line, and the other line's reviewer reports the clash as a `[person]` finding.
+- **Two other `[block]` lines that contradict,** where no convention settles the choice. The reviewer of the line left broken blocks on it, and names the other.
+
+The answer lists the pages in the order to read them, from place 3 to place 1, and then the conventions. That order carries no precedence.
+
+**What it also tells:**
+
+- **A commit where nothing provides the pages,** such as the base of the change that installs this capability, gives the conventions and no page. One whose version predates the declaration of kinds has no kind.
+- **Set aside.** A page whose kind this capability does not name reaches no agent. The answer lists it apart, with the reason.
+- **For information.** A language's page whose entry names no files binds on every file, beside the general page. The answer names the capability to upgrade.
+- **Unresolved.** The answer then gives why, and the fix, and no page. Save for a repair (below), it is unresolved in these cases:
+  - Either point does not resolve. A project with no declaration is no such case. Nor is a commit where nothing provides the pages, or one that predates the declaration of kinds (above).
+  - A capability, and not the project's own file, declares the kinds.
+  - A listed page is not in the commit, or cannot be read there.
+  - The agents' overlay, or the list of the kinds' names, cannot be read at the commit.
+  - The registry of what is installed, or a capability's package file, cannot be read at the commit.
+  - The core's reader of the overlay, or its rule for comparing paths, cannot be loaded from the checkout.
+  - The clone does not hold the commit or the base branch.
+  - The commit and the base branch share no history.
+  - The commit's files cannot be copied.
+- **What the agents do then.** The software-engineer changes nothing, and reports it. A reviewer requests changes, naming it, as for a diff it cannot read. Both do the same for a command that does not run.
+- **A repair.** The project's own file for either point may be the whole cause. Where every path given is one of those two files, the answer then comes as though the broken file were empty. It gives no kind where the declaration is broken, and no page where the list of pages is. So a change that edits nothing else can be built, reviewed and landed.
+
+**The document** `--json` prints has these keys:
+
+- `schema_version`: `1`.
+- `outcome`: `resolved` or `unresolved`.
+- `why`: why the answer is unresolved, `null` where it is resolved.
+- `fix`: what to do about it, `null` where the answer is resolved.
+- `commit`: the commit answered at, `null` where the clone holds none.
+- `head`: the head given, `null` where `--commit` was.
+- `base`: the base branch given, `null` where `--commit` was.
+- `repaired`: the address of each point answered as though its file were empty.
+- `kinds`: each kind declared.
+  - `kinds[].kind`: its name.
+  - `kinds[].covers`: its patterns.
+  - `kinds[].excludes`: its exclusions, each with its `pattern` and `reason`.
+- `pages`: each page to read, in reading order.
+  - `pages[].id`: its id.
+  - `pages[].page`: its path.
+  - `pages[].kind`: its kind, `null` where its entry gives none.
+  - `pages[].covers`: its patterns, `null` where its entry gives none.
+  - `pages[].place`: its place, `1`, `2` or `3`.
+  - `pages[].text`: its text at the commit.
+- `paths`: each path given.
+  - `paths[].path`: the path, from the repository's root.
+  - `paths[].pages`: the pages that bind on it, the highest place first, each with its `id` and `place`.
+- `conventions`: the project's conventions at the commit.
+  - `conventions.entries`: the paths the overlay names.
+  - `conventions.files`: each file they hold, with its `path` and `text`.
+  - `conventions.unread`: each `entry` that gave no file, with its `reason`.
+- `set_aside`: each page set aside, with its `id`, `page`, `kind` and `reason`.
+- `information`: each `message` for information, with the `id` of the page it is about.
+
+It exits `0` where the answer is resolved, `1` where it is unresolved, and `2` on a usage error. It is read-only and offline. It reads a copy of the commit in `.agent-workspace/software-engineering/pages-runs/`, removed when it ends. It needs `uv` on `PATH`, as `read-floor` does ("The floor of checks" below).
 
 ## The producer: `software-engineer`
 
 `software-engineer` writes and edits a change's code to the conventions corpus ([software-engineering:DEC-001-producer-agent-and-conventions-seam]). Dispatch it with the change to make, such as the code an issue asks for. It builds each piece of work by the development process ("The development process" below).
 
-- **Before it writes code,** it reads the pages the point of pages lists, then the corpus, which wins where it speaks. Where the point does not resolve, it stops and changes nothing ("The point of pages" above).
+- **Before it writes code,** it asks for the corpus, and the pages that bind on the paths it will write. The answer gives both as the change's base holds them. The corpus wins where it speaks.
+  - It asks again once its build takes in a later commit of its base branch.
+  - Where the answer is unresolved, it stops and changes nothing ("The answer the agents take" above).
 - **Its method.** Its definition has it work as a senior software engineer, by five steps ([software-engineering:DEC-008-senior-engineer-method] point 1):
   - It reads the code a piece touches, and searches for what it can reuse, before it writes.
   - It frames the piece's structure in the short design before it writes code.
@@ -193,7 +303,8 @@ remove:
 - **Before it hands off,** it reads its diff again against the corpus, and corrects what does not conform. It checks the diff against the pages of good practice it reads and its short design too. No reviewer of the core's stack checks the corpus, since `convention-compliance-reviewer` checks only the methodology's own conventions ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). At the merge, `code-reviewer` blocks on a violation of a rule the corpus declares.
 - **What it commits.** It stages and commits only the paths its change touched, each by name, the answer files it wrote among them. It never stages the whole working tree, so another repository cloned inside the tree, or a file someone else left there, stays out. It may find a path changed that its change did not touch. It leaves that path unaltered and out of the commit, and names it in its hand-off.
 - **Judgement of the design** is its change's reviewers', and the `architect`'s where the work touches the big picture ([software-engineering:DEC-001-producer-agent-and-conventions-seam] point 4). They read the short design in the change's description. The agent invokes no reviewer, and merges nothing.
-- **Findings on its work.** It fixes each one its reviewer tags `[block]`. It records each `[advisory]` one in the pull request, with how it was answered, rather than widen the fix to take it in.
+- **Findings on its work.** It fixes each one its reviewer tags `[block]`, save a judged block it contests (below). It records each `[advisory]` one in the pull request, with how it was answered, rather than widen the fix to take it in.
+- **A judged block** it fixes, or contests in its hand-off with its reason: why what the finding names does not break the line. It contests no other block, and none a ruling upheld. Whoever runs the fix round posts the contest on the pull request ([project-management:DEC-091-judged-blocks] point 2). How the contest is ruled on is under "How a finding is tagged" below.
 - **What it does not do.** It gives no verdict and owns no corpus. It files no issue, opens no pull request as a step of the process, and starts no other agent.
 
 ### The answers it writes
@@ -226,7 +337,10 @@ The foundation comes first where the Tasks of new work would share a choice that
   - The methodology neither manages it nor copies it in (`.pkit/lifecycle/ownership.py`). A rule set a component ships fails that test.
   - It lies in no other agent's `owns`.
 - **No location found.** Where no location passes, or more than one does, the agent writes none and says so in its hand-off. The hand-off lists each convention with the entry it would have written, so a person can name a location before the slices are planned.
-- **A foundation's conventions only.** A Task that changes a convention a foundation set changes the convention's entry, where it has one, with the code. A person accepts the changed entry with that change. Beyond a foundation's conventions, nothing here has the software-engineer write to the corpus.
+- **A foundation's conventions only.** A Task that changes a convention a foundation set changes the convention's entry, where it has one, with the code. An entry that departs from a line marked blocking is the exception (below). A person accepts the changed entry with that change. Beyond a foundation's conventions, nothing here has the software-engineer write to the corpus.
+- **An entry that departs from a line marked blocking** lands first, in a Task of its own. A second Task then brings the code to it ([software-engineering:DEC-013-pages-by-kind-of-software] point 9).
+  - **Why two.** A change is judged by what its base holds. So code brought to the entry in the entry's own change would break the line it departs from.
+  - **In a skeleton's change,** the agent writes no such entry and builds to the base's lines. Its hand-off names the two Tasks and what each waits on, for a person to file.
 
 ## The development process
 
@@ -258,7 +372,7 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 | `security-reviewer` | Authentication and authorisation, secrets on a command line, `shell=True` and command injection, misused cryptography, and dependency hygiene. | A real, exploitable vulnerability the change owns. A secret on a command line, and a shell or interpreter command built from outside input, block wherever the change owns them. | Hardening, defence in depth, a `shell=True` built from a constant string, and a risk with no reachable path. |
 | `docs-reviewer` | Whether new public surface is documented, and whether the documentation matches the behaviour and can be understood. It also checks the answers the change wrote, its revisits included. It leans on project-management's documentation obligations ([project-management:DEC-015]). | New public surface with no documentation, where a documentation obligation covers it and no `## Doc impact` reason excuses it. A document the diff makes contradict the code. An answer that does not hold. | Clarity, wording, a suggested example, and documentation thin but not wrong. |
 
-- **The page's Security section.** `security-reviewer` judges the Security section of the general page of good practice. `code-reviewer` leaves that section to `security-reviewer`, so one defect draws one block ([software-engineering:DEC-007-page-of-good-practice] point 7).
+- **A page's Security section.** `security-reviewer` judges the Security section of each page of good practice. `code-reviewer` leaves that section to `security-reviewer`, so one defect draws one block ([software-engineering:DEC-007-page-of-good-practice] point 7).
 - **Owning a defect.** The change owns a defect it introduces, newly exposes, moves, copies or widens, or one it asserts away ("How a finding is tagged" below).
 - **A documentation obligation.** It is a code-to-doc mapping of project-management that covers the changed surface, or a documentation convention the corpus declares. With neither, missing documentation is advisory.
 
@@ -281,10 +395,16 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 ### How a finding is tagged
 
-Each reviewer withholds `APPROVED` only on an objective failure of the change, in its remit ([software-engineering:DEC-002-code-review-panel] point 3). Each finding opens with one of three tags, which say what it does to the merge ([project-management:DEC-028-agent-as-approver-paths]):
+Each reviewer withholds `APPROVED` only on a failure of the change, in its remit. That is an objective failure ([software-engineering:DEC-002-code-review-panel] point 3), or a `code-reviewer`'s judged block on a structural line ([software-engineering:DEC-009-structure-lines-block] points 2 and 3). Each finding opens with one of three tags, which say what it does to the merge ([project-management:DEC-028-agent-as-approver-paths]):
 
-- **`[block]`** marks an objective failure of the change in the reviewer's remit. It withholds `APPROVED`.
+- **`[block]`** marks a failure of the change in the reviewer's remit. It withholds `APPROVED`. It is one of two kinds:
+  - **An objective failure,** one the reviewer's remit settles with no reading left to choose.
+  - **A judged block,** written `[block] (judged: <the line>)` ([project-management:DEC-091-judged-blocks]). It judges the change against a `[block]` line of a page of good practice, where seeing the line's break takes a reading.
+    - **The lines.** A function, a module or a file does one job. No change adds work to one already doing several. A function is never copied whole between modules.
+    - **What it names.** It names on the diff what the reviewer sees: the second job, the jobs already there and the work the change adds, or both copies. A finding on such a line that names nothing is `[advisory]`.
+    - **Its contest.** The builder fixes it, or contests it with its reason, and the person who authorises the merge rules on the contest. A ruling for the builder lets that finding pass, only through project-management's landing command ([project-management's README, "Findings a person judges"](../project-management/README.md#findings-a-person-judges-per-project-managementdec-028-agent-as-approver-paths-project-managementdec-055-pr-lists-answers-point-3-and-project-managementdec-091-judged-blocks)).
 - **`[person]`** marks a finding on a passage the change owns. It cites by id an accepted rule of the `<project-conventions>` corpus that binds on an artefact the change alters or brings under a rule. Judging the passage against that rule needs a reading the rule does not settle, or a fact the rule does not name. It withholds no approval, and it is shown to the person who authorises the merge.
+  - **A clash with a line an accepted record marks** gets this tag too. The reviewer names both lines ("The answer the agents take" above).
 - **`[advisory]`** marks every other finding: everything softer, and every defect the change merely sits beside. It withholds nothing.
 
 Each reviewer's definition tags its findings alike. A pre-existing defect blocks only when the change asserts it away, and the defect survives within the reviewer's remit:
@@ -293,7 +413,9 @@ Each reviewer's definition tags its findings alike. A pre-existing defect blocks
 - **The remedy** is to fix the defect, or to retract the assertion.
 - **Any other pre-existing defect** is advisory, however severe.
 
-**Knowledge split.** Each reviewer's definition carries only review knowledge that holds in any project. The reviewer judges how code is written by the pages the point of pages lists, the text the software-engineer followed ("The point of pages" above). It reads the project's own rules from the `<project-conventions>` corpus, the one the software-engineer writes against, and they win where they speak ([software-engineering:DEC-002-code-review-panel] point 4). With no corpus, or an empty one, it reviews by the pages and as a careful generalist, and says so.
+**Knowledge split.** Each reviewer's definition carries only review knowledge that holds in any project. The reviewer judges how code is written by the pages that bind on the files the change touches. The software-engineer followed the same text ("The answer the agents take" above).
+
+The answer also gives the project's own rules, from the `<project-conventions>` corpus, and they win where they speak ([software-engineering:DEC-002-code-review-panel] point 4). With no corpus, or an empty one, it reviews by the pages and as a careful generalist, and says so.
 
 ### The reviewer of a change's answers
 
@@ -362,6 +484,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 - **The floor's check, `pkit software-engineering check`.** It finds the files a change touches against its base, the default branch unless `--base` names another. It runs each installed bundle on the files the bundle covers, at the head and at the base, through the backbone's means (COR-052 point 8). `--head` names a commit to check in place of the working tree, and the check copies that commit into the agent workspace. `--json` prints one document ([`pkit software-engineering check`](#pkit-software-engineering-check), below).
 - **The comparison with the base.** The check fails only on what the change added: a new finding, a new item over its limit, or one over its limit that grew. Nothing is stored between runs. The base is measured under the head's environment, so a change to a tool's settings holds what it newly finds in old code.
 - **Each line's origin at the base.** Code moved, renamed or split keeps its findings and sizes, and code copied does not (DEC-005 point 7, and [The comparison with the base](#the-comparison-with-the-base), below).
+- **A tool that reads the whole program,** such as a type checker. It runs over every file of the program, at the head and at the base, and reports findings in any file. So a change that breaks a caller it did not touch fails on that caller's file (DEC-005 point 2).
 - **The limits on size and complexity.** A bundle measures its language's files and functions. The check compares each measure with its limit, at the head and at the base (DEC-005 point 1).
 - **The floor's project file,** `.pkit/capabilities/software-engineering/project/floor.yaml`. It holds each exclusion with its reason, the reason for each loosening, and any longer time bound for a bundle ([The floor's project file](#the-floors-project-file), below).
 - **What it reports and never fails on.** It reports each touched file no installed bundle covers, and a bundle the project removed, with its reason. It counts the touched files it left out because the core or an installed capability owns them. It reports a tool two bundles name. It reports each exclusion, each exception and each loosening with its reason, and each touched file an exclusion leaves out (DEC-005 points 3 and 8).
@@ -475,10 +598,6 @@ project-management's landing command, `land-work`, warns at the merge with the f
 - **Where the project's gate runs the floor,** the landing would run it a second time. The project removes the entry, with its reason, in its filler file for the point ([project-management:DEC-089-landing-checks-slot], Costs).
 - **What it warns of.** A finding the base already had is `held`, so the warning shows only what the change added ([The comparison with the base](#the-comparison-with-the-base), above).
 
-### Not built yet
-
-- **The type checker** of each language whose bundle names one.
-
 ## Its operational rules
 
 Wherever software-engineering is installed, every session loads the capability's operational rules, and its accepted rules bind on the session's work (COR-070).
@@ -490,13 +609,13 @@ Wherever software-engineering is installed, every session loads the capability's
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]` and `[software-engineering:DEC-012-copy-findings-by-origin]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]`, `[software-engineering:DEC-012-copy-findings-by-origin]`, `[software-engineering:DEC-013-pages-by-kind-of-software]` and `[software-engineering:DEC-014-design-round-limit]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
 
 ## Dependencies
 
 - **project-management,** a required dependency the capability declares (COR-030). The panel registers through its reviewer-contribution socket, and folds through its merge gate. It relies on the gate's `type` axis and its `touches-code` floor ([project-management:DEC-032] point D1). The lifecycle holds install, upgrade and uninstall to the declared range.
 - **project-management's point for checks at the landing,** which the floor's entry fills ([project-management:DEC-089-landing-checks-slot]).
-- **The backbone's data points** (COR-052). The backbone resolves the point of pages, and each agent reads its resolved list through `pkit connections resolve` ("The point of pages" above).
+- **The backbone's data points** (COR-052). The backbone resolves the point of pages and the declaration of kinds, and `pkit software-engineering pages` joins what they resolve to ("The answer the agents take" above).
 - **The agents area and its overlay** (COR-013). The adapter deploys each agent of the capability, and resolves its `<project-conventions>` placeholder.
 - **The reviewer stack** (COR-024). `architect` judges the producer's design where the work touches the big picture, and `convention-compliance-reviewer` checks its diff. `rule-set-reviewer` stands in the stack too ([the agents README, "The rule-set reviewer"](../../agents/README.md#the-rule-set-reviewer)). All three ship in the core, with no install of their own.
 - **The project's own conventions** are out of scope. The corpus is the project's own ([software-engineering:DEC-001-producer-agent-and-conventions-seam]).

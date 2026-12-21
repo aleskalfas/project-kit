@@ -40,10 +40,10 @@
           "minimum": 1
         },
         "files": {
-          "description": "Each file of the copy, by its path with its SHA-256: under `current-copy/`, read from the piece's folder, and at the place the piece names, read from the repository's root (DEC-017 point 7). A file's name is its version's with the number left out.",
+          "description": "Each file of the copy, by its path with its SHA-256: under `current-copy/`, read from the piece's folder, and at the place the piece names, read from the repository's root (DEC-017 point 7). A file's name is its version's with the number left out, and with the position left out too unless the piece's top declares that its copy carries it, such as `current-copy/01-<piece>.<language>.<key>.pdf` (DEC-085 point 3).",
           "type": "object",
           "propertyNames": {
-            "pattern": "^[^/.\\\\][^/\\\\]*(/[^/.\\\\][^/\\\\]*)*/[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z]{2,3}(-[a-z0-9]{2,8})*\\.(default|[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*(\\+[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*)((\\.[1-9][0-9]*)?\\.svg|\\.pdf|\\.html)$"
+            "pattern": "^[^/.\\\\][^/\\\\]*(/[^/.\\\\][^/\\\\]*)*/([0-9]{2,}-)?[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z]{2,3}(-[a-z0-9]{2,8})*\\.(default|[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*(\\+[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*)((\\.[1-9][0-9]*)?\\.svg|\\.pdf|\\.html)$"
           },
           "additionalProperties": {
             "$ref": "defs.schema.json#/$defs/sha256"
@@ -77,10 +77,10 @@
             "$ref": "defs.schema.json#/$defs/fingerprint"
           },
           "files": {
-            "description": "Each file the version made, by name, with its SHA-256. A name is `<piece>.v<N>.<language>.<key>.svg`, a switching file's too (DEC-018 point 2), `.pdf` for a PDF, or `.html` for a page file; an SVG file of a piece of more than one page adds the page's number, from 1, before `.svg`, and a PDF or a page file, which holds every page, adds none. A page file or a switching file that holds several combinations takes the first key it serves.",
+            "description": "Each file the version made, by name, with its SHA-256. A name is `<piece>.v<N>.<language>.<key>.svg`, a piece in a series putting its position before it, such as `01-<piece>.v<N>.<language>.<key>.svg` (DEC-085 point 3), a switching file's too (DEC-018 point 2), `.pdf` for a PDF, or `.html` for a page file; an SVG file of a piece of more than one page adds the page's number, from 1, before `.svg`, and a PDF or a page file, which holds every page, adds none. A page file or a switching file that holds several combinations takes the first key it serves.",
             "type": "object",
             "propertyNames": {
-              "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*\\.v[1-9][0-9]*\\.[a-z]{2,3}(-[a-z0-9]{2,8})*\\.(default|[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*(\\+[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*)((\\.[1-9][0-9]*)?\\.svg|\\.pdf|\\.html)$"
+              "pattern": "^([0-9]{2,}-)?[a-z][a-z0-9]*(-[a-z0-9]+)*\\.v[1-9][0-9]*\\.[a-z]{2,3}(-[a-z0-9]{2,8})*\\.(default|[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*(\\+[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*)((\\.[1-9][0-9]*)?\\.svg|\\.pdf|\\.html)$"
             },
             "additionalProperties": {
               "$ref": "defs.schema.json#/$defs/sha256"
@@ -98,6 +98,14 @@
               "used-stale"
             ],
             "additionalProperties": false,
+            "dependentRequired": {
+              "series": [
+                "position"
+              ],
+              "position": [
+                "series"
+              ]
+            },
             "properties": {
               "time": {
                 "$ref": "defs.schema.json#/$defs/time"
@@ -133,6 +141,15 @@
                   "$ref": "defs.schema.json#/$defs/name"
                 },
                 "uniqueItems": true
+              },
+              "series": {
+                "description": "The series the piece lay in when the version was made, whose folder its files lie in (DEC-085 point 3). Absent for a piece in no series, and present only with `position`.",
+                "$ref": "defs.schema.json#/$defs/name"
+              },
+              "position": {
+                "description": "The piece's position in that series when the version was made, as a number, which its files' names carry zero-padded (DEC-085 point 3). Absent for a piece in no series, and present only with `series`.",
+                "type": "integer",
+                "minimum": 1
               },
               "let-through": {
                 "description": "Each number or date the version let through, though it does not fit, as `--use-overflowing` named its fact (DEC-016 point 6): the fact, its text, the element where it overflows its width or a component around it gets less than it asks for, that element's component, and the version of the library that component lies in, absent for the piece's own. Absent where the version let none through.",

@@ -1,0 +1,18 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A series' pieces export into one folder named by the series (DEC-085 point
+  3, #3858). `pkit visual export` of a piece in a series writes into
+  `exports/<series>/` of the clone's local folder, and puts the piece's
+  position before each file's name, such as `01-pkit.v2.en.default.pdf`; a
+  piece in no series exports as before. The record of exports keeps each
+  version's `series` and `position` under `recorded`, and its schema admits
+  the position before a file's name. The next number reads the piece's own
+  files in every folder of the exports folder, under any position or none,
+  and never another piece's. The series file is no input of the fingerprint,
+  so a change of order makes no export stale. An export refuses while a
+  series that lists the piece fails the check, naming each finding. A
+  published piece's current copy leaves the position out, as no top yet
+  declares that its copy carries it.

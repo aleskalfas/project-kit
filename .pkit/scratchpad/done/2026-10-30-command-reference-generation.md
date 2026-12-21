@@ -2,6 +2,9 @@
 authors:
   - Aleš Kalfas <kalfas.ales@gmail.com>
 started: 2026-10-30
+retired: 2026-12-10
+produced:
+  - ADR-117
 ---
 
 # Generating the command reference from the commands' own definitions
@@ -345,7 +348,7 @@ The critic and the architect read the note before its measurements were refreshe
 
 ### The architect
 
-The architect raised an escalation flag: core records change, a scoping call is needed, the split creates an interface between components, and the split's sequencing ties the rework to other work. Each is now named in "What the maintainer must decide".
+The architect raised an escalation flag: core records change, a scoping call is needed, the split creates an interface between components, and the split's sequencing ties the rework to other work. Each is now named in "What the maintainer decided".
 
 **What changed:**
 

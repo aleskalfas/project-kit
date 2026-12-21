@@ -87,7 +87,7 @@ format may add:
 - *A typography role set tight on purpose* (DEC-053 point 4): its token holds
   `tight-lines: true` alone in the capability's extension key, and any other key or value
   there, or `tight-lines` on a token of another type, is refused as `tokens-shape`. In a
-  group's `$extensions` it says nothing, and asks the brand's owner for attention,
+  group's `$extensions` it says nothing, and asks the brand's releaser for attention,
   `tight-lines-refused`. `Brand.step_of` reads where a role's line height comes from, and
   whether its token carries the word, for the check of letters across lines.
 - *A picture role's value* is an empty group at the role's path, with no `$type`, since
@@ -221,7 +221,7 @@ from _lib.env import MissingFont, UnvaluedRole
 from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
 from _lib.libraries import FOUNDATIONS, LibraryError, read_library
-from _lib.names import COMPONENT, ORDER, is_name, is_segment, is_token_path
+from _lib.names import COMPONENT, ORDER, PRIVATE, is_name, is_segment, is_token_path
 from _lib.outlines import CLOSE_IT, SIGN_OUTLINE, Outline, read_outline
 from _lib.reading import ReadError, read_json, read_yaml
 
@@ -262,6 +262,10 @@ VALUE_AXIS_TYPES = ("color", PICTURE)
 
 #: The axes' kinds.
 AXIS_KINDS = ("value", "size")
+
+#: The word a piece names on an axis in place of a list of its modes: every mode its brand
+#: gives there (DEC-092 point 2).
+ALL = "all"
 
 #: The key of the capability's extension point on a modifier that declares an axis of the
 #: brand's own, which gives the axis's kind (DEC-004 points 1 and 2).
@@ -679,6 +683,14 @@ def _read_roles(raw: Any, problems: _Problems, own: str = "") -> dict[str, Role]
             problems.add(
                 "role-name",
                 f"`{path}` lies under `{COMPONENT}`, the group of component tokens",
+                where,
+            )
+            continue
+        if not own and path.split(".")[0] == PRIVATE:
+            problems.add(
+                "role-name",
+                f"`{path}` lies under `{PRIVATE}`, the group of the private tokens a code "
+                f"writer carries out, which no shared role takes",
                 where,
             )
             continue
@@ -1358,11 +1370,39 @@ class _Token:
     file: str
     owner: str = ""
     prefix: str = ""
+    description: Any = None
+    deprecated: Any = None
 
     @property
     def shown(self) -> str:
         """The token's file, as findings name it."""
         return f"{self.prefix}{self.file}"
+
+
+@dataclass(frozen=True)
+class GivenToken:
+    """A token as one of a brand's token files gives it, before any merge: its path, its
+    type, given or passed down by its group in that file, or None, its value as written, an
+    alias kept, and its `$description` and `$deprecated`, each None where it has none."""
+
+    path: str
+    type: str | None
+    value: Any
+    description: Any = None
+    deprecated: Any = None
+
+
+@dataclass(frozen=True)
+class Sources:
+    """A brand version's own layers, as its Resolver document gives them (DEC-004 point 1):
+    its resolution order, each entry `("sets" | "modifiers", <name>)`; each set's token
+    files; each modifier's token files by the mode of each context it gives; and the tokens
+    of each token file, by path. A picture role's value is no token here."""
+
+    order: tuple[tuple[str, str], ...]
+    sets: Mapping[str, tuple[str, ...]]
+    modifiers: Mapping[str, Mapping[str, tuple[str, ...]]]
+    files: Mapping[str, Mapping[str, GivenToken]]
 
 
 @dataclass(frozen=True)
@@ -1447,6 +1487,9 @@ class Brand:
     - `facts`: what its version states, and no piece: each shared picture role it gives no
       value, once (DEC-025 point 9). The check of the version alone reports them, apart
       from `findings`, which a piece's lock reads too.
+    - `sources`: its own layers as its Resolver document gives them, its base's apart
+      (`Sources`), which the engine flattens along its chain for a code writer that writes a
+      brand's layers (`layers`, DEC-091 point 4).
     """
 
     def __init__(
@@ -1472,6 +1515,7 @@ class Brand:
         fonts: dict[str, Path | None],
         findings: tuple[Finding, ...],
         facts: tuple[Finding, ...],
+        sources: Sources,
     ) -> None:
         self.name = name
         self.version = version
@@ -1487,6 +1531,7 @@ class Brand:
         self.base = base
         self.findings = findings
         self.facts = facts
+        self.sources = sources
         self._views = views
         self._resolved = resolved
         self._hidden = hidden
@@ -1642,12 +1687,49 @@ class Brand:
         """Every combination of the axes' modes, in key order."""
         return keys.combinations({axis.name: axis.modes for axis in self.axes.values()}, self.axes)
 
-    def combinations_of(self, named: Mapping[str, Iterable[str]]) -> list[dict[str, str]]:
+    def given_modes(self, axis: str) -> tuple[str, ...]:
+        """The modes of `axis` the brand, or a brand it builds on, gives, in the axis's order,
+        its default among them (DEC-092 point 2). A brand has every shared value axis whole,
+        whether it varies it or not, so of one it gives the default and each mode a modifier
+        along its chain gives a context; of a size axis, or an axis of its own, it gives
+        each mode it has. None of an axis it does not have."""
+        held = self.axes.get(axis)
+        if held is None:
+            return ()
+        if held.kind != "value" or held.own:
+            return held.modes
+        given = {held.default}
+        brand: Brand | None = self
+        while brand is not None:
+            given |= set(brand.sources.modifiers.get(axis, {}))
+            brand = brand.base
+        return tuple(mode for mode in held.modes if mode in given)
+
+    def modes_named(self, named: Mapping[str, Iterable[str] | str]) -> dict[str, list[str]]:
+        """The modes a piece names for each axis, `named`, with `all` read as every mode the
+        brand gives there (`given_modes`, DEC-092 point 2), so nothing past this reads the
+        word. `all` on a shared size axis the brand gives none of leaves the axis out, so it
+        is drawn at its default, as naming no mode does; on an axis that is none of the
+        brand's it names no mode, which `keys.combinations` refuses."""
+        resolved: dict[str, list[str]] = {}
+        for axis, modes in named.items():
+            if modes != ALL:
+                resolved[axis] = list(modes)
+                continue
+            given = self.given_modes(axis)
+            shared = self.scope.axes.get(axis)
+            if given or shared is None or shared.kind != "size":
+                resolved[axis] = list(given)
+        return resolved
+
+    def combinations_of(self, named: Mapping[str, Iterable[str] | str]) -> list[dict[str, str]]:
         """Every combination of the modes a piece names for each axis, `named`, an axis it
-        names none of taken at its default, in key order (`keys.combinations`). Raises
-        keys.BadKey for an axis or a mode the brand does not have. Of a shared size axis it
-        lacks, or a size of one, the refusal says the brand does not give it, since a brand
-        has a size only where it or its base gives it (DEC-021 point 2)."""
+        names none of taken at its default, in key order (`keys.combinations`), `all` read as
+        every mode the brand gives there (`modes_named`). Raises keys.BadKey for an axis or a
+        mode the brand does not have. Of a shared size axis it lacks, or a size of one, the
+        refusal says the brand does not give it, since a brand has a size only where it or its
+        base gives it (DEC-021 point 2)."""
+        named = self.modes_named(named)
         for axis, modes in named.items():
             shared = self.scope.axes.get(axis)
             if shared is None or shared.kind != "size":
@@ -1937,6 +2019,26 @@ class _BrandReader:
                 )
                 for path in sorted(self.pictures - pictures)
             ),
+            sources=self._own_sources(order, sets, modifiers),
+        )
+
+    def _own_sources(
+        self,
+        order: tuple[tuple[str, str], ...],
+        sets: Mapping[str, tuple[str, ...]],
+        modifiers: Mapping[str, Mapping[str, tuple[str, ...]]],
+    ) -> Sources:
+        """The brand's own layers, as its Resolver document gives them (`Sources`)."""
+        files = {
+            file: {
+                path: GivenToken(path, token.type, token.value, token.description, token.deprecated)
+                for path, token in held.items()
+                if token.type != PICTURE
+            }
+            for file, held in self.flat.items()
+        }
+        return Sources(
+            order, dict(sets), {name: dict(modes) for name, modes in modifiers.items()}, files
         )
 
     @staticmethod
@@ -2108,6 +2210,15 @@ class _BrandReader:
         sets = {}
         for name, spec in raw.items():
             where = f"sets.{name}"
+            if not is_name(name):
+                self._fail(
+                    "resolver-shape",
+                    f"the set `{name}` is not a name of lower-case words of letters and digits "
+                    f"joined by hyphens",
+                    rel,
+                    where,
+                )
+                continue
             if not isinstance(spec, Mapping) or set(spec) - {"sources", "description"}:
                 self._fail(
                     "resolver-shape",
@@ -2508,7 +2619,7 @@ class _BrandReader:
 
     def _group_word(self, node: Mapping[str, Any], prefix: str, file: str) -> None:
         """`tight-lines` in a group's `$extensions` says nothing, since the word speaks for
-        one role's step: it asks the owner of the brand for attention, naming the role's
+        one role's step: it asks the releaser of the brand for attention, naming the role's
         token as where the word lies, and fails nothing (DEC-053 point 4). A picture role's
         group is read as its value instead (`_picture`)."""
         extensions = node.get("$extensions")
@@ -2525,7 +2636,7 @@ class _BrandReader:
             ATTENTION,
             fix=f"take `{TIGHT_LINES}` out of {group}'s `$extensions`, and write it on the token "
             f"of each role whose lines are set tight on purpose",
-            who=f"the owner of the brand {self.scope.said(self.name)}",
+            who=f"the releaser of the brand {self.scope.said(self.name)}",
         )
 
     def _token(self, node: Mapping[str, Any], path: str, inherited: str | None, file: str) -> None:
@@ -2583,7 +2694,15 @@ class _BrandReader:
             )
             return
         self.flat[file][path] = _Token(
-            path, type_, node["$value"], extensions, file, owner=self.label, prefix=self.shown
+            path,
+            type_,
+            node["$value"],
+            extensions,
+            file,
+            owner=self.label,
+            prefix=self.shown,
+            description=node.get("$description"),
+            deprecated=node.get("$deprecated"),
         )
 
     def _picture(self, node: Mapping[str, Any], path: str, file: str) -> None:
@@ -3039,7 +3158,7 @@ class _BrandReader:
                         ATTENTION,
                         fix=f"move `{path}` to a group of the brand's own: only {said} and "
                         f"the brands built on it give {theirs} values",
-                        who=f"the owner of the brand {self.scope.said(self.name)}",
+                        who=f"the releaser of the brand {self.scope.said(self.name)}",
                     )
                 elif library not in self.reached:
                     self._keep(
@@ -3052,7 +3171,7 @@ class _BrandReader:
                         ATTENTION,
                         fix=f"name {said} in `builds-on` to give {theirs} values, or move "
                         f"`{path}` to a group of the brand's own",
-                        who=f"the owner of the brand {self.scope.said(self.name)}",
+                        who=f"the releaser of the brand {self.scope.said(self.name)}",
                     )
                 elif role is None and declared.brand and not under_tokens:
                     self._keep(
@@ -3437,7 +3556,7 @@ class _BrandReader:
                         level=ATTENTION,
                         fix=f"give `{pair.under}` an opaque colour in `{key}`, or judge the "
                         f"contrast where it is drawn",
-                        who=f"the owner of the brand {self.scope.said(self.name)}",
+                        who=f"the releaser of the brand {self.scope.said(self.name)}",
                     )
                     continue
                 ratio = contrast_ratio(text, under)
@@ -3668,6 +3787,16 @@ def _canonical(type_: str, value: Any, shown: str, where: str) -> Any:
     found = _canonical_or_none(type_, value)
     if found is _INVALID:
         raise _Problem("token-value", f"`{where}` is no {_SHAPES[type_]}", shown, where)
+    return found
+
+
+def canonical_value(type_: str, value: Any) -> Any:
+    """`value`, of `type_` but a typography, in the canonical form resolution gives it, such
+    as a colour without `hex` and with `alpha`. Raises ValueError where it is not of that
+    type as format 1 reads it."""
+    found = _canonical_or_none(type_, value)
+    if found is _INVALID:
+        raise ValueError(f"no {_SHAPES.get(type_, type_)}")
     return found
 
 

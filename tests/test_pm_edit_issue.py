@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.pm_ownership_support import FakeGitHub, clone_with, use
+from tests.pm_ownership_support import FakeGitHub, clone_with, use, use_for_comments
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = (
@@ -777,11 +777,20 @@ def test_gh_comment_call_sites_thread_config() -> None:
 
 
 def _edit_waits(
-    ei, monkeypatch, argv: list[str], *, key: str = "off", issue=None, links_fail=(), extra=()
+    ei,
+    monkeypatch,
+    argv: list[str],
+    *,
+    key: str = "off",
+    issue=None,
+    links_fail=(),
+    extra=(),
+    capability_root: Path = CAP_ROOT,
 ):
     """Run edit-issue on #10, a Task under Feature #5, with GitHub as the waits seam
     reads and writes it, the blocked-by links of each issue in ``links_fail``
-    unreadable, and the issues in ``extra`` beside them; returns (rc, the World)."""
+    unreadable, and the issues in ``extra`` beside them, the capability's schemas
+    read from ``capability_root``; returns (rc, the World)."""
     from types import SimpleNamespace
 
     from tests.pm_waits_world import Issue, World
@@ -806,7 +815,7 @@ def _edit_waits(
     )
     monkeypatch.setattr(ei.axis_labels, "load_substrate_map", lambda *_a, **_k: None)
     monkeypatch.setattr(sys, "argv", ["edit-issue", "10", "--yes", *argv])
-    monkeypatch.setattr(ei, "resolve_capability_root", lambda _explicit: CAP_ROOT)
+    monkeypatch.setattr(ei, "resolve_capability_root", lambda _explicit: capability_root)
     monkeypatch.setattr(ei.bootstrap_gate, "enforce", lambda *a, **k: True)
     monkeypatch.setattr(ei.session_guard, "enforce", lambda **k: True)
     monkeypatch.setattr(ei, "load_adopter_config", lambda _root: {})
@@ -984,7 +993,8 @@ _DECLARED = "\n## Dependencies\n\n- Blocked by: nothing\n"
 def _branch_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, merged=None, flags=()):
     """Edit Task #10, under Feature #40, which owns `integration/big`, to ``new_body``,
     with ``flags`` beside the body; Feature #5 lies outside the branch. Returns (rc,
-    the writes, the World); each comment posted is among the writes."""
+    the writes, the World); each comment posted is among the writes, in the order
+    they were made, an audit comment as the tuple `("audit", <its body>)`."""
     from tests.pm_waits_world import Issue
 
     path = tmp_path / "body.md"
@@ -992,6 +1002,7 @@ def _branch_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, merged=N
     writes: list = []
     monkeypatch.setattr(ei, "_gh_apply_edit", lambda *a, **k: writes.append(k) or True)
     monkeypatch.setattr(ei, "_gh_comment", lambda *a, **k: writes.append(a) or True)
+    _audits_into(writes, monkeypatch, 10)
     monkeypatch.setattr(ei.decision_ids, "lookup", lambda ids: ei.decision_ids.Answered({}))
     task = Issue(10, title="[Task] Evidence points are keyed so two providers can report one")
     task.body = _BIG + _TASK_BODY.replace("Feature: #5", "Feature: #40") + _DECLARED
@@ -1010,7 +1021,32 @@ def _branch_edit(ei, monkeypatch, tmp_path, new_body: str, *, key: str, merged=N
     return rc, writes, world
 
 
+def _kinds(writes: list) -> list[str]:
+    """Each write `_branch_edit` records, in order: `audit` for an audit comment,
+    `edit` for the edit itself, and `comment` for any other comment."""
+    return [
+        "edit" if isinstance(write, dict) else "audit" if write[0] == "audit" else "comment"
+        for write in writes
+    ]
+
+
+def _audits_into(writes: list, monkeypatch, number: int) -> None:
+    """Route the audit comments the edit posts on issue ``number`` to an in-memory
+    GitHub, each recorded among ``writes`` as `("audit", <its body>)` as it posts."""
+    github = FakeGitHub()
+    github.add(number)
+
+    def record(argv: list[str]):
+        if argv[1:3] == ["issue", "comment"]:
+            writes.append(("audit", argv[argv.index("--body") + 1]))
+        return github(argv)
+
+    use_for_comments(monkeypatch, record)
+
+
 _KEPT = _BIG + _TASK_BODY.replace("Feature: #5", "Feature: #40") + _DECLARED
+#: The bypass a child's marker goes with, on the person's word (DEC-103 point 5).
+_PERSONS_WORD = ("--bypass-marker", "the person agreed")
 
 
 def test_with_the_key_on_removing_the_marker_is_refused(ei, monkeypatch, tmp_path, capsys) -> None:
@@ -1023,17 +1059,20 @@ def test_with_the_key_on_removing_the_marker_is_refused(ei, monkeypatch, tmp_pat
 
 
 @pytest.mark.parametrize("leaves", ["marker", "parent"])
-def test_force_writes_no_edit_that_takes_the_issue_off_its_branch(
-    ei, monkeypatch, tmp_path, capsys, leaves
+@pytest.mark.parametrize(
+    "flags", [("--force",), ("--bypass-marker", "the person agreed")], ids=["force", "bypass"]
+)
+def test_no_flag_writes_an_edit_that_takes_the_issue_off_its_branch(
+    ei, monkeypatch, tmp_path, capsys, leaves, flags
 ) -> None:
     """DEC-085 point 8 rejects the audited way off a branch while the checks are on,
-    so --force neither writes the edit nor posts an audit comment."""
+    so neither --force nor --bypass-marker writes the edit or posts an audit comment."""
     body = (
         _KEPT.removeprefix(_BIG)
         if leaves == "marker"
         else _KEPT.replace("Feature: #40", "Feature: #5")
     )
-    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, body, key="on", flags=("--force",))
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, body, key="on", flags=flags)
     captured = capsys.readouterr()
     assert rc == 1 and writes == []
     assert "[hard-reject] body.integration-branch.leave" in captured.out
@@ -1079,15 +1118,20 @@ def test_an_edit_that_keeps_the_issue_on_its_branch_is_not_refused(
 
 
 def test_once_the_branch_has_merged_the_marker_may_go(ei, monkeypatch, tmp_path, capsys) -> None:
+    """The hard reject lifts; the child's marker still goes only on the person's word."""
     unmarked = _KEPT.removeprefix(_BIG)
-    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="on", merged=True)
+    rc, writes, _ = _branch_edit(
+        ei, monkeypatch, tmp_path, unmarked, key="on", merged=True, flags=_PERSONS_WORD
+    )
     assert rc == 0 and writes
     assert "body.integration-branch.leave" not in capsys.readouterr().out
 
 
 def test_with_the_key_off_nothing_of_the_branch_is_read(ei, monkeypatch, tmp_path, capsys) -> None:
     unmarked = _KEPT.removeprefix(_BIG)
-    rc, writes, world = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="off")
+    rc, writes, world = _branch_edit(
+        ei, monkeypatch, tmp_path, unmarked, key="off", flags=_PERSONS_WORD
+    )
     assert rc == 0 and writes
     assert "body.integration-branch.leave" not in capsys.readouterr().out
     assert world.calls_to("pr") == 0
@@ -1095,11 +1139,135 @@ def test_with_the_key_off_nothing_of_the_branch_is_read(ei, monkeypatch, tmp_pat
 
 def test_with_the_key_unread_the_edit_goes_on_and_warns(ei, monkeypatch, tmp_path, capsys) -> None:
     unmarked = _KEPT.removeprefix(_BIG)
-    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="unread")
+    rc, writes, _ = _branch_edit(
+        ei, monkeypatch, tmp_path, unmarked, key="unread", flags=_PERSONS_WORD
+    )
     out = capsys.readouterr().out
     assert rc == 0 and writes
     assert "[warning] body.integration-branch.leave" in out
     assert "the checks, once on, refuse it" in out
+
+
+# --- a child's marker goes only on the person's word (DEC-103 point 5) ---------------
+
+
+def test_removing_a_childs_marker_is_refused_without_its_bypass(
+    ei, monkeypatch, tmp_path, capsys
+) -> None:
+    """With the checks of waits off, nothing holds the branch, and the removal of a
+    child's marker is still refused, naming the flag that writes it."""
+    unmarked = _KEPT.removeprefix(_BIG)
+    rc, writes, _ = _branch_edit(ei, monkeypatch, tmp_path, unmarked, key="off")
+    captured = capsys.readouterr()
+    assert rc == 1 and writes == []
+    assert "[bypassable-with-audit] body.integration-marker.removed" in captured.out
+    assert "from #10, a child of #40, the branch's owner" in captured.out
+    assert '--bypass-marker "<reason>"' in captured.err
+
+
+def test_bypass_marker_posts_the_reason_on_the_issue_before_the_edit(
+    ei, monkeypatch, tmp_path
+) -> None:
+    unmarked = _KEPT.removeprefix(_BIG)
+    rc, writes, _ = _branch_edit(
+        ei, monkeypatch, tmp_path, unmarked, key="off", flags=_PERSONS_WORD
+    )
+    assert rc == 0
+    assert _kinds(writes) == ["audit", "edit"]
+    (_kind, audit), edit = writes
+    assert edit["body"].startswith("Feature: #40")
+    assert audit.startswith("<!-- pkit-audit -->\nBypassed: the person agreed\n")
+    assert "body.integration-marker.removed" in audit
+    assert "(--bypass-marker)" in audit
+
+
+def test_the_owner_removes_its_own_marker_with_no_bypass(ei, monkeypatch, tmp_path) -> None:
+    """The owner's marker is no child's: removing it asks for no bypass."""
+    from tests.pm_waits_world import Issue
+
+    body = "EPIC: #1\n\n## What\nx\n\n## Acceptance criteria\n- [ ] y\n"
+    owner = Issue(10, title="[Feature] Big", body=_BIG + body, parent=1)
+    path = tmp_path / "body.md"
+    path.write_text(body, encoding="utf-8")
+    writes: list = []
+    monkeypatch.setattr(ei, "_gh_apply_edit", lambda *a, **k: writes.append(k) or True)
+    monkeypatch.setattr(ei.decision_ids, "lookup", lambda ids: ei.decision_ids.Answered({}))
+    _audits_into(writes, monkeypatch, 10)
+    rc, _world = _edit_waits(ei, monkeypatch, ["--body-file", str(path)], key="off", issue=owner)
+    assert rc == 0
+    assert [write for write in writes if isinstance(write, tuple)] == []
+
+
+# --- the body checks' bypassable findings (DEC-103 point 5) ---------------------------
+
+
+def _bypassable_h1_root(tmp_path: Path) -> Path:
+    """A copy of the capability's schemas whose rule on a heading of the first level
+    is declared bypassable-with-audit, the shipped schemas declaring no body rule so."""
+    import shutil
+
+    from ruamel.yaml import YAML
+
+    root = tmp_path / ".pkit" / "capabilities" / "project-management"
+    shutil.copytree(
+        CAP_ROOT / "schemas", root / "schemas", ignore=shutil.ignore_patterns("__pycache__")
+    )
+    yaml = YAML()
+    path = root / "schemas" / "body-format.yaml"
+    data = yaml.load(path.read_text(encoding="utf-8"))
+    for rule in data["universal_body_rules"]:
+        if rule.get("id") == "body.h1":
+            rule["severity"] = "[validation-severity:bypassable-with-audit]"
+    with path.open("w", encoding="utf-8") as out:
+        yaml.dump(data, out)
+    return root
+
+
+def _edit_with_an_h1(ei, monkeypatch, tmp_path, *flags: str):
+    """Edit Task #10 to a body holding a heading of the first level, which the staged
+    schemas declare bypassable; returns (rc, the writes in order)."""
+    from tests.pm_waits_world import Issue
+
+    path = tmp_path / "body.md"
+    path.write_text(_TASK_BODY + _DECLARED + "\n# A heading\n", encoding="utf-8")
+    writes: list = []
+    monkeypatch.setattr(ei, "_gh_apply_edit", lambda *a, **k: writes.append(k) or True)
+    monkeypatch.setattr(ei, "_gh_comment", lambda *a, **k: writes.append(a) or True)
+    monkeypatch.setattr(ei.decision_ids, "lookup", lambda ids: ei.decision_ids.Answered({}))
+    _audits_into(writes, monkeypatch, 10)
+    task = Issue(10, title="[Task] Evidence points are keyed so two providers can report one")
+    task.body, task.parent = _TASK_BODY + _DECLARED, 5
+    rc, _world = _edit_waits(
+        ei,
+        monkeypatch,
+        ["--body-file", str(path), *flags],
+        issue=task,
+        capability_root=_bypassable_h1_root(tmp_path),
+    )
+    return rc, writes
+
+
+@pytest.mark.parametrize("flags", [(), ("--force",)], ids=["plain", "force"])
+def test_a_bypassable_body_finding_refuses_the_edit_force_included(
+    ei, monkeypatch, tmp_path, capsys, flags
+) -> None:
+    """--force overrides a hard reject, never a bypassable finding (DEC-046)."""
+    rc, writes = _edit_with_an_h1(ei, monkeypatch, tmp_path, *flags)
+    captured = capsys.readouterr()
+    assert rc == 1 and writes == []
+    assert "[bypassable-with-audit] body.h1" in captured.out
+    assert '--bypass "<reason>"' in captured.err
+
+
+def test_bypass_writes_the_edit_after_posting_the_audit_comment(ei, monkeypatch, tmp_path) -> None:
+    rc, writes = _edit_with_an_h1(ei, monkeypatch, tmp_path, "--bypass", "kept on purpose")
+    assert rc == 0
+    assert _kinds(writes) == ["audit", "edit"]
+    (_kind, audit), edit = writes
+    assert "# A heading" in edit["body"]
+    assert audit.startswith("<!-- pkit-audit -->\nBypassed: kept on purpose\n")
+    assert "- [bypassable-with-audit] body.h1:" in audit
+    assert audit.splitlines()[-1].startswith("<!-- pkit-audit-key: edit-issue-checks-bypass:")
 
 
 # --- claims on deferred builds and watch issues (DEC-087 points 1 to 3) --------------

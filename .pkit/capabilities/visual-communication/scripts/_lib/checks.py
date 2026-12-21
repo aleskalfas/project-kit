@@ -2,14 +2,28 @@
 (visual-communication DEC-002 points 3, 4, 6 and 7, DEC-003 point 9, DEC-004 points 8, 9
 and 11, DEC-005 points 7, 9, 13 and 14, DEC-006 point 8, DEC-008 points 1 and 9, DEC-010
 points 1, 2 and 9, DEC-013 points 5 and 6, DEC-017 points 4 to 7, DEC-018 points 1, 2, 4
-and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4).
+and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4, DEC-085 points 3 and 5, DEC-086
+point 5).
 
 **File-level findings, every run:**
 
 - the binding of each file of the capability's format in the location, read from its
   name, and of the configuration: a file that names no schema, or another one, fails (a
   file at another format number the core's data validation reports, so this check does
-  not repeat it);
+  not repeat it). A brand's brief is such a file in a brand's version folder alone, so
+  `brand-brief.yaml` in a version of another kind raises nothing (`kind_of`);
+- each piece's folder against a piece's name's shape: one whose name breaks it, such as
+  `01-pkit`, fails naming the rule, whatever a file under it shows, and is checked no
+  further (`_piece_name`, DEC-002 point 4, DEC-085 point 3);
+- without a piece named, the location's series: a piece one names in an entry with no pin
+  that the location lacks, named twice, or named by two, an order that leaves a piece no
+  free number before a later pin, a series file whose name breaks a piece name's shape, and
+  a series whose name a piece outside it takes each fail; a series with no piece asks for
+  attention (`series.findings`, DEC-085 point 5); and the pins, held to the final pieces'
+  records of exports: a pin other than the position its piece's version handed out carries,
+  a final piece whose version carries a position with no pin, or one whose version carries
+  none in a series, two pins at one number and pins out of order each fail, and two pins at
+  one number that files went out under ask for attention (`series_pins.findings`);
 - without a piece named, the designer's grant, read from the agents overlay as the deploy
   reads it, against the location the configuration records: a path inside the
   methodology's folder fails, and so does a grant that does not cover the location
@@ -54,7 +68,7 @@ and 5, DEC-019 point 8, DEC-030 point 5, DEC-079 point 4).
   foundations it locks: a library that is no notation, a file that cannot be read, a
   concept that maps to no colour family the foundations declare, a sign that cannot be read
   or an icon that is no closed outline within its square; and a concept that maps no sign,
-  which asks the notation's owner for attention (DEC-004 points 10 and 11, DEC-036 point
+  which asks the notation's releaser for attention (DEC-004 points 10 and 11, DEC-036 point
   8);
 - the ids in each content file, a list of runs or of paths skipped, and each content file
   against the fields and options of the components it fills, each list of runs against the
@@ -121,9 +135,12 @@ reads and before a lock finding stops the piece, so each of these stands beside 
 - a published piece fails where it declares no format, where it has no current copy of its
   own, where a file of that copy is missing or holds another hash, or where something the
   version that wrote the copy read has changed (`published_findings`). So it is held to that
-  version, and not to the last. A copy made over a stale output asks for attention. A copy
-  made with a number or a date let through fails, at the component the text did not fit,
-  so it asks for attention in a released library, naming its owner (DEC-016 point 6). A
+  version, and not to the last. A copy whose position differs from the one its next export
+  would give it asks for attention, read from the paths the record holds
+  (`copy_position.findings`, DEC-085 points 3 and 5). A copy made over a stale output asks
+  for attention. A copy made with a number or a date let through fails, at the component
+  the text did not fit, so it asks for attention in a released library, naming its releaser
+  (DEC-016 point 6). A
   copy made with an element of a switching file let through asks for attention, naming
   whoever maintains the capability (DEC-018 point 1);
 - a draft with a file of its own current copy standing asks for attention, whatever the file
@@ -135,7 +152,7 @@ it does not guard against, stops that piece alone: it fails as `unexpected-error
 the error, and the check goes on to the next piece.
 
 **Severity** is computed when a finding is read: a failing finding in a released library
-version asks for attention instead, naming the library's owner; in a copy of a library the
+version asks for attention instead, naming the library's releaser; in a copy of a library the
 capability ships, released or not, it names whoever maintains the capability
 (`findings.as_read`). Whether a version is released, and a library's source, are read from
 the list. A released version whose folder no longer matches what was released is the
@@ -176,9 +193,12 @@ from typing import Any, Protocol
 from _lib import (
     boxes,
     briefs,
+    catalogue,
+    catalogue_checks,
     code,
     colour_steps,
     copies,
+    copy_position,
     current_copy,
     exports,
     fingerprint,
@@ -194,6 +214,8 @@ from _lib import (
     paragraph_ends,
     places,
     records,
+    series,
+    series_pins,
     signs,
     text_size,
     tokens,
@@ -211,7 +233,7 @@ from _lib.findings import (
     Finding,
     accepted,
     as_read,
-    owner_of,
+    releaser_of,
 )
 from _lib.findings import loss_finding as _loss_finding
 from _lib.layout import (
@@ -658,6 +680,8 @@ class _Run:
                 self.add(self._unexpected(name, exc))
         if only is None:
             self.found.extend(_code_findings(self.root, self.location))
+            self.found.extend(series.findings(self.root, self.location, self.pieces))
+            self.found.extend(series_pins.findings(self.root, self.location, self.pieces))
 
     def _unexpected(self, name: str, error: Exception) -> Finding:
         """The finding of a piece whose check stopped on an error it does not expect, such as
@@ -707,6 +731,11 @@ class _Run:
 
     def _piece(self, name: str) -> None:
         rel = f"{self.location}/{pl.PIECES}/{name}"
+        problem = pl.piece_name_problem(name)
+        if problem is not None:
+            self.add(_piece_name(rel, name, problem))
+            self.counts["unchecked"] += 1
+            return
         try:
             piece = pl.read_piece_file(self.root, self.location, name, held=self.held)
             if piece.final:
@@ -758,6 +787,7 @@ class _Run:
         self._library_names(project)
         self._notation_findings(project)
         self.found.extend(content_findings(project))
+        self.found.extend(catalogue_checks.findings(project))
         self.found.extend(other_brand_parts(project))
         produced = _produced_findings(self.root, self.location, piece)
         self.found.extend(produced)
@@ -782,6 +812,9 @@ class _Run:
             return
         if published:
             self.found.extend(published_findings(self.held, piece, entry, versions))
+            if entry is not None:
+                top = top_of(piece, held=self.held)
+                self.found.extend(copy_position.findings(piece, entry, top))
         elif entry is not None and piece.state == copies.DRAFT:
             self.found.extend(standing_findings(piece, entry))
 
@@ -1255,7 +1288,7 @@ def drawing_findings(
     whose top a brand holds (`pipeline.held_top_findings`, DEC-034 point 4). Given `brand`,
     the version read over its base, what it shows of the forms it draws is judged too
     (`pipeline.brand_findings`, DEC-009 point 9). A top's own drawing that shows a field by
-    no part named after it asks the top's owner for attention, and never fails
+    no part named after it asks the top's releaser for attention, and never fails
     (`layout.own_drawing_findings`). A component that cannot be read is the scene's to
     report."""
     ctx = layout.Context(env, "")
@@ -1331,7 +1364,9 @@ def kind_of(inside: str) -> str | None:
         return "libraries"
     if parts[0] == FOLDER:
         lies = places.lies(parts[1:])
-        return kind_within(lies.within) if lies is not None else None
+        if lies is None:
+            return None
+        return kind_within(lies.within, brand=lies.place.word == places.BRAND)
     if parts[0] == pl.PIECES and len(parts) >= 3:
         within = parts[2:]
         single = {
@@ -1351,6 +1386,8 @@ def kind_of(inside: str) -> str | None:
         return None
     if parts[0] == "code" and len(parts) == 2:
         return "code"
+    if parts[0] == series.FOLDER and len(parts) == 2:
+        return series.KIND
     return None
 
 
@@ -1385,6 +1422,19 @@ def _said(finding: Finding, unmade: set[str], unbound: set[str]) -> bool:
         return finding.file in unbound
     return finding.code == "missing-picture" and any(
         f"`{output}`" in finding.message for output in unmade
+    )
+
+
+def _piece_name(rel: str, name: str, problem: str) -> Finding:
+    """The finding on a piece's folder whose name breaks a piece's name's shape, which no
+    finding on a file under it hides (DEC-002 point 4, DEC-085 point 3)."""
+    return Finding(
+        "piece-name",
+        FAILS,
+        f"the folder `{name}` names no piece: {problem}",
+        file=rel,
+        fix="rename the folder to a name of that shape; to number pieces in reading order, "
+        "list them in a series",
     )
 
 
@@ -1439,7 +1489,7 @@ def lock_findings(held: Held, piece: pl.Piece) -> list[Finding]:
       is no version to move from, and that lock is no move (`copies.WRITE_BACK`).
     - `lock-not-held`: restoring the version.
     - `lock-unreadable`: upgrading the capability, or restoring the version's `library.yaml`.
-      A fault in a released version still as it was released is its owner's to correct, in
+      A fault in a released version still as it was released is its releaser's to correct, in
       a new release, which only a move would reach, so it states a fact.
     - `lock-incomplete`, `lock-majors`: only a move mends them, so each states a fact.
     - `lock-not-released` takes the level `_not_released` gives it."""
@@ -1700,9 +1750,9 @@ def published_findings(
     back to published is held to it. A copy made over a stale output asks for attention. A
     copy made with a number or a date let through fails in the library version of the
     component the text did not fit, so it asks for attention in a released one, naming its
-    owner, until a version that fits writes the copy (DEC-016 point 6). A copy made with an
+    releaser, until a version that fits writes the copy (DEC-016 point 6). A copy made with an
     element of a switching file let through asks for attention, and names whoever maintains
-    the capability as the fault's owner (DEC-018 point 1)."""
+    the capability as who corrects the fault (DEC-018 point 1)."""
     record = piece.file(pl.EXPORTS_FILE)
     if entry is None:
         said = f"the published piece `{piece.name}` has no current copy of its own"
@@ -2468,9 +2518,14 @@ class _Fields:
         repeats = {}
         for spec in parts.values():
             listed = spec.get("repeat") if isinstance(spec, Mapping) else None
+            draw = spec.get("draw") if isinstance(spec, Mapping) else None
+            if listed == catalogue.CASES:
+                # A part over `:cases` draws the list the top marks as its catalogue's, each
+                # item by the component it names (DEC-092 point 5).
+                listed, draw = catalogue_checks.marked_field(component), None
             if isinstance(listed, str):
                 fields = declared.get(listed, layout.ListFields(None, {}))
-                repeats[listed] = _Listed(spec.get("draw"), fields, fields.component)
+                repeats[listed] = _Listed(draw, fields, fields.component)
         for spec in parts.values():
             use = spec.get("use") if isinstance(spec, Mapping) else None
             bound = spec.get("fields") if isinstance(spec, Mapping) else None
@@ -3358,10 +3413,10 @@ def _of_paragraph_ends(
 ) -> list[tuple[SceneCheck, Finding]]:
     """What the check of a paragraph that ends on a word kept off a line's end finds in
     `scene`, reading no paragraph that a line feed the engine added ends (`result.added`):
-    each finding where the text is written, a library version's naming its owner (DEC-075
+    each finding where the text is written, a library version's naming its releaser (DEC-075
     point 2)."""
     found = paragraph_ends.kept_word_ends(
-        scene, result.added, lambda version: _owner_of(project.held, version)
+        scene, result.added, lambda version: _releaser_of(project.held, version)
     )
     return [(paragraph_ends.CHECK, finding) for finding in found]
 
@@ -3369,7 +3424,7 @@ def _of_paragraph_ends(
 def _step_given(project: pl.Project, size: str, text: Mapping[str, Any]) -> letters.Given:
     """Where the brand gives the step `text`'s lines take at the key `size`, every value axis
     at its default (DEC-053, Context): the role the scene names as its line height's source,
-    the file and the field that give its number, and who owns that version; and the version
+    the file and the field that give its number, and who releases that version; and the version
     that holds the word, where it counts (point 4). The word counts where each role whose
     line height is the step carries it on its token, and that token and the number its line
     height takes lie in one version's file."""
@@ -3388,7 +3443,7 @@ def _step_given(project: pl.Project, size: str, text: Mapping[str, Any]) -> lett
     size_of = _font_size(env, role)
     primary = found[role]
     if primary is None:
-        who = f"the owner of the brand {project.said(brand.name)}"
+        who = f"the releaser of the brand {project.said(brand.name)}"
         return letters.Given(role, step, size_of, "", "", "", who)
     word = ""
     each = [found[style] for style in giving]
@@ -3396,7 +3451,7 @@ def _step_given(project: pl.Project, size: str, text: Mapping[str, Any]) -> lett
         versions = {v for given in each if given for v in (given.token_version, given.version)}
         if len(versions) == 1:
             word = versions.pop()
-    who = _owner_of(project.held, primary.version)
+    who = _releaser_of(project.held, primary.version)
     return letters.Given(
         role, step, size_of, primary.file, primary.field, primary.version, who, word
     )
@@ -3421,16 +3476,16 @@ def _font_size(env: pl.ProjectEnv, role: str) -> float:
         return 0.0
 
 
-def _owner_of(held: Held, version: str) -> str:
-    """Who owns the library version `version` (`<name>@<version>`), by the source the list
+def _releaser_of(held: Held, version: str) -> str:
+    """Who releases the library version `version` (`<name>@<version>`), by the source the list
     gives its library (DEC-053 point 2): whoever maintains the capability, for a copy of a
     library it ships (DEC-003 point 9); the project, for one of its own; else the library's
-    owner. It names the library by its place too (DEC-084 point 4)."""
+    releaser. It names the library by its place too (DEC-084 point 4)."""
     name = version.partition("@")[0]
     source = held.source(name)
     if source in (None, PROJECT_SOURCE):
         return PROJECT
-    return owner_of(version, shipped=source == SHIPPED_SOURCE, said=held.said(name))
+    return releaser_of(version, shipped=source == SHIPPED_SOURCE, said=held.said(name))
 
 
 #: The finding on a piece drawn at a size at which its top is as wide as at the default
@@ -3473,7 +3528,7 @@ def _widths(
                 file=pl.PIECE_FILE,
                 where="brand",
                 fix="draw the piece in a brand that gives the top's width at each size it "
-                "names, or ask the brand's owner to; where the piece means one width at every "
+                "names, or ask the brand's releaser to; where the piece means one width at every "
                 "size, leave it",
                 who="the piece's author",
             ),
@@ -3594,7 +3649,13 @@ def _top_width(project: pl.Project, size_key: str) -> float | None:
     source language; None where it cannot be computed, whose finding a scene reports."""
     language = project.piece.languages[0]
     sizes = pl.sizes_at(project.scope.axes, size_key)
-    ctx = layout.Context(project.env.at(size_key), language, project.piece.stand_ins, sizes)
+    ctx = layout.Context(
+        project.env.at(size_key),
+        language,
+        project.piece.stand_ins,
+        sizes,
+        cases=project.piece.cases,
+    )
     top = layout.place_top(ctx, project.piece.top, project.piece.contents[language])
     if top is None:
         return None

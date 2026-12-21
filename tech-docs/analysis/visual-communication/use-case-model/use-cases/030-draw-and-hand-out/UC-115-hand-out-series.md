@@ -27,9 +27,6 @@ shortfalls:
   - at: "5a"
     issue: "#3857"
     record: visual-communication:DEC-085#1
-  - at: "5b"
-    issue: "#3861"
-    record: visual-communication:DEC-085#4
   - at: "5c"
     issue: "#3857"
     record: visual-communication:DEC-085#4
@@ -100,9 +97,6 @@ pkit:
 > **Not built yet:** no command moves a piece within a series. [DEC-085 point 1](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-085-series-of-pieces.md#1-a-series-is-one-file-that-lists-its-pieces-in-order) decides that one does, and #3857 tracks it.
 
 - **5b.** The `capabilities` deck's talk was given, and the developer marks the deck final, naming its version handed out, as in [UC-102](UC-102-hand-out-pdf.md)'s variant 4a. The system writes the deck's position, `02`, into the series as its pin. Later, the developer moves the `pkit` deck after it. The `capabilities` deck keeps `02`, the `pkit` deck takes `03`, and `01` stays free for a piece put before it. So the files handed out keep the number they carry.
-
-> [!WARNING]
-> **Not built yet:** marking a piece final writes nothing into a series. [DEC-085 point 4](../../../../../../.pkit/capabilities/visual-communication/decisions/DEC-085-series-of-pieces.md#4-a-final-pieces-position-is-pinned) decides that it pins the piece's position, and #3861 tracks it.
 
 - **5c.** The developer tries to take a final piece out of its series, or to put a piece between two pinned positions with no number free between them. The system refuses, and changes nothing. Where no number is free, it names putting the piece after the later pin.
 

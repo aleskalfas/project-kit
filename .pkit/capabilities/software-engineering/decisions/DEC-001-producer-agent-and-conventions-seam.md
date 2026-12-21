@@ -34,7 +34,7 @@ The agent **self-checks mechanical conformance** to the corpus (it is the only a
 
 ### 5. Empty-tolerance
 
-An absent or empty corpus is a normal early state, not an error. The agent announces "no project conventions found", builds to the pages of good practice it reads through the point of pages, and by ordinary good engineering judgment on a choice none settles; it never invents project conventions to fill the gap (refinement per [software-engineering:DEC-004-skeleton-conventions-in-corpus], for the conventions a walking skeleton sets, and per [software-engineering:DEC-007-page-of-good-practice]).
+An absent or empty corpus is a normal early state, not an error. The agent announces "no project conventions found", builds to the pages of good practice it reads through the point of pages, and by ordinary good engineering judgment on a choice none settles; it never invents project conventions to fill the gap (refinement per [software-engineering:DEC-004-skeleton-conventions-in-corpus], for the conventions a walking skeleton sets and for a person's answer to a clash of blocking lines, and per [software-engineering:DEC-007-page-of-good-practice]).
 
 ## Rationale
 

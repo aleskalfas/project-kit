@@ -1,6 +1,6 @@
 # Overview of the analysis of visual-communication
 
-<!-- pkit:overview reads=5 fingerprint=sha256:d6ca733c6c44ae96cb097c0622bf239744000cb7ff7e3191654d81384532079c -->
+<!-- pkit:overview reads=5 fingerprint=sha256:9b49c81e90c2efc614e887a475cdbd1f8cea9053a84682fff9d10c3d8736c940 -->
 
 [Visual work keeps its content and its look as data, and renderers only project it](../../../../.pkit/capabilities/visual-communication/decisions/DEC-001-visual-communication-discipline.md).
 
@@ -67,7 +67,7 @@ Draw a piece in each brand, mode, language and renderer it needs, hand it out as
 - [UC-100 — Take back what people changed where a piece is drawn](../use-case-model/use-cases/030-draw-and-hand-out/UC-100-take-back-edits.md)
 - [UC-101 — Give a piece in a second language](../use-case-model/use-cases/030-draw-and-hand-out/UC-101-give-second-language.md)
 - [UC-102 — Hand out a piece as a PDF for each language](../use-case-model/use-cases/030-draw-and-hand-out/UC-102-hand-out-pdf.md)
-- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md) ([not built yet](#not-built-yet): step 1, step 2, step 4, variant 1a, variant 4a, variant 5a, variant 5b, variant 5c)
+- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md) ([not built yet](#not-built-yet): step 1, step 2, step 4, variant 1a, variant 4a, variant 5a, variant 5c)
 
 **Its journeys:**
 
@@ -146,7 +146,6 @@ What the use cases describe and the system does not do yet, each with the record
 - [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): variant 1a, decided by `visual-communication:DEC-085#5`, tracked in `#3856`
 - [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): variant 4a, decided by `visual-communication:DEC-085#3`, tracked in `#3859`
 - [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): variant 5a, decided by `visual-communication:DEC-085#1`, tracked in `#3857`
-- [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): variant 5b, decided by `visual-communication:DEC-085#4`, tracked in `#3861`
 - [UC-115 — Hand out several pieces as a series read in order](../use-case-model/use-cases/030-draw-and-hand-out/UC-115-hand-out-series.md): variant 5c, decided by `visual-communication:DEC-085#4`, tracked in `#3857`
 
 ### Diagrams

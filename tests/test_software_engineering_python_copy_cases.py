@@ -21,10 +21,8 @@ import pytest
 
 from project_kit import default_branch as db
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
-from tests.software_engineering_floor_support import python_environment, run_check
+from tests.software_engineering_floor_support import EXTENDS, python_environment, run_check
 
-RUFF_SETTINGS = ".pkit/capabilities/software-engineering-python/settings/ruff.toml"
-EXTENDS = f'[tool.ruff]\nextend = "{RUFF_SETTINGS}"\n'
 FLOOR = ".pkit/capabilities/software-engineering/project/floor.yaml"
 CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
 PROCESS = (
@@ -34,6 +32,8 @@ PROCESS = (
 )
 #: The import each file opens with, two lines; its first statement is on line 3.
 HEADER = "import common\n\n"
+#: The module each file imports, so the type checker finds what the files call.
+COMMON = "def compute(n: int) -> int:\n    return n\n\n\ndef other(n: int) -> int:\n    return -n\n"
 ALLOW = "# floor: allow[duplicate-code]  # the parsers stay apart"
 
 
@@ -67,7 +67,7 @@ S12 = _lines("s", 12)
 def _project(make_adopter_repo: MakeAdopterRepo, files: dict[str, str]) -> AdopterRepo:
     """The install, the project's settings and `files`, committed as the base."""
     repo = make_adopter_repo(capabilities=CAPABILITIES)
-    repo.write({"pyproject.toml": EXTENDS, **files})
+    repo.write({"pyproject.toml": EXTENDS, "common.py": COMMON, **files})
     repo.commit("base", files=None)
     return repo
 

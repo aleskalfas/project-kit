@@ -79,6 +79,8 @@ friction:
     - {path: .pkit/capabilities/demo-recording/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/doc-examples/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/evidence/README.md, type: living-docs:page}
+    - {path: .pkit/capabilities/lean-business/README.md, type: living-docs:page}
+    - {path: .pkit/capabilities/product-development/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/living-docs/README.md, type: living-docs:page}
     - {path: .pkit/capabilities/living-docs/pages.md, type: living-docs:page}
     - {path: .pkit/capabilities/living-docs/spaces.md, type: living-docs:page}
@@ -158,6 +160,7 @@ friction:
     - .pkit/capabilities/software-engineering/agents/**
     - .pkit/capabilities/software-engineering/decisions/**
     - .pkit/capabilities/software-engineering/good-practice.md
+    - .pkit/capabilities/software-engineering/good-practice/**
     - .pkit/capabilities/software-engineering/review-contributions.yaml
     - .pkit/capabilities/software-engineering/schemas/**
     - .pkit/capabilities/software-engineering/scripts/**

@@ -309,8 +309,10 @@ def test_a_fault_inside_a_released_version_asks_for_attention_and_never_fails(
     ]
     [said] = messages(root, "library-kind")
     assert "`puzzle-parts@1.0.0` (at `puzzles/parts`)" in said
-    owner = "the owner of `puzzle-parts` (at `puzzles/parts`), who corrects it in a new release"
-    assert owner in said
+    releaser = (
+        "the releaser of `puzzle-parts` (at `puzzles/parts`), who corrects it in a new release"
+    )
+    assert releaser in said
 
 
 # --- what a run of the migration leaves ---------------------------------------------------------

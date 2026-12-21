@@ -240,7 +240,7 @@ ADR-100 point 6 names a process by its id and start time. DEC-084 point 2 reads 
 - **What the build measures first,** on each platform the adapter supports, from where the methodology's command runs:
   - that the process space and the start time are read from the operating system there, and that two reads of one process give one start time;
   - whether the source of the machine's identity may repeat across machines (point 2);
-  - on Linux, whether the sandbox gives each command a process space of its own;
+  - on Linux, whether the sandbox gives each command a process space of its own, which the probe of ADR-073 point 11 found it does on Claude Code 2.1.303 ([project-kit#2289](https://github.com/aleskalfas/project-kit/issues/2289)) (refinement per [ADR-107](ADR-107-build-outside-seat-sandbox.md));
   - inside the macOS sandbox, whether the process space can be read, and whether the operating system's table gives a start time where `ps` cannot run. Where the space cannot be read there, every reading from inside the sandbox answers *cannot tell*, and DEC-084's check fails closed there. Where the start time can be read there, the id alone is needed nowhere on macOS, and the declaration names no platform for it.
 - **No new harness requirement.** The reading rests on the session's process, which DEC-084's and ADR-100 point 12's requirements already name, and on the operating system.
 - **Acceptance.** This record refines ADR-066, ADR-100, ADR-102 and the capability record DEC-084 in place, and corrects facts in DEC-084, so accepting it needs the person's sign-off, which covers those refinements.

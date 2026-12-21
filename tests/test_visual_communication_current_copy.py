@@ -44,6 +44,23 @@ def test_a_copys_name_is_its_versions_with_the_number_left_out(name: str, copy: 
     assert current_copy.file_of(name, b"held").name == copy
 
 
+@pytest.mark.parametrize(
+    ("name", "carries", "copy"),
+    [
+        ("01-flow.v3.en.default.svg", True, "01-flow.en.default.svg"),
+        ("100-deck.v2.en.default.2.svg", True, "100-deck.en.default.2.svg"),
+        ("01-deck.v2.en.default.pdf", True, "01-deck.en.default.pdf"),
+        ("flow.v3.en.default.svg", True, "flow.en.default.svg"),
+        ("01-flow.v3.en.default.svg", False, "flow.en.default.svg"),
+        ("005-flow.v3.en.colour-scheme.dark.html", False, "flow.en.colour-scheme.dark.html"),
+    ],
+)
+def test_a_copys_name_keeps_the_position_only_where_its_top_declares_so(
+    name: str, carries: bool, copy: str
+) -> None:
+    assert current_copy.file_of(name, b"held", carries=carries).name == copy
+
+
 def test_a_copys_hash_is_the_sha_256_of_the_whole_file() -> None:
     data = b"<svg>\n  a file's whole bytes\n</svg>\n"
     assert current_copy.file_of("flow.v1.en.default.svg", data).sha256 == (

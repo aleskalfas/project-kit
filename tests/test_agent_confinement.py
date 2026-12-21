@@ -2,7 +2,8 @@
 
 - the request reaches the runner the clone registers, from the clone's root, in
   the confined form: no folder, the `confined` block with the run's folders, the
-  run's rules and its exclusions, and the brief's markers replaced;
+  run's rules and its exclusions, the project's operational rules, and the brief's
+  markers replaced; a run that cannot carry those rules whole starts no runner;
 - the clone shares no object with the person's repository, and fetches a commit
   only a remote-tracking reference holds;
 - the check finds a changed tracked file, a new ignored file, a moved and a new
@@ -44,11 +45,19 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
-from project_kit import agent_confinement, agent_runs, permissions, provisioning
+from project_kit import (
+    agent_confinement,
+    agent_runs,
+    backbone_folders,
+    carried_rules,
+    permissions,
+    provisioning,
+)
 from project_kit import recorded_processes as rp
 from project_kit.agent_confinement import names_git
 from project_kit.agent_runs import Request, run_agent
 from project_kit.cli import main
+from project_kit.install import find_source_kit
 from tests.adopter_repo import MakeAdopterRepo
 from tests.fake_processes import FakeSystem
 from tests.test_agent_runs import _drop_claude_code_runner, _register
@@ -75,6 +84,7 @@ Path(os.environ["STUB_RECORD"]).write_text(json.dumps({
     "cwd": os.getcwd(),
     "script": os.path.abspath(__file__),
     "bytecode": os.environ.get("PYTHONDONTWRITEBYTECODE"),
+    "offline": os.environ.get("PKIT_OFFLINE"),
 }))
 clone = Path(request["confined"]["working_copy"])
 workspace = Path(request["confined"]["workspace"])
@@ -228,7 +238,11 @@ def test_a_confined_run_reaches_the_clones_runner_in_the_confined_form(
         "limit_seconds",
         "effort",
         "confined",
+        "carried_rules",
     }
+    assert request["carried_rules"] == carried_rules.compose(
+        project.root, project.commit, "stub-harness"
+    )
     assert (request["schema_version"], request["agent"]) == (1, AGENT)
     assert clone.parent.parent == project.run_root
     assert confined == {
@@ -236,6 +250,7 @@ def test_a_confined_run_reaches_the_clones_runner_in_the_confined_form(
         "workspace": str(workspace),
         "temp": str(workspace / ".tmp"),
         "pkit_folder": str(clone.parent / "bin"),
+        "backbone_folders": confined["backbone_folders"],
         "project_root": str(project.root.resolve()),
         "rules": {
             "allow": [
@@ -250,6 +265,8 @@ def test_a_confined_run_reaches_the_clones_runner_in_the_confined_form(
     assert Path(seen["script"]).is_relative_to(clone)
     assert Path(seen["cwd"]).resolve() == clone.resolve()
     assert seen["bytecode"] == "1"
+    # Held offline: every process of the run inherits the marker (ADR-122 point 1).
+    assert seen["offline"] == "1"
     # The run's rules were read in the clone, for this command and agent.
     assert project.rules.calls == [(clone, RULES_OF, AGENT, clone, workspace)]
     assert run.as_json() | {"output": None} == {
@@ -269,6 +286,25 @@ def test_a_confined_run_reaches_the_clones_runner_in_the_confined_form(
         "excluded": [],
         "refusal_cause": None,
     }
+
+
+def test_a_run_that_cannot_carry_the_rules_whole_starts_no_runner(project: _Project) -> None:
+    """The refusal names the file and the cause, before the harness starts (ADR-123
+    point 5)."""
+    (project.root / ".pkit" / "rules" / "core.md").unlink()
+    commit = _commit(project.root, "core's rules are gone")
+    run = run_agent(project.root, _confined(project, commit=commit))
+    assert (run.ending, run.runner) == (agent_runs.REFUSED, "stub-harness")
+    assert "cannot carry the project's operational rules whole: .pkit/rules/core.md" in run.reason
+    assert "is missing" in run.reason
+    assert not project.record.exists()
+    assert project.run_folders() == []
+
+
+def test_an_unconfined_run_carries_no_rules(project: _Project) -> None:
+    """The harness loads the project's instruction files there itself (ADR-123 point 1)."""
+    unconfined = Request(agent=AGENT, brief="x", folder=project.root, limit_seconds=60)
+    assert "carried_rules" not in unconfined.as_json()
 
 
 def test_the_briefs_markers_are_replaced_every_time_they_occur(project: _Project) -> None:
@@ -1102,6 +1138,59 @@ def test_the_runs_pkit_runs_this_backbone(tmp_path: Path) -> None:
     from project_kit import __version__
 
     assert done.stdout.split()[-1] == __version__
+
+
+# --- the backbone's folders (ADR-118 point 2) -----------------------------------------
+
+
+def test_the_request_names_the_folders_the_runs_pkit_reads_the_backbone_from(
+    project: _Project,
+) -> None:
+    run_agent(project.root, _confined(project))
+    named = [Path(folder) for folder in project.seen()["request"]["confined"]["backbone_folders"]]
+    imported_from = Path(backbone_folders.__file__).resolve().parent.parent
+    interpreter = Path(sys.base_prefix).resolve()
+    methodology_tree = find_source_kit().resolve()
+    assert all(folder.is_absolute() and folder == folder.resolve() for folder in named)
+    for needed in (imported_from, interpreter, methodology_tree):
+        assert any(needed.is_relative_to(folder) for folder in named), needed
+
+
+def _backbone_in_the_checkout(project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(backbone_folders.sys, "prefix", str(project.root / ".venv"))
+
+
+def _backbone_holding_the_home_folder(_project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(Path(sys.base_prefix) / "a-home"))
+
+
+def _backbone_holding_the_checkout(project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(backbone_folders.sys, "exec_prefix", str(project.root.parent))
+
+
+@pytest.mark.parametrize(
+    ("place", "says"),
+    [
+        (_backbone_in_the_checkout, "holds, is or lies in the person's checkout"),
+        (_backbone_holding_the_checkout, "holds, is or lies in the person's checkout"),
+        (_backbone_holding_the_home_folder, "holds the person's home folder"),
+    ],
+    ids=["in-the-checkout", "holding-the-checkout", "holding-the-home-folder"],
+)
+def test_a_backbone_whose_folders_open_the_persons_files_refuses_the_run_before_anything_is_made(
+    project: _Project,
+    monkeypatch: pytest.MonkeyPatch,
+    place: Callable[[_Project, pytest.MonkeyPatch], None],
+    says: str,
+) -> None:
+    place(project, monkeypatch)
+    run = run_agent(project.root, _confined(project))
+    assert run.ending == agent_runs.REFUSED
+    assert "the backbone's code lies in" in run.reason
+    assert says in run.reason
+    assert "ADR-118 point 2" in run.reason
+    assert not project.state.exists()
+    assert not project.record.exists()
 
 
 # --- the command ------------------------------------------------------------------

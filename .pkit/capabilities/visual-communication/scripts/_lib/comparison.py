@@ -25,8 +25,9 @@ and the record that sets it), the segment, and whether the later number allows i
 - *components,* a component library's or a brand's: each component the earlier version
   marks stable or deprecated, its fields, options, states, exposed parts, ends, lists and
   layouts with their slots, its fields of runs and of paths, whether a top asks for a
-  height, and a top's physical size (DEC-003 points 6 and 7, DEC-009 to DEC-012, DEC-022
-  point 8, DEC-034 point 3, DEC-056 point 6). An
+  height, a top's physical size, and whether a top declares that its pieces' current copies
+  carry their position (DEC-003 points 6 and 7, DEC-009 to DEC-012, DEC-022 point 8,
+  DEC-034 point 3, DEC-056 point 6, DEC-085 point 3). An
   experimental component may change in any release, so only its arrival is named, as for
   any new component. A drawing carries no status, so it is passed over, its look and its
   parts, and so are a drawing new and one removed, a base's that begins to serve a top
@@ -301,6 +302,8 @@ def _component(
     _lists(where, earlier.list_fields, later.list_fields, earlier.fields, later.fields, found)
     if earlier.top:
         _layouts(where, earlier, later, data_e, data_l, found)
+    if earlier.top and later.top:
+        _carries_position(where, data_e, data_l, found)
 
 
 def _tokens_of(read: FullRead, component: str) -> dict[str, tokens.ComponentToken]:
@@ -771,6 +774,24 @@ def _proportions(size: tuple[float, float]) -> tuple[float, float]:
 def _mm(size: tuple[float, float]) -> str:
     """A physical size, as a message names it."""
     return f"{size[0]} by {size[1]} mm"
+
+
+def _carries_position(
+    where: str, data_e: Mapping[str, Any], data_l: Mapping[str, Any], found: _Found
+) -> None:
+    """Whether a top declares that its pieces' current copies carry their position
+    (DEC-085 point 3), read as an export reads it (`layout.carries_position`): one that
+    comes to declare it, or ceases to, breaks, since each page that links a copy of its
+    pieces would lose it at their next export. A top that declares nothing gives no
+    position, as one that declares `false` does, so a move between the two is no change."""
+    carries_e, carries_l = layout.carries_position(data_e), layout.carries_position(data_l)
+    if carries_e != carries_l:
+        what = "comes to declare" if carries_l else "ceases to declare"
+        found.broken(
+            where,
+            f"{what} that its pieces' current copies carry their position",
+            "DEC-085 point 3",
+        )
 
 
 def _layouts_of(data: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:

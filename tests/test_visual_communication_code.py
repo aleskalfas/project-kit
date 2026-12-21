@@ -219,6 +219,8 @@ def test_the_lock_is_never_moved(root: Path) -> None:
         ("web", "is a folder"),
         ("visual/code/brand.css", "folder of declarations"),
         ("visual/pieces/flow/piece.yaml", "folder of pieces"),
+        ("visual/series/story.yaml", "folder of series"),
+        ("visual/series", "folder of series"),
     ],
 )
 def test_an_out_the_rules_refuse_is_refused(root: Path, out: str, why: str) -> None:

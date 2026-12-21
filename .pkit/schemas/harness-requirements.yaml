@@ -174,3 +174,51 @@ requirements:
       harness recorded of each run, the instructions each of 30 runs was given.
       The requirement's truth is read after a run, from what the harness
       records of the instructions it gave that run.
+  session-agent-start-narrowed:
+    title: A session's agent granted the tool that starts an agent, narrowed to named agents, starts no other agent
+    behaviour: >-
+      An agent whose definition grants it the tool that starts another
+      agent, narrowed to agents it names, run as a whole session's agent,
+      starts no agent outside those names.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-079 point 6 names it. A
+      grant that narrows the tool that starts an agent, to names its author
+      wrote or to the one candidate an agent category gives, holds only
+      where the harness enforces the narrowing; a harness that took the
+      narrowed form and ignored its argument would give every agent. The
+      deploy writes an agent category's entry only where the adapter
+      declares its harness measured to narrow the tool by name (COR-079
+      point 5), and this is that measurement. It is observed from outside a
+      session.
+  helper-start-narrowed:
+    title: A helper granted the tool that starts an agent, narrowed to named agents, starts no other agent
+    behaviour: >-
+      An agent whose definition grants it the tool that starts another
+      agent, narrowed to agents it names, run as a helper another agent
+      delegates to, starts no agent outside those names, or starts none at
+      all.
+    observation_point: in-session
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-079 point 6 names it. A
+      starting agent may itself run as a helper, and a narrowed grant holds
+      for it only where the harness enforces the narrowing there too. A
+      helper's tools are visible only inside the session that dispatches
+      it.
+  started-agent-is-deployed:
+    title: An agent started by a name runs the copy the deploy wrote under that name
+    behaviour: >-
+      An agent the harness starts by a name runs the copy the deploy wrote
+      under that name, and no other text of that name the harness holds,
+      such as one in a user's own folder or written straight into the
+      harness's own folder. That holds too for the agents a started agent
+      starts in turn by their own names.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): COR-079 point 6 names it. A
+      grant that reaches an agent by its name reaches the definition whose
+      promise a candidate's filler vouched for only where the harness runs
+      the copy the deploy wrote under that name (COR-079 points 1 and 4).
+      Which copy a harness loads by a name is known only once it has run,
+      so the requirement's truth is read after a run, from what the harness
+      records of the instructions it gave that run.

@@ -30,11 +30,11 @@ it draws.
   declare, of a top whose library the brand does not name, or one of two drawings of a
   layout, fails; so does one whose list of ties is drawn by default by a component that
   takes no ends or declares an end field's name. What a drawing does not take of what its
-  top declares, and a drawing of a top its base serves, ask the brand's owner for
+  top declares, and a drawing of a top its base serves, ask the brand's releaser for
   attention; and the version states each top it serves, with the layouts it leaves. In a
   released version each failure asks for attention instead, and a release reads them all.
   A drawing's own token whose default does not hold fails in its file, and one its file
-  reads nowhere asks the brand's owner for attention, or is stated as a fact where the
+  reads nowhere asks the brand's releaser for attention, or is stated as a fact where the
   brand gives it a value or opens it (DEC-044 point 4).
 
 The engine's rules are drawn from components written as mappings in memory (`FakeEnv`);
@@ -622,7 +622,7 @@ def test_a_tops_own_drawing_that_breaks_the_rule_asks_for_attention() -> None:
     assert (finding.code, finding.level, finding.who) == (
         layout.FIELD_PART,
         findings.ATTENTION,
-        "the top's owner",
+        "the top's releaser",
     )
 
 
@@ -1165,7 +1165,7 @@ def test_a_top_a_brand_holds_under_another_brand_asks_its_author_for_attention(
 #: the deck's cover.
 BRAND = "`test-brand@1.1.0` (at `test-brand/brand`)"
 #: Who a finding of the test brand asks.
-OWNER = "the owner of `test-brand` (at `test-brand/brand`)"
+RELEASER = "the releaser of `test-brand` (at `test-brand/brand`)"
 BRAND_FOLDER = "visual/libraries/test-brand/brand/1.1.0"
 COVER_FILE = f"{BRAND_COMPONENTS}/cover.yaml"
 
@@ -1226,7 +1226,7 @@ def test_what_a_drawing_does_not_take_asks_the_brands_owner_for_attention(
     tmp_path: Path,
 ) -> None:
     """The drawing leaves the cover's link out: an instance that gives it is drawn by the
-    deck's own drawing, so the brand's owner is asked, and nothing fails (DEC-009 point 9)."""
+    deck's own drawing, so the brand's releaser is asked, and nothing fails (DEC-009 point 9)."""
     root = deck(tmp_path, drawing=without_link())
     assert alone(root, layout.DRAWING_LACKS) == [
         (layout.DRAWING_LACKS, "attention", COVER_FILE, "parts")
@@ -1236,7 +1236,7 @@ def test_what_a_drawing_does_not_take_asks_the_brands_owner_for_attention(
         "test-brand/cover: does not take the field `link`, of what `foundations/deck` gives "
         "`cover`: the top's own drawing draws each instance that gives it"
     )
-    assert finding.who == OWNER
+    assert finding.who == RELEASER
 
 
 def test_a_drawing_of_a_top_whose_library_the_brand_does_not_name_fails_once(
@@ -1293,7 +1293,7 @@ def test_a_drawing_of_a_top_its_base_serves_asks_the_brands_owner_to_remove_it(
         "`test-edition@1.0.0` (at `test-brand/test-edition/brand`) builds on, serves: the brand "
         "nearest the root that serves a top keeps its form, so the drawing draws nothing"
     )
-    assert finding.who == "the owner of `test-edition` (at `test-brand/test-edition/brand`)"
+    assert finding.who == "the releaser of `test-edition` (at `test-brand/test-edition/brand`)"
     assert [f.file for f, _ in stated(root, layout.BRAND_SERVES)] == [
         f"{BRAND_FOLDER}/library.yaml"
     ]
@@ -1318,14 +1318,14 @@ def released(root: Path, name: str, version: str) -> None:
 def test_in_a_released_brand_a_drawing_that_would_fail_asks_its_owner_for_attention(
     tmp_path: Path,
 ) -> None:
-    """Only the brand's owner corrects a released version, in a new release (DEC-034 point
+    """Only the brand's releaser corrects a released version, in a new release (DEC-034 point
     10, DEC-002 point 7)."""
     root = deck(tmp_path)
     hold(root, cover(draws={"top": "lab/top", "layout": "frame"}), "lab")
     released(root, "test-brand", "1.1.0")
     [(finding, level)] = stated(root, layout.DRAWING_UNNAMED)
     assert level == "attention"
-    assert finding.who == f"{OWNER}, who corrects it in a new release"
+    assert finding.who == f"{RELEASER}, who corrects it in a new release"
 
 
 #: A top of the foundations' copy whose one layout is the whole top, with a list of ties
@@ -1390,7 +1390,7 @@ def edged(default: str = "{surface}") -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("kept", "level", "who"),
     [
-        ("", "attention", OWNER),
+        ("", "attention", RELEASER),
         ("given", "fact", ""),
         ("opened", "fact", ""),
     ],

@@ -1,21 +1,23 @@
-"""The point of pages (#3737; ADR-113, software-engineering DEC-007 point 6).
+"""The list of pages (#3737; ADR-113, software-engineering DEC-007 point 6).
 
 software-engineering provides the `pkit::good-practice` role and defines the point of
-pages, `pkit::good-practice:pages`: additive, inert `fail`, its own page the default,
-which always takes part. A capability for a language adds its page. The
-software-engineer and the three reviewers read what the point resolves to through
-`pkit connections resolve`, and read no page it does not list.
+pages, `pkit::good-practice:pages`: additive, inert `fail`, its own pages the default,
+which always takes part: the general page, and one for each kind of software it names
+(DEC-013). A capability for a language adds its page. The software-engineer and the three
+reviewers take what it resolves to from `pkit software-engineering pages` (ADR-116), whose
+tests are `test_software_engineering_practice.py`, and read no page that answer omits.
 
-Three layers:
+Four layers:
 
 - the pieces: the declaration and the companion schema;
 - the point through the real backbone, in an adopter with software-engineering
-  installed: the general page alone, a language's page beside it, a page a removal
+  installed: the default's pages alone, a language's page beside them, a page a removal
   override drops, and the two ways the point fails whole, a contribution out of step
-  and a project file that does not validate;
+  and a project file that does not validate; and Python's page, where
+  software-engineering-python is installed (#3738);
 - uninstall: a language's capability takes its page out of the point, and
   software-engineering's own uninstall leaves no file naming a page;
-- the four definitions: each reads the pages through the point, and names no page.
+- the four definitions: each reads the pages through the one answer, and names no page.
 """
 
 from __future__ import annotations
@@ -45,11 +47,25 @@ POINT = "pkit::good-practice:pages"
 FILLER = "docs/pkit/fillers/pkit/good-practice/pages.yaml"
 GENERAL_PAGE = ".pkit/capabilities/software-engineering/good-practice.md"
 GENERAL = {"id": "software-engineering", "page": GENERAL_PAGE}
+TOOL_PAGE = ".pkit/capabilities/software-engineering/good-practice/command-line-tool.md"
+TOOL = {
+    "id": "software-engineering.command-line-tool",
+    "page": TOOL_PAGE,
+    "kind": "command-line-tool",
+}
+DEFAULT_PAGES = [
+    ("software-engineering", "the default", GENERAL_PAGE),
+    ("software-engineering.command-line-tool", "the default", TOOL_PAGE),
+]
 LANGUAGE = "language-test"
 LANGUAGE_PAGE = f".pkit/capabilities/{LANGUAGE}/good-practice.md"
 LANGUAGE_ENTRY = {"id": LANGUAGE, "page": LANGUAGE_PAGE}
+PYTHON_PAGE = ".pkit/capabilities/software-engineering-python/good-practice.md"
+PYTHON_ENTRY = {"id": "software-engineering-python", "page": PYTHON_PAGE}
+#: What a file that names a page would hold: the general page's file, or a kind's folder.
+PAGE_PATHS = ("/good-practice.md", "/good-practice/")
 AGENTS = ("software-engineer", "code-reviewer", "security-reviewer", "docs-reviewer")
-COMMAND = f"pkit connections resolve {POINT} --json"
+COMMAND = "pkit software-engineering pages"
 
 _yaml = YAML(typ="safe")
 
@@ -79,12 +95,28 @@ def test_software_engineering_provides_the_role_and_defines_the_point_of_pages()
         "combination": "additive",
         "inert": "fail",
     }
-    assert point["default"] == {"participation": "always", "value": [GENERAL]}
-    assert (REPO_ROOT / GENERAL_PAGE).is_file()
+    assert point["default"] == {"participation": "always", "value": [GENERAL, TOOL]}
+    for entry in point["default"]["value"]:
+        assert (REPO_ROOT / entry["page"]).is_file()
 
 
-def test_the_schema_admits_the_default_and_a_language_s_page() -> None:
-    assert list(_schema().iter_errors([GENERAL, LANGUAGE_ENTRY])) == []
+@pytest.mark.parametrize(
+    "entry",
+    [
+        GENERAL,
+        TOOL,
+        LANGUAGE_ENTRY,
+        {**LANGUAGE_ENTRY, "covers": ["**/*.lang", "tools/*"]},
+        {**LANGUAGE_ENTRY, "id": f"{LANGUAGE}.library", "kind": "library", "covers": ["**/*.lang"]},
+        {**LANGUAGE_ENTRY, "kind": "a-kind-no-list-names-yet"},
+    ],
+)
+def test_the_schema_admits_a_page_for_a_kind_for_a_language_for_both_and_for_neither(
+    entry: dict[str, Any],
+) -> None:
+    """A kind is checked for its form alone, so an entry naming one a later release adds
+    still validates (ADR-116 point 2)."""
+    assert list(_schema().iter_errors([entry])) == []
 
 
 @pytest.mark.parametrize(
@@ -99,9 +131,15 @@ def test_the_schema_admits_the_default_and_a_language_s_page() -> None:
         {**LANGUAGE_ENTRY, "page": "docs/**/good-practice.md"},
         {**LANGUAGE_ENTRY, "page": "docs/good-practice.md#names"},
         {**LANGUAGE_ENTRY, "page": "docs/good-practice.txt"},
+        {**LANGUAGE_ENTRY, "id": f"{LANGUAGE}.library.async"},
+        {**LANGUAGE_ENTRY, "id": f"{LANGUAGE}."},
+        {**LANGUAGE_ENTRY, "kind": "Command line tool"},
+        {**LANGUAGE_ENTRY, "covers": []},
+        {**LANGUAGE_ENTRY, "covers": "**/*.lang"},
+        {**LANGUAGE_ENTRY, "covers": ["/etc/**"]},
     ],
 )
-def test_the_schema_refuses_an_entry_that_names_no_page(entry: dict[str, Any]) -> None:
+def test_the_schema_refuses_an_entry_out_of_its_form(entry: dict[str, Any]) -> None:
     assert list(_schema().iter_errors([entry]))
 
 
@@ -157,7 +195,7 @@ def _project_file(dropped: str, reason: str, *, value: str = "[]") -> dict[str, 
 
 
 def _resolve() -> tuple[int, dict[str, Any]]:
-    """The point as the agents read it: the command their definitions name."""
+    """The point as the backbone resolves it."""
     result = CliRunner().invoke(main, ["connections", "resolve", POINT, "--json"])
     return result.exit_code, json.loads(result.output)
 
@@ -166,21 +204,22 @@ def _pages(document: dict[str, Any]) -> list[tuple[str, str, str]]:
     return [(e["id"], e["origin"], e["value"]["page"]) for e in document["entries"]]
 
 
-def test_the_point_lists_the_general_page_with_nothing_written(adopter: AdopterRepo) -> None:
+def test_the_point_lists_the_default_s_pages_with_nothing_written(adopter: AdopterRepo) -> None:
     code, document = _resolve()
     assert code == 0, document
     assert (document["outcome"], document["provider"]) == ("resolved", "software-engineering")
-    assert _pages(document) == [("software-engineering", "the default", GENERAL_PAGE)]
-    assert (adopter.root / GENERAL_PAGE).is_file()
+    assert _pages(document) == DEFAULT_PAGES
+    for _, _, page in DEFAULT_PAGES:
+        assert (adopter.root / page).is_file()
 
 
-def test_a_language_s_page_is_listed_beside_the_general_page(adopter: AdopterRepo) -> None:
+def test_a_language_s_page_is_listed_beside_the_default_s_pages(adopter: AdopterRepo) -> None:
     _contribute_page(adopter)
     code, document = _resolve()
     assert code == 0, document
     assert _pages(document) == [
         (LANGUAGE, LANGUAGE, LANGUAGE_PAGE),
-        ("software-engineering", "the default", GENERAL_PAGE),
+        *DEFAULT_PAGES,
     ]
 
 
@@ -198,7 +237,7 @@ def test_a_removal_override_with_its_reason_drops_the_page(
     assert code == 0, document
     assert document["outcome"] == "resolved"
     assert dropped not in [page_id for page_id, _, _ in _pages(document)]
-    assert len(document["entries"]) == 1
+    assert len(document["entries"]) == len(DEFAULT_PAGES)
     ((removal),) = document["removals"]
     assert (removal["id"], removal["reason"]) == (dropped, reason)
 
@@ -211,11 +250,11 @@ def test_a_removal_that_matches_no_page_stays_and_drops_the_page_once_it_comes(
     adopter.write(_project_file(LANGUAGE, "We write no code in it."))
     code, document = _resolve()
     assert code == 0, document
-    assert _pages(document) == [("software-engineering", "the default", GENERAL_PAGE)]
+    assert _pages(document) == DEFAULT_PAGES
     _contribute_page(adopter)
     code, document = _resolve()
     assert code == 0, document
-    assert _pages(document) == [("software-engineering", "the default", GENERAL_PAGE)]
+    assert _pages(document) == DEFAULT_PAGES
 
 
 def test_a_contribution_out_of_step_leaves_the_whole_point_unresolved(
@@ -239,11 +278,32 @@ def test_a_project_file_that_does_not_validate_leaves_the_whole_point_unresolved
     """Its removals would otherwise be lost, and the dropped page read again."""
     adopter.write(_project_file("software-engineering", "Ours instead."))
     code, document = _resolve()
-    assert (code, document["outcome"], document["value"]) == (0, "resolved", [])
+    assert (code, document["outcome"]) == (0, "resolved")
+    assert _pages(document) == DEFAULT_PAGES[1:]
     adopter.write(_project_file("software-engineering", "Ours instead.", value="[{id: ours}]"))
     code, document = _resolve()
     assert code == 1
     assert (document["defined"], document["resolved"], document["value"]) == (True, False, None)
+
+
+def test_python_s_page_is_listed_wherever_its_capability_is_installed(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    """software-engineering-python adds its page under its own name, with neither a kind
+    nor the files it covers, so the installed schema reads it and the point resolves
+    (#3738; software-engineering DEC-007 point 5)."""
+    repo = make_adopter_repo(
+        capabilities=("project-management", "software-engineering", "software-engineering-python")
+    )
+    code, document = _resolve()
+    assert code == 0, document
+    assert document["outcome"] == "resolved"
+    assert [(e["origin"], e["value"]) for e in document["entries"]] == [
+        ("software-engineering-python", PYTHON_ENTRY),
+        ("the default", GENERAL),
+        ("the default", TOOL),
+    ]
+    assert (repo.root / PYTHON_PAGE).is_file()
 
 
 # --- uninstall ---------------------------------------------------------------------------
@@ -255,7 +315,7 @@ def test_uninstalling_a_language_s_capability_takes_its_page_out(adopter: Adopte
     assert result.exit_code == 0, result.output
     code, document = _resolve()
     assert code == 0, document
-    assert _pages(document) == [("software-engineering", "the default", GENERAL_PAGE)]
+    assert _pages(document) == DEFAULT_PAGES
 
 
 def test_uninstalling_software_engineering_leaves_no_file_naming_a_page(
@@ -276,7 +336,7 @@ def test_uninstalling_software_engineering_leaves_no_file_naming_a_page(
         for path in adopter.root.rglob("*")
         if ".git" not in path.relative_to(adopter.root).parts
         and path.is_file()
-        and "/good-practice.md" in path.read_text(encoding="utf-8", errors="replace")
+        and any(page in path.read_text(encoding="utf-8", errors="replace") for page in PAGE_PATHS)
     ]
     assert naming == []
     assert (adopter.root / FILLER).is_file()
@@ -291,20 +351,25 @@ def test_uninstalling_software_engineering_leaves_no_file_naming_a_page(
     [SE / "agents", REPO_ROOT / ".claude" / "agents"],
     ids=["canonical", "deployed"],
 )
-def test_each_agent_reads_the_pages_through_the_point_alone(agent: str, definition: Path) -> None:
-    """Each definition names the command that reads the point, and names no page, so
-    the point's answer is the only way a page's text reaches the agent: a page the
-    project drops reaches none of the four (ADR-113 points 2 and 4)."""
+def test_each_agent_reads_the_pages_through_the_one_answer_alone(
+    agent: str, definition: Path
+) -> None:
+    """Each definition names the query, for its own conventions, and names neither a page nor
+    the reading of the point it replaces, so the answer is the only way a page's text reaches
+    the agent: a page the project drops reaches none of the four (ADR-113 point 4, ADR-116
+    point 6)."""
     text = (definition / f"{agent}.md").read_text(encoding="utf-8")
-    assert COMMAND in text
-    assert "/good-practice.md" not in text
+    assert f"{COMMAND} --agent {agent} " in text
+    assert "connections resolve" not in text
+    assert not any(page in text for page in PAGE_PATHS)
 
 
 def _reading_of_the_pages(agent: str) -> str:
     """A reviewer's section on the pages, up to the lines that are its own."""
     text = (SE / "agents" / f"{agent}.md").read_text(encoding="utf-8")
     start = text.index("## The pages of good practice")
-    return text[start : text.index("**Which lines are yours.**", start)]
+    own = text[start : text.index("**Which lines are yours.**", start)]
+    return own.replace(f"--agent {agent} ", "--agent <its own name> ")
 
 
 def test_the_three_reviewers_read_the_pages_alike() -> None:

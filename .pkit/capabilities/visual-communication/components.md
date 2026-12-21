@@ -15,6 +15,10 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/layout.py
         - .pkit/capabilities/visual-communication/scripts/_lib/scene.py
         - .pkit/capabilities/visual-communication/scripts/_lib/trunks.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/wrapping.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/wrapped_rows.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/wrapping_checks.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/slot_width.py
         - .pkit/capabilities/visual-communication/scripts/_lib/boxes.py
         - .pkit/capabilities/visual-communication/scripts/_lib/canvas.py
         - .pkit/capabilities/visual-communication/scripts/_lib/text.py
@@ -37,9 +41,14 @@ pkit:
         - tests/fixtures/visual-communication/drawings/cover.yaml
         - tests/visual_engine.py
         - tests/test_visual_communication_scene.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/catalogue.py
+        - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
+        - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-entry.yaml
+        - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-case.yaml
       record:
         - visual-communication:DEC-001#4
         - visual-communication:DEC-001#6
+        - visual-communication:DEC-003#6
         - visual-communication:DEC-003#7
         - visual-communication:DEC-004#2
         - visual-communication:DEC-004#3
@@ -163,6 +172,20 @@ pkit:
         - visual-communication:DEC-082#5
         - visual-communication:DEC-084#1
         - visual-communication:DEC-084#4
+        - visual-communication:DEC-085#3
+        - visual-communication:DEC-092#1
+        - visual-communication:DEC-092#2
+        - visual-communication:DEC-092#5
+        - visual-communication:DEC-093#1
+        - visual-communication:DEC-093#2
+        - visual-communication:DEC-093#3
+        - visual-communication:DEC-093#4
+        - visual-communication:DEC-093#5
+        - visual-communication:DEC-093#6
+        - visual-communication:DEC-093#9
+        - visual-communication:DEC-094#1
+        - visual-communication:DEC-094#2
+        - visual-communication:DEC-094#3
       artefact:
         - .pkit/capabilities/visual-communication/files.md#what-the-location-holds
         - .pkit/capabilities/visual-communication/files.md#the-library-folder
@@ -205,7 +228,7 @@ One model binds every component. A pattern, an item component and a block are ro
 - **A pattern** arranges items. It has a `repeat` part over a list of the content, and decides how its items lie. `tests/steps` is a pattern.
 - **An item component** draws one item of a list. The pattern names its default in `draw`. Content may name another for the whole list, in a field the pattern declares for the list ([Lists](#lists)). An item may name its own in `use`, a pattern included. Which of them draws an item is in [Repeating over a list](#repeating-over-a-list-row-and-column).
 - **A block** is a small component, such as a card, that a pattern draws its items with, or that content places alone (DEC-007 point 1). `tests/card` and `tests/picture` are blocks.
-- **A top component** declares `layouts`. A piece names one as its top ([`piece.yaml`](files.md#pieceyaml)). The foundations' `figure` is one, with one layout. Their `deck` is one whose layouts are the forms its pages take, a cover and a slide. Their `site` is one too, whose pages are web pages ([The foundations](files.md#the-foundations), [Layouts](#layouts)).
+- **A top component** declares `layouts`. A piece names one as its top ([`piece.yaml`](files.md#pieceyaml)). The foundations' `figure` is one, with one layout. Their `deck` is one whose layouts are the forms its pages take, a cover and a slide. Their `site` is one too, whose pages are web pages. Their version being built adds `catalogue`, which marks one list as its catalogue's and draws each component it lists in its cases ([The foundations](files.md#the-foundations), [Layouts](#layouts), [Fields](#fields)).
 - **A local component** belongs to one piece. Its `use` is `piece/<component>`, and a library component's is `<library>/<component>` ([Shapes](files.md#shapes)), or in a piece its place's, below ([A part by its place](#a-part-by-its-place)). The lock alone says which version of a library is read ([The lock](files.md#the-lock)).
 
 ### A part by its place
@@ -272,6 +295,7 @@ The file takes these keys and no other:
 | `tokens` | Its component tokens, by name, each with its type and default ([Tokens](#tokens)). |
 | `physical-size` | On a page alone, or a top whose layouts are its pages' forms: the size its pages print at, `{width, height}` in millimetres ([A physical size](#a-physical-size)). |
 | `smallest-text` | On a top component only: the smallest text size of each medium its pages are made for, by the medium's word, each a fixed length in px or a share of the page ([A smallest text size](#a-smallest-text-size)). |
+| `copy-carries-position` | On a top component only: `true` where the current copy of a piece it starts carries the piece's position in its series, `false` where it does not ([A copy that carries the position](#a-copy-that-carries-the-position)). |
 | `layouts` | On a top component only: its layouts and their slots, and, where they are its pages' forms, each layout's own drawing. |
 | `draws` | On a brand's component only: `{top: <library>/<component>, layout: <layout>}`, the top and the one layout it draws, which makes the component a drawing ([A brand's drawing](#a-brands-drawing)). A drawing holds none of `fields`, `options`, `states`, `colour`, `lists`, `layouts` and `ends`. |
 
@@ -288,12 +312,19 @@ The status says what the component's library promises (DEC-003 point 7), which a
 - **`items`, `minItems` and `maxItems`:** what a list holds, and how many. **`enum` and `const`:** the values a field may hold.
 - **`description`,** and **`x-pkit-prose: true`,** which marks a field that holds prose. No command reads the mark.
 - **`x-pkit-pages: true`,** which marks the list field of a top that holds its pages, where its layouts are its pages' forms ([Layouts](#layouts)).
+- **`x-pkit-catalogue: true`,** which marks the list field of a top that is its catalogue's list, below.
 - **`x-pkit-runs: [<word>, ...]`,** which marks a *field of runs*, below.
 - **`x-pkit-paths: true`,** which marks a *field of paths*, below.
 - **`$ref`:** a reference that starts with `#/`, read within the component's own `fields`.
 - **`additionalProperties`:** only `false`. Leaving it out means the same.
 
 A field whose `type` is `array`, or a list of types that holds it, such as `[array, null]`, is a *list field*. A `repeat` part draws its items, and an option may name one of them. How content is judged against `fields` is in *checks*. A list field whose schema admits entries that are not mappings, such as texts, and that carries neither `x-pkit-runs` nor `x-pkit-paths`, holds no items, runs or paths: content that gives one is read against the field's schema alone, so nothing the format gives a list, such as an item's id or a path's check, reaches it. The check asks the component's releaser for attention (`list-unmarked`, DEC-056 point 5).
+
+A *catalogue's list* is the list field whose items name the components a catalogue draws, each in the cases the piece's `cases` spreads (DEC-092 point 1; [A catalogue's cases](files.md#a-catalogues-cases)).
+
+- **One at most, on a top.** The mark lies on one of a top's own list fields, never below a field nor on the schema of all the fields, and never on the field that holds the top's pages. A component that is no top marks none. A top's own drawing of a layout, and a brand's, read the mark of the top that declares the layout.
+- **Drawn only through `:cases`.** No part repeats over the marked list itself: a part that repeats over `:cases` draws it ([Repeating over a list](#repeating-over-a-list-row-and-column)). The top may declare the list's component field under `lists`, as for any list.
+- **What is refused** when the component is read: a mark below a field or on the schema of all the fields, a mark on a component that is no top, two marked fields, a marked field that is no list field or that holds the top's pages, and a part that repeats over the marked list.
 
 A *field of runs* is a field of text whose content may give it as *runs*: spans of its text, each set in a style of its own, such as the prompt, the command and the comment of a terminal's line (DEC-012 points 1 and 2). How content gives runs is in [content files](files.md#content-files).
 
@@ -374,7 +405,7 @@ parts:
 | `image` | `x y width height` | `width` |
 | `sign` | `x y width height` | `width height` |
 | `use` | `x y width height fields options` | |
-| `slot` | `x y width height` | |
+| `slot` | `x y width height`, or `fallback-width` in place of `width` | |
 | `repeat` | `x y width height draw colour`, and `row` or `column` | `draw`, and one of `row` and `column`, except over a list of ties, which takes neither |
 
 - **Places and sizes** are formulas that give a length, in the component's own frame. A missing `x` or `y` is zero. A size that comes out below zero is held at zero, and every formula that reads the part reads it so (DEC-073 point 3). A component the part places that asks for no size there, given zero, is reported as [What an element asks for, and what it gets](#what-an-element-asks-for-and-what-it-gets) says.
@@ -437,7 +468,7 @@ values:
 - **What it reads.** The mode the scene's key holds, else the axis's default. So a piece that names no size draws the default's branch ([How the engine computes a scene](#how-the-engine-computes-a-scene)).
 - **The default is named, and takes what is left out.** The switch names the axis's default. A mode it leaves out takes that branch, so `tablet` above takes `desktop`'s. A new mode draws as the default does until a component names it.
 - **Only a shared size axis.** The foundations declare it ([`roles.yaml`](files.md#rolesyaml)). A value axis is refused, since one scene serves each of its modes. So is a brand's own size axis ([Axes and modes](files.md#axes-and-modes)), since a component serves every brand (DEC-021 point 7): a scene at one of its modes reads the shared axes alone.
-- **The size is the page's.** A component reads the size the piece is drawn at, whatever room its placer gives it. It answers to its slot only by formulas on `:width`, and a drawing of a layout also by `:as`, below.
+- **The size is the page's.** A component reads the size the piece is drawn at, whatever room its placer gives it. It answers to its slot only by formulas on `:width` and by a [row that wraps](#repeating-over-a-list-row-and-column), and a drawing of a layout also by `:as`, below.
 - **What is refused,** at any depth: a marked name that reads no shared size axis, other than `:as` in a drawing of a layout, and a branch that is no mode. So is a switch with no branch for the axis's default.
 
 **A switch on `:as`,** `{by: ":as", page: <value>, part: <value>}`, chooses by whether the instance is a page. Only a drawing of a layout reads it, the top's own or a brand's ([Layouts](#layouts)). It serves wherever a switch on a size does, and as a `when`. A drawing of the figure could draw a backdrop only where the figure is a page:
@@ -515,7 +546,7 @@ parts:
 ```
 
 - **A key both declare.** Where an item's component declares a field or an option named as an arrangement field of the item's list, neither reads the key on that item. The component's field stays unfilled, and the arrangement field takes its default. Named as an end field, the tie lacks that end, and is left out. The check reports such a key (*checks*).
-- **What is refused** when the component is read: an entry for a list no part of the component repeats over, or for the field that holds a top's pages ([Layouts](#layouts)); a component field that is no field of the component, holds a list, takes runs, or is placed or passed on by a part; an arrangement field with no word, a word twice, or a reserved key's name; a weight whose shares miss a word, name another, or are not above zero; a second weight; and `sizes: shares` on a part whose list has no weight. So is `ends` that are not two names, no reserved key's, each once, and none an arrangement field of the list.
+- **What is refused** when the component is read: an entry for a list no part of the component repeats over, save its catalogue's list, which a part over `:cases` draws, or for the field that holds a top's pages ([Layouts](#layouts)); a component field that is no field of the component, holds a list, takes runs, or is placed or passed on by a part; an arrangement field with no word, a word twice, or a reserved key's name; a weight whose shares miss a word, name another, or are not above zero; a second weight; and `sizes: shares` on a part whose list has no weight. So is `ends` that are not two names, no reserved key's, each once, and none an arrangement field of the list.
 
 ### Exposes
 
@@ -624,7 +655,7 @@ A brand may hold a drawing of its own of a layout of a top, as a component of th
 - **What it takes.** It declares nothing the content gives. It takes the layout's slots and the lists the layout declares for them, the top's other fields, its options with their words, its states and its colour, so its file holds none of `fields`, `options`, `states`, `colour`, `lists`, `layouts` and `ends`. Content is written against the top, whichever drawing draws it.
 - **What it holds.** Its `about`, its `parts`, its own `values`, its own `tokens`, the parts it `exposes`, by the names the top exposes them by, and the size it asks for. It reads none of the top's component tokens ([Tokens](#tokens)), and carries no `status` ([A component's file](#a-components-file)).
 - **The sizes it writes** (DEC-034 point 2). A drawing of a page's form writes its page's height alone, `preferred: {height: <formula>}`, as the layout's own drawing does. It must write it where the top asks for no height, and may where the top asks for one, by a formula or through its [physical size](#a-physical-size). It writes no width, since a page gets the top's. A drawing of a top whose one layout is the whole top writes its own `preferred`, whole: the top's parts are that layout's drawing, so the size the top asks for is its drawing's. Where that top declares a physical size, the drawing writes no height: the engine sets it from the width the drawing asks for, in the size's proportion, and a height the drawing writes is refused and not read.
-- **What shows a field is named after it** (DEC-034 point 5). Each field it shows is shown by a part named after the field, and a part named after a field shows that field. A part *shows* a field where it places the field's component, draws its text or the picture it names, or repeats over it. A field shown only through a component it places by `use`, which shows it one level down, breaks the rule.
+- **What shows a field is named after it** (DEC-034 point 5). Each field it shows is shown by a part named after the field, and a part named after a field shows that field. A part *shows* a field where it places the field's component, draws its text or the picture it names, or repeats over it, or, for the list a top marks as its catalogue's, repeats over `:cases`. A field shown only through a component it places by `use`, which shows it one level down, breaks the rule.
 - **Where it fits.** It *takes* a field where a part of it shows the field, or passes it on, where the content gives it; a word the content chose for an option, where a switch or a `when` of it reads that word; a part the content's `override` points at another role, where it paints that part; each part the top exposes, where a component places the top; a run's word, where a text that shows the field chooses by the field's words, and the first word alone where none does; and each end of the ties it draws, where the end is found under it. It takes no word that a switch of it leaves out, the default word of an option included, and no run of a field it passes on, so it then takes the field's text alone (DEC-012 point 2). A part that a `when` leaves out at a key, such as one a size hides, takes nothing there. A drawing takes every state, since a state gives its colour by the top's states. It *fits* an instance where it takes all of it in every language the piece holds and at every key over the size axes the piece names (DEC-034 point 6).
 - **Where it does not fit,** the top's own drawing draws that instance, whole, in every language and at every key, and the piece states it ([Checks](checks.md)). The engine places the piece in each language and at each key before it draws any scene, so a preview of one language at one size is drawn by the drawing chosen for the whole piece.
 - **Along a chain of brands** (DEC-009 point 4). A brand *serves* a top where it holds a drawing of one of the top's layouts, or holds the top itself. Under a brand built on a base, the brand nearest the root that serves a top keeps its form: its drawings draw, and the top's own drawing draws each layout it leaves. A brand built on it draws none of that top, and each piece under it states each drawing of it that draws nothing ([Checks](checks.md)). A brand built on a base that serves no layout of a top draws the top by its own drawings.
@@ -668,6 +699,20 @@ physical-size: {width: 594, height: 841}
 - **Its pages.** In a top whose layouts are its pages' forms, each page gets the top's width and that height, so its pages are fixed pages. A layout may still say its page's height, and a page that asks for more than it gets is reported.
 - **The width sets the scale.** An export whose format has a physical page, as PDF has, draws each page at the size, so the page's width, a brand's value, sets how large the brand's type and spacing print.
 - **Placed elsewhere,** in another component's slot or as a page of another top, it asks for its size as it does alone, its height in the proportion, and gets what its placer gives. Only the piece's top prints at its size.
+
+### A copy that carries the position
+
+A top declares under `copy-carries-position` whether the current copy of a piece it starts carries the piece's position in its series, such as `01-pkit.en.default.pdf` for the deck `pkit` at the first place of its series (DEC-085 point 3; [The current copy](outputs.md#the-current-copy) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A deck:
+
+```yaml
+copy-carries-position: true
+```
+
+- **`true` for pieces read in order.** A top whose pieces are opened from their folder and read in order, as a deck's are, declares `true`, so a folder of their copies sorts in reading order, as their numbered exports do. The foundations' deck declares it.
+- **`false` for pieces other pages link.** A top whose pieces other pages link or embed, as a figure's or a web page's are, declares `false`, since a link cannot follow a name that moves. The foundations' figure and site declare it.
+- **Left out, no position.** A top that declares nothing leaves the position out, so a copy keeps its name for the pages that link it unless the top's author chose otherwise. A piece in no series has no position to carry, whatever its top declares.
+- **The top's alone.** Only the piece's top is read for it, under the piece's lock, when an export runs. No brand gives it a value, and a brand's drawing declares none. A value that is neither `true` nor `false` is refused, and leaves the position out.
+- **A change renames copies.** A top that changes what it declares renames the current copy of each piece it starts at that piece's next export, so a page that links the old name loses it. The change breaks, so a stable top makes it only in a major release of its library (DEC-003 points 6 and 7). A released version of a library is fixed, so a library's top comes to declare it in a new version, which a piece takes when its lock moves to it. A piece's own top takes it at the piece's next export.
 
 ### A smallest text size
 
@@ -739,12 +784,21 @@ Each term is a number with no unit or a length (a power of length). The engine c
 A formula is refused with a message that names it and says why, such as "the formula `=:width - 6` subtracts a number with no unit (`6`) from a length (`:width`)". The engine finds these when it reads the component:
 
 - **It cannot be read:** it does not start with `=`, is empty, ends too early, or holds a sign or a term where none belongs. Or it breaks a rule of the grammar: a binary minus without its spaces, an engine name that does not exist, `min` or `max` with fewer than two arguments, `round` with other than one, or a path that ends in no measure.
-- **It reads what it may not:** a value, a part or an option the component lacks, an option that names an item of a list over which not exactly one part repeats, below where a step may reach, `:place` or `:places` in any formula but a `cross-size`, or `own-center` or `own-middle` of a part of its own that is no line, of an item or of an end.
+- **It reads what it may not:** a value, a part or an option the component lacks, an option that names an item of a list over which not exactly one part repeats, below where a step may reach, `:place` or `:places` in any formula but a `cross-size`, `own-center` or `own-middle` of a part of its own that is no line, of an item or of an end, or the row's height in the length a row that wraps gives under `sizes` ([Repeating over a list](#repeating-over-a-list-row-and-column)).
 - **It reads the size it gives:** a `cross-size` that reads its part's size across the line where the part gives none, itself or through a named value, as a loop (DEC-038 point 7).
 - **Its dimensions disagree,** or it gives another dimension than its key needs.
 - **It reads a role** that has no value under the brand, a length in a unit other than `px`, or a role that is neither a length nor a number. A role has none where no library the piece locks declares it, or where it is a library's role that neither the brand nor its chain of defaults gives a value ([`roles.yaml`](files.md#rolesyaml)). A part reads no value from a picture role, whether the brand gives it a file or not ([Picture roles](files.md#picture-roles)). A library's role with no value, a component token among them, is found at the piece's lock, not in the component. Where the brand, or a base below it, reaches the library's roles, the part takes no finding: that brand's `library-role-missing`, or its library's own finding where a default does not hold, reports it. So a token of a brand's own component with no value is found at the lock where the piece's brand is neither that brand nor built on it, even where it names that brand, since naming it reaches none of its roles (DEC-044 points 3 and 4).
 
-Beside a formula, it refuses then a `cross-size` on a part whose items are pages, and a `stretch` written beside a `cross-size` that gives a size, as a second writer of the size ([Repeating over a list](#repeating-over-a-list-row-and-column)). It judges that loop and that `stretch` for each set of options, sizes and `:as` that holds together, so a pair only some options would draw is found in the library's own check.
+Beside a formula, it refuses then keys that a part may not give, or not together. What each key does is in [Repeating over a list](#repeating-over-a-list-row-and-column), and for a slot's in [Placing a component](#placing-a-component-use-and-slot):
+
+- **`cross-size`** on a part whose items are pages.
+- **`stretch`** written beside a `cross-size` that gives a size, as a second writer of the size.
+- **`flex-wrap`** on a column, or on a part whose items are pages.
+- **A length under `sizes`** in a list that does not wrap.
+- **`flex-wrap: wrap`** beside `sizes: equal`, `sizes: shares` or a `cross-size` that gives a size.
+- **`fallback-width`** beside `width` on a slot, or on any other kind of part.
+
+It judges the loop of a `cross-size`, that `stretch`, and what a row's wrapping, its `sizes` and its `cross-size` may not do together, for each set of options, sizes and `:as` that holds together. So a pair only some options would draw is found in the library's own check.
 
 It finds these when it computes the scene: a division by zero, `:index` or `:count` in a component that is no item, a path to an exposed part, a point, an item or an end that is missing, `own-center` or `own-middle` of an exposed part that is no line, and a loop, but for the loop through a `cross-size`'s own part, which it found when it read the component. A value that cannot be computed is zero. The check reports each problem as a finding (*checks*).
 
@@ -790,6 +844,11 @@ A primitive's properties lie in its own mapping, under SVG's names.
 - **`use: <library>/<component>`** places that component. `fields` maps each of its fields to a field of this component, whose content it passes on. `options` gives each of its options a word, or a switch on an option of this component.
 - **A component never places itself,** directly or through others, except over the items of its content, which end. The engine reports the chain of components.
 - **`slot: <field>`** places the component the content gives in that field: `{use: <library>/<component>}`, with that component's fields and options beside `use`. Where the field is empty, the slot is not drawn.
+- **`fallback-width`,** on a `slot` part alone, is a width its component gets only where that component asks for none of its own (DEC-094). With `case: {slot: case, fallback-width: "=@space.4 * 6"}`, where `@space.4` is 32 px, a card, which asks for no width, is drawn 192 px wide, and a button, which asks for its label's, stays as wide as its label.
+  - **What it takes.** A formula that gives a length, which reads and switches as the part's `width` may. A slot gives `width`, `fallback-width` or neither. One that gives both is refused, and drawn at its `width`, which holds whatever its component asks for.
+  - **Where its component asks for no width,** the part draws as though it gave `width` with the same formula, its [source](#sources) included. Where the component asks for a width, zero included, the part draws as though it gave neither. The component drawn is the one asked, so under a brand's drawing it is the drawing.
+  - **Checked always, computed in use.** The formula is checked when the component is read, whatever the slot holds, and computed only where it gives a width.
+  - **Test such a slot with both kinds,** a component that asks for a width and one that asks for none, since some faults show under one alone. Where a component asks for its slot's width, `width: "=case.width"`, and the slot's `fallback-width` reads `:width`, a card makes a loop, and a button draws with no finding.
 
 ### Repeating over a list: `row` and `column`
 
@@ -816,16 +875,19 @@ The part's *layout operator*, `row` or `column`, lays the items along a line, ac
 
 | Setting | Takes | Default | What it does |
 |---|---|---|---|
-| `gap` | a formula that gives a length | zero | the space between two items along the line |
-| `sizes` | `own`, `equal`, `shares` | `own` | `own`: each item takes the size it asks for along the line. `equal`: the items share the part's size along the line, less the gaps, equally. `shares`: they share it in proportion to the shares their list's weight gives them, and equally where every share is the same ([Lists](#lists)). With `equal` or `shares`, the part must give that size. Where the gaps take the whole line or more, each item's share is zero or below, and is held at zero. An item that asks for no size along the line is then reported, and the list asks for the line it is given (DEC-073 points 1 and 3). Each item's place advances by its held size and the gap, so the last items lie past the line's end. With `own`, an item that asks for less than zero is held at zero too, and the list asks for its items' held sizes and its gaps. |
-| `justify-content` | `start`, `center`, `end`, `space-between` | `start` | Where the items lie along a line longer than they ask for. `space-between` widens each gap instead. |
-| `align-items` | `stretch`, `start`, `center`, `end` | `stretch`, and `start` beside a `cross-size` that gives a size | `stretch`: each item is as large across as the line, that is the part's size across, else the largest size an item asks for. Where the stretch goes inside the item is in [What an element asks for, and what it gets](#what-an-element-asks-for-and-what-it-gets). Otherwise each item takes the size it asks for across, or the size `cross-size` gives it, at the start, the centre or the end of the line. A `stretch` written beside a `cross-size` that gives a size is refused, and drawn as `start`. |
+| `gap` | a formula that gives a length | zero | the space between two items along the line, and between two lines of a row that wraps (DEC-093 point 3) |
+| `sizes` | `own`, `equal`, `shares`; or a length, a fallback for items that ask for no width, in a row that wraps alone | `own` | `own`: each item takes the size it asks for along the line. `equal`: the items share the part's size along the line, less the gaps, equally. `shares`: they share it in proportion to the shares their list's weight gives them, and equally where every share is the same ([Lists](#lists)). With `equal` or `shares`, the part must give that size. Where the gaps take the whole line or more, each item's share is zero or below, and is held at zero. An item that asks for no size along the line is then reported, and the list asks for the line it is given (DEC-073 points 1 and 3). Each item's place advances by its held size and the gap, so the last items lie past the line's end. With `own`, an item that asks for less than zero is held at zero too, and a list that does not wrap asks for its items' held sizes and its gaps. A length: in a row that wraps, a formula that gives one. Each item that asks for no width gets it, and each that asks for one gets what it asks for, as under `own`, so a button stays as wide as its label among cards. The length reads what the part's other formulas read, its part's width among them, and never its part's height, itself or through a named value. A row that wraps takes `own` or a length, never `equal` or `shares`, which fit every item on one line; under `own`, an item that asks for no width is given none. An item the length gives zero or less gets zero, and is reported, the finding naming the length (DEC-093 points 2 and 9). |
+| `justify-content` | `start`, `center`, `end`, `space-between` | `start` | Where the items lie along a line longer than they ask for. `space-between` widens each gap instead. In a row that wraps, it places each line's items in what that line leaves free, line by line: under `center` a short last line lies centred, and under `space-between` its items spread to the row's ends, one alone at the start (DEC-093 point 4). |
+| `align-items` | `stretch`, `start`, `center`, `end` | `stretch`, and `start` beside a `cross-size` that gives a size | `stretch`: each item is as large across as the line, that is the part's size across, else the largest size an item asks for. Where the stretch goes inside the item is in [What an element asks for, and what it gets](#what-an-element-asks-for-and-what-it-gets). Otherwise each item takes the size it asks for across, or the size `cross-size` gives it, at the start, the centre or the end of the line. A `stretch` written beside a `cross-size` that gives a size is refused, and drawn as `start`. In a row that wraps, it places each item within its line, and `stretch` makes it as tall as its line, never as the row (DEC-093 point 4). |
+| `flex-wrap` | `nowrap`, `wrap` | `nowrap` | `wrap`, in a row alone: the row lays its items in the content's order, as words fill a paragraph. An item joins the line where the items on it, their gaps, one more gap and the item end within the row's width, to 1/100 px; otherwise it starts a new line below. An item wider than the row lies alone on its line at its full width, and runs past the row. The lines lie one below another from the row's top, `gap` between them, each as tall as the tallest height its items ask for. Where the row is given more height than its lines and gaps take, each line grows by an equal share of the rest, so a row whose items fit on one line draws as it would without wrapping. The row breaks its lines against the width its part gives it, and is given no size where it gives none. It takes no `cross-size`, and a column and a list of pages take no `flex-wrap`. An item's place stays its place in its list, whatever line it lies on. An item whose width reads the height a `stretch` gives it is a loop, since its line's height rests on its width (DEC-093 points 1, 3, 4 and 6). |
 | `cross-size` | a formula that gives a length | none | Each item's size across the line, by its place: the formula reads `:place`, the item's place from 1, and `:places`, how many items the list draws, beside what the part's other formulas read. It reads nothing an item carries, and its part's size across the line only where the part gives one. It may switch, and a branch may give none, which leaves the list without it there ([Switches](#switches)). A part whose items are pages takes none (DEC-038 points 1 and 2). |
 
-- **The part's own size,** where it gives none, is what its items ask for: along the line, their sizes and the gaps; across, the largest. A part that gives `cross-size` asks across for the greatest size the formula gives at any place, or zero where that is greater or its list draws no item, whether or not it gives its own size there. Where it gives less, the check reports it as a list that gets less than it asks for (DEC-038 point 4).
+- **The part's own size,** where it gives none, is what its items ask for: along the line, their sizes and the gaps; across, the largest. A row that wraps asks for the width of its widest item, and across for its lines' heights and the gaps between them, zero where its list draws no item. Where it is given less width or less height, the check reports it as a list that gets less than it asks for (DEC-093 points 5 and 9). A part that gives `cross-size` asks across for the greatest size the formula gives at any place, or zero where that is greater or its list draws no item, whether or not it gives its own size there. Where it gives less, the check reports it as a list that gets less than it asks for (DEC-038 point 4).
 - **An item that `cross-size` sizes** asks for its size as before, and the check takes it to ask across for more than zero besides. Where the formula gives it less than it asks for, zero or less included, it is reported at the content as a component that gets less than it asks for. Where it gives zero or less, the item gets zero, so its frame never inverts. Ties, references, the checks and every renderer read its frame as any item's (DEC-038 points 5 and 6).
 - **In the starter,** `layers` with `shape: steps` lays its levels with `align-items: center` and `cross-size: "=levels.width * (:places + :place) / (2 * :places)"`. In a column 400 px wide, of four levels the first is 250 px wide and the last 400 px.
+- **A row that wraps,** `row: {gap: "=gap", sizes: "=cell", flex-wrap: wrap}`, 1,500 px wide, where `gap` is 16 px and `cell` reads a role of 470 px, lays six cards three to a line on two lines, since a fourth would need 1,928 px. A row of buttons under the same keys keeps each button its own width.
 - **In the tests' figure,** where `@space.2` is 8 px, `tests/steps` lays three steps with `row: {gap: "=gap", sizes: equal, align-items: stretch}` in a row 608 px wide. Each step is 197.33 px wide, and as tall as the tallest.
+- **Over `:cases`** (DEC-005 point 2, DEC-092 point 5). In a top that marks a list as its catalogue's, and in a drawing of one of its layouts, the top's own or a brand's, `repeat: ":cases"` draws `draw` once for each entry of the list `:cases`, an entry for each item of the marked list, in its order. An entry holds `id`, `component` and `cases`, and the component `draw` names repeats over its `cases` in turn, each a case with `id`, `label` and `case`, the item's component drawn in that case, which its drawing places in a slot ([A catalogue's cases](files.md#a-catalogues-cases)). An item that is not a mapping, repeats an id, names no component, or names a component that takes ends, is reported and left out. A component drawn in a case reads `:index` and `:count` as a list's one item, 1. The part shows the marked list, so it takes that field's name. `:cases` read in any other component is refused (`cases-read`), and so is a part that repeats over the marked list itself (`cases-list`). The foundations' `catalogue` repeats `foundations/catalogue-entry` over it, which repeats `foundations/catalogue-case` over each entry's cases, a case's label over the component drawn in it.
 - **Over a list of ties,** the part takes neither `row` nor `column`. Each tie lies in the part's whole frame, by default the component's, and is drawn between its ends ([Ties and connectors](#ties-and-connectors)). A tie whose component takes no ends is left out.
 
 **A list that changes direction** has two `repeat` parts over it, a `row` and a `column`, each with a `when` by a size ([Switches](#switches)). At each mode, exactly one of them says yes, so each item is drawn once. `tests/steps` could lay its steps down a phone:
@@ -933,8 +995,8 @@ parts:
 ### What an element asks for, and what it gets
 
 - **Each element asks** for its `preferred` size, and **gets** one (DEC-005 point 3). It gets a size from what places it. A top component gets what it asks for. A page of a top whose layouts are its pages' forms gets the size [Layouts](#layouts) gives it.
-- **A brand's drawing writes what its instance asks for, and the top what a page gets** (DEC-034 point 2). Each size is the drawing's or the top's by the file it is written in. A page drawn by a brand's drawing asks for the height its drawing writes, and gets the top's width, and the top's height where the top asks for one. A top whose one layout is the whole top, drawn by a brand's drawing, asks for the drawing's `preferred`. A component placed by `use` or `slot` gets its part's size, else what it asks for, unless [a stretch reaches it](#what-an-element-asks-for-and-what-it-gets). An item gets what the operator gives it. A formula reads the size it gets as `:width` and `:height`.
-- **A stretch reaches the part drawn last** (DEC-038 point 3). An item that `stretch` or `cross-size` makes larger across than it asks for passes the rest on to the last part it draws. That part takes it where it places a component by `use` or `slot` and gives no size across. Its component gets as much more, and passes it on the same way. So a panel that holds panels of its own ends where the row's other panels end.
+- **A brand's drawing writes what its instance asks for, and the top what a page gets** (DEC-034 point 2). Each size is the drawing's or the top's by the file it is written in. A page drawn by a brand's drawing asks for the height its drawing writes, and gets the top's width, and the top's height where the top asks for one. A top whose one layout is the whole top, drawn by a brand's drawing, asks for the drawing's `preferred`. A component placed by `use` or `slot` gets its part's size, else what it asks for, or a slot's [`fallback-width`](#placing-a-component-use-and-slot) where it asks for no width, unless [a stretch reaches it](#what-an-element-asks-for-and-what-it-gets). An item gets what the operator gives it. A formula reads the size it gets as `:width` and `:height`.
+- **A stretch reaches the part drawn last** (DEC-038 point 3). An item that `stretch` or `cross-size` makes larger across than it asks for passes the rest on to the last part it draws. That part takes it where it places a component by `use` or `slot` and gives no size across. Its component gets as much more, and passes it on the same way. So a panel that holds panels of its own ends where the row's other panels end. A slot's `fallback-width` gives one only where its component asks for no width, so in a column a stretch reaches a button there, and not a card (DEC-094 point 2).
   - **What the item asks for is unchanged.** Its formulas still read that part at the size the part asks for.
   - **The size passed on names `engine` as its source** ([Sources](#sources)).
   - **Only a list passes on,** by a stretch or by `cross-size`, and only from an item that asks for its size across. A component that a part's formula gives more than it asks for keeps its parts as they ask.
@@ -942,7 +1004,7 @@ parts:
 - **Each value has one owner:** a part's formula, its measured text, or its parent's layout.
 - **A component that gets less than it asks for** is reported.
 - **A component placed below the top needs more than zero** along each axis, width and height, unless it asks for zero there (DEC-073 point 1). One that gets zero or less is reported as a component that gets less than it asks for.
-  - **One that asks for no size there** takes what it is given, whatever gives it: a list that shares its line whose gaps take the whole line or more, a stretch across a line of no size, a part's formula, such as `width: "=:width - 2 * @space.4"` in a component narrower than the insets, or a top's slot of pages.
+  - **One that asks for no size there** takes what it is given, whatever gives it: a list that shares its line whose gaps take the whole line or more, a stretch across a line of no size, a part's formula, a slot's `fallback-width` included, such as `width: "=:width - 2 * @space.4"` in a component narrower than the insets, or a top's slot of pages.
   - **One whose own formula asks for less than zero,** such as `=@space.1 - @space.2`, is reported where it gets no more than zero. Where its part gives it more, it draws at that size.
   - **Not inside one with no size.** A component that asks for no size there, and lies in one with no size there, is not reported for it, since that one asked for zero, is reported itself or lies in turn in one of no size there, save in the top and a tie (DEC-073 point 2). An item that `cross-size` sizes is reported wherever it lies (DEC-038 point 5). A component lies in the one whose part places it or repeats over its list, and a page in its top.
   - **The top and a tie are not judged so.** The top gets what it asks for. A tie lies in its part's whole frame and is drawn between its ends.
@@ -958,6 +1020,7 @@ The *scene* is every element's final frame, values and source, for one language 
 - **Each scene reads each role at its key.** So a frame, a width or a text's lines may differ from one size to another.
 - **And each switch on a size at its key.** So a part drawn at one size may be hidden at another, and a list may change direction ([Switches](#switches)).
 - **A piece drawn only in each size axis's default** has one scene for each language, at the key `default`.
+- **`all` on an axis** names every mode the piece's brand, or a brand it builds on, gives there, its default among them, read under the piece's lock before any scene is computed, so nothing the engine computes sees the word. On a size axis the brand gives none of, the piece is drawn at the axis's default. The search for a lock reads the modes of each candidate's brand instead ([The lock](files.md#the-lock); DEC-005 point 6, DEC-021 point 7).
 - **A picture role stays its role,** as a colour does. For each combination it draws, the engine takes the role's file from the brand's values, and hands it to the renderer (DEC-025 point 7).
 
 A scene is computed, never committed. Under one release of the capability, the same files and facts give the same scene on every machine.
@@ -1063,6 +1126,7 @@ Every element carries its *trace*, an id that comes from the path of instances, 
 - **The top component's** id is its component's name: `figure`.
 - **A part's** id is its component's id, `/`, and the part's name: `figure/body`. A component placed by `use` or `slot` takes its part's id.
 - **An item's** id is its `repeat` part's id followed by `[<id>]`, or by `#<place>`, from 1, where the item has no id: `figure/body/steps[plan]`, `figure/body/steps#2`.
+- **A catalogue's entry and case** (DEC-092 point 5). An entry's step is its item's id, else its place in the marked list, so an item left out for a fault shifts no other's: `catalogue/components[button]`, `catalogue/components#2`. A case's step is its id within its entry's drawing, and its component's parts run below it: `catalogue/components[button]/cases[state_disabled]/case/label`.
 - **A page of a top whose layouts are its pages' forms** takes the top's id, `/`, and the field that holds the pages, followed by `[<id>]` or `#<place>` as an item's: `deck/slides[cover]`. Each part of its drawing takes the page's id: `deck/slides[cover]/title`.
 - **Under every drawing** (DEC-034 point 5). An instance of a layout keeps its id whichever drawing draws it, the top's own or a brand's: the top's name, or its page's path, never the drawing's name. What a field shows keeps the instance's id and the field's name, `deck/slides[cover]/title`, since each drawing shows it by a part named after the field. A drawing's other parts take ids of their own, which differ between drawings. The instance's group names the drawing that drew it as its `component`, `test-brand/cover`, with its brand's version, so each element traces back to its drawing.
 
@@ -1073,20 +1137,21 @@ Each drawn property names its source in `sources`:
 - **`content:<field path>`:** a field of the content, such as `content:body.steps[plan].head`. The path names the keys the content file writes, joined by `.`, an item of a list as `[<id>]`, or as `#<place>` from 1 where it has no id. It names the list field, where a trace id names the `repeat` part. Under a `use` part that passes a field on under another name, at any depth, it keeps the name the content file writes. A value an item takes from its list's component field names that field, such as `content:body.kind.tone`. A run of a list of runs is named by its place among its field's runs, as an item with no id: `content:body.say#2`. The run's style comes from `<its source>.style` where it names one, and its family from `<its source>.concept`.
 - **`fact:<word>`:** a fact a text shows, such as `fact:version`, whether a stand-in or real text fills it, or `fact:page`, the number of the page it lies on ([The facts of an export](#the-facts-of-an-export)).
 - **`option:<name>`:** a value a switch on that option chose.
+- **`case:<id>`:** a value a catalogue's case set: a case's label and id, and a property that the case's state or option word sets, such as the word of an option the case spreads or a paint its state's family gives (DEC-092 point 5). A case's fields keep their item's key path in the content file, so their sources name the item, as `content:components[button].label`, and an entry's `component` names the item's `use`.
 - **`size:<axis>`:** a value a switch on that size axis chose, such as `size:device`.
 - **`:as`:** a value a switch on `:as` chose, by whether its instance is a page ([Switches](#switches)). It is a kind of its own, and names neither value.
 - **`default:<library>/<component>`:** the component's own value, such as the picture file an image names by `file`. A field that a `use` part does not pass on is the placing component's, which gives it nothing.
 - **`role:<token path>`:** a formula that reads one role and nothing else, such as `"=@space.2"`, a run's typography role, or the role whose line height a text takes. It is also the source of the picture role an image shows.
-- **`engine`:** a value the engine computed, such as a text's measured height, an item's frame or the height a top asks for through its [physical size](#a-physical-size), or one the component leaves to the engine's default, such as `text-anchor` on a text that gives none. An item's size across that a `cross-size` gives it names what a part's formula names instead.
+- **`engine`:** a value the engine computed, such as a text's measured height, an item's frame or the height a top asks for through its [physical size](#a-physical-size), or one the component leaves to the engine's default, such as `text-anchor` on a text that gives none. An item's size across that a `cross-size` gives it, and the width a row that wraps gives by its length under `sizes`, name what a part's formula names instead.
 
 ## Text
 
-- **The default font profile.** The engine measures every text from the committed font files that the brand names for each family, never from a font found on the machine. Each run records this as `measured: file`. How a brand names its files is in [Fonts](files.md#fonts).
+- **The default font profile.** The engine measures every text from the project's font files that the brand names for each family, read in the checkout it runs in, never from a font found on the machine. A font staged and not yet committed draws there, and is missing in each checkout that does not hold it ([Fonts](files.md#fonts)). Each run records this as `measured: file`. How a brand names its files is in [Fonts](files.md#fonts).
 - **Runs.** A text is one or more runs, joined in order. A text whose field takes no runs, or is given as text, is one run. Each run is measured in the typography role its style chooses (DEC-012 point 4).
 - **The typography role** that `style` names gives `fontFamily`, one family or a list, `fontSize` in px, `lineHeight` as a ratio of the size, `fontWeight`, and a `letterSpacing` of zero, if any. A role that names no family, gives another letter spacing, a size in another unit or no line height as a number is reported, and the text is not drawn.
 - **Several families.** The first family measures each character it has, the next the rest, and so on.
 - **One file a family.** A family's one file measures the text, whatever its weight. A brand that gives a weight a family of its own, as the test brand's heading is, has that weight measured and drawn from its own file.
-- **Refused before layout.** A family with no committed file, a file the engine cannot measure from, or a character no family measures refuses the scene. The message names it.
+- **Refused before layout.** A family with no file in the checkout, a file the engine cannot measure from, or a character no family measures refuses the scene. The message names it.
 - **Shaped from the file.** Each piece of a run in one family is shaped with HarfBuzz, with the font's default features. A line's width is the sum of its advances, each at its own run's font size, and of the signs, their gaps and the grounds' room it holds. Spaces at its end do not count.
 - **The line height** is the font size times `lineHeight`. A text takes the greatest line height among the roles its runs take, so its lines lie evenly, and **the measured height** is the number of lines times that line height.
 - **The baseline** of each line lies below the line's top. Where the line's runs take one role, the space above and below its letters is split evenly, from the first family's metrics, as a text of one run is placed. Where they take several, it is split evenly around the greatest ascent and the greatest descent among their first families, so the line's runs stand on one baseline.

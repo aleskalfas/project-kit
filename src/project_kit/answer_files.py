@@ -98,10 +98,11 @@ here reads history (`AnswerHistory.dormant`).
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import secrets
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
@@ -124,6 +125,9 @@ from project_kit.friction_discovery import (
     Artefact,
     ArtefactKind,
     Discovery,
+    Place,
+    RuleSetPlace,
+    SetAside,
     entry_reason,
     link_targets,
     parse_at,
@@ -401,6 +405,23 @@ class Entry:
     deferrals: tuple[Deferment, ...]
     revisits: tuple[RevisitAnswer, ...]
 
+    def __hash__(self) -> int:
+        return self._hash
+
+    @functools.cached_property
+    def _hash(self) -> int:
+        """The hash the dataclass would give, computed once, when first asked: an entry is
+        hashed at each lookup in the tables of which entries read which, and its `read`
+        names many files (ADR-115 point 1). One that cannot be hashed fails at the
+        lookup, as before."""
+        return hash(
+            tuple(
+                getattr(self, f.name)
+                for f in fields(self)
+                if (f.compare if f.hash is None else f.hash)
+            )
+        )
+
     @property
     def deferred_anchors(self) -> frozenset[Anchor]:
         return frozenset(d.anchor for d in self.deferrals)
@@ -603,16 +624,25 @@ class HistoryNames:
         self._read = self._read_version if read is None else read
         self._reads: dict[str, frozenset[str]] = {}
         self._adds: dict[str, tuple[int, ...]] = {}
-        self._carried: dict[tuple[str, str], tuple[int, ...]] = {}
+        self._honoured: dict[str, frozenset[str]] = {}
 
     def honoured(self, reader: str, named: str) -> bool:
         """Whether the name of `named` in the answer file `reader` is honoured."""
-        adds = self.adds(named)
-        return any(
-            add in self.history.ancestors(first)
-            for first in self.first_carried(reader, named)
-            for add in adds
-        )
+        return named in self._honoured_in(reader)
+
+    def _honoured_in(self, reader: str) -> frozenset[str]:
+        """Every name the answer file `reader` carries in `read` that is honoured: read
+        once for the file, since its entries for many artefacts read the same earlier
+        files (project-kit#4000)."""
+        found = self._honoured.get(reader)
+        if found is None:
+            ancestors = self.history.ancestors
+            found = self._honoured[reader] = frozenset(
+                named
+                for named, firsts in self._first_carried(reader).items()
+                if any(add in ancestors(first) for first in firsts for add in self.adds(named))
+            )
+        return found
 
     def adds(self, name: str) -> tuple[int, ...]:
         """The commits that added the answer file `name`, newest first: no parent held
@@ -629,33 +659,32 @@ class HistoryNames:
             self._adds[name] = found
         return found
 
-    def first_carried(self, reader: str, named: str) -> tuple[int, ...]:
-        """The commits where the answer file `reader` first carried the name `named` in
-        `read`: carrying it where no parent did, and no other such commit an ancestor."""
-        key = (reader, named)
-        found = self._carried.get(key)
-        if found is None:
-            path = path_of(reader)
-            writes: list[int] = []
-            for index in self.history.touched(path):
-                entry = self.history.entry(index, path)
-                if entry is None or entry.status == "D" or entry.after is None:
-                    continue
-                if named not in self.reads(entry.after, reader):
-                    continue
-                added = entry.status == "A" or entry.status == "R"
-                parents = () if added else entry.before
-                if not any(
-                    state is not None and named in self.reads(state, reader) for state in parents
-                ):
-                    writes.append(index)
-            found = tuple(
-                w
-                for w in writes
-                if not any(o != w and o in self.history.ancestors(w) for o in writes)
+    def _first_carried(self, reader: str) -> dict[str, tuple[int, ...]]:
+        """By each name the answer file `reader` carries in `read`, the commits where it
+        first carried it: carrying it where no parent did, and no other such commit an
+        ancestor."""
+        path = path_of(reader)
+        writes: dict[str, list[int]] = {}
+        for index in self.history.touched(path):
+            entry = self.history.entry(index, path)
+            if entry is None or entry.status == "D" or entry.after is None:
+                continue
+            added = entry.status == "A" or entry.status == "R"
+            parents = () if added else entry.before
+            carried = self.reads(entry.after, reader).difference(
+                *(self.reads(state, reader) for state in parents if state is not None)
             )
-            self._carried[key] = found
-        return found
+            for named in carried:
+                writes.setdefault(named, []).append(index)
+        ancestors = self.history.ancestors
+        return {
+            named: tuple(
+                w
+                for w in each
+                if len(each) == 1 or not any(o != w and o in ancestors(w) for o in each)
+            )
+            for named, each in writes.items()
+        }
 
     def reads(self, state: TreeEntry, name: str = "") -> frozenset[str]:
         """Every name the version `state` of the answer file `name` reads, any entry's."""
@@ -1569,6 +1598,20 @@ class AnswerPoints:
     revalidations: tuple[tuple[int, ...], ...] = ()
 
 
+#: What the walk to a deferral's first carrying reads of the artefact, then the anchor and
+#: the reason (`AnswerHistory._deferral_carried`).
+_CarryingKey = tuple[
+    str, ArtefactKind, str, Place, RuleSetPlace | None, SetAside, Anchor, str | None
+]
+
+
+def _carrying_key(like: Artefact, anchor: Anchor, reason: str | None) -> _CarryingKey:
+    """The whole input of the walk to where a deferral of `anchor` with `reason` was first
+    carried: of `like`, its file and how that file is read as artefacts (`parse_artefacts`,
+    `Walker.artefact_in`), and which of them it is. Its location follows from these."""
+    return (like.path, like.kind, like.id, like.place, like.rule_set, like.aside, anchor, reason)
+
+
 class AnswerHistory:
     """The answer files through one history, beside each artefact's block (COR-062
     point 6): every version of every answer file read once, by its object — for the
@@ -1590,9 +1633,12 @@ class AnswerHistory:
         self._entries: Mapping[str, tuple[tuple[int, Entry], ...]] | None = None
         self._naming: dict[str, bool] = {}
         self._at: dict[str, Mapping[str, TreeEntry]] = {}
+        self._located_at: dict[str, Mapping[str, tuple[Entry, ...]]] = {}  # by commit
+        self._order_at: dict[str, Mapping[str, int]] = {}  # by commit
         self._locations: dict[str, frozenset[str]] = {}
         self._written: dict[int, Mapping[str, tuple[Entry, ...]]] = {}  # by commit
         self._value_writes: dict[tuple[str, Any], tuple[int, ...] | None] = {}
+        self._deferrals_carried: dict[_CarryingKey, tuple[tuple[int, ...], bool]] = {}
 
     @property
     def dormant(self) -> bool:
@@ -1696,13 +1742,38 @@ class AnswerHistory:
         return None
 
     def _entries_at(self, like: Artefact, sha: str) -> list[Entry]:
-        locations = self._names_artefact(like)
-        return [
-            entry
-            for name, state in self.files_at(sha).items()
-            for entry in self.parsed(state, name).entries
-            if entry.location in locations
-        ]
+        """Every entry naming `like` in the answer files the commit `sha` holds, file by
+        file in the commit's order, each file's entries in its own order."""
+        located = self._entries_by_location_at(sha)
+        named = [located[loc] for loc in self._names_artefact(like) if loc in located]
+        if len(named) < 2:
+            return [entry for each in named for entry in each]
+        order = self._file_order_at(sha)
+        return sorted(
+            (entry for each in named for entry in each),
+            key=lambda entry: (order[entry.file], entry.index),
+        )
+
+    def _entries_by_location_at(self, sha: str) -> Mapping[str, tuple[Entry, ...]]:
+        """The entries of the answer files the commit `sha` holds, by the location each
+        names, in the order `_entries_at` gives them: read once for the commit, so asking
+        about each artefact a commit's answers name walks its own entries, never every
+        file's (project-kit#4000)."""
+        found = self._located_at.get(sha)
+        if found is None:
+            entries: dict[str, list[Entry]] = {}
+            for name, state in self.files_at(sha).items():
+                for entry in self.parsed(state, name).entries:
+                    entries.setdefault(entry.location, []).append(entry)
+            found = self._located_at[sha] = {loc: tuple(each) for loc, each in entries.items()}
+        return found
+
+    def _file_order_at(self, sha: str) -> Mapping[str, int]:
+        """Where each answer file the commit `sha` holds stands among them, by name."""
+        found = self._order_at.get(sha)
+        if found is None:
+            found = self._order_at[sha] = {name: i for i, name in enumerate(self.files_at(sha))}
+        return found
 
     def _carries(
         self,
@@ -1915,6 +1986,18 @@ class AnswerHistory:
         return self._deferral_carried(like, anchor, reason)
 
     def _deferral_carried(
+        self, like: Artefact, anchor: Anchor, reason: str | None
+    ) -> tuple[tuple[int, ...], bool]:
+        """`deferral_carried`, walked once for the run for each input of the walk: what it
+        reads of `like`, the anchor and the reason (`_carrying_key`). Different deferrals
+        of one anchor lead back to the same first one (ADR-115 point 1)."""
+        key = _carrying_key(like, anchor, reason)
+        found = self._deferrals_carried.get(key)
+        if found is None:
+            found = self._deferrals_carried[key] = self._walk_to_deferral(like, anchor, reason)
+        return found
+
+    def _walk_to_deferral(
         self, like: Artefact, anchor: Anchor, reason: str | None
     ) -> tuple[tuple[int, ...], bool]:
         def in_block(found: Artefact | None) -> bool:

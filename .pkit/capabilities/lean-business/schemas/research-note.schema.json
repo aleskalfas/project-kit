@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "research-note.schema.json",
+  "title": "A research note — lean-business capability",
+  "description": "Formal shape of `<location>/<idea>/research/<note>.yaml` (lean-business DEC-006 point 2; DEC-002 point 2): what a business researcher found about an idea's field. It holds the question the researcher looked into, its findings in prose, each claim citing an evidence record as `[ev:<slug>]` (evidence DEC-001), and the day it was saved. The records it cites lie in the research folder's `evidence.yaml`, which is the evidence capability's file and that capability's schema's to shape; that each slug a note cites is a record there is the capability's check's to hold, through the predicate `pkit lean research add` refuses by (DEC-002 point 14). A note is written once, and a later finding is a new note. It informs the person's judgements and never validates anything, so nothing is worked out from it, and it records no person, since it is no act of the person's. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "question",
+    "findings",
+    "when"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `lean-business:research-note`.",
+      "const": "lean-business:research-note"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The note's id, qualified by its idea, such as `meal-plan--meal-kit-prices`; its parts are the idea's folder and the file's name.",
+      "$ref": "shapes.schema.json#/$defs/idea-qualified-id"
+    },
+    "question": {
+      "description": "The researcher's statement of what it looked into.",
+      "$ref": "shapes.schema.json#/$defs/text"
+    },
+    "findings": {
+      "description": "What the researcher found, in prose, each claim citing an evidence record of the research folder as `[ev:<slug>]`.",
+      "$ref": "shapes.schema.json#/$defs/text"
+    },
+    "when": {
+      "description": "The day the note was saved.",
+      "$ref": "shapes.schema.json#/$defs/day"
+    }
+  }
+}

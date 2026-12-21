@@ -11,6 +11,12 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/status.py
         - .pkit/capabilities/visual-communication/scripts/add.py
         - .pkit/capabilities/visual-communication/scripts/release.py
+        - .pkit/capabilities/visual-communication/scripts/stage-font.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/staging.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/font_sources.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/font_licences.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/google_fonts.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/font_files.py
         - .pkit/capabilities/visual-communication/scripts/render.py
         - .pkit/capabilities/visual-communication/scripts/produce.py
         - .pkit/capabilities/visual-communication/scripts/export.py
@@ -68,14 +74,20 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/rendering.py
         - .pkit/capabilities/visual-communication/scripts/_lib/fingerprint.py
         - .pkit/capabilities/visual-communication/scripts/_lib/code.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series.py
+        - .pkit/capabilities/visual-communication/scripts/series.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/series_writing.py
         - .pkit/capabilities/visual-communication/scripts/_lib/briefs.py
         - .pkit/capabilities/visual-communication/scripts/_lib/drafts.py
         - .pkit/capabilities/visual-communication/schemas/defs.schema.json
         - .pkit/capabilities/visual-communication/schemas/config.schema.json
         - .pkit/capabilities/visual-communication/schemas/piece.schema.json
+        - .pkit/capabilities/visual-communication/schemas/series.schema.json
         - .pkit/capabilities/visual-communication/schemas/content.schema.json
         - .pkit/capabilities/visual-communication/schemas/brief.schema.json
         - .pkit/capabilities/visual-communication/schemas/brief.yaml
+        - .pkit/capabilities/visual-communication/schemas/brand-brief.schema.json
+        - .pkit/capabilities/visual-communication/schemas/brand-brief.yaml
         - .pkit/capabilities/visual-communication/schemas/libraries.schema.json
         - .pkit/capabilities/visual-communication/schemas/library.schema.json
         - .pkit/capabilities/visual-communication/schemas/roles.schema.json
@@ -106,6 +118,9 @@ pkit:
         - tests/fixtures/visual-communication/libraries/test-notation/1.0.0/notation.yaml
         - tests/fixtures/visual-communication/libraries/test-parts/1.0.0/roles.yaml
         - .pkit/capabilities/visual-communication/schemas/config.yaml
+        - .pkit/capabilities/visual-communication/scripts/_lib/catalogue.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/catalogue_checks.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/resolver_modes.py
       record:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5
@@ -239,7 +254,26 @@ pkit:
         - visual-communication:DEC-084#5
         - visual-communication:DEC-084#6
         - visual-communication:DEC-084#7
+        - visual-communication:DEC-085#1
+        - visual-communication:DEC-085#2
+        - visual-communication:DEC-085#3
+        - visual-communication:DEC-085#4
+        - visual-communication:DEC-085#6
+        - visual-communication:DEC-086#1
+        - visual-communication:DEC-086#2
+        - visual-communication:DEC-086#3
+        - visual-communication:DEC-086#4
+        - visual-communication:DEC-086#5
+        - visual-communication:DEC-088
         - ADR-057#2
+        - visual-communication:DEC-087#2
+        - visual-communication:DEC-087#5
+        - visual-communication:DEC-092#1
+        - visual-communication:DEC-092#2
+        - visual-communication:DEC-092#3
+        - visual-communication:DEC-092#4
+        - visual-communication:DEC-092#5
+        - visual-communication:DEC-092#6
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -247,7 +281,7 @@ pkit:
 
 # The files of the visual work
 
-Where a project's visual work lies, what each of its files holds, and who writes each one. The examples come from the shipped foundations library, from the capability's test files, and from the reference instance of the brief's schema. The test brand `test-brand`, the test libraries `tests` and `test-parts` and the test notation `test-notation` exist for the tests only.
+Where a project's visual work lies, what each of its files holds, and who writes each one. The examples come from the shipped foundations library, from the capability's test files, and from the reference instances of the schemas of the brief and of the brand's brief. The test brand `test-brand`, the test libraries `tests` and `test-parts` and the test notation `test-notation` exist for the tests only.
 
 ## Contents
 
@@ -256,6 +290,7 @@ Where a project's visual work lies, what each of its files holds, and who writes
 - [What the location holds](#what-the-location-holds)
 - [Names, ids and the binding](#names-ids-and-the-binding)
 - [A piece](#a-piece)
+- [A series](#a-series)
 - [Picture files](#picture-files)
 - [The library folder](#the-library-folder)
 - [Brands](#brands)
@@ -265,7 +300,7 @@ Where a project's visual work lies, what each of its files holds, and who writes
 
 ## The location
 
-The *location* is the one folder of the repository that holds the project's visual work: its libraries, its pieces, its declarations of code and its fonts (DEC-002 point 1). None of it lies in the capability's own folder. The default location is `visual/`, at the repository's top.
+The *location* is the one folder of the repository that holds the project's visual work: its libraries, its pieces, its series, its declarations of code and its fonts (DEC-002 point 1). None of it lies in the capability's own folder. The default location is `visual/`, at the repository's top.
 
 ### Where it is recorded
 
@@ -309,11 +344,12 @@ browser: ~/browsers/chromium/chrome
 
 ## What the location holds
 
-The location holds four folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Six commands change the library folder, and no other does:
+The location holds five folders: `libraries/`, the library folder; `pieces/`, one folder for each piece; `series/`, one file for each series ([A series](#a-series)); `code/`, one file for each declaration of code; and `fonts/`, the fonts a brand names by their hash. What people write lies apart from what commands rewrite (DEC-002 point 5). No command changes a content file, what a brief or a brand's brief says, or a declaration, save the places a piece writes that `pkit visual move` rewrites, as a diff the person reviews (DEC-084 point 6). Two commands write a new piece's files, each into a folder of its own and never over a file: `pkit visual new` stamps a piece's first files from a person's choices ([A piece](#a-piece)), and `pkit visual take-up` copies a final piece ([The lock](#the-lock)). Seven commands change the library folder, and no other does:
 
 - **`pkit visual add`** changes the copies of a library the capability ships (DEC-013 point 5). It copies a version the capability ships, whole, into a folder of its own. It writes over a version the library folder holds only to bring a copy not yet released up to what the capability ships under its number, or to restore a released copy to its hash. No install, sync or upgrade of the capability writes in the location, so a shipped library reaches it only through this command (DEC-003 point 5).
 - **`pkit visual start`** starts a library of the project's own at a place: it writes the library's first version, not released, into a folder of its own, making each owner on the way that is new (DEC-084 point 6). Where the brand it starts gives a brand that stays another base by the folders, it rewrites the base each version of that brand not released names, or, for a brand switched on purpose, writes its next major version on the new base ([The library folder](#the-library-folder)).
-- **`pkit visual release`** writes into a version of the project's own library the release it needs ([`library.yaml`](#libraryyaml)).
+- **`pkit visual release`** writes into a version of the project's own library the release it needs ([`library.yaml`](#libraryyaml)). It refuses a version that holds a font file no commit holds as it lies, naming each, for the person to commit or decline first (DEC-088 point 5).
+- **`pkit visual stage-font`** stages an openly licensed font into a brand of the project's own, not yet released, for the person to commit ([visual-communication:DEC-088-designer-stages-fonts] points 1 to 4; [Fonts](#fonts)). It writes the font and its licence, unchanged, into a folder of the family's own in the version's `fonts/`, writes over no file, and commits nothing.
 - **`pkit visual prune`** removes a version that lies behind, whole ([A version that lies behind](#a-version-that-lies-behind)).
 - **`pkit visual place-libraries`** moves each library folder of the earlier layout to its place, whole ([The library folder](#the-library-folder)).
 - **`pkit visual move`** moves a library, or an owner with all it holds, to another place, whole (DEC-084 point 6). A library keeps its name, so no library's name, lock or written code changes. It rewrites the places the pieces give the moved libraries. Where the folders give a brand another base, it rewrites the base the brand's versions not released name, or, for a brand that stays and is switched on purpose, writes its next major version on the new base, as `pkit visual start` does ([The library folder](#the-library-folder)).
@@ -328,7 +364,9 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `libraries/<place>/<version>/roles.yaml` | `roles` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy it into a switched brand's next major |
 | `libraries/<place>/<version>/notation.yaml` | `notation` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes an empty one for a notation it starts |
 | `libraries/<place>/<version>/components/<component>.yaml` | `component` | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy each into a switched brand's next major |
+| `libraries/<place>/<version>/brand-brief.yaml`, in a brand's version alone | `brand-brief` | the designer, in the person's words ([A brand's brief](#a-brands-brief)); `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy it into a switched brand's next major |
 | a brand's token files, Resolver document and fonts | none: DTCG, or a font's own format | the brand's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` writes an empty Resolver document for a brand it starts, and, as `pkit visual move` does, copies them into a switched brand's next major |
+| `libraries/<place>/<version>/fonts/<family>/<file>`, a staged font and its licence, in a brand's version not yet released | none: a font's own format, or its licence's text | `pkit visual stage-font`, which writes it uncommitted; the person commits or declines it ([Fonts](#fonts)) |
 | `libraries/<place>/<version>/pictures/<file>`, a picture file | none: a PNG or a JPEG ([Picture files](#picture-files)) | the library's releaser; `pkit visual add` copies, replaces or restores a version the capability ships; `pkit visual start` and `pkit visual move` copy each into a switched brand's next major |
 | `pieces/<piece>/piece.yaml` | `piece` | a person; `pkit visual new` stamps it; `pkit visual render` and `pkit visual upgrade` rewrite its `lock` alone; `pkit visual mark-final` rewrites its `state` and `lock` alone; `pkit visual move` rewrites the places its `top`, `brand` and `notations` give the libraries it moves |
 | `pieces/<piece>/content.<language>.yaml` | `content` | a person; `pkit visual new` stamps it with each field of the top it can leave empty, empty; `pkit visual move` rewrites the places its `use`s give the libraries it moves |
@@ -341,10 +379,11 @@ The table names the schema each file binds to (see [The binding](#the-binding)),
 | `pieces/<piece>/current-copy/<file>` | none: a copy of a file an export made | `pkit visual export`, of a published piece; `pkit visual upgrade` |
 | `pieces/<piece>/handed-out/<file>` | none: a file an export made | `pkit visual mark-final`, which moves it there from the clone's local folder |
 | `pieces/<piece>/`, a new piece's folder | each file's own | `pkit visual new`, which stamps its first files; `pkit visual take-up`, which copies it from a final piece, but for that piece's past, and writes its `piece.yaml` |
+| `series/<name>.yaml` | `series` | a person; `pkit visual series` makes it, puts a piece into it, moves one within it, takes one out, follows a piece's rename and writes its pins back from the records of exports, rewriting `pieces` alone; `pkit visual mark-final`, which writes a final piece's pin ([A series](#a-series)) |
 | `code/<name>.yaml` | `code` | a person |
 | `fonts/<file>` | none | a person, who commits the font |
 
-The code that `pkit visual write-code` writes lies where its declaration names, with its record beside it. A component's file is described in *Components*; produced pictures, exports, a current copy, declarations of code and the code itself in *What is made from a piece*; `findings.yaml` in *What the check reports*.
+The code that `pkit visual write-code` writes lies where its declaration names, with its record beside it, and never in the library folder, `pieces/`, `series/` or `code/`: a declaration whose `out` lies in one of them is refused ([The declaration](outputs.md#the-declaration) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A writer that writes a folder of its other files writes it beside that code. A component's file is described in *Components*; produced pictures, exports, a current copy, declarations of code and the code itself in *What is made from a piece*; `findings.yaml` in *What the check reports*.
 
 ### A version that lies behind
 
@@ -378,8 +417,9 @@ It removes each folder whole, then takes each entry out of the list as text ([Th
 
 `.pkit/capabilities/visual-communication/project/local/` holds what a command makes that is never committed (DEC-002 point 1). The capability's `package.yaml` declares the folder local to each clone, so git ignores it. It holds:
 
-- `previews/<piece>/`: the SVG previews `pkit visual render` draws;
+- `previews/<piece>/`: the previews `pkit visual render` draws: its SVG previews, and, where the render is asked with `--pdf`, a PDF preview for each language and combination of modes, which no export records (DEC-087 point 2). Each render replaces the folder's files whole;
 - `exports/<piece>/`: the files `pkit visual export` and `pkit visual upgrade` make, but for the version `pkit visual mark-final` moved into the piece's folder;
+- `exports/<series>/`: those files of the pieces of a series, which share one folder named by the series ([A series](#a-series));
 - `before-after/<piece>/`: a piece's scenes drawn around a change to its lock's versions, in `before/` without the change and in `after/` with it;
 - `handover/<piece>/`: what `pkit visual produce` hands a producer, and what the producer writes, until the command keeps it in the piece's folder;
 - `look/<piece>/`: the images, the frames and the report `pkit visual look` writes;
@@ -414,7 +454,7 @@ Where a choice of design is open, the designer draws two or three *variants* of 
 
 | Shape | Pattern | Who takes it |
 |---|---|---|
-| name | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, and none of `y n yes no on off true false null` | a library, a component, a field, an option and its words, a state, a concept, a layout, a slot, an exposed part or point, an axis, a mode, a piece, a produced output, a declaration of code |
+| name | `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, and the whole name none of `y n yes no on off true false null`, though a word inside a longer name may be one, as in `turn-on` | a library, a component, a field, an option and its words, a state, a concept, a layout, a slot, an exposed part or point, an axis, a mode, a piece, a series, a produced output, a declaration of code |
 | token path | segments `^[a-z0-9]+(-[a-z0-9]+)*$` joined by `.` | a role or a token; a segment may start with a digit, as in `space.3` |
 | id | `^[A-Za-z][A-Za-z0-9_-]*$`, and none of `y n yes no on off true false null` in any case | an item, or another component content places, that something names |
 | language | `^[a-z]{2,3}(-[a-z0-9]{2,8})*$` | a language of a piece, such as `en` or `pt-br`; always lower-case |
@@ -424,14 +464,15 @@ Where a choice of design is open, the designer draws two or three *variants* of 
 | release | `X.Y.Z` | a release of the capability |
 | bare name | `^[a-z][a-z0-9-]*`, then `.png`, `.jpg` or `.jpeg` | a picture file, by its file name alone ([Picture files](#picture-files)) |
 
-So a name holds no `.`, `/` or `#`, and starts with a letter, so YAML never reads it as a number. Nor is a name or an id a word that a YAML reader takes for a yes or a no, or for nothing, such as `no`, `on` or `null`, so either keeps its meaning wherever it is written unquoted, as a key or as a value. The schemas and the commands refuse the same words. The names that enter a token path or a key take the name shape, so a code writer can spell them in code (DEC-004 point 4).
+So a name holds no `.`, `/` or `#`, and starts with a letter, so YAML never reads it as a number. Nor is a name or an id a word that a YAML reader takes for a yes or a no, or for nothing, such as `no`, `on` or `null`, so either keeps its meaning wherever it is written unquoted, as a key or as a value. The schemas and the commands refuse the same words. The names that enter a token path or a key take the name shape, so a code writer can spell them in code (DEC-004 point 4). A state's name, an option's name and its words take it too, so none holds `_`, and a case's id splits one way ([A catalogue's cases](#a-catalogues-cases)).
 
 ### Reserved words
 
 - **In every mapping that places a component,** an item included: `id`, `use`, `concept`, `state` and `override`. No component declares a field of these names, so each means the same everywhere (DEC-002 point 4).
 - **`pkit`** is kept for the methodology's container, at a content file's top and in every mapping that places a component. No component declares a field of that name, and the capability never reads or writes anything under it (DEC-002 point 4).
 - **At a file's top:** `pkit_schema` and `schema_version`, the binding.
-- **Library names:** no library takes `piece`, the word by which `use` names the piece itself, nor `component`, the token group of component tokens, which holds no shared role. Nor does a library take the name of a top group of the shared roles, such as `space`, `font` or `family` (DEC-004 point 7).
+- **In the list `:cases` gives a top:** an entry's `id`, `component` and `cases`, and a case's `id`, `label` and `case`, with the spelling of a case's id ([A catalogue's cases](#a-catalogues-cases); DEC-002 point 4).
+- **Library names:** no library takes `piece`, the word by which `use` names the piece itself, nor `component`, the token group of component tokens, which holds no shared role, nor `private`, a group reserved for a brand's private tokens, which holds no shared role either. Nor does a library take the name of a top group of the shared roles, such as `space`, `font` or `family` (DEC-004 point 7).
 
 ### The binding
 
@@ -442,7 +483,7 @@ pkit_schema: visual-communication:piece
 schema_version: 1
 ```
 
-The schema is `visual-communication:<kind>`, one of `config`, `piece`, `content`, `brief`, `library`, `component`, `roles`, `notation`, `libraries`, `produced-record`, `code-record`, `findings`, `exports`, `code` and `review`. The format number is `1`, shared by every schema of the capability (DEC-003 point 1). The command that creates a file writes both fields, and a person who writes a file by hand writes them too (DEC-002 point 3).
+The schema is `visual-communication:<kind>`, one of `config`, `piece`, `content`, `brief`, `library`, `component`, `roles`, `notation`, `libraries`, `produced-record`, `code-record`, `findings`, `exports`, `code`, `review`, `series` and `brand-brief`. The format number is `1`, shared by every schema of the capability (DEC-003 point 1). The command that creates a file writes both fields, and a person who writes a file by hand writes them too (DEC-002 point 3).
 
 No path binds a file, and the capability writes no line that points an editor at a schema (DEC-002 point 3). The core's data validation checks the shape of each bound file it reads against the schema it names. The check finds the configuration, and each file of the location's table that has a schema, by its name and place. It reports one whose binding is missing or names another schema (*What the check reports*). The document a reviewer's report opens with, the fixed form of its report, names `visual-communication:review` ([visual-communication:DEC-070-ship-call-and-one-round] point 5), yet `pkit validate` checks no kept report. A kept report lies in a folder git ignores, such as the clone's local folder ([The clone's local folder](#the-clones-local-folder)), and the core's data validation reads only the files git sees (ADR-057 point 2). Nor does the check read them. Token files, the Resolver document, fonts and pictures carry no binding: each keeps its own format.
 
@@ -453,7 +494,7 @@ No path binds a file, and the capability writes no line that points an editor at
 
 ## A piece
 
-A *piece* is one finished item of visual work, such as a figure (DEC-001 point 3). Its sources are one folder, `pieces/<piece>/`, named with the name shape. The folder holds `piece.yaml`, a content file for each language, the piece's local components, and its picture files in `pictures/` ([Picture files](#picture-files)). It may hold the piece's brief too ([The brief](#the-brief)).
+A *piece* is one finished item of visual work, such as a figure (DEC-001 point 3). Its sources are one folder, `pieces/<piece>/`, named with the name shape. A piece's name begins with a letter, so a position in front of it, as a series gives one, never reads as part of it. The check fails a folder named otherwise, such as `01-pkit` (DEC-085 point 3). The folder holds `piece.yaml`, a content file for each language, the piece's local components, and its picture files in `pictures/` ([Picture files](#picture-files)). It may hold the piece's brief too ([The brief](#the-brief)).
 
 `pkit visual new <piece>` stamps a new piece's first files from a person's choices: its `piece.yaml`, a draft with no lock; a content file for each language, holding each field of its top it can leave empty, empty, a deck's or a site's pages being one page; and a brief holding its binding alone. Its first render writes the lock, as for a piece written by hand ([The lock](#the-lock)).
 
@@ -492,7 +533,8 @@ lock:
 | `explains` | yes | `true` where the piece explains, rather than only shows. |
 | `exports` | yes | The formats an export makes, of `svg`, `svg-modes`, `pdf` and `html` (*Exports* in *What is made from a piece*). `svg` and `svg-modes` write files of one name, so a piece names one of them. `svg-modes` takes no mode of no pair it reads that parts the piece's combinations (DEC-018 point 4). |
 | `state` | yes | The piece's stage of life, `draft`, `final` or `published`, which says who moves its lock ([The lock](#the-lock)). `pkit visual mark-final` sets `final`. A published piece owes a current copy, which each of its exports writes (*The current copy* in *What is made from a piece*). |
-| `modes` | no | For each axis, the modes the piece is drawn in. An axis it leaves out is drawn in its default. |
+| `modes` | no | For each axis, the modes the piece is drawn in: a list, or `all`, every mode its brand, or a brand it builds on, gives there, its default among them, read under the piece's lock. `all` on a size axis the brand gives none of draws the axis's default. An axis it leaves out is drawn in its default (DEC-005 point 6). |
+| `cases` | no | The cases a catalogue draws of each component its content lists, where its top marks a list as its catalogue's: `full`, or a mapping of `states`, `options` and `cross` ([A catalogue's cases](#a-catalogues-cases)). Another top refuses it. |
 | `pinned` | no | `true` pins a draft's lock. No other state reads it. |
 | `produced` | no | Each picture a producer makes for the piece (*Declaring a produced output* in *What is made from a piece*). |
 | `accept-losses` | no | The losses of a plugin a person accepted (*Accepting a loss* in *What is made from a piece*). |
@@ -511,7 +553,7 @@ A piece's *lock* names one version of each library it uses, those they build on 
 
 A clash or a lost end the piece shows under its lock holds nothing back, such as one in a tie just written. Nor does one under a library the lock does not name yet, as in a new piece's first lock. It is a finding (*Content against components* in *What the check reports*).
 
-**The search** judges each whole combination it reaches by placing the piece under it, with no scene computed. It places it in each language, at each key over the size axes the piece names. A mode the combination's foundations lack on an axis they declare gives no key, such as one only a newer version of them declares, and an axis they lack takes no part in a key. So the piece is compared only at the keys the lock places it at. Under a lock whose foundations lack a mode the piece names on an axis they declare, nothing in that mode is lost, and newer foundations that add it are not held back for it. Under a lock whose foundations lack an axis the piece names, each key the lock places the piece at takes that axis's default under newer foundations that add it ([Keys of combinations](#keys-of-combinations)). So under them the piece is compared only where it names that default, and they are not held back for the axis's other modes. Foundations under which a key the lock places the piece at names a mode or an axis they lack lose each end the lock finds there, and the fault implicates them. It tries the newest versions first. It takes the piece's own libraries in the order of their names, then each library they build on, as it reaches it. Where a combination does not fit, it backs off first the last library in that order that the fault implicates. A clash implicates the libraries of the item's component and of each component the item lies in. A lost end implicates each library whose components the placing read. The render states each version it held back, with the item and the key, or the tie and the end. A fault at some size keys alone is stated for each of them, naming it.
+**The search** judges each whole combination it reaches by placing the piece under it, with no scene computed. It places it in each language, at each key over the size axes the piece names. A mode the combination's foundations lack on an axis they declare gives no key, such as one only a newer version of them declares, and an axis they lack takes no part in a key. So the piece is compared only at the keys the lock places it at. Under a lock whose foundations lack a mode the piece names on an axis they declare, nothing in that mode is lost, and newer foundations that add it are not held back for it. Under a lock whose foundations lack an axis the piece names, each key the lock places the piece at takes that axis's default under newer foundations that add it ([Keys of combinations](#keys-of-combinations)). So under them the piece is compared only where it names that default, and they are not held back for the axis's other modes. Foundations under which a key the lock places the piece at names a mode or an axis they lack lose each end the lock finds there, and the fault implicates them. It tries the newest versions first. It takes the piece's own libraries in the order of their names, then each library they build on, as it reaches it. Where a combination does not fit, it backs off first the last library in that order that the fault implicates. A clash implicates the libraries of the item's component and of each component the item lies in. A lost end implicates each library whose components the placing read. The render states each version it held back, with the item and the key, or the tie and the end. A fault at some size keys alone is stated for each of them, naming it. Where the piece names `all` on a size axis, it places the piece at each mode of that axis the candidate's brand, or a brand it builds on, gives, read from their Resolver documents alone, and at the axis's default where they give none (DEC-021 point 7).
 
 A library moves no lower than the version the lock names while versions at or above those the lock names fit together. Where none do, it may move lower, within its line, and so may a library whose locked version the location lacks or the capability cannot read. The render states each library that moves below its lock.
 
@@ -530,16 +572,18 @@ A library moves no lower than the version the lock names while versions at or ab
 - **What else changed.** It reads the piece as the version's fingerprint does, with the lock put back (*The input set of each kind* in *What the check reports*). It names each input that still does not verify.
 - **A version made before an export left fields out of `piece.yaml`.** It read that file whole, so a pin or a change of state reads as a change. The run says the file was read whole.
 - **A number or a date the version let through** is named too, and stops nothing. No check judges a final piece's drawing.
-- **The version's files.** Each moves from the clone's local folder into `handed-out/`, in the piece's folder, under the name it carries. Commit them with the piece. Every other version stays in the clone that made it.
-- **What it writes.** It writes `state` and `lock` as text, every other byte of `piece.yaml` kept, and the version in the record (*The record of exports* in *What is made from a piece*).
+- **The version's files.** Each moves from the clone's local folder into `handed-out/`, in the piece's folder, under the name it carries. It moves from the folder its export wrote it into: the series' where the version's entry in the record of exports keeps a series, else the piece's own ([A series](#a-series)). Commit them with the piece. Every other version stays in the clone that made it.
+- **The pin.** Where the piece lies in a series, it writes the position the version's files carry into the series as the piece's pin, so the number they went out under never moves (DEC-085 point 4; [A series](#a-series)). Commit the series with the piece.
+- **What it writes.** It writes `state` and `lock` as text, every other byte of `piece.yaml` kept, the version in the record (*The record of exports* in *What is made from a piece*), and the pin in the series' `pieces`, every other byte of its file kept. It writes them as one change: where a write fails, none of them is left written, or each it could not put back is named.
 - **A lock that no longer holds** stops nothing, such as one that names a version gone, changed or not released. The run says so, and the piece carries the finding its lock takes.
 - **A current copy** stays where it lies. The run says so where the version named did not write it.
 - **A piece set final by hand** takes the command, which names its version.
 - **It refuses** a file of the version that is missing from the clone's local folder, or whose hash differs from the record's, naming each. So a version is marked in the clone that made it.
 - **It refuses** a version whose fingerprint is missing or no longer matches its own inputs, a piece that has a version handed out, and anything else that lies at `handed-out/`.
-- **A mark made in error** is undone by reverting its change, and moving its files back to the clone's local folder by hand.
+- **It refuses** a version made under another position than the piece takes today, as the record of exports keeps it, so its files would not carry the pin: a version made at `02` when the piece stands at `01`, made in a series while the piece lies in none, or in none while it lies in one. It names the export that makes the version anew. Only the position compares, never the series, since the files carry the number alone: a version made at `02` in one series is pinned at 2 in the series the piece lies in today. Positions compare as numbers, so a version made as `05` is pinned at 5 after the series has widened past 99. It refuses too while a series that lists the piece fails the check, and names the finding.
+- **A mark made in error** is undone by reverting its change, and moving its files back to the clone's local folder by hand. Where that change also made a piece in a series, revert only the mark, so the piece stays listed, a draft, and take its pin off with `pkit visual series write-pins <series>`: reverting the whole change would take its pinned entry out of the series, which the comparison of a change fails (DEC-017 point 5; [A series](#a-series)). A mark whose change that comparison fails, since another piece's mark at its number landed first, is undone the same way, and the piece is exported anew under the next free number and marked again (DEC-085 point 6).
 
-**Taking a final piece up again.** `pkit visual take-up <piece> <name>` copies a final piece as a new piece, a draft with its lock pinned, under a name no piece holds (DEC-017 point 8). So it draws as the piece it copies until a person moves its lock.
+**Taking a final piece up again.** `pkit visual take-up <piece> <name>` copies a final piece as a new piece, a draft with its lock pinned, under a name no piece holds, nor any series, as its own name or as an entry a removed final piece left reserved (DEC-017 point 8; [A series](#a-series)). So it draws as the piece it copies until a person moves its lock.
 
 - **What it copies.** The piece's folder whole, as git sees it, but for what only its past holds: `exports.yaml`, `findings.yaml`, `handed-out/` and `current-copy/`.
 - **The new `piece.yaml`.** It sets `state: draft` and `pinned: true`, and writes the lock of the version handed out, read from its fingerprint. It drops `copy-place`, since a draft writes no current copy. Every other byte stays, such as who the piece is for.
@@ -613,6 +657,7 @@ caption: The flow.
 - **A mapping with `use`** places the component it names. Its other keys are that component's fields and options, and the reserved keys. A field the component fills through a slot, as the figure's `body`, takes such a mapping. So does a list's *component field*, where the component that repeats over the list declares one, though it places nothing there: it names the component that draws each item of the list that names none (DEC-010 point 1). It gives words for that component's options, and perhaps `concept`, `state` and `override`, and no id and no field of that component, since an id names one thing and a field holds what one item shows.
 - **A list the component repeats** holds items, each a mapping. The component names the component that draws an item by default, `tests/card` for `tests/steps`. Where the list has a component field, the component it names draws each item that names none, and the item takes each key the field gives that it does not give itself. An item may name its own with `use`, and then takes nothing from the field. An item may also give its list's *arrangement fields*, each one of the words the component declares for it, such as `span: wide`; an item that leaves one out takes its first word (DEC-010 points 2 and 3).
 - **A page of a top whose layouts are its pages' forms** is a mapping in the list the top marks as holding its pages, `slides` for the foundations' `deck`. It names one of the top's layouts with `layout`, and holds that layout's slots and the reserved keys, nothing else: `{id: cover, layout: cover, title: Building with AI}`. Or it names the component that draws it with `use`, and its other keys are that component's. Every page names one or the other, and none takes a layout by default (DEC-010 point 5). How a layout declares its slots is in *Components*.
+- **A catalogue's list,** the list the top marks as its catalogue's, `components` for the foundations' `catalogue`, holds the components the catalogue draws. What its items and its component field give is in [A catalogue's cases](#a-catalogues-cases).
 - **`use: piece/<name>`** names a local component, `components/<name>.yaml` in the piece's folder.
 - **A picture file** of the piece is named by its bare name, in a field an image shows, such as `photo: team.jpg` ([Picture files](#picture-files)). Each language names its own file, as it gives its own text. A picture every language shows is named in each content file.
 - **An option** takes one word from the list the component declares, such as `spacing: wide` on `tests/steps`. An option that names an item takes `{item: <id>}`, or `{item: <id>, point: <name>}` for a point the item exposes.
@@ -625,6 +670,37 @@ caption: The flow.
 - **An id** marks an item, or another component the content places, that another part of the piece names (DEC-001 point 3). It is unique in its list. Each list holds the same ids in every language as in the source language, in any order.
 
 Each key of a mapping that places a component must be a field or an option of that component, an arrangement field or an end field of its list where the mapping is an item, or a reserved key. A key that both an item's component and its list declare is read by neither (DEC-010 point 2, DEC-011 point 1). A key of a page in a layout must be a slot of that layout, `layout`, or a reserved key. How a component declares its fields, options, states, layouts, slots and lists is in *Components*.
+
+### A catalogue's cases
+
+A *catalogue* is a piece whose top marks one list field as its catalogue's: the foundations' `catalogue` marks `components` (DEC-092 point 1). It draws each component its list names, in each case the piece's `cases` spreads, and every case in each language and mode the piece names, as any piece is drawn:
+
+```yaml
+pkit_schema: visual-communication:piece
+schema_version: 1
+top: foundations/catalogue
+brand: test-brand
+languages: [en]
+audience: The developers who build the project's components.
+shown: Beside the code.
+explains: false
+exports: [html]
+state: draft
+modes:
+  colour-scheme: all
+cases:
+  states: true
+  options: true
+  cross: alone
+```
+
+- **The list** names a component for each item, by `use`, in its order. Two items that name one component are each drawn, with their own cases. An item gives the component's fields and option words, which set its *normal case*, and no state, nor does the list's component field, since the cases choose it. A nested item, such as one of a pattern's, may carry a state: the cases spread only the listed component's own.
+- **`cases`** is `full`, which spreads states and options together, or a mapping of three keys, each optional. `states: true` spreads each state the component declares, and none; `options: true` spreads each word of each option it declares as words, while an option that names an item takes what the item gives. `cross` is `alone`, the default, which draws the normal case, then each other value of each thing spread alone, the rest as in the normal case; or `together`, which draws every combination of the values spread. `states` and `options` are false where left out, so a piece with no `cases` draws each listed component's normal case once (DEC-092 points 2 to 4).
+- **A case's id** is `normal` for the normal case. Any other's joins with `_`: `state` and its state's name where it has one, then each option whose word differs from the normal case's and that word, the options in the alphabetical order of their names, such as `state_disabled_fill_tint`. A state's name, an option's name and its words hold no `_` ([Shapes](#shapes)), so an id splits one way. Adding a state, an option or a later option word moves no other case's id; changing an option's first word, or the word an item gives, changes the normal case and so the ids that differ from it (DEC-092 point 5).
+- **A case's label** names it as code does: its state where it has one, then each option spread with its word, such as `disabled, fill: tint`, untranslated. The normal case of a component that spreads nothing is labelled `normal`.
+- **The list `:cases`** is what the engine gives the top, which repeats over it ([Repeating over a list](components.md#repeating-over-a-list-row-and-column)). It holds an entry for each item of the marked list, in its order: `id`, the item's where it has one; `component`, the item's component as `<library>/<component>`, `piece` for a local one; and `cases`, each with `id`, `label` and `case`, the item's component drawn in that case, which the top's drawing places in a slot. The format fixes these keys (DEC-002 point 4).
+
+The engine computes the cases at each render from what the components declare, so a state or an option word added to a listed component is drawn with no edit to the catalogue, once the lock takes its new version (DEC-092 point 5). The check refuses a state on an item of the list or on its component field, and an item whose component is a tie, which a listed component that holds it shows instead. It states each component of a library an item draws from that no item names ([What the check reports](checks.md)).
 
 ### The brief
 
@@ -713,6 +789,40 @@ cover:
 - **Written by whoever designs the piece,** as it drafts the text, and cleared once the asker has seen it. `pkit visual draft` gives the entry, its digest included, and writes nothing in the brief ([`pkit visual draft`](README.md#pkit-visual-draft-piece)). It finds a page where the piece's top declares its pages, the top read under the piece's lock or, before the piece's first render, under the versions that render would lock ([The lock](#the-lock)). So a draft is recorded as it is written. Where that render's search for a lock refuses, such as for a pinned draft with no lock, the command refuses too.
 - **What follows.** A lead, title or takeaway whose text no longer matches the digest recorded for its page, kind and language, or that the record lists nothing for, is the asker's. A piece with no brief has no record, so its leads, titles and takeaways are the asker's. `pkit visual draft --check` says which: the text *matches* the entry, *differs* from it, or has *no entry*, and only a match leaves it the designer's.
 - **Neither `pkit visual check` nor any renderer reads it.** Its shape alone is validated, by the core's data validation.
+
+## A series
+
+A *series* lists pieces in the order they are read, such as several decks that tell one longer story (DEC-085 point 1). It is one file, `series/<name>.yaml` in the location, named by the series. Its name takes a piece's name's shape ([Shapes](#shapes)). A piece the series lists may share its name, as a series `pkit` may hold a deck `pkit`, and no piece outside it may, whether it lies in another series or in none, since a series' pieces export into one folder named by the series (DEC-085 point 1). A piece lies in one series at most, or in none. A series of two decks:
+
+```yaml
+pkit_schema: visual-communication:series
+schema_version: 1
+pieces:
+  - pkit
+  - capabilities
+```
+
+- **`pieces`** names the pieces by their names, in reading order. A series may hold pieces of any top, a deck, a figure or a web page.
+- **A position** is where a piece stands in the list, counted from 1. The capability derives it, and nobody writes it, so adding, moving or taking out a piece changes the positions after it (DEC-085 point 2). Here `pkit` stands at 1 and `capabilities` at 2. A piece in no series has no position.
+- **A pin.** A final piece's entry is a mapping of its name and its `pin`, the position its version handed out carries, such as `{piece: history, pin: 3}`. The other pieces' positions go around it: each takes the next number after the one before it that no pin holds, so a pin may leave a gap. In the list `pkit`, `{piece: history, pin: 3}`, `capabilities`, the positions are 1, 3 and 4, and 2 stays free. Where a person removes a final piece's folder, its entry stays, its pin a number reserved, which no other piece takes (DEC-085 point 4).
+- **A number is a piece's once its mark lands** on the default branch, so the first mark to land keeps it. Where the project requires it, `pkit visual series compare` fails a change that brings a second piece to a number, or takes a pinned entry out of its series ([Guarding a series' numbers](README.md#guarding-a-series-numbers) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->; DEC-085 point 6).
+- **A pair at one number, and `shared`.** A merge sent past that comparison, or a hand edit, may leave two entries pinned at one number, each a number files went out under: two final pieces' own pins, or one and a reserved number. Such a *pair at one number* fails on neither entry, and the other pieces count around it as around one pin, where its entries stand side by side. Until a person keeps both pins or undoes one of the two marks, the check asks for attention. To keep both, write `shared: true` on each of the pair's entries, and the check then states the pair as a fact (DEC-085 points 4 and 5):
+
+  ```yaml
+  pieces:
+    - intro
+    - {piece: setup, pin: 2, shared: true}
+    - {piece: extras, pin: 2, shared: true}
+    - outro
+  ```
+
+  `shared` is optional, and `true` is its one value. Only a person writes it, and every command that rewrites the series keeps it where it stands. An entry that says it and shares no pin with another asks for its removal: where writing the pins back takes the pin off such an entry, it stays as `{piece: <piece>, shared: true}` until you take the word off.
+- **The position's text** is zero-padded to two digits, `01`, `02`, …, `10`, or to as many as the series' last position needs, so `001` to `100` in a series of a hundred.
+- **Its exports.** The pieces of a series export into one folder of the clone's local folder named by the series, `exports/<series>/` ([The clone's local folder](#the-clones-local-folder)), the piece's position before each file's name, such as `exports/pkit/01-pkit.v2.en.default.pdf` beside `exports/pkit/02-capabilities.v1.en.default.pdf`. Each version's entry in the piece's record of exports keeps the `series` and the `position` it was made under ([The record of exports](outputs.md#the-record-of-exports) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). The series file is no input of an export's fingerprint, so a change of order makes no export stale, and an export refuses while the piece's series fails the check (DEC-085 point 3).
+- **Its current copies.** A published piece's current copy carries the position too where the piece's top declares so, as the foundations' deck does, and a figure's or a web page's keeps its plain name ([A copy that carries the position](components.md#a-copy-that-carries-the-position) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
+- **Who writes it.** A person, by hand, and `pkit visual series`, which makes a series, puts a piece into it at a place, moves a piece within it, takes one out and follows a piece's rename, so you order pieces without writing a number ([`pkit visual series`](README.md#pkit-visual-series-command) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It rewrites `pieces` alone, every other byte of the file kept, and reads a file written by hand as it reads its own. Two commands write a pin, each the position a final piece's version handed out carries (DEC-085 point 4). `pkit visual mark-final` writes a piece's pin in the change that marks it final. `pkit visual series write-pins <series>` writes a series' pins back from the final pieces' records of exports, takes the pin off each piece the location holds that is not final, and leaves a reserved number's pin alone. A pair at one number the records give, it writes as they give it. Each rewrites `pieces` alone too. No render, export, release or written code writes it. It is no content file: its own folder tells it apart (DEC-002 point 5).
+
+What the check finds about a series is in *What the check reports*.
 
 ## Picture files
 
@@ -897,19 +1007,23 @@ The capability ships the foundations' released versions 1.0.0 and 1.1.0, each at
 - `roles.yaml`, the shared roles, axes, colour families, shapes, an order's roles and contrast pairs that every library shares (DEC-004 points 2, 7 and 8, DEC-032 point 1, DEC-036 point 1);
 - `components/figure.yaml`, the top component `figure`, for a figure in a documentation page;
 - `components/deck.yaml`, the top component `deck`, for a presentation: each of its slides is a page, in its layout `cover` or `slide`, or drawn by the component it names;
-- `components/site.yaml`, the top component `site`, for a web page or a portal of several: each of its `pages` is a web page, in its layout `standard`, or drawn by the component it names (DEC-022 point 1).
+- `components/site.yaml`, the top component `site`, for a web page or a portal of several: each of its `pages` is a web page, in its layout `standard`, or drawn by the component it names (DEC-022 point 1);
+- in their version being built, `components/catalogue.yaml`, the top component `catalogue`, for a catalogue of a project's own components, one page whose list `components` is its catalogue's ([A catalogue's cases](#a-catalogues-cases)), with `components/catalogue-entry.yaml` and `components/catalogue-case.yaml`, the two components its drawing places for an entry and for a case. Its look is the one the person chose among the designer's variants (DEC-092 point 6): each component a strip across the page, opened by a thin rule, its name in a narrow column at the left and its cases to the right, each case's label just over its drawing. The cases wrap onto as many lines as they need. A case whose component asks for a width, such as a button, is drawn at that width, and the next case follows after one gap. One whose component asks for none, such as a card, takes a third of the room the cases have, so three stand to a line, on a tablet half of it, and on a phone all of it. On a phone the name lies over the cases. The catalogue asks for its width alone, `=@size.site`, and is as tall as its content.
 
 Their version being built declares the smallest text size of each medium each top's pages are made for (DEC-055 points 2 and 8; [A smallest text size](components.md#a-smallest-text-size)), each value with its source beside it in the top's file:
 
 - **The figure** is made for a screen at hand and for paper. On a screen it declares 11 px, and on paper 10.67 px.
 - **The deck** is made for a screen at hand and for a room. On a screen it declares 11 px, and in a room the share of its slide's height that *A room* below gives.
 - **The site** is made for a screen at hand, and declares 11 px there.
+- **The catalogue** is made for a screen at hand, and declares 11 px there.
 - **A screen at hand: 11 px,** from Apple's Human Interface Guidelines, *Typography*, whose table of default and minimum sizes gives a minimum of 11 pt on iOS and iPadOS and of 10 pt on macOS. It states a font size, in the point the platforms lay out in, which a browser on them takes as one CSS px. One value holds for every screen at hand, so the larger is taken.
 - **Paper: 10.67 px,** from PLOS ONE's figure guidelines, which ask that text within a figure be set at 8 to 12 point. It states a font size at the figure's printed size. A figure has no physical size, so it prints at the PDF export's px, 96 to the inch, and 8 pt, a seventy-second of an inch each, is 10.67 px at the scene's rounding.
 - **A room: a thirty-fifth of the slide's height, `=:page-height / 35`,** such as 20.57 px on a slide 720 px tall, from the display image size standard's publisher, AVIXA, whose two pages state what the standard's viewing ratio measures and which height its share is of (DEC-055 point 8). [*Learn More About Display Size*](https://www.avixa.org/resources/display-image-size-calculators/learn-more-about-display-size) gives an element's height, such as a character's at a given font size, as a share of the image's height, and the least share for each range of a viewing ratio, for basic decision making, the category of presentations in meeting rooms and classrooms. [*Analytical and Basic Decision Making Calculations*](https://www.avixa.org/resources/display-image-size-calculators/analytical-and-basic-decision-making-calculations), which cites ANSI/INFOCOMM V202.01:2026, gives the viewing ratio as the farthest viewer's distance over the image's height. The standard's own text is sold, and was not read. A room's screen fills its image with the slide, so the image's height is the slide's.
   - **The viewing ratio it assumes: 4 at most,** a farthest viewer no more than four image heights from the screen, for which the least share is 2.00%. It is 4 because that is the largest at which the neutral brand's type on a projector passes ([The neutral brand](#the-neutral-brand)): the next range, a ratio of 4 to 5, asks for 2.50%, 25.71 px on the neutral's slide, 720 px tall, more than its body and its code there. It is set from the rooms a deck is shown in later ([project-kit#3592](https://github.com/aleskalfas/project-kit/issues/3592)).
   - **How it became a font size.** A character is taken to stand at seven tenths of its font size, as a capital of a common Latin face does, so the least font size is 2.00% / 0.7 of the slide's height.
   - **A room whose farthest viewer sits farther** needs a larger share than the deck declares, so the check passes texts there that may be too small. The review judges them by `shown`.
+
+Their version being built declares too whether the current copy of a piece each top starts carries the piece's position in a series, under `copy-carries-position`: `true` on the deck, whose pieces are read in order, and `false` on the figure, the site and the catalogue, which other pages link (DEC-085 point 3; [A copy that carries the position](components.md#a-copy-that-carries-the-position) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). The field is optional, an addition, so the format number stays as it is (DEC-003 point 1).
 
 A site of one page is a single web page. The layout `standard` has one slot, `main`. Its page lays the site's `header`, its `main` part and the site's `footer` one under another, each the page's whole width, on the page's background. Each part sets its own inset, so a colour it paints reaches the page's edge and its content keeps from it. A component that sets no inset touches the edge.
 
@@ -1021,6 +1135,7 @@ A change of how something looks breaks nothing (DEC-003 point 6). So it passes o
   - **A top's layouts.** A layout or a slot removed breaks, and so does a new required slot (DEC-003 point 6, DEC-009 point 7). A top that makes its layouts its pages' forms, or ceases to, breaks too (DEC-010 point 7). A new layout and a new optional slot are additions. A slot of a page's form is compared as a field is, and a slot that comes to hold pages, or ceases to, breaks.
   - **Whether a top asks for a height.** A top that starts or ceases to ask for one breaks, since every page's size changes with it (DEC-022 point 8). A layout's height, said, changed or dropped, breaks nothing. A page under a top that asks for a height gets that height.
   - **A top's physical size.** A top that comes to declare one, ceases to, or changes its proportion breaks, since every page's height follows it (DEC-034 point 3). Two sizes have the same proportion where one, scaled to the other's width, gives the other's height within the rounding of whole millimetres, each side of each size taken as any length within half a millimetre of it. So A2 after A1, or A3 after A4, keeps the proportion, and US Letter after A4 changes it. A size changed in the same proportion is a change of how the pages look, and breaks nothing: each page draws as before, only larger or smaller in print. A top that moves from a height by a formula to a physical size is named once, as coming to declare one.
+  - **Whether a top's copy carries the position** ([A copy that carries the position](components.md#a-copy-that-carries-the-position) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). A top that comes to declare that its pieces' current copies carry their position in a series, or ceases to, breaks, since each page that links a copy of its pieces would lose it at their next export (DEC-085 point 3). A top that declares nothing gives no position, as one that declares `false` does, so a move between the two breaks nothing.
   - **Its tokens** ([Tokens](components.md#tokens)). A token removed or of another type breaks, and so does one whose default's chain no longer ends at a shared role, where it did (DEC-035 point 6). A new token is an addition, whatever its chain ends at. Any other change, such as a default pointed at another role, or a part that starts or stops reading a token, is neither. A brand's own component's tokens are compared so too, as the brand's resolution reads them (DEC-044 point 1).
 - **A library's own roles.** A role promises what the components that read it promise (DEC-008 point 7). So only an own role a stable or deprecated component reads, directly or through a default, a default of one of its tokens included, can break. It breaks where it is removed, changes type, or no longer ends its chain of defaults at a shared role, where it did. A new one such a component reads breaks where its chain ends at no shared role, and any other new own role is an addition.
 - **Pairs.** Every pair a library declares is compared, the foundations' included, whatever reads it (DEC-008 point 7). A pair removed, or its level lowered, breaks, and a new pair is an addition. A pair written the other way round is the same pair.
@@ -1038,6 +1153,46 @@ A *brand* is a library of kind `brand`: it holds values (DEC-001 point 5). It ke
 The capability ships one brand to start from ([The neutral brand](#the-neutral-brand)). A project may write its own, and keeps it in its library folder as it keeps any library ([The library folder](#the-library-folder)).
 
 A brand's version may hold components, in `components/<component>.yaml`, as a component library's does. Among them are its *drawings*: each a component whose file names, under `draws`, the top and the one layout of it that it draws, such as `draws: {top: foundations/deck, layout: cover}` (DEC-034 point 1). Nothing else lists a brand's drawings, and content never names one. A drawing draws only for a top whose library the brand names among those it builds on (DEC-009 point 3). A brand may hold a top too, a component that declares `layouts`, and so serves it: the top's own drawing draws each of its layouts, under that brand and every brand built on it, and no brand holds a drawing of it (DEC-034 point 4). Along a chain of brands, the brand nearest the root that serves a top keeps its form, and a brand built on it draws none of that top (DEC-009 point 4). The brand checked alone reads each component it holds, as a component library's are read, its tokens and their defaults among them, and each drawing against the top it names ([A brand's drawing](components.md#a-brands-drawing)). A brand gives its own components' tokens values ([A library's roles](#a-librarys-roles)).
+
+### A brand's brief
+
+A *brand's brief* is the person's intent for one brand, in their words as they said them, and their choice among the brand's variants (DEC-086 point 2). It aims the brand's variants at what the person wants. *Brief* alone still means a piece's brief ([The brief](#the-brief)), which speaks for one piece, while a brand dresses many.
+
+**Where it lies.** In the brand's version folder, beside its `library.yaml` and its tokens, as `brand-brief.yaml`, bound to `visual-communication:brand-brief` at format 1 ([The binding](#the-binding)). Only in a brand's version is a file of that name a brand's brief: in a version of another kind of library nothing reads one (DEC-086 point 5). From the reference instance of its schema:
+
+```yaml
+pkit_schema: visual-communication:brand-brief
+schema_version: 1
+
+audience: families and hobby players
+feel: playful but tidy
+references:
+  admired:
+    - name: Ticket to Ride
+      why: the box art
+  disliked:
+    - name: casino sites
+choice:
+  words: the second one
+  label: warm and bold
+```
+
+| Key | Required | What it holds |
+|---|---|---|
+| `audience` | yes | who the pieces the brand dresses are for, in the person's words; or `declined:` with the words they declined it in |
+| `feel` | yes | a few words for how the brand should feel, in the person's words; or `declined:` with their words |
+| `references` | yes | `admired` and `disliked`, each a list of entries of a brand's `name` and, where the person says it, `why`, empty where they named none; or the whole part `declined:` with their words |
+| `choice` | no | once the person chooses among the brand's variants: their word that chose, quoted, under `words`, and the label of the chosen variant's character as the designer named it, under `label`, which marks those words as the designer's |
+
+- **The person's words, and no value.** Each part holds what the person said, word for word, and no sample words offered before they answered. It holds no colour, typeface or size: a brand's values are its tokens'. A value the person names stays in their words, in the part they said it in (DEC-086 point 2).
+- **A part declined is written too,** so a part never asked differs from one declined. A brand's brief declined whole still has its file, each part of intent `declined`.
+- **Its shape, never its words.** The schema refuses a part left out, a key it does not declare, at the top or within a part, and a part out of shape, such as references written as one line. It takes any words and judges none.
+- **Written by the designer, in the person's words, never by a command.** Before a brand is drawn, or changed as a whole, the designer asks the person for it and writes it, and writes the choice once the person chooses; where the variants were skipped, it holds none (DEC-086 points 1 and 3). In a version not yet released it changes where the person says it changes. A released version's brand's brief never changes, and the brand's next version carries it on.
+- **Part of the version.** The release fixes it with the rest of the version, and the hash covers it, so an edit to it after the release fails as any change to a released version does. Every command that copies, moves or releases a version whole carries it (DEC-086 point 5).
+- **The release it needs.** A version of the project's own brand released with one names the capability's release that reads it, as every release of the project's own library names its own ([`library.yaml`](#libraryyaml)), so an older install refuses that version by its name.
+- **Read by nothing that draws or checks.** A brand draws as it would without one, and no review reads or cites it, since how a brand feels is the person's to judge (DEC-086 point 4). The commands read it only to hold it to its schema, and the check names a fault in it as [What the check reports](checks.md#a-brands-brief) says.
+- **Along a chain of brands,** a brand built on another reads the brand's brief of each base in the versions it builds on, and its own speaks for it (DEC-086 point 3).
+- **Optional.** A brand that has none reads as before, and takes one the next time it is changed as a whole.
 
 ### Token files
 
@@ -1104,6 +1259,15 @@ For each combination of modes, the capability merges the brand's sources in reso
 ### Fonts
 
 A `fontFamily` token names each family's font file in the capability's extension key, `pkit.visual-communication`, as `font.body` does above. `files` maps each family to a file of the brand's version folder, or to `{"hash": "sha256:<hex>"}`. A family named by its hash is a font the brand may not ship. The project commits it in the location's `fonts/`, where the capability finds it by the hash of its bytes (DEC-004 point 9). `measure` is `file`: the font is measured from its file. A font file is committed unchanged with its licence, where its licence allows (DEC-004 point 9).
+
+**A staged font** ([visual-communication:DEC-088-designer-stages-fonts]). The designer may put a font a brand needs into a version not yet released of the project's own brand, before a person commits it, only through `pkit visual stage-font`:
+
+- **From two sources.** A family of the Google Fonts repository, `--google <licence folder>/<family>` with each face's file named by `--face`, read through GitHub's API alone at the default branch's head; or a font file and its licence file that HEAD holds as they lie, in one folder of a copy of a library the capability ships, a released version, or a library in the capability's own folder, `--copy <font file> --licence <licence file>`. Any other font goes to the person.
+- **Under three licences, checked by what a machine reads.** The SIL Open Font License 1.1 (`ofl/`), the Apache License 2.0 (`apache/`) and the Ubuntu Font Licence 1.0 (`ufl/`). The folder the repository files the family in, the `license:` field of its `METADATA.pb`, and each face's licence description and licence address in its name table (name IDs 13 and 14) must name one licence; a copied font's name table names one of them. Each face is a static font: a variable font is refused, since the engine measures a font at its default weight alone.
+- **A folder for each family.** The files go, unchanged and under their sources' names, into `fonts/<family>/` of the brand's newest version, which is the project's own, not released, and named by no final piece's lock and by the lock of no kept export. `<family>` is the family's folder in the repository, such as `inter`, or a copied font's file name without its extension. The licence file comes with the font, and an Apache family's `NOTICE` where one lies there. A file there of other bytes refuses the run. The token names the face by its path, such as `fonts/inter/Inter-Regular.ttf`.
+- **Uncommitted, with its provenance.** The command commits nothing, and prints for each file its path, its sha256, its licence and the address it came from: the repository's address pinned to the commit, or the committed path. The designer hands that block to the person, who commits or declines each file, judging its licence.
+- **Only in its checkout.** A render reads a staged font in the checkout it lies in. Every other checkout lacks it until the person commits it, so there it is missing, and the check fails a font a version not yet released names and nothing holds (DEC-004 point 11).
+- **Never released uncommitted.** `pkit visual release` refuses a version that holds a font file no commit holds as it lies, naming each (DEC-088 point 5).
 
 ### Lines set tight on purpose
 

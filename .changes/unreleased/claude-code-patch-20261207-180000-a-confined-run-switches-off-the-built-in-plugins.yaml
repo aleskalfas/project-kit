@@ -1,0 +1,18 @@
+component: claude-code
+kind: patch
+custom:
+  category: Changed
+body: >
+  A confined run's own settings now switch off each plugin built into Claude
+  Code that the adapter declares for the harness's release, through
+  `enabledPlugins`: from 2.1.337 on, `cc-plugin-agents-md`,
+  `cc-plugin-plugin-authoring`, `cc-plugin-privacy`, `cc-plugin-telemetry`,
+  `cc-plugin-verbs` and `cc-plugin-you-should-know`. The runner's check of
+  the run's settings admits `enabledPlugins` only with each plugin set to
+  `false`, and the runner still ends a run whose start report lists any
+  plugin, so a release that adds one fails closed until it is declared. The
+  probe of a confined run prints which built-in plugins the run's settings
+  switch off. No confined run starts on a released harness yet, since the
+  runner's tested range stays empty until the probe passes. The README's
+  confined-form, probe and "What stays open" sections, and the support
+  declaration, name the plugins and the release.

@@ -12,8 +12,7 @@ body: >
   shares no object with your repository, holds no hook, and has one remote,
   at the address given, whose push address no push can use. It fetches the
   default branch, each branch named and the change's head through the code
-  host's reference for it, leaving out file contents until a read needs them,
-  and is checked out at the commit given with no branch. A head reference that
+  host's reference for it, with every file's contents, and is checked out at the commit given with no branch. A head reference that
   does not resolve to `--clone-head` refuses the run. A clone a killed run
   left is removed only once its recorded process reads as ended, as for a
   confined run. The runner the clone registers runs from the clone's root,

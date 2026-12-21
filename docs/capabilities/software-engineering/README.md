@@ -20,6 +20,7 @@ pkit:
         - "software-engineering:DEC-006"
         - "software-engineering:DEC-007"
         - "software-engineering:DEC-008"
+        - "software-engineering:DEC-009"
         - "software-engineering-python:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
@@ -28,6 +29,7 @@ pkit:
         - "project-management:DEC-055"
         - "project-management:DEC-060"
         - "project-management:DEC-065"
+        - "project-management:DEC-091"
         - COR-024
         - COR-050
         - COR-064
@@ -49,6 +51,8 @@ pkit:
         - .pkit/capabilities/software-engineering/README.md#the-development-process
         - .pkit/capabilities/software-engineering/README.md#the-conventions-corpus
         - .pkit/capabilities/software-engineering/README.md#the-point-of-pages
+        - .pkit/capabilities/software-engineering/README.md#the-kinds-a-project-declares
+        - .pkit/capabilities/software-engineering/README.md#the-answer-the-agents-take
         - .pkit/capabilities/software-engineering/README.md#the-answers-it-writes
         - .pkit/capabilities/software-engineering/README.md#a-foundation-fills-the-corpus
         - .pkit/capabilities/software-engineering/README.md#the-code-review-panel
@@ -170,7 +174,7 @@ Answers written in this change — these documents rely on something this change
 
 What the output proves, claim by claim:
 
-- **Deployed to read your conventions.** Before the project names any conventions, `pkit agents` lists each of the four agents as deployable, and their conventions as optional. Once the overlay names `docs/conventions.md`, `pkit sync` opens each agent's instructions with that path, where the agent reads it ([the agents reference, "Deploy mechanics"](../../../.pkit/agents/README.md#deploy-mechanics)).
+- **Deployed to read your conventions.** Before the project names any conventions, `pkit agents` lists each of the four agents as deployable, and their conventions as optional. Once the overlay names `docs/conventions.md`, `pkit sync` opens each agent's instructions with that path ([the agents reference, "Deploy mechanics"](../../../.pkit/agents/README.md#deploy-mechanics)). For a change, the agent reads the file as the commit the change started from holds it ([the reference, "The conventions corpus"](../../../.pkit/capabilities/software-engineering/README.md#the-conventions-corpus)).
 - **Required on each pull request that changes code.** The capability's declaration requires `code-reviewer`, `security-reviewer` and `docs-reviewer` on the floor `touches-code`, which reads the diff alone. It also requires `docs-reviewer` for each issue `type`.
 - **Left to you, and flagged.** The software-engineer's definition gives each answer the change was not asked for to the person it works for. The change check flags the branch's answer on `docs/start.md`, since the branch never touched `app.py`. It flags the reason `docs/notes.md` gives too.
 - **A block, for an answer that does not hold.** The `docs-reviewer`'s definition holds that line, for each answer and revisit its section on answers names.
@@ -235,7 +239,7 @@ flowchart TD
   - `security-reviewer`: authentication, secrets on a command line, shell injection, cryptography and dependencies
   - `docs-reviewer`: whether the documentation keeps up with the code, and the answers the change wrote
 - **When each is required.** In agent review mode, project-management's gate requires all three on a pull request whose diff changes code. It also requires `docs-reviewer` on each pull request whose closing issue has a `type`. The reference says which files count as code ([the reference, "When each reviewer is required"](../../../.pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required)). In human review mode, their verdicts only advise (project-management DEC-032).
-- **The findings.** A reviewer withholds its approval only for an objective failure of the change in its remit, a `[block]` finding. A `[person]` finding goes to the person who authorises the merge, and an `[advisory]` one holds nothing ([the reference, "How a finding is tagged"](../../../.pkit/capabilities/software-engineering/README.md#how-a-finding-is-tagged)).
+- **The findings.** A reviewer withholds its approval only for a failure of the change in its remit, a `[block]` finding. That is an objective failure, or a judged block of the `code-reviewer`. A judged block names what the `code-reviewer` sees break a line of the page of good practice, such as that a function does one job. A `[person]` finding goes to the person who authorises the merge, and an `[advisory]` one holds nothing ([the reference, "How a finding is tagged"](../../../.pkit/capabilities/software-engineering/README.md#how-a-finding-is-tagged)).
 - **Its rules.** Wherever the capability is installed, every session also loads its two rules. `software-engineering:RS-SWE-001` says which tests a session runs while it builds. `software-engineering:RS-SWE-002` has a session that changes how your code behaves ship a test that fails without the change, or say why not.
 
 ## Turning it on
@@ -280,11 +284,13 @@ Ask the `software-engineer` agent to make the change, such as the code an issue 
 
 ### The pages of good practice
 
-A page of good practice is a checklist of how code is written, such as "a function does one job". software-engineering ships one, and a capability for a language may add one for its language. The software-engineer builds to the pages, and the reviewers judge the change by the same pages. Your conventions win wherever they speak, and a language's page wins over the general one (software-engineering DEC-007).
+A page of good practice is a checklist of how code is written, such as "a function does one job". software-engineering ships a general one, and one for each kind of software it names, such as a command-line tool. A capability for a language may add its own.
 
-- **Installing software-engineering puts its page on the list, with no step of yours.** Each agent asks the project for its list of pages each time it runs, and reads each page the list holds. The first `pkit connections resolve` in the fence below shows the list right after the install.
+A kind's page reaches your agents only where your project declares that kind ([the reference, "The kinds a project declares"](../../../.pkit/capabilities/software-engineering/README.md#the-kinds-a-project-declares)). The software-engineer builds to the pages, and the reviewers judge the change by the same pages. Your conventions win wherever they speak, and a language's page wins over the general one (software-engineering DEC-007).
+
+- **Installing software-engineering puts its pages on the list, with no step of yours.** For each change, one command tells every agent which pages to read. It reads the list as the commit the change started from holds it ([the reference, "The answer the agents take"](../../../.pkit/capabilities/software-engineering/README.md#the-answer-the-agents-take)). The first `pkit connections resolve` in the fence below shows the list right after the install.
 - **The list must answer.** Say a language's capability is out of step with software-engineering, so the list cannot answer. The software-engineer then changes nothing and tells you why, and each reviewer requests changes. `pkit validate` names the fix.
-- **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next run on, no agent reads that page, the software-engineer and every reviewer alike. Say your own conventions already hold the standard you build to:
+- **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next change on, no agent reads that page, the software-engineer and every reviewer alike. Say your own conventions already hold the standard you build to:
 
 ```console
 $ pkit capabilities install project-management >/dev/null 2>&1
@@ -293,19 +299,20 @@ $ pkit connections resolve pkit::good-practice:pages
     pkit::good-practice:pages
                          additive · inert fail · default always — resolved
                          entry    software-engineering — the default
+                         entry    software-engineering.command-line-tool — the default
                          filler   default of software-engineering (always): taken
 $ mkdir -p docs/pkit/fillers/pkit/good-practice
 $ printf 'schema_version: 1\nvalue: []\nremove:\n  - id: software-engineering\n    reason: Our conventions hold the standard we build to.\n' > docs/pkit/fillers/pkit/good-practice/pages.yaml
 $ pkit connections resolve pkit::good-practice:pages
     pkit::good-practice:pages
                          additive · inert fail · default always — resolved
-                         value    no entries
+                         entry    software-engineering.command-line-tool — the default
                          removed  software-engineering — Our conventions hold the standard we build to. (from the default)
                          filler   project filler docs/pkit/fillers/pkit/good-practice/pages.yaml: taken
                          filler   default of software-engineering (always): taken
 ```
 
-The list first holds software-engineering's page. Once the page is dropped, the list holds none, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
+The list first holds software-engineering's general page and its page for a command-line tool. Once the general page is dropped, the list leaves it out, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
 
 ### A walking skeleton
 
@@ -317,18 +324,19 @@ A walking skeleton is the one thin slice a foundation builds end to end, before 
 
 ### The floor of checks
 
-The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter, a linter, limits on the size and complexity of code, and a finder of copies, and later a type checker. Each language's checks come in a capability of their own, installed beside software-engineering. For Python it is `software-engineering-python`, which runs ruff, and a counter and a finder of copies of its own ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
+The floor is the set of checks that tools hold on every change to your code. Today it holds a formatter, a linter, a type checker, limits on the size and complexity of code, and a finder of copies. Each language's checks come in a capability of their own, installed beside software-engineering. For Python it is `software-engineering-python`: ruff, pyright, and a counter and a finder of copies of its own ([its page, "What a project needs"](../../../.pkit/capabilities/software-engineering-python/README.md#what-a-project-needs)).
 
 - **The software-engineer runs it on each change it builds,** as `pkit software-engineering check`. It runs each language's tools on the files the change touches, at the change and at your default branch. It fails only on what the change added. Say you add `src/report.py` with an import it never uses: the check names the file, the line and ruff's rule `F401`, and fails.
+- **A caller your change breaks fails it, wherever the caller lies.** Say your change drops a parameter from `area()` in `shapes.py`, and `app/main.py` still passes two. The type checker reads the whole program, so the check fails on `app/main.py`, a file your change did not touch.
 - **What it lists and never fails on.** An unused import the file already had before your change is listed as held. A file no installed language covers, such as a `README.md`, is listed too.
 - **Sizes may not grow past their limit.** Say `src/app.py` already has 1,400 lines, over Python's limit of 1,000. A change that adds a line to it fails. A change that splits it in two passes, while the two parts together are over the limit by no more than the file was. Code moved or renamed keeps its findings and sizes, and code copied does not.
+- **Comments are held to what a tool can count.** With Python's checks, a comment of more than three lines in a row fails, and so does a docstring of more than one paragraph. A comment already over its cap is held, but in each file the lines and paragraphs past the caps may not grow in number. Code left commented out fails as well, and so does a `# TODO` that names no issue, such as `#123`. A suppression's reason and a licence header at the top of a file count toward no comment ([the Python page, "How the counter holds comments"](../../../.pkit/capabilities/software-engineering-python/README.md#how-the-counter-holds-comments)).
 - **A copy fails, never the code it copied.** Say your change copies twelve statements from `orders.py` into `report.py`. The check fails on the copy in `report.py`, and names the lines in `orders.py` the copy matches, which carry no finding. Two pieces of code copied before your change are listed as held, also where your change reformats one of them.
 - **Every exception needs its reason,** written beside it, such as `# noqa: F401  # the plugin loader imports it`. Each path you leave out and each number you raise has its reason in the floor's project file ([the reference, "The floor's project file"](../../../.pkit/capabilities/software-engineering/README.md#the-floors-project-file)). The check lists each with its reason on every run, and fails on one without a reason that your change added.
 - **A missing tool fails it,** and the check says how to install it, such as `uv add --dev ruff`. The tools come from your project's own environment, and the capability installs nothing.
 - **One line in each tool's configuration.** Each language's capability ships its tools' settings. Until your configuration extends them, the check fails and prints the line to add, such as `extend = "…"` in `pyproject.toml`'s `[tool.ruff]` table. The software-engineer adds it in the change it builds, where you review it, and `pkit validate` warns while it is missing.
 - **The reviewers leave its findings to it.** No reviewer of the panel repeats a finding the check reports.
 - **It warns at the merge.** project-management's `land-work` runs it on the pull request it lands, and shows what fails as a warning above its `ready:` line. To merge past it, you run the command that line names, with the warning's code ([project-management's README, "Landing a pull request in one command"](../../../.pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)). The warning never refuses a merge, so only a check your CI requires holds one ([the reference, "The floor at the landing"](../../../.pkit/capabilities/software-engineering/README.md#the-floor-at-the-landing)).
-- **Not built yet:** the type checker ([the reference, "The floor of checks"](../../../.pkit/capabilities/software-engineering/README.md#the-floor-of-checks)).
 
 ## Build a piece of work
 
@@ -370,7 +378,8 @@ pkit project-management review-pr 12
 pkit project-management land-work 12
 ```
 
-- **Fix what blocks.** The agent fixes each `[block]` finding, and the fix is reviewed again. It records each `[advisory]` one in the pull request, with how it was answered ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)). A `[person]` finding waits for whoever authorises the merge.
+- **Fix what blocks.** The agent fixes each `[block]` finding, save a judged block it contests (below), and the fix is reviewed again. It records each `[advisory]` one in the pull request, with how it was answered ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)). A `[person]` finding waits for whoever authorises the merge.
+- **A judged block may be contested.** Say the `code-reviewer` names a CSV export as the third job of a function that loads orders and prints reports. Its judged block quotes the page's line that a function does one job. The agent moves the export into a function of its own, or contests the block: the export is part of printing reports. The change then waits for you to rule, and `land-work` lets a finding ruled for the agent pass ([project-management's README, "Findings a person judges"](../../../.pkit/capabilities/project-management/README.md#findings-a-person-judges-per-project-managementdec-028-agent-as-approver-paths-project-managementdec-055-pr-lists-answers-point-3-and-project-managementdec-091-judged-blocks)).
 - **Your tests are reviewed,** as software-engineering DEC-006 point 8 says. The `code-reviewer` blocks on a criterion with no test that runs it as a user would. It also blocks on a test that replaces your own code with a stand-in, or on no reported run of the tests at the base. So does a change to code with neither a test nor a reason that holds.
 - **What the `docs-reviewer` blocks on.** It reads the answers from the change check's own list, never from the author's account ([the reference](../../../.pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers)). Among its `[block]` findings are these:
   - a reason why a document is still accurate that does not hold against the change

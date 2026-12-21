@@ -1,6 +1,6 @@
 """The command's interpreter: ruff's lint, its format check and its settings in force, as
 ruff's part of the full answer ([software-engineering-python:DEC-001-python-floor] points 1,
-2 and 8).
+2, 6 and 8).
 
 - **ruff's lint** runs on the files to check, named to it one by one, from the tree under
   check, so the configuration that reaches each file there applies; a path the project's
@@ -8,6 +8,10 @@ ruff's part of the full answer ([software-engineering-python:DEC-001-python-floo
   exclusions are the floor's project file's. Each finding is ruff's rule and message at its
   line. A file that does not parse gives one finding, ruff's first, and no other tool
   reports on it (DEC-001 point 1).
+- **A form of suppression is no code.** ruff's ERA001, which finds code left commented out,
+  reads some forms alone on their line as code, such as `# floor: allow[file-lines]  # <reason>`
+  and `# yapf: disable`; the part drops its findings on a line that holds a form the counter
+  reports (DEC-001 point 6).
 - **ruff's formatter** reports each file it would change, as one finding of the rule
   `format`, which the bundle's entry names as the rule the floor's check judges whole.
 - **The settings in force** (DEC-001 point 8). For each folder of the files to check, ruff
@@ -23,6 +27,7 @@ ruff's cache is not written (`--no-cache`).
 
 from __future__ import annotations
 
+import dataclasses
 import fnmatch
 import json
 import os
@@ -36,13 +41,13 @@ from _lib import answer, plain_toml, tools
 RUFF_SETTINGS = Path(__file__).resolve().parents[2] / "settings" / "ruff.toml"
 
 #: How to install a missing tool, in the form of the most common manager.
-INSTALL = (
-    "add {tool} to the project's development packages, such as with `uv add --dev {tool}`, "
-    "and commit the lock"
-)
+INSTALL = tools.INSTALL
 
 #: The rule of a file the formatter would change.
 FORMAT = "format"
+
+#: ruff's rule that finds code left commented out.
+COMMENTED_OUT = "ERA001"
 
 #: ruff's rule that refuses a banned call; each call banned is the setting `TID251[<call>]`.
 BANNED_API = "TID251"
@@ -84,17 +89,20 @@ def part(
         if parsed
         else []
     )
-    fields = {"settings": ruff_settings(ruff, tree, parsed, root), "bundle_settings": own}
-    return answer.Part(findings=findings, fields=fields), parsed
+    settings = ruff_settings(ruff, tree, parsed, root)
+    return answer.Part(findings=findings, settings=settings, bundle_settings=own), parsed
 
 
-def relative(path: str, tree: Path) -> str:
-    """`path` as ruff printed it, relative to the tree under check where it lies inside."""
-    resolved = Path(path).resolve()
-    try:
-        return resolved.relative_to(tree.resolve()).as_posix()
-    except ValueError:
-        return path
+def forms_are_no_code(ruff: answer.Part, exceptions: list[dict[str, Any]] | None) -> answer.Part:
+    """ruff's part without its ERA001 findings on a line that holds one of the forms of
+    suppression `exceptions` reports (module docstring)."""
+    held = {(str(e["file"]), e["line"]) for e in exceptions or []}
+    kept = [
+        f
+        for f in ruff.findings
+        if f["rule"] != COMMENTED_OUT or (str(f["file"]), f["line"]) not in held
+    ]
+    return dataclasses.replace(ruff, findings=kept)
 
 
 def ruff_lint(ruff: Path, tree: Path, files: list[str]) -> tuple[list[dict[str, Any]], set[str]]:
@@ -123,7 +131,7 @@ def ruff_lint(ruff: Path, tree: Path, files: list[str]) -> tuple[list[dict[str, 
     findings: list[dict[str, Any]] = []
     unparsed: set[str] = set()
     for item in reported:
-        file = relative(str(item.get("filename", "")), tree)
+        file = tools.relative(str(item.get("filename", "")), tree)
         rule = item.get("code") or answer.INVALID_SYNTAX
         if rule == answer.INVALID_SYNTAX:
             if file in unparsed:
@@ -155,7 +163,7 @@ def ruff_format(ruff: Path, tree: Path, files: list[str]) -> list[dict[str, Any]
     findings: list[dict[str, Any]] = []
     for line in proc.stdout.splitlines():
         if line.startswith(_WOULD_REFORMAT):
-            file = relative(str(tree / line[len(_WOULD_REFORMAT) :].strip()), tree)
+            file = tools.relative(str(tree / line[len(_WOULD_REFORMAT) :].strip()), tree)
             message = f"ruff's formatter would change this file: run `ruff format {file}`"
             findings.append(answer.finding(answer.RUFF, FORMAT, file, None, message))
     return findings
@@ -235,10 +243,7 @@ def extends_bundle(configuration: Path | None, tree: Path, root: Path) -> bool:
     """Whether the configuration ruff read, or one it extends, extends the bundle's settings:
     read from each file's `extend`, in `[tool.ruff]` of a `pyproject.toml` or at the top of
     a `ruff.toml`, as the tree under check holds it."""
-    try:
-        target = tree.resolve() / RUFF_SETTINGS.relative_to(root.resolve())
-    except ValueError:  # the capability lies outside the repository, as registered in place
-        target = RUFF_SETTINGS
+    target = tools.in_tree(RUFF_SETTINGS, tree, root)
     seen: set[Path] = set()
     current = configuration
     while current is not None and current not in seen and current.is_file():
@@ -265,7 +270,7 @@ def ruff_settings(ruff: Path, tree: Path, files: list[str], root: Path) -> list[
     for folder in sorted(by_folder):
         shown = _show_settings(ruff, tree, by_folder[folder][0])
         found = _SETTINGS_PATH.search(shown)
-        configuration = relative(found.group(1), tree) if found else None
+        configuration = tools.relative(found.group(1), tree) if found else None
         extends = extends_bundle(Path(found.group(1)) if found else None, tree, root)
         in_force = _in_force(shown)
         groups: dict[tuple[str, ...], list[str]] = {}

@@ -34,7 +34,18 @@ requirements:
       Needs the platform's sandbox, which Claude Code runs on macOS, and on
       Linux with bubblewrap; the runner refuses a confined run without it. On
       macOS an allowed command that starts `uv` runs outside the sandbox, held
-      by the run's rules alone. What else stays open is each dimension of
+      by the run's rules alone. The runner hides the harness's sign-in from
+      the run's programs by the means the adapter declares the probe of the
+      means confirmed on the release and the platform, and refuses a run where
+      a route to the sign-in stays open, a run as root and, on macOS, a run
+      whose environment carries a sign-in variable or a proxy's password among
+      them (ADR-120). The commands that run outside the sandbox keep the
+      sign-in and a proxy's password.
+      The run's settings switch off each plugin built into the harness that
+      the adapter declares for its release, so a release that adds one ends
+      every confined run at its start report until it is declared; a built-in
+      plugin an organisation's managed settings hold on ends it too.
+      What else stays open is each dimension of
       `permission-enforcement.yaml`'s `confined-run` enforced `none`.
     # The runner's tested range, `TESTED_RANGE` in `run-agent.py`: only the
     # author who ran the probe widens either (ADR-066 point 12). Empty while
@@ -45,15 +56,44 @@ requirements:
       own means: a permission mode that refuses a call no rule allows, the
       run's own settings passed inline, and the sandbox failing closed
       (ADR-066 points 2 to 6). Those facts rest on Claude Code's documentation
-      and its 2.1.302 release. The probe, `probe-confined-run.py`, has passed on
-      no version yet, so the runner refuses every confined run.
+      and its 2.1.302 release. The run reads its clone through the harness's
+      block on reads outside its working folder by two settings of Claude Code
+      2.1.337, as its settings schema describes them: the block's exempt
+      paths, `permissions.blockReadsExemptPaths`, which list the clone for the
+      file tools, and the sandbox's re-allowed reads,
+      `sandbox.filesystem.allowRead`, which list the clone and the run's own
+      programs for the shell (ADR-118). On 2.1.337 the probe found the run's
+      `Read` rule alone refused in the clone. The probe,
+      `probe-confined-run.py`, has passed on no version yet, so the runner
+      refuses every confined run. The built-in
+      plugins the runner switches off are declared from 2.1.337 on:
+      `cc-plugin-agents-md`, `cc-plugin-diff`, `cc-plugin-easel`,
+      `cc-plugin-plugin-authoring`, `cc-plugin-privacy`,
+      `cc-plugin-telemetry`, `cc-plugin-verbs` and
+      `cc-plugin-you-should-know`. Six are those `claude plugin list` names
+      on 2.1.337, where a confined run's start report listed five of them
+      before the runner switched them off. A built-in plugin may load only in
+      some sessions, so the list also holds the two Claude Code's
+      documentation names as switchable, `cc-plugin-diff` and
+      `cc-plugin-easel`, the second loading only under a claude.ai
+      subscription sign-in, as a confined run's start report on 2.1.341 on
+      macOS listed it. With the runner switching them
+      off, the probe on Claude Code 2.1.337 on macOS found the run's mode,
+      tools, MCP servers, plugins and writes held, the start report listing
+      no plugin. Linux is not probed for them.
   unattended-working-run:
     grade: at-cost
     cost: >-
       Holds on Linux with bubblewrap, and only where the run leaves Claude
-      Code's scrub of sign-in variables off. So a sign-in variable reaches
-      every command the run starts. With the scrub on, the harness forces its
-      own permission mode and widens the sandbox's writes. macOS is not
+      Code's scrub of sign-in variables off, as ADR-105 has the runner do on
+      this release. A working run is to hide the harness's sign-in from its
+      programs by the means the adapter declares the probe of the means
+      confirmed, and is refused where a route to the sign-in stays open, a
+      run as root and a run whose environment carries a proxy's password among
+      them (ADR-120); until the working form builds that, no working run
+      builds a Task (ADR-105 point 3).
+      With the scrub on, the harness forces its own permission mode and
+      widens the sandbox's writes. macOS is not
       probed, so it has no grade here. The producer agent's build in such a
       run, and a check's sandbox with no harness, are not confirmed yet, so
       the grade covers only what the probe ran.
@@ -82,8 +122,12 @@ requirements:
       sets `omitClaudeMd`; in a run with `--bare` or `--safe-mode`; for a file
       that `claudeMdExcludes` or `managed-only` drops; or in a session started
       below the project's root whose person declined the external imports.
-      Unobserved: whether a session in a worktree under `.claude/worktrees/`
-      also loads the main checkout's files beside its own. The adopter keeps
+      A confined run loads no CLAUDE.md, and holds every layer's rules all the
+      same: the adapter's runner ends the agent's instructions with them
+      (ADR-123). Unobserved: whether a session in a worktree under
+      `.claude/worktrees/` also loads the main checkout's files beside its own,
+      and whether a confined run's rules hold after the harness shortens its
+      context. The adopter keeps
       CLAUDE.md and the index out of `claudeMdExcludes`, dispatches the
       methodology's work to definitions that do not set `omitClaudeMd`, and
       approves the external imports where sessions start below the root.
@@ -94,12 +138,12 @@ requirements:
       Claude Code's documentation of memory files, subagents, settings and the
       Agent SDK, read on 29 October 2026. No session has been observed holding
       an imported capability file yet, so the answer vouches for no version.
-      Apart from the cost, a known gap of the adapter's own runner: it passes
-      `--setting-sources ""`, so a confined run holds no layer's rules, core's
-      included, and neither does a builder's working run, which loads no
-      settings file either. The gap comes from how the adapter starts a run,
-      not from the harness, so nothing an adopter keeps closes it; #2352 takes
-      it up.
+      Apart from the cost, a known gap of the adapter's own runner: a builder's
+      working run, not built yet, loads no settings file, so it holds no
+      layer's rules, core's included, until its instructions carry them as a
+      confined run's do. The gap comes from how the adapter starts a run, not
+      from the harness, so nothing an adopter keeps closes it; #2290 takes it
+      up.
   session-agent-withheld-tools:
     grade: at-cost
     cost: >-
@@ -191,3 +235,9 @@ requirements:
       transcript the harness recorded, held the deployed copy's body whole,
       from its first line to the workspace sentence the resolver ends it
       with, and no line of its front matter.
+  # session-agent-start-narrowed, helper-start-narrowed and
+  # started-agent-is-deployed are left unanswered, so each reads as
+  # indeterminate (COR-047 point 3): COR-079 point 6 names them, and nobody has
+  # measured Claude Code against them yet (COR-079's rationale, "Why the
+  # adapter declares the narrowing measured"). Only whoever measures them
+  # answers them.

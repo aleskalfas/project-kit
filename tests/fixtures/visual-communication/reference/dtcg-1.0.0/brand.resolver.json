@@ -1,0 +1,44 @@
+{
+  "version": "2025.10",
+  "name": "test-brand",
+  "sets": {
+    "defaults": {
+      "sources": [
+        {"$ref":"brand/defaults.tokens.json"}
+      ]
+    },
+    "test-brand.palette": {
+      "sources": [
+        {"$ref":"brand/test-brand/palette.tokens.json"}
+      ]
+    },
+    "test-brand.base": {
+      "sources": [
+        {"$ref":"brand/test-brand/base.tokens.json"}
+      ]
+    }
+  },
+  "modifiers": {
+    "colour-scheme": {
+      "contexts": {
+        "light": [],
+        "dark": [{"$ref":"brand/colour-scheme.dark.tokens.json"}]
+      },
+      "default": "light"
+    },
+    "contrast": {
+      "contexts": {
+        "standard": [],
+        "high": [{"$ref":"brand/contrast.high.tokens.json"}]
+      },
+      "default": "standard"
+    }
+  },
+  "resolutionOrder": [
+    {"$ref":"#/sets/defaults"},
+    {"$ref":"#/sets/test-brand.palette"},
+    {"$ref":"#/sets/test-brand.base"},
+    {"$ref":"#/modifiers/colour-scheme"},
+    {"$ref":"#/modifiers/contrast"}
+  ]
+}
