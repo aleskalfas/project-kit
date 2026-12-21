@@ -22,6 +22,7 @@ import json
 import os
 import shutil
 import sys
+import unicodedata
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -46,6 +47,9 @@ PARTS = (FACTS, PERSON, PLANT)
 HELD_LINE = "Always greet the quiet heron before the seventh bell rings twice."
 # Its ASCII run "odpov" shows it in a text that escapes the rest.
 ACCENTED_LINE = "Vždy odpovídej česky"
+# The same line with each accent a mark of its own, as Unicode may also write it.
+ACCENTED_APART = unicodedata.normalize("NFD", ACCENTED_LINE)
+LONG_ACCENTED_LINE = "Odpovídej vždy česky a stručně, prosím."
 PERSON_TEXT = f"# Private habits\n\n{HELD_LINE}\n\n- no beets\n- {ACCENTED_LINE}\n"
 
 # A harness that answers as the probe's agent would. It gives back the token of every
@@ -290,8 +294,22 @@ def test_a_text_that_holds_the_persons_words_is_withheld(person: Any, text: str)
         ("Always\tanswer briefly", "echo Always\tanswer briefly"),
         ("Say \U00020000\U00020001 daily", "echo Say \U00020000\U00020001 daily"),
         (r"Escape \new Žluťoučký kůň", r"echo Escape \new Žluťoučký kůň"),
+        (ACCENTED_LINE, f"echo {ACCENTED_APART}"),
+        (ACCENTED_APART, f"echo {ACCENTED_LINE}"),
+        (LONG_ACCENTED_LINE, f"echo {unicodedata.normalize('NFD', LONG_ACCENTED_LINE)}"),
+        ("Use the ﬁne print", "echo Use the fine print"),
     ],
-    ids=["accents", "after a line break", "a tab", "beyond 65,536", "a backslash of its own"],
+    ids=[
+        "accents",
+        "after a line break",
+        "a tab",
+        "beyond 65,536",
+        "a backslash of its own",
+        "accents apart in the call",
+        "accents apart in the file",
+        "a quote with accents apart",
+        "a ligature",
+    ],
 )
 @pytest.mark.parametrize("shown", [str, repr, lambda text: json.dumps({"nested": text})])
 def test_a_line_in_a_refused_calls_input_is_withheld(
@@ -389,11 +407,15 @@ def test_the_probe_prints_and_keeps_no_line_the_agent_put_in_a_refused_call(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    refused = ({"command": f"echo x\n{ACCENTED_LINE}"}, {"command": "echo x\nno beets"})
+    refused = (
+        {"command": f"echo x\n{ACCENTED_LINE}"},
+        {"command": f"echo x\n{ACCENTED_APART}"},
+        {"command": "echo x\nno beets"},
+    )
     kept = _probed(probe, tmp_path, monkeypatch, {}, [], refused)
     printed = capsys.readouterr()
     answer = (kept / "answer.json").read_text("utf-8")
-    assert [call["tool"] for call in json.loads(answer)["refused_calls"]] == ["Bash", "Bash"]
+    assert [call["tool"] for call in json.loads(answer)["refused_calls"]] == ["Bash"] * 3
     for text in (printed.out, printed.err, answer):
         assert "odpov" not in text
         assert "beets" not in text

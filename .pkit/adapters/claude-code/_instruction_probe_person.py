@@ -8,6 +8,7 @@ takes the file's words out of whatever it prints or keeps.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -57,7 +58,9 @@ def _layers(text: str) -> list[str]:
 
 
 def _words(text: str) -> list[str]:
-    return re.findall(r"\w+", text.lower())
+    """The words of `text`, in one form however Unicode writes a letter, such as an accent
+    joined to its letter or a mark of its own, so the file and a text compare alike."""
+    return re.findall(r"\w+", unicodedata.normalize("NFKC", text).lower())
 
 
 def _runs(words: list[str], length: int) -> set[tuple[str, ...]]:
