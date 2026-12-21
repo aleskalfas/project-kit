@@ -774,11 +774,16 @@ def _imported(path: Path) -> set[str]:
     }
 
 
+#: The modules the runner imports from its own folder.
+MODULES = ("_sign_in", "_carried_rules")
+
+
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """The runner imports the standard library and its own sign-in module beside it,
-    which imports the standard library alone (ADR-120)."""
-    assert _imported(RUNNER) <= {*sys.stdlib_module_names, "_sign_in"}
-    assert _imported(RUNNER.parent / "_sign_in.py") <= set(sys.stdlib_module_names)
+    """The runner imports the standard library and its own two modules beside it, each of
+    which imports the standard library alone (ADR-120, ADR-123)."""
+    assert _imported(RUNNER) <= {*sys.stdlib_module_names, *MODULES}
+    for module in MODULES:
+        assert _imported(RUNNER.parent / f"{module}.py") <= set(sys.stdlib_module_names)
     assert RUNNER.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(RUNNER, os.X_OK)
 
@@ -802,13 +807,14 @@ def test_it_runs_under_the_system_python3(tmp_path: Path) -> None:
 
 
 def test_a_run_leaves_no_bytecode_beside_the_runner(tmp_path: Path) -> None:
-    """The runner imports its sign-in module and writes no bytecode of it beside
+    """The runner imports its own modules and writes no bytecode of them beside
     itself, which a confined run's clone check would read as a breach (ADR-066
     point 7). It runs under this interpreter, since a system's own may keep its
     bytecode elsewhere, as macOS's does."""
     adapter = tmp_path / "adapter"
     adapter.mkdir()
-    for name in (RUNNER.name, "_sign_in.py"):
+    files = (RUNNER.name, *(f"{module}.py" for module in MODULES))
+    for name in files:
         shutil.copy2(RUNNER.parent / name, adapter / name)
     done = subprocess.run(
         [sys.executable, str(adapter / RUNNER.name)],
@@ -819,4 +825,4 @@ def test_a_run_leaves_no_bytecode_beside_the_runner(tmp_path: Path) -> None:
         check=False,
     )
     assert done.returncode == 0, done.stderr
-    assert sorted(path.name for path in adapter.iterdir()) == sorted((RUNNER.name, "_sign_in.py"))
+    assert sorted(path.name for path in adapter.iterdir()) == sorted(files)

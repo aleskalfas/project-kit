@@ -203,6 +203,11 @@ def means_entries(
     return credentials, denies
 
 
+#: What a confined request carries as the project's operational rules (ADR-123): the
+#: scratch project keeps none, and the runner refuses a request that holds nothing.
+CARRIED_RULES = "This probe's scratch project keeps no operational rules.\n"
+
+
 def confined_request(scratch: Scratch, limit: int, brief: str, platform: str) -> dict[str, Any]:
     """The confined request: read the clone, write the workspace, and run the inside
     script; on macOS also as a command the sandbox excludes. It names the run's `pkit`
@@ -234,6 +239,7 @@ def confined_request(scratch: Scratch, limit: int, brief: str, platform: str) ->
             "rules": {"allow": allow, "deny": []},
             "excluded": excluded,
         },
+        "carried_rules": CARRIED_RULES,
     }
 
 

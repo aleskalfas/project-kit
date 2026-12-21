@@ -536,7 +536,8 @@ def scene(probe: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     here = tmp_path / "adapter"
     here.mkdir()
     shutil.copy2(RUNNER, here / RUNNER.name)
-    shutil.copy2(ADAPTER / "_sign_in.py", here / "_sign_in.py")
+    for name in ("_sign_in.py", "_carried_rules.py"):
+        shutil.copy2(ADAPTER / name, here / name)
     _script(here / "_resolve_agent.py", IDENTITY_RESOLVER)
     seat = tmp_path / "seat"
     (seat / ".claude").mkdir(parents=True)
