@@ -16,9 +16,9 @@ body: >
   harness's release, the platform and a confined run, or for a run as root;
   a sign-in file inside a folder the run's shell reads refuses it whatever is
   declared. The declaration ships what the probe of the sign-in confirmed on
-  Claude Code 2.1.345 to 2.1.347 on Linux and macOS, so a run as root, and on
-  macOS a run whose environment carries a sign-in variable or a proxy's
-  password, are refused. The runner's lists, routes and declaration live in a
+  Claude Code 2.1.346 and 2.1.347 on Linux and 2.1.345 on macOS, never as
+  root, so every run as root, and on macOS a run whose environment carries a
+  sign-in variable or a proxy's password, are refused. The runner's lists, routes and declaration live in a
   new module beside it, `_sign_in.py`. The probes of a confined run and of
   the sign-in hold the refusal open for their own runs, as they hold the
   tested range, and the probe of the sign-in now denies every name on the
