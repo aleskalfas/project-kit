@@ -3,8 +3,10 @@ schema_version: 1
 
 status: experimental
 about: >-
-  One case of a catalogue's entry, as a cell of its strip: its label, which names the case
-  as code does, and just under it the component drawn in that case, as wide as the cell.
+  One case of a catalogue's entry: its label, which names the case as code does, and just
+  under it the component drawn in that case, at the width it asks for, or, where it asks for
+  none, at a third of the room a strip gives its cases, on a tablet at half of it, and on a
+  phone at all of it.
 
 # The keys of a case of an entry of `:cases`, which the engine fills (DEC-092 point 5).
 fields:
@@ -18,25 +20,39 @@ fields:
       description: The component drawn in the case, as the component the engine places in it.
 
 values:
-  # A cell is a quarter of the strip's cases, the strip less the name's column, so the
-  # cells of every strip share four columns, or, for a component with more than four cases,
-  # an equal share of them, unrounded, so a strip ends on the rule's right edge.
-  column: "=@size.site - 2 * @space.4"
-  rest: "=column - round(column / 6)"
-  cell: "=min(round((rest - 3 * @space.3) / 4), (rest - (:count - 1) * @space.3) / :count)"
+  # The width of a component that asks for none, such as a card: a third of what a strip's
+  # name leaves its cases, less the gaps `catalogue-entry` lays between them. It is never
+  # rounded, since three rounded up would not fit on one line. On a tablet a third would be
+  # narrower than many a label, so it takes a half. On a phone the name lies over the cases,
+  # so it takes the strip's whole width.
+  strip: "=@size.site - 2 * @space.4"
+  rest: "=strip - round(strip / 6)"
+  column:
+    by: ":device"
+    desktop: "=(rest - 2 * @space.4) / 3"
+    tablet: "=(rest - @space.4) / 2"
+    phone: "=strip"
 
 parts:
+  # The label stands on one line. On a phone a long one breaks instead, since it could be
+  # wider than the page: within the drawing's width or, where that is less, half of what one
+  # gap leaves of the strip, so two small cases still stand on one line.
   label:
+    when: {by: ":device", desktop: true, phone: false}
     text: {content: label, style: type.code, fill: text-secondary}
-    width: "=:width"
-  # The drawing lies a small step under its label, and the next cell a larger step aside, so
-  # each label reads with the drawing it names. A component that asks for no width, such as
-  # a card, takes the cell's; one that asks for its own is drawn at the cell's width too.
+  label-phone:
+    when: {by: ":device", desktop: false, phone: true}
+    text: {content: label, style: type.code, fill: text-secondary}
+    width: "=max(case.width, (strip - @space.4) / 2)"
+  # The drawing lies a small step under its label, and the next case a large step aside, so
+  # each label reads with the drawing it names. A component that asks for a width, such as a
+  # button, keeps it, so the catalogue shows it as wide as a page does.
   case:
     slot: case
-    y: "=label.bottom + @space.1"
-    width: "=:width"
+    y: "=label.bottom + label-phone.bottom + @space.1"
+    fallback-width: "=column"
 
 preferred:
-  width: "=cell"
+  # As wide as the wider of the label and the drawing, so the next case follows after one gap.
+  width: "=max(label.width, label-phone.width, case.width)"
   height: "=case.bottom"

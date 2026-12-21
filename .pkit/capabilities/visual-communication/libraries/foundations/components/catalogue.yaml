@@ -5,9 +5,9 @@ status: experimental
 about: >-
   A catalogue of a project's own components, one page alone: each component its content
   lists as a strip across the page, one under another, each the component's name in a
-  narrow column at its left and its cases side by side to its right, each case's label just
-  over its drawing, as the picture code builds to. Its width comes from the brand's site,
-  its height from its content.
+  narrow column at its left and its cases to its right, wrapping onto further lines, each
+  case's label just over its drawing, as the picture code builds to. On a phone the name
+  lies over the cases. Its width comes from the brand's site, its height from its content.
 
 # The list the catalogue draws, marked as its catalogue's, so the engine reads the cases of
 # each item from what its component declares, and the top repeats over `:cases` (DEC-092
@@ -38,15 +38,16 @@ parts:
     box: {fill: background}
     width: "=:width"
     height: "=:height"
-  # The strips lie one under another, each opened by its own rule, so a component's cases
-  # read along one line and the rule parts them from the next component's.
+  # The strips lie one under another, each opened by its own rule, so the rule parts a
+  # component's cases from the next one's. The gap before that rule is the one between two
+  # lines of cases, so no line stands nearer the next component than its own.
   components:
     repeat: ":cases"
     draw: foundations/catalogue-entry
     x: "=@space.4"
     y: "=@space.4"
     width: "=:width - 2 * @space.4"
-    column: {gap: "=@space.3"}
+    column: {gap: "=@space.4"}
 
 preferred:
   width: "=@size.site"
