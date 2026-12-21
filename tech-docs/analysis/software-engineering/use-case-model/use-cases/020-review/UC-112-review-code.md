@@ -39,6 +39,7 @@ pkit:
         - project-management:DEC-091#5
         - software-engineering:DEC-009#2
         - software-engineering:DEC-009#3
+        - software-engineering:DEC-013#11
         - COR-013
         - COR-017
         - COR-031
@@ -94,7 +95,7 @@ pkit:
 5. Each reviewer tags each of its findings ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)):
    - `[block]`: an objective failure in its remit that the change owns, one the change introduces, exposes, moves, copies or widens ([software-engineering DEC-002 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#3-block-threshold-discipline-per-agent))
    - `[block] (judged: <the line>)`: a judged block, a `[block]` of the `code-reviewer` on a line its document marks as blocking, where seeing the break takes a reading. Such a line says that a function does one job, or that no change adds work to one already doing several. The finding names on the diff what breaks the line (software-engineering DEC-009 points [2](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-009-structure-lines-block.md#2-a-review-blocks-only-on-what-it-names) and [3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-009-structure-lines-block.md#3-no-change-makes-it-worse), [project-management DEC-091 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#1-a-judged-block)).
-   - `[person]`: a passage the change owns, where an accepted rule of the conventions corpus binds and does not settle the reading. The finding cites the rule by its id.
+   - `[person]`: a passage the change owns, where an accepted rule of the conventions corpus binds and does not settle the reading. The finding cites the rule by its id. Another is a clash of the reviewer's line with one an accepted record marks, such as a Security line. That finding names both lines ([software-engineering DEC-013 point 11](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-013-pages-by-kind-of-software.md#11-a-clash-with-a-line-an-accepted-record-marks-has-its-own-ways-out)).
    - `[advisory]`: any other finding, such as a point of taste
 6. Each reviewer gives its verdict, which project-management posts on the pull request. A `[block]` finding withholds that reviewer's approval (project-management DEC-028).
 7. With both verdicts approving the change, the merge authoriser authorises the merge, after reading each `[person]` finding ([project-management DEC-055 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-055-pr-lists-answers.md#3-the-review-and-the-authorisation)).
