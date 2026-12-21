@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from _lib import backbone
+from _lib import backbone, links
 
 #: The version of `pkit repository base --json` this reading understands.
 BASE_DOCUMENT_VERSION = 1
@@ -231,12 +231,11 @@ def read_lines(tree: Path, path: str) -> list[str]:
 
 def overlay(base_tree: Path, head_tree: Path, head_files: list[str], base_files: list[str]) -> None:
     """Put the head's files `head_files` in the base's copy at their paths, and remove from
-    it each of `base_files` the head does not have."""
+    it each of `base_files` the head does not have. A link the base has there gives way to
+    the head's file, and what it leads to stays as it is."""
     present = set(head_files)
     for path in head_files:
-        target = base_tree / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(head_tree / path, target)
+        shutil.copyfile(head_tree / path, links.place_for(base_tree, path))
     for path in base_files:
         if path not in present:
             (base_tree / path).unlink(missing_ok=True)

@@ -7,6 +7,8 @@
   index of its own, so the repository's index, its working tree and its refs stay as they
   are. `git archive` is not used, since a project's `export-ignore` attribute leaves files
   out of it, such as a `docs/` folder that holds the project's files for its data points.
+- **A link is copied as the commit holds it,** so it may lead out of the copy. A file is
+  written into a copy through `_lib.links`, which follows none.
 - **Nothing is fetched and nothing of the repository's is run:** no hook starts, and a file
   Git LFS keeps is copied as its pointer.
 """

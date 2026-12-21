@@ -22,5 +22,6 @@ body: >
   merge. The software-engineer lands an entry of the conventions that departs
   from a blocking line in a Task of its own, before the code brought to it. The
   floor's check now copies a commit's whole tree, the files the project leaves
-  out of its archives with `export-ignore` among them. The README states the
-  query, its document and the declaration.
+  out of its archives with `export-ignore` among them, and writes nothing through
+  a link the commit holds. The README states the query, its document and the
+  declaration.
