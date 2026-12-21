@@ -425,3 +425,21 @@ def test_an_item_the_length_gives_no_room_gets_less_naming_the_length() -> None:
         ("top/items[b]", "lab@1.0.0"),
     ]
     assert "by the length of its row `items`, `=@space.4 - @space.4`" in short[0].message
+
+
+def test_an_item_a_stretch_gives_no_height_names_its_own_lines_height() -> None:
+    # `c` asks for no height and lies alone on the second line, so that line has none. The
+    # row is as high as its first line and the gap below it, 24 px.
+    bare = block(
+        {"b": {"box": {"fill": "surface"}, "width": "=:width", "height": "=:height"}},
+        preferred={"width": "=@space.4 * 8"},
+    )
+    settings = {"gap": GAP, "flex-wrap": "wrap", "align-items": "stretch"}
+
+    result = draw(items(3, a="lab/tag"), components=wrapping(settings, item=bare))
+
+    assert frame(result, "top/items")[3] == 24.0
+    assert frame(result, "top/items[c]") == (0.0, 24.0, 256.0, 0.0)
+    short = found(result, "gets-less")
+    assert [f.where for f in short] == ["top/items[c]"]
+    assert "stretches it across its line of 0 px" in short[0].message
