@@ -1324,7 +1324,9 @@ def test_another_link_in_a_virtual_environment_still_opens_the_route(
     assert not scene.started()
 
 
-@pytest.mark.parametrize("file", [None, "version = 3.13.11\n", "home = opt/bin\n"])
+@pytest.mark.parametrize(
+    "file", [None, "version = 3.13.11\n", "home = opt/bin\n", "home = /opt\0/bin\n"]
+)
 def test_an_interpreters_link_opens_the_route_where_no_environment_accounts_for_it(
     runner: ModuleType,
     scene: Scene,

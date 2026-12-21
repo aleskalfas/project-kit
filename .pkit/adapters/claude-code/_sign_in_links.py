@@ -53,7 +53,8 @@ def links_out_of(folder: str) -> list[str]:
 def _is_interpreter_link(link: str) -> bool:
     """Whether *link* is a virtual environment's own link to its interpreter: it bears an
     interpreter's name in the environment's programs folder, and leads to an interpreter
-    in the folder the environment's file names. That its target is executable would tell
+    in the folder the environment's file names. The Google Cloud CLI keeps such an
+    environment in `~/.config/gcloud/virtenv`. That its target is executable would tell
     nothing: under WSL every file on a mounted drive is."""
     programs, name = os.path.split(link)
     if os.path.basename(programs) != PROGRAMS_FOLDER or not INTERPRETER.fullmatch(name):
@@ -63,7 +64,7 @@ def _is_interpreter_link(link: str) -> bool:
         return False
     try:
         interpreters = [entry for entry in os.listdir(home) if INTERPRETER.fullmatch(entry)]
-    except OSError:
+    except (OSError, ValueError):  # ValueError: the file's `home` holds a NUL byte
         return False
     target = os.path.realpath(link)
     return any(os.path.realpath(os.path.join(home, entry)) == target for entry in interpreters)
