@@ -23,17 +23,18 @@ from _sign_in_probe_inside import STAND_IN_PREFIX, digest, stand_in
 from _sign_in_probe_person import StoreQuery, harness_credentials, kept, usual_copies
 
 #: The files the scratch clone copies from the checkout, as the backbone's clone holds
-#: them: the runner, and its sign-in modules, the deploy's resolver and the adapter's
-#: declaration of tool access beside it; and what the runner and the resolver load from
-#: the clone, the agents area's reader of tool access, its picker and its reader of
-#: overlay values, and the lifecycle's reader of capability records, which the picker
-#: loads.
+#: them: the runner, its sign-in modules and its temp link's, the deploy's resolver and
+#: the adapter's declaration of tool access beside it; and what the runner and the
+#: resolver load from the clone, the agents area's reader of tool access, its picker and
+#: its reader of overlay values, and the lifecycle's reader of capability records, which
+#: the picker loads.
 ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 ADAPTER_FILES = (
     RUNNER,
     "_sign_in.py",
     "_sign_in_links.py",
+    "_temp_link.py",
     "_resolve_agent.py",
     "tool-access.json",
 )

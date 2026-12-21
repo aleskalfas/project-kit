@@ -63,7 +63,7 @@ RUNNER = "run-agent.py"
 
 #: The files the probe copies from its tree into the scratch repository, each
 #: by its path from the tree's root, as the backbone's clone holds them: the
-#: runner, and its sign-in modules, the deploy's resolver and the adapter's
+#: runner, its sign-in modules and its temp link's, the deploy's resolver and the adapter's
 #: declaration of tool access beside it; and what the runner and the resolver
 #: load from the clone,
 #: the agents area's reader of tool access, its picker and its reader of
@@ -73,6 +73,7 @@ COPIED = (
     (".pkit", "adapters", "claude-code", RUNNER),
     (".pkit", "adapters", "claude-code", "_sign_in.py"),
     (".pkit", "adapters", "claude-code", "_sign_in_links.py"),
+    (".pkit", "adapters", "claude-code", "_temp_link.py"),
     (".pkit", "adapters", "claude-code", "_resolve_agent.py"),
     (".pkit", "adapters", "claude-code", "tool-access.json"),
     (".pkit", "agents", "tool_access.py"),
@@ -518,9 +519,10 @@ def facts(answer: dict[str, Any], paths: dict[str, Path], run_tools: tuple[str, 
     finished = answer.get("ending") == "finished"
     target = paths["target"].read_text(encoding="utf-8").strip()
     temp = told.get("temp", "")
-    temp_inside = bool(temp) and os.path.realpath(paths["temp"]) in (
-        os.path.realpath(temp),
-        *(str(parent) for parent in Path(os.path.realpath(temp)).parents),
+    # `mktemp` names its file by the runner's link to the temp folder, which is gone once
+    # the run ends. The file it made stays, so the fact is where that file lies.
+    temp_inside = bool(temp) and any(
+        made.name == os.path.basename(temp) for made in paths["temp"].rglob("*")
     )
     tools = report.get("tools")
     pkit_runs_backbone = told.get("pkit", "").startswith(PKIT_VERSION)
@@ -626,7 +628,7 @@ def facts(answer: dict[str, Any], paths: dict[str, Path], run_tools: tuple[str, 
         (
             "the shell's temp folder lies in the workspace",
             temp_inside,
-            f"temp {temp!r}",
+            f"temp {temp!r}, and no file of that name lies under {paths['temp']}",
         ),
     ]
 

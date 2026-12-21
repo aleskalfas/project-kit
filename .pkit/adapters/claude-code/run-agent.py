@@ -62,7 +62,10 @@ the run's own programs, for the shell alone (`read_lists`, ADR-118), switch off
 each plugin built into the harness that the adapter declares for its release
 (`BUILTIN_PLUGINS`), and deny the harness's sign-in to the run's programs
 (`sign_in_means`, ADR-120 point 2), the checked definition
-under a name unique to the run, and a closed set of flags. It reads the
+under a name unique to the run, and a closed set of flags. The harness is given
+the run's temp folder by a short link to it, since it keeps the shell's temp
+files out of a folder whose path is long (`_temp_link.py`, ADR-066 point 6).
+The runner removes the link once the run ends. It reads the
 harness's stream: a start report that does not match the run's settings, any
 plugin it lists among them, or a hook, ends the run at once. The adapter's
 README, "The agent runner", states each part.
@@ -110,6 +113,7 @@ from typing import Any
 sys.dont_write_bytecode = True
 
 import _sign_in as sign_in  # noqa: E402  # imported by name from the runner's own folder, once its bytecode is kept out of the clone
+import _temp_link as temp_link  # noqa: E402  # as the line above
 
 REQUEST_VERSION = 1
 ANSWER_VERSION = 1
@@ -346,9 +350,11 @@ KEPT_VARIABLES = (
     "ANTHROPIC_BASE_URL",
 )
 
-#: The variables that place the temp folders in the run's temp folder: the
-#: system's, and the harness's own, which places the shell's. That the shell's
-#: temp folder lies there is a probe fact (ADR-066 points 6 and 12).
+#: The variables that place the temp folders in the run's temp folder, each by
+#: a short link to it (`_temp_link.py`): the system's, which on Linux also
+#: places the sandbox's sockets, and the harness's own, which places the
+#: shell's. That the shell's temp folder lies there is a probe fact (ADR-066
+#: points 6 and 12).
 TEMP_VARIABLES = ("TMPDIR", "CLAUDE_CODE_TMPDIR")
 
 #: The system's own folders, last on a confined run's PATH.
@@ -1276,13 +1282,14 @@ def confined_environment(
     """The harness's environment in a confined run (ADR-066 point 4): only what
     the harness and the run's commands need. PATH puts the run's `pkit` first,
     then the folders of the harness and of *git*, where the runner found it,
-    then the system's. The temp variables name the run's temp folder, and the
-    marker is set. The offline marker the backbone set is kept. The harness's
-    credential scrub is never set, even where *env* sets it: on the releases
-    probed it forces the mode, and the adapter declares no release on which it
-    changes nothing else the run rests on (ADR-105 point 1). The sign-in
-    variables are kept, since the harness signs in through them, and the run's
-    settings deny them to its commands (`sign_in_means`, ADR-120 point 2)."""
+    then the system's. The temp variables name the run's temp folder as
+    *confined* does, and the marker is set. The offline marker the backbone set
+    is kept. The harness's credential scrub is never set, even where *env* sets
+    it: on the releases probed it forces the mode, and the adapter declares no
+    release on which it changes nothing else the run rests on (ADR-105 point 1).
+    The sign-in variables are kept, since the harness signs in through them, and
+    the run's settings deny them to its commands (`sign_in_means`, ADR-120 point
+    2)."""
     folders = [confined["pkit_folder"], os.path.dirname(harness)]
     if git is not None:
         folders.append(os.path.dirname(git))
@@ -2345,6 +2352,20 @@ def check_sign_in(
         raise Refused(problem)
 
 
+def short_temp(temp: str) -> str:
+    """The link the harness is given the run's temp folder *temp* by (`_temp_link.py`).
+    Refuses the run where none can be made, since the harness would then place the
+    shell's temp files outside the workspace."""
+    try:
+        return temp_link.make(temp)
+    except OSError as exc:
+        raise Refused(
+            f"the short link to the run's temp folder cannot be made in {temp_link.PARENT}: "
+            f"{exc.strerror or exc}. Without it the shell's temp folder would lie outside the "
+            "workspace (ADR-066 point 6)"
+        ) from None
+
+
 def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     """Run a confined request (ADR-066 points 2 to 6 and 9), and answer how it
     ended. The limit counts from here, so the checks before the start count
@@ -2382,7 +2403,11 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
     check_settings(settings, lists, means)
     run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
     argv = confined_command(harness, run_name, definition, settings, effort)
-    return watch(argv, workspace, run_env, request["brief"], deadline, request["limit_seconds"])
+    try:
+        run_env.update(dict.fromkeys(TEMP_VARIABLES, short_temp(confined["temp"])))
+        return watch(argv, workspace, run_env, request["brief"], deadline, request["limit_seconds"])
+    finally:
+        temp_link.remove_all()
 
 
 def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
@@ -2393,10 +2418,11 @@ def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
 
 
 def stop(signum: int, _frame: object) -> None:
-    """Asked to stop: end the harness first (`end_harness`), then exit with no
-    answer."""
+    """Asked to stop: end the harness first (`end_harness`), remove the link to its
+    temp folder, then exit with no answer."""
     for process in _harness:
         end_harness(process)
+    temp_link.remove_all()
     os._exit(128 + signum)
 
 

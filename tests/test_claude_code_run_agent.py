@@ -775,14 +775,15 @@ def _imported(path: Path) -> set[str]:
 
 
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """The runner imports the standard library and its own sign-in module beside it,
-    which imports the standard library and its search for links beside it (ADR-120)."""
-    assert _imported(RUNNER) <= {*sys.stdlib_module_names, "_sign_in"}
+    """The runner imports the standard library and, beside it, its temp link's module and
+    its sign-in module, which imports its search for links beside it (ADR-120)."""
+    assert _imported(RUNNER) <= {*sys.stdlib_module_names, "_sign_in", "_temp_link"}
     assert _imported(RUNNER.parent / "_sign_in.py") <= {
         *sys.stdlib_module_names,
         "_sign_in_links",
     }
-    assert _imported(RUNNER.parent / "_sign_in_links.py") <= set(sys.stdlib_module_names)
+    for name in ("_sign_in_links.py", "_temp_link.py"):
+        assert _imported(RUNNER.parent / name) <= set(sys.stdlib_module_names)
     assert RUNNER.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(RUNNER, os.X_OK)
 
@@ -806,13 +807,13 @@ def test_it_runs_under_the_system_python3(tmp_path: Path) -> None:
 
 
 def test_a_run_leaves_no_bytecode_beside_the_runner(tmp_path: Path) -> None:
-    """The runner imports its sign-in modules and writes no bytecode of them beside
-    itself, which a confined run's clone check would read as a breach (ADR-066
-    point 7). It runs under this interpreter, since a system's own may keep its
-    bytecode elsewhere, as macOS's does."""
+    """The runner imports the modules beside it and writes no bytecode of them there,
+    which a confined run's clone check would read as a breach (ADR-066 point 7). It runs
+    under this interpreter, since a system's own may keep its bytecode elsewhere, as
+    macOS's does."""
     adapter = tmp_path / "adapter"
     adapter.mkdir()
-    copied = (RUNNER.name, "_sign_in.py", "_sign_in_links.py")
+    copied = (RUNNER.name, "_sign_in.py", "_sign_in_links.py", "_temp_link.py")
     for name in copied:
         shutil.copy2(RUNNER.parent / name, adapter / name)
     done = subprocess.run(
