@@ -263,6 +263,10 @@ VALUE_AXIS_TYPES = ("color", PICTURE)
 #: The axes' kinds.
 AXIS_KINDS = ("value", "size")
 
+#: The word a piece names on an axis in place of a list of its modes: every mode its brand
+#: gives there (DEC-092 point 2).
+ALL = "all"
+
 #: The key of the capability's extension point on a modifier that declares an axis of the
 #: brand's own, which gives the axis's kind (DEC-004 points 1 and 2).
 KIND = "kind"
@@ -1683,12 +1687,49 @@ class Brand:
         """Every combination of the axes' modes, in key order."""
         return keys.combinations({axis.name: axis.modes for axis in self.axes.values()}, self.axes)
 
-    def combinations_of(self, named: Mapping[str, Iterable[str]]) -> list[dict[str, str]]:
+    def given_modes(self, axis: str) -> tuple[str, ...]:
+        """The modes of `axis` the brand, or a brand it builds on, gives, in the axis's order,
+        its default among them (DEC-092 point 2). A brand has every shared value axis whole,
+        whether it varies it or not, so of one it gives the default and each mode a modifier
+        along its chain gives a context; of a size axis, or an axis of its own, it gives
+        each mode it has. None of an axis it does not have."""
+        held = self.axes.get(axis)
+        if held is None:
+            return ()
+        if held.kind != "value" or held.own:
+            return held.modes
+        given = {held.default}
+        brand: Brand | None = self
+        while brand is not None:
+            given |= set(brand.sources.modifiers.get(axis, {}))
+            brand = brand.base
+        return tuple(mode for mode in held.modes if mode in given)
+
+    def modes_named(self, named: Mapping[str, Iterable[str] | str]) -> dict[str, list[str]]:
+        """The modes a piece names for each axis, `named`, with `all` read as every mode the
+        brand gives there (`given_modes`, DEC-092 point 2), so nothing past this reads the
+        word. `all` on a shared size axis the brand gives none of leaves the axis out, so it
+        is drawn at its default, as naming no mode does; on an axis that is none of the
+        brand's it names no mode, which `keys.combinations` refuses."""
+        resolved: dict[str, list[str]] = {}
+        for axis, modes in named.items():
+            if modes != ALL:
+                resolved[axis] = list(modes)
+                continue
+            given = self.given_modes(axis)
+            shared = self.scope.axes.get(axis)
+            if given or shared is None or shared.kind != "size":
+                resolved[axis] = list(given)
+        return resolved
+
+    def combinations_of(self, named: Mapping[str, Iterable[str] | str]) -> list[dict[str, str]]:
         """Every combination of the modes a piece names for each axis, `named`, an axis it
-        names none of taken at its default, in key order (`keys.combinations`). Raises
-        keys.BadKey for an axis or a mode the brand does not have. Of a shared size axis it
-        lacks, or a size of one, the refusal says the brand does not give it, since a brand
-        has a size only where it or its base gives it (DEC-021 point 2)."""
+        names none of taken at its default, in key order (`keys.combinations`), `all` read as
+        every mode the brand gives there (`modes_named`). Raises keys.BadKey for an axis or a
+        mode the brand does not have. Of a shared size axis it lacks, or a size of one, the
+        refusal says the brand does not give it, since a brand has a size only where it or its
+        base gives it (DEC-021 point 2)."""
+        named = self.modes_named(named)
         for axis, modes in named.items():
             shared = self.scope.axes.get(axis)
             if shared is None or shared.kind != "size":

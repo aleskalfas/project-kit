@@ -30,7 +30,7 @@ The words it uses:
 
 - **Whom it binds.** An agent drawing a piece. A person drawing by hand builds as they choose.
 - **The trigger,** each an open choice of form in DEC-083's terms (point 1): a new piece; a new page or part that is not another use of a layout or a component the piece already draws; a page or part the person asks to have drawn again rather than mended; a piece redesigned whole.
-- **No trigger.** A mend, which leaves the form as it stands; a change to words, facts or translations that leaves the layout as it is; a new page reusing a layout the piece draws.
+- **No trigger.** A mend, which leaves the form as it stands; a change to words, facts or translations that leaves the layout as it is; a new page reusing a layout the piece draws; a new catalogue under the brand whose values go to code as tokens, since its top gives its form ([visual-communication:DEC-089-hand-off-to-code] point 3) (refinement per [visual-communication:DEC-092-catalogue-of-cases]).
 - **Before anything is built.** Before the hand-off, the agent makes none of the piece's choices of design, such as its brand or a page's form, and writes none of its files.
 - **What it hands over.** The request as it reached the agent, with the person's words quoted where it has them, the facts it was given, and the piece where it exists. Between the person and the designer, it relays each side's words whole, adding no choice of its own.
 - **The ways out.** The rule holds unless the project has switched the designer off by an empty grant (DEC-030 point 5), or the person asks the agent to draw the piece itself, in their own message or quoted word for word, as DEC-083 has a word of the person reach the designer.

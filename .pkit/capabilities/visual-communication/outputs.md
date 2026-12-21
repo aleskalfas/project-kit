@@ -72,6 +72,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/reading.py
         - tests/fixtures/visual-communication/libraries/tests/1.0.0/components/stamp.yaml
         - .pkit/capabilities/visual-communication/scripts/_lib/scene_checks.py
+        - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
       record:
         - visual-communication:DEC-001#2
         - visual-communication:DEC-002#1
@@ -218,11 +219,17 @@ pkit:
         - visual-communication:DEC-091#5
         - visual-communication:DEC-091#6
         - visual-communication:DEC-091#7
+        - visual-communication:DEC-089#3
+        - visual-communication:DEC-092#1
+        - visual-communication:DEC-092#2
+        - visual-communication:DEC-092#4
+        - visual-communication:DEC-092#5
       artefact:
         - .pkit/capabilities/visual-communication/components.md#exposes
         - .pkit/capabilities/visual-communication/components.md#options
         - .pkit/capabilities/visual-communication/components.md#parts
         - .pkit/capabilities/visual-communication/components.md#primitives
+        - .pkit/capabilities/visual-communication/components.md#sources
         - .pkit/capabilities/visual-communication/components.md#the-facts-of-an-export
         - .pkit/capabilities/visual-communication/components.md#ties-and-connectors
         - .pkit/capabilities/visual-communication/components.md#tokens
@@ -230,6 +237,7 @@ pkit:
         - .pkit/capabilities/visual-communication/components.md#what-a-scene-holds
         - .pkit/capabilities/visual-communication/components.md#a-physical-size
         - .pkit/capabilities/visual-communication/components.md#a-copy-that-carries-the-position
+        - .pkit/capabilities/visual-communication/files.md#a-catalogues-cases
         - .pkit/capabilities/visual-communication/files.md#axes-and-modes
         - .pkit/capabilities/visual-communication/files.md#keys-of-combinations
         - .pkit/capabilities/visual-communication/files.md#picture-roles
@@ -337,7 +345,7 @@ accept-losses:
     reason: Thin.
 ```
 
-An entry matches a loss by its `plugin` and its `what` alone, whatever its `key`. The command that runs the plugin no longer prints an accepted loss, and the check no longer reports it (*Losses* in *What the check reports*).
+An entry matches a loss by its `plugin` and its `what` alone, whatever its `key`. In a catalogue, an element's trace id names its case by the case's id, `catalogue/components[button]/cases[state_disabled]/case/box`, so an accepted loss stays with its case while its component gains a state, an option or a later option word ([A catalogue's cases](files.md#a-catalogues-cases)). The command that runs the plugin no longer prints an accepted loss, and the check no longer reports it (*Losses* in *What the check reports*).
 
 ## The SVG renderer
 
@@ -814,6 +822,8 @@ The engine maps the point from the variant's pixels into the frame the picture f
 ## Written code
 
 *Written code* is a brand written out by a code writer, such as the CSS custom properties a web page reads. A project declares it in the location, as it declares a piece (DEC-002 point 1).
+
+**The picture code builds to** is a catalogue piece, beside the tokens (DEC-089 point 3, DEC-092). Its top is the foundations' `catalogue`, and its content lists each component of the design that code builds a built component from. It draws each in each case its `cases` spreads, under its label, in each language and mode the piece names, and exports as any piece ([Exports](#exports)). With `cases: full`, every language the design needs and `all` on each axis but the font profile's, it draws every case DEC-089 point 3 names, save two drawn only as the content gives them: a tie, which a listed component that holds it shows, and an option that names something in the piece. Each property a case's state or option word sets names the case as its source, `case:<id>`, so a developer finds the case by one name in every language ([A catalogue's cases](files.md#a-catalogues-cases), [Sources](components.md#sources)).
 
 ### The declaration
 

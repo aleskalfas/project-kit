@@ -46,6 +46,9 @@ pkit:
         - ADR-066
         - ADR-095
         - ADR-099
+        - "ADR-122#1"
+        - COR-078
+        - ADR-121
       artefact:
         - .pkit/cli/README.md#surface
         - .pkit/cli/README.md#agents-rules-capabilitycommand---agent-agent---json
@@ -406,8 +409,12 @@ Every checkout of a project has one agent workspace: `.agent-workspace/` at its 
   - **A repository or worktree nested inside the folder is not the folder.** When any directory from the folder down to the target holds a `.git` entry, the target is another checkout's.
   - **An existing file with more than one link is not inside either.**
 - **No shell command is the workspace's.** A redirect, a here-document or an `rm` into the folder is judged like any other shell write, the leading-`cd` strip included ("Compound commands" above). A remainder with a redirect into the folder still abstains. Write intermediate files with the file tools.
-- **Files leave through `pkit workspace remove`, never through `rm`.** The command tests each path after the shell expanded it, and removes nothing unless every path lies inside the folder ([the CLI README, `workspace remove`](../cli/README.md#workspace-remove-path---dry-run)). The permission model decides it as it decides any `pkit` command, so the workspace privilege does not cover it. Agents remove only what they wrote.
+- **Files leave through `pkit workspace remove`, never through `rm`.** The command tests each path after the shell expanded it, and removes nothing unless every path lies inside the folder ([the CLI README, `workspace remove`](../cli/README.md#workspace-remove-path---dry-run)). The permission model decides it as it decides any `pkit` command, so the workspace privilege does not cover it. Agents remove what they wrote through it, and what others wrote only through `pkit workspace clean`.
+  - Through `pkit workspace clean`, agents remove only the items the operator names at the time, or what an unattended run on the project's standing consent removes.
+  - That command also removes finished worktrees, worktrees untouched for 14 days and entries untouched for 14 days. It parks a worktree's uncommitted changes, and the runtime files its components declare to park, first, which `pkit workspace restore` brings back. What else it removes is gone for good. It is no security boundary ([the CLI README, "Workspace commands"](../cli/README.md#workspace-commands)).
+  - A folder entry with `.pkit-keep` at its top is never removed for its age unless the operator's word sets its marker aside by name.
 - **Removing without asking:** under the rule on destructive operations in `.pkit/rules/core.md`, removing what an agent made itself needs no confirmation, where a check shows nothing is lost. One such removal is of the agent's own intermediate file, by its path. Another is of the worktree of a branch whose tip a merge into the default branch took. That worktree holds its own workspace, so the agent removes the worktree without asking only once the workspace holds nothing others wrote.
+  - An unattended run of `pkit workspace clean` on a standing consent the default branch holds needs no confirmation either (COR-078). That holds for the kinds it consents to, and for nothing a caller names. A run on the operator's word removes only the items that word names.
 - **A capability's lasting state lies under its own name.** The folder is shared by every agent working in the checkout. A capability keeps state that must last under a direct child named after itself, as project-management keeps its drift queue. The removal command refuses any path at or under such a child.
 - **Realized by the hook, never as a session-wide rule.** The projection reports a `workspace` grant as `runtime`, never as a native allow. An adapter whose harness does not already approve the folder emits the narrowest path-scoped rule its harness offers, and one whose harness does emits nothing.
 - **In Claude Code:** [the Claude Code adapter's README, "The agent workspace"](../adapters/claude-code/README.md#the-agent-workspace), says which of the two Claude Code does. It also says that the adapter's enforcement declaration names the dimension `path-scoped-allow`.
@@ -480,7 +487,7 @@ A command that starts agents nobody can answer during their runs may confine eac
 **The run's privileges take the catalog's entry shape, with three forms of their own,** which only a run fills in. They live in the run's file and never in the session catalog:
 
 - `args`: the words a command starts with after its `cmd`, where `{working-copy}` and `{workspace}` stand for the run's folders, as in `git -C {working-copy} log`. A path-scoped privilege names those folders too.
-- `kit`: `reading`, the backbone's reading commands, or `queries`, each command another installed component declares a query, as `pkit <component or alias> <command>`. The backbone fills in both from the commit.
+- `kit`: `reading`, the backbone's reading commands, or `queries`. `queries` gives each command another installed component declares a query with `query-contract: true`, as `pkit <component or alias> <command>`. The backbone fills in both from the commit. `reading` leaves out `pkit connections run`, so it starts no command that reads over the network.
 - `except`: a call the rest of the recognizer matches, or every call where it has no other key, that none of the named privileges recognizes.
 
 **How the projection holds each deny.** The first deny becomes an allowlist: each privilege it leaves open, in a native rule's form. The other denies are the run's floor, and the session model's denies for every agent or for the run's agent. Each is held in one of two ways:

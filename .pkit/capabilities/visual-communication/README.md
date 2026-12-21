@@ -79,6 +79,7 @@ pkit:
         - .pkit/capabilities/visual-communication/releases/starter/releases.yaml
         - .pkit/capabilities/visual-communication/design-knowledge/README.md
         - .pkit/capabilities/visual-communication/schemas/review.schema.json
+        - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
       record:
         - visual-communication:DEC-001#1
         - visual-communication:DEC-001#3
@@ -175,9 +176,14 @@ pkit:
         - visual-communication:DEC-087#4
         - visual-communication:DEC-087#5
         - visual-communication:DEC-087#6
+        - visual-communication:DEC-092#1
+        - visual-communication:DEC-092#2
+        - visual-communication:DEC-092#3
+        - visual-communication:DEC-092#6
       artefact:
         - .pkit/capabilities/visual-communication/files.md#contents
         - .pkit/capabilities/visual-communication/files.md#a-piece
+        - .pkit/capabilities/visual-communication/files.md#a-catalogues-cases
         - .pkit/capabilities/visual-communication/files.md#a-series
         - .pkit/capabilities/visual-communication/files.md#the-brief
         - .pkit/capabilities/visual-communication/files.md#picture-files
@@ -317,7 +323,7 @@ A library the capability ships reaches the location only through [`pkit visual a
 
 The skill `visual-author` walks steps 1 to 6 with you, or with the agent that draws for you, such as [the designer](#the-designer). `pkit sync` deploys it with the other skills, in Claude Code as `.claude/skills/visual-author/` ([the Claude Code adapter's README, `deploy-skills.sh`](../../adapters/claude-code/README.md#deploy-skillssh)). Its `piece.md` starts a piece, and its `build-loop.md` renders, checks, reads and mends it until it can stop.
 
-**Who designs a new piece.** An agent other than the designer that draws for you hands a new piece, or a page or part in a new form, to [the designer](#the-designer) before it builds anything, unless the project switched the designer off or you ask the agent to draw the piece itself. An agent that cannot start the designer asks whoever dispatched it to, and builds nothing meanwhile. Drawing by hand, you build as you choose ([visual-communication:DEC-090-new-piece-to-designer] points 1 and 2).
+**Who designs a new piece.** An agent other than the designer that draws for you hands a new piece, or a page or part in a new form, to [the designer](#the-designer) before it builds anything, unless the project switched the designer off or you ask the agent to draw the piece itself. An agent that cannot start the designer asks whoever dispatched it to, and builds nothing meanwhile. Drawing by hand, you build as you choose ([visual-communication:DEC-090-new-piece-to-designer] points 1 and 2). A new catalogue under the brand whose values go to code as tokens needs no hand-off: its form is its top's, the foundations' `catalogue`, so an agent starting one makes no choice of form ([visual-communication:DEC-092-catalogue-of-cases] point 6).
 
 1. **Bring the libraries.** [`pkit visual add <library>`](#pkit-visual-add-library) copies a library the capability ships, such as the foundations, into the location's library folder, at its place under the owner `standard`, and lists it in `libraries/libraries.yaml`. Start each library of the project's own with [`pkit visual start <place>`](#pkit-visual-start-place), such as `acme/brand` or `acme/parts`: it makes the owner, writes the library's first version and lists it ([The library folder](files.md#the-library-folder)). An owner may hold owners, such as a platform's games: `pkit visual start boardgame/chess/brand` makes `chess` under `boardgame`, and its brand builds on `boardgame/brand` where that brand lies. [`pkit visual owners`](#pkit-visual-owners) lists the owners as a tree, and [`pkit visual move`](#pkit-visual-move-source-target) moves a library or an owner to another place, its name kept. A piece needs a brand: bring the neutral brand, or start the project's own ([Brands](files.md#brands)).
 2. **Write the piece.** A piece is a folder under `pieces/`: its `piece.yaml` names its libraries, languages, modes and exports, and its content names the components that draw it ([A piece](files.md#a-piece)). It names a part by its place, such as `standard/parts/card`, or `boardgame/chess/parts/piece` for a part of a nested owner's, and its brand and notations by their places, such as `standard/brand`. A two-segment reference, such as `starter/card`, still reads by the library's name, and so does a brand or a notation named in one word. Its lock keeps the libraries' names ([A part by its place](components.md#a-part-by-its-place)). [`pkit visual new <piece>`](#pkit-visual-new-piece) stamps its first files from your choices, and you fill its content and its brief. A picture it shows, such as a photo, lies in its `pictures/` folder ([Picture files](files.md#picture-files)). Its brief, where it keeps one, says what each page must show and why its design is as it is ([The brief](files.md#the-brief)).
@@ -327,7 +333,7 @@ The skill `visual-author` walks steps 1 to 6 with you, or with the agent that dr
 6. **Commit the piece's folder:** `piece.yaml`, the content, its brief, its `pictures/` and `findings.yaml` ([The findings record](checks.md#the-findings-record)). The previews stay local to the clone ([The clone's local folder](files.md#the-clones-local-folder)).
 7. **Hand it out,** once you judge that it ships. That call is yours, and no agent or review makes it ([visual-communication:DEC-070-ship-call-and-one-round] point 1). `pkit visual export <piece>` makes a numbered export in each format the piece declares, and records the version in the piece's `exports.yaml`. Commit `exports.yaml`; the exported files stay local until they are handed out ([Exports](outputs.md#exports)). A published piece's export also writes its current copy, the unnumbered files a page links to. Commit that too ([The current copy](outputs.md#the-current-copy)).
 
-A brand's values reach code the same way: a declaration under the location's `code/` folder names the brand and where the code goes, and `pkit visual write-code <name>` writes it ([Written code](outputs.md#written-code)).
+A brand's values reach code the same way: a declaration under the location's `code/` folder names the brand and where the code goes, and `pkit visual write-code <name>` writes it ([Written code](outputs.md#written-code)). The picture code builds its components to is a catalogue piece, whose top is the foundations' `catalogue`: its content lists the components, and its `cases` says whether it spreads their states and options, alone or together, in each language and mode the piece names, `all` naming every mode the brand gives on an axis ([A catalogue's cases](files.md#a-catalogues-cases)).
 
 ## Guarding a series' numbers
 

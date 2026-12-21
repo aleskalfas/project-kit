@@ -97,8 +97,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from _lib import catalogue, names, signs
 from _lib import formula as fm
-from _lib import names, signs
 from _lib.env import Env
 from _lib.findings import ATTENTION, FACT, Finding
 from _lib.layout import (
@@ -313,6 +313,7 @@ def compute_scene(
     facts: Facts,
     sizes: Sizes | None = None,
     choice: Choice | None = None,
+    cases: catalogue.Settings | None = None,
 ) -> SceneResult:
     """The scene of a piece in one language and size combination, with what computing it
     found. `facts` fills the facts of its export, and no caller takes one by default (DEC-016
@@ -320,9 +321,10 @@ def compute_scene(
     (DEC-021 point 3); none where it is not given. `choice` says which drawing draws each
     instance of a layout, the piece's for every scene, and the scene states, at the piece,
     each instance it leaves to its top's own drawing (DEC-034 point 6); with none, every
-    top draws its own layouts. Raises `MissingFont`, or `MissingGlyph`, before anything is
-    laid out."""
-    ctx = Context(env, language, facts, sizes, choice)
+    top draws its own layouts. `cases` are the piece's settings of the cases its catalogue
+    draws, each listed component's normal case alone where it is not given (DEC-092 point
+    2). Raises `MissingFont`, or `MissingGlyph`, before anything is laid out."""
+    ctx = Context(env, language, facts, sizes, choice, cases)
     for trace, why in sorted(ctx.choice.refused.items()):
         message = (
             f"{trace} is drawn by its top's own drawing, in every language and at every size: "

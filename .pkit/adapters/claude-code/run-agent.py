@@ -121,6 +121,11 @@ HARNESS = "claude"
 #: own environment, and sets it in the harness's. Nothing else sets or unsets it.
 MARKER = "PKIT_AGENT_RUN"
 
+#: The part of the offline marker a command reads. The backbone's run command
+#: sets it for a confined run, and the runner keeps it in the harness's
+#: environment, so the run is held offline (ADR-122 point 1).
+OFFLINE = "PKIT_OFFLINE"
+
 #: The keys of an unconfined request, `local_settings_from` among them where
 #: the caller asks for the person's local settings, and `seat_permissions` for
 #: a run in a reviewer's clone (ADR-102 point 3). Any other key is refused.
@@ -1324,12 +1329,12 @@ def confined_environment(
     the harness and the run's commands need. PATH puts the run's `pkit` first,
     then the folders of the harness and of *git*, where the runner found it,
     then the system's. The temp variables name the run's temp folder, and the
-    marker is set. The harness's credential scrub is never set, even where
-    *env* sets it: on the releases probed it forces the mode, and the adapter
-    declares no release on which it changes nothing else the run rests on
-    (ADR-105 point 1). The sign-in variables are kept, since the harness signs
-    in through them, and the run's settings deny them to its commands
-    (`sign_in_means`, ADR-120 point 2)."""
+    marker is set. The offline marker the backbone set is kept. The harness's
+    credential scrub is never set, even where *env* sets it: on the releases
+    probed it forces the mode, and the adapter declares no release on which it
+    changes nothing else the run rests on (ADR-105 point 1). The sign-in
+    variables are kept, since the harness signs in through them, and the run's
+    settings deny them to its commands (`sign_in_means`, ADR-120 point 2)."""
     folders = [confined["pkit_folder"], os.path.dirname(harness)]
     if git is not None:
         folders.append(os.path.dirname(git))
@@ -1337,7 +1342,10 @@ def confined_environment(
     kept = {
         key: value
         for key, value in env.items()
-        if key in KEPT_VARIABLES or key in SIGN_IN_VARIABLES or key.startswith("LC_")
+        if key in KEPT_VARIABLES
+        or key in SIGN_IN_VARIABLES
+        or key.startswith("LC_")
+        or key == OFFLINE
     }
     return {
         **kept,

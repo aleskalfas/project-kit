@@ -43,8 +43,13 @@ name: checks
 # (visual-communication DEC-024 point 5). `checks` does not wait on it.
 
 on:
+  # A pull request into `main`, or into an integration branch, `integration/<slug>`
+  # (project-management DEC-013), runs the same checks, so a Task built on an
+  # integration branch lands on a passing `checks` too. What the run reads from its
+  # base, the decider and the selector, it reads from the pull request's own base,
+  # whichever of the two it is. A push and the merge queue stay on `main`.
   pull_request:
-    branches: [main]
+    branches: [main, "integration/**"]
     # `labeled`/`unlabeled` so the changeset guard's `skip-changeset` escape
     # hatch actually re-runs the check when the label is added/removed.
     types: [opened, synchronize, reopened, labeled, unlabeled]

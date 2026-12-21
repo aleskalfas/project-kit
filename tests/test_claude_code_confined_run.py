@@ -1757,6 +1757,19 @@ def test_the_runner_leaves_the_credential_scrub_out_even_where_its_own_environme
     assert passed["ANTHROPIC_API_KEY"] == "a-key"
 
 
+@pytest.mark.parametrize("value", ["1", ""])
+def test_the_runner_keeps_the_offline_marker_the_backbone_set(
+    runner: ModuleType, scene: Scene, value: str
+) -> None:
+    """The backbone's run command holds a confined run offline; the runner keeps the
+    marker in the harness's environment, so every process of the run inherits it
+    (ADR-122 point 1)."""
+    scene.harness([INIT, RESULT])
+    request = runner.read_request(json.dumps(scene.request()))
+    runner.run(request, {**scene.env(), "PKIT_OFFLINE": value})
+    assert scene.record()["env"]["PKIT_OFFLINE"] == value
+
+
 def test_the_harness_starts_in_the_workspace_with_the_brief_on_stdin(
     runner: ModuleType, scene: Scene
 ) -> None:
