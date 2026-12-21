@@ -1101,6 +1101,46 @@ def test_a_sign_in_file_under_the_home_opens_no_route(
     assert {"path": os.path.realpath(scene.home / ".aws"), "mode": "deny"} in denied
 
 
+@pytest.mark.parametrize(
+    ("folder", "means"),
+    [(False, "credential-setting"), (True, "credential-setting-folder")],
+)
+def test_a_link_under_the_home_to_a_sign_in_outside_it_needs_its_deny_confirmed(
+    runner: ModuleType,
+    scene: Scene,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    folder: bool,
+    means: str,
+) -> None:
+    """The run's reads close what lies under the home, and not the file or the folder a
+    link there leads to (ADR-120 point 3)."""
+    real = tmp_path / "elsewhere" / "sign-in"
+    env = scene.env()
+    if folder:
+        real.mkdir(parents=True)
+        link = scene.home / ".aws"
+    else:
+        real.parent.mkdir()
+        real.write_text("{}", encoding="utf-8")
+        link = scene.home / "key.json"
+        env["GOOGLE_APPLICATION_CREDENTIALS"] = str(link)
+    link.symlink_to(real)
+    request = runner.read_request(json.dumps(scene.request()))
+    monkeypatch.setattr(
+        runner.sign_in, "DECLARATION", _declaring(runner, but=("file-to-shell", means))
+    )
+    scene.harness([INIT, RESULT])
+    with pytest.raises(runner.Refused) as refused:
+        runner.run(request, env)
+    assert f"a sign-in file or folder, to a command of the shell ({link})" in str(refused.value)
+    assert not scene.started()
+    monkeypatch.setattr(runner.sign_in, "DECLARATION", _declaring(runner))
+    assert runner.run(request, env)["ending"] == "finished"
+    denied = [entry["path"] for entry in _settings(scene)["sandbox"]["credentials"]["files"]]
+    assert {str(link), os.path.realpath(real)} <= set(denied)
+
+
 # --- the agent's definition ---------------------------------------------------------------
 
 

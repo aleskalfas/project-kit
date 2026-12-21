@@ -17,11 +17,11 @@ confined run, before the harness starts, it asks:
 - **the credential setting's shape** (`CREDENTIALS_SCHEMA`, `denied_problems`), which the
   runner's check of the run's settings holds it to.
 
-A route a confined run's reads close is not open: a sign-in file under the home folder
-and outside the folders the run's shell reads, which the shell and the file tools never
-read (ADR-118 point 2). The probe of a confined run confirms those reads on each release
-of the tested range (ADR-066 point 12), which the runner checks first, so that means
-needs no confirmation here.
+A route a confined run's reads close is not open: a sign-in file under the home folder,
+by its path and by its real path, and outside the folders the run's shell reads, which
+the shell and the file tools never read (ADR-118 point 2). The probe of a confined run
+confirms those reads on each release of the tested range (ADR-066 point 12), which the
+runner checks first, so that means needs no confirmation here.
 
 Standard library only, and Python 3.9's, as the runner.
 """
@@ -394,7 +394,7 @@ def _file_route(path: str, shell_reads: list[str], home: str) -> tuple[OpenRoute
                 "where no deny binds the shell (ADR-118 point 3)"
             )
     homes = spellings(home)
-    if any(within(spelling, place) for spelling in spelled for place in homes):
+    if all(any(within(spelling, place) for place in homes) for spelling in spelled):
         return None, ""
     kind = "credential-setting-folder" if os.path.isdir(path) else "credential-setting"
     return OpenRoute("file-to-shell", kind, path), ""
@@ -407,9 +407,10 @@ def confined_routes(
     before the harness starts (ADR-120 point 3), and the sign-in files no deny closes:
     one inside a folder the run's shell reads (*shell_reads*, each spelling), where the
     shell's reads take precedence over the denies, and one whose path a rule would read
-    as a pattern. A sign-in file elsewhere under the home folder opens none, since the
-    run's reads close it (ADR-118 point 2), and none reaches the file tools, which read
-    the clone alone (ADR-118 point 1), itself among the shell's folders."""
+    as a pattern. A sign-in file elsewhere under the home folder, in each spelling, opens
+    none, since the run's reads close it (ADR-118 point 2), and none reaches the file
+    tools, which read the clone alone (ADR-118 point 1), itself among the shell's
+    folders."""
     found = platform_of(platform)
     variables, proxies = _carried(env)
     routes: list[OpenRoute] = []
