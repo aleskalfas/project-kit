@@ -199,8 +199,11 @@
           "$ref": "#/$defs/non-empty-string"
         },
         "query-contract": {
-          "description": "The one constant declaration that this command honours the query contract (COR-050 point 2 and ADR-057 point 3; the literal is ADR-058's): bounded, deterministic, read-only, needing no network. Required on the command a validator names (validation runs it as a query, COR-055 point 3), and on every query command a capability registers. It grants nothing and is trusted, not enforced.",
-          "const": true
+          "description": "The one constant declaration that this command honours the query contract (COR-050 point 2 and ADR-057 point 3; the literal is ADR-058's), in one of two values. `true` declares the offline contract: bounded, deterministic, read-only, needing no network. Required on the command a validator names (validation runs it as a query, COR-055 point 3), and on every query command a capability registers. `networked` declares the networked contract instead: bounded, changing nothing in the project or in the system it reads, adding no variation of its own, and reading over the network (COR-077 points 1 and 2; ADR-122 point 1). Only a command a slot's entry names may carry it, on a slot that accepts commands that read over the network; never a validator's, a command filler's, a resolver's or a write category's default query (checked in Python). It grants nothing and is trusted, not enforced.",
+          "enum": [
+            true,
+            "networked"
+          ]
         },
         "reads": {
           "description": "What a data point's command filler reads beyond the working tree (COR-052 point 6): `history` — the current history, read from HEAD — and `settled` — the default branch, as the backbone resolves it, never a base named for one run. Absent: the working tree only. Declared by the capability and trusted; it reads them through the backbone's reading commands and does not compare the branch at hand with settled state. The status report and `pkit validate` name each declared state and the commit it was read at; a filler that declares `settled` is not started while the default branch resolves to no commit, unless — in a repository with no remote — it has none yet. Taken only with the query-contract declaration.",
@@ -339,6 +342,19 @@
         },
         "mandatory": {
           "$ref": "#/$defs/mandatory"
+        },
+        "networked": {
+          "description": "That the point accepts commands that read over the network (COR-077 point 1; ADR-122 point 2): an entry may name a command that carries the declaration's networked value, `query-contract: networked`, which the means then starts without the part of the offline marker a command reads, save in a call held offline. Only a point whose companion schema marks the fields of a command its entries name takes it (checked in Python). `person-decision` says whether the point's answer backs a gate a person's decision passes; where it does, the schema's marks must admit no project's own file (`project-files: false`, checked in Python). Part of the point's contract at its version: two providers of one point at one version must declare the same, and withdrawing it, or turning it to `person-decision: true`, raises the version.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "person-decision"
+          ],
+          "properties": {
+            "person-decision": {
+              "type": "boolean"
+            }
+          }
         },
         "question": {
           "description": "The point's question (COR-061): a command of this component's that asks the person about the point and records each answer they give. Must exist in `commands:` and must not declare the query contract, since it writes (checked in Python). The backbone runs it at the end of a capability's install or upgrade and of a transition of the backbone, only where standard input and standard output are both terminals, and prints `pkit <component> <command>` to run later where they are not. Sync never runs it.",

@@ -60,6 +60,7 @@ pkit:
         - "COR-079#6"
         - "ADR-110#7"
         - "ADR-118#2"
+        - "ADR-122#1"
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -342,13 +343,14 @@ A start report that does not match the run's settings ends the run at once, as `
   - **What it misses:** a process that left that tree before the limit, as a daemon does. The adapter's README says so.
   - **The backbone's margin:** thirty seconds past the limit, for the runner to end the harness and answer. Then the backbone asks the runner to stop with `SIGTERM`, and kills it two seconds later.
   - **Asked to stop,** a runner ends the harness the same way.
-- **The environment.** It does not pass on the backbone's own variables for its run of the runner.
+- **The environment.** It does not pass on the backbone's own variables for its run of the runner, save `PKIT_OFFLINE` for a confined run (below).
 - **The marker.** It refuses when `PKIT_AGENT_RUN` is in its own environment, even empty. It sets `PKIT_AGENT_RUN=1` in the harness's environment, in both forms. So no route around the backbone's run command starts an agent from a run.
 - **For a confined run,** each of these, as its adapter's README states:
   - the harness's version within the range its author tested the confined form on, and the platform's sandbox, or a refusal
   - only its own settings, and a checked definition
   - no flag, setting, definition field or variable that bypasses the run's rules
   - the run's rules as native rules, which fail closed
+  - the part of the offline marker a command reads, `PKIT_OFFLINE`, kept in the harness's environment where the backbone set it. So the run is held offline.
   - the shell writing only the workspace, and reaching no host
 
 What the backbone does around a confined run, and the command itself, are [the CLI reference's, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. The Claude Code adapter's runner is `run-agent.py` ([its README, "The agent runner"](claude-code/README.md#the-agent-runner-run-agentpy)).

@@ -44,7 +44,9 @@ yields the same `Wiring`, finding for finding. It computes:
 - the accepted points nothing fills, the **mandatory** marks left unmet, and
   the **mandatory cycles** marks facing each other form (point 6);
 - the schema **fingerprints** two installed providers of one qualified point
-  and version must agree on (point 5) — computed, compared, stored nowhere;
+  and version must agree on (point 5) — computed, compared, stored nowhere —
+  and, for a data point, the acceptance of commands that read over the network
+  they must agree on alike (ADR-122 point 4);
 - the **version relations** (`Relation`): `requires_backbone` against the
   installed backbone, capability dependency ranges against installed versions
   (COR-030), contributions and subscriptions against point versions,
@@ -117,6 +119,7 @@ from project_kit.package_validate import (
     ROLE_QUALIFIER,
     Severity,
     installed_package_files,
+    person_decision,
     relative_path_problem,
     role_of,
 )
@@ -226,6 +229,14 @@ class Installed:
 
 
 @dataclass(frozen=True)
+class Networked:
+    """A data point's acceptance of commands that read over the network, and
+    whether its answer backs a gate a person's decision passes (ADR-122 point 2)."""
+
+    person_decision: bool
+
+
+@dataclass(frozen=True)
 class Point:
     """A point one installed provider defines (COR-053 point 2)."""
 
@@ -242,6 +253,7 @@ class Point:
     fingerprint: str | None = None  # sha256 of the canonical companion schema, when readable
     description: str | None = None  # the declaration's prose; read by people, never parsed
     question: str | None = None  # data: the definer's command that asks the person (COR-061)
+    networked: Networked | None = None  # data: its acceptance, where it declares one (ADR-122)
 
     @property
     def policy(self) -> str | None:
@@ -870,6 +882,7 @@ def resolve(
         findings.extend(_point_findings(point, files, config))
     findings.extend(_cycle_findings(bindings, declarations, active_of, files))
     findings.extend(_fingerprint_findings(declarations, files))
+    findings.extend(_acceptance_findings(declarations, files))
     range_findings, checked = _range_findings(declarations, backbone_version)
     findings.extend(range_findings)
     checked[Relation.POINT_VERSION] = _count_versioned(bindings, dependency=False)
@@ -1311,6 +1324,42 @@ def _fingerprint_findings(declarations: Declarations, files: Mapping[str, Path])
     return findings
 
 
+def _acceptance_findings(declarations: Declarations, files: Mapping[str, Path]) -> list[Finding]:
+    """Two installed providers of one data point at one version must declare the
+    same acceptance of commands that read over the network, the person's
+    decision included, as they must define the same companion schema (ADR-122
+    point 4); compared here, where and as the schemas are."""
+    groups: dict[tuple[str, int], list[Point]] = {}
+    for point in declarations.points:
+        if point.kind is PointKind.DATA:
+            groups.setdefault((point.address, point.version), []).append(point)
+    findings: list[Finding] = []
+    for (address, version), points in sorted(groups.items()):
+        if len({p.networked for p in points}) < 2:
+            continue
+        for point in sorted(points, key=lambda p: p.provider):
+            others = _list(sorted(p.provider for p in points if p.provider != point.provider))
+            findings.append(
+                Finding(
+                    files[point.provider],
+                    f"{point.pointer}/networked",
+                    Severity.ERROR,
+                    f"{point.provider!r} and {others} define {address!r} at version {version} "
+                    f"with different acceptances of commands that read over the network "
+                    f"({_acceptance(point.networked)} here); providers of one qualified point "
+                    f"and version must agree — raise the version on the side that changed, or "
+                    f"align the declarations (ADR-122 point 4).",
+                )
+            )
+    return findings
+
+
+def _acceptance(networked: Networked | None) -> str:
+    if networked is None:
+        return "none"
+    return f"networked, person-decision {str(networked.person_decision).lower()}"
+
+
 # --- findings: the version ranges -------------------------------------------------
 
 
@@ -1488,6 +1537,7 @@ def _points_of(component: Installed) -> list[Point]:
                     fingerprint=_fingerprint(component.component_dir, schema),
                     description=_optional_str(raw, "description"),
                     question=_optional_str(raw, "question") if kind is PointKind.DATA else None,
+                    networked=_networked(raw) if kind is PointKind.DATA else None,
                 )
             )
     return points
@@ -1538,6 +1588,13 @@ def _counterparts_of(component: Installed) -> list[Counterpart]:
                 )
             )
     return out
+
+
+def _networked(raw: Mapping[str, Any]) -> Networked | None:
+    """A data point's acceptance of networked commands, read by the one parser
+    validation reads it by (`package_validate.person_decision`)."""
+    decides = person_decision(raw)
+    return Networked(decides) if decides is not None else None
 
 
 def _point_version(value: Any) -> int | None:

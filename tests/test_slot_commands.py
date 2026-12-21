@@ -365,6 +365,7 @@ def test_a_declared_command_answers_within_its_bound_its_output_passed_whole(
     assert (envelope["point"], envelope["entry"], envelope["passed_bound"]) == (BUNDLES, "py", None)
     assert envelope["read"] == {
         "bound": 10,
+        "networked": False,
         "command": {"capability": BUNDLE, "reference": "check"},
         "file": None,
     }
@@ -610,7 +611,7 @@ def test_a_projects_file_runs_as_the_working_tree_holds_it(repo: AdopterRepo) ->
     _filler(repo, [_mine()])
     code, envelope, stderr = _run("project.mine", bound="20")
     assert code == 0 and envelope is not None
-    assert envelope["read"] == {"bound": 10, "command": None, "file": MINE}
+    assert envelope["read"] == {"bound": 10, "networked": False, "command": None, "file": MINE}
     assert envelope["bound"] == {"seconds": 20, "source": "consumer"}
     assert envelope["output"] == '["as the tree holds it"]\n'
     assert f"runs the project's file '{MINE}'" in stderr.splitlines()[0]
