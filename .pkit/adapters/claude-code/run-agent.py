@@ -11,7 +11,8 @@ and nowhere in a capability.
 `agent`, `brief`, `limit_seconds`, `effort` (a level or null), and either
 `folder` (the unconfined form, the review command's runs and a drift command's
 run a person watches, ADR-066 point 10) or `confined` (the confined form, which
-every fixer's run takes where the harness holds it). With `folder`, the request
+every fixer's run takes where the harness holds it) with `carried_rules`, the
+text the agent's instructions end with (ADR-123). With `folder`, the request
 may carry `local_settings_from`, the person's checkout, and, for a run in a
 reviewer's clone, `seat_permissions` (ADR-102 point 3). A request that carries
 any other key is refused, never run without it.
@@ -53,7 +54,9 @@ read past the clone, when the harness's version lies outside `TESTED_RANGE`
 platform has no sandbox the harness can use, when a route to the harness's
 sign-in stays open that no means the adapter declares closes (`check_sign_in`,
 ADR-120 point 3), when this runner is not the working copy's own, when the
-agent's definition fails its check, when a folder of the run's own programs
+agent's definition fails its check, when that definition with the project's
+operational rules at its end is too long for one argument
+(`_carried_rules.py`, ADR-123), when a folder of the run's own programs
 would open the person's files (ADR-118 point 2), or when the run's settings fail
 the part of the harness's settings schema the runner writes. It then starts the
 harness in the run's workspace with only the run's settings, which lift the
@@ -109,7 +112,8 @@ from typing import Any
 # them, as a breach (ADR-066 point 7), so nothing this runner imports writes one.
 sys.dont_write_bytecode = True
 
-import _sign_in as sign_in  # noqa: E402  # imported by name from the runner's own folder, once its bytecode is kept out of the clone
+import _carried_rules as carried_rules  # noqa: E402  # imported by name from the runner's own folder, once its bytecode is kept out of the clone
+import _sign_in as sign_in  # noqa: E402  # likewise
 
 REQUEST_VERSION = 1
 ANSWER_VERSION = 1
@@ -146,8 +150,8 @@ REQUEST_KEYS = frozenset(
 UNCONFINED_KEYS = frozenset({"folder", "local_settings_from", "seat_permissions"})
 
 #: The keys of a confined request: the unconfined form's, without
-#: `UNCONFINED_KEYS`, with `confined`.
-CONFINED_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {"confined"}
+#: `UNCONFINED_KEYS`, with `confined` and the carried rules (ADR-123 point 2).
+CONFINED_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {"confined", carried_rules.KEY}
 
 #: The keys of a request's `seat_permissions`: the seat's clone whose settings
 #: file gives the run's rules, and the folder the runner writes them in.
@@ -643,6 +647,9 @@ def read_request(text: str) -> dict[str, Any]:
         raise Refused("the brief is empty, or not text")
     if confined:
         request["confined"] = read_confined(request["confined"])
+        problem = carried_rules.request_problem(request)
+        if problem is not None:
+            raise Refused(problem)
     else:
         folder = request.get("folder")
         if (
@@ -1729,7 +1736,12 @@ def confined_command(
     effort: str | None,
 ) -> list[str]:
     """The confined form's command line: the closed set's flags, each with
-    the value it always takes, and nothing else."""
+    the value it always takes, and nothing else. Refuses a definition too long for one
+    argument (ADR-123 point 5)."""
+    agents = carried_rules.argument({run_name: definition})
+    problem = carried_rules.argument_problem(agents)
+    if problem is not None:
+        raise Refused(problem)
     argv = [
         harness,
         "-p",
@@ -1738,7 +1750,7 @@ def confined_command(
         "--settings",
         json.dumps(settings),
         "--agents",
-        json.dumps({run_name: definition}),
+        agents,
         "--agent",
         run_name,
         "--permission-mode",
@@ -2381,6 +2393,7 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
     settings = run_settings(confined, env, version, git, means)
     check_settings(settings, lists, means)
     run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
+    definition = carried_rules.added_to(definition, request[carried_rules.KEY])
     argv = confined_command(harness, run_name, definition, settings, effort)
     return watch(argv, workspace, run_env, request["brief"], deadline, request["limit_seconds"])
 

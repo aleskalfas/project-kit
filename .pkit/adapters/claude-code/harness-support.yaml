@@ -122,8 +122,12 @@ requirements:
       sets `omitClaudeMd`; in a run with `--bare` or `--safe-mode`; for a file
       that `claudeMdExcludes` or `managed-only` drops; or in a session started
       below the project's root whose person declined the external imports.
-      Unobserved: whether a session in a worktree under `.claude/worktrees/`
-      also loads the main checkout's files beside its own. The adopter keeps
+      A confined run loads no CLAUDE.md, and holds every layer's rules all the
+      same: the adapter's runner ends the agent's instructions with them
+      (ADR-123). Unobserved: whether a session in a worktree under
+      `.claude/worktrees/` also loads the main checkout's files beside its own,
+      and whether a confined run's rules hold after the harness shortens its
+      context. The adopter keeps
       CLAUDE.md and the index out of `claudeMdExcludes`, dispatches the
       methodology's work to definitions that do not set `omitClaudeMd`, and
       approves the external imports where sessions start below the root.
@@ -134,12 +138,12 @@ requirements:
       Claude Code's documentation of memory files, subagents, settings and the
       Agent SDK, read on 29 October 2026. No session has been observed holding
       an imported capability file yet, so the answer vouches for no version.
-      Apart from the cost, a known gap of the adapter's own runner: it passes
-      `--setting-sources ""`, so a confined run holds no layer's rules, core's
-      included, and neither does a builder's working run, which loads no
-      settings file either. The gap comes from how the adapter starts a run,
-      not from the harness, so nothing an adopter keeps closes it; #2352 takes
-      it up.
+      Apart from the cost, a known gap of the adapter's own runner: a builder's
+      working run, not built yet, loads no settings file, so it holds no
+      layer's rules, core's included, until its instructions carry them as a
+      confined run's do. The gap comes from how the adapter starts a run, not
+      from the harness, so nothing an adopter keeps closes it; #2290 takes it
+      up.
   session-agent-withheld-tools:
     grade: at-cost
     cost: >-

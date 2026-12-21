@@ -2,7 +2,8 @@
 
 - the request reaches the runner the clone registers, from the clone's root, in
   the confined form: no folder, the `confined` block with the run's folders, the
-  run's rules and its exclusions, and the brief's markers replaced;
+  run's rules and its exclusions, the project's operational rules, and the brief's
+  markers replaced; a run that cannot carry those rules whole starts no runner;
 - the clone shares no object with the person's repository, and fetches a commit
   only a remote-tracking reference holds;
 - the check finds a changed tracked file, a new ignored file, a moved and a new
@@ -44,7 +45,14 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
-from project_kit import agent_confinement, agent_runs, backbone_folders, permissions, provisioning
+from project_kit import (
+    agent_confinement,
+    agent_runs,
+    backbone_folders,
+    carried_rules,
+    permissions,
+    provisioning,
+)
 from project_kit import recorded_processes as rp
 from project_kit.agent_confinement import names_git
 from project_kit.agent_runs import Request, run_agent
@@ -230,7 +238,11 @@ def test_a_confined_run_reaches_the_clones_runner_in_the_confined_form(
         "limit_seconds",
         "effort",
         "confined",
+        "carried_rules",
     }
+    assert request["carried_rules"] == carried_rules.compose(
+        project.root, project.commit, "stub-harness"
+    )
     assert (request["schema_version"], request["agent"]) == (1, AGENT)
     assert clone.parent.parent == project.run_root
     assert confined == {
@@ -274,6 +286,25 @@ def test_a_confined_run_reaches_the_clones_runner_in_the_confined_form(
         "excluded": [],
         "refusal_cause": None,
     }
+
+
+def test_a_run_that_cannot_carry_the_rules_whole_starts_no_runner(project: _Project) -> None:
+    """The refusal names the file and the cause, before the harness starts (ADR-123
+    point 5)."""
+    (project.root / ".pkit" / "rules" / "core.md").unlink()
+    commit = _commit(project.root, "core's rules are gone")
+    run = run_agent(project.root, _confined(project, commit=commit))
+    assert (run.ending, run.runner) == (agent_runs.REFUSED, "stub-harness")
+    assert "cannot carry the project's operational rules whole: .pkit/rules/core.md" in run.reason
+    assert "is missing" in run.reason
+    assert not project.record.exists()
+    assert project.run_folders() == []
+
+
+def test_an_unconfined_run_carries_no_rules(project: _Project) -> None:
+    """The harness loads the project's instruction files there itself (ADR-123 point 1)."""
+    unconfined = Request(agent=AGENT, brief="x", folder=project.root, limit_seconds=60)
+    assert "carried_rules" not in unconfined.as_json()
 
 
 def test_the_briefs_markers_are_replaced_every_time_they_occur(project: _Project) -> None:

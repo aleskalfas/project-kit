@@ -23,6 +23,7 @@ pkit:
         - src/project_kit/agent_tool_access.py
         - src/project_kit/agent_overlay_values.py
         - src/project_kit/capabilities.py
+        - src/project_kit/carried_rules.py
         - src/project_kit/cli.py
         - src/project_kit/harness_session.py
         - src/project_kit/harness_support.py
@@ -61,6 +62,7 @@ pkit:
         - "ADR-110#7"
         - "ADR-118#2"
         - "ADR-122#1"
+        - ADR-123
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -267,7 +269,7 @@ A command that starts an agent nobody can answer during its run never calls a ha
 The request then takes one of two forms:
 
 - **Unconfined,** the form of the review command's runs, and of a drift command's fixers where the confined form does not hold them. It holds `folder`, an absolute path, where the run runs under the person's and the project's settings.
-- **Confined,** the form every fixer's run takes where that form is built and the harness holds it. It has no `folder` and no `local_settings_from`, and holds `confined`, an object the backbone fills in once it has made the run's clone.
+- **Confined,** the form every fixer's run takes where that form is built and the harness holds it. It has no `folder` and no `local_settings_from`. It holds `confined`, an object the backbone fills in once it has made the run's clone, and `carried_rules`, the text the agent's instructions end with.
 
 An unconfined request may also hold this key:
 
@@ -291,6 +293,13 @@ A confined request's `confined` holds these keys:
 - `rules`: the run's rules, projected through the shared decision core. `allow` is the whole allow list, and `deny` holds the denies to keep as native rules.
 - `excluded`: each allowed command the platform requires outside the sandbox, as its words. It is empty off macOS.
 
+`carried_rules` holds the project's operational rules, each loaded rules file that binds, whole. Fixed words before them say how they bind in a run nobody can answer. The backbone composes it at the pinned commit, from the files `pkit rule-sets loaded` lists there. It refuses the run, naming the file and the cause, where the text could not hold every layer's rules whole:
+
+- the backbone's manifest cannot be read
+- a loaded file that binds is missing, is a link or is not UTF-8 text. A project with no rules file of its own lacks nothing
+- a rule-set file of the backbone's, a registered capability's or the project's own cannot be read or is a link
+- the project's plain rules file holds, outside code, a token that opens with the import form the runner's adapter declares in `loaded_rules:`
+
 What else a runner takes from a confined request:
 
 - **A rule** takes one of three forms. The backbone has already refused a run whose rules no native rule could hold.
@@ -298,6 +307,7 @@ What else a runner takes from a confined request:
   - `{"tool": T, "folder": F}`: the tool on `F` and everything below it.
   - `{"command": [...]}`: a shell command whose words start with these.
 - **The agent's definition:** the runner reads it from the working copy, as the deploy resolves it, and refuses a definition that fails its check. It passes the agent's tool access in its harness's keys. It refuses a definition whose tool access the agents area's reader, or its adapter's declaration, refuses.
+- **The operational rules:** the runner adds `carried_rules` after the agent's instructions, unchanged, and reads no rules file itself. It refuses a request without them, and a definition its harness's command line could not carry with them.
 - **The brief's markers:** by the time the runner reads the brief, the backbone has put each folder's path in place of its marker. The markers are `{{pkit:working-copy}}`, `{{pkit:workspace}}`, `{{pkit:temp}}` and `{{pkit:commit}}`.
 
 **The answer** is one JSON document on standard output, with exit 0: `schema_version` (`1`), `ending`, `exit_code`, `output`, `diagnostics` and `reason`. The endings:
@@ -411,7 +421,7 @@ The methodology depends on properties of the harness that hosts it, which it can
 - `delegated-result-complete`: a delegated helper's full result reaches the agent that delegated to it.
 - `unattended-confined-run`: a process can start an agent unattended, confined for that one run. A drift command's confined run depends on it.
 - `unattended-working-run`: a process can start an agent unattended that edits and builds in a folder the process names. The build command depends on it.
-- `session-loads-rules`: every session holds every layer's loaded rules from its start to its end ([COR-070](../decisions/core/COR-070-capability-loaded-rules.md) point 6). An answer names apart each kind of session the adapter's own way of starting one leaves without the files.
+- `session-loads-rules`: every session holds every layer's loaded rules from its start to its end ([COR-070](../decisions/core/COR-070-capability-loaded-rules.md) point 6). A confined run holds them in its agent's instructions, where the runner passes them ("The agent runner" above). An answer names apart each kind of session the adapter's own way of starting one leaves without the files.
 - `session-agent-withheld-tools`: a whole session's agent withheld named tools has none of them, and keeps every other tool its session holds. It is observed from outside a session.
 - `helper-withheld-tools`: a helper withheld named tools has none of them. It is observed only inside a session.
 - `ask-reaches-person`: an ask the harness puts to a person reaches a person who can answer it. It is observed only inside a session, where the answer arrives, and only where the harness tells the session who gave the answer. Until it does, even a pass there would resolve the requirement `indeterminate` (COR-047 point 4).

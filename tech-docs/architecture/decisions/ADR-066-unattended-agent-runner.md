@@ -89,6 +89,7 @@ The points:
   - it makes, checks and removes a confined run's clone (point 7), and makes, checks and keeps a working run's for its caller (refinement per [ADR-073](ADR-073-builder-runs.md) point 1)
   - it makes, records and removes a reviewer's clone, and the folder that holds its run's rules, removing a clone a killed review left only once the process its record names reads as ended, and keeping it where the backbone cannot tell (refinement per [ADR-102](ADR-102-reviews-in-own-clone.md) and [ADR-103](ADR-103-process-liveness-reading.md))
   - it reads the run's rules from the clone, and projects them through the shared decision core (ADR-003). For a working run it reads them, the hook, the model, the definition and the runner itself from the default branch's head the caller names, never from the clone (refinement per [ADR-073](ADR-073-builder-runs.md) point 2)
+  - for a confined and a working run, it composes the carried rules and passes them to the runner (refinement per [ADR-123](ADR-123-unattended-run-carries-rules.md) point 2)
   - it judges which allowed commands the platform requires outside the sandbox, by ADR-027's test (point 6)
   - it runs the runner a confined run's clone registers, from the clone's root. For an unconfined run whose folder is a project's root, such as a review's in the person's checkout or a drift command's clone, the backbone runs the runner that project registers, from that folder. For any other folder, the runner of the project the command runs in.
   - where the caller of an unconfined run asks for the person's local settings, it names the checkout the command runs in to the runner, as the one they come from
@@ -135,6 +136,7 @@ The points:
   - a folder of the run's own programs, the backbone's code or git's, is the file system's root, holds the person's home folder, or holds, is or lies in the person's checkout, or git's lies in the person's home folder (point 6) (refinement per [ADR-118](ADR-118-confined-run-reads-clone.md))
   - the clone, or the shell's temp folder inside the workspace, cannot be made (points 6 and 7)
   - a route to the harness's sign-in stays open, which no means the adapter declares for the release and the platform closes (ADR-120 point 3) (refinement per [ADR-120](ADR-120-sign-in-kept-from-commands.md))
+- for a confined or a working run, every layer's loaded rules cannot be carried whole in the agent's instructions (refinement per [ADR-123](ADR-123-unattended-run-carries-rules.md) point 5)
 - for a resumed run, the head its caller passes is not the one the latest record names (refinement per [ADR-100](ADR-100-runs-in-seat-clone.md))
 - for a run in a reviewer's clone, the clone or the folder for its rules cannot be made, the pull request's head does not resolve to the head its caller names, the commit holds anything at the workspace's path, the snapshot that binds the seat's clone cannot be used, or the agent's name is one no place ships and the commit deploys no copy of it (refinement per [ADR-102](ADR-102-reviews-in-own-clone.md))
 
@@ -150,13 +152,14 @@ Which of these causes are the harness's or the platform's, for DEC-069 point 2's
   - the agent's definition, and the overlay that resolves it
   - the candidate exclusions
   - the runner itself, and the deploy's resolution of an agent, which the runner applies
+  - every layer's loaded rules files (refinement per [ADR-123](ADR-123-unattended-run-carries-rules.md) point 2)
 
   A working run reads them from the default branch's head instead (refinement per [ADR-073](ADR-073-builder-runs.md) point 2). A drift command's unconfined run reads the runner, and the deploy's resolution of a shipped agent, from its clone too, since its folder is the clone's root (point 1). So no unmerged change shapes a confined run, a working run, or the agent of a drift command's unconfined run, as DEC-056 point 3 keeps for the agent.
 - **A checked agent definition.** The runner always passes the definition itself, with `--agents`. It makes it from the agent's file at the pinned commit.
   - **As the deploy resolves it.** The file is the one the adapter's deploy picks among agents of one name. The overlay is applied. Each storyboard is named by its path from the clone's root, where the run reads it.
   - **Refused where the deploy would not carry it.** The run is refused where the deploy would not resolve the file, such as over an overlay category its checks refuse ([ADR-051](ADR-051-process-author-edit-authority.md) and [ADR-052](ADR-052-optional-read-category-empty-tolerance.md)). It is refused too where the deploy would drop a value the run passes, such as a model it does not accept. Nobody watches the run to read the deploy's warning.
   - **Only the methodology's shape.** Every field is one the methodology defines: a field of the front matter it gives its agents and skills ([COR-013](../../../.pkit/decisions/core/COR-013-agent-architecture.md) points 2 and 7, and the agents README, "Frontmatter schema"), or `storyboards` ([COR-016](../../../.pkit/decisions/core/COR-016-scripted-scenario-storyboards.md)). A field outside that shape, such as hooks, MCP servers, a permission mode, memory, preloaded skills or isolation, is refused, not trimmed. So the agent's owner sees why.
-  - **It passes only what a run needs:** the description, the instructions, the tool access, the model and the effort. The tool access is the tools granted or the tools withheld (refinement per [ADR-085](ADR-085-agent-tool-access.md)). A caller's effort, where it sets one, wins over the definition's, as the review command's does (the agents README, "Model and effort").
+  - **It passes only what a run needs:** the description, the instructions, the tool access, the model and the effort. The tool access is the tools granted or the tools withheld (refinement per [ADR-085](ADR-085-agent-tool-access.md)). A caller's effort, where it sets one, wins over the definition's, as the review command's does (the agents README, "Model and effort"). The instructions end with the carried rules (refinement per [ADR-123](ADR-123-unattended-run-carries-rules.md) point 1).
   - **The rest is read, never passed,** such as `reads`, `owns`, `needs`, `gates` and `storyboards`. The harness gives these no meaning. A caller may read them, as the drift command reads what a fixer owns (DEC-056 point 1). Carrying them refuses no run. The fields themselves are not passed, but the values the overlay gives the definition's placeholder categories reach the run, in the statement its instructions open with (refinement per [ADR-110](ADR-110-overlay-statement-deploy.md)).
   - **The name is read, and replaced.** The runner reads it to find the agent, and the definition gets a name unique to the run. So no agent of the person's, the project's or the organisation's answers to it.
 - **The settings are out of the run's reach.** They are passed inline, or from a file in no folder the run writes. The adapter first checks them against the harness's settings schema, since the harness skips a value it rejects.
@@ -298,7 +301,7 @@ Each item says what holds the intent and what is left (COR-028 point 3).
   - In an unconfined run, `--agent` sets the session's agent without changing the file the hook reads. So the hook may judge a reviewer or a fixer as the project's default agent, or as `operator`.
   - No permission grant for one agent counts in those runs until the probe shows which subject the hook judges.
 - **The words a proposal carries.** Each command is built from a proposal's fields (DEC-056 point 6). Its diff and its answers' words can still carry a contributor's steering. So the person reads every word before accepting it.
-- **The person's instructions.** The harness reads every `CLAUDE.md` above the folder it starts in, and the person's own. A run in a clone reads no file of the person's checkout, but the person's own instructions may reach it.
+- **Instruction files the harness finds itself.** An unconfined run may take the person's own `CLAUDE.md`, and each one above the folder it starts in, as a session does. None reaches a confined run on a release in the tested range, save one an organisation manages (refinement per [ADR-123](ADR-123-unattended-run-carries-rules.md) point 6).
 - **An organisation's managed settings.** They reach every run, and nothing drops them. They may allow more, run hooks of their own, or set the run's rules aside. The runner cannot always read them, so the organisation closes this.
 - **Unconfined runs** (point 10). Each may start in a mode that approves calls no rule allows, and no check of point 7's kind follows it.
   - A reviewer runs in the person's checkout, and may write there.
@@ -342,7 +345,7 @@ A probe of the harness confirms the facts below on a release, before a confined 
 - In an unconfined run, the hook judges a subject the probe names.
 - In an unconfined run, `--agent` holds the session to the tools the agent's definition lists.
 - A harness release that makes bare mode the default for `-p`, as announced, falls outside the tested range. Bare mode signs in with an API key only.
-- Whether a confined run holds the clone's `CLAUDE.md` and the files it imports, every layer's loaded rules among them, and whether the start report names the instruction files the run loaded (refinement per [ADR-076](ADR-076-capability-rules-index.md) point 7). By the harness's documentation it holds neither, since the run leaves out the project's setting source; #2352 takes that up.
+- The agent's instructions hold every layer's loaded rules, and no instruction file the harness finds itself reaches the run, save one an organisation manages (refinement per [ADR-123](ADR-123-unattended-run-carries-rules.md) point 6).
 
 A fact the probe or the trial disproves refines or supersedes this record, as the change to the decision requires.
 

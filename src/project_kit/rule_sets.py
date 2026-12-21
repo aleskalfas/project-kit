@@ -888,6 +888,7 @@ class RuleSetFindingKind(Enum):
     LOADED_PREFACE = "loaded-preface"  # a capability's loaded set whose preface names it not
     LOADED_FILE_ORPHANED = "loaded-file-orphaned"  # a capability's rules.md with no loaded set
     LOADED_IMPORT_TOKEN = "loaded-import-token"  # a harness's import token outside code
+    PLAIN_FILE_IMPORT = "plain-file-import"  # one in the project's plain rules file (ADR-123)
     # A rules file's budget (COR-069; ADR-077 point 4).
     RULES_FILE_OVER_BUDGET = "rules-file-over-budget"  # more words than its budget allows
     LOADED_SET_WITHOUT_BUDGET = "loaded-set-without-budget"  # a component's, where authored
@@ -1011,9 +1012,10 @@ def validate_rule_sets(target_root: Path) -> RuleSetValidation:
 
     findings.extend(loaded_rule_sets.staleness_findings(target_root, discovery))
     findings.extend(loaded_rule_sets.capability_findings(target_root, discovery))
-    from project_kit import loaded_rules  # it reads this module's model
+    from project_kit import import_tokens  # it reads this module's model
 
-    findings.extend(loaded_rules.import_token_findings(target_root, discovery))
+    findings.extend(import_tokens.loaded_set_findings(target_root, discovery))
+    findings.extend(import_tokens.plain_file_findings(target_root, discovery))
     budgets = loaded_rule_sets.check_budgets(target_root, discovery)
     findings.extend(budgets.findings)
     findings.extend(_conflict_findings(reach(fd.shared_discovery(target_root), discovery)))
@@ -1532,7 +1534,7 @@ def _loaded_set_findings(
     and what the file alone shows is the schema's. What needs the tree's ownership or its
     adapters, a capability's preface and an import token in a statement, is the loaded
     files' module's (`loaded_rule_sets.capability_findings`,
-    `loaded_rules.import_token_findings`).
+    `import_tokens.loaded_set_findings`).
     """
     if not rule_set.loaded:
         return
