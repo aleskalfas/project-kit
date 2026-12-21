@@ -70,6 +70,7 @@ pkit:
         - ADR-120
         - "ADR-122#1"
         - "ADR-122#5"
+        - ADR-123
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"

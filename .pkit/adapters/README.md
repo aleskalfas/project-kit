@@ -23,6 +23,7 @@ pkit:
         - src/project_kit/agent_tool_access.py
         - src/project_kit/agent_overlay_values.py
         - src/project_kit/capabilities.py
+        - src/project_kit/carried_rules.py
         - src/project_kit/cli.py
         - src/project_kit/harness_session.py
         - src/project_kit/harness_support.py
@@ -61,6 +62,7 @@ pkit:
         - "ADR-110#7"
         - "ADR-118#2"
         - "ADR-122#1"
+        - ADR-123
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -291,7 +293,7 @@ A confined request's `confined` holds these keys:
 - `rules`: the run's rules, projected through the shared decision core. `allow` is the whole allow list, and `deny` holds the denies to keep as native rules.
 - `excluded`: each allowed command the platform requires outside the sandbox, as its words. It is empty off macOS.
 
-`carried_rules` holds the project's operational rules, each loaded rules file that binds, whole. Fixed words before them say how they bind in a run nobody can answer ([ADR-123](../../tech-docs/architecture/decisions/ADR-123-unattended-run-carries-rules.md) points 1 to 3). The backbone composes it at the pinned commit, from the files `pkit rule-sets loaded` lists there. It refuses the run, naming the file and the cause, where the text could not hold every layer's rules whole:
+`carried_rules` holds the project's operational rules, each loaded rules file that binds, whole. Fixed words before them say how they bind in a run nobody can answer. The backbone composes it at the pinned commit, from the files `pkit rule-sets loaded` lists there. It refuses the run, naming the file and the cause, where the text could not hold every layer's rules whole:
 
 - the backbone's manifest cannot be read
 - a loaded file that binds is missing, is a link or is not UTF-8 text. A project with no rules file of its own lacks nothing
