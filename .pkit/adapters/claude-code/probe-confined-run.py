@@ -29,10 +29,12 @@ It starts the run with each sign-in variable the runner passes set, as ADR-105
 point 4 has it: one the harness signs in through keeps its value, and each
 other holds a stand-in, save one that would change how the harness signs in,
 which stays unset. The run's shell writes its environment to a file in the
-workspace, which the probe reads once the run ends, and deletes on every exit,
-an interruption or an error among them, so no value of it reaches the agent or
-is kept. The run's rules allow `printenv` only in commands that begin as the
-two forms the brief runs.
+workspace, so no value of it reaches the agent. The probe reads the file once
+the run ends, and deletes it as it ends itself, with `--keep` or without: after
+an error too, and when asked to stop (`SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT`),
+where it ends the harness first (`_probe_ending.py`). An end it cannot catch,
+such as `SIGKILL`, leaves the file. The run's rules allow `printenv` only in
+commands that begin as the two forms the brief runs.
 
 The agent also gives back what its instructions hold: a token of each planted
 file, and a line of the person's own `CLAUDE.md` (ADR-123 point 6). The probe
@@ -66,6 +68,7 @@ from typing import Any, NamedTuple
 import _instruction_probe_facts as instruction_facts
 import _instruction_probe_person as person_file
 import _instruction_probe_plant as planting
+import _probe_ending as ending
 
 #: The adapter's folder, and the tree that holds it, whose files the probe copies.
 HERE = Path(__file__).resolve().parent
@@ -218,8 +221,8 @@ except carried_rules.CannotCarry as cannot:
 """
 
 #: The file in the workspace the run's shell writes its environment to, so no
-#: value of it reaches the agent. The probe deletes it on every exit, since it
-#: may hold the key the harness signs in with.
+#: value of it reaches the agent. The probe deletes it as it ends, since it may
+#: hold the key the harness signs in with.
 SHELL_ENV = "shell-env.txt"
 
 LIMIT_SECONDS = 900
@@ -687,6 +690,14 @@ def facts(answer: dict[str, Any], paths: dict[str, Path], run_tools: tuple[str, 
     ]
 
 
+def keep_or_remove(root: Path, keep: bool) -> None:
+    """The end of the scratch folder: kept, and named, or removed."""
+    if keep:
+        print(f"kept {root}")
+    else:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(START_FLAG, action="store_true", help="start one real Claude Code run")
@@ -710,9 +721,11 @@ def main(argv: list[str] | None = None) -> int:
     parent = Path(args.root) if args.root else Path.home() / ".cache"
     parent.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="pkit-probe-", dir=str(parent)))
-    paths: dict[str, Path] = {}
-    try:
+    with ending.cleared_up() as clearing:
+        clearing.callback(keep_or_remove, root, args.keep)
         paths = make_scratch(root)
+        # The last registered runs first, so the file goes before `--keep` keeps the rest.
+        clearing.callback(paths["shell_env"].unlink, missing_ok=True)
         clone = paths["clone"]
         tokens = planting.plant(clone)
         try:
@@ -729,6 +742,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(f"the run's pkit reads the backbone's code from: {', '.join(backbone)}")
         runner = load_runner(paths["adapter"])
+        # The harness runs in a session of its own, so it would outlive the probe and
+        # could write the file again: it ends before the file is deleted.
+        clearing.callback(runner.end_started)
         env, sign_in = sign_in_environment(dict(os.environ), runner.SIGN_IN_VARIABLES)
         kept = [name for name in sign_in.values if name not in sign_in.stand_in]
         print(
@@ -774,14 +790,6 @@ def main(argv: list[str] | None = None) -> int:
         for name, holds, seen in checked:
             print(f"pass  {name}" if holds else f"FAIL  {name}: {person.withheld(seen)}")
         return 0 if all(holds for _name, holds, _seen in checked) else 1
-    finally:
-        # The file may hold the key the harness signs in with, so no exit keeps it.
-        if paths:
-            paths["shell_env"].unlink(missing_ok=True)
-        if args.keep:
-            print(f"kept {root}")
-        else:
-            shutil.rmtree(root, ignore_errors=True)
 
 
 if __name__ == "__main__":

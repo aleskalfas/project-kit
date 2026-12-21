@@ -2405,11 +2405,17 @@ def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     return run_unconfined(request, env)
 
 
-def stop(signum: int, _frame: object) -> None:
-    """Asked to stop: end the harness first (`end_harness`), then exit with no
-    answer."""
+def end_started() -> None:
+    """End each harness started here that has not been seen to exit (`end_harness`).
+    The id of one that has may name another process by now."""
     for process in _harness:
-        end_harness(process)
+        if process.returncode is None:
+            end_harness(process)
+
+
+def stop(signum: int, _frame: object) -> None:
+    """Asked to stop: end the harness first, then exit with no answer."""
+    end_started()
     os._exit(128 + signum)
 
 

@@ -2424,9 +2424,111 @@ def test_the_probe_keeps_no_shell_environment_on_any_exit(
         assert key not in path.read_text("utf-8", "replace"), path
 
 
+# A harness that writes its environment to the probe's file, as the run's shell does,
+# and goes on writing it until it is ended.
+WRITING_HARNESS = """
+import os, sys, time
+if sys.argv[1:] == ["--version"]:
+    print("2.1.302 (Claude Code)")
+    sys.exit(0)
+while True:
+    with open("shell-env.txt", "w") as file:
+        file.write("ANTHROPIC_API_KEY=" + os.environ.get("ANTHROPIC_API_KEY", ""))
+    if not os.path.exists(os.environ["HOME"] + "/pid"):
+        with open(os.environ["HOME"] + "/pid.part", "w") as file:
+            file.write(str(os.getpid()))
+        os.rename(os.environ["HOME"] + "/pid.part", os.environ["HOME"] + "/pid")
+    time.sleep(0.02)
+"""
+
+
+@pytest.mark.parametrize(
+    ("signum", "keep"),
+    [
+        (signal.SIGINT, True),
+        (signal.SIGTERM, True),
+        (signal.SIGTERM, False),
+        (signal.SIGHUP, True),
+        (signal.SIGQUIT, True),
+    ],
+)
+def test_asked_to_stop_the_probe_ends_the_harness_and_keeps_no_shell_environment(
+    tmp_path: Path, signum: signal.Signals, keep: bool
+) -> None:
+    """A signal that asks the probe to stop, sent while the harness still writes the file,
+    leaves neither the file nor a harness that could write it again (#3910)."""
+    harness, home, root = tmp_path / "harness-bin", tmp_path / "home", tmp_path / "root"
+    home.mkdir()
+    _script(harness / "claude", WRITING_HARNESS)
+    for name in ("bwrap", "socat"):
+        _script(harness / name, "")
+    env = {name: value for name, value in os.environ.items() if name != "PKIT_AGENT_RUN"}
+    env |= {
+        "HOME": str(home),
+        "PATH": f"{harness}{os.pathsep}{os.environ.get('PATH', '')}",
+        "ANTHROPIC_API_KEY": "sk-the-person-s-own",
+    }
+    command = [sys.executable, str(PROBE), "--start-claude", "--root", str(root)]
+    said = tmp_path / "said.txt"
+    with said.open("w", encoding="utf-8") as output:
+        process = subprocess.Popen(
+            [*command, *(["--keep"] if keep else [])],
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=output,
+            env=env,
+        )
+    try:
+        for _ in range(1200):
+            if (home / "pid").exists() or process.poll() is not None:
+                break
+            time.sleep(0.05)
+        assert (home / "pid").exists(), said.read_text(encoding="utf-8")
+        process.send_signal(signum)
+        exit_code = process.wait(timeout=30)
+        left = [path.name for path in root.rglob("*") if path.name == "shell-env.txt"]
+    finally:
+        process.kill()
+        process.wait()
+        outlived = (home / "pid").exists() and _outlives(int((home / "pid").read_text("utf-8")))
+    assert left == [], said.read_text(encoding="utf-8")
+    assert not outlived, "the harness outlived the probe"
+    assert exit_code == 128 + signum
+    assert len(list(root.iterdir())) == (1 if keep else 0)
+
+
+def _outlives(pid: int) -> bool:
+    """Whether *pid* still runs once a killed process has had time to go; it is then ended."""
+    for _ in range(40):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        time.sleep(0.05)
+    os.kill(pid, signal.SIGKILL)
+    return True
+
+
+def test_a_stop_signal_ignored_from_the_start_does_not_end_the_probe() -> None:
+    """Started with `nohup`, the probe outlives its terminal, and still clears up."""
+    ending = _load(ADAPTER / "_probe_ending.py", "claude_code_probe_ending_under_test")
+    before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    done: list[str] = []
+    try:
+        with ending.cleared_up() as clearing:
+            clearing.callback(done.append, "cleared up")
+            os.kill(os.getpid(), signal.SIGHUP)
+            done.append("went on")
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGHUP, before)
+    assert done == ["went on", "cleared up"]
+
+
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
     """It loads the runner's functions, so it runs where the runner runs. It imports by
-    name only its own parts beside it, which `test_claude_code_instruction_probe` tests."""
+    name only its own parts beside it: `_probe_ending`, tested above, and those
+    `test_claude_code_instruction_probe` tests."""
     path = PROBE
     tree = ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 9))
     imported = {
@@ -2439,8 +2541,10 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
         for node in ast.walk(tree)
         if isinstance(node, ast.ImportFrom)
     }
+    ending = (ADAPTER / "_probe_ending.py").read_text(encoding="utf-8")
+    ast.parse(ending, feature_version=(3, 9))
     beside = {f"_instruction_probe_{part}" for part in ("facts", "person", "plant")}
-    assert imported <= {*sys.stdlib_module_names, *beside}
+    assert imported <= {*sys.stdlib_module_names, *beside, "_probe_ending"}
     assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(path, os.X_OK)
 
