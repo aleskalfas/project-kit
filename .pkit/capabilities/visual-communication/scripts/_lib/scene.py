@@ -843,14 +843,13 @@ class _Emitter:
         if instance.sized_by_place(name) is not None:
             where = f"parts.{name}.{part.operator}.{CROSS_SIZE}"
             sizes[part.cross] = instance.source(where, part.settings[CROSS_SIZE])
-        length = instance.row_length(name)
+        row = instance.wrapped_row(name)
         for item in node.items:
             frame = self.ctx.attempt(
                 lambda i=item: instance.item_frame(name, i.position), (0.0, 0.0, 0.0, 0.0)
             )
-            width = sizes["width"]
-            if length is not None and not item.component.asks_for("width"):
-                width = instance.source(*length)
+            length = row.length_of(item) if row is not None else None
+            width = instance.source(*length) if length is not None else sizes["width"]
             group = self.group(
                 item, (frame[0], frame[1]), (ENGINE, ENGINE), (width, sizes["height"])
             )

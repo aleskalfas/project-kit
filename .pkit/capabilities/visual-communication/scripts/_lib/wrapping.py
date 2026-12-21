@@ -1,8 +1,7 @@
 """The geometry of a row that wraps its items onto further lines (visual-communication DEC-093
 points 3 and 4): on which line each item lies, where it lies along that line, and where each
-line lies across the row. The engine (`layout.Instance._wrapped_along` and
-`_wrapped_across`) gives it the items' sizes; it knows no item, no part and no scene, only
-lengths, each in px.
+line lies across the row; and the setting by which a row wraps. `wrapped_rows.Row` gives it the
+items' sizes; it knows no item, no part and no scene, only lengths, each in px.
 
 - **Along** (`lay_along`, point 3). The first item starts the first line. Each next item
   joins the line where the items on it, the gaps between them, one more gap and the item end
@@ -21,6 +20,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from _lib import trunks
+
+#: The operator's setting by which a row lays its items on as many lines as they need, and
+#: the word that turns it on (DEC-093 point 1).
+FLEX_WRAP = "flex-wrap"
+WRAP = "wrap"
 
 #: The share of the room a line leaves free that lies before its items, or before an item
 #: across its line, by the word that places them; any other word places them at the start.

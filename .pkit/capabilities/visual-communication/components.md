@@ -16,6 +16,8 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/scene.py
         - .pkit/capabilities/visual-communication/scripts/_lib/trunks.py
         - .pkit/capabilities/visual-communication/scripts/_lib/wrapping.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/wrapped_rows.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/wrapping_checks.py
         - .pkit/capabilities/visual-communication/scripts/_lib/boxes.py
         - .pkit/capabilities/visual-communication/scripts/_lib/canvas.py
         - .pkit/capabilities/visual-communication/scripts/_lib/text.py

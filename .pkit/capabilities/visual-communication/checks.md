@@ -60,6 +60,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/layer_resolution.py
         - .pkit/capabilities/visual-communication/scripts/_lib/plugins/dtcg_declaration.py
         - .pkit/capabilities/visual-communication/scripts/_lib/catalogue_checks.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/wrapping_checks.py
       record:
         - visual-communication:DEC-002#4
         - visual-communication:DEC-002#6
