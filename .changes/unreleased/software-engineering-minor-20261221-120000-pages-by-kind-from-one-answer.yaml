@@ -1,0 +1,26 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+requires_capabilities: {project-management: release}
+requires_backbone: release
+body: >
+  The software-engineer and the code-review panel take their pages of good
+  practice, and the project's conventions, from one answer at the change's base:
+  the new query `pkit software-engineering pages` (DEC-013, ADR-116). It names
+  the files each page binds on and its place in the order, and gives each text in
+  full, so an edit a change makes to a page, or to a convention, binds from the
+  next change on. A project declares which kinds of software its code is, each
+  with the files it covers, in its file for the new data point
+  `pkit::good-practice:kinds`, and a kind's page reaches its agents only once it
+  does. With no file, a project has no kind. The first kind named is
+  `command-line-tool`, whose page joins the default of the list of pages. An
+  entry of that list may now give `kind` and `covers`, and an id of the form
+  `<capability>.<kind>`. A reviewer now blocks on the line of its own a change
+  leaves broken where two blocking lines contradict, and reports a clash with a
+  line an accepted record marks as a finding for the person who authorises the
+  merge. The software-engineer lands an entry of the conventions that departs
+  from a blocking line in a Task of its own, before the code brought to it. The
+  floor's check now copies a commit's whole tree, the files the project leaves
+  out of its archives with `export-ignore` among them. The README states the
+  query, its document and the declaration.

@@ -35,6 +35,7 @@ from _lib import change, compare, contract, copy_step, floor_file, patterns
 from _lib import report as rep
 from _lib.contract import Sides
 from _lib.origins import Origins
+from _lib.workspace import Workspace
 
 #: Where a reason goes, as the check's messages name it.
 FLOOR_FILE = floor_file.PATH
@@ -226,7 +227,7 @@ def run_plan(
     sides: Sides,
     traced: Origins,
     floors: Floors,
-    workspace: change.Workspace,
+    workspace: Workspace,
     base_commit: str,
     copying: copy_step.Context,
 ) -> None:
@@ -285,7 +286,7 @@ class BaseOwn:
 
     plan: Plan
     sides: Sides
-    workspace: change.Workspace
+    workspace: Workspace
     base_commit: str
     bound: float | None
     reach: set[str] = field(default_factory=set[str])

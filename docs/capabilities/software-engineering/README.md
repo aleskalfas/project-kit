@@ -51,6 +51,8 @@ pkit:
         - .pkit/capabilities/software-engineering/README.md#the-development-process
         - .pkit/capabilities/software-engineering/README.md#the-conventions-corpus
         - .pkit/capabilities/software-engineering/README.md#the-point-of-pages
+        - .pkit/capabilities/software-engineering/README.md#the-kinds-a-project-declares
+        - .pkit/capabilities/software-engineering/README.md#the-answer-the-agents-take
         - .pkit/capabilities/software-engineering/README.md#the-answers-it-writes
         - .pkit/capabilities/software-engineering/README.md#a-foundation-fills-the-corpus
         - .pkit/capabilities/software-engineering/README.md#the-code-review-panel
@@ -282,11 +284,13 @@ Ask the `software-engineer` agent to make the change, such as the code an issue 
 
 ### The pages of good practice
 
-A page of good practice is a checklist of how code is written, such as "a function does one job". software-engineering ships one, and a capability for a language may add one for its language. The software-engineer builds to the pages, and the reviewers judge the change by the same pages. Your conventions win wherever they speak, and a language's page wins over the general one (software-engineering DEC-007).
+A page of good practice is a checklist of how code is written, such as "a function does one job". software-engineering ships a general one, and one for each kind of software it names, such as a command-line tool. A capability for a language may add its own.
 
-- **Installing software-engineering puts its page on the list, with no step of yours.** Each agent asks the project for its list of pages each time it runs, and reads each page the list holds. The first `pkit connections resolve` in the fence below shows the list right after the install.
+A kind's page reaches your agents only where your project declares that kind ([the reference, "The kinds a project declares"](../../../.pkit/capabilities/software-engineering/README.md#the-kinds-a-project-declares)). The software-engineer builds to the pages, and the reviewers judge the change by the same pages. Your conventions win wherever they speak, and a language's page wins over the general one (software-engineering DEC-007).
+
+- **Installing software-engineering puts its pages on the list, with no step of yours.** For each change, one command tells every agent which pages to read. It reads the list as the commit the change started from holds it ([the reference, "The answer the agents take"](../../../.pkit/capabilities/software-engineering/README.md#the-answer-the-agents-take)). The first `pkit connections resolve` in the fence below shows the list right after the install.
 - **The list must answer.** Say a language's capability is out of step with software-engineering, so the list cannot answer. The software-engineer then changes nothing and tells you why, and each reviewer requests changes. `pkit validate` names the fix.
-- **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next run on, no agent reads that page, the software-engineer and every reviewer alike. Say your own conventions already hold the standard you build to:
+- **Drop a page** by writing its id and your reason in your project's file for the list, `docs/pkit/fillers/pkit/good-practice/pages.yaml`. From the next change on, no agent reads that page, the software-engineer and every reviewer alike. Say your own conventions already hold the standard you build to:
 
 ```console
 $ pkit capabilities install project-management >/dev/null 2>&1
@@ -295,19 +299,20 @@ $ pkit connections resolve pkit::good-practice:pages
     pkit::good-practice:pages
                          additive · inert fail · default always — resolved
                          entry    software-engineering — the default
+                         entry    software-engineering.command-line-tool — the default
                          filler   default of software-engineering (always): taken
 $ mkdir -p docs/pkit/fillers/pkit/good-practice
 $ printf 'schema_version: 1\nvalue: []\nremove:\n  - id: software-engineering\n    reason: Our conventions hold the standard we build to.\n' > docs/pkit/fillers/pkit/good-practice/pages.yaml
 $ pkit connections resolve pkit::good-practice:pages
     pkit::good-practice:pages
                          additive · inert fail · default always — resolved
-                         value    no entries
+                         entry    software-engineering.command-line-tool — the default
                          removed  software-engineering — Our conventions hold the standard we build to. (from the default)
                          filler   project filler docs/pkit/fillers/pkit/good-practice/pages.yaml: taken
                          filler   default of software-engineering (always): taken
 ```
 
-The list first holds software-engineering's page. Once the page is dropped, the list holds none, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
+The list first holds software-engineering's general page and its page for a command-line tool. Once the general page is dropped, the list leaves it out, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
 
 ### A walking skeleton
 

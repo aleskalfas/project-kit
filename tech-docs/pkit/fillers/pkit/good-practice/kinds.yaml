@@ -1,0 +1,30 @@
+# The kinds of software project-kit's code is, each with the files it covers
+# (software-engineering DEC-013 point 2, ADR-116 point 1). The builder and the
+# reviewers read a kind's page of good practice for these files alone, as the
+# change's base holds this file, so an edit binds from the next change on.
+schema_version: 1
+value:
+  command-line-tool:
+    covers:
+      # The backbone's `pkit`: its dispatcher and its installer.
+      - .pkit/cli/**
+      # The scripts each capability registers as commands, in its package's
+      # `commands`. Its shared modules lie one folder down, in `_lib/`, and are
+      # code the commands call, so no pattern takes them.
+      - .pkit/capabilities/*/scripts/*.py
+      - .pkit/capabilities/*/scripts/*.sh
+      # The one command an adapter registers.
+      - .pkit/adapters/claude-code/run-agent.py
+    excludes:
+      - pattern: .pkit/cli/README.md
+        reason: It is the reference that documents the commands, not a command's code.
+      - pattern: .pkit/capabilities/doc-examples/scripts/run-examples.py
+        reason: It is a program of its own, which a project starts by its path, not one of `pkit`'s commands.
+      - pattern: .pkit/capabilities/software-engineering-python/scripts/__main__.py
+        reason: No command is registered for it. The bundle's own command starts it and reads the document it prints.
+      - pattern: .pkit/capabilities/software-engineering-python/scripts/counter.py
+        reason: No command is registered for it. The bundle's own command starts it and reads the document it prints.
+      - pattern: .pkit/capabilities/software-engineering-python/scripts/finder.py
+        reason: No command is registered for it. The bundle's own command starts it and reads the document it prints.
+      - pattern: .pkit/capabilities/software-engineering-python/scripts/interpreter.py
+        reason: No command is registered for it. pyright starts it in place of the project's interpreter.

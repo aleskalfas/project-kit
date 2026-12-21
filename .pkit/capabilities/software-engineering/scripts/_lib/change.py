@@ -10,9 +10,8 @@
 - **What a change touches** is the files changed between that point and the head,
   renamed and deleted files among them, and in the working tree the files git does not
   track yet and does not ignore (`touched`).
-- **A head that is a commit is copied** into the part of the agent workspace kept under
-  the capability's name, as the base is, and the copy is removed when the run ends. Each
-  run first removes the copies a run that no longer runs left there (`Workspace`).
+- **A head that is a commit is copied,** as the base is, into the run's own folder of the
+  agent workspace (`_lib.workspace`).
 - **The base's copy takes the head's environment** (`overlay`): the head's files of the
   bundles' environment in place of the base's, so both sides are measured under one
   environment (DEC-005 point 7).
@@ -20,12 +19,9 @@
 
 from __future__ import annotations
 
-import io
 import json
-import os
 import shutil
 import subprocess
-import tarfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,9 +32,6 @@ from _lib import backbone
 #: The version of `pkit repository base --json` this reading understands.
 BASE_DOCUMENT_VERSION = 1
 
-#: Where the capability keeps what a run writes, under the agent workspace (COR-046).
-WORKSPACE = Path(".agent-workspace") / "software-engineering" / "check-runs"
-
 
 class BaseUnreadable(Exception):
     """The base, or where the head left it, cannot be read: the check runs nothing."""
@@ -46,7 +39,8 @@ class BaseUnreadable(Exception):
 
 @dataclass(frozen=True)
 class Base:
-    """The base as the backbone reads it: the reference, its tip, and where HEAD left it."""
+    """The base as the backbone reads it: the reference, its tip, and where the head it was
+    read for left it."""
 
     ref: str
     tip: str
@@ -78,11 +72,15 @@ class Touched:
 Runner = Callable[..., "subprocess.CompletedProcess[Any]"]
 
 
-def read_base(base_ref: str | None, run: Runner = backbone.run) -> Base:
-    """The base through `pkit repository base --json`, `--base` passed where given."""
-    argv = ["pkit", "repository", "base", "--json"]
+def read_base(base_ref: str | None, run: Runner = backbone.run, *, head: str | None = None) -> Base:
+    """The base through `pkit repository base --json`, `--base` passed where given. Its
+    `fork` is where HEAD left it, or the commit `head` where one is given."""
+    argv = ["pkit", "repository", "base"]
     if base_ref is not None:
-        argv[3:3] = ["--base", base_ref]
+        argv += ["--base", base_ref]
+    if head is not None:
+        argv += ["--head", head]
+    argv.append("--json")
     try:
         proc = run(argv, capture_output=True, text=True, check=False)
     except FileNotFoundError as exc:
@@ -100,7 +98,7 @@ def read_base(base_ref: str | None, run: Runner = backbone.run) -> Base:
     version = document.get("schema_version")
     if type(version) is not int or version != BASE_DOCUMENT_VERSION:
         raise BaseUnreadable(
-            f"`{' '.join(argv)}` answered schema_version {version!r}; this check reads "
+            f"`{' '.join(argv)}` answered schema_version {version!r}; this command reads "
             f"{BASE_DOCUMENT_VERSION}"
         )
     base = document.get("base")
@@ -145,7 +143,7 @@ def resolve_head(root: Path, named: str | None) -> Head:
     try:
         commit = git(root, "rev-parse", "--verify", "--quiet", f"{named}^{{commit}}").strip()
     except BaseUnreadable as exc:
-        raise BaseUnreadable(f"the head {named!r} names no commit here") from exc
+        raise BaseUnreadable(f"{named!r} names no commit here") from exc
     return Head(commit=commit, named=named)
 
 
@@ -250,69 +248,3 @@ def checkouts(root: Path) -> list[str]:
     return [
         line[len("worktree ") :] for line in listed.splitlines() if line.startswith("worktree ")
     ]
-
-
-class Workspace:
-    """The run's own folder in the agent workspace, under the capability's name, removed
-    when the run ends. Opening it first removes each folder a run that no longer runs
-    left, such as one killed before its end: a folder is named for its run's process."""
-
-    def __init__(self, root: Path) -> None:
-        self.runs = root / WORKSPACE
-        self.folder = self.runs / str(os.getpid())
-
-    def __enter__(self) -> Workspace:
-        self._clear_stale()
-        if self.folder.exists():
-            shutil.rmtree(self.folder)
-        self.folder.mkdir(parents=True)
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    def _clear_stale(self) -> None:
-        if not self.runs.is_dir():
-            return
-        for folder in self.runs.iterdir():
-            if folder.is_dir() and not _running(folder.name):
-                shutil.rmtree(folder, ignore_errors=True)
-
-    def copy_of(self, root: Path, commit: str, name: str) -> Path:
-        """A copy of `commit`'s files under the run's folder, as `name`."""
-        target = self.folder / name
-        target.mkdir()
-        archive = subprocess.run(
-            ["git", "archive", "--format=tar", commit],
-            cwd=root,
-            capture_output=True,
-            check=False,
-        )
-        if archive.returncode != 0:
-            detail = archive.stderr.decode(errors="replace").strip().splitlines()
-            raise BaseUnreadable(
-                f"the files of {commit} cannot be copied" + (f": {detail[-1]}" if detail else "")
-            )
-        with tarfile.open(fileobj=io.BytesIO(archive.stdout), mode="r:") as tar:
-            data_filter = getattr(tarfile, "data_filter", None)
-            if data_filter is not None:
-                tar.extractall(target, filter=data_filter)
-            else:  # an interpreter older than the filters, reading git's own archive
-                tar.extractall(target)
-        return target
-
-
-def _running(name: str) -> bool:
-    """Whether the process a run's folder is named for still runs."""
-    if not name.isdigit():
-        return False
-    pid = int(name)
-    if pid == os.getpid():
-        return True
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
