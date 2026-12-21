@@ -336,7 +336,10 @@ answers:
       - 20261211T065117Z-1f2f448b.yaml
       - 20261211T163153Z-85c75fce.yaml
       - 20261211T222517Z-5e8cfec6.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261215T121745Z-9abce081.yaml
       - 20261215T122138Z-1362822a.yaml
+      - 20261215T151911Z-60d47630.yaml
     revalidated:
       deferred:
         - anchor:
@@ -592,7 +595,10 @@ answers:
       - 20261212T124131Z-a1afda0a.yaml
       - 20261212T230229Z-20adaeba.yaml
       - 20261214T225400Z-d4be07a3.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261215T121745Z-9abce081.yaml
       - 20261215T122138Z-1362822a.yaml
+      - 20261215T151911Z-60d47630.yaml
     revalidated:
       deferred:
         - anchor:
@@ -1475,7 +1481,10 @@ answers:
       - 20261211T222517Z-5e8cfec6.yaml
       - 20261212T014827Z-67bdd727.yaml
       - 20261212T124131Z-a1afda0a.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261215T121745Z-9abce081.yaml
       - 20261215T122138Z-1362822a.yaml
+      - 20261215T151911Z-60d47630.yaml
     revalidated:
       deferred:
         - anchor:
@@ -1596,7 +1605,10 @@ answers:
       - 20261211T213415Z-7c6a7585.yaml
       - 20261211T222517Z-5e8cfec6.yaml
       - 20261214T225400Z-d4be07a3.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261215T121745Z-9abce081.yaml
       - 20261215T122138Z-1362822a.yaml
+      - 20261215T151911Z-60d47630.yaml
     revalidated:
       deferred:
         - anchor:
@@ -1753,7 +1765,10 @@ answers:
       - 20261211T065117Z-1f2f448b.yaml
       - 20261211T163153Z-85c75fce.yaml
       - 20261211T222517Z-5e8cfec6.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261215T121745Z-9abce081.yaml
       - 20261215T122138Z-1362822a.yaml
+      - 20261215T151911Z-60d47630.yaml
     revalidated:
       deferred:
         - anchor:
