@@ -118,6 +118,9 @@ pkit:
         - tests/fixtures/visual-communication/libraries/test-notation/1.0.0/notation.yaml
         - tests/fixtures/visual-communication/libraries/test-parts/1.0.0/roles.yaml
         - .pkit/capabilities/visual-communication/schemas/config.yaml
+        - .pkit/capabilities/visual-communication/scripts/_lib/catalogue.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/catalogue_checks.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/resolver_modes.py
       record:
         - visual-communication:DEC-001#3
         - visual-communication:DEC-001#5
@@ -265,6 +268,12 @@ pkit:
         - ADR-057#2
         - visual-communication:DEC-087#2
         - visual-communication:DEC-087#5
+        - visual-communication:DEC-092#1
+        - visual-communication:DEC-092#2
+        - visual-communication:DEC-092#3
+        - visual-communication:DEC-092#4
+        - visual-communication:DEC-092#5
+        - visual-communication:DEC-092#6
       artefact:
         - .pkit/cli/README.md#validate
         - .pkit/permissions/README.md#the-agent-workspace
@@ -455,13 +464,14 @@ Where a choice of design is open, the designer draws two or three *variants* of 
 | release | `X.Y.Z` | a release of the capability |
 | bare name | `^[a-z][a-z0-9-]*`, then `.png`, `.jpg` or `.jpeg` | a picture file, by its file name alone ([Picture files](#picture-files)) |
 
-So a name holds no `.`, `/` or `#`, and starts with a letter, so YAML never reads it as a number. Nor is a name or an id a word that a YAML reader takes for a yes or a no, or for nothing, such as `no`, `on` or `null`, so either keeps its meaning wherever it is written unquoted, as a key or as a value. The schemas and the commands refuse the same words. The names that enter a token path or a key take the name shape, so a code writer can spell them in code (DEC-004 point 4).
+So a name holds no `.`, `/` or `#`, and starts with a letter, so YAML never reads it as a number. Nor is a name or an id a word that a YAML reader takes for a yes or a no, or for nothing, such as `no`, `on` or `null`, so either keeps its meaning wherever it is written unquoted, as a key or as a value. The schemas and the commands refuse the same words. The names that enter a token path or a key take the name shape, so a code writer can spell them in code (DEC-004 point 4). A state's name, an option's name and its words take it too, so none holds `_`, and a case's id splits one way ([A catalogue's cases](#a-catalogues-cases)).
 
 ### Reserved words
 
 - **In every mapping that places a component,** an item included: `id`, `use`, `concept`, `state` and `override`. No component declares a field of these names, so each means the same everywhere (DEC-002 point 4).
 - **`pkit`** is kept for the methodology's container, at a content file's top and in every mapping that places a component. No component declares a field of that name, and the capability never reads or writes anything under it (DEC-002 point 4).
 - **At a file's top:** `pkit_schema` and `schema_version`, the binding.
+- **In the list `:cases` gives a top:** an entry's `id`, `component` and `cases`, and a case's `id`, `label` and `case`, with the spelling of a case's id ([A catalogue's cases](#a-catalogues-cases); DEC-002 point 4).
 - **Library names:** no library takes `piece`, the word by which `use` names the piece itself, nor `component`, the token group of component tokens, which holds no shared role, nor `private`, a group reserved for a brand's private tokens, which holds no shared role either. Nor does a library take the name of a top group of the shared roles, such as `space`, `font` or `family` (DEC-004 point 7).
 
 ### The binding
@@ -523,7 +533,8 @@ lock:
 | `explains` | yes | `true` where the piece explains, rather than only shows. |
 | `exports` | yes | The formats an export makes, of `svg`, `svg-modes`, `pdf` and `html` (*Exports* in *What is made from a piece*). `svg` and `svg-modes` write files of one name, so a piece names one of them. `svg-modes` takes no mode of no pair it reads that parts the piece's combinations (DEC-018 point 4). |
 | `state` | yes | The piece's stage of life, `draft`, `final` or `published`, which says who moves its lock ([The lock](#the-lock)). `pkit visual mark-final` sets `final`. A published piece owes a current copy, which each of its exports writes (*The current copy* in *What is made from a piece*). |
-| `modes` | no | For each axis, the modes the piece is drawn in. An axis it leaves out is drawn in its default. |
+| `modes` | no | For each axis, the modes the piece is drawn in: a list, or `all`, every mode its brand, or a brand it builds on, gives there, its default among them, read under the piece's lock. `all` on a size axis the brand gives none of draws the axis's default. An axis it leaves out is drawn in its default (DEC-005 point 6). |
+| `cases` | no | The cases a catalogue draws of each component its content lists, where its top marks a list as its catalogue's: `full`, or a mapping of `states`, `options` and `cross` ([A catalogue's cases](#a-catalogues-cases)). Another top refuses it. |
 | `pinned` | no | `true` pins a draft's lock. No other state reads it. |
 | `produced` | no | Each picture a producer makes for the piece (*Declaring a produced output* in *What is made from a piece*). |
 | `accept-losses` | no | The losses of a plugin a person accepted (*Accepting a loss* in *What is made from a piece*). |
@@ -542,7 +553,7 @@ A piece's *lock* names one version of each library it uses, those they build on 
 
 A clash or a lost end the piece shows under its lock holds nothing back, such as one in a tie just written. Nor does one under a library the lock does not name yet, as in a new piece's first lock. It is a finding (*Content against components* in *What the check reports*).
 
-**The search** judges each whole combination it reaches by placing the piece under it, with no scene computed. It places it in each language, at each key over the size axes the piece names. A mode the combination's foundations lack on an axis they declare gives no key, such as one only a newer version of them declares, and an axis they lack takes no part in a key. So the piece is compared only at the keys the lock places it at. Under a lock whose foundations lack a mode the piece names on an axis they declare, nothing in that mode is lost, and newer foundations that add it are not held back for it. Under a lock whose foundations lack an axis the piece names, each key the lock places the piece at takes that axis's default under newer foundations that add it ([Keys of combinations](#keys-of-combinations)). So under them the piece is compared only where it names that default, and they are not held back for the axis's other modes. Foundations under which a key the lock places the piece at names a mode or an axis they lack lose each end the lock finds there, and the fault implicates them. It tries the newest versions first. It takes the piece's own libraries in the order of their names, then each library they build on, as it reaches it. Where a combination does not fit, it backs off first the last library in that order that the fault implicates. A clash implicates the libraries of the item's component and of each component the item lies in. A lost end implicates each library whose components the placing read. The render states each version it held back, with the item and the key, or the tie and the end. A fault at some size keys alone is stated for each of them, naming it.
+**The search** judges each whole combination it reaches by placing the piece under it, with no scene computed. It places it in each language, at each key over the size axes the piece names. A mode the combination's foundations lack on an axis they declare gives no key, such as one only a newer version of them declares, and an axis they lack takes no part in a key. So the piece is compared only at the keys the lock places it at. Under a lock whose foundations lack a mode the piece names on an axis they declare, nothing in that mode is lost, and newer foundations that add it are not held back for it. Under a lock whose foundations lack an axis the piece names, each key the lock places the piece at takes that axis's default under newer foundations that add it ([Keys of combinations](#keys-of-combinations)). So under them the piece is compared only where it names that default, and they are not held back for the axis's other modes. Foundations under which a key the lock places the piece at names a mode or an axis they lack lose each end the lock finds there, and the fault implicates them. It tries the newest versions first. It takes the piece's own libraries in the order of their names, then each library they build on, as it reaches it. Where a combination does not fit, it backs off first the last library in that order that the fault implicates. A clash implicates the libraries of the item's component and of each component the item lies in. A lost end implicates each library whose components the placing read. The render states each version it held back, with the item and the key, or the tie and the end. A fault at some size keys alone is stated for each of them, naming it. Where the piece names `all` on a size axis, it places the piece at each mode of that axis the candidate's brand, or a brand it builds on, gives, read from their Resolver documents alone, and at the axis's default where they give none (DEC-021 point 7).
 
 A library moves no lower than the version the lock names while versions at or above those the lock names fit together. Where none do, it may move lower, within its line, and so may a library whose locked version the location lacks or the capability cannot read. The render states each library that moves below its lock.
 
@@ -646,6 +657,7 @@ caption: The flow.
 - **A mapping with `use`** places the component it names. Its other keys are that component's fields and options, and the reserved keys. A field the component fills through a slot, as the figure's `body`, takes such a mapping. So does a list's *component field*, where the component that repeats over the list declares one, though it places nothing there: it names the component that draws each item of the list that names none (DEC-010 point 1). It gives words for that component's options, and perhaps `concept`, `state` and `override`, and no id and no field of that component, since an id names one thing and a field holds what one item shows.
 - **A list the component repeats** holds items, each a mapping. The component names the component that draws an item by default, `tests/card` for `tests/steps`. Where the list has a component field, the component it names draws each item that names none, and the item takes each key the field gives that it does not give itself. An item may name its own with `use`, and then takes nothing from the field. An item may also give its list's *arrangement fields*, each one of the words the component declares for it, such as `span: wide`; an item that leaves one out takes its first word (DEC-010 points 2 and 3).
 - **A page of a top whose layouts are its pages' forms** is a mapping in the list the top marks as holding its pages, `slides` for the foundations' `deck`. It names one of the top's layouts with `layout`, and holds that layout's slots and the reserved keys, nothing else: `{id: cover, layout: cover, title: Building with AI}`. Or it names the component that draws it with `use`, and its other keys are that component's. Every page names one or the other, and none takes a layout by default (DEC-010 point 5). How a layout declares its slots is in *Components*.
+- **A catalogue's list,** the list the top marks as its catalogue's, `components` for the foundations' `catalogue`, holds the components the catalogue draws. What its items and its component field give is in [A catalogue's cases](#a-catalogues-cases).
 - **`use: piece/<name>`** names a local component, `components/<name>.yaml` in the piece's folder.
 - **A picture file** of the piece is named by its bare name, in a field an image shows, such as `photo: team.jpg` ([Picture files](#picture-files)). Each language names its own file, as it gives its own text. A picture every language shows is named in each content file.
 - **An option** takes one word from the list the component declares, such as `spacing: wide` on `tests/steps`. An option that names an item takes `{item: <id>}`, or `{item: <id>, point: <name>}` for a point the item exposes.
@@ -658,6 +670,37 @@ caption: The flow.
 - **An id** marks an item, or another component the content places, that another part of the piece names (DEC-001 point 3). It is unique in its list. Each list holds the same ids in every language as in the source language, in any order.
 
 Each key of a mapping that places a component must be a field or an option of that component, an arrangement field or an end field of its list where the mapping is an item, or a reserved key. A key that both an item's component and its list declare is read by neither (DEC-010 point 2, DEC-011 point 1). A key of a page in a layout must be a slot of that layout, `layout`, or a reserved key. How a component declares its fields, options, states, layouts, slots and lists is in *Components*.
+
+### A catalogue's cases
+
+A *catalogue* is a piece whose top marks one list field as its catalogue's: the foundations' `catalogue` marks `components` (DEC-092 point 1). It draws each component its list names, in each case the piece's `cases` spreads, and every case in each language and mode the piece names, as any piece is drawn:
+
+```yaml
+pkit_schema: visual-communication:piece
+schema_version: 1
+top: foundations/catalogue
+brand: test-brand
+languages: [en]
+audience: The developers who build the project's components.
+shown: Beside the code.
+explains: false
+exports: [html]
+state: draft
+modes:
+  colour-scheme: all
+cases:
+  states: true
+  options: true
+  cross: alone
+```
+
+- **The list** names a component for each item, by `use`, in its order. Two items that name one component are each drawn, with their own cases. An item gives the component's fields and option words, which set its *normal case*, and no state, nor does the list's component field, since the cases choose it. A nested item, such as one of a pattern's, may carry a state: the cases spread only the listed component's own.
+- **`cases`** is `full`, which spreads states and options together, or a mapping of three keys, each optional. `states: true` spreads each state the component declares, and none; `options: true` spreads each word of each option it declares as words, while an option that names an item takes what the item gives. `cross` is `alone`, the default, which draws the normal case, then each other value of each thing spread alone, the rest as in the normal case; or `together`, which draws every combination of the values spread. `states` and `options` are false where left out, so a piece with no `cases` draws each listed component's normal case once (DEC-092 points 2 to 4).
+- **A case's id** is `normal` for the normal case. Any other's joins with `_`: `state` and its state's name where it has one, then each option whose word differs from the normal case's and that word, the options in the alphabetical order of their names, such as `state_disabled_fill_tint`. A state's name, an option's name and its words hold no `_` ([Shapes](#shapes)), so an id splits one way. Adding a state, an option or a later option word moves no other case's id; changing an option's first word, or the word an item gives, changes the normal case and so the ids that differ from it (DEC-092 point 5).
+- **A case's label** names it as code does: its state where it has one, then each option spread with its word, such as `disabled, fill: tint`, untranslated. The normal case of a component that spreads nothing is labelled `normal`.
+- **The list `:cases`** is what the engine gives the top, which repeats over it ([Repeating over a list](components.md#repeating-over-a-list-row-and-column)). It holds an entry for each item of the marked list, in its order: `id`, the item's where it has one; `component`, the item's component as `<library>/<component>`, `piece` for a local one; and `cases`, each with `id`, `label` and `case`, the item's component drawn in that case, which the top's drawing places in a slot. The format fixes these keys (DEC-002 point 4).
+
+The engine computes the cases at each render from what the components declare, so a state or an option word added to a listed component is drawn with no edit to the catalogue, once the lock takes its new version (DEC-092 point 5). The check refuses a state on an item of the list or on its component field, and an item whose component is a tie, which a listed component that holds it shows instead. It states each component of a library an item draws from that no item names ([What the check reports](checks.md)).
 
 ### The brief
 
@@ -964,13 +1007,15 @@ The capability ships the foundations' released versions 1.0.0 and 1.1.0, each at
 - `roles.yaml`, the shared roles, axes, colour families, shapes, an order's roles and contrast pairs that every library shares (DEC-004 points 2, 7 and 8, DEC-032 point 1, DEC-036 point 1);
 - `components/figure.yaml`, the top component `figure`, for a figure in a documentation page;
 - `components/deck.yaml`, the top component `deck`, for a presentation: each of its slides is a page, in its layout `cover` or `slide`, or drawn by the component it names;
-- `components/site.yaml`, the top component `site`, for a web page or a portal of several: each of its `pages` is a web page, in its layout `standard`, or drawn by the component it names (DEC-022 point 1).
+- `components/site.yaml`, the top component `site`, for a web page or a portal of several: each of its `pages` is a web page, in its layout `standard`, or drawn by the component it names (DEC-022 point 1);
+- in their version being built, `components/catalogue.yaml`, the top component `catalogue`, for a catalogue of a project's own components, one page whose list `components` is its catalogue's ([A catalogue's cases](#a-catalogues-cases)), with `components/catalogue-entry.yaml` and `components/catalogue-case.yaml`, the two components its drawing places for an entry and for a case. Its look is the one the person chose among the designer's variants (DEC-092 point 6): each component a strip across the page, opened by a thin rule, its name in a narrow column at the left and its cases side by side to the right, each case's label just over its drawing. It asks for its width alone, `=@size.site`, and is as tall as its content.
 
 Their version being built declares the smallest text size of each medium each top's pages are made for (DEC-055 points 2 and 8; [A smallest text size](components.md#a-smallest-text-size)), each value with its source beside it in the top's file:
 
 - **The figure** is made for a screen at hand and for paper. On a screen it declares 11 px, and on paper 10.67 px.
 - **The deck** is made for a screen at hand and for a room. On a screen it declares 11 px, and in a room the share of its slide's height that *A room* below gives.
 - **The site** is made for a screen at hand, and declares 11 px there.
+- **The catalogue** is made for a screen at hand, and declares 11 px there.
 - **A screen at hand: 11 px,** from Apple's Human Interface Guidelines, *Typography*, whose table of default and minimum sizes gives a minimum of 11 pt on iOS and iPadOS and of 10 pt on macOS. It states a font size, in the point the platforms lay out in, which a browser on them takes as one CSS px. One value holds for every screen at hand, so the larger is taken.
 - **Paper: 10.67 px,** from PLOS ONE's figure guidelines, which ask that text within a figure be set at 8 to 12 point. It states a font size at the figure's printed size. A figure has no physical size, so it prints at the PDF export's px, 96 to the inch, and 8 pt, a seventy-second of an inch each, is 10.67 px at the scene's rounding.
 - **A room: a thirty-fifth of the slide's height, `=:page-height / 35`,** such as 20.57 px on a slide 720 px tall, from the display image size standard's publisher, AVIXA, whose two pages state what the standard's viewing ratio measures and which height its share is of (DEC-055 point 8). [*Learn More About Display Size*](https://www.avixa.org/resources/display-image-size-calculators/learn-more-about-display-size) gives an element's height, such as a character's at a given font size, as a share of the image's height, and the least share for each range of a viewing ratio, for basic decision making, the category of presentations in meeting rooms and classrooms. [*Analytical and Basic Decision Making Calculations*](https://www.avixa.org/resources/display-image-size-calculators/analytical-and-basic-decision-making-calculations), which cites ANSI/INFOCOMM V202.01:2026, gives the viewing ratio as the farthest viewer's distance over the image's height. The standard's own text is sold, and was not read. A room's screen fills its image with the slide, so the image's height is the slide's.
@@ -978,7 +1023,7 @@ Their version being built declares the smallest text size of each medium each to
   - **How it became a font size.** A character is taken to stand at seven tenths of its font size, as a capital of a common Latin face does, so the least font size is 2.00% / 0.7 of the slide's height.
   - **A room whose farthest viewer sits farther** needs a larger share than the deck declares, so the check passes texts there that may be too small. The review judges them by `shown`.
 
-Their version being built declares too whether the current copy of a piece each top starts carries the piece's position in a series, under `copy-carries-position`: `true` on the deck, whose pieces are read in order, and `false` on the figure and the site, which other pages link (DEC-085 point 3; [A copy that carries the position](components.md#a-copy-that-carries-the-position) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). The field is optional, an addition, so the format number stays as it is (DEC-003 point 1).
+Their version being built declares too whether the current copy of a piece each top starts carries the piece's position in a series, under `copy-carries-position`: `true` on the deck, whose pieces are read in order, and `false` on the figure, the site and the catalogue, which other pages link (DEC-085 point 3; [A copy that carries the position](components.md#a-copy-that-carries-the-position) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). The field is optional, an addition, so the format number stays as it is (DEC-003 point 1).
 
 A site of one page is a single web page. The layout `standard` has one slot, `main`. Its page lays the site's `header`, its `main` part and the site's `footer` one under another, each the page's whole width, on the page's background. Each part sets its own inset, so a colour it paints reaches the page's edge and its content keeps from it. A component that sets no inset touches the edge.
 

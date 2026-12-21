@@ -291,7 +291,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
-from _lib import colour_steps, names, places, trunks
+from _lib import catalogue, colour_steps, names, places, trunks
 from _lib import formula as fm
 from _lib.env import (
     Env,
@@ -672,7 +672,7 @@ def _is_field(value: Any, fields: Mapping[str, Any] | set[str]) -> bool:
     return isinstance(value, str) and value in fields
 
 
-def _is_list(schema: Any) -> bool:
+def is_list(schema: Any) -> bool:
     """Whether a field's schema makes it a list field: its `type` is `array`, or a list of
     types that holds `array`, such as `[array, null]`."""
     kind = schema.get("type") if isinstance(schema, Mapping) else None
@@ -1180,6 +1180,9 @@ class Part:
     name: str
     kind: str
     spec: Mapping[str, Any]
+    # The list field its component marks as its catalogue's, which a part over `:cases`
+    # shows (DEC-092 point 5).
+    catalogue: str | None = None
 
     @property
     def props(self) -> Mapping[str, Any]:
@@ -1198,12 +1201,14 @@ class Part:
     @property
     def shows(self) -> str | None:
         """The field the part shows (DEC-034 point 5): the one a slot places, a repeat
-        repeats over, a text draws, or an image names the picture of; None where it shows
-        none."""
+        repeats over, the list its component marks as its catalogue's for a repeat over
+        `:cases` (DEC-092 point 5), a text draws, or an image names the picture of; None
+        where it shows none."""
         spec, props = self.spec, self.props
+        listed = spec.get("repeat")
         shown = {
             "slot": spec.get("slot"),
-            "repeat": spec.get("repeat"),
+            "repeat": self.catalogue if listed == catalogue.CASES else listed,
             "text": props.get("content"),
             "image": props.get("produced", props.get("content")),
         }.get(self.kind)
@@ -1288,7 +1293,7 @@ class Component:
         fields = data.get("fields")
         properties = fields.get("properties") if isinstance(fields, Mapping) else None
         self.fields: Mapping[str, Any] = properties if isinstance(properties, Mapping) else {}
-        self.lists = {name for name, schema in self.fields.items() if _is_list(schema)}
+        self.lists = {name for name, schema in self.fields.items() if is_list(schema)}
         # Each field of runs, with its words; and those some text part chooses by.
         self.runs = runs_of(self.fields)
         self.chosen_by: set[str] = set()
@@ -1296,6 +1301,13 @@ class Component:
         # point 1).
         self.paths = paths_of(self.fields)
         self.path_lists = frozenset(name for name in self.paths if name in self.lists)
+        # The list field it marks as its catalogue's, which a part over `:cases` reads: on a
+        # top, or a drawing of one of its layouts, that marks one list field and no other
+        # (DEC-092 point 1).
+        drawing = layout is not None or draws is not None
+        self.catalogue = (
+            catalogue.marked_list(self.fields, self.lists) if self.top or drawing else None
+        )
         # What asks the component's releaser for attention, never failing, as `(code, key
         # path, message)`: a list that holds no items, runs or paths (DEC-056 point 5).
         self.attention: list[tuple[str, str, str]] = []
@@ -1329,6 +1341,7 @@ class Component:
         self._read(data)
         self._read_runs(data)
         self._read_paths(data)
+        self._read_catalogue(data)
 
     @property
     def drawn(self) -> tuple[str, str] | None:
@@ -1923,7 +1936,7 @@ class Component:
         if len(kinds) != 1:
             self._shape(where, f"the part `{name}` is not exactly one of {', '.join(KINDS)}")
             return
-        self.parts[name] = Part(name, kinds[0], spec)
+        self.parts[name] = Part(name, kinds[0], spec, self.catalogue)
         # Every list's repeat is known before any formula is read, so a formula may read an
         # item option whose list a later part repeats over.
         listed = spec.get("repeat")
@@ -2110,7 +2123,10 @@ class Component:
     def _read_repeat(self, part: Part) -> None:
         where = f"parts.{part.name}"
         listed = part.spec["repeat"]
-        if not _is_field(listed, self.lists):
+        issue = catalogue.repeat_issue(part.name, listed, self.catalogue)
+        if issue is not None:
+            self._issue(issue[0], f"{where}.repeat", issue[1])
+        elif listed != catalogue.CASES and not _is_field(listed, self.lists):
             self._shape(f"{where}.repeat", f"repeats over `{listed}`, which is no list field")
         elif listed in self.path_lists:
             self._shape(
@@ -2438,7 +2454,10 @@ class Component:
                     "no arrangement field and no end field",
                 )
                 continue
-            if listed not in self.repeats_over:
+            repeats = (p.spec.get("repeat") for p in self.parts.values() if p.kind == "repeat")
+            if listed not in self.repeats_over and not catalogue.drawn_through_cases(
+                listed, self.catalogue, repeats
+            ):
                 self._shape(
                     where, f"declares fields for `{listed}`, over which no part of it repeats"
                 )
@@ -2889,7 +2908,7 @@ class Component:
                 if problem is not None:
                     self._shape(f"{at}.{PATHS}", problem)
             elif (
-                _is_list(schema)
+                is_list(schema)
                 and RUNS not in schema
                 and schema.get(PAGES) is not True
                 and _admits_texts(schema, root)
@@ -2904,6 +2923,26 @@ class Component:
                         "as an item's id or a path's check, reaches what it holds",
                     )
                 )
+
+    # -- the catalogue's list
+
+    def _read_catalogue(self, data: Mapping[str, Any]) -> None:
+        """The list field the component marks as its catalogue's (DEC-092 point 1): a top's
+        own list field, one at most, that holds no pages, the mark directly on it, never below
+        a field (`catalogue.mark_problems`). A top's own drawing of a layout, and a brand's,
+        leave this to the top that declares it."""
+        if self.layout is not None or self.draws is not None:
+            return
+        pages = {name for name in self.lists if self.fields[name].get(PAGES) is True}
+        for where, message in catalogue.mark_problems(
+            self.fields,
+            data.get("fields"),
+            self.lists,
+            pages,
+            top=self.top,
+            marks_below=lambda schema, at: _marks_below(schema, at, catalogue.MARK),
+        ):
+            self._shape(where, message)
 
     # -- values, which may switch on an option
 
@@ -3413,7 +3452,8 @@ class Context:
     A context that computes no scene takes the stand-ins and no state: what it judges reads
     no text. One given no sizes knows no size axis. Its `choice` says which drawing draws
     each instance of a layout, and `misfits` keeps, by its trace, what each instance a
-    brand's drawing drew gives that the drawing does not take (`Instance.misfit`)."""
+    brand's drawing drew gives that the drawing does not take (`Instance.misfit`). Its
+    `cases` are the piece's settings of the cases its catalogue draws (DEC-092 point 2)."""
 
     def __init__(
         self,
@@ -3422,12 +3462,16 @@ class Context:
         facts: Facts | None = None,
         sizes: Sizes | None = None,
         choice: Choice | None = None,
+        cases: catalogue.Settings | None = None,
     ) -> None:
         self.env = env
         self.language = language
         self.facts = facts if facts is not None else stand_ins("")
         self.sizes = sizes if sizes is not None else Sizes()
         self.choice = choice if choice is not None else Choice()
+        # The piece's settings of its catalogue's cases, each listed component's normal
+        # case alone where it names none (DEC-092 point 2).
+        self.cases = cases if cases is not None else catalogue.Settings()
         self.misfits: dict[str, str] = {}
         # How many pages are placed so far, which numbers the next (`next_page`).
         self.placed_pages = 0
@@ -4017,6 +4061,7 @@ class Instance:
         through_pages: bool = False,
         by_content: bool = True,
         tie: ListFields | None = None,
+        one_item: bool = False,
     ) -> None:
         self.ctx = ctx
         # A brand's drawing draws it in place of its top's own, where the choice says so.
@@ -4042,6 +4087,9 @@ class Instance:
         self.parent = parent
         self.part_name = part
         self.is_item = is_item  # an item its parent's list draws
+        # Drawn as a list's one item, as a catalogue's case is, so its place reads 1
+        # (DEC-092 point 1).
+        self.one_item = one_item
         self.position = 0  # its place among the items its list draws, from 0
         # The word each arrangement field of its list takes on it, where it is an item.
         self.arranged: dict[str, str] = {}
@@ -4745,10 +4793,15 @@ class Instance:
             node.present = False
             return
         component = self._component(node, placed["use"], trace, by_content=True)
+        # What a catalogue's case places carries the source of each key the case sets, and
+        # is drawn as a list's one item (DEC-092 points 1 and 5).
+        case = placed if isinstance(placed, catalogue.Given) else None
         if component is not None:
             node.child = Instance(
                 self.ctx, component, placed, trace=trace, content_path=self.field_path(name),
-                parent=self, part=node.part.name, through_pages=name in self.component.pages,
+                sources=case.sources if case is not None else None, parent=self,
+                part=node.part.name, through_pages=name in self.component.pages,
+                one_item=case is not None and case.one_item,
             )  # fmt: skip
 
     def _build_items(self, node: Node, trace: str) -> None:
@@ -4772,9 +4825,10 @@ class Instance:
         part's `draw` does. A piece's own pattern is judged where it is drawn."""
         spec = node.part.spec
         name = spec["repeat"]
-        listed = self.given.get(name)
+        cases = name == catalogue.CASES
+        listed = self._cases(node, trace) if cases else self.given.get(name)
         listed = listed if isinstance(listed, list) else []
-        path = self.field_path(name)
+        path = None if cases else self.field_path(name)
         declared = self.component.list_fields.get(name, ListFields(None, {}))
         ties = declared if declared.ends is not None else None
         chosen = self._list_component(node, declared, trace)
@@ -4785,6 +4839,8 @@ class Instance:
         for index, item in enumerate(listed, start=1):
             key = item.get("id") if isinstance(item, Mapping) else None
             step = f"[{key}]" if key is not None else f"#{index}"
+            # An entry of `:cases` takes its item's step in the marked list (DEC-092 point 5).
+            step = item.step or step if isinstance(item, catalogue.Given) else step
             at = f"{trace}{step}"
             if not isinstance(item, Mapping) or key in seen:
                 self._note(
@@ -4798,6 +4854,8 @@ class Instance:
                 seen.add(key)
             given: Mapping[str, Any] = item
             sources: dict[str, str] = {}
+            if isinstance(item, catalogue.Given):
+                sources = dict(item.sources)
             if "use" in item:
                 component = self._component(node, item["use"], at, by_content=True)
             elif chosen is not None:
@@ -4821,6 +4879,7 @@ class Instance:
                 self.ctx, component,
                 {k: v for k, v in given.items() if k not in declared.keys},
                 trace=at, content_path=None if path is None else f"{path}{step}",
+                paths=item.paths if isinstance(item, catalogue.Given) else None,
                 sources=sources, parent=self, part=node.part.name, is_item=True,
                 place_colour=place, through_pages=name in self.component.pages, tie=ties,
             )  # fmt: skip
@@ -4834,6 +4893,27 @@ class Instance:
                 if field_name not in claimed:
                     instance.end_values[which] = item.get(field_name)
             node.items.append(instance)
+
+    def _cases(self, node: Node, trace: str) -> list[catalogue.Given]:
+        """What `:cases` holds for this instance (`catalogue.entries`, DEC-092 point 5), from
+        the list its component marks as its catalogue's, as its content gives it, and the
+        component its list's component field names; empty where it marks none."""
+        name = self.component.catalogue
+        listed = self.given.get(name) if name is not None else None
+        if name is None or not isinstance(listed, list):
+            return []
+        declared = self.component.list_fields.get(name, ListFields(None, {}))
+        return catalogue.entries(
+            listed,
+            name=name,
+            trace=trace,
+            path=self.field_path(name),
+            by_field=self._list_component(node, declared, trace),
+            drawing_of=lambda use, at: self._component(node, use, at, by_content=True),
+            note=lambda at, message: self._note("content-shape", message, where=at, given=name),
+            settings=self.ctx.cases,
+            content=CONTENT,
+        )
 
     def _places(self, node: Node, count: int) -> list[tuple[str, str] | None]:
         """The family the part gives each of the `count` places its list draws, in turn, and
@@ -5210,6 +5290,8 @@ class Instance:
                 if at is None:
                     raise Fault()  # refused when the component was read
                 return float(at[0] if ref.name == "place" else at[1])
+            if self.one_item:
+                return 1.0
             if not self.is_item or self.parent is None:
                 message = f"{self.trace}: {self.component.use} reads :{ref.name} but is no item"
                 raise self._fail("formula-reach", message)
