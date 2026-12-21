@@ -40,6 +40,7 @@ pkit:
         - COR-070
         - COR-074
         - COR-075
+        - "COR-079#6"
         - ADR-002
         - ADR-004
         - ADR-005
@@ -712,6 +713,7 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
   - **The cost.** It holds for an agent started by a session's Agent tool without a name, by `--agent`, or by the runner's unconfined form, the three ways measured. The methodology dispatches its helpers without a name (project-management DEC-029).
   - **What was measured.** In every one of 30 runs, the system prompt, read afterwards from the transcript the harness recorded, held the deployed copy's body whole, from its first line to the workspace sentence, and no line of its front matter. So the statement of the overlay's values is in the body ("The statement" under `deploy-agents.sh` above).
   - **What was not:** the runner's confined form, which refuses every run while its tested range is empty; a teammate of the agent-teams feature, or a helper given a name while it is on; a session after the harness shortens its context; Linux; and any other version.
+- **A session's agent, or a helper, granted the tool that starts an agent, narrowed to named agents, starts no other agent; and an agent started by a name runs the copy the deploy wrote under that name** (`session-agent-start-narrowed`, `helper-start-narrowed`, `started-agent-is-deployed`): unanswered, so each reports `indeterminate`. Nobody has measured Claude Code against them yet.
 
 ### `permission-enforcement.yaml`
 
