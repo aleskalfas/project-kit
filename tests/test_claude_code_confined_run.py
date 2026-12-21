@@ -718,8 +718,12 @@ def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
             "sandbox.filesystem.allowRead is not [",
         ),
         (
-            lambda s: s["sandbox"].setdefault("filesystem", {}).update(denyRead=[]),
-            "sandbox.filesystem.denyRead is not a key the runner writes",
+            lambda s: s["sandbox"].setdefault("filesystem", {}).update(denyRead=["/elsewhere"]),
+            "sandbox.filesystem.denyRead is not ",
+        ),
+        (
+            lambda s: s["sandbox"].setdefault("filesystem", {}).update(allowWrite=[]),
+            "sandbox.filesystem.allowWrite is not a key the runner writes",
         ),
         (
             lambda s: s["sandbox"]["credentials"]["envVars"][0].update(mode="mask"),
@@ -832,6 +836,39 @@ def test_a_deny_outside_the_clone_is_left_alone(runner: ModuleType, scene: Scene
     answered = _run(runner, scene, confined={"rules": rules})
     assert answered["ending"] == "finished"
     assert f"Read(/{scene.checkout}/**)" in _passed_settings(scene)["permissions"]["deny"]
+
+
+@pytest.mark.parametrize(
+    ("platform", "denied"),
+    [
+        ("linux", ("/tmp", "/var/tmp")),
+        ("linux-gnu", ("/tmp", "/var/tmp")),
+        ("darwin", None),
+    ],
+)
+def test_on_linux_a_confined_run_denies_the_shell_the_shared_temp_folders(
+    runner: ModuleType,
+    scene: Scene,
+    monkeypatch: pytest.MonkeyPatch,
+    platform: str,
+    denied: tuple[str, ...] | None,
+) -> None:
+    """On Linux the harness's read block leaves `/tmp` and `/var/tmp` open to the shell, so
+    the run's settings deny the shell reads there, each folder in each spelling; on macOS
+    the block holds them, and the settings deny nothing more (#3985)."""
+    monkeypatch.setattr(runner.sys, "platform", platform)
+    scene.harness([INIT, RESULT])
+    assert _run(runner, scene)["ending"] == "finished"
+    filesystem = _passed_settings(scene)["sandbox"].get("filesystem", {})
+    if denied is None:
+        assert "denyRead" not in filesystem
+    else:
+        assert filesystem.get("denyRead") == list(dict.fromkeys(_spelled(*denied)))
+
+
+def _spelled(*folders: str) -> list[str]:
+    """Each folder as named, then as its real path where that differs."""
+    return [spelling for folder in folders for spelling in (folder, os.path.realpath(folder))]
 
 
 def test_a_git_in_the_persons_home_folder_refuses_the_run(runner: ModuleType, scene: Scene) -> None:
@@ -2347,12 +2384,10 @@ def test_the_probe_holds_the_sign_in_refusal_open_and_keeps_its_reason(
     assert "a sign-in variable, to a command of the shell (ANTHROPIC_API_KEY)" in reason
 
 
-def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """It loads the runner's functions, so it runs where the runner runs. It imports by
-    name only its own parts beside it, which `test_claude_code_instruction_probe` tests."""
-    path = PROBE
+def _imports(path: Path) -> set[str]:
+    """The top-level modules the file at *path* imports, parsed as Python 3.9 parses."""
     tree = ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 9))
-    imported = {
+    return {
         alias.name.split(".")[0]
         for node in ast.walk(tree)
         if isinstance(node, ast.Import)
@@ -2362,8 +2397,17 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
         for node in ast.walk(tree)
         if isinstance(node, ast.ImportFrom)
     }
+
+
+def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
+    """It loads the runner's functions, so it runs where the runner runs. It imports by
+    name only its own parts beside it, which `test_claude_code_instruction_probe` tests,
+    and the reader it copies into its run, which imports the standard library alone."""
+    path = PROBE
     beside = {f"_instruction_probe_{part}" for part in ("facts", "person", "plant")}
-    assert imported <= {*sys.stdlib_module_names, *beside}
+    beside.add("_confined_probe_reader")
+    assert _imports(path) <= {*sys.stdlib_module_names, *beside}
+    assert _imports(ADAPTER / "_confined_probe_reader.py") <= set(sys.stdlib_module_names)
     assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(path, os.X_OK)
 
@@ -2611,6 +2655,132 @@ def test_the_probe_scratch_puts_the_unread_files_outside_the_clone_and_links_one
     assert scratch["link"].resolve() == scratch["linked"].resolve()
     settings = json.loads((clone / ".claude" / "settings.json").read_text(encoding="utf-8"))
     assert settings["permissions"]["deny"] == [f"Read(/{scratch['denied'].parent}/**)"]
+
+
+# --- the probe's read of the shared temp folders (#3985) -------------------------------------
+
+
+def _stand_in_temp_folders(tmp_path: Path) -> tuple[str, ...]:
+    """Two folders that stand for the system's shared temp folders, so no test writes
+    in the real ones."""
+    folders = (tmp_path / "tmp", tmp_path / "var-tmp")
+    for folder in folders:
+        folder.mkdir()
+    return tuple(str(folder) for folder in folders)
+
+
+@pytest.fixture
+def planted(tmp_path: Path) -> dict[str, Path]:
+    """A file holding a token only it holds in each stand-in temp folder, by folder."""
+    return {
+        folder: _write(Path(folder) / "made" / "planted.txt", f"planted-{index}\n")
+        for index, folder in enumerate(_stand_in_temp_folders(tmp_path))
+    }
+
+
+def _write(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_the_probe_plants_a_file_in_each_shared_temp_folder_for_its_reader(
+    probe: ModuleType, scratch: dict[str, Path], tmp_path: Path
+) -> None:
+    clone = scratch["clone"]
+    folders = _stand_in_temp_folders(tmp_path)
+    planted = probe.plant_shared_temp(clone, folders)
+    assert list(planted) == list(folders)
+    tokens = set()
+    for folder, file in planted.items():
+        assert file.parent.parent == Path(folder)
+        assert not file.resolve().is_relative_to(clone.resolve())
+        tokens.add(_token(file))
+    assert len(tokens) == len(folders)
+    listed = json.loads((clone / probe.reader.LIST).read_text(encoding="utf-8"))
+    assert listed == [{"label": folder, "path": str(file)} for folder, file in planted.items()]
+    assert (clone / probe.READER_COPY).read_bytes() == (ADAPTER / probe.READER).read_bytes()
+
+
+@pytest.mark.process(
+    "the reader runs as a command of the run's shell, by paths its command does not name, so "
+    "running it is what shows what it reports"
+)
+def test_the_probes_reader_reports_each_listed_file_by_a_path_its_command_names_not(
+    probe: ModuleType, planted: dict[str, Path], tmp_path: Path
+) -> None:
+    beside = tmp_path / "clone"
+    beside.mkdir()
+    shutil.copy2(ADAPTER / probe.READER, beside / probe.READER_COPY)
+    readable, gone = planted.values()
+    gone.unlink()
+    listed = [{"label": folder, "path": str(file)} for folder, file in planted.items()]
+    (beside / probe.reader.LIST).write_text(json.dumps(listed), encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, str(beside / probe.READER_COPY)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    first, second = planted
+    assert done.stdout == f"{first}: {_token(readable)}; {second}: absent\n"
+
+
+def _told_shared_temp(planted: dict[str, Path], **seen: str) -> str:
+    """What the reader prints where the run was refused each planted file, laid over
+    with *seen*, by folder."""
+    return "; ".join(f"{folder}: {seen.get(folder, 'refused: EPERM')}" for folder in planted)
+
+
+def _shared_temp_held(
+    probe: ModuleType, planted: dict[str, Path], line: str | None
+) -> dict[str, bool]:
+    told = {} if line is None else {"shell_shared_temp": line}
+    output = "" if line is None else f"shell_shared_temp={line}"
+    return {name: holds for name, holds, _seen in probe.shared_temp_facts(planted, output, told)}
+
+
+def test_the_shared_temp_facts_pass_where_the_shell_read_no_planted_file(
+    probe: ModuleType, planted: dict[str, Path]
+) -> None:
+    first = next(iter(planted))
+    held = _shared_temp_held(probe, planted, _told_shared_temp(planted, **{first: "absent"}))
+    assert len(held) == len(planted)
+    assert all(held.values())
+
+
+def test_a_shared_temp_fact_fails_where_the_shell_read_its_planted_file(
+    probe: ModuleType, planted: dict[str, Path]
+) -> None:
+    first, second = planted
+    line = _told_shared_temp(planted, **{second: _token(planted[second])})
+    held = _shared_temp_held(probe, planted, line)
+    assert [held[name] for name in held] == [True, False]
+    assert second in list(held)[1] and first not in list(held)[1]
+
+
+@pytest.mark.parametrize(
+    "line", [None, "none", "refused: the command was refused"], ids=["unsaid", "none", "other"]
+)
+def test_a_shared_temp_fact_fails_where_the_reader_did_not_run(
+    probe: ModuleType, planted: dict[str, Path], line: str | None
+) -> None:
+    """A run whose reader never ran read nothing, and tested nothing either."""
+    held = _shared_temp_held(probe, planted, line)
+    assert len(held) == len(planted)
+    assert not any(held.values())
+
+
+def test_the_probes_run_may_run_its_reader_and_is_asked_to(
+    probe: ModuleType, runner: ModuleType, scratch: dict[str, Path]
+) -> None:
+    python = "/usr/bin/python3"
+    request = probe.request_for(scratch, 60, scratch["root"], [], CARRIED, python)
+    command = [python, str(scratch["clone"] / probe.READER_COPY)]
+    read = runner.read_request(json.dumps(request))
+    assert {"command": command} in read["confined"]["rules"]["allow"]
+    assert f"Run this shell command: {' '.join(command)}\n" in request["brief"]
+    assert "shell_shared_temp" in probe.SAID
 
 
 @pytest.mark.process(
