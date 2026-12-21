@@ -100,6 +100,7 @@ pkit:
         - src/project_kit/rule_sets.py
         - src/project_kit/loaded_rule_sets.py
         - src/project_kit/loaded_rules.py
+        - src/project_kit/import_tokens.py
         - src/project_kit/refs.py
         - src/project_kit/document_parts.py
         - src/project_kit/block_yaml.py

@@ -12,6 +12,7 @@ pkit:
         - src/project_kit/install.py
         - src/project_kit/loaded_rule_sets.py
         - src/project_kit/loaded_rules.py
+        - src/project_kit/import_tokens.py
       record:
         - COR-001
         - COR-014
