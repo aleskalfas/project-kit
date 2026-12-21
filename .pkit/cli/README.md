@@ -234,6 +234,7 @@ pkit:
         - "ADR-122#3"
         - "ADR-122#5"
         - "ADR-122#6"
+        - "ADR-116#6"
         - COR-078
         - ADR-121
       artefact:
@@ -577,7 +578,7 @@ For `pkit visual look`, read [the visual-communication README](../capabilities/v
 
 `pkit software-engineering check` runs software-engineering's floor of checks on a change: it finds the files the change touches against its base, runs each installed bundle of checks on the ones it covers at the change and at the base, and fails only on what the change added. `pkit software-engineering check-settings` is the capability's validator, run by `pkit validate` as `software-engineering:settings` ([software-engineering:DEC-005-floor-of-checks]). Their options, what the check reports and its exit codes are in [the software-engineering README, "`pkit software-engineering check`"](../capabilities/software-engineering/README.md#pkit-software-engineering-check) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 
-`pkit software-engineering pages` answers which pages of good practice, and which of the project's conventions, an agent reads for a change, as the change's base holds them. Its options, its document and its exit codes are in [the software-engineering README, "The answer the agents take"](../capabilities/software-engineering/README.md#the-answer-the-agents-take) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
+`pkit software-engineering pages` answers which pages of good practice, and which of the project's conventions, an agent reads for a change, as the change's base holds them ([ADR-116](../../tech-docs/architecture/decisions/ADR-116-pages-by-kind-reach-agents.md) point 6). Its options, its document and its exit codes are in [the software-engineering README, "The answer the agents take"](../capabilities/software-engineering/README.md#the-answer-the-agents-take) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 
 `pkit evidence add` adds evidence records to the `evidence.yaml` of the scope a directory lies in, or starts one there where no scope holds the directory. It reads a record's excerpt from standard input, exactly as it arrives, its line breaks, spaces and final newline included, and takes the record's other fields as options; given several records as one document on standard input, it writes all of them or none. It adds each record at the end of the list and leaves the rest of the file as it stood. It refuses a slug the scope holds for a different record, a record the schema rejects and an empty excerpt, writing nothing and saying why, and counts a record the scope already holds unchanged as written ([evidence:DEC-004-records-added-by-command]). Its options are in [the evidence README](../capabilities/evidence/README.md#pkit-evidence-add) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 

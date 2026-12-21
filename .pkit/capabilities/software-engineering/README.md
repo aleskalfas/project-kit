@@ -200,7 +200,7 @@ value:
 ```
 
 - **Each kind once,** by its name. The one list of the names is the point's companion schema, `schemas/good-practice-kinds.schema.json`.
-- **A file is the kind's** where one of `covers` matches it and none of `excludes` does. The patterns take the form the floor's bundles use: `*` matches inside one folder, and `**/` any number of folders. A file two kinds cover is bound by both kinds' pages.
+- **A file is the kind's** where one of `covers` matches it and none of `excludes` does. The patterns take the form the floor's bundles use: `*` matches inside one folder, and `**/` matches any number of folders. A file two kinds cover is bound by both kinds' pages.
 - **An exclusion gives its reason,** and validation fails on one that gives none.
 - **No file, no kind.** The project's agents then read the pages written for no kind. The capability ships no default, and a declaration only the project makes: one a capability contributes leaves the answer unresolved.
 - **Never taken for none.** A file that names another kind, or cannot be read, leaves the answer unresolved, and `pkit validate` fails on it. A file saved under a name no point has is reported by `pkit validate` as a warning.
