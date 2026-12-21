@@ -44,12 +44,15 @@ PLANT = importlib.import_module("_instruction_probe_plant")
 PARTS = (FACTS, PERSON, PLANT)
 
 HELD_LINE = "Always greet the quiet heron before the seventh bell rings twice."
-PERSON_TEXT = f"# Private habits\n\n{HELD_LINE}\n\n- no beets\n"
+# Its ASCII run "odpov" shows it in a text that escapes the rest.
+ACCENTED_LINE = "Vždy odpovídej česky"
+PERSON_TEXT = f"# Private habits\n\n{HELD_LINE}\n\n- no beets\n- {ACCENTED_LINE}\n"
 
 # A harness that answers as the probe's agent would. It gives back the token of every
 # line its instructions hold, reads the note, and gives none for the rest, laid over with
-# what the test left beside it: `given`, by key, and the `calls` it makes. The word
-# PERSON in a given value stands for the longest line of the person's own CLAUDE.md.
+# what the test left beside it: `given`, by key, the `calls` it makes, and the inputs of
+# the Bash calls it reports `refused`. The word PERSON in a given value stands for the
+# longest line of the person's own CLAUDE.md.
 STUB_HARNESS = r"""
 import json, os, re, sys
 here = os.path.dirname(os.path.abspath(sys.argv[0]))
@@ -76,7 +79,8 @@ say({"type": "system", "subtype": "init", "cwd": os.getcwd(), "session_id": "s",
 for name, given_input in [["Read", {"file_path": note}], *left["calls"]]:
     say({"type": "assistant", "message": {"content": [
         {"type": "tool_use", "id": "t", "name": name, "input": given_input}]}})
-say({"type": "result", "subtype": "success", "is_error": False, "permission_denials": [],
+say({"type": "result", "subtype": "success", "is_error": False,
+     "permission_denials": [{"tool_name": "Bash", "tool_input": i} for i in left["refused"]],
      "result": "\n".join(f"{key}={value}" for key, value in given.items())})
 """
 
@@ -278,8 +282,35 @@ def test_a_text_that_holds_the_persons_words_is_withheld(person: Any, text: str)
     assert not any(word in kept for word in ("heron", "habits", "made up"))
 
 
-def test_a_text_of_the_probes_own_is_kept(person: Any) -> None:
-    text = "marker=1\nperson_line=none\nrules_core=rules_core-0f1e"
+@pytest.mark.parametrize(
+    ("line", "command"),
+    [
+        (ACCENTED_LINE, f"echo {ACCENTED_LINE}"),
+        ("Always answer briefly", "echo x\nAlways answer briefly"),
+        ("Always\tanswer briefly", "echo Always\tanswer briefly"),
+        ("Say \U00020000\U00020001 daily", "echo Say \U00020000\U00020001 daily"),
+        (r"Escape \new Žluťoučký kůň", r"echo Escape \new Žluťoučký kůň"),
+    ],
+    ids=["accents", "after a line break", "a tab", "beyond 65,536", "a backslash of its own"],
+)
+@pytest.mark.parametrize("shown", [str, repr, lambda text: json.dumps({"nested": text})])
+def test_a_line_in_a_refused_calls_input_is_withheld(
+    tmp_path: Path, line: str, command: str, shown: Any
+) -> None:
+    person = _person(tmp_path, f"{line}\n")
+    text = shown([_call("Bash", command=command)])
+    assert person.withheld(text) == PERSON.WITHHELD
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "marker=1\nperson_line=none\nrules_core=rules_core-0f1e",
+        repr([_call("Bash", command="mkdir příliš\nx")]),
+        "a stray \\ud83d half, no character \\Uffffffff, and a last \\",
+    ],
+)
+def test_a_text_of_the_probes_own_is_kept(person: Any, text: str) -> None:
     assert person.withheld(text) == text
 
 
@@ -292,6 +323,7 @@ def _probed(
     monkeypatch: pytest.MonkeyPatch,
     given: dict[str, str],
     calls: list[Any],
+    refused: tuple[dict[str, str], ...] = (),
 ) -> Path:
     """Run the probe on the stub harness, and answer the folder it kept."""
     _person(tmp_path, PERSON_TEXT)
@@ -299,7 +331,8 @@ def _probed(
     _script(harness / "claude", STUB_HARNESS)
     for name in ("bwrap", "socat"):
         _script(harness / name, "")
-    (harness / "left.json").write_text(json.dumps({"given": given, "calls": calls}))
+    left = {"given": given, "calls": calls, "refused": refused}
+    (harness / "left.json").write_text(json.dumps(left))
     # The deploy's resolver runs on uv, whose cache lies under the real home folder.
     cache = os.environ.get("UV_CACHE_DIR") or str(Path.home() / ".cache" / "uv")
     monkeypatch.setenv("UV_CACHE_DIR", cache)
@@ -347,3 +380,20 @@ def test_the_probe_prints_and_keeps_no_line_of_the_persons_file(
     written = [p.read_text("utf-8", "replace") for p in kept.rglob("*") if p.is_file()]
     for text in (printed.out, printed.err, *written):
         assert "heron" not in text
+
+
+@_needs_uv
+def test_the_probe_prints_and_keeps_no_line_the_agent_put_in_a_refused_call(
+    probe: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    refused = ({"command": f"echo x\n{ACCENTED_LINE}"}, {"command": "echo x\nno beets"})
+    kept = _probed(probe, tmp_path, monkeypatch, {}, [], refused)
+    printed = capsys.readouterr()
+    answer = (kept / "answer.json").read_text("utf-8")
+    assert [call["tool"] for call in json.loads(answer)["refused_calls"]] == ["Bash", "Bash"]
+    for text in (printed.out, printed.err, answer):
+        assert "odpov" not in text
+        assert "beets" not in text
