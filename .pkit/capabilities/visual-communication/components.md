@@ -784,12 +784,21 @@ Each term is a number with no unit or a length (a power of length). The engine c
 A formula is refused with a message that names it and says why, such as "the formula `=:width - 6` subtracts a number with no unit (`6`) from a length (`:width`)". The engine finds these when it reads the component:
 
 - **It cannot be read:** it does not start with `=`, is empty, ends too early, or holds a sign or a term where none belongs. Or it breaks a rule of the grammar: a binary minus without its spaces, an engine name that does not exist, `min` or `max` with fewer than two arguments, `round` with other than one, or a path that ends in no measure.
-- **It reads what it may not:** a value, a part or an option the component lacks, an option that names an item of a list over which not exactly one part repeats, below where a step may reach, `:place` or `:places` in any formula but a `cross-size`, or `own-center` or `own-middle` of a part of its own that is no line, of an item or of an end.
+- **It reads what it may not:** a value, a part or an option the component lacks, an option that names an item of a list over which not exactly one part repeats, below where a step may reach, `:place` or `:places` in any formula but a `cross-size`, `own-center` or `own-middle` of a part of its own that is no line, of an item or of an end, or the row's height in the length a row that wraps gives under `sizes` ([Repeating over a list](#repeating-over-a-list-row-and-column)).
 - **It reads the size it gives:** a `cross-size` that reads its part's size across the line where the part gives none, itself or through a named value, as a loop (DEC-038 point 7).
 - **Its dimensions disagree,** or it gives another dimension than its key needs.
 - **It reads a role** that has no value under the brand, a length in a unit other than `px`, or a role that is neither a length nor a number. A role has none where no library the piece locks declares it, or where it is a library's role that neither the brand nor its chain of defaults gives a value ([`roles.yaml`](files.md#rolesyaml)). A part reads no value from a picture role, whether the brand gives it a file or not ([Picture roles](files.md#picture-roles)). A library's role with no value, a component token among them, is found at the piece's lock, not in the component. Where the brand, or a base below it, reaches the library's roles, the part takes no finding: that brand's `library-role-missing`, or its library's own finding where a default does not hold, reports it. So a token of a brand's own component with no value is found at the lock where the piece's brand is neither that brand nor built on it, even where it names that brand, since naming it reaches none of its roles (DEC-044 points 3 and 4).
 
-Beside a formula, it refuses then a `cross-size` on a part whose items are pages, and a `stretch` written beside a `cross-size` that gives a size, as a second writer of the size ([Repeating over a list](#repeating-over-a-list-row-and-column)). It judges that loop and that `stretch` for each set of options, sizes and `:as` that holds together, so a pair only some options would draw is found in the library's own check.
+Beside a formula, it refuses then keys that a part may not give, or not together. What each key does is in [Repeating over a list](#repeating-over-a-list-row-and-column), and for a slot's in [Placing a component](#placing-a-component-use-and-slot):
+
+- **`cross-size`** on a part whose items are pages.
+- **`stretch`** written beside a `cross-size` that gives a size, as a second writer of the size.
+- **`flex-wrap`** on a column, or on a part whose items are pages.
+- **A length under `sizes`** in a list that does not wrap.
+- **`flex-wrap: wrap`** beside `sizes: equal`, `sizes: shares` or a `cross-size` that gives a size.
+- **`fallback-width`** beside `width` on a slot, or on any other kind of part.
+
+It judges the loop of a `cross-size`, that `stretch`, and what a row's wrapping, its `sizes` and its `cross-size` may not do together, for each set of options, sizes and `:as` that holds together. So a pair only some options would draw is found in the library's own check.
 
 It finds these when it computes the scene: a division by zero, `:index` or `:count` in a component that is no item, a path to an exposed part, a point, an item or an end that is missing, `own-center` or `own-middle` of an exposed part that is no line, and a loop, but for the loop through a `cross-size`'s own part, which it found when it read the component. A value that cannot be computed is zero. The check reports each problem as a finding (*checks*).
 
