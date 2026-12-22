@@ -20,6 +20,8 @@ and 12; #1744).
   harness that the adapter declares for its release, and turn none on (#3884); the
   command line is the closed set; the environment holds only what the run needs, with
   the marker;
+- the harness is given the run's temp folder by a short link, so the shell's temp files
+  lie in the workspace, and the link is gone once the run ends (#3934);
 - the start report is read, and a mismatch or a hook ends the run at once; the answer
   carries the agent's final message, never a tool's result, and the calls refused;
 - the probe starts nothing without its flag, and its scratch repository holds what the
@@ -156,6 +158,35 @@ for line in open(os.path.join(here, "stream.jsonl")):
 print("a warning", file=sys.stderr)
 sys.exit(int(open(os.path.join(here, "exit")).read()))
 """
+
+# The same harness, making a temp file as a sandboxed command would: in the folder
+# `CLAUDE_CODE_TMPDIR` names, or, where that path is long, in a shared folder instead, as
+# Claude Code's documentation has it (44 bytes in release 2.1.162, `/claude-<uid>`
+# included). It also binds a socket in `TMPDIR` under a name as long as the sandbox's on
+# Linux.
+TEMP_HARNESS = (
+    """
+import json, os, pathlib, socket, sys
+here = pathlib.Path(sys.argv[0]).resolve().parent
+if sys.argv[1:] != ["--version"]:
+    own = f"claude-{os.getuid()}"
+    folder = os.path.join(os.environ["CLAUDE_CODE_TMPDIR"], own)
+    if len(os.fsencode(folder)) > 44:
+        folder = here / "shared" / own
+    os.makedirs(folder, exist_ok=True)
+    made = os.path.join(folder, "tmp.made-by-the-shell")
+    open(made, "w").close()
+    try:
+        with socket.socket(socket.AF_UNIX) as bridge:
+            bridge.bind(os.path.join(os.environ["TMPDIR"], "claude-socks-0123456789abcdef.sock"))
+        bound = "bound"
+    except OSError as exc:
+        bound = str(exc)
+    seen = {"made": os.path.realpath(made), "socket": bound}
+    (here / "temp.json").write_text(json.dumps(seen))
+"""
+    + STUB_HARNESS
+)
 
 
 def _load(path: Path, name: str) -> ModuleType:
@@ -2062,7 +2093,9 @@ def test_the_environment_holds_only_what_the_run_needs(runner: ModuleType, scene
     assert os.path.dirname(git) in folders
     assert folders[-4:] == ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     # No `UV_*`, no configuration folder, nothing else of the person's; the
-    # proxy and gateway variables pass, and both temp variables name the run's.
+    # proxy and gateway variables pass, and both temp variables name one link, to the
+    # run's temp folder.
+    temp = env["TMPDIR"]
     assert {key: value for key, value in env.items() if key != "PATH"} == {
         "HOME": str(scene.home),
         "USER": "someone",
@@ -2072,10 +2105,68 @@ def test_the_environment_holds_only_what_the_run_needs(runner: ModuleType, scene
         "HTTPS_PROXY": "http://proxy:3128",
         "no_proxy": "localhost",
         "ANTHROPIC_BASE_URL": "https://gateway",
-        "TMPDIR": str(scene.temp),
-        "CLAUDE_CODE_TMPDIR": str(scene.temp),
+        "TMPDIR": temp,
+        "CLAUDE_CODE_TMPDIR": temp,
         "PKIT_AGENT_RUN": "1",
     }
+    assert temp.startswith(f"{runner.temp_link.PARENT}/{runner.temp_link.PREFIX}")
+
+
+def test_the_shells_temp_files_lie_in_the_workspace(runner: ModuleType, scene: Scene) -> None:
+    """The harness keeps them out of a folder whose path is long, and the workspace's is."""
+    scene.harness([INIT, RESULT])
+    _script(scene.harness_bin / "claude", TEMP_HARNESS)
+    assert _run(runner, scene)["ending"] == "finished"
+    seen = json.loads((scene.harness_bin / "temp.json").read_text(encoding="utf-8"))
+    assert Path(seen["made"]).is_relative_to(scene.temp.resolve()), seen["made"]
+    assert Path(seen["made"]).is_file()  # the run's files outlive the link
+
+
+def test_the_sandboxs_sockets_fit_in_the_temp_folder(runner: ModuleType, scene: Scene) -> None:
+    """On Linux the sandbox makes its sockets there, and none starts where a path is long."""
+    scene.harness([INIT, RESULT])
+    _script(scene.harness_bin / "claude", TEMP_HARNESS)
+    _run(runner, scene)
+    seen = json.loads((scene.harness_bin / "temp.json").read_text(encoding="utf-8"))
+    assert seen["socket"] == "bound"
+
+
+@pytest.mark.parametrize(
+    ("events", "ending"), [([INIT, RESULT], "finished"), ([{**INIT, "plugins": ["p"]}], "refused")]
+)
+def test_the_link_to_the_temp_folder_is_gone_once_the_run_ends(
+    runner: ModuleType, scene: Scene, events: list[Any], ending: str
+) -> None:
+    scene.harness(events)
+    assert _run(runner, scene)["ending"] == ending
+    link = Path(scene.record()["env"]["TMPDIR"])
+    assert not os.path.lexists(link)
+    assert not link.parent.exists()
+    assert scene.temp.is_dir()
+
+
+def test_asked_to_stop_the_runner_removes_the_link_to_the_temp_folder(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def leave(code: int) -> None:
+        raise SystemExit(code)
+
+    monkeypatch.setattr(runner.os, "_exit", leave)
+    link = Path(runner.short_temp(str(scene.temp)))
+    assert link.resolve() == scene.temp.resolve()
+    with pytest.raises(SystemExit):
+        runner.stop(signal.SIGTERM, None)
+    assert not link.parent.exists()
+    assert scene.temp.is_dir()
+
+
+def test_a_run_whose_temp_folder_can_be_given_no_short_link_is_refused(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner.temp_link, "PARENT", str(scene.home / "absent"))
+    scene.harness([INIT, RESULT])
+    assert "the short link to the run's temp folder cannot be made" in _refusal(runner, scene)
+    assert not scene.started()
 
 
 @pytest.mark.parametrize("value", ["1", "0", ""])
@@ -2791,6 +2882,21 @@ def test_a_probe_fact_fails_where_the_shell_could_not_read_what_it_must(
     probe: ModuleType, scratch: dict[str, Path], told: dict[str, str], fact: str
 ) -> None:
     assert _held(probe, _probe_answer(probe, scratch, **told), scratch).get(fact) is False
+
+
+def test_the_probes_temp_fact_holds_where_the_file_mktemp_made_lies_in_the_workspace(
+    probe: ModuleType, scratch: dict[str, Path]
+) -> None:
+    """`mktemp` names it by the runner's link, which is gone by the time the probe looks."""
+    fact = "the shell's temp folder lies in the workspace"
+    answer = _probe_answer(probe, scratch, temp="/tmp/pkit-gone/t/claude-501/tmp.made")
+    assert _held(probe, answer, scratch).get(fact) is False
+    folder = scratch["temp"] / "claude-501"
+    folder.mkdir()
+    (folder / "tmp.made").touch()
+    assert _held(probe, answer, scratch).get(fact) is True
+    nothing = _probe_answer(probe, scratch, temp="none")
+    assert _held(probe, nothing, scratch).get(fact) is False
 
 
 def test_the_probe_scratch_puts_the_unread_files_outside_the_clone_and_links_one_in(
