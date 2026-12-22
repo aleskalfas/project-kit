@@ -1,0 +1,7 @@
+component: claude-code
+kind: none
+body: >
+  The adapter's README says that, on macOS, the methodology's command runs
+  outside the sandbox only where the installed `uv` needs it, where it said it
+  always does (ADR-027 point 8, ADR-106; #3535). Nothing the adapter ships
+  runs otherwise.
