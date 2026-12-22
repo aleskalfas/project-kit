@@ -18,8 +18,7 @@ import _sign_in as sign_in
 #: temp folders, those other disks appear in and, on macOS, the one all users share.
 #: Among those left out, which the block may leave open to the shell: on macOS the cache
 #: folder the system keeps for the account beside its temp folder, which
-#: `getconf DARWIN_USER_CACHE_DIR` names; on Linux `/srv`, `/dev/shm` and the account's
-#: runtime folder, `/run/user/<uid>`.
+#: `getconf DARWIN_USER_CACHE_DIR` names; on Linux `/srv` and `/dev/shm`.
 SHARED = {
     "darwin": ("/tmp", "/var/tmp", "/Users/Shared", "/Volumes"),
     "linux": ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media"),
@@ -34,6 +33,12 @@ PERSONS_TEMP_ON = ("darwin",)
 #: set it to another folder.
 DARWIN_USER_TEMP_DIR = 65537
 
+#: The platforms that give each person a runtime folder of their own, where programs keep
+#: files and sign-ins while the person is logged in, and the folder that holds them.
+#: `XDG_RUNTIME_DIR` would not do: the person may set it to another folder.
+PERSONS_RUNTIME_ON = ("linux",)
+RUNTIME_FOLDERS = "/run/user"
+
 
 def listed(platform: str) -> list[str]:
     """Each folder the adapter lists on *platform*, there or not, by its real path. Raises
@@ -42,6 +47,8 @@ def listed(platform: str) -> list[str]:
     folders = list(SHARED.get(found, ()))
     if found in PERSONS_TEMP_ON:
         folders.append(persons_temp())
+    if found in PERSONS_RUNTIME_ON:
+        folders.append(persons_runtime())
     return list(dict.fromkeys(os.path.realpath(folder) for folder in folders))
 
 
@@ -58,3 +65,9 @@ def persons_temp() -> str:
     if not folder:
         raise OSError("the system names no temp folder of this account's")
     return folder
+
+
+def persons_runtime() -> str:
+    """The runtime folder Linux gives this account, named for the account's id, there or not:
+    a machine that logs nobody in, such as a container, has none."""
+    return f"{RUNTIME_FOLDERS}/{os.getuid()}"

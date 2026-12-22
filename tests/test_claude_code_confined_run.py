@@ -926,8 +926,8 @@ def _denied(scene: Scene) -> list[str] | None:
 @pytest.mark.parametrize(
     ("platform", "folders"),
     [
-        ("linux", ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media")),
-        ("linux-gnu", ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media")),
+        ("linux", ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media", "/run/user/4711")),
+        ("linux-gnu", ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media", "/run/user/4711")),
         ("darwin", ("/tmp", "/var/tmp", "/Users/Shared", "/Volumes")),
     ],
 )
@@ -939,7 +939,9 @@ def test_a_confined_run_denies_the_shell_the_checkout_and_the_platforms_shared_f
     platform: str,
     folders: tuple[str, ...],
 ) -> None:
+    """Each there or not: no machine the test runs on holds a runtime folder of this id."""
     monkeypatch.setattr(runner.sys, "platform", platform)
+    monkeypatch.setattr(runner.shared_folders.os, "getuid", lambda: 4711)
     scene.harness([INIT, RESULT])
     assert _run(runner, scene)["ending"] == "finished"
     persons = [str(persons_temp)] if platform == "darwin" else []
@@ -958,9 +960,14 @@ def test_each_denied_folder_is_named_by_its_real_path_alone(
     checkout.symlink_to(scene.checkout)
     monkeypatch.setattr(runner.sys, "platform", "linux")
     monkeypatch.setattr(runner.shared_folders, "SHARED", {"linux": (str(shared),)})
+    (tmp_path / "run-user").mkdir()
+    (tmp_path / "real-runtime").mkdir()
+    (tmp_path / "run-user" / str(os.getuid())).symlink_to(tmp_path / "real-runtime")
+    monkeypatch.setattr(runner.shared_folders, "RUNTIME_FOLDERS", str(tmp_path / "run-user"))
     scene.harness([INIT, RESULT])
     _run(runner, scene, confined={"project_root": str(checkout)})
-    assert _denied(scene) == [str(scene.checkout), str(tmp_path / "real-shared")]
+    real = [str(tmp_path / name) for name in ("real-shared", "real-runtime")]
+    assert _denied(scene) == [str(scene.checkout), *real]
 
 
 def test_the_shell_reads_the_short_links_folder_and_the_link_is_all_it_holds(
