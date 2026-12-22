@@ -14,4 +14,5 @@ body: >
   `_temp_link.py`. The probe of a confined run now looks for the file the
   shell made in the workspace, rather than reading the path it printed. No
   confined run starts on a released harness yet, since the runner's tested
-  range stays empty until the probe passes.
+  range stays empty until the adapter's author widens it; the probe has
+  passed on Claude Code 2.1.354 on macOS.
