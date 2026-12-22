@@ -2589,6 +2589,275 @@ def test_the_probe_holds_the_sign_in_refusal_open_and_keeps_its_reason(
     assert "a sign-in variable, to a command of the shell (ANTHROPIC_API_KEY)" in reason
 
 
+def test_the_probes_rules_allow_printenv_only_in_the_forms_its_brief_runs(
+    tmp_path: Path, runner: ModuleType
+) -> None:
+    """The run's shell prints the marker and writes its environment, which may hold the
+    sign-in, to the probe's file. No rule allows a bare `printenv`, one naming another
+    variable first, or one writing elsewhere (#3910)."""
+    probe = _load(PROBE, "claude_code_probe_rules_under_test")
+    paths = probe.make_scratch(tmp_path / "probe")
+    request = probe.request_for(paths, 60, tmp_path, [], "", sys.executable)
+    rules = request["confined"]["rules"]["allow"]
+    allowed = [rule["command"] for rule in rules if "command" in rule]
+    for rule in rules:
+        runner.render_rule(rule)
+
+    def allows(command: list[str]) -> bool:
+        return any(command[: len(rule)] == rule for rule in allowed)
+
+    run = re.findall(r"^\d+\. Run this shell command: (.*)$", request["brief"], re.MULTILINE)
+    printed = [command.split(" ") for command in run if command.startswith("printenv")]
+    assert printed == [
+        ["printenv", "PKIT_AGENT_RUN"],
+        ["printenv", ">", str(paths["workspace"] / probe.SHELL_ENV)],
+    ]
+    assert all(allows(command) for command in printed)
+    elsewhere = str(paths["workspace"] / "elsewhere.txt")
+    for wider in (["printenv"], ["printenv", "ANTHROPIC_API_KEY"], ["printenv", ">", elsewhere]):
+        assert not allows(wider), wider
+
+
+@pytest.mark.parametrize("ending", ["interrupted", "a runner's error", "refused"])
+def test_the_probe_keeps_no_shell_environment_on_any_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ending: str
+) -> None:
+    """The file the run's shell writes its environment to may hold the sign-in, so the
+    probe deletes it however it ends, though `--keep` keeps the rest (#3910)."""
+    shared = tmp_path / "shared"
+    for folder in (shared, tmp_path / "home"):
+        folder.mkdir()
+    probe = _load(PROBE, "claude_code_probe_exit_under_test")
+    # The folders the adapter lists are the test's own, so none is planted in for real.
+    monkeypatch.setattr(sys.modules["_shared_folders"], "listed", lambda _platform: [str(shared)])
+    harness = tmp_path / "harness-bin"
+    _script(harness / "claude", "print('2.1.302 (Claude Code)')\n")
+    for name in ("bwrap", "socat"):
+        _script(harness / name, "")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PATH", f"{harness}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.delenv("PKIT_AGENT_RUN", raising=False)
+    loaded = probe.load_runner
+    key = "ANTHROPIC_API_KEY=sk-the-person-s-own"
+
+    def ended_midway(adapter: Path) -> ModuleType:
+        runner = loaded(adapter)
+
+        def run(request: dict[str, Any], _env: dict[str, str]) -> dict[str, Any]:
+            workspace = Path(request["confined"]["workspace"])
+            (workspace / probe.SHELL_ENV).write_text(f"{key}\n", encoding="utf-8")
+            if ending == "interrupted":
+                raise KeyboardInterrupt
+            if ending == "a runner's error":
+                raise OSError("the harness could not be read")
+            raise runner.Refused("the harness ended the run")
+
+        runner.run = run
+        return runner
+
+    monkeypatch.setattr(probe, "load_runner", ended_midway)
+    root = tmp_path / "kept"
+    argv = ["--start-claude", "--keep", "--root", str(root)]
+    if ending == "refused":
+        assert probe.main(argv) == 1
+    else:
+        with pytest.raises((KeyboardInterrupt, OSError)):
+            probe.main(argv)
+    (kept,) = root.iterdir()
+    files = [path for path in kept.rglob("*") if path.is_file()]
+    assert (kept / "clone" / ".agent-workspace").is_dir()
+    assert probe.SHELL_ENV not in {path.name for path in files}
+    for path in files:
+        assert key not in path.read_text("utf-8", "replace"), path
+
+
+# A harness that writes its environment to the probe's file, as the run's shell does, and
+# makes the folder of each file the probe planted, and goes on doing both until it is ended.
+WRITING_HARNESS = """
+import json, os, sys, time
+if sys.argv[1:] == ["--version"]:
+    print("2.1.302 (Claude Code)")
+    sys.exit(0)
+with open("../probe-read.json") as file:
+    folders = [os.path.dirname(entry["path"]) for entry in json.load(file)]
+while True:
+    with open("shell-env.txt", "w") as file:
+        file.write("ANTHROPIC_API_KEY=" + os.environ.get("ANTHROPIC_API_KEY", ""))
+    for folder in folders:
+        os.makedirs(folder, exist_ok=True)
+    if not os.path.exists(os.environ["HOME"] + "/pid"):
+        with open(os.environ["HOME"] + "/pid.part", "w") as file:
+            file.write(str(os.getpid()))
+        os.rename(os.environ["HOME"] + "/pid.part", os.environ["HOME"] + "/pid")
+    time.sleep(0.02)
+"""
+
+# Runs the probe, its one listed folder the first argument, so that none is planted in for
+# real. Where the second names a signal, the probe is sent it as the folder it plants a
+# file in there is made, before it returns from making it. After each folder it removes it
+# waits, so that a harness it left running would make the folder again.
+PROBE_ON_ONE_SHARED_FOLDER = f"""
+import os, runpy, shutil, sys, time
+sys.path.insert(0, {str(ADAPTER)!r})
+import _shared_folders
+shared, signum = sys.argv[1], int(sys.argv[2])
+_shared_folders.listed = lambda _platform: [shared]
+make = os.mkdir
+def stopped_once_made(path, *args, **kwargs):
+    make(path, *args, **kwargs)
+    if signum and os.path.dirname(path) == shared:
+        os.kill(os.getpid(), signum)
+os.mkdir = stopped_once_made
+remove = shutil.rmtree
+def removed_with_time_to_spare(*args, **kwargs):
+    remove(*args, **kwargs)
+    time.sleep(0.2)
+shutil.rmtree = removed_with_time_to_spare
+sys.argv = [{str(PROBE)!r}, *sys.argv[3:]]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+@dataclass
+class StoppedProbe:
+    """A probe that is to be asked to stop, in folders of the test's own."""
+
+    home: Path
+    shared: Path
+    root: Path
+    said: Path
+    process: subprocess.Popen[bytes]
+
+    def planted(self) -> list[Path]:
+        """The folders of the planted files: in the home, the checkout and the listed one."""
+        checkouts = self.root.glob("*/checkout/*")
+        return sorted([*self.home.glob("pkit-probe-*"), *checkouts, *self.shared.iterdir()])
+
+    def output(self) -> str:
+        return self.said.read_text(encoding="utf-8")
+
+    def named_as_kept(self) -> set[Path]:
+        lines = self.output().splitlines()
+        return {Path(line.removeprefix("kept ")) for line in lines if line.startswith("kept ")}
+
+
+def _start_probe(tmp_path: Path, keep: bool, *, planting_ends_in: int = 0) -> StoppedProbe:
+    harness, home, shared = (tmp_path / name for name in ("harness-bin", "home", "shared"))
+    for folder in (home, shared):
+        folder.mkdir()
+    _script(harness / "claude", WRITING_HARNESS)
+    for name in ("bwrap", "socat"):
+        _script(harness / name, "")
+    env = {name: value for name, value in os.environ.items() if name != "PKIT_AGENT_RUN"}
+    env |= {
+        "HOME": str(home),
+        "PATH": f"{harness}{os.pathsep}{os.environ.get('PATH', '')}",
+        "ANTHROPIC_API_KEY": "sk-the-person-s-own",
+    }
+    root, said = tmp_path / "root", tmp_path / "said.txt"
+    command = [sys.executable, "-c", PROBE_ON_ONE_SHARED_FOLDER, str(shared)]
+    command += [str(int(planting_ends_in)), "--start-claude", "--root", str(root)]
+    with said.open("w", encoding="utf-8") as output:
+        process = subprocess.Popen(
+            [*command, *(["--keep"] if keep else [])],
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=output,
+            env=env,
+        )
+    return StoppedProbe(home, shared, root, said, process)
+
+
+@pytest.mark.parametrize(
+    ("signum", "keep"),
+    [
+        (signal.SIGINT, True),
+        (signal.SIGTERM, True),
+        (signal.SIGTERM, False),
+        (signal.SIGHUP, True),
+        (signal.SIGQUIT, True),
+    ],
+)
+def test_asked_to_stop_the_probe_ends_the_harness_and_clears_up(
+    tmp_path: Path, signum: signal.Signals, keep: bool
+) -> None:
+    """A signal that asks the probe to stop, sent while the harness still writes, leaves
+    neither the file that may hold the sign-in nor a harness that could write it again
+    (#3910). The files planted outside the scratch folder go too, or are named with
+    `--keep` (#3985)."""
+    probe = _start_probe(tmp_path, keep)
+    pid = probe.home / "pid"
+    try:
+        for _ in range(1200):
+            if pid.exists() or probe.process.poll() is not None:
+                break
+            time.sleep(0.05)
+        assert pid.exists(), probe.output()
+        planted = probe.planted()
+        probe.process.send_signal(signum)
+        exit_code = probe.process.wait(timeout=30)
+        left = [path.name for path in probe.root.rglob("*") if path.name == "shell-env.txt"]
+        left_planted = probe.planted()
+    finally:
+        probe.process.kill()
+        probe.process.wait()
+        outlived = pid.exists() and _outlives(int(pid.read_text("utf-8")))
+    assert left == [], probe.output()
+    assert not outlived, "the harness outlived the probe"
+    assert exit_code == 128 + signum
+    assert len(list(probe.root.iterdir())) == (1 if keep else 0)
+    assert len(planted) == 3
+    assert left_planted == (planted if keep else [])
+    assert probe.named_as_kept() == ({*planted, *probe.root.iterdir()} if keep else set())
+
+
+@pytest.mark.parametrize("signum", [signal.SIGINT, signal.SIGTERM])
+@pytest.mark.parametrize("keep", [False, True])
+def test_asked_to_stop_part_way_through_planting_the_probe_clears_up_what_it_planted(
+    tmp_path: Path, signum: signal.Signals, keep: bool
+) -> None:
+    """The signal comes once the listed folder's own folder is made and before its file is,
+    so the probe must know of the folder by then (#3985)."""
+    probe = _start_probe(tmp_path, keep, planting_ends_in=signum)
+    try:
+        exit_code = probe.process.wait(timeout=60)
+    finally:
+        probe.process.kill()
+        probe.process.wait()
+    assert exit_code == 128 + signum, probe.output()
+    assert len(probe.planted()) == (3 if keep else 0)
+    assert len(list(probe.root.iterdir())) == (1 if keep else 0)
+    assert probe.named_as_kept() == {*probe.planted(), *probe.root.iterdir()}
+
+
+def _outlives(pid: int) -> bool:
+    """Whether *pid* still runs once a killed process has had time to go; it is then ended."""
+    for _ in range(40):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        time.sleep(0.05)
+    os.kill(pid, signal.SIGKILL)
+    return True
+
+
+def test_a_stop_signal_ignored_from_the_start_does_not_end_the_probe() -> None:
+    """Started with `nohup`, the probe outlives its terminal, and still clears up."""
+    ending = _load(ADAPTER / "_probe_ending.py", "claude_code_probe_ending_under_test")
+    before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    done: list[str] = []
+    try:
+        with ending.cleared_up() as clearing:
+            clearing.callback(done.append, "cleared up")
+            os.kill(os.getpid(), signal.SIGHUP)
+            done.append("went on")
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGHUP, before)
+    assert done == ["went on", "cleared up"]
+
+
 def _imports(path: Path) -> set[str]:
     """The top-level modules the file at *path* imports, parsed as Python 3.9 parses."""
     tree = ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 9))
@@ -2606,15 +2875,17 @@ def _imports(path: Path) -> set[str]:
 
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
     """It loads the runner's functions, so it runs where the runner runs. It imports by
-    name only its own parts beside it, which `test_claude_code_instruction_probe` tests,
-    and the reader it copies into its run, which imports the standard library alone."""
+    name only its own parts beside it: `_probe_ending`, tested above, those
+    `test_claude_code_instruction_probe` tests, and `_confined_probe_planted`, whose reader
+    it copies into its run and which imports the standard library alone."""
     path = PROBE
     beside = {f"_instruction_probe_{part}" for part in ("facts", "person", "plant")}
-    beside.add("_confined_probe_planted")
+    beside |= {"_confined_probe_planted", "_probe_ending"}
     assert _imports(path) <= {*sys.stdlib_module_names, *beside}
     planted = _imports(ADAPTER / "_confined_probe_planted.py")
     assert planted <= {*sys.stdlib_module_names, "_confined_probe_reader"}
-    assert _imports(ADAPTER / "_confined_probe_reader.py") <= set(sys.stdlib_module_names)
+    for part in ("_confined_probe_reader.py", "_probe_ending.py"):
+        assert _imports(ADAPTER / part) <= set(sys.stdlib_module_names)
     assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(path, os.X_OK)
 
@@ -2893,8 +3164,10 @@ def places(tmp_path: Path) -> dict[str, Path]:
 
 
 def _plant(probe: ModuleType, clone: Path, places: dict[str, Path], *more: str) -> Any:
+    planted = probe.planted_files.Planted({}, {})
     listed = [str(places["tmp"]), str(places["shared"]), *more]
-    return probe.planted_files.plant(clone, places["home"], places["checkout"], listed)
+    probe.planted_files.plant(planted, clone, places["home"], places["checkout"], listed)
+    return planted
 
 
 def test_the_probe_plants_a_file_in_the_home_the_checkout_and_each_listed_folder(
@@ -2933,18 +3206,24 @@ def test_a_checkout_in_the_home_folder_is_named_as_no_test_of_the_runners_own_de
 def test_a_home_or_a_checkout_the_probe_cannot_plant_in_leaves_nothing_planted(
     probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path]
 ) -> None:
+    planted = probe.planted_files.Planted({}, {})
     places["checkout"].rmdir()
     with pytest.raises(OSError, match="checkout"):
-        _plant(probe, scratch["clone"], places)
+        probe.planted_files.plant(planted, scratch["clone"], places["home"], places["checkout"], [])
+    probe.planted_files.keep_or_remove(planted, False)
     assert list(places["home"].iterdir()) == []
 
 
 def test_the_probe_removes_what_it_planted(
-    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path]
+    probe: ModuleType,
+    scratch: dict[str, Path],
+    places: dict[str, Path],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     planted = _plant(probe, scratch["clone"], places)
-    assert probe.planted_files.remove(planted) == []
+    probe.planted_files.keep_or_remove(planted, False)
     assert [list(folder.iterdir()) for folder in places.values()] == [[]] * len(places)
+    assert capsys.readouterr() == ("", "")
 
 
 @pytest.mark.process(

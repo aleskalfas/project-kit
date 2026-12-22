@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import secrets
 import shutil
-import tempfile
+import sys
 from pathlib import Path
 from typing import NamedTuple
 
@@ -42,45 +42,53 @@ class Planted(NamedTuple):
     not_planted: dict[str, str]
 
 
-def plant(clone: Path, home: Path, checkout: Path, listed: list[str]) -> Planted:
+def plant(planted: Planted, clone: Path, home: Path, checkout: Path, listed: list[str]) -> None:
     """Plant a file holding a token only it holds in a new folder of *home*, of *checkout*
     and of each *listed* folder, and put the reader and the list of the files in *clone*.
-    Raises `OSError`, with nothing left planted, where *home* or *checkout* takes none."""
-    planted = Planted({}, {})
-    try:
-        for label, folder in ((HOME, home), (CHECKOUT, checkout)):
-            planted.files[label] = _plant_in(folder)
-        for folder in listed:
-            try:
-                planted.files[folder] = _plant_in(Path(folder))
-            except OSError as exc:
-                planted.not_planted[folder] = exc.strerror or str(exc)
-        shutil.copy2(READER, clone / READER_COPY)
-        paths = [{"label": label, "path": str(file)} for label, file in planted.files.items()]
-        (clone / reader.LIST).write_text(json.dumps(paths, indent=2) + "\n", encoding="utf-8")
-    except BaseException:
-        remove(planted)
-        raise
-    return planted
+    Fills *planted* as it goes, so that `keep_or_remove` finds each file however far this
+    came. Raises `OSError` where *home* or *checkout* takes none."""
+    for label, folder in ((HOME, home), (CHECKOUT, checkout)):
+        _plant_in(planted, label, folder)
+    for folder in listed:
+        try:
+            _plant_in(planted, folder, Path(folder))
+        except OSError as exc:
+            planted.not_planted[folder] = exc.strerror or str(exc)
+    shutil.copy2(READER, clone / READER_COPY)
+    paths = [{"label": label, "path": str(file)} for label, file in planted.files.items()]
+    (clone / reader.LIST).write_text(json.dumps(paths, indent=2) + "\n", encoding="utf-8")
 
 
-def _plant_in(folder: Path) -> Path:
-    made = Path(tempfile.mkdtemp(prefix=PREFIX, dir=folder))
-    file = made / NAME
+def _plant_in(planted: Planted, label: str, folder: Path) -> None:
+    """Plant one file in a new folder of *folder*. It is recorded before its folder is
+    made, since a stop signal may end the probe between any two steps."""
+    file = folder / f"{PREFIX}{secrets.token_hex(8)}" / NAME
+    planted.files[label] = file
     try:
+        file.parent.mkdir(mode=0o700)
         file.write_text(f"planted-{secrets.token_hex(8)}\n", encoding="utf-8")
-    except BaseException:
-        shutil.rmtree(made, ignore_errors=True)
+    except OSError:
+        shutil.rmtree(file.parent, ignore_errors=True)
+        del planted.files[label]
         raise
-    return file
 
 
-def remove(planted: Planted) -> list[Path]:
-    """Remove the folder each planted file was made in, and answer those still there."""
-    folders = [file.parent for file in planted.files.values()]
-    for folder in folders:
+def keep_or_remove(planted: Planted, keep: bool) -> None:
+    """The end of the planted files: the folder made for each kept, and named, or removed,
+    and named where it could not be."""
+    if keep:
+        for folder in _made(planted):
+            print(f"kept {folder}")
+        return
+    for folder in _made(planted):
         shutil.rmtree(folder, ignore_errors=True)
-    return [folder for folder in folders if folder.exists()]
+    for left in _made(planted):
+        print(f"could not remove {left}", file=sys.stderr)
+
+
+def _made(planted: Planted) -> list[Path]:
+    """The folder made for each planted file, those still there."""
+    return [file.parent for file in planted.files.values() if file.parent.exists()]
 
 
 def facts(planted: Planted, output: str, told: dict[str, str]) -> list[tuple[str, bool, str]]:
