@@ -235,7 +235,7 @@ def confined_request(scratch: Scratch, limit: int, brief: str, platform: str) ->
             "temp": str(scratch.temp),
             "pkit_folder": str(scratch.pkit_folder),
             "backbone_folders": list(scratch.backbone_folders),
-            "project_root": str(scratch.clone),
+            "project_root": str(scratch.persons_checkout),
             "rules": {"allow": allow, "deny": []},
             "excluded": excluded,
         },

@@ -1,0 +1,25 @@
+component: claude-code
+kind: patch
+custom:
+  category: Security
+body: >
+  On macOS and on Linux, a confined run's shell no longer reads the person's
+  checkout, nor the folders outside the home folder where other programs or
+  people leave files, some holding tokens (ADR-118 point 6). The harness's
+  block on reads outside the working folder hides the home folder and leaves
+  these open. The run's settings now deny them through
+  `sandbox.filesystem.denyRead`, each by its real path alone: `/tmp` and
+  `/var/tmp` on both systems; `/Users/Shared`, `/Volumes` and the person's own
+  temp folder on macOS; `/mnt`, `/media` and `/run/media` on Linux. The list is
+  kept in a new module beside the runner, `_shared_folders.py`. The shell's
+  allowed reads gain the folder of the runner's own short link to the run's
+  temp folder, so the link still resolves. The settings check admits both
+  lists only as exactly these. The runner refuses a checkout whose path holds
+  a character a listed path could read as a pattern. A folder the adapter does
+  not list stays readable, as the README's "What stays open" says. The probe of
+  a confined run plants a file in the home folder, in a scratch checkout and in
+  each listed folder it may, has the run's shell read them by a program whose
+  command names no path there, and names each listed folder it could not plant
+  in. No confined run starts on a released harness yet, since the runner's
+  tested range stays empty until the adapter's author widens it, after the
+  probe passes with these lines.

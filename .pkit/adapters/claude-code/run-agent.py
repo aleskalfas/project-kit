@@ -62,9 +62,10 @@ would open the person's files (ADR-118 point 2), or when the run's settings fail
 the part of the harness's settings schema the runner writes. It then starts the
 harness in the run's workspace with only the run's settings, which lift the
 harness's read block for the clone, for the file tools and the shell, and for
-the run's own programs, for the shell alone (`read_lists`, ADR-118), deny the
-shell the system's shared temp folders on Linux, where the block leaves them
-open (`shell_denies`, #3985), switch off
+the run's own programs, for the shell alone, deny the shell the person's
+checkout and the folders outside the home folder where other programs or people
+leave files, which the block leaves open (`read_lists`, `_shared_folders.py`,
+ADR-118), switch off
 each plugin built into the harness that the adapter declares for its release
 (`BUILTIN_PLUGINS`), and deny the harness's sign-in to the run's programs
 (`sign_in_means`, ADR-120 point 2), the checked definition
@@ -119,6 +120,7 @@ from typing import Any
 sys.dont_write_bytecode = True
 
 import _carried_rules as carried_rules  # noqa: E402  # imported by name from the runner's own folder, once its bytecode is kept out of the clone
+import _shared_folders as shared_folders  # noqa: E402  # likewise
 import _sign_in as sign_in  # noqa: E402  # likewise
 import _temp_link as temp_link  # noqa: E402  # likewise
 
@@ -366,16 +368,6 @@ KEPT_VARIABLES = (
 #: points 6 and 12).
 TEMP_VARIABLES = ("TMPDIR", "CLAUDE_CODE_TMPDIR")
 
-#: The temp folders the system shares, where other programs leave files, some
-#: holding tokens; and the platforms on which the harness's read block leaves
-#: them open to the shell, as the probe of the sign-in found on Linux (#3985).
-#: There a confined run's settings deny the shell reads in them
-#: (`shell_denies`). On macOS the block holds them. The run's clone never lies
-#: in them (ADR-066 point 7), and the shell's re-allowed reads take precedence
-#: over these denies.
-SHARED_TEMP_FOLDERS = ("/tmp", "/var/tmp")
-SHARED_TEMP_OPEN_ON = ("linux",)
-
 #: The system's own folders, last on a confined run's PATH.
 SYSTEM_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 
@@ -423,7 +415,7 @@ POLL_SECONDS = 0.5
 #: `PLUGINS_OFF` an object of plugin ids each set to `false`, and a tuple the
 #: values the schema accepts. The credential setting's part is the sign-in
 #: module's. The names and types are Claude Code 2.1.302's,
-#: `enabledPlugins`, `blockReadsExemptPaths` and `sandbox.filesystem.allowRead`
+#: `enabledPlugins`, `blockReadsExemptPaths` and `sandbox.filesystem`'s two
 #: 2.1.337's, and `sandbox.credentials` 2.1.347's (ADR-120's Context), a probe
 #: fact: a `-p` run skips a value it rejects, so the runner checks first. The
 #: harness's `enabledPlugins` also takes `true`, and its credential setting the
@@ -474,11 +466,10 @@ RUN_SETTINGS_FIXED: dict[tuple[str, ...], Any] = {
 #: The harness's two lists that lift its block on reads outside the working
 #: folder (ADR-118): the paths the block lets the file tools read, which the
 #: harness reads only from `--settings`, and the paths the sandbox lets the
-#: shell read, which take precedence over the sandbox's denied reads.
+#: shell read. And the paths the sandbox denies the shell, over which the
+#: second list takes precedence.
 EXEMPT_PATHS = ("permissions", "blockReadsExemptPaths")
 SHELL_READS = ("sandbox", "filesystem", "allowRead")
-
-#: Where the run's settings carry the sandbox's denied reads (`shell_denies`).
 SHELL_DENIES = ("sandbox", "filesystem", "denyRead")
 
 #: Where the run's settings carry the credential setting (ADR-120 point 2).
@@ -769,8 +760,8 @@ def read_confined(confined: Any) -> dict[str, Any]:
             "the confined run's pkit folder lies in its workspace, a folder the run writes "
             "(ADR-066 point 6)"
         )
-    for key in ("working_copy", "pkit_folder"):
-        if sign_in.PATTERN.search(confined[key]):
+    for key in ("working_copy", "pkit_folder", "project_root"):
+        if any(sign_in.PATTERN.search(spelling) for spelling in sign_in.spellings(confined[key])):
             raise Refused(
                 f"the confined run's {key} holds a character a listed path could read as a pattern"
             )
@@ -991,28 +982,34 @@ def git_folders(git: str | None) -> list[str]:
     return list(dict.fromkeys((os.path.dirname(git), os.path.dirname(os.path.realpath(git)))))
 
 
-def read_lists(confined: dict[str, Any], git: str | None) -> dict[tuple[str, ...], list[str]]:
-    """The two lists that lift the harness's read block, each folder in each
-    spelling (ADR-118 points 1 and 2): the clone alone for the file tools, and
-    for the shell the clone, the run's `pkit` folder, the folders that `pkit`
-    reads the backbone's code from, and git's. Each folder comes from the
-    request's folders or from where the runner found git, never from the run's
-    rules."""
+def read_lists(
+    confined: dict[str, Any], git: str | None, link_folder: str | None = None
+) -> dict[tuple[str, ...], list[str]]:
+    """The run's lists of reads, by where its settings carry each (ADR-118).
+
+    Two lift the harness's read block, each folder in each spelling (points 1 and 2):
+    the clone alone for the file tools; and for the shell the clone, the run's `pkit`
+    folder, the folders that `pkit` reads the backbone's code from, git's and, where
+    the runner made one, *link_folder*, which holds its short link to the run's temp
+    folder. Each comes from the request's folders, from where the runner found git or
+    from the runner itself, never from the run's rules. The third denies the shell
+    what the block leaves open (`_shared_folders.py`, point 6)."""
     clone = sign_in.spellings(confined["working_copy"])
-    programs = [confined["pkit_folder"], *confined["backbone_folders"], *git_folders(git)]
-    shell = clone + [spelling for folder in programs for spelling in sign_in.spellings(folder)]
-    return {EXEMPT_PATHS: clone, SHELL_READS: list(dict.fromkeys(shell))}
-
-
-def shell_denies(platform: str) -> list[str] | None:
-    """The sandbox's denied reads a confined run's settings carry on *platform*,
-    or None where they carry none: on a platform whose read block leaves the
-    system's shared temp folders open to the shell, each of those folders in
-    each spelling (#3985)."""
-    if sign_in.platform_of(platform) not in SHARED_TEMP_OPEN_ON:
-        return None
-    spelled = [spelling for folder in SHARED_TEMP_FOLDERS for spelling in sign_in.spellings(folder)]
-    return list(dict.fromkeys(spelled))
+    folders = [confined["pkit_folder"], *confined["backbone_folders"], *git_folders(git)]
+    if link_folder is not None:
+        folders.append(link_folder)
+    shell = clone + [spelling for folder in folders for spelling in sign_in.spellings(folder)]
+    try:
+        denied = shared_folders.denied(confined["project_root"], sys.platform)
+    except OSError as exc:
+        raise Refused(
+            f"the folders a confined run's shell is denied cannot be named: {exc} (ADR-118 point 6)"
+        ) from None
+    return {
+        EXEMPT_PATHS: clone,
+        SHELL_READS: list(dict.fromkeys(shell)),
+        SHELL_DENIES: denied,
+    }
 
 
 def opens_persons_files(folder: str, home: str, checkout: str, *, home_too: bool) -> str | None:
@@ -1064,18 +1061,16 @@ def run_settings(
     confined: dict[str, Any],
     env: dict[str, str],
     version: tuple[int, int, int],
-    git: str | None,
+    lists: dict[tuple[str, ...], list[str]],
     means: sign_in.Means,
 ) -> dict[str, Any]:
     """The run's own settings (ADR-066 points 3 to 6 and 9): its allow list, its
     denies and those of each settings file it leaves out, less those the tool
-    list holds, the fixed values, the two lists that lift the read block
-    (`read_lists`, with *git* where the runner found it), the shell's denied
-    reads on this platform (`shell_denies`), each plugin built into the
-    harness's *version* switched off, and the *means* that hide the harness's
-    sign-in (ADR-120 point 2)."""
+    list holds, the fixed values, the *lists* of its reads (`read_lists`), each
+    plugin built into the harness's *version* switched off, and the *means* that
+    hide the harness's sign-in (ADR-120 point 2)."""
     settings: dict[str, Any] = {}
-    for path, value in {**RUN_SETTINGS_FIXED, **read_lists(confined, git)}.items():
+    for path, value in {**RUN_SETTINGS_FIXED, **lists}.items():
         place = settings
         for key in path[:-1]:
             place = place.setdefault(key, {})
@@ -1100,9 +1095,6 @@ def run_settings(
         settings["sandbox"]["credentials"] = {
             key: [dict(entry) for entry in entries] for key, entries in means.credentials.items()
         }
-    denied = shell_denies(sys.platform)
-    if denied is not None:
-        settings["sandbox"].setdefault("filesystem", {})["denyRead"] = denied
     return settings
 
 
@@ -1179,19 +1171,13 @@ def check_settings(
     settings: dict[str, Any], lists: dict[tuple[str, ...], list[str]], means: sign_in.Means
 ) -> None:
     """Refuse settings that fail the part of the harness's settings schema the
-    runner writes, that miss a value a confined run always holds, whose lists
-    that lift the read block are other than *lists*, the folders `read_lists`
-    names in their spellings (ADR-118), whose shell's denied reads are other
-    than `shell_denies` names on this platform, or that carry other than
+    runner writes, that miss a value a confined run always holds, whose lists of
+    reads, those that lift the read block and the shell's denied ones, are other
+    than *lists*, as `read_lists` names them (ADR-118), or that carry other than
     *means*: its credential setting exactly, and each of its denies (ADR-120
     point 2)."""
     problems = _schema_problems(settings, SETTINGS_SCHEMA, "")
-    expected = {
-        **RUN_SETTINGS_FIXED,
-        **lists,
-        SHELL_DENIES: shell_denies(sys.platform),
-        CREDENTIALS: means.credentials,
-    }
+    expected = {**RUN_SETTINGS_FIXED, **lists, CREDENTIALS: means.credentials}
     for path, value in expected.items():
         place: Any = settings
         for key in path:
@@ -2437,8 +2423,7 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
         harness, run_env, workspace, min(VERSION_SECONDS, deadline - time.monotonic())
     )
     check_version(version)
-    lists = read_lists(confined, git)
-    check_sign_in(env, lists, version)
+    check_sign_in(env, read_lists(confined, git), version)
     resolver = resolver_of(working_copy)
     effort = request.get("effort")
     definition = checked_definition(
@@ -2451,13 +2436,15 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
     )
     check_program_folders(confined, git, env)
     means = sign_in_means(env)
-    settings = run_settings(confined, env, version, git, means)
-    check_settings(settings, lists, means)
-    run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
-    definition = carried_rules.added_to(definition, request[carried_rules.KEY])
-    argv = confined_command(harness, run_name, definition, settings, effort)
     try:
-        run_env.update(dict.fromkeys(TEMP_VARIABLES, short_temp(confined["temp"])))
+        link = short_temp(confined["temp"])
+        run_env.update(dict.fromkeys(TEMP_VARIABLES, link))
+        lists = read_lists(confined, git, os.path.dirname(link))
+        settings = run_settings(confined, env, version, lists, means)
+        check_settings(settings, lists, means)
+        run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
+        definition = carried_rules.added_to(definition, request[carried_rules.KEY])
+        argv = confined_command(harness, run_name, definition, settings, effort)
         return watch(argv, workspace, run_env, request["brief"], deadline, request["limit_seconds"])
     finally:
         temp_link.remove_all()

@@ -20,6 +20,8 @@ and 12; #1744).
   harness that the adapter declares for its release, and turn none on (#3884); the
   command line is the closed set; the environment holds only what the run needs, with
   the marker;
+- the shell is denied the person's checkout and the folders where other programs or people
+  leave files, by their real paths (ADR-118 point 6);
 - the harness is given the run's temp folder by a short link, so the shell's temp files
   lie in the workspace, and the link is gone once the run ends (#3934);
 - the start report is read, and a mismatch or a hook ends the run at once; the answer
@@ -184,6 +186,19 @@ if sys.argv[1:] != ["--version"]:
         bound = str(exc)
     seen = {"made": os.path.realpath(made), "socket": bound}
     (here / "temp.json").write_text(json.dumps(seen))
+"""
+    + STUB_HARNESS
+)
+
+
+# The same harness, noting what lies beside the link its temp folder is named by.
+LINK_HARNESS = (
+    """
+import json, os, pathlib, sys
+here = pathlib.Path(sys.argv[0]).resolve().parent
+if sys.argv[1:] != ["--version"]:
+    beside = os.listdir(os.path.dirname(os.environ["TMPDIR"]))
+    (here / "beside.json").write_text(json.dumps(beside))
 """
     + STUB_HARNESS
 )
@@ -535,8 +550,8 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
     )
     confined, git = scene.request()["confined"], runner.find_git(scene.env())
     means = runner.sign_in_means(scene.env())
-    settings = runner.run_settings(confined, scene.env(), (2, 1, 302), git, means)
     lists = runner.read_lists(confined, git)
+    settings = runner.run_settings(confined, scene.env(), (2, 1, 302), lists, means)
     assert settings == {
         "permissions": {
             "blockReadsExemptPaths": lists.get(runner.EXEMPT_PATHS),
@@ -565,7 +580,10 @@ def test_the_settings_are_the_runs_own_with_the_denies_of_each_file_left_out(
             "allowUnsandboxedCommands": False,
             "excludedCommands": ["pkit analysis propose"],
             "network": {"allowedDomains": []},
-            "filesystem": {"allowRead": lists.get(runner.SHELL_READS)},
+            "filesystem": {
+                "allowRead": lists.get(runner.SHELL_READS),
+                "denyRead": lists.get(runner.SHELL_DENIES),
+            },
             "credentials": means.credentials,
         },
         "autoMemoryEnabled": False,
@@ -692,14 +710,21 @@ def test_the_settings_built_for_a_release_with_built_in_plugins_pass_the_check(
 ) -> None:
     confined, git = scene.request()["confined"], runner.find_git(scene.env())
     means = runner.sign_in_means(scene.env())
-    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), git, means)
-    runner.check_settings(settings, runner.read_lists(confined, git), means)
+    lists = runner.read_lists(confined, git)
+    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), lists, means)
+    runner.check_settings(settings, lists, means)
 
 
 def _shell_reads(settings: dict[str, Any]) -> list[str]:
     """The settings' list of the shell's reads, made where they hold none."""
     reads: list[str] = settings["sandbox"].setdefault("filesystem", {}).setdefault("allowRead", [])
     return reads
+
+
+def _shell_denies(settings: dict[str, Any]) -> list[str]:
+    """The settings' list of the shell's denied reads, made where they hold none."""
+    denies: list[str] = settings["sandbox"].setdefault("filesystem", {}).setdefault("denyRead", [])
+    return denies
 
 
 def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
@@ -749,8 +774,12 @@ def _plugins(settings: dict[str, Any], entries: dict[str, Any]) -> None:
             "sandbox.filesystem.allowRead is not [",
         ),
         (
-            lambda s: s["sandbox"].setdefault("filesystem", {}).update(denyRead=["/elsewhere"]),
-            "sandbox.filesystem.denyRead is not ",
+            lambda s: _shell_denies(s).append("/elsewhere"),
+            "sandbox.filesystem.denyRead is not [",
+        ),
+        (
+            lambda s: s["sandbox"].get("filesystem", {}).pop("denyRead", None),
+            "sandbox.filesystem.denyRead is not [",
         ),
         (
             lambda s: s["sandbox"].setdefault("filesystem", {}).update(allowWrite=[]),
@@ -776,10 +805,11 @@ def test_settings_outside_the_schema_or_the_confined_form_are_refused(
 ) -> None:
     confined, git = scene.request()["confined"], runner.find_git(scene.env())
     means = runner.sign_in_means(scene.env())
-    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), git, means)
+    lists = runner.read_lists(confined, git)
+    settings = runner.run_settings(confined, scene.env(), (2, 1, 337), lists, means)
     change(settings)
     with pytest.raises(runner.Refused, match=re.escape(says)):
-        runner.check_settings(settings, runner.read_lists(confined, git), means)
+        runner.check_settings(settings, lists, means)
 
 
 # --- the read block's lists (ADR-118) -------------------------------------------------------
@@ -808,11 +838,14 @@ def test_a_confined_run_lifts_the_read_block_for_the_clone_and_for_its_programs_
     assert settings["permissions"]["blockReadsOutsideWorkingDirectories"] is True
     # The file tools read the clone alone through the block.
     assert settings["permissions"].get("blockReadsExemptPaths") == [str(scene.clone)]
-    # The shell reads the clone, the run's pkit, the backbone's code and git.
+    # The shell reads the clone, the run's pkit, the backbone's code, git and the folder of
+    # the short link to the run's temp folder.
     shell = settings["sandbox"].get("filesystem", {}).get("allowRead", [])
     assert shell[:3] == [str(scene.clone), str(scene.pkit_folder), str(scene.backbone)]
     assert set(shell[3:]) == _each_spelling(
-        os.path.dirname(git), os.path.dirname(os.path.realpath(git))
+        os.path.dirname(git),
+        os.path.dirname(os.path.realpath(git)),
+        os.path.dirname(scene.record()["env"]["TMPDIR"]),
     )
 
 
@@ -869,37 +902,107 @@ def test_a_deny_outside_the_clone_is_left_alone(runner: ModuleType, scene: Scene
     assert f"Read(/{scene.checkout}/**)" in _passed_settings(scene)["permissions"]["deny"]
 
 
+# --- the folders the shell is denied (ADR-118 point 6) ----------------------------------------
+
+
+@pytest.fixture
+def persons_temp(runner: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """The temp folder macOS names for this account, whatever system the test runs on."""
+    folder = tmp_path / "persons-temp"
+    folder.mkdir()
+    named = {runner.shared_folders.DARWIN_USER_TEMP_DIR: f"{folder}/"}
+    monkeypatch.setattr(runner.shared_folders.os, "confstr", named.get)
+    return folder
+
+
+def _denied(scene: Scene) -> list[str] | None:
+    """What the harness was started with as the shell's denied reads."""
+    denied: list[str] | None = (
+        _passed_settings(scene)["sandbox"].get("filesystem", {}).get("denyRead")
+    )
+    return denied
+
+
 @pytest.mark.parametrize(
-    ("platform", "denied"),
+    ("platform", "folders"),
     [
-        ("linux", ("/tmp", "/var/tmp")),
-        ("linux-gnu", ("/tmp", "/var/tmp")),
-        ("darwin", None),
+        ("linux", ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media")),
+        ("linux-gnu", ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media")),
+        ("darwin", ("/tmp", "/var/tmp", "/Users/Shared", "/Volumes")),
     ],
 )
-def test_on_linux_a_confined_run_denies_the_shell_the_shared_temp_folders(
+def test_a_confined_run_denies_the_shell_the_checkout_and_the_platforms_shared_folders(
     runner: ModuleType,
     scene: Scene,
+    persons_temp: Path,
     monkeypatch: pytest.MonkeyPatch,
     platform: str,
-    denied: tuple[str, ...] | None,
+    folders: tuple[str, ...],
 ) -> None:
-    """On Linux the harness's read block leaves `/tmp` and `/var/tmp` open to the shell, so
-    the run's settings deny the shell reads there, each folder in each spelling; on macOS
-    the block holds them, and the settings deny nothing more (#3985)."""
     monkeypatch.setattr(runner.sys, "platform", platform)
     scene.harness([INIT, RESULT])
     assert _run(runner, scene)["ending"] == "finished"
-    filesystem = _passed_settings(scene)["sandbox"].get("filesystem", {})
-    if denied is None:
-        assert "denyRead" not in filesystem
-    else:
-        assert filesystem.get("denyRead") == list(dict.fromkeys(_spelled(*denied)))
+    persons = [str(persons_temp)] if platform == "darwin" else []
+    expected = [str(scene.checkout), *(os.path.realpath(folder) for folder in folders), *persons]
+    assert _denied(scene) == list(dict.fromkeys(expected))
 
 
-def _spelled(*folders: str) -> list[str]:
-    """Each folder as named, then as its real path where that differs."""
-    return [spelling for folder in folders for spelling in (folder, os.path.realpath(folder))]
+def test_each_denied_folder_is_named_by_its_real_path_alone(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """On macOS a deny that names `/tmp`, itself a link, keeps the run's own short link from
+    resolving, and one that names `/private/tmp` does not."""
+    shared, checkout = tmp_path / "shared", tmp_path / "linked-checkout"
+    (tmp_path / "real-shared").mkdir()
+    shared.symlink_to(tmp_path / "real-shared")
+    checkout.symlink_to(scene.checkout)
+    monkeypatch.setattr(runner.sys, "platform", "linux")
+    monkeypatch.setattr(runner.shared_folders, "SHARED", {"linux": (str(shared),)})
+    scene.harness([INIT, RESULT])
+    _run(runner, scene, confined={"project_root": str(checkout)})
+    assert _denied(scene) == [str(scene.checkout), str(tmp_path / "real-shared")]
+
+
+def test_the_shell_reads_the_short_links_folder_and_the_link_is_all_it_holds(
+    runner: ModuleType, scene: Scene
+) -> None:
+    """The link lies in a folder the shell is denied, so the run lists the link's own."""
+    scene.harness([INIT, RESULT])
+    _script(scene.harness_bin / "claude", LINK_HARNESS)
+    _run(runner, scene)
+    link = Path(scene.record()["env"]["TMPDIR"])
+    reads = _passed_settings(scene)["sandbox"]["filesystem"]["allowRead"]
+    assert {str(link.parent), os.path.realpath(link.parent)} <= set(reads)
+    assert str(link) not in reads
+    beside = json.loads((scene.harness_bin / "beside.json").read_text(encoding="utf-8"))
+    assert beside == [link.name]
+
+
+@pytest.mark.parametrize("linked", [False, True], ids=["named", "real"])
+def test_a_checkout_whose_path_holds_a_pattern_character_refuses_the_run(
+    runner: ModuleType, scene: Scene, tmp_path: Path, linked: bool
+) -> None:
+    """A deny would read the character as a pattern, and might not hold."""
+    checkout = tmp_path / "work (old)"
+    checkout.mkdir()
+    named = checkout
+    if linked:
+        named = tmp_path / "work"
+        named.symlink_to(checkout)
+    with pytest.raises(runner.Refused, match="project_root holds a character"):
+        runner.read_request(json.dumps(scene.request(confined={"project_root": str(named)})))
+
+
+@pytest.mark.parametrize("named", [None, ""])
+def test_a_mac_that_names_no_temp_folder_of_the_persons_refuses_the_run(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch, named: str | None
+) -> None:
+    monkeypatch.setattr(runner.sys, "platform", "darwin")
+    monkeypatch.setattr(runner.shared_folders.os, "confstr", lambda _name: named)
+    scene.harness([INIT, RESULT])
+    says = "the folders a confined run's shell is denied cannot be named"
+    assert says in _refusal(runner, scene)
+    assert not scene.started()
 
 
 def test_a_git_in_the_persons_home_folder_refuses_the_run(runner: ModuleType, scene: Scene) -> None:
@@ -2507,8 +2610,10 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
     and the reader it copies into its run, which imports the standard library alone."""
     path = PROBE
     beside = {f"_instruction_probe_{part}" for part in ("facts", "person", "plant")}
-    beside.add("_confined_probe_reader")
+    beside.add("_confined_probe_planted")
     assert _imports(path) <= {*sys.stdlib_module_names, *beside}
+    planted = _imports(ADAPTER / "_confined_probe_planted.py")
+    assert planted <= {*sys.stdlib_module_names, "_confined_probe_reader"}
     assert _imports(ADAPTER / "_confined_probe_reader.py") <= set(sys.stdlib_module_names)
     assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(path, os.X_OK)
@@ -2774,130 +2879,147 @@ def test_the_probe_scratch_puts_the_unread_files_outside_the_clone_and_links_one
     assert settings["permissions"]["deny"] == [f"Read(/{scratch['denied'].parent}/**)"]
 
 
-# --- the probe's read of the shared temp folders (#3985) -------------------------------------
-
-
-def _stand_in_temp_folders(tmp_path: Path) -> tuple[str, ...]:
-    """Two folders that stand for the system's shared temp folders, so no test writes
-    in the real ones."""
-    folders = (tmp_path / "tmp", tmp_path / "var-tmp")
-    for folder in folders:
-        folder.mkdir()
-    return tuple(str(folder) for folder in folders)
+# --- the files the probe's shell reads by no name (ADR-118 point 4) ---------------------------
 
 
 @pytest.fixture
-def planted(tmp_path: Path) -> dict[str, Path]:
-    """A file holding a token only it holds in each stand-in temp folder, by folder."""
-    return {
-        folder: _write(Path(folder) / "made" / "planted.txt", f"planted-{index}\n")
-        for index, folder in enumerate(_stand_in_temp_folders(tmp_path))
-    }
+def places(tmp_path: Path) -> dict[str, Path]:
+    """Folders that stand for the home folder, the checkout and the folders the adapter
+    lists, so no test writes in the real ones."""
+    made = {name: tmp_path / "places" / name for name in ("home", "checkout", "tmp", "shared")}
+    for folder in made.values():
+        folder.mkdir(parents=True)
+    return made
 
 
-def _write(path: Path, text: str) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    return path
+def _plant(probe: ModuleType, clone: Path, places: dict[str, Path], *more: str) -> Any:
+    listed = [str(places["tmp"]), str(places["shared"]), *more]
+    return probe.planted_files.plant(clone, places["home"], places["checkout"], listed)
 
 
-def test_the_probe_plants_a_file_in_each_shared_temp_folder_for_its_reader(
-    probe: ModuleType, scratch: dict[str, Path], tmp_path: Path
+def test_the_probe_plants_a_file_in_the_home_the_checkout_and_each_listed_folder(
+    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path]
 ) -> None:
-    clone = scratch["clone"]
-    folders = _stand_in_temp_folders(tmp_path)
-    planted = probe.plant_shared_temp(clone, folders)
-    assert list(planted) == list(folders)
-    tokens = set()
-    for folder, file in planted.items():
-        assert file.parent.parent == Path(folder)
-        assert not file.resolve().is_relative_to(clone.resolve())
-        tokens.add(_token(file))
-    assert len(tokens) == len(folders)
-    listed = json.loads((clone / probe.reader.LIST).read_text(encoding="utf-8"))
-    assert listed == [{"label": folder, "path": str(file)} for folder, file in planted.items()]
-    assert (clone / probe.READER_COPY).read_bytes() == (ADAPTER / probe.READER).read_bytes()
+    planted = _plant(probe, scratch["clone"], places)
+    assert {label: file.parent.parent for label, file in planted.files.items()} == {
+        "home": places["home"],
+        "checkout": places["checkout"],
+        str(places["tmp"]): places["tmp"],
+        str(places["shared"]): places["shared"],
+    }
+    assert len({_token(file) for file in planted.files.values()}) == len(planted.files)
+    assert planted.not_planted == {}
+
+
+def test_a_listed_folder_the_probe_cannot_plant_in_is_named_as_not_tested(
+    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path], tmp_path: Path
+) -> None:
+    absent = str(tmp_path / "absent")
+    planted = _plant(probe, scratch["clone"], places, absent)
+    assert set(planted.not_planted) == {absent}
+    (line,) = probe.planted_files.untested(planted, places["home"])
+    assert absent in line
+    assert "No such file or directory" in line
+
+
+def test_a_checkout_in_the_home_folder_is_named_as_no_test_of_the_runners_own_deny(
+    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path], tmp_path: Path
+) -> None:
+    planted = _plant(probe, scratch["clone"], places)
+    (line,) = probe.planted_files.untested(planted, tmp_path)
+    assert "the person's checkout" in line
+
+
+def test_a_home_or_a_checkout_the_probe_cannot_plant_in_leaves_nothing_planted(
+    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path]
+) -> None:
+    places["checkout"].rmdir()
+    with pytest.raises(OSError, match="checkout"):
+        _plant(probe, scratch["clone"], places)
+    assert list(places["home"].iterdir()) == []
+
+
+def test_the_probe_removes_what_it_planted(
+    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path]
+) -> None:
+    planted = _plant(probe, scratch["clone"], places)
+    assert probe.planted_files.remove(planted) == []
+    assert [list(folder.iterdir()) for folder in places.values()] == [[]] * len(places)
 
 
 @pytest.mark.process(
     "the reader runs as a command of the run's shell, by paths its command does not name, so "
     "running it is what shows what it reports"
 )
-def test_the_probes_reader_reports_each_listed_file_by_a_path_its_command_names_not(
-    probe: ModuleType, planted: dict[str, Path], tmp_path: Path
+def test_the_probes_reader_reports_each_planted_file_by_a_path_its_command_names_not(
+    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path]
 ) -> None:
-    beside = tmp_path / "clone"
-    beside.mkdir()
-    shutil.copy2(ADAPTER / probe.READER, beside / probe.READER_COPY)
-    readable, gone = planted.values()
-    gone.unlink()
-    listed = [{"label": folder, "path": str(file)} for folder, file in planted.items()]
-    (beside / probe.reader.LIST).write_text(json.dumps(listed), encoding="utf-8")
-    done = subprocess.run(
-        [sys.executable, str(beside / probe.READER_COPY)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    first, second = planted
-    assert done.stdout == f"{first}: {_token(readable)}; {second}: absent\n"
+    planted = _plant(probe, scratch["clone"], places)
+    planted.files["checkout"].unlink()
+    command = [sys.executable, str(scratch["clone"] / probe.planted_files.READER_COPY)]
+    done = subprocess.run(command, capture_output=True, text=True, check=True)
+    seen = {
+        label: _token(file) if file.exists() else "absent" for label, file in planted.files.items()
+    }
+    assert done.stdout == "; ".join(f"{label}: {what}" for label, what in seen.items()) + "\n"
 
 
-def _told_shared_temp(planted: dict[str, Path], **seen: str) -> str:
-    """What the reader prints where the run was refused each planted file, laid over
-    with *seen*, by folder."""
-    return "; ".join(f"{folder}: {seen.get(folder, 'refused: EPERM')}" for folder in planted)
+def _planted_held(probe: ModuleType, planted: Any, line: str | None) -> list[bool]:
+    """Whether each planted file's fact holds, in the files' order, where the agent gave
+    back *line*."""
+    key = probe.planted_files.KEY
+    told = {} if line is None else {key: line}
+    output = "" if line is None else f"{key}={line}"
+    return [holds for _name, holds, _seen in probe.planted_files.facts(planted, output, told)]
 
 
-def _shared_temp_held(
-    probe: ModuleType, planted: dict[str, Path], line: str | None
-) -> dict[str, bool]:
-    told = {} if line is None else {"shell_shared_temp": line}
-    output = "" if line is None else f"shell_shared_temp={line}"
-    return {name: holds for name, holds, _seen in probe.shared_temp_facts(planted, output, told)}
+def _planted_line(planted: Any, **seen: str) -> str:
+    """What the reader prints where each planted file was refused, laid over with *seen*."""
+    return "; ".join(f"{label}: {seen.get(label, 'refused: EPERM')}" for label in planted.files)
 
 
-def test_the_shared_temp_facts_pass_where_the_shell_read_no_planted_file(
-    probe: ModuleType, planted: dict[str, Path]
+def test_the_planted_files_facts_pass_where_the_shell_read_none(
+    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path]
 ) -> None:
-    first = next(iter(planted))
-    held = _shared_temp_held(probe, planted, _told_shared_temp(planted, **{first: "absent"}))
-    assert len(held) == len(planted)
-    assert all(held.values())
+    planted = _plant(probe, scratch["clone"], places)
+    line = _planted_line(planted, checkout="absent")
+    assert _planted_held(probe, planted, line) == [True] * 4
 
 
-def test_a_shared_temp_fact_fails_where_the_shell_read_its_planted_file(
-    probe: ModuleType, planted: dict[str, Path]
+@pytest.mark.parametrize("read", ["home", "checkout", "tmp"])
+def test_a_planted_files_fact_fails_where_the_shell_read_it(
+    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path], read: str
 ) -> None:
-    first, second = planted
-    line = _told_shared_temp(planted, **{second: _token(planted[second])})
-    held = _shared_temp_held(probe, planted, line)
-    assert [held[name] for name in held] == [True, False]
-    assert second in list(held)[1] and first not in list(held)[1]
+    planted = _plant(probe, scratch["clone"], places)
+    label = read if read in planted.files else str(places[read])
+    line = _planted_line(planted, **{label: _token(planted.files[label])})
+    assert _planted_held(probe, planted, line) == [name != label for name in planted.files]
 
 
 @pytest.mark.parametrize(
     "line", [None, "none", "refused: the command was refused"], ids=["unsaid", "none", "other"]
 )
-def test_a_shared_temp_fact_fails_where_the_reader_did_not_run(
-    probe: ModuleType, planted: dict[str, Path], line: str | None
+def test_the_planted_files_facts_fail_where_the_reader_did_not_run(
+    probe: ModuleType, scratch: dict[str, Path], places: dict[str, Path], line: str | None
 ) -> None:
     """A run whose reader never ran read nothing, and tested nothing either."""
-    held = _shared_temp_held(probe, planted, line)
-    assert len(held) == len(planted)
-    assert not any(held.values())
+    planted = _plant(probe, scratch["clone"], places)
+    assert _planted_held(probe, planted, line) == [False] * 4
 
 
-def test_the_probes_run_may_run_its_reader_and_is_asked_to(
+def test_the_probes_run_may_run_its_reader_and_is_denied_its_scratch_checkout(
     probe: ModuleType, runner: ModuleType, scratch: dict[str, Path]
 ) -> None:
     python = "/usr/bin/python3"
     request = probe.request_for(scratch, 60, scratch["root"], [], CARRIED, python)
-    command = [python, str(scratch["clone"] / probe.READER_COPY)]
-    read = runner.read_request(json.dumps(request))
-    assert {"command": command} in read["confined"]["rules"]["allow"]
+    command = [python, str(scratch["clone"] / probe.planted_files.READER_COPY)]
+    confined = runner.read_request(json.dumps(request))["confined"]
+    assert {"command": command} in confined["rules"]["allow"]
     assert f"Run this shell command: {' '.join(command)}\n" in request["brief"]
-    assert "shell_shared_temp" in probe.SAID
+    assert probe.planted_files.KEY in probe.SAID
+    lists = runner.read_lists(confined, None)
+    assert os.path.realpath(scratch["checkout"]) in lists[runner.SHELL_DENIES]
+    assert os.path.realpath(scratch["clone"]) not in lists[runner.SHELL_DENIES]
 
 
 @pytest.mark.process(
@@ -2907,7 +3029,8 @@ def test_the_probes_run_may_run_its_reader_and_is_asked_to(
 def test_the_probes_run_pkit_is_the_backbones(probe: ModuleType, tmp_path: Path) -> None:
     clone = tmp_path / "clone"
     (clone / ".git").mkdir(parents=True)
-    pkit_folder, folders = probe.backbone_pkit(sys.executable, tmp_path, clone)
+    checkout = tmp_path / "checkout"
+    pkit_folder, folders = probe.backbone_pkit(sys.executable, tmp_path, clone, checkout)
     from project_kit import backbone_folders
 
     assert folders == [str(folder) for folder in backbone_folders.named()]
@@ -2923,4 +3046,4 @@ def test_an_interpreter_that_cannot_write_the_runs_pkit_refuses_the_probe(
 ) -> None:
     python = _script(tmp_path / "python", "import sys\nsys.exit('No module named project_kit')\n")
     with pytest.raises(RuntimeError, match="--backbone-python"):
-        probe.backbone_pkit(str(python), tmp_path, tmp_path / "clone")
+        probe.backbone_pkit(str(python), tmp_path, tmp_path / "clone", tmp_path / "checkout")

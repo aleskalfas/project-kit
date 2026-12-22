@@ -775,15 +775,18 @@ def _imported(path: Path) -> set[str]:
 
 
 #: The modules the runner imports from its own folder, and the one its sign-in module imports.
-MODULES = ("_sign_in", "_sign_in_links", "_carried_rules", "_temp_link")
+MODULES = ("_sign_in", "_sign_in_links", "_carried_rules", "_temp_link", "_shared_folders")
 
 
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """The runner imports the standard library and its own three modules beside it. Of
-    those the sign-in module imports its search for links too, and nothing else does more
-    than the standard library (ADR-120, ADR-123)."""
+    """The runner imports the standard library and its own four modules beside it. Of those
+    the sign-in module imports its search for links too, the one of shared folders the
+    sign-in module, and nothing else does more than the standard library (ADR-120,
+    ADR-123)."""
     library = set(sys.stdlib_module_names)
-    assert _imported(RUNNER) <= {*library, "_sign_in", "_carried_rules", "_temp_link"}
+    beside = {"_sign_in", "_carried_rules", "_temp_link", "_shared_folders"}
+    assert _imported(RUNNER) <= {*library, *beside}
+    assert _imported(RUNNER.parent / "_shared_folders.py") <= {*library, "_sign_in"}
     assert _imported(RUNNER.parent / "_sign_in.py") <= {*library, "_sign_in_links"}
     for module in ("_sign_in_links", "_carried_rules", "_temp_link"):
         assert _imported(RUNNER.parent / f"{module}.py") <= library

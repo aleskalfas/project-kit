@@ -824,7 +824,8 @@ def test_with_the_means_the_runners_settings_carry_them_and_its_check_still_hold
     git = runner.find_git(dict(os.environ))
     env = {"HOME": str(home)}
     chosen = runner.sign_in_means(env)
-    settings = runner.run_settings(confined, env, (2, 1, 341), git, chosen)
+    lists = runner.read_lists(confined, git)
+    settings = runner.run_settings(confined, env, (2, 1, 341), lists, chosen)
     # The runner's own means, every name and the harness's credentials file among
     # them, and the probe's beside them, each once.
     credentials = settings["sandbox"]["credentials"]
@@ -836,13 +837,15 @@ def test_with_the_means_the_runners_settings_carry_them_and_its_check_still_hold
     shell_reads = settings["sandbox"]["filesystem"]["allowRead"]
     assert set(scratch.backbone_folders) <= set(shell_reads)
     assert str(scratch.pkit_folder) in shell_reads
-    runner.check_settings(settings, runner.read_lists(confined, git), chosen)
+    # The clone is not among what the shell is denied, so the run still writes its workspace.
+    assert str(scratch.clone) not in settings["sandbox"]["filesystem"]["denyRead"]
+    runner.check_settings(settings, lists, chosen)
     # With the means off, the settings carry no credential setting.
     probe.with_means(runner, None)
     off = runner.sign_in_means(env)
-    settings = runner.run_settings(confined, env, (2, 1, 341), git, off)
+    settings = runner.run_settings(confined, env, (2, 1, 341), lists, off)
     assert "credentials" not in settings["sandbox"]
-    runner.check_settings(settings, runner.read_lists(confined, git), off)
+    runner.check_settings(settings, lists, off)
     probe.without_scrub(runner)
     env = runner.confined_environment(
         {"HOME": str(home)}, probe.folders_of(scratch), "/x/claude", git
@@ -1061,7 +1064,13 @@ def harness_bin(
     adapter = tmp_path / "adapter"
     adapter.mkdir()
     shutil.copy2(RUNNER, adapter / RUNNER.name)
-    for name in ("_sign_in.py", "_sign_in_links.py", "_carried_rules.py", "_temp_link.py"):
+    for name in (
+        "_sign_in.py",
+        "_sign_in_links.py",
+        "_carried_rules.py",
+        "_temp_link.py",
+        "_shared_folders.py",
+    ):
         shutil.copy2(ADAPTER / name, adapter / name)
     shutil.copy2(DECLARATION, adapter / DECLARATION.name)
     _script(adapter / "_resolve_agent.py", IDENTITY_RESOLVER)
