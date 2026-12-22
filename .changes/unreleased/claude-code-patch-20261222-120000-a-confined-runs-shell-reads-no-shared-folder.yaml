@@ -20,7 +20,8 @@ body: >
   a confined run plants a file in the home folder, in a scratch checkout and in
   each listed folder it may, has the run's shell read them by a program whose
   command names no path there, and names each listed folder it could not plant
-  in. It removes those files as it ends, when asked to stop too. No confined
-  run starts on a released harness yet, since the runner's tested range stays
-  empty until the adapter's author widens it, after the probe passes with these
-  lines.
+  in. It removes those files as it ends, when asked to stop too. The probe has
+  passed with these lines on Claude Code 2.1.354 on macOS and on Linux, save
+  that it could plant no file under `/Volumes`. No confined run starts on a
+  released harness yet, since the runner's tested range stays empty until the
+  adapter's author widens it.
