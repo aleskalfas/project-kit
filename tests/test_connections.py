@@ -1301,6 +1301,7 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
         "pkit::code-checks:bundles",
         "pkit::documentation:readers",
         "pkit::documentation:reading-evidence",
+        "pkit::good-practice:kinds",
         "pkit::good-practice:pages",
         "pkit::work-tracking:doc-check",
         "pkit::work-tracking:fixers",

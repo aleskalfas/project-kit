@@ -102,7 +102,7 @@ SHARED = {"marker-start": "marker", "marker-end": "marker"}
 
 @pytest.mark.parametrize("prop", sorted(engine.WORDS))
 def test_each_property_of_words_takes_the_engines_words(prop: str) -> None:
-    (words, _switch) = DEFS[f"{SHARED.get(prop, prop)}-value"]["anyOf"]
+    words = DEFS[f"{SHARED.get(prop, prop)}-value"]["anyOf"][0]
     assert words["enum"] == list(engine.WORDS[prop])
 
 
@@ -315,10 +315,16 @@ def repeat(**more: Any) -> dict[str, Any]:
         ("a list drawn by no component", {k: v for k, v in repeat().items() if k != "draw"}),
         ("a list drawn by no use", repeat(draw="tag")),
         ("sizes the operator does not take", repeat(row={"sizes": "fill"})),
+        ("a word of flex-wrap the operator does not take", repeat(row={"flex-wrap": "yes"})),
         ("a use passing a field that is no name", {"use": "lab/tag", "fields": {"text": "A b"}}),
         ("a use with a colour", {"use": "lab/tag", "colour": "accent"}),
         ("a use with a state", {"use": "lab/tag", "state": "done"}),
         ("a use that is no use", {"use": "tag"}),
+        (
+            "a slot that gives a width and a fallback",
+            {"slot": "text", "width": "=:width", "fallback-width": "=:width"},
+        ),
+        ("a use with a fallback width", {"use": "lab/tag", "fallback-width": "=:width"}),
         ("a line without its ends", {"line": {"stroke": "line"}, "x1": "=0", "y1": "=0"}),
         ("a line without its stroke", {"line": {}, "x1": "=0", "y1": "=0", "x2": "=0", "y2": "=0"}),
         ("an image that shows nothing", {"image": {}, "width": "=:width"}),
@@ -347,6 +353,28 @@ def test_the_schema_refuses_a_part_the_engine_refuses(case: str, part: dict[str,
     data = changed("parts.extra", part)
     assert problems(data) != [], case
     assert engine_issues(data) != [], case
+
+
+@pytest.mark.parametrize(
+    "sizes", ["own", "=@space.4 * 3", {"by": "emphasis", "normal": "own", "strong": "=@space.4"}]
+)
+def test_a_row_that_wraps_takes_own_or_a_length(sizes: Any) -> None:
+    """A row may say `flex-wrap: wrap`, and give each item that asks for no width a length
+    under `sizes` (DEC-093 points 1 and 2)."""
+    data = changed("parts.extra", repeat(row={"flex-wrap": "wrap", "sizes": sizes}))
+    assert problems(data) == []
+    assert engine_issues(data) == []
+
+
+@pytest.mark.parametrize(
+    "width", ["=:width / 2", {"by": "emphasis", "normal": "=:width", "strong": "=@space.4"}]
+)
+def test_a_slot_takes_a_fallback_width(width: Any) -> None:
+    """A slot may give a width its component gets only where it asks for none, by a formula
+    that may switch (DEC-094 point 1)."""
+    data = changed("parts.extra", {"slot": "text", "fallback-width": width})
+    assert problems(data) == []
+    assert engine_issues(data) == []
 
 
 @pytest.mark.parametrize(

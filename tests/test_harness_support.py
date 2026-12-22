@@ -108,9 +108,13 @@ def _load(path: Path, name: str) -> ModuleType:
     return module
 
 
-def test_the_confined_runs_version_bound_is_the_runners_tested_range() -> None:
+def test_the_confined_runs_version_bound_is_the_runners_tested_range(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Only the author who ran the probe widens either (COR-047 point 2, ADR-066
     point 12): the declaration claims the versions the runner admits, no more."""
+    # The runner imports its sign-in module by name from its own folder.
+    monkeypatch.syspath_prepend(str(ADAPTERS / "claude-code"))
     runner = _load(ADAPTERS / "claude-code" / "run-agent.py", "claude_code_runner_for_support")
     document = harness_support.load_declaration(REPO, "claude-code")
     assert document is not None
@@ -122,7 +126,8 @@ def test_that_a_session_loads_the_rules_is_reported_indeterminate() -> None:
     """Whether a session holds every layer's loaded files shows only while it runs, so a
     report run from outside every session resolves it indeterminate, never satisfied
     (COR-070 point 6; ADR-076 point 7). Claude Code's answer is at a cost, vouches for no
-    version until a session is observed, and names its runner's gap apart, with #2352."""
+    version until a session is observed, counts a confined run among those that hold the
+    rules, and names apart its runner's gap, a working run's, with #2290 (ADR-123 point 7)."""
     (requirement,) = [
         r for r in harness_support.requirements(REPO) if r.id == "session-loads-rules"
     ]
@@ -131,8 +136,11 @@ def test_that_a_session_loads_the_rules_is_reported_indeterminate() -> None:
     assert document is not None
     answer = document["requirements"]["session-loads-rules"]
     assert (answer["grade"], answer["harness_versions"]) == ("at-cost", [])
-    assert "omitClaudeMd" in answer["cost"] and "#2352" not in answer["cost"]
-    assert "#2352" in answer["evidence"]
+    cost = " ".join(answer["cost"].split())
+    assert "omitClaudeMd" in cost and "#2290" not in cost
+    assert "A confined run loads no CLAUDE.md, and holds every layer's rules" in cost
+    assert "whether a confined run's rules hold after the harness shortens its context" in cost
+    assert "#2290" in answer["evidence"] and "#2352" not in answer["evidence"]
     (report,) = harness_support.report(REPO, ["claude-code"])
     (result,) = [r for r in report.results if r.requirement.id == "session-loads-rules"]
     assert result.result == harness_support.INDETERMINATE

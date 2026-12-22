@@ -455,7 +455,13 @@ def remove_worktree(
     if emptied is not None:
         _clear_removing(common)
         return Removed(tree.name, False, parked=copy.ref, why=emptied)
-    if not parking.matches(tree, runtime, copy):
+    try:
+        unchanged = parking.matches(tree, runtime, copy)
+    except parking.ParkingFailed as exc:
+        _clear_removing(common)
+        why = f"it could not be checked against its parked copy: {exc}; kept"
+        return Removed(tree.name, False, parked=copy.ref, why=why)
+    if not unchanged:
         _clear_removing(common)
         return Removed(
             tree.name, False, parked=copy.ref, why="it changed after it was parked; kept"

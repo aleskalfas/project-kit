@@ -15,7 +15,6 @@ These tests hold:
 - **core's include** in the host (ADR-083): held, absent, only in code, with the index
   absent, and through `pkit validate`; and where it stands only in code, read as the
   merge primitive reads it;
-- **an import token** in a loaded set, refused outside code;
 - **the citation form** `<capability>:RS-<SET>-NNN`;
 - **what a step newly binds**, for core's set and a capability's, and an upgrade from
   a version with no core set, whose plain file tells nothing of what bound before;
@@ -667,44 +666,6 @@ def test_only_in_code_reads_as_the_merge_primitive_refuses(
     )
     assert result.returncode == 0, result.stderr
     assert ("refused" in result.stdout) is in_code, (name, result.stdout)
-
-
-# --- an import token in a loaded set (ADR-076 point 1) -----------------------------------
-
-
-def test_an_import_token_outside_code_is_refused(adopter: AdopterRepo) -> None:
-    text = loaded_set("alpha", "ALPHA").replace("The statement.", "Ask @someone first.")
-    incubated(adopter, "alpha", text)
-    (finding,) = kinds(adopter, Kind.LOADED_IMPORT_TOKEN)
-    assert "'@someone'" in finding.message
-
-
-@pytest.mark.parametrize(
-    "written",
-    ["Read `@.pkit/rules/core.md` first.", "Write to name@example.com.", "<!-- @hidden -->"],
-)
-def test_code_an_address_and_a_comment_are_no_import_token(
-    adopter: AdopterRepo, written: str
-) -> None:
-    incubated(adopter, "alpha", loaded_set("alpha", "ALPHA").replace("The statement.", written))
-    assert kinds(adopter, Kind.LOADED_IMPORT_TOKEN) == []
-
-
-def test_with_no_declared_prefix_nothing_is_refused(adopter: AdopterRepo) -> None:
-    text = loaded_set("alpha", "ALPHA").replace("The statement.", "Ask @someone first.")
-    incubated(adopter, "alpha", text)
-    package = adopter.root / ".pkit/adapters/claude-code/package.yaml"
-    package.write_text(
-        package.read_text(encoding="utf-8").replace("loaded_rules:", "unrelated_rules:"),
-        encoding="utf-8",
-    )
-    assert kinds(adopter, Kind.LOADED_IMPORT_TOKEN) == []
-
-
-def test_core_s_set_holds_no_import_token() -> None:
-    assert [
-        f for f in rs.validate_rule_sets(REPO).findings if f.kind is Kind.LOADED_IMPORT_TOKEN
-    ] == []
 
 
 # --- the citation form (COR-070 point 1; ADR-076 point 1) --------------------------------

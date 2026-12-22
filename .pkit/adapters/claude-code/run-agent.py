@@ -11,7 +11,8 @@ and nowhere in a capability.
 `agent`, `brief`, `limit_seconds`, `effort` (a level or null), and either
 `folder` (the unconfined form, the review command's runs and a drift command's
 run a person watches, ADR-066 point 10) or `confined` (the confined form, which
-every fixer's run takes where the harness holds it). With `folder`, the request
+every fixer's run takes where the harness holds it) with `carried_rules`, the
+text the agent's instructions end with (ADR-123). With `folder`, the request
 may carry `local_settings_from`, the person's checkout, and, for a run in a
 reviewer's clone, `seat_permissions` (ADR-102 point 3). A request that carries
 any other key is refused, never run without it.
@@ -49,17 +50,26 @@ no bound and registers no hook of its own.
 **The confined form** (ADR-066 points 2 to 6 and 9). Before the harness starts,
 the runner refuses, naming the cause, when the run's rules allow a file tool to
 read past the clone, when the harness's version lies outside `TESTED_RANGE`
-(empty until the probe passes, so every confined run is refused today), when the
-platform has no sandbox the harness can use, when this runner is not the working
-copy's own, when the agent's definition fails its check, when a folder of the
-run's own programs would open the person's files (ADR-118 point 2), or when the
-run's settings fail the part of the harness's settings schema the runner writes.
-It then starts the harness in the run's workspace with only the run's settings,
-which lift the harness's read block for the clone, for the file tools and the
-shell, and for the run's own programs, for the shell alone (`read_lists`,
-ADR-118), and switch off each plugin built into the harness that the adapter
-declares for its release (`BUILTIN_PLUGINS`), the checked definition
-under a name unique to the run, and a closed set of flags. It reads the
+(empty until the adapter's author widens it to a release the probe passed on, so
+every confined run is refused today), when the
+platform has no sandbox the harness can use, when a route to the harness's
+sign-in stays open that no means the adapter declares closes (`check_sign_in`,
+ADR-120 point 3), when this runner is not the working copy's own, when the
+agent's definition fails its check, when that definition with the project's
+operational rules at its end is too long for one argument
+(`_carried_rules.py`, ADR-123), when a folder of the run's own programs
+would open the person's files (ADR-118 point 2), or when the run's settings fail
+the part of the harness's settings schema the runner writes. It then starts the
+harness in the run's workspace with only the run's settings, which lift the
+harness's read block for the clone, for the file tools and the shell, and for
+the run's own programs, for the shell alone (`read_lists`, ADR-118), switch off
+each plugin built into the harness that the adapter declares for its release
+(`BUILTIN_PLUGINS`), and deny the harness's sign-in to the run's programs
+(`sign_in_means`, ADR-120 point 2), the checked definition
+under a name unique to the run, and a closed set of flags. The harness is given
+the run's temp folder by a short link to it, since it keeps the shell's temp
+files out of a folder whose path is long (`_temp_link.py`, ADR-066 point 6).
+The runner removes the link once the run ends. It reads the
 harness's stream: a start report that does not match the run's settings, any
 plugin it lists among them, or a hook, ends the run at once. The adapter's
 README, "The agent runner", states each part.
@@ -102,6 +112,14 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+# The clone's check after a confined run reads a new file in it, a bytecode cache among
+# them, as a breach (ADR-066 point 7), so nothing this runner imports writes one.
+sys.dont_write_bytecode = True
+
+import _carried_rules as carried_rules  # noqa: E402  # imported by name from the runner's own folder, once its bytecode is kept out of the clone
+import _sign_in as sign_in  # noqa: E402  # likewise
+import _temp_link as temp_link  # noqa: E402  # likewise
+
 REQUEST_VERSION = 1
 ANSWER_VERSION = 1
 
@@ -137,8 +155,8 @@ REQUEST_KEYS = frozenset(
 UNCONFINED_KEYS = frozenset({"folder", "local_settings_from", "seat_permissions"})
 
 #: The keys of a confined request: the unconfined form's, without
-#: `UNCONFINED_KEYS`, with `confined`.
-CONFINED_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {"confined"}
+#: `UNCONFINED_KEYS`, with `confined` and the carried rules (ADR-123 point 2).
+CONFINED_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {"confined", carried_rules.KEY}
 
 #: The keys of a request's `seat_permissions`: the seat's clone whose settings
 #: file gives the run's rules, and the folder the runner writes them in.
@@ -270,12 +288,24 @@ REFUSED = "refused"
 
 #: The harness versions the confined form was tested on: the lowest and the
 #: highest, both included (ADR-066 points 2 and 12). Empty until the adapter's
-#: author runs the probe on a harness and it passes. Only that author widens it
+#: author widens it to a release the probe passed on. Only that author widens it
 #: (COR-047 point 2).
 TESTED_RANGE: tuple[str, ...] = ()
 
 #: How the harness prints its version: the first `X.Y.Z` of `claude --version`.
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+#: The plugins built into Claude Code 2.1.337, on which later releases build.
+_BUILTIN_PLUGINS_2_1_337 = (
+    "cc-plugin-agents-md",
+    "cc-plugin-diff",
+    "cc-plugin-easel",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-privacy",
+    "cc-plugin-telemetry",
+    "cc-plugin-verbs",
+    "cc-plugin-you-should-know",
+)
 
 #: The plugins built into the harness, by the release they are declared from: a
 #: confined run's settings switch off those of the latest release at or below
@@ -285,21 +315,11 @@ VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 #: only under a claude.ai subscription sign-in, so one `claude plugin list`
 #: omits it. So the list holds those the harness's documentation names as
 #: switchable too, beside the ones a session lists, `cc-plugin-you-should-know`
-#: off by its own default among them.
+#: off by its own default among them. Each release's list is whole, since the
+#: latest one alone is switched off.
 BUILTIN_PLUGINS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (
-        "2.1.337",
-        (
-            "cc-plugin-agents-md",
-            "cc-plugin-diff",
-            "cc-plugin-easel",
-            "cc-plugin-plugin-authoring",
-            "cc-plugin-privacy",
-            "cc-plugin-telemetry",
-            "cc-plugin-verbs",
-            "cc-plugin-you-should-know",
-        ),
-    ),
+    ("2.1.337", _BUILTIN_PLUGINS_2_1_337),
+    ("2.1.353", (*_BUILTIN_PLUGINS_2_1_337, "cc-plugin-flag", "cc-plugin-flag-gate")),
 )
 
 #: The marketplace a built-in plugin's id names: `<name>@builtin`.
@@ -314,27 +334,8 @@ PLUGIN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9._-]*")
 MACOS_SANDBOX = "/usr/bin/sandbox-exec"
 LINUX_SANDBOX = ("bwrap", "socat")
 
-#: The harness's sign-in variables, as its documentation names them: its own,
-#: then those of Amazon Bedrock, Google Vertex AI and Microsoft Foundry.
-SIGN_IN_VARIABLES = (
-    "ANTHROPIC_API_KEY",
-    "ANTHROPIC_AUTH_TOKEN",
-    "CLAUDE_CODE_OAUTH_TOKEN",
-    "CLAUDE_CODE_USE_BEDROCK",
-    "AWS_REGION",
-    "AWS_PROFILE",
-    "AWS_ACCESS_KEY_ID",
-    "AWS_SECRET_ACCESS_KEY",
-    "AWS_SESSION_TOKEN",
-    "AWS_BEARER_TOKEN_BEDROCK",
-    "CLAUDE_CODE_USE_VERTEX",
-    "CLOUD_ML_REGION",
-    "ANTHROPIC_VERTEX_PROJECT_ID",
-    "GOOGLE_APPLICATION_CREDENTIALS",
-    "CLAUDE_CODE_USE_FOUNDRY",
-    "ANTHROPIC_FOUNDRY_API_KEY",
-    "ANTHROPIC_FOUNDRY_RESOURCE",
-)
+#: The harness's sign-in variables, as the sign-in module lists them.
+SIGN_IN_VARIABLES = sign_in.SIGN_IN_VARIABLES
 
 #: The person's variables a confined run keeps, besides the sign-in ones and
 #: the locale's `LC_*`: who the person is, and how the harness reaches its
@@ -356,9 +357,11 @@ KEPT_VARIABLES = (
     "ANTHROPIC_BASE_URL",
 )
 
-#: The variables that place the temp folders in the run's temp folder: the
-#: system's, and the harness's own, which places the shell's. That the shell's
-#: temp folder lies there is a probe fact (ADR-066 points 6 and 12).
+#: The variables that place the temp folders in the run's temp folder, each by
+#: a short link to it (`_temp_link.py`): the system's, which on Linux also
+#: places the sandbox's sockets, and the harness's own, which places the
+#: shell's. That the shell's temp folder lies there is a probe fact (ADR-066
+#: points 6 and 12).
 TEMP_VARIABLES = ("TMPDIR", "CLAUDE_CODE_TMPDIR")
 
 #: The system's own folders, last on a confined run's PATH.
@@ -406,11 +409,13 @@ POLL_SECONDS = 0.5
 #: (ADR-066 point 3). A nested dict is an object with only those keys, `bool` a
 #: boolean, `RULES` a list of permission rules, `STRINGS` a list of strings,
 #: `PLUGINS_OFF` an object of plugin ids each set to `false`, and a tuple the
-#: values the schema accepts. The names and types are Claude Code 2.1.302's,
+#: values the schema accepts. The credential setting's part is the sign-in
+#: module's. The names and types are Claude Code 2.1.302's,
 #: `enabledPlugins`, `blockReadsExemptPaths` and `sandbox.filesystem.allowRead`
-#: 2.1.337's, a probe fact: a `-p` run skips a value it rejects, so the runner
-#: checks first. The harness's `enabledPlugins` also takes `true`, which a
-#: confined run never writes.
+#: 2.1.337's, and `sandbox.credentials` 2.1.347's (ADR-120's Context), a probe
+#: fact: a `-p` run skips a value it rejects, so the runner checks first. The
+#: harness's `enabledPlugins` also takes `true`, and its credential setting the
+#: mode `mask`, which a confined run never writes.
 RULES = "permission rules"
 STRINGS = "strings"
 PLUGINS_OFF = "plugins switched off"
@@ -431,6 +436,7 @@ SETTINGS_SCHEMA: dict[str, Any] = {
         "excludedCommands": STRINGS,
         "network": {"allowedDomains": STRINGS},
         "filesystem": {"allowRead": STRINGS},
+        "credentials": sign_in.CREDENTIALS_SCHEMA,
     },
     "autoMemoryEnabled": bool,
     "enabledPlugins": PLUGINS_OFF,
@@ -459,6 +465,9 @@ RUN_SETTINGS_FIXED: dict[tuple[str, ...], Any] = {
 #: shell read, which take precedence over the sandbox's denied reads.
 EXEMPT_PATHS = ("permissions", "blockReadsExemptPaths")
 SHELL_READS = ("sandbox", "filesystem", "allowRead")
+
+#: Where the run's settings carry the credential setting (ADR-120 point 2).
+CREDENTIALS = ("sandbox", "credentials")
 
 #: A permission rule as the harness's schema takes it: `Tool` or
 #: `Tool(content)`. A file tool takes no `:*` prefix form, and an MCP tool no
@@ -490,10 +499,6 @@ TOOL_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 #: A command token a rule may hold: none holds whitespace, a quote, `*`, `(`,
 #: `)` or a control character, so no token widens the rule it is rendered into.
 TOKEN_REFUSED = re.compile(r"[\s'\"`*()\x00-\x1f\x7f]")
-
-#: A folder a rule may name: none holds a character a path rule reads as a
-#: pattern.
-FOLDER_REFUSED = re.compile(r"[*?\[\]{}()\\\x00-\x1f\x7f]")
 
 # --- the agent's definition ----------------------------------------------------
 
@@ -651,6 +656,9 @@ def read_request(text: str) -> dict[str, Any]:
         raise Refused("the brief is empty, or not text")
     if confined:
         request["confined"] = read_confined(request["confined"])
+        problem = carried_rules.request_problem(request)
+        if problem is not None:
+            raise Refused(problem)
     else:
         folder = request.get("folder")
         if (
@@ -747,7 +755,7 @@ def read_confined(confined: Any) -> dict[str, Any]:
             "(ADR-066 point 6)"
         )
     for key in ("working_copy", "pkit_folder"):
-        if FOLDER_REFUSED.search(confined[key]):
+        if sign_in.PATTERN.search(confined[key]):
             raise Refused(
                 f"the confined run's {key} holds a character a listed path could read as a pattern"
             )
@@ -790,7 +798,7 @@ def read_backbone_folders(folders: Any) -> None:
             not isinstance(folder, str)
             or not os.path.isabs(folder)
             or not os.path.isdir(folder)
-            or FOLDER_REFUSED.search(folder)
+            or sign_in.PATTERN.search(folder)
         ):
             raise Refused(
                 f"the confined run's backbone folder {folder!r} is not an absolute directory "
@@ -806,7 +814,7 @@ def reads_past(rule: dict[str, Any], clone: str) -> bool:
         return False
     if "folder" not in rule:
         return True
-    return not _within(os.path.realpath(rule["folder"]), os.path.realpath(clone))
+    return not sign_in.within(os.path.realpath(rule["folder"]), os.path.realpath(clone))
 
 
 # --- the run's rules and settings -----------------------------------------------------
@@ -848,7 +856,7 @@ def render_rule(rule: Any) -> str:
     if (
         not isinstance(folder, str)
         or not folder.startswith("/")
-        or FOLDER_REFUSED.search(folder)
+        or sign_in.PATTERN.search(folder)
         or os.path.normpath(folder) != (folder.rstrip("/") or "/")
     ):
         raise Refused(
@@ -864,11 +872,6 @@ def _family(rule: dict[str, Any]) -> str:
     return "Bash" if "command" in rule else RULE_FAMILY.get(rule["tool"], rule["tool"])
 
 
-def _within(path: str, folder: str) -> bool:
-    folder = folder.rstrip("/")
-    return path.rstrip("/") == folder or path.startswith(folder + "/")
-
-
 def rules_meet(one: dict[str, Any], other: dict[str, Any]) -> bool:
     """Whether two of the request's rules reach a common call: they fall in one
     rule family, and one's folder or command lies within the other's. A rule of
@@ -880,7 +883,9 @@ def rules_meet(one: dict[str, Any], other: dict[str, Any]) -> bool:
     if "command" in one:
         shorter, longer = sorted((one["command"], other["command"]), key=len)
         return longer[: len(shorter)] == shorter
-    return _within(one["folder"], other["folder"]) or _within(other["folder"], one["folder"])
+    return sign_in.within(one["folder"], other["folder"]) or sign_in.within(
+        other["folder"], one["folder"]
+    )
 
 
 def held_denies(rules: dict[str, Any]) -> list[str]:
@@ -963,14 +968,6 @@ def settings_denies(paths: list[Path]) -> list[str]:
     return denies
 
 
-def spellings(folder: str) -> list[str]:
-    """A listed folder as it was named and, where it differs, as its real path:
-    the harness follows no link in a listed path, so a read may arrive by
-    either (ADR-118 point 1)."""
-    named = os.path.normpath(folder)
-    return list(dict.fromkeys((named, os.path.realpath(named))))
-
-
 def git_folders(git: str | None) -> list[str]:
     """The folder git lies in, as the runner found it to put it on the run's
     path, and its real folder (ADR-118 point 2); none where it found no git."""
@@ -986,9 +983,9 @@ def read_lists(confined: dict[str, Any], git: str | None) -> dict[tuple[str, ...
     reads the backbone's code from, and git's. Each folder comes from the
     request's folders or from where the runner found git, never from the run's
     rules."""
-    clone = spellings(confined["working_copy"])
+    clone = sign_in.spellings(confined["working_copy"])
     programs = [confined["pkit_folder"], *confined["backbone_folders"], *git_folders(git)]
-    shell = clone + [spelling for folder in programs for spelling in spellings(folder)]
+    shell = clone + [spelling for folder in programs for spelling in sign_in.spellings(folder)]
     return {EXEMPT_PATHS: clone, SHELL_READS: list(dict.fromkeys(shell))}
 
 
@@ -998,16 +995,16 @@ def opens_persons_files(folder: str, home: str, checkout: str, *, home_too: bool
     point 2): it is the file system's root, holds the person's home folder, or
     holds, is or lies in the person's checkout; with *home_too*, it also lies
     in the person's home folder."""
-    for spelling in spellings(folder):
+    for spelling in sign_in.spellings(folder):
         if spelling == os.path.sep:
             return "is the root of the file system"
-        for place in spellings(home):
-            if _within(place, spelling):
+        for place in sign_in.spellings(home):
+            if sign_in.within(place, spelling):
                 return f"holds the person's home folder {home}"
-            if home_too and _within(spelling, place):
+            if home_too and sign_in.within(spelling, place):
                 return f"lies in the person's home folder {home}"
-        for place in spellings(checkout):
-            if _within(place, spelling) or _within(spelling, place):
+        for place in sign_in.spellings(checkout):
+            if sign_in.within(place, spelling) or sign_in.within(spelling, place):
                 return f"holds, is or lies in the person's checkout {checkout}"
     return None
 
@@ -1027,7 +1024,7 @@ def check_program_folders(confined: dict[str, Any], git: str | None, env: dict[s
                 "could read the person's files there (ADR-118 point 2)"
             )
     for folder in git_folders(git):
-        if FOLDER_REFUSED.search(folder):
+        if sign_in.PATTERN.search(folder):
             raise Refused(f"git lies in {folder}, a path a listed path could read as a pattern")
         problem = opens_persons_files(folder, home, checkout, home_too=True)
         if problem is not None:
@@ -1038,13 +1035,18 @@ def check_program_folders(confined: dict[str, Any], git: str | None, env: dict[s
 
 
 def run_settings(
-    confined: dict[str, Any], env: dict[str, str], version: tuple[int, int, int], git: str | None
+    confined: dict[str, Any],
+    env: dict[str, str],
+    version: tuple[int, int, int],
+    git: str | None,
+    means: sign_in.Means,
 ) -> dict[str, Any]:
     """The run's own settings (ADR-066 points 3 to 6 and 9): its allow list, its
     denies and those of each settings file it leaves out, less those the tool
     list holds, the fixed values, the two lists that lift the read block
-    (`read_lists`, with *git* where the runner found it), and each plugin built
-    into the harness's *version* switched off."""
+    (`read_lists`, with *git* where the runner found it), each plugin built
+    into the harness's *version* switched off, and the *means* that hide the
+    harness's sign-in (ADR-120 point 2)."""
     settings: dict[str, Any] = {}
     for path, value in {**RUN_SETTINGS_FIXED, **read_lists(confined, git)}.items():
         place = settings
@@ -1056,6 +1058,7 @@ def run_settings(
         left_out_settings(env, Path(confined["working_copy"]), Path(confined["project_root"]))
     )
     denies = held_denies(rules) + [rule for rule in copied if not held_by_tools(rule)]
+    denies += means.denies
     settings["permissions"]["allow"] = list(
         dict.fromkeys(render_rule(rule) for rule in rules["allow"])
     )
@@ -1066,6 +1069,10 @@ def run_settings(
     settings["enabledPlugins"] = {
         f"{name}@{BUILTIN_MARKETPLACE}": False for name in builtin_plugins(version)
     }
+    if means.credentials is not None:
+        settings["sandbox"]["credentials"] = {
+            key: [dict(entry) for entry in entries] for key, entries in means.credentials.items()
+        }
     return settings
 
 
@@ -1108,6 +1115,8 @@ def _schema_problems(value: Any, schema: Any, where: str) -> list[str]:
         return [] if value in schema else [f"{where} {value!r} is not one of {', '.join(schema)}"]
     if schema == PLUGINS_OFF:
         return _plugins_off_problems(value, where)
+    if schema in sign_in.DENIED_KEYS:
+        return sign_in.denied_problems(value, where, sign_in.DENIED_KEYS[schema])
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         return [f"{where} is not a list of strings"]
     if schema == RULES:
@@ -1136,18 +1145,26 @@ def _plugins_off_problems(value: Any, where: str) -> list[str]:
     return problems
 
 
-def check_settings(settings: dict[str, Any], lists: dict[tuple[str, ...], list[str]]) -> None:
+def check_settings(
+    settings: dict[str, Any], lists: dict[tuple[str, ...], list[str]], means: sign_in.Means
+) -> None:
     """Refuse settings that fail the part of the harness's settings schema the
-    runner writes, that miss a value a confined run always holds, or whose
-    lists that lift the read block are other than *lists*, the folders
-    `read_lists` names in their spellings (ADR-118)."""
+    runner writes, that miss a value a confined run always holds, whose lists
+    that lift the read block are other than *lists*, the folders `read_lists`
+    names in their spellings (ADR-118), or that carry other than *means*: its
+    credential setting exactly, and each of its denies (ADR-120 point 2)."""
     problems = _schema_problems(settings, SETTINGS_SCHEMA, "")
-    for path, value in {**RUN_SETTINGS_FIXED, **lists}.items():
+    expected = {**RUN_SETTINGS_FIXED, **lists, CREDENTIALS: means.credentials}
+    for path, value in expected.items():
         place: Any = settings
         for key in path:
             place = place.get(key) if isinstance(place, dict) else None
         if place != value:
             problems.append(f"{'.'.join(path)} is not {json.dumps(value)}")
+    permissions = settings.get("permissions")
+    held = permissions.get("deny") if isinstance(permissions, dict) else None
+    held = held if isinstance(held, list) else []
+    problems += [f"permissions.deny lacks {deny}" for deny in means.denies if deny not in held]
     if problems:
         raise Refused(
             "the run's settings fail the harness's settings schema, or the confined form: "
@@ -1275,11 +1292,14 @@ def confined_environment(
     """The harness's environment in a confined run (ADR-066 point 4): only what
     the harness and the run's commands need. PATH puts the run's `pkit` first,
     then the folders of the harness and of *git*, where the runner found it,
-    then the system's. The temp variables name the run's temp folder, and the
-    marker is set. The offline marker the backbone set is kept. The harness's
-    credential scrub is never set, even where *env* sets it: on the releases
-    probed it forces the mode, and the adapter declares no release on which it
-    changes nothing else the run rests on (ADR-105 point 1)."""
+    then the system's. The temp variables name the run's temp folder as
+    *confined* does, and the marker is set. The offline marker the backbone set
+    is kept. The harness's credential scrub is never set, even where *env* sets
+    it: on the releases probed it forces the mode, and the adapter declares no
+    release on which it changes nothing else the run rests on (ADR-105 point 1).
+    The sign-in variables are kept, since the harness signs in through them, and
+    the run's settings deny them to its commands (`sign_in_means`, ADR-120 point
+    2)."""
     folders = [confined["pkit_folder"], os.path.dirname(harness)]
     if git is not None:
         folders.append(os.path.dirname(git))
@@ -1726,7 +1746,12 @@ def confined_command(
     effort: str | None,
 ) -> list[str]:
     """The confined form's command line: the closed set's flags, each with
-    the value it always takes, and nothing else."""
+    the value it always takes, and nothing else. Refuses a definition too long for one
+    argument (ADR-123 point 5)."""
+    agents = carried_rules.argument({run_name: definition})
+    problem = carried_rules.argument_problem(agents)
+    if problem is not None:
+        raise Refused(problem)
     argv = [
         harness,
         "-p",
@@ -1735,7 +1760,7 @@ def confined_command(
         "--settings",
         json.dumps(settings),
         "--agents",
-        json.dumps({run_name: definition}),
+        agents,
         "--agent",
         run_name,
         "--permission-mode",
@@ -2325,6 +2350,37 @@ def watch(
     )
 
 
+def sign_in_means(env: dict[str, str]) -> sign_in.Means:
+    """The means a confined run's settings carry to hide the harness's sign-in, read
+    from the runner's environment *env* on this platform (ADR-120 point 2)."""
+    return sign_in.means(env, sys.platform)
+
+
+def check_sign_in(
+    env: dict[str, str], lists: dict[tuple[str, ...], list[str]], version: tuple[int, int, int]
+) -> None:
+    """Refuse a confined run a route to the harness's sign-in stays open in, as the
+    sign-in module reads it (ADR-120 point 3)."""
+    release = ".".join(str(part) for part in version)
+    problem = sign_in.confined_refusal(env, sys.platform, lists[SHELL_READS], release)
+    if problem is not None:
+        raise Refused(problem)
+
+
+def short_temp(temp: str) -> str:
+    """The link the harness is given the run's temp folder *temp* by (`_temp_link.py`).
+    Refuses the run where none can be made, since the harness would then place the
+    shell's temp files outside the workspace."""
+    try:
+        return temp_link.make(temp)
+    except OSError as exc:
+        raise Refused(
+            f"the short link to the run's temp folder cannot be made in {temp_link.PARENT}: "
+            f"{exc.strerror or exc}. Without it the shell's temp folder would lie outside the "
+            "workspace (ADR-066 point 6)"
+        ) from None
+
+
 def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     """Run a confined request (ADR-066 points 2 to 6 and 9), and answer how it
     ended. The limit counts from here, so the checks before the start count
@@ -2344,6 +2400,8 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
         harness, run_env, workspace, min(VERSION_SECONDS, deadline - time.monotonic())
     )
     check_version(version)
+    lists = read_lists(confined, git)
+    check_sign_in(env, lists, version)
     resolver = resolver_of(working_copy)
     effort = request.get("effort")
     definition = checked_definition(
@@ -2355,11 +2413,17 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
         min(RESOLVE_SECONDS, deadline - time.monotonic()),
     )
     check_program_folders(confined, git, env)
-    settings = run_settings(confined, env, version, git)
-    check_settings(settings, read_lists(confined, git))
+    means = sign_in_means(env)
+    settings = run_settings(confined, env, version, git, means)
+    check_settings(settings, lists, means)
     run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
+    definition = carried_rules.added_to(definition, request[carried_rules.KEY])
     argv = confined_command(harness, run_name, definition, settings, effort)
-    return watch(argv, workspace, run_env, request["brief"], deadline, request["limit_seconds"])
+    try:
+        run_env.update(dict.fromkeys(TEMP_VARIABLES, short_temp(confined["temp"])))
+        return watch(argv, workspace, run_env, request["brief"], deadline, request["limit_seconds"])
+    finally:
+        temp_link.remove_all()
 
 
 def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
@@ -2369,11 +2433,19 @@ def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     return run_unconfined(request, env)
 
 
-def stop(signum: int, _frame: object) -> None:
-    """Asked to stop: end the harness first (`end_harness`), then exit with no
-    answer."""
+def end_started() -> None:
+    """End each harness started here that has not been seen to exit (`end_harness`).
+    The id of one that has may name another process by now."""
     for process in _harness:
-        end_harness(process)
+        if process.returncode is None:
+            end_harness(process)
+
+
+def stop(signum: int, _frame: object) -> None:
+    """Asked to stop: end the harness first, remove the link to its temp folder,
+    then exit with no answer."""
+    end_started()
+    temp_link.remove_all()
     os._exit(128 + signum)
 
 
