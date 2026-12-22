@@ -294,6 +294,18 @@ TESTED_RANGE: tuple[str, ...] = ()
 #: How the harness prints its version: the first `X.Y.Z` of `claude --version`.
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
+#: The plugins built into Claude Code 2.1.337, on which later releases build.
+_BUILTIN_PLUGINS_2_1_337 = (
+    "cc-plugin-agents-md",
+    "cc-plugin-diff",
+    "cc-plugin-easel",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-privacy",
+    "cc-plugin-telemetry",
+    "cc-plugin-verbs",
+    "cc-plugin-you-should-know",
+)
+
 #: The plugins built into the harness, by the release they are declared from: a
 #: confined run's settings switch off those of the latest release at or below
 #: the harness's, and none below the first. A release that adds one still ends
@@ -302,21 +314,11 @@ VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 #: only under a claude.ai subscription sign-in, so one `claude plugin list`
 #: omits it. So the list holds those the harness's documentation names as
 #: switchable too, beside the ones a session lists, `cc-plugin-you-should-know`
-#: off by its own default among them.
+#: off by its own default among them. Each release's list is whole, since the
+#: latest one alone is switched off.
 BUILTIN_PLUGINS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (
-        "2.1.337",
-        (
-            "cc-plugin-agents-md",
-            "cc-plugin-diff",
-            "cc-plugin-easel",
-            "cc-plugin-plugin-authoring",
-            "cc-plugin-privacy",
-            "cc-plugin-telemetry",
-            "cc-plugin-verbs",
-            "cc-plugin-you-should-know",
-        ),
-    ),
+    ("2.1.337", _BUILTIN_PLUGINS_2_1_337),
+    ("2.1.353", (*_BUILTIN_PLUGINS_2_1_337, "cc-plugin-flag", "cc-plugin-flag-gate")),
 )
 
 #: The marketplace a built-in plugin's id names: `<name>@builtin`.

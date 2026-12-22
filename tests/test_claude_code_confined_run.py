@@ -2288,6 +2288,12 @@ BUILT_IN_2_1_337 = {
     "cc-plugin-you-should-know@builtin": False,
 }
 
+BUILT_IN_2_1_353 = {
+    **BUILT_IN_2_1_337,
+    "cc-plugin-flag@builtin": False,
+    "cc-plugin-flag-gate@builtin": False,
+}
+
 
 @pytest.mark.parametrize(
     ("version", "switched_off"),
@@ -2296,6 +2302,10 @@ BUILT_IN_2_1_337 = {
         ("2.1.337", BUILT_IN_2_1_337),
         ("2.1.340", BUILT_IN_2_1_337),
         ("2.1.341", BUILT_IN_2_1_337),
+        ("2.1.348", BUILT_IN_2_1_337),
+        ("2.1.352", BUILT_IN_2_1_337),
+        ("2.1.353", BUILT_IN_2_1_353),
+        ("2.1.354", BUILT_IN_2_1_353),
     ],
 )
 def test_a_confined_runs_settings_switch_off_the_built_in_plugins_declared_for_its_release(
@@ -2306,7 +2316,8 @@ def test_a_confined_runs_settings_switch_off_the_built_in_plugins_declared_for_i
     switched_off: dict[str, bool],
 ) -> None:
     """The adapter declares the plugins built into each release from 2.1.337 on, and
-    a release below every declaration has none switched off (#3884)."""
+    a release below every declaration has none switched off (#3884). From 2.1.353
+    on, the two flag plugins are switched off too (#4069)."""
     monkeypatch.setattr(runner, "TESTED_RANGE", ("2.1.300", "2.1.400"))
     monkeypatch.setattr(runner.sign_in, "DECLARATION", confirmed_everywhere(runner, version))
     scene.harness([INIT, RESULT], version=version)
