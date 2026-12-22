@@ -100,7 +100,11 @@ def project(root: Path) -> Path:
     for name in ("evidence", "product-development"):
         installed = root / ".pkit/capabilities" / name
         installed.mkdir(parents=True)
-        shutil.copytree(CAPABILITIES / name / "schemas", installed / "schemas")
+        shutil.copytree(
+            CAPABILITIES / name / "schemas",
+            installed / "schemas",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
         entries.append(
             {
                 "kind": "capability",
