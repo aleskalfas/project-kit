@@ -86,7 +86,9 @@ requirements:
       confined run's start report listed on 2.1.354 on macOS, ending the
       run before the runner switched them off. With the runner switching
       them off, the probe on 2.1.354 on macOS found the start report
-      listing no plugin.
+      listing no plugin. With the runner giving the harness the run's temp
+      folder by a short link into the workspace, the probe on 2.1.354 on
+      macOS found the shell's temp file in the workspace.
   unattended-working-run:
     grade: at-cost
     cost: >-
