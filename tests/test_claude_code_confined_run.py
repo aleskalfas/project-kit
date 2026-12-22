@@ -2130,6 +2130,17 @@ def test_a_definition_too_long_for_one_argument_is_refused_before_the_start(
     assert not scene.started()
 
 
+def test_a_definition_too_long_is_refused_before_the_link_to_the_temp_folder_is_made(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Where no link can be made either, the refusal is the definition's: only the checks of
+    what names the link come after it."""
+    monkeypatch.setattr(runner.temp_link, "PARENT", str(scene.home / "absent"))
+    scene.harness([INIT, RESULT])
+    refused = _refusal(runner, scene, carried_rules="a" * runner.carried_rules.ARGUMENT_LIMIT)
+    assert "bytes on the command line" in refused
+
+
 # --- the command line and the environment ---------------------------------------------------
 
 

@@ -1761,20 +1761,26 @@ def command(
     return argv
 
 
-def confined_command(
-    harness: str,
-    run_name: str,
-    definition: dict[str, Any],
-    settings: dict[str, Any],
-    effort: str | None,
-) -> list[str]:
-    """The confined form's command line: the closed set's flags, each with
-    the value it always takes, and nothing else. Refuses a definition too long for one
-    argument (ADR-123 point 5)."""
+def agents_argument(run_name: str, definition: dict[str, Any]) -> str:
+    """The value of `--agents`: the *definition* under the run's own name. Refuses one too
+    long for one argument (ADR-123 point 5)."""
     agents = carried_rules.argument({run_name: definition})
     problem = carried_rules.argument_problem(agents)
     if problem is not None:
         raise Refused(problem)
+    return agents
+
+
+def confined_command(
+    harness: str,
+    run_name: str,
+    agents: str,
+    settings: dict[str, Any],
+    effort: str | None,
+) -> list[str]:
+    """The confined form's command line: the closed set's flags, each with
+    the value it always takes, and nothing else. *agents* is `agents_argument`'s for
+    *run_name*."""
     argv = [
         harness,
         "-p",
@@ -2436,15 +2442,16 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
     )
     check_program_folders(confined, git, env)
     means = sign_in_means(env)
+    run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
+    carried = carried_rules.added_to(definition, request[carried_rules.KEY])
+    agents = agents_argument(run_name, carried)
     try:
         link = short_temp(confined["temp"])
         run_env.update(dict.fromkeys(TEMP_VARIABLES, link))
         lists = read_lists(confined, git, os.path.dirname(link))
         settings = run_settings(confined, env, version, lists, means)
         check_settings(settings, lists, means)
-        run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
-        definition = carried_rules.added_to(definition, request[carried_rules.KEY])
-        argv = confined_command(harness, run_name, definition, settings, effort)
+        argv = confined_command(harness, run_name, agents, settings, effort)
         return watch(argv, workspace, run_env, request["brief"], deadline, request["limit_seconds"])
     finally:
         temp_link.remove_all()

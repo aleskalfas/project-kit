@@ -553,10 +553,11 @@ def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) ->
             f"{name}@{runner.BUILTIN_MARKETPLACE}": False
             for name in runner.builtin_plugins(probe.version)
         }
+        run_name = runner.RUN_AGENT_PREFIX + secrets.token_hex(8)
         argv = runner.confined_command(
             probe.harness,
-            runner.RUN_AGENT_PREFIX + secrets.token_hex(8),
-            definition,
+            run_name,
+            runner.agents_argument(run_name, definition),
             working_settings(scratch, hook_command, plan.entries, plugins_off),
             None,
         )
