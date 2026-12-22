@@ -179,10 +179,31 @@ def _software_analysis(original: Callable[..., Any], pkit: Runner) -> Callable[.
 
 
 def _living_docs(original: Callable[..., Any], pkit: Runner) -> Callable[..., Any]:
-    """living-docs' `_run(argv, **options)`, and visual-communication's,
-    software-engineering's and lean-business's, `subprocess.run`'s signature: the
-    in-process `pkit` in its place."""
+    """living-docs' `_run(argv, **options)`, and visual-communication's and
+    lean-business's, `subprocess.run`'s signature: the in-process `pkit` in its place."""
     return pkit
+
+
+def _software_engineering(original: Callable[..., Any], pkit: Runner) -> Callable[..., Any]:
+    """software-engineering's `_run(argv, **options)`, `subprocess.run`'s signature: the
+    in-process `pkit` in its place, with two keywords its reading of a commit's copy gives
+    besides the ones it models. Their bound, `timeout`, is not used, as nothing bounds a call
+    in this process. An `env` is the whole environment the call runs in, as a process has it,
+    and the caller's is restored after."""
+
+    def run(
+        argv: Sequence[str],
+        *,
+        timeout: float | None = None,
+        env: Mapping[str, str] | None = None,
+        **options: Any,
+    ) -> subprocess.CompletedProcess[Any]:
+        if env is None:
+            return pkit(argv, **options)
+        with _environment({**dict.fromkeys(os.environ), **env}):
+            return pkit(argv, **options)
+
+    return run
 
 
 #: What project-management adds to the environment of its calls: routing off, which the
@@ -375,7 +396,7 @@ ROUTES: Mapping[str, Callable[[Callable[..., Any], Runner], Callable[..., Any]]]
     "living-docs": _living_docs,
     "project-management": _project_management,
     "software-analysis": _software_analysis,
-    "software-engineering": _living_docs,
+    "software-engineering": _software_engineering,
     "visual-communication": _living_docs,
 }
 

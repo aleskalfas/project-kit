@@ -149,7 +149,8 @@ confined-run:
       enforcement: native
       granularity: per-run
     # An organisation's managed settings reach every run, and nothing drops
-    # them. The person's own CLAUDE.md, and any above the workspace, load too.
+    # them. An instruction file it manages may reach the run too; no other
+    # CLAUDE.md does, the person's own included (ADR-123 point 6).
     managed-configuration:
       layer: out-of-harness
       enforcement: none

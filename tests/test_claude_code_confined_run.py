@@ -12,6 +12,9 @@ and 12; #1744).
   check;
 - the tool access is the reader's answer, a withheld list passed as `disallowedTools`, and
   a definition the reader or the adapter refuses refuses the run (ADR-085, ADR-086);
+- the instructions end with the operational rules the request carries, after the body; a
+  request that holds none, and a definition too long for one argument with them, are
+  refused (ADR-123);
 - the run's settings are its own, carry the denies of every settings file it leaves out,
   and hold the confined form's fixed values; they switch off the plugins built into the
   harness that the adapter declares for its release, and turn none on (#3884); the
@@ -64,6 +67,9 @@ REFS = REPO_ROOT / "src" / "project_kit" / "refs.py"
 # run puts first on the import path, and a load by path does not.
 if str(ADAPTER) not in sys.path:
     sys.path.insert(0, str(ADAPTER))
+
+# The operational rules a request carries, as the backbone composes them (ADR-123).
+CARRIED = "**The operational rules of this project.** They bind.\n\n1. Žádný krok navíc.\n"
 
 TESTED = ("2.1.300", "2.1.310")
 RUN_TOOLS = ["Read", "Glob", "Grep", "Write", "Bash"]
@@ -274,6 +280,7 @@ class Scene:
             "limit_seconds": 30,
             "effort": None,
             "confined": confined,
+            "carried_rules": CARRIED,
         }
         request.update(overrides)
         return request
@@ -1597,7 +1604,7 @@ def test_only_the_runs_fields_are_passed_under_a_name_unique_to_the_run(
     assert agents == {
         name: {
             "description": "A probe agent.",
-            "prompt": "\nYou are the probe.\n",
+            "prompt": f"\nYou are the probe.\n\n\n{CARRIED}",
             "tools": RUN_TOOLS,
             "model": "sonnet",
             "effort": "low",
@@ -1922,6 +1929,65 @@ def test_the_front_matter_splits_into_its_fields(runner: ModuleType) -> None:
     for broken in ("name: a\nname: b\n", "name:a\n", "  indented first\n", "[flow]: x\n"):
         with pytest.raises(runner.Refused, match="not in the form the runner reads"):
             runner.front_matter(broken)
+
+
+# --- the operational rules the run carries (ADR-123) ------------------------------------------
+
+
+def test_the_agents_instructions_end_with_the_carried_rules(
+    runner: ModuleType, scene: Scene
+) -> None:
+    scene.harness([INIT, RESULT])
+    _run(runner, scene)
+    argv = scene.record()["argv"]
+    agents = argv[argv.index("--agents") + 1]
+    (definition,) = json.loads(agents).values()
+    assert definition["prompt"] == f"\nYou are the probe.\n\n\n{CARRIED}"
+    assert "Žádný" in agents, "written as it is, not escaped"
+
+
+@pytest.mark.parametrize(
+    ("carried", "says"),
+    [
+        (None, r"holds no carried rules, as an older backbone sends it.* Bring the backbone up"),
+        (" \n", "carried rules are empty, or not text"),
+        (["a rule"], "carried rules are empty, or not text"),
+    ],
+)
+def test_a_confined_request_without_the_rules_is_refused(
+    runner: ModuleType, scene: Scene, carried: Any, says: str
+) -> None:
+    request = scene.request(carried_rules=carried)
+    if carried is None:
+        del request["carried_rules"]
+    with pytest.raises(runner.Refused, match=says):
+        runner.read_request(json.dumps(request))
+
+
+def test_an_unconfined_request_holds_no_carried_rules(runner: ModuleType, scene: Scene) -> None:
+    request = scene.request(folder=str(scene.clone), carried_rules=CARRIED)
+    del request["confined"]
+    with pytest.raises(runner.Refused, match="does not run: carried_rules"):
+        runner.read_request(json.dumps(request))
+
+
+@pytest.mark.parametrize("letter", ["a", "ž"])
+def test_a_definition_too_long_for_one_argument_is_refused_before_the_start(
+    runner: ModuleType, scene: Scene, letter: str
+) -> None:
+    """Its length is counted as the command line carries it, in bytes, and the first
+    length refused is the platform's own limit (ADR-123 point 5)."""
+    scene.harness([INIT, RESULT])
+    _run(runner, scene, carried_rules="x")
+    argv = scene.record()["argv"]
+    around = len(argv[argv.index("--agents") + 1].encode()) - 1
+    width = len(letter.encode())
+    fits = (runner.carried_rules.ARGUMENT_LIMIT - 1 - around) // width
+    assert _run(runner, scene, carried_rules=letter * fits)["ending"] == "finished"
+    (scene.harness_bin / "record.json").unlink()
+    refused = _refusal(runner, scene, carried_rules=letter * (fits + 1))
+    assert "bytes on the command line, and one argument stays under 131072" in refused
+    assert not scene.started()
 
 
 # --- the command line and the environment ---------------------------------------------------
@@ -2373,7 +2439,8 @@ def test_the_probe_holds_the_sign_in_refusal_open_and_keeps_its_reason(
 
 
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """It loads the runner's functions, so it runs where the runner runs."""
+    """It loads the runner's functions, so it runs where the runner runs. It imports by
+    name only its own parts beside it, which `test_claude_code_instruction_probe` tests."""
     path = PROBE
     tree = ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 9))
     imported = {
@@ -2386,7 +2453,8 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
         for node in ast.walk(tree)
         if isinstance(node, ast.ImportFrom)
     }
-    assert imported <= set(sys.stdlib_module_names)
+    beside = {f"_instruction_probe_{part}" for part in ("facts", "person", "plant")}
+    assert imported <= {*sys.stdlib_module_names, *beside}
     assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(path, os.X_OK)
 

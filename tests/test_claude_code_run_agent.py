@@ -774,16 +774,19 @@ def _imported(path: Path) -> set[str]:
     }
 
 
+#: The modules the runner imports from its own folder, and the one its sign-in module imports.
+MODULES = ("_sign_in", "_sign_in_links", "_carried_rules", "_temp_link")
+
+
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """The runner imports the standard library and, beside it, its temp link's module and
-    its sign-in module, which imports its search for links beside it (ADR-120)."""
-    assert _imported(RUNNER) <= {*sys.stdlib_module_names, "_sign_in", "_temp_link"}
-    assert _imported(RUNNER.parent / "_sign_in.py") <= {
-        *sys.stdlib_module_names,
-        "_sign_in_links",
-    }
-    for name in ("_sign_in_links.py", "_temp_link.py"):
-        assert _imported(RUNNER.parent / name) <= set(sys.stdlib_module_names)
+    """The runner imports the standard library and its own three modules beside it. Of
+    those the sign-in module imports its search for links too, and nothing else does more
+    than the standard library (ADR-120, ADR-123)."""
+    library = set(sys.stdlib_module_names)
+    assert _imported(RUNNER) <= {*library, "_sign_in", "_carried_rules", "_temp_link"}
+    assert _imported(RUNNER.parent / "_sign_in.py") <= {*library, "_sign_in_links"}
+    for module in ("_sign_in_links", "_carried_rules", "_temp_link"):
+        assert _imported(RUNNER.parent / f"{module}.py") <= library
     assert RUNNER.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(RUNNER, os.X_OK)
 
@@ -807,14 +810,14 @@ def test_it_runs_under_the_system_python3(tmp_path: Path) -> None:
 
 
 def test_a_run_leaves_no_bytecode_beside_the_runner(tmp_path: Path) -> None:
-    """The runner imports the modules beside it and writes no bytecode of them there,
-    which a confined run's clone check would read as a breach (ADR-066 point 7). It runs
-    under this interpreter, since a system's own may keep its bytecode elsewhere, as
-    macOS's does."""
+    """The runner imports its own modules and writes no bytecode of them beside
+    itself, which a confined run's clone check would read as a breach (ADR-066
+    point 7). It runs under this interpreter, since a system's own may keep its
+    bytecode elsewhere, as macOS's does."""
     adapter = tmp_path / "adapter"
     adapter.mkdir()
-    copied = (RUNNER.name, "_sign_in.py", "_sign_in_links.py", "_temp_link.py")
-    for name in copied:
+    files = (RUNNER.name, *(f"{module}.py" for module in MODULES))
+    for name in files:
         shutil.copy2(RUNNER.parent / name, adapter / name)
     done = subprocess.run(
         [sys.executable, str(adapter / RUNNER.name)],
@@ -825,4 +828,4 @@ def test_a_run_leaves_no_bytecode_beside_the_runner(tmp_path: Path) -> None:
         check=False,
     )
     assert done.returncode == 0, done.stderr
-    assert sorted(path.name for path in adapter.iterdir()) == sorted(copied)
+    assert sorted(path.name for path in adapter.iterdir()) == sorted(files)
