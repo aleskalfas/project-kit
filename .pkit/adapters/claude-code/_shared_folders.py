@@ -16,6 +16,10 @@ import _sign_in as sign_in
 
 #: The folders on each platform, each by the name people know it by: the system's shared
 #: temp folders, those other disks appear in and, on macOS, the one all users share.
+#: Among those left out, which the block may leave open to the shell: on macOS the cache
+#: folder the system keeps for the account beside its temp folder, which
+#: `getconf DARWIN_USER_CACHE_DIR` names; on Linux `/srv`, `/dev/shm` and the account's
+#: runtime folder, `/run/user/<uid>`.
 SHARED = {
     "darwin": ("/tmp", "/var/tmp", "/Users/Shared", "/Volumes"),
     "linux": ("/tmp", "/var/tmp", "/mnt", "/media", "/run/media"),
@@ -25,8 +29,9 @@ SHARED = {
 PERSONS_TEMP_ON = ("darwin",)
 
 #: The name macOS's `confstr` gives that folder by, `_CS_DARWIN_USER_TEMP_DIR` of its
-#: `unistd.h`, which Python's `os.confstr_names` does not hold. `TMPDIR` would not do: the
-#: person may set it to another folder.
+#: `unistd.h`, which Python's `os.confstr_names` does not hold; on a command line,
+#: `getconf DARWIN_USER_TEMP_DIR` names the folder. `TMPDIR` would not do: the person may
+#: set it to another folder.
 DARWIN_USER_TEMP_DIR = 65537
 
 
