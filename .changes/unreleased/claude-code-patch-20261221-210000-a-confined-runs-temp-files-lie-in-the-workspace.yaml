@@ -1,0 +1,18 @@
+component: claude-code
+kind: patch
+custom:
+  category: Fixed
+body: >
+  A confined run gives Claude Code its temp folder by a short link, so the
+  shell's temp files lie in the run's workspace (ADR-066 point 6). Claude Code
+  honours `CLAUDE_CODE_TMPDIR` for a sandboxed command only where the path is
+  short, and gave the shell its shared per-user folder under `/tmp` instead;
+  on Linux the sandbox could not start at all on a long one, since it makes
+  its sockets in `TMPDIR`. The runner makes the link in a private folder of
+  its own under `/tmp`, removes it once the run ends, and refuses the run where
+  it cannot make it. The link's code lives in a new module beside the runner,
+  `_temp_link.py`. The probe of a confined run now looks for the file the
+  shell made in the workspace, rather than reading the path it printed. No
+  confined run starts on a released harness yet, since the runner's tested
+  range stays empty until the adapter's author widens it; the probe has
+  passed on Claude Code 2.1.354 on macOS.

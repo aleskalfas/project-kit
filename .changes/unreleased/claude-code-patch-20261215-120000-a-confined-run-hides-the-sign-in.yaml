@@ -1,0 +1,26 @@
+component: claude-code
+kind: patch
+custom:
+  category: Security
+body: >
+  A confined run's settings now hide the harness's sign-in from the programs
+  the run starts (ADR-120). Claude Code's credential setting,
+  `sandbox.credentials`, denies every sign-in variable on the runner's list,
+  set or not, and each sign-in file and folder that exists, in each spelling:
+  the harness's credentials file in its configuration folder, the cloud
+  tools' folders under the home and the file `GOOGLE_APPLICATION_CREDENTIALS`
+  names. A native `Read` deny of each, and on Linux of `/proc`, keeps the file
+  tools from them. Before the harness starts, the runner reads which routes
+  to the sign-in the run opens and refuses the run, naming each route, where
+  the adapter's one declaration of confirmed means names none for the
+  harness's release, the platform and a confined run, or for a run as root;
+  a sign-in file inside a folder the run's shell reads refuses it whatever is
+  declared. The declaration ships what the probe of the sign-in confirmed on
+  Claude Code 2.1.346 and 2.1.347 on Linux and 2.1.345 on macOS, never as
+  root, so every run as root, and on macOS a run whose environment carries a
+  sign-in variable or a proxy's password, are refused. The runner's lists, routes and declaration live in a
+  new module beside it, `_sign_in.py`. The probes of a confined run and of
+  the sign-in hold the refusal open for their own runs, as they hold the
+  tested range, and the probe of the sign-in now denies every name on the
+  runner's list. No confined run starts on a released harness yet, since the
+  runner's tested range stays empty until the probe passes.

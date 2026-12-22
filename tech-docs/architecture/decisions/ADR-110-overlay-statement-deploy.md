@@ -164,7 +164,7 @@ A part built later that reports the deployed copies' state to a person calls the
 
 ### 6. The runner states what the deploy states
 
-The runner adds nothing and leaves nothing out. Both its forms pass the body the resolver gives, which opens with the statement, so the harness gets it as the run's instructions. A confined run's resolver reads the overlay, and loads the module, at the pinned commit (ADR-066 point 3), so its statement is that overlay's. The runner reads no overlay itself. For a name no place ships, the harness loads the agent by name, and it gets no statement.
+The runner leaves nothing out of the body the resolver gives. In a confined and a working run it adds the carried rules after it (refinement per [ADR-123](ADR-123-unattended-run-carries-rules.md) point 1), and nothing else. Both its forms pass the body the resolver gives, which opens with the statement, so the harness gets it as the run's instructions. A confined run's resolver reads the overlay, and loads the module, at the pinned commit (ADR-066 point 3), so its statement is that overlay's. The runner reads no overlay itself. For a name no place ships, the harness loads the agent by name, and it gets no statement.
 
 ### 7. Claude Code's support answer
 

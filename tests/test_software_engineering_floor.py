@@ -472,6 +472,21 @@ def test_a_head_that_is_a_commit_is_copied_and_checked(
     assert not runs.exists() or list(runs.iterdir()) == []
 
 
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_file_the_project_leaves_out_of_its_archives_is_checked_at_a_head_that_is_a_commit(
+    python_project: AdopterRepo, ruff_environment: Path
+) -> None:
+    """`export-ignore` shapes what a project ships, never what the copy of a commit holds."""
+    python_project.commit("ship no tests", {".gitattributes": "tests export-ignore\n"})
+    head = python_project.commit("head", {"tests/bad.py": "import os\n"})
+    code, document, _ = run_check(
+        python_project, "--base", "HEAD~1", "--head", head, environment=ruff_environment
+    )
+    assert _findings(document) == [("python", "ruff", "F401", "tests/bad.py", 1, "new")]
+    assert code == 1
+
+
 def _project_bundle(repo: AdopterRepo, body: str) -> None:
     """A project's bundle naming `checks/own.py`, tracked and executable."""
     script = repo.root / "checks" / "own.py"

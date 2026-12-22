@@ -93,8 +93,8 @@ connections:
             command: check
             bound: 300
       # Not mandatory: a page added to a point no installed capability provides is
-      # silent (ADR-113). It gives no `kind` or `covers`, which the point's schema at
-      # version 1 refuses, so it binds on every file (ADR-116 point 4).
+      # silent (ADR-113). It gives no `kind` or `covers`, so it binds on every file
+      # (ADR-116 point 4), until project-kit#3977 gives it the files it covers.
       - point: pkit::good-practice:pages
         schema_version: 1
         description: Python's page of good practice, the form the general page's lines take in Python.

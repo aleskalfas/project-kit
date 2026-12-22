@@ -64,6 +64,7 @@ sys.path.insert(0, str(_HERE))
 from _lib import bundles as bundles_mod
 from _lib import change, contract, copy_step, floor_file, judge, origins, patterns, reach
 from _lib import report as rep
+from _lib.workspace import Workspace
 
 #: The variable that names the environment a run has active.
 ACTIVE_ENVIRONMENT = "VIRTUAL_ENV"
@@ -243,7 +244,7 @@ def _run_bundles(
     head_environment = [p for p in every_head if patterns.matches_any(p, environment)]
     base_environment = [p for p in every_base if patterns.matches_any(p, environment)]
     scope = _scope(plans, touched, changed)
-    with change.Workspace(root) as workspace:
+    with Workspace(root, "check-runs") as workspace:
         head_tree = root if head.commit is None else workspace.copy_of(root, head.commit, "head")
         base_tree = workspace.copy_of(root, base_commit, "base")
         texts = _read(scope, head_tree, base_tree, {*head_environment, *base_environment})

@@ -484,9 +484,9 @@ class _Emitter:
         )
 
     def _source(self, instance: Instance, node: Node, key: str) -> str:
-        spec = node.part.spec
-        if key in spec and not (node.part.kind == "text" and key == "height"):
-            return instance.source(f"parts.{node.part.name}.{key}", spec[key])
+        given = node.gives(key)
+        if given is not None and not (node.part.kind == "text" and key == "height"):
+            return instance.source(*given)
         if node.child is not None and key in ("width", "height"):
             # A stretch its instance passes on sets the size, beside what the child asks, and
             # the engine sets the height a child asks for through its physical size.
@@ -836,18 +836,22 @@ class _Emitter:
     def _items(self, element: Element, instance: Instance, node: Node) -> None:
         """A list's items, each a group in its frame. An item's size across its line that a
         `cross-size` gives names what a part's formula names as its source (DEC-038 point
-        6); the engine sets the rest."""
+        6), and so does the width a row that wraps gives by its length an item that asks
+        for none (DEC-093 point 2); the engine sets the rest."""
         name, part = node.part.name, node.part
         sizes = {"width": ENGINE, "height": ENGINE}
         if instance.sized_by_place(name) is not None:
             where = f"parts.{name}.{part.operator}.{CROSS_SIZE}"
             sizes[part.cross] = instance.source(where, part.settings[CROSS_SIZE])
+        row = instance.wrapped_row(name)
         for item in node.items:
             frame = self.ctx.attempt(
                 lambda i=item: instance.item_frame(name, i.position), (0.0, 0.0, 0.0, 0.0)
             )
+            length = row.length_of(item) if row is not None else None
+            width = instance.source(*length) if length is not None else sizes["width"]
             group = self.group(
-                item, (frame[0], frame[1]), (ENGINE, ENGINE), (sizes["width"], sizes["height"])
+                item, (frame[0], frame[1]), (ENGINE, ENGINE), (width, sizes["height"])
             )
             element.children.append(group)
         if instance.component.ties(part) is not None:

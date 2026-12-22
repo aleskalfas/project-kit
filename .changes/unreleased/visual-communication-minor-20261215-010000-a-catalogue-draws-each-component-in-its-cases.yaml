@@ -7,7 +7,11 @@ body: >
   the two components its drawing places, `catalogue-entry` and
   `catalogue-case`. It draws each component as a strip across the page,
   opened by a thin rule, its name in a narrow column at the left and its
-  cases side by side to the right, each case's label just over its drawing.
+  cases to the right, each case's label just over its drawing. The cases wrap
+  onto as many lines as they need: a component that asks for a width, such as
+  a button, keeps it, and one that asks for none, such as a card, is drawn
+  three to a line, on a tablet two and on a phone one, where the name lies
+  over the cases.
   A top marks its catalogue's list with `x-pkit-catalogue: true`, and
   repeats over `:cases`, an entry for each item and a case for each value
   spread. A piece's new field `cases` spreads the listed components' states

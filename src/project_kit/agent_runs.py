@@ -59,9 +59,10 @@ What crosses the boundary is ADR-066 point 2's, in two forms:
 - **Confined:** the same without the folder, and in its place the commit, the
   command whose run rules hold the run (`<capability>:<command>`), and the
   folder the run's files go to. The backbone makes a clone at the commit,
-  reads the run's rules there, starts the runner the clone's adapter
-  registers, checks the clone after the run, and copies the run's files
-  (`agent_confinement`, ADR-066 points 6 and 7).
+  reads the run's rules there, composes the operational rules the agent's
+  instructions end with (`carried_rules`, ADR-123), starts the runner the
+  clone's adapter registers, checks the clone after the run, and copies the
+  run's files (`agent_confinement`, ADR-066 points 6 and 7).
 
 The document the command writes for its caller (`AgentRun.as_json`) is the
 contract. A caller decides on its `ending`, never on the exit code. For a
@@ -82,7 +83,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from project_kit import agent_confinement, agent_policy, command_runner, review_clones, validators
+from project_kit import (
+    agent_confinement,
+    agent_policy,
+    carried_rules,
+    command_runner,
+    review_clones,
+    validators,
+)
 from project_kit.agent_confinement import CHECK_NOT_RUN, Check, Confinement
 from project_kit.command_runner import END_GRACE_SECONDS, Ending, registered_commands
 from project_kit.manifest import read_backbone_manifest
@@ -246,12 +254,14 @@ class Request:
     def as_json(
         self,
         confined: Mapping[str, Any] | None = None,
+        carried: str | None = None,
         seat_permissions: Mapping[str, str] | None = None,
     ) -> dict[str, Any]:
         """The request as the runner reads it on standard input: with the folder,
         and the checkout the local settings come from where one is named, or,
         for a confined run, with the `confined` block in their place
-        (`agent_confinement.request_block`). A request that asks for no local
+        (`agent_confinement.request_block`) and `carried_rules`, the text the
+        agent's instructions end with (ADR-123 point 2). A request that asks for no local
         settings carries no key for them, so a runner that predates the key
         still runs it. A run in a reviewer's clone adds `seat_permissions`: the
         seat's clone whose settings give the run's rules, and the folder the
@@ -271,6 +281,8 @@ class Request:
         document["effort"] = self.effort
         if confined is not None:
             document["confined"] = dict(confined)
+        if carried is not None:
+            document["carried_rules"] = carried
         return document
 
 
@@ -555,7 +567,9 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
     copy the run's files.
 
     The run's rules are read from the clone, and so is the runner, which the
-    clone's registered adapters register. The runner runs from the clone's root
+    clone's registered adapters register. The operational rules the agent carries
+    are read at the clone's commit, and a run that cannot carry them whole is
+    refused (ADR-123 point 5). The runner runs from the clone's root
     under the agent-run policy, with Python writing no bytecode, so the runner's
     own imports change nothing the check reads. After the run, or a failed start,
     the clone is checked, and the run's files are copied to the caller's folder.
@@ -569,6 +583,16 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
     found = _runner_of(made.clone, request)
     if isinstance(found, AgentRun):
         return dataclasses.replace(found, diagnostics=warnings)
+    try:
+        carried = carried_rules.compose(made.clone, made.commit, found.adapter)
+    except carried_rules.CannotCarry as cannot:
+        return _refused(
+            request,
+            f"the run cannot carry the project's operational rules whole: {cannot} "
+            "(ADR-123 point 5)",
+            runner=found.adapter,
+            diagnostics=warnings,
+        )
     before = agent_confinement.record(made.clone)
     if before.unread:
         return _refused(
@@ -579,7 +603,7 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
         )
     brief = agent_confinement.replace_markers(request.brief, made)
     payload = dataclasses.replace(request, brief=brief).as_json(
-        confined=agent_confinement.request_block(made, projection, excluded)
+        confined=agent_confinement.request_block(made, projection, excluded), carried=carried
     )
     run = command_runner.run_command(
         found.script,
