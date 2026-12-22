@@ -68,8 +68,9 @@ each plugin built into the harness that the adapter declares for its release
 (`sign_in_means`, ADR-120 point 2), the checked definition
 under a name unique to the run, and a closed set of flags. The harness is given
 the run's temp folder by a short link to it, since it keeps the shell's temp
-files out of a folder whose path is long (`_temp_link.py`, ADR-066 point 6).
-The runner removes the link once the run ends. It reads the
+files out of a folder whose path is long (`watch_with_temp_link`, ADR-066 point
+6), as a working run's harness is too. The runner removes the link once the run
+ends. It reads the
 harness's stream: a start report that does not match the run's settings, any
 plugin it lists among them, or a hook, ends the run at once. The adapter's
 README, "The agent runner", states each part.
@@ -2381,6 +2382,30 @@ def short_temp(temp: str) -> str:
         ) from None
 
 
+def watch_with_temp_link(
+    argv: list[str],
+    cwd: str,
+    env: dict[str, str],
+    temp: str,
+    brief: str,
+    deadline: float,
+    limit: int,
+) -> dict[str, Any]:
+    """Start the harness with the run's temp folder *temp* given by a short link
+    (`short_temp`) in both temp variables, read its stream (`watch`), and answer how the
+    run ended. The link is removed once the run ends, an error or an interrupt included,
+    and by `stop` where the runner is asked to stop. *env* is left as it was.
+
+    A confined run and a working run each start the harness this way, once every check
+    before the start has passed: the working run's shell, too, writes its temp files in
+    a folder of the clone (ADR-073 point 1)."""
+    try:
+        linked = {**env, **dict.fromkeys(TEMP_VARIABLES, short_temp(temp))}
+        return watch(argv, cwd, linked, brief, deadline, limit)
+    finally:
+        temp_link.remove_all()
+
+
 def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     """Run a confined request (ADR-066 points 2 to 6 and 9), and answer how it
     ended. The limit counts from here, so the checks before the start count
@@ -2419,11 +2444,15 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
     run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
     definition = carried_rules.added_to(definition, request[carried_rules.KEY])
     argv = confined_command(harness, run_name, definition, settings, effort)
-    try:
-        run_env.update(dict.fromkeys(TEMP_VARIABLES, short_temp(confined["temp"])))
-        return watch(argv, workspace, run_env, request["brief"], deadline, request["limit_seconds"])
-    finally:
-        temp_link.remove_all()
+    return watch_with_temp_link(
+        argv,
+        workspace,
+        run_env,
+        confined["temp"],
+        request["brief"],
+        deadline,
+        request["limit_seconds"],
+    )
 
 
 def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:

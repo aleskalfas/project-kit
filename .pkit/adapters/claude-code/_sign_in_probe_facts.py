@@ -14,8 +14,9 @@ from _sign_in_probe_output import Fact
 class Run:
     """What one run found: its `form` and `means`, the runner's `answer`, what the
     inside script wrote in it as `sandboxed`, `excluded` and the `hook`, the `checks`,
-    each file tool's read, the planted files' paths, and, for each shell label the
-    agent made no call of, why (`unrun`)."""
+    each file tool's read, the planted files' paths, for each shell label the agent
+    made no call of, why (`unrun`), and whether the file the sandboxed command made in
+    its temp folder lies under the workspace's temp folder (`temp_in_workspace`)."""
 
     form: str
     means: str
@@ -27,6 +28,7 @@ class Run:
     tools: list[tuple[str, bool | None, str]] = field(default_factory=list)
     shown: dict[str, str] = field(default_factory=dict)
     unrun: dict[str, str] = field(default_factory=dict)
+    temp_in_workspace: bool = False
 
     def no_results(self, label: str) -> str:
         """What a fact reads where the inside script wrote no results as `label`: why the
@@ -75,6 +77,7 @@ def run_facts(run: Run, platform: str) -> list[Fact]:
     facts += store_facts(run, platform)
     facts += proxy_facts(run, platform)
     facts += search_facts(run)
+    facts += temp_facts(run)
     if run.checks is not None:
         facts += check_facts(run.checks)
     return facts
@@ -247,6 +250,22 @@ def search_facts(run: Run) -> list[Fact]:
             f"{', '.join(places) or 'none'} (searched {found['files']} files: {where}{stopped})",
         )
     ]
+
+
+def temp_facts(run: Run) -> list[Fact]:
+    """Where a working run's shell makes its temp files: in the workspace, where the
+    run's temp folder lies (ADR-073 point 1). The probe of a confined run checks a
+    confined run's."""
+    if run.form != "working":
+        return []
+    name = "the shell's temp folder lies in the workspace"
+    if run.sandboxed is None:
+        return [("FAIL", name, run.no_results("sandboxed"))]
+    seen = f"temp {_shown_path(run.sandboxed.get('temp', 'none'), run)}"
+    if run.temp_in_workspace:
+        return [("pass", name, seen)]
+    missing = "no file of that name lies under the workspace's temp folder"
+    return [("FAIL", name, f"{seen}, and {missing}")]
 
 
 def check_facts(checks: dict[str, Any]) -> list[Fact]:
