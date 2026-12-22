@@ -110,6 +110,7 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── _carried_rules.py                  # the runner's check of the operational rules a run carries, and how it ends the agent's instructions with them
 ├── probe-confined-run.py              # the probe of the runner's confined form; a person runs it, never a test
 ├── _instruction_probe_*.py            # the parts by which that probe checks what a run's instructions hold
+├── _probe_ending.py                   # the part that has that probe clear up as it ends, on a stop signal too
 ├── probe-messaging.py                 # the probe of messaging between sessions; a person runs it, never a test
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
