@@ -130,6 +130,7 @@ from _sign_in_probe_scratch import (
     Scratch,
     forget_hashes,
     make_scratch,
+    temp_in_workspace,
     write_config,
 )
 from _sign_in_probe_stream import (
@@ -591,8 +592,7 @@ def gather_run(
     run.sandboxed = read_json(scratch.results("sandboxed"))
     run.excluded = read_json(scratch.results("excluded")) if "excluded" in plan.labels else None
     run.hook = read_json(scratch.results("hook")) if "hook" in plan.labels else None
-    if run.sandboxed is not None:
-        run.temp_in_workspace = lies_under(run.sandboxed.get("temp", ""), scratch.temp)
+    run.temp_in_workspace = temp_in_workspace(run.sandboxed, scratch)
     calls, refused = read_calls(lines)
     missing = unmade(lines, answer)
     for step in plan.steps:
@@ -614,14 +614,6 @@ def gather_run(
     (scratch.root / "stream.jsonl").write_bytes(b"".join(lines))
     (scratch.root / "answer.json").write_text(json.dumps(answer, indent=2) + "\n", encoding="utf-8")
     return run
-
-
-def lies_under(made: str, temp: Path) -> bool:
-    """Whether the file a command made at *made* lies under the folder *temp*. It is
-    found there by its name, since the command names it by the runner's link to *temp*,
-    which is gone once the run ends."""
-    name = os.path.basename(made)
-    return bool(name) and any(path.name == name for path in temp.rglob("*"))
 
 
 def redact_kept(scratch: Scratch, redact: Callable[[str], str]) -> None:

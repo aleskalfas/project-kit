@@ -1,7 +1,8 @@
 """The scratch folder of one run of the probe of the sign-in (`probe-sign-in.py`): the
 git repository the run starts in, the files the runner resolves its agent with, the
 probe agent, the run's `pkit`, the planted stand-in file and the links to it, the script
-the run runs, and the configs that script reads.
+the run runs, the configs that script reads, and whether the file the script made in its
+temp folder lies in the workspace.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import _sign_in_probe_inside
@@ -320,3 +322,14 @@ def forget_hashes(scratch: Scratch) -> None:
     """Remove the configs, which hold the salt and the real values' keyed hashes."""
     for config in scratch.workspace.glob("*-config.json"):
         config.unlink()
+
+
+def temp_in_workspace(sandboxed: dict[str, Any] | None, scratch: Scratch) -> bool:
+    """Whether the file the script made in its temp folder, as its `sandboxed` results
+    name it, lies under the workspace's temp folder. It is found there by its name, since
+    the script names it by the runner's link to that folder, which is gone once the run
+    ends."""
+    if sandboxed is None:
+        return False
+    name = os.path.basename(sandboxed.get("temp", ""))
+    return bool(name) and any(path.name == name for path in scratch.temp.rglob("*"))
