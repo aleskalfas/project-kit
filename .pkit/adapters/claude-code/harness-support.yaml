@@ -49,8 +49,8 @@ requirements:
       `permission-enforcement.yaml`'s `confined-run` enforced `none`.
     # The runner's tested range, `TESTED_RANGE` in `run-agent.py`: only the
     # author who ran the probe widens either (ADR-066 point 12). Empty while
-    # that author has not widened the range: the probe has passed on 2.1.354
-    # on macOS.
+    # that author has not widened the range: with its lines on the folders the
+    # shell is denied, the probe has passed on no version yet.
     harness_versions: []
     evidence: >-
       The adapter's runner, `run-agent.py`, confines a run with the harness's
@@ -62,11 +62,16 @@ requirements:
       2.1.337, as its settings schema describes them: the block's exempt
       paths, `permissions.blockReadsExemptPaths`, which list the clone for the
       file tools, and the sandbox's re-allowed reads,
-      `sandbox.filesystem.allowRead`, which list the clone and the run's own
-      programs for the shell (ADR-118). On 2.1.337 the probe found the run's
-      `Read` rule alone refused in the clone. The probe,
-      `probe-confined-run.py`, passed every line on Claude Code 2.1.354 on
-      macOS, and has not run on Linux. The runner still refuses every
+      `sandbox.filesystem.allowRead`, which list the clone, the run's own
+      programs and the folder of the runner's short link for the shell. The
+      sandbox's denied reads, `sandbox.filesystem.denyRead`, deny the shell
+      the person's checkout and the folders outside the home folder where
+      other programs or people leave files (ADR-118). On 2.1.337 the probe
+      found the run's `Read` rule alone refused in the clone. The probe,
+      `probe-confined-run.py`, passed every line it then had on Claude Code
+      2.1.354 on macOS, before the shell was denied those folders and the
+      probe held its lines on them. It has not run with those lines since,
+      nor on Linux. The runner still refuses every
       confined run, since the adapter's author has not widened its tested
       range. The built-in
       plugins the runner switches off are declared from 2.1.337 on:
