@@ -49,7 +49,8 @@ requirements:
       `permission-enforcement.yaml`'s `confined-run` enforced `none`.
     # The runner's tested range, `TESTED_RANGE` in `run-agent.py`: only the
     # author who ran the probe widens either (ADR-066 point 12). Empty while
-    # the probe has passed on no version.
+    # that author has not widened the range: the probe has passed on 2.1.354
+    # on macOS.
     harness_versions: []
     evidence: >-
       The adapter's runner, `run-agent.py`, confines a run with the harness's
@@ -64,8 +65,10 @@ requirements:
       `sandbox.filesystem.allowRead`, which list the clone and the run's own
       programs for the shell (ADR-118). On 2.1.337 the probe found the run's
       `Read` rule alone refused in the clone. The probe,
-      `probe-confined-run.py`, has passed on no version yet, so the runner
-      refuses every confined run. The built-in
+      `probe-confined-run.py`, passed every line on Claude Code 2.1.354 on
+      macOS, and has not run on Linux. The runner still refuses every
+      confined run, since the adapter's author has not widened its tested
+      range. The built-in
       plugins the runner switches off are declared from 2.1.337 on:
       `cc-plugin-agents-md`, `cc-plugin-diff`, `cc-plugin-easel`,
       `cc-plugin-plugin-authoring`, `cc-plugin-privacy`,
@@ -80,7 +83,15 @@ requirements:
       macOS listed it. With the runner switching them
       off, the probe on Claude Code 2.1.337 on macOS found the run's mode,
       tools, MCP servers, plugins and writes held, the start report listing
-      no plugin. Linux is not probed for them.
+      no plugin. Linux is not probed for them. From 2.1.353 on, the list
+      also holds `cc-plugin-flag` and `cc-plugin-flag-gate`, which
+      `claude plugin list` names on 2.1.353 and not on 2.1.348, and which a
+      confined run's start report listed on 2.1.354 on macOS, ending the
+      run before the runner switched them off. With the runner switching
+      them off, the probe on 2.1.354 on macOS found the start report
+      listing no plugin. With the runner giving the harness the run's temp
+      folder by a short link into the workspace, the probe on 2.1.354 on
+      macOS found the shell's temp file in the workspace.
   unattended-working-run:
     grade: at-cost
     cost: >-
