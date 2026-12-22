@@ -551,7 +551,7 @@ Only when every fact passes does the adapter's author widen `TESTED_RANGE` to th
 
 **What the runs found.** Every fact passed on Claude Code 2.1.354 on macOS and on Linux, the Linux run in a privileged container. What they show beyond the facts' own words, and what they leave out:
 
-- **The built-in plugins.** On 2.1.337 on macOS, the start report listed five before the runner switched them off, which ended the run at once, and none after.
+- **The built-in plugins.** On 2.1.337, the start report listed five before the runner switched them off, which ended the run at once, and on macOS none after.
 - **The temp folder.** The harness takes a temp folder reached by a link, its limit on the path's length admits the link's, and the shell passes through the link, whose folder lies in the `/tmp` it is denied.
 - **The shell's reads and writes.** The harness holds `sandbox.filesystem.denyRead` from the run's settings, and the shell's list takes precedence over it. The clone in that list leaves the workspace inside it writable, on Linux too.
 - **Not tested.** On macOS, a file under `/Volumes`, where the probe could not plant one. On both, the runner's own deny of the person's checkout, since the scratch checkout lay in the home folder.
