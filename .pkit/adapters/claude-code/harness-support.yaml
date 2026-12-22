@@ -84,7 +84,9 @@ requirements:
       also holds `cc-plugin-flag` and `cc-plugin-flag-gate`, which
       `claude plugin list` names on 2.1.353 and not on 2.1.348, and which a
       confined run's start report listed on 2.1.354 on macOS, ending the
-      run before the runner switched them off.
+      run before the runner switched them off. With the runner switching
+      them off, the probe on 2.1.354 on macOS found the start report
+      listing no plugin.
   unattended-working-run:
     grade: at-cost
     cost: >-
