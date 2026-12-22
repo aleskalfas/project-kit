@@ -164,16 +164,16 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-006
-          reason: "DEC-007 refines DEC-006 with the elements a shaping point concerns, a split copying the elements and leaving sketches with the original, and a sketch resting on the shaping point it serves, none built yet. The README explains them as they are built: elements in #4063, sketches in #4064."
+          reason: "DEC-007 refines DEC-006 with the elements a shaping point concerns, a split copying the elements and the product's style file as they stand and leaving sketch requests and sketches with the original, and a sketch resting on the shaping point it serves, none built yet. The README explains them as they are built: elements and a split's copy of them in #4063, sketches and the style file in #4064."
         - anchor:
             kind: record
             value: product-development:DEC-006#2
-          reason: "DEC-007 refines DEC-006 with the elements a shaping point concerns, a split copying the elements and leaving sketches with the original, and a sketch resting on the shaping point it serves, none built yet. The README explains them as they are built: elements in #4063, sketches in #4064."
+          reason: "DEC-007 refines DEC-006 with the elements a shaping point concerns, a split copying the elements and the product's style file as they stand and leaving sketch requests and sketches with the original, and a sketch resting on the shaping point it serves, none built yet. The README explains them as they are built: elements and a split's copy of them in #4063, sketches and the style file in #4064."
         - anchor:
             kind: record
             value: product-development:DEC-006#6
-          reason: "DEC-007 refines DEC-006 with the elements a shaping point concerns, a split copying the elements and leaving sketches with the original, and a sketch resting on the shaping point it serves, none built yet. The README explains them as they are built: elements in #4063, sketches in #4064."
+          reason: "DEC-007 refines DEC-006 with the elements a shaping point concerns, a split copying the elements and the product's style file as they stand and leaving sketch requests and sketches with the original, and a sketch resting on the shaping point it serves, none built yet. The README explains them as they are built: elements and a split's copy of them in #4063, sketches and the style file in #4064."
         - anchor:
             kind: record
             value: product-development:DEC-006#7
-          reason: "DEC-007 refines DEC-006 with the elements a shaping point concerns, a split copying the elements and leaving sketches with the original, and a sketch resting on the shaping point it serves, none built yet. The README explains them as they are built: elements in #4063, sketches in #4064."
+          reason: "DEC-007 refines DEC-006 with the elements a shaping point concerns, a split copying the elements and the product's style file as they stand and leaving sketch requests and sketches with the original, and a sketch resting on the shaping point it serves, none built yet. The README explains them as they are built: elements and a split's copy of them in #4063, sketches and the style file in #4064."
