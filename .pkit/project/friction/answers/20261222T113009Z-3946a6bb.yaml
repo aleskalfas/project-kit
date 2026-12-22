@@ -440,7 +440,7 @@ answers:
     revalidated:
       at: 2026-12-22T11:30:47Z
       outcome: unchanged
-      unchanged-because: The change only adds the plugins built into Claude Code 2.1.353 to what the support declaration's confined-form text names; the page names no built-in plugin or harness release, and what it says of the support declaration still holds.
+      unchanged-because: "Three changes since the page was last judged as a whole meet here. The operational rules' change (answered in 5e71b5ee) rewrote the end of the Claude Code adapter's entry on session-loads-rules, so that a confined run holds the rules in its agent's instructions; the runner adds them after the body the resolver gives, so what the page says of a definition, its deploy and a confined run's refusal of a harness's own key holds. The good-practice pages' change (2bb540b4d, answered in 5b5e1986) has the lifecycle reference's rule for comparing paths also cover software-engineering's answer that gives its agents the project's conventions; the rule and its answers are as they were, so the page's statement that a part comparing a path the overlay gives compares by the ownership module's rule holds, now for that answer too. This change adds the plugins built into Claude Code 2.1.353 to the adapter's confined-form text and the support declaration; the page names no built-in plugin or harness release. From the support declaration the page takes only that a named agent's result arrives cut at 4064 characters while agent teams are on, which none of the three touches. Its standing deferrals are on other matters, so they are kept."
       deferred:
         - anchor:
             kind: artefact

@@ -6,7 +6,9 @@ body: >
   A confined run's own settings on Claude Code 2.1.353 or later switch off
   the two plugins those releases built in, `cc-plugin-flag` and
   `cc-plugin-flag-gate`, beside the eight declared from 2.1.337. Before, the
-  harness loaded them and the runner ended every confined run on those
-  releases at its start report. A run on an earlier release switches off
-  only the 2.1.337 list. The README and the support declaration name the
-  two plugins and the release.
+  harness loaded them, and the probe of a confined run on 2.1.354 on macOS
+  ended at its start report, which listed both. A run on an earlier release
+  switches off only the 2.1.337 list. No confined run starts on a released
+  harness yet, since the runner's tested range stays empty until the probe
+  passes. The README and the support declaration name the two plugins and
+  the release.
