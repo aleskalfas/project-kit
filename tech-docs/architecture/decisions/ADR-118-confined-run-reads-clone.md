@@ -87,7 +87,7 @@ A release on which the harness ignores either list, or on which any of these fai
 
 - **What is denied.** The runner denies the shell its reads, on Claude Code by `sandbox.filesystem.denyRead`, in:
   - the person's checkout, which may lie outside the home folder and holds the unmerged changes point 2's bounds keep from a run;
-  - each folder the adapter lists for the platform as one where other programs or people leave files: the system's shared temp folders and the folders other disks appear in, and on macOS also the person's own temp folder and the folder all users share. The adapter's README names them.
+  - each folder the adapter lists for the platform as one where other programs or people leave files: the system's shared temp folders and the folders other disks appear in, on macOS also the person's own temp folder and the folder all users share, and on Linux also the person's own runtime folder, where programs keep files and sign-ins while the person is logged in. The adapter's README names them.
 - **By the real path alone.** Each deny names the folder's real path, not each spelling as point 1 has it for the lists. On macOS a deny that names `/tmp`, itself a link, keeps the run's own short link from resolving, and one that names `/private/tmp` does not.
 - **The shell's list comes first.** It takes precedence over these denies, as over every other (point 3).
 - **What stays open.** A folder outside the home folder that the adapter does not list stays readable to the shell where the block leaves it open. The probe tests the listed folders and finds no others.
