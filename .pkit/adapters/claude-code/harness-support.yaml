@@ -80,7 +80,11 @@ requirements:
       macOS listed it. With the runner switching them
       off, the probe on Claude Code 2.1.337 on macOS found the run's mode,
       tools, MCP servers, plugins and writes held, the start report listing
-      no plugin. Linux is not probed for them.
+      no plugin. Linux is not probed for them. From 2.1.353 on, the list
+      also holds `cc-plugin-flag` and `cc-plugin-flag-gate`, which
+      `claude plugin list` names on 2.1.353 and not on 2.1.348, and which a
+      confined run's start report listed on 2.1.354 on macOS, ending the
+      run before the runner switched them off.
   unattended-working-run:
     grade: at-cost
     cost: >-

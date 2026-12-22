@@ -1,0 +1,12 @@
+component: claude-code
+kind: patch
+custom:
+  category: Fixed
+body: >
+  A confined run's own settings on Claude Code 2.1.353 or later switch off
+  the two plugins those releases built in, `cc-plugin-flag` and
+  `cc-plugin-flag-gate`, beside the eight declared from 2.1.337. Before, the
+  harness loaded them and the runner ended every confined run on those
+  releases at its start report. A run on an earlier release switches off
+  only the 2.1.337 list. The README and the support declaration name the
+  two plugins and the release.
