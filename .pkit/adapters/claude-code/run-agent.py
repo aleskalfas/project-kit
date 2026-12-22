@@ -50,7 +50,8 @@ no bound and registers no hook of its own.
 **The confined form** (ADR-066 points 2 to 6 and 9). Before the harness starts,
 the runner refuses, naming the cause, when the run's rules allow a file tool to
 read past the clone, when the harness's version lies outside `TESTED_RANGE`
-(empty until the probe passes, so every confined run is refused today), when the
+(empty until the adapter's author widens it to a release the probe passed on, so
+every confined run is refused today), when the
 platform has no sandbox the harness can use, when a route to the harness's
 sign-in stays open that no means the adapter declares closes (`check_sign_in`,
 ADR-120 point 3), when this runner is not the working copy's own, when the
@@ -287,7 +288,7 @@ REFUSED = "refused"
 
 #: The harness versions the confined form was tested on: the lowest and the
 #: highest, both included (ADR-066 points 2 and 12). Empty until the adapter's
-#: author runs the probe on a harness and it passes. Only that author widens it
+#: author widens it to a release the probe passed on. Only that author widens it
 #: (COR-047 point 2).
 TESTED_RANGE: tuple[str, ...] = ()
 
