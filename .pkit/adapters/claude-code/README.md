@@ -84,6 +84,8 @@ pkit:
         - working-run-probe
         - agent-receives-trial
         - confined-run-temp-probe
+        - confined-run-temp-sockets
+        - claude-code-env-vars
 ---
 
 # Claude Code adapter
@@ -414,12 +416,12 @@ Never passed to a confined run: `--add-dir`, `--allowedTools`, `--mcp-config`, `
 - `PKIT_AGENT_RUN=1`
 - `PKIT_OFFLINE`, as the runner's own environment holds it, where it holds it: the backbone's run command sets it for every confined run, so every process of the run is held offline and a call of `pkit connections run` there starts no command that reads over the network ([ADR-122](../../../tech-docs/architecture/decisions/ADR-122-networked-slot-commands.md) point 1)
 
-Nothing else reaches the harness: no `CLAUDE_CONFIG_DIR`, no `UV_*`, and no variable that changes the harness's permissions or the folder it reads its configuration from. The one variable that touches its sandbox, `CLAUDE_CODE_TMPDIR`, does no more than name the run's temp folder, in the workspace, as the harness's temp folder, by the link. The run's `pkit` sets the `uv` settings it needs itself.
+Nothing else reaches the harness: no `CLAUDE_CONFIG_DIR`, no `UV_*`, and no variable that changes the harness's permissions or the folder it reads its configuration from. The two variables that touch its sandbox, `TMPDIR` and `CLAUDE_CODE_TMPDIR`, do no more than name the run's temp folder, in the workspace, by the link ("The temp folder" below). The run's `pkit` sets the `uv` settings it needs itself.
 
 **The temp folder** (ADR-066 point 6). The run's temp folder lies in its workspace, on a path too long for the harness in two ways:
 
-- **The shell's temp folder.** Claude Code gives a sandboxed command the folder `CLAUDE_CODE_TMPDIR` names only where its path is short. Its [documentation of the variable](https://code.claude.com/docs/en/env-vars) says that for a long path the command gets "a short fallback `$TMPDIR` under the system default" instead, while the harness's own files stay in the folder named. It gives no length. Release 2.1.162, the last whose code was read for it, allows 44 bytes, the `/claude-<uid>` the harness adds included. That is why the probe on 2.1.341 on macOS found the shell's temp folder at `/tmp/claude-501`, which other sessions share.
-- **The sandbox's sockets on Linux.** The sandbox makes them in the folder `TMPDIR` names, and a socket's path holds at most 107 bytes there, up to 35 of them the socket's own name. The probe of the sign-in found no sandboxed command start on 2.1.345 with a temp folder of 78 characters (#3934).
+- **The shell's temp folder.** Claude Code gives a sandboxed command the folder `CLAUDE_CODE_TMPDIR` names only where its path is short. Its [documentation of the variable](https://code.claude.com/docs/en/env-vars) says that on macOS and Linux a sandboxed command gets "a short fallback `$TMPDIR` under the system default" where the path is long, while the harness's own temp files always use the folder named, to which it adds `/claude-<uid>/`. It gives no length. The probe on 2.1.341 on macOS found the shell's temp folder at `/tmp/claude-501`, the harness's per-user folder.
+- **The sandbox's sockets on Linux.** The sandbox makes its bridge sockets in the folder `TMPDIR` names, and a socket's path on Linux holds at most 108 bytes. The probe of the sign-in, on 2.1.345 on Linux, found every sandboxed command fail to start with a temp folder of 78 characters, in a confined and a working run alike. The sandbox's own runtime gave the same error with that folder, and started with one of 68 characters ([the finding on the Task on the temp folder](https://github.com/aleskalfas/project-kit/issues/3934#issuecomment-7626002552)).
 
 So once every check before the start has passed, the runner makes a folder of its own under `/tmp`, which only the person's account opens, with a link in it to the run's temp folder, such as `/tmp/pkit-k3v9x2ab/t` (`_temp_link.py`). Both variables name the link, so the harness sees a short path, and every file still lies in the workspace. The link lies outside what the run's shell writes. The runner removes it once the run ends, or when it is asked to stop. A runner that is killed leaves it behind, holding no file of the run's. Where the link cannot be made, the run is refused, since the shell's temp files would lie outside the workspace. No probe has run with the link yet ("The probe" below).
 
