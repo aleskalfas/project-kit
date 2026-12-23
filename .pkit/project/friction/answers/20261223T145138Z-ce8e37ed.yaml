@@ -149,7 +149,7 @@ answers:
         - anchor:
             kind: record
             value: ADR-066#10
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and read a tool that starts an agent from the floor and the adapters' declarations, none of which is built yet; the document describes runs as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and have the part that checks a fixer add to its own list of the tools that start an agent those named so in an adapter's declaration it reads, none of which is built yet; the document describes runs as built today."
   - artefact: .pkit/agents/storyboards.md
     read:
       - 20261108T205058Z-0587751c.yaml
@@ -186,7 +186,7 @@ answers:
         - anchor:
             kind: record
             value: ADR-086
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, have the resolver write that category's entry from the check's answer or leave it out, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
   - artefact: .pkit/lifecycle/manifest.md
     read:
       - 20261109T103219Z-76953beb.yaml
@@ -305,11 +305,11 @@ answers:
         - anchor:
             kind: record
             value: ADR-065
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 give the agents deploy a `pkit` of the migration runner's shape in `.pkit/.agents-pkit/`, or `PKIT_NO_CANDIDATES=1`, where a definition it reads names an agent category, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 except the agents deploy from the primitives that run no `pkit`: where a definition the deploy reads names an agent category, the backbone gives it a `pkit` of the migration runner's shape, in `.pkit/.agents-pkit/` or else in the temporary folder, or `PKIT_NO_CANDIDATES=1` where it cannot make one or cannot tell, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
         - anchor:
             kind: record
             value: ADR-066
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and read a tool that starts an agent from the floor and the adapters' declarations, none of which is built yet; the document describes runs as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and have the part that checks a fixer add to its own list of the tools that start an agent those named so in an adapter's declaration it reads, none of which is built yet; the document describes runs as built today."
   - artefact: .pkit/lifecycle/component-registry.md
     read:
       - 20261109T195651Z-606019d5.yaml
@@ -419,7 +419,7 @@ answers:
         - anchor:
             kind: record
             value: ADR-065#14
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 give the agents deploy a `pkit` of the migration runner's shape in `.pkit/.agents-pkit/`, or `PKIT_NO_CANDIDATES=1`, where a definition it reads names an agent category, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 except the agents deploy from the primitives that run no `pkit`: where a definition the deploy reads names an agent category, the backbone gives it a `pkit` of the migration runner's shape, in `.pkit/.agents-pkit/` or else in the temporary folder, or `PKIT_NO_CANDIDATES=1` where it cannot make one or cannot tell, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
   - artefact: .pkit/lifecycle/upgrade-flow.md
     read:
       - 20261109T103219Z-76953beb.yaml
@@ -507,7 +507,7 @@ answers:
         - anchor:
             kind: record
             value: ADR-065
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 give the agents deploy a `pkit` of the migration runner's shape in `.pkit/.agents-pkit/`, or `PKIT_NO_CANDIDATES=1`, where a definition it reads names an agent category, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 except the agents deploy from the primitives that run no `pkit`: where a definition the deploy reads names an agent category, the backbone gives it a `pkit` of the migration runner's shape, in `.pkit/.agents-pkit/` or else in the temporary folder, or `PKIT_NO_CANDIDATES=1` where it cannot make one or cannot tell, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
   - artefact: .pkit/lifecycle/README.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -646,12 +646,13 @@ answers:
       - 20261221T010032Z-ce86d96e.yaml
       - 20261221T090548Z-290e5536.yaml
       - 20261221T183547Z-b4280288.yaml
+      - 20261221T201136Z-25ad6118.yaml
     revalidated:
       deferred:
         - anchor:
             kind: record
             value: ADR-110#1
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-110 name an agent category in a grant, state its entry in the statement, record it on the mark's fifth line and report a copy out of date when it changes, none of which is built yet; the document describes the statement, the mark and the out-of-date report as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-110 point 1 name an agent category in a grant, the one placeholder outside the fields the deploy resolves that names a category, and has the module of that category's check load the neutral modules, neither of which is built yet; the document describes the ownership module and the rule for comparing a path, which software-engineering's answer now keeps too, as built today."
   - artefact: tech-docs/analysis/core/domain-model/070-artefacts-and-friction.md
     read:
       - 20261026T013726Z-d41bac9b.yaml
@@ -965,12 +966,13 @@ answers:
       - 20261221T090548Z-290e5536.yaml
       - 20261221T103243Z-e27e4cf4.yaml
       - 20261221T183547Z-b4280288.yaml
+      - 20261222T150942Z-4077fd98.yaml
     revalidated:
       deferred:
         - anchor:
             kind: record
             value: ADR-066
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and read a tool that starts an agent from the floor and the adapters' declarations, none of which is built yet; the document describes runs as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and have the part that checks a fixer add to its own list of the tools that start an agent those named so in an adapter's declaration it reads, none of which is built yet; the document describes runs as built today."
   - artefact: .pkit/adapters/claude-code/README.md
     read:
       - 20261027T183906Z-1bc33a6b.yaml
@@ -1065,17 +1067,27 @@ answers:
       - 20261221T103243Z-e27e4cf4.yaml
       - 20261221T175327Z-c497b491.yaml
       - 20261221T183547Z-b4280288.yaml
+      - 20261221T191602Z-43695766.yaml
       - 20261221T191752Z-5e71b5ee.yaml
+      - 20261221T233944Z-269535aa.yaml
+      - 20261222T113009Z-3946a6bb.yaml
+      - 20261222T121005Z-e002d716.yaml
+      - 20261222T123826Z-4ebecaa1.yaml
+      - 20261222T131634Z-a83809c5.yaml
+      - 20261222T144941Z-0a43f7b4.yaml
+      - 20261222T150942Z-4077fd98.yaml
+      - 20261222T151745Z-220375bb.yaml
+      - 20261222T161512Z-2495ca6e.yaml
     revalidated:
       deferred:
         - anchor:
             kind: record
             value: ADR-066
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and read a tool that starts an agent from the floor and the adapters' declarations, none of which is built yet; the document describes runs as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and have the part that checks a fixer add to its own list of the tools that start an agent those named so in an adapter's declaration it reads, none of which is built yet; the document describes runs as built today."
         - anchor:
             kind: record
             value: ADR-086
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, have the resolver write that category's entry from the check's answer or leave it out, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
         - anchor:
             kind: record
             value: ADR-087
@@ -1243,17 +1255,29 @@ answers:
       - 20261221T103243Z-e27e4cf4.yaml
       - 20261221T175327Z-c497b491.yaml
       - 20261221T183547Z-b4280288.yaml
+      - 20261221T191602Z-43695766.yaml
       - 20261221T191752Z-5e71b5ee.yaml
+      - 20261221T233944Z-269535aa.yaml
+      - 20261221T235334Z-2b8a83f3.yaml
+      - 20261222T113009Z-3946a6bb.yaml
+      - 20261222T121005Z-e002d716.yaml
+      - 20261222T123826Z-4ebecaa1.yaml
+      - 20261222T131634Z-a83809c5.yaml
+      - 20261222T144941Z-0a43f7b4.yaml
+      - 20261222T150942Z-4077fd98.yaml
+      - 20261222T151745Z-220375bb.yaml
+      - 20261222T161512Z-2495ca6e.yaml
+      - 20261222T162942Z-d674af6d.yaml
     revalidated:
       deferred:
         - anchor:
             kind: record
             value: ADR-066
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and read a tool that starts an agent from the floor and the adapters' declarations, none of which is built yet; the document describes runs as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and have the part that checks a fixer add to its own list of the tools that start an agent those named so in an adapter's declaration it reads, none of which is built yet; the document describes runs as built today."
         - anchor:
             kind: record
             value: ADR-086
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, have the resolver write that category's entry from the check's answer or leave it out, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
         - anchor:
             kind: record
             value: ADR-087
@@ -1394,12 +1418,16 @@ answers:
       - 20261221T175327Z-c497b491.yaml
       - 20261221T183547Z-b4280288.yaml
       - 20261221T191752Z-5e71b5ee.yaml
+      - 20261221T193841Z-5b5e1986.yaml
+      - 20261222T113009Z-3946a6bb.yaml
+      - 20261222T130305Z-e754a7f2.yaml
+      - 20261222T133055Z-425846cb.yaml
     revalidated:
       deferred:
         - anchor:
             kind: record
             value: ADR-086
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, have the resolver write that category's entry from the check's answer or leave it out, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
         - anchor:
             kind: record
             value: ADR-087
@@ -1659,7 +1687,9 @@ answers:
       - 20261221T090143Z-471b8264.yaml
       - 20261221T103243Z-e27e4cf4.yaml
       - 20261221T183547Z-b4280288.yaml
+      - 20261221T184546Z-4e4acc97.yaml
       - 20261221T205625Z-30ac1f45.yaml
+      - 20261222T150942Z-4077fd98.yaml
     revalidated:
       deferred:
         - anchor:
@@ -1669,7 +1699,7 @@ answers:
         - anchor:
             kind: record
             value: ADR-066
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and read a tool that starts an agent from the floor and the adapters' declarations, none of which is built yet; the document describes runs as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and have the part that checks a fixer add to its own list of the tools that start an agent those named so in an adapter's declaration it reads, none of which is built yet; the document describes runs as built today."
         - anchor:
             kind: record
             value: ADR-087
@@ -1772,6 +1802,7 @@ answers:
       - 20261221T010032Z-ce86d96e.yaml
       - 20261221T090548Z-290e5536.yaml
       - 20261221T183547Z-b4280288.yaml
+      - 20261221T193841Z-5b5e1986.yaml
     revalidated:
       deferred:
         - anchor:
@@ -2211,11 +2242,11 @@ answers:
         - anchor:
             kind: record
             value: ADR-066
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and read a tool that starts an agent from the floor and the adapters' declarations, none of which is built yet; the document describes runs as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and have the part that checks a fixer add to its own list of the tools that start an agent those named so in an adapter's declaration it reads, none of which is built yet; the document describes runs as built today."
         - anchor:
             kind: record
             value: ADR-086
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, have the resolver write that category's entry from the check's answer or leave it out, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
         - anchor:
             kind: record
             value: ADR-087
@@ -2293,7 +2324,7 @@ answers:
         - anchor:
             kind: record
             value: ADR-066#10
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and read a tool that starts an agent from the floor and the adapters' declarations, none of which is built yet; the document describes runs as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and have the part that checks a fixer add to its own list of the tools that start an agent those named so in an adapter's declaration it reads, none of which is built yet; the document describes runs as built today."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/050-adopt/UC-051-upgrade-system.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -2401,7 +2432,7 @@ answers:
         - anchor:
             kind: record
             value: ADR-065#14
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 give the agents deploy a `pkit` of the migration runner's shape in `.pkit/.agents-pkit/`, or `PKIT_NO_CANDIDATES=1`, where a definition it reads names an agent category, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 except the agents deploy from the primitives that run no `pkit`: where a definition the deploy reads names an agent category, the backbone gives it a `pkit` of the migration runner's shape, in `.pkit/.agents-pkit/` or else in the temporary folder, or `PKIT_NO_CANDIDATES=1` where it cannot make one or cannot tell, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
   - artefact: docs/adapters/README.md
     read:
       - 20261112T153532Z-b0471fdf.yaml
@@ -2467,13 +2498,24 @@ answers:
       - 20261221T103243Z-e27e4cf4.yaml
       - 20261221T175327Z-c497b491.yaml
       - 20261221T183547Z-b4280288.yaml
+      - 20261221T191602Z-43695766.yaml
       - 20261221T191752Z-5e71b5ee.yaml
+      - 20261221T233944Z-269535aa.yaml
+      - 20261221T235334Z-2b8a83f3.yaml
+      - 20261222T113009Z-3946a6bb.yaml
+      - 20261222T121005Z-e002d716.yaml
+      - 20261222T123826Z-4ebecaa1.yaml
+      - 20261222T131634Z-a83809c5.yaml
+      - 20261222T144941Z-0a43f7b4.yaml
+      - 20261222T150942Z-4077fd98.yaml
+      - 20261222T151745Z-220375bb.yaml
+      - 20261222T161512Z-2495ca6e.yaml
     revalidated:
       deferred:
         - anchor:
             kind: record
             value: ADR-086
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, have the resolver write that category's entry from the check's answer or leave it out, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
   - artefact: README.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -2725,7 +2767,7 @@ answers:
         - anchor:
             kind: record
             value: ADR-065
-          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 give the agents deploy a `pkit` of the migration runner's shape in `.pkit/.agents-pkit/`, or `PKIT_NO_CANDIDATES=1`, where a definition it reads names an agent category, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 except the agents deploy from the primitives that run no `pkit`: where a definition the deploy reads names an agent category, the backbone gives it a `pkit` of the migration runner's shape, in `.pkit/.agents-pkit/` or else in the temporary folder, or `PKIT_NO_CANDIDATES=1` where it cannot make one or cannot tell, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
   - artefact: .pkit/permissions/README.md
     read:
       - 20261026T013021Z-befdc31c.yaml
@@ -2872,11 +2914,19 @@ answers:
       - 20261221T090143Z-471b8264.yaml
       - 20261221T175327Z-c497b491.yaml
       - 20261221T183547Z-b4280288.yaml
+      - 20261221T191602Z-43695766.yaml
       - 20261221T191752Z-5e71b5ee.yaml
+      - 20261221T233944Z-269535aa.yaml
+      - 20261221T235334Z-2b8a83f3.yaml
+      - 20261222T113009Z-3946a6bb.yaml
+      - 20261222T121005Z-e002d716.yaml
+      - 20261222T123826Z-4ebecaa1.yaml
+      - 20261222T131634Z-a83809c5.yaml
+      - 20261222T144941Z-0a43f7b4.yaml
     revalidated:
-      at: 2026-12-21T23:35:13Z
+      at: 2026-12-23T14:54:13Z
       outcome: unchanged
-      unchanged-because: "ADR-124 adds to ADR-066 only how a run's resolver reaches an agent point's candidates, through a pkit the run command puts on the runner's path, and that the runner keeps that pkit and PKIT_NO_CANDIDATES from its harness; the README's account of a run's hook, rules and settings rests on none of that, and holds against the rest of each record as it did, save the gaps each kept deferral names for #3412."
+      unchanged-because: "Five changes meet here. This one (ADR-124) edits ADR-066 at four points. Points 3 and 10 have a run's resolver resolve and check an agent category in a definition's grant as the deploy does. Point 6 has the run command put a pkit first on the runner's path for that, which the runner keeps from its harness with PKIT_NO_CANDIDATES. Point 8 says which tools count as starting an agent where a fixer's definition is checked: those on the list the checking part keeps, and those an adapter's declaration it reads names so. This page states neither how a run's definition is resolved nor which tools start an agent. What it says of runs stands: which subject the hook judges in a session started with --agent is still unsettled, a confined run loads no project settings, and a run's rules are declared, projected and held as before. Main's four are the operational rules a confined run carries (ADR-123), the two built-in plugins it switches off (#4069), the short link to its temp folder (#3934), and the probe's deletion of its environment file with narrower printenv rules (#3910). They change the runner, its probe and the adapter's account of them, and none meets an edit of this one in a statement of this page. The gaps each kept deferral names for #3412 stand."
       deferred:
         - anchor:
             kind: record
