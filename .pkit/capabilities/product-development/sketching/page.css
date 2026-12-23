@@ -1,12 +1,23 @@
 /* What the save puts into every sketch's page beside `page.js` (product-development DEC-007 point 2):
    the outline, its switch, and the bar that steps through a storyboard's frames. A sketch's paper
    and ink are its own, whatever scheme the reader's browser is in, so no browser darkens them. */
-:root{color-scheme:only light}
+:root{color-scheme:only light;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
-.sketch-outline-over{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none}
+/* The room there is. The body is the drawing's room, whatever size the page gave either, and the
+   outline and the bar stand beside it, so none lies over another. The drawing is fitted whole into
+   its room, save one higher than it is wide, which would shrink out of reading and scrolls in it.
+   `--sketch-ratio`, the drawing's height by its width, comes from the script. */
+:root{overflow:hidden;--sketch-top:0px;--sketch-side:0px;--sketch-bar:0px;--sketch-room:calc(100% - var(--sketch-bar));--sketch-panel:min(300px,40vw)}
+.sketch-outline-shown{--sketch-side:calc(var(--sketch-panel) + 24px)}
+.sketch-steps-shown{--sketch-bar:56px}
+:root body,.sketch-outline-over{position:fixed;left:0;top:var(--sketch-top);width:calc(100% - var(--sketch-side));height:var(--sketch-room);margin:0;padding:0;overflow:hidden}
+:root [data-drawing]{display:block;width:100%!important;height:100%!important}
+.sketch-high body{overflow:auto;outline:none}
+.sketch-high [data-drawing]{height:auto!important}
+
+.sketch-outline-over{pointer-events:none}
 .sketch-outline-button{position:fixed;top:12px;right:12px;font:14px -apple-system,"Segoe UI",Roboto,sans-serif;padding:8px 12px;border:1px solid #2563eb;color:#2563eb;background:#fff;border-radius:6px;cursor:pointer}
-.sketch-outline{display:none;position:fixed;top:56px;right:12px;bottom:12px;overflow:auto;width:300px;box-sizing:border-box;font:13px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2937;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:10px 12px}
-.sketch-outline-shown [data-drawing]{width:calc(100vw - 324px)}
+.sketch-outline{display:none;position:fixed;top:56px;right:12px;bottom:calc(var(--sketch-bar) + 12px);overflow:auto;width:var(--sketch-panel);box-sizing:border-box;font:13px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2937;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:10px 12px}
 .sketch-outline-shown .sketch-outline{display:block}
 .sketch-outline-picks [data-drawing]{cursor:pointer}
 
@@ -34,16 +45,31 @@
 .sketch-outline-picking .sketch-outline-box.is-over,.sketch-outline-picking .sketch-outline-box.is-on{opacity:1}
 .sketch-outline-box.is-over .sketch-outline-edge{stroke-width:2;stroke-dasharray:none}
 .sketch-outline-box.is-on .sketch-outline-edge{stroke-width:3;stroke-dasharray:none;fill:#2563eb;fill-opacity:.1}
+.sketch-outline-crowded .sketch-outline-edge{stroke-width:.8}
+.sketch-outline-crowded .sketch-outline-box:not(.is-over,.is-on) :is(.sketch-outline-tag,.sketch-outline-name){display:none}
 
-.sketch-steps{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:center;gap:10px;font:14px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2937;background:#fafafa}
-.sketch-steps button{font:inherit;padding:7px 14px;border:1px solid #9ca3af;background:#fff;color:#1f2937;border-radius:6px;cursor:pointer}
+.sketch-steps{position:fixed;left:0;right:0;bottom:0;height:var(--sketch-bar);box-sizing:border-box;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:10px;font:14px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2937;background:#fafafa}
+.sketch-steps button{flex:none;white-space:nowrap;font:inherit;padding:7px 14px;border:1px solid #9ca3af;background:#fff;color:#1f2937;border-radius:6px;cursor:pointer}
 .sketch-steps button[aria-pressed="true"]{border-color:#1f2937;font-weight:600}
-.sketch-steps span{min-width:260px;text-align:center;color:#4b5563}
-.sketch-steps-shown [data-drawing]{height:calc(100vh - 56px)}
-.sketch-steps-shown .sketch-outline{bottom:68px}
+.sketch-steps span{min-width:min(260px,40vw);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4b5563}
 .sketch-steps-away{display:none}
 
-/* a drawing higher than it is wide would shrink out of reading in one window, so its page scrolls */
-.sketch-high body{height:auto;overflow:auto}
-.sketch-high [data-drawing]{height:auto}
-.sketch-high.sketch-steps-shown body{padding-bottom:56px}
+/* About as high as it is wide, or higher: the drawing is larger over the outline than beside it, so
+   it takes the whole width under the button, as high as it needs, and the outline the rest. */
+@media (max-aspect-ratio:6/5){
+:root{--sketch-share:1;--sketch-top:56px;--sketch-room:min(100vw * var(--sketch-ratio),(100% - var(--sketch-top) - var(--sketch-bar)) * var(--sketch-share))}
+.sketch-outline-shown{--sketch-side:0px;--sketch-share:.55}
+.sketch-outline{top:calc(var(--sketch-top) + var(--sketch-room) + 12px);left:12px;width:auto}
+}
+/* too narrow for the bar's buttons and its words side by side */
+@media (max-width:540px){
+.sketch-steps-shown{--sketch-bar:84px}
+.sketch-steps{flex-wrap:wrap;align-content:center;row-gap:4px}
+.sketch-steps span{flex:0 0 100%}
+}
+/* large enough for a finger */
+@media (pointer:coarse){
+.sketch-outline-button,.sketch-outline-row,.sketch-outline-state,.sketch-steps button{min-width:44px;min-height:44px}
+.sketch-outline-button{top:6px}
+.sketch-outline-state{border-radius:22px}
+}

@@ -287,7 +287,7 @@ def test_each_state_the_page_and_its_views_declare_can_be_shown(opens: Opens) ->
 @real_browser
 def test_a_sketch_has_no_steps_and_a_high_drawing_scrolls(opens: Opens) -> None:
     steps = (
-        "return [!!one('.sketch-steps'), document.documentElement.scrollHeight > innerHeight, "
+        "return [!!one('.sketch-steps'), document.body.scrollHeight > document.body.clientHeight, "
         "one('[data-drawing]').getBoundingClientRect().width];"
     )
     assert opens(SKETCH, steps) == [False, False, 1600]
