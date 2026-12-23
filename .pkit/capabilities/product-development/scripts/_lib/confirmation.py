@@ -30,7 +30,7 @@ class Confirmation:
         return {"because": self.because, "by": self.by, "on": self.on}
 
     def said(self) -> str:
-        """The confirmation as the views give it."""
+        """The confirmation as `show` gives it."""
         return f"confirmed by {self.by}, {self.on}: {self.because}"
 
 

@@ -5,8 +5,8 @@ written in it, wherever in the location its file lies, an element's id read by i
 earlier name still leads to it (DEC-007 point 3), each research file by the principle, factor or
 exploration it names, each findings file by the principle use it names, each research note by its
 id, each product by its folder, and each folder's evidence slugs. A file that names no schema of the
-capability is left out, and one that cannot be read is noted, so the check, the commands and the
-views read one answer."""
+capability is left out, and one that cannot be read is noted, so the check and the commands read one
+answer."""
 
 from __future__ import annotations
 

@@ -10,12 +10,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from _lib import element_views, ids, kinds, shaping
+from _lib import element_lines, ids, kinds, shaping
 from _lib import sketch_requests as requests
 from _lib.copies import line as _line
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_text
-from _lib.views import count as _count
+from _lib.record_lines import count as _count
 
 
 def open_lines(held: Holdings, product: str, indent: str) -> list[str]:
@@ -54,12 +54,12 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
         "  elements to draw:",
     ]
     asked = kinds.DRAWS.ids(data)
-    lines += [f"    {element_views.listed_by_id(held, each)}" for each in asked]
+    lines += [f"    {element_lines.listed_by_id(held, each)}" for each in asked]
     contained = [
         element for element in requests.brought(held, product, data) if element not in asked
     ]
     lines.append("  which bring with them:" if contained else "  which bring no other element")
-    lines += [f"    {element_views.listed_by_id(held, each)}" for each in contained]
+    lines += [f"    {element_lines.listed_by_id(held, each)}" for each in contained]
     annotations = requests.annotations(data)
     lines.append("  annotations:" if annotations else "  annotations: none asked for")
     lines += [f"    {_numbered(each)}" for each in annotations]
@@ -70,7 +70,7 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
         lines.append(f"      names {', '.join(kinds.INVOLVES.ids(note))}")
     lines.append("  states, the latest last:")
     lines += [
-        f"    {shaping.called(each.name)}{element_views.because(each.entry)}"
+        f"    {shaping.called(each.name)}{element_lines.because(each.entry)}"
         for each in shaping.states(data)
     ]
     starts = requests.starts(data)
@@ -78,7 +78,7 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
     for start in starts:
         kept = _count(len(as_list(start.get(requests.BROUGHT))), "element", "elements")
         lines.append(
-            f"    {start.get(requests.SKETCHER, '')}{element_views.because(start)}, with the words "
+            f"    {start.get(requests.SKETCHER, '')}{element_lines.because(start)}, with the words "
             f"of {kept} as they stood"
         )
     return lines

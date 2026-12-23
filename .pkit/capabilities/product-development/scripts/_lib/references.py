@@ -2,7 +2,7 @@
 (DEC-002 points 6, 8 and 9): an intended experience to the factors and principles it answers, a
 principle use to its principle, and a product choice to the principle uses, qualities and factors it
 rests on. Each is kept under the key of its kind as a reference token (COR-019), in a list or, where
-the record names one, alone. The commands, the check and the views read one description of each,
+the record names one, alone. Every command, the check among them, reads one description of each,
 so they agree on where a record's references lie. And the rewriting of the references a file keeps,
 wherever they lie in it, where the records they name take other ids."""
 

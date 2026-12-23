@@ -9,7 +9,7 @@ files and nothing else. It is no record: no command reads it."""
 
 from __future__ import annotations
 
-from _lib import ids, layout, shaping, shaping_views
+from _lib import ids, layout, shaping, shaping_lines
 from _lib.copies import block, generated_from, line
 from _lib.model import Holdings, Record
 from _lib.reading import as_text
@@ -114,7 +114,7 @@ def _tried(held: Holdings, variation_id: str, record: Record) -> list[str]:
         lines.append("None yet.")
     for each in placed:
         question = line(as_text(each.record.data.get(shaping.QUESTION)) or "")
-        said = shaping_views.said(each.state)
+        said = shaping_lines.said(each.state)
         if each.mark == shaping.REPLACED:
             lines.append(f"- Replaced by `{each.other}`: `{each.point}`, {question}")
         elif each.mark == shaping.OWN:
@@ -128,14 +128,14 @@ def _tried(held: Holdings, variation_id: str, record: Record) -> list[str]:
 def _point(point_id: str, record: Record) -> str:
     question = line(as_text(record.data.get(shaping.QUESTION)) or "")
     state = shaping.latest(record.data)
-    said = shaping_views.said(state) if state is not None else "with no state"
+    said = shaping_lines.said(state) if state is not None else "with no state"
     return f"- `{point_id}`: {question} {said[0].upper()}{said[1:]}."
 
 
 def _variation(variation_id: str, record: Record) -> str:
     idea = line(as_text(record.data.get(shaping.IDEA)) or "")
     state = shaping.latest(record.data)
-    said = shaping_views.said(state) if state is not None else "with no state"
+    said = shaping_lines.said(state) if state is not None else "with no state"
     return f"- The variation `{variation_id}`: {idea} {said[0].upper()}{said[1:]}."
 
 

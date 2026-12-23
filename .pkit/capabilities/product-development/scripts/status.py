@@ -28,7 +28,15 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, element_views, ids, looks, shaping_views, sketch_request_lines, views
+from _lib import (
+    acting,
+    element_lines,
+    ids,
+    looks,
+    record_lines,
+    shaping_lines,
+    sketch_request_lines,
+)
 from _lib.acting import Context
 from _lib.model import Holdings
 
@@ -43,7 +51,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace, ctx: Context) -> None:
-    found = views.seen(ctx.root)
+    found = record_lines.seen(ctx.root)
     where = f"`{found.where.path}/`" if found is not None else "the location"
     if found is None or not found.held.principles:
         ctx.say(f"No principles yet in {where}: `pkit product new-principle` starts one.")
@@ -51,8 +59,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         origin = "recorded" if found.where.recorded else "the default, not recorded yet"
         ctx.say(f"Principles in {where} ({origin}):")
         for principle_id, record in sorted(found.held.principles.items()):
-            ctx.say(f"  {views.listed(ids.PRINCIPLE_NAMESPACE, principle_id, record, found.held)}")
-            for line in views.waiting_notes(found.held, principle_id, "    "):
+            ctx.say(
+                "  "
+                + record_lines.listed(ids.PRINCIPLE_NAMESPACE, principle_id, record, found.held)
+            )
+            for line in record_lines.waiting_notes(found.held, principle_id, "    "):
                 ctx.say(line)
     if found is None or not found.held.products:
         ctx.say(f"No products yet in {where}: `pkit product new-product <id>` starts one.")
@@ -76,32 +87,32 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     explorations = held.of_product(product, ids.EXPLORATION_NAMESPACE)
     said = [
         "intended experience stated" if stated else "no intended experience yet",
-        views.count(len(qualities), "quality", "qualities"),
-        views.count(len(factors), "factor", "factors"),
-        views.count(len(principle_uses), "principle use", "principle uses"),
-        views.count(len(choices), "product choice", "product choices"),
-        views.count(len(explorations), "exploration", "explorations"),
+        record_lines.count(len(qualities), "quality", "qualities"),
+        record_lines.count(len(factors), "factor", "factors"),
+        record_lines.count(len(principle_uses), "principle use", "principle uses"),
+        record_lines.count(len(choices), "product choice", "product choices"),
+        record_lines.count(len(explorations), "exploration", "explorations"),
     ]
     ctx.say(f"  {product}  {'; '.join(said)}")
     for factor_id, record in factors.items():
-        ctx.say(f"    {views.listed(ids.FACTOR_NAMESPACE, factor_id, record, held)}")
-        for line in views.waiting_notes(held, factor_id, "      "):
+        ctx.say(f"    {record_lines.listed(ids.FACTOR_NAMESPACE, factor_id, record, held)}")
+        for line in record_lines.waiting_notes(held, factor_id, "      "):
             ctx.say(line)
     for use_id, record in principle_uses.items():
-        ctx.say(f"    {views.listed_use(use_id, record, held)}")
+        ctx.say(f"    {record_lines.listed_use(use_id, record, held)}")
     for choice_id, record in choices.items():
-        ctx.say(f"    {views.listed_choice(choice_id, record, held)}")
+        ctx.say(f"    {record_lines.listed_choice(choice_id, record, held)}")
     for exploration_id, record in explorations.items():
-        ctx.say(f"    {views.listed_exploration(exploration_id, record, held)}")
-        for line in views.waiting_notes(held, exploration_id, "      "):
+        ctx.say(f"    {record_lines.listed_exploration(exploration_id, record, held)}")
+        for line in record_lines.waiting_notes(held, exploration_id, "      "):
             ctx.say(line)
-    for line in element_views.status_lines(held, product, "    "):
+    for line in element_lines.status_lines(held, product, "    "):
         ctx.say(line)
     for line in sketch_request_lines.open_lines(held, product, "    "):
         ctx.say(line)
-    for line in shaping_views.status_lines(held, product, "    "):
+    for line in shaping_lines.status_lines(held, product, "    "):
         ctx.say(line)
-    for line in views.needing_a_look(looks.of_product(held, product), "    "):
+    for line in record_lines.needing_a_look(looks.of_product(held, product), "    "):
         ctx.say(line)
 
 

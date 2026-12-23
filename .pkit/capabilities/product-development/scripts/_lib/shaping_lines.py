@@ -8,12 +8,12 @@ to print."""
 
 from __future__ import annotations
 
-from _lib import confirmation, element_views, ids, layout, looks, shaping
+from _lib import confirmation, element_lines, ids, layout, looks, shaping
 from _lib.copies import line as _line
 from _lib.model import Holdings, Record
 from _lib.reading import as_text
+from _lib.record_lines import count as _count
 from _lib.shaping import Placed, State
-from _lib.views import count as _count
 
 #: How a whole skeleton marks each shaping point (DEC-006 point 4).
 _MARKS = {shaping.SHARED: "shared", shaping.REPLACED: "replaced", shaping.OWN: "own"}
@@ -107,7 +107,7 @@ def point_lines(held: Holdings, point_id: str, record: Record) -> list[str]:
     informing = [*shaping.explorations_of(data), *shaping.reports_of(data)]
     if informing:
         lines.append(f"  informed by: {', '.join(informing)}")
-    lines += element_views.concerned(held, data, "  ")
+    lines += element_lines.concerned(held, data, "  ")
     came_from = as_text(data.get(shaping.CAME_FROM))
     if came_from:
         lines.append(f"  came from: {came_from}, in the product it was split from")

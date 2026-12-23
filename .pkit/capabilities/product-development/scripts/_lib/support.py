@@ -3,7 +3,7 @@ never stored (DEC-002 points 7, 8 and 10): for each study, the person's verdict 
 judged the record as it now stands, and the record's support, *researched* where a study the person
 found applies judged it as it now stands, else *assumed* (DEC-001 point 5). This is the one
 computation of what was taken against an earlier version: such a verdict counts for nothing until
-the person gives it again or confirms that it still holds, and the views show it apart."""
+the person gives it again or confirms that it still holds, and `show` and `status` keep it apart."""
 
 from __future__ import annotations
 
@@ -85,8 +85,8 @@ def support(found: Sequence[Verdict]) -> str:
 
 
 def against(found: Sequence[Verdict]) -> list[Verdict]:
-    """The studies the person found go against the record as it now stands, which the views show
-    beside it."""
+    """The studies the person found go against the record as it now stands, which `show` and
+    `status` put beside it."""
     return [each for each in found if each.current and each.verdict == GOES_AGAINST]
 
 
