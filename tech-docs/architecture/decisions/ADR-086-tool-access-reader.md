@@ -47,7 +47,7 @@ The validator reports as a warning each key of an agent's definition that is non
 
 ### 3. What a writer writes
 
-The deploy and the runner write a definition's tool access from the reader's answer, as a list of whole entries with their arguments, an empty grant as an empty list, never from the author's text.
+The deploy and the runner write a definition's tool access from the reader's answer, as a list of whole entries with their arguments, save a tool that starts an agent where the grant names an agent category in its argument, which the resolver writes as one entry from the reader's names and the name the check of COR-079 point 4 gives, or leaves out where neither gives a name (refinement per [ADR-124](ADR-124-agent-point-candidates.md)), an empty grant as an empty list, never from the author's text.
 
 A definition refused for its tool access is not written. The deploy names the cause, and removes the earlier copy that carries its mark, as it removes such a copy whose source is gone, so no earlier copy gives tools the definition no longer gives (COR-013 point 7). The agent is missing until its definition is mended. A run of a refused definition is refused. The causes for which a deploy may refuse are bounded by ADR-087 point 4 (refinement per [ADR-124](ADR-124-agent-point-candidates.md)).
 
