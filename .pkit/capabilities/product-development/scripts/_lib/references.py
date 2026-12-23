@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from _lib import ids
@@ -126,6 +126,12 @@ class Refs:
     @property
     def _dest(self) -> str:
         return self.flag.replace("-", "_")
+
+
+def under(pointer: str, found: Iterable[Reference]) -> list[Reference]:
+    """Each reference of `found`, read from a value that lies at `pointer` in its record, as it lies
+    in the record."""
+    return [replace(each, pointer=f"{pointer}{each.pointer}") for each in found]
 
 
 def retargeted(value: Any, renamed: Callable[[str], str]) -> Any:

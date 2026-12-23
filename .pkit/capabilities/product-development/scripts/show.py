@@ -17,10 +17,13 @@ exploration, with its task, its purpose, what it follows from and its reports, e
 or a research note or a report, with its findings, and a report's leads and pictures (DEC-005 points
 1 to 3); a shaping point, with its question, options, states and what informs it; a variation, with
 its states and its whole skeleton, each shaping point marked shared, replaced or its own; the record
-of where a product split off from a variation came from (DEC-006 points 2 to 6); or an element, with
+of where a product split off from a variation came from (DEC-006 points 2 to 6); an element, with
 its former names, its mark and what it stands for, its purpose, how it works, its container and what
-it contains, its history, and the shaping points and product choices that name it, found by its
-number whatever name the id gives (DEC-007 points 3 and 4), a product showing its element tree; with
+it contains, its history, the shaping points and product choices that name it, and the sketch
+requests that do, each with its behaviour notes naming it, found by its number whatever name the id
+gives (DEC-007 points 3 and 4), a product showing its element tree; or a sketch request, with what
+it asks for, its states and each start of a sketcher on it (DEC-007 point 5), a product showing its
+open ones; with
 who judged a record and when, where it is a judgement, whether it needs a look, and the person's
 confirmation that it still holds, or that a verdict does, where they gave one; read-only."""
 
@@ -42,6 +45,7 @@ from _lib import (
     model,
     notes,
     shaping_views,
+    sketch_request_lines,
     support,
     uses,
     views,
@@ -74,13 +78,14 @@ _WORDS = {
 }
 
 
-#: How each kind of a product's shaping, and an element, shows, by its kind (DEC-006 points 2 to 6;
-#: DEC-007 point 4).
+#: How each kind of a product's shaping, an element and a sketch request show, by their kind
+#: (DEC-006 points 2 to 6; DEC-007 points 4 and 5).
 _LINES = {
     ids.SHAPING_POINT_NAMESPACE: shaping_views.point_lines,
     ids.VARIATION_NAMESPACE: shaping_views.variation_lines,
     ids.SPLIT_FROM_NAMESPACE: shaping_views.split_from_lines,
     ids.ELEMENT_NAMESPACE: element_views.element_lines,
+    ids.SKETCH_REQUEST_NAMESPACE: sketch_request_lines.request_lines,
 }
 
 
@@ -89,8 +94,8 @@ def parser() -> argparse.ArgumentParser:
         prog="pkit product show",
         description="Show a principle, a product, its intended experience, a quality, a "
         "factor, a principle use, a product choice, an exploration, a research note, a "
-        "report, a shaping point, a variation, where a product was split from or an element, with "
-        "its support where it has one. Read-only.",
+        "report, a shaping point, a variation, where a product was split from, an element or a "
+        "sketch request, with its support where it has one. Read-only.",
     )
     made.add_argument(
         "id",
@@ -98,8 +103,9 @@ def parser() -> argparse.ArgumentParser:
         "`habit-app--qu-001`, `habit-app--fa-001`, `habit-app--pu-001`, `habit-app--ch-001`, "
         "`habit-app--rn-001`, `bike-repair--ex-002-battery-failures` or "
         "`bike-repair--ex-002-battery-failures--01-roadside-repairs`, "
-        "`bike-repair--sp-004-how-fast-we-arrive`, `bike-repair--va-002-cargo-bike-mechanic` or "
-        "`bike-repair--el-004-spares-drawer`, an element's id read by its number.",
+        "`bike-repair--sp-004-how-fast-we-arrive`, `bike-repair--va-002-cargo-bike-mechanic`, "
+        "`bike-repair--el-004-spares-drawer`, an element's id read by its number, or "
+        "`bike-repair--rq-001-booking-screen`.",
     )
     made.add_argument(
         "--task",
@@ -185,7 +191,7 @@ def _experience(
 
 def _product(ctx: Context, held: Holdings, product: str) -> None:
     """A product: its intended experience, its qualities, its factors with their support, and the
-    rest it holds, its element tree and its shaping among them."""
+    rest it holds, its element tree, its open sketch requests and its shaping among them."""
     ctx.say(f"{product}  a product")
     experience = held.of_kind(ids.EXPERIENCE_NAMESPACE).get(ids.experience_id(product))
     if experience is None:
@@ -213,6 +219,8 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for exploration_id, record in explorations.items():
         ctx.say(f"    {views.listed_exploration(exploration_id, record, held)}")
     for line in element_views.product_lines(held, product, "  "):
+        ctx.say(line)
+    for line in sketch_request_lines.open_lines(held, product, "  "):
         ctx.say(line)
     for line in shaping_views.product_lines(held, product, "  "):
         ctx.say(line)

@@ -8,18 +8,20 @@ product, a study a research file or a research note names that the evidence file
 holding what it serves does not hold, and a research file, a findings file or a research note
 serving, or a record or a note set aside naming, a kind of record the location holds none of, which
 the core only warns of, and an exploration following a report or a lead that does not
-resolve; what a product's shaping holds broken (`shaping_checks`), and what its element tree does
-(`element_checks`); and, as a warning, each
-judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
+resolve; what a product's shaping holds broken (`shaping_checks`), what its element tree does
+(`element_checks`) and what its sketch requests do (`sketch_request_checks`); and, as a warning,
+each judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
 product's shaping that differs from what it is generated from, or is missing (`copies`,
-`shaping_copy`). What
-is at risk, a factor's support and the findings taken against an earlier version are the status's,
-never the check's. Each finding's label is listed in the README's "The check"."""
+`shaping_copy`). What is at risk, a factor's support and the findings taken against an earlier
+version are the status's, never the check's. Each finding's label is listed in the README's "The
+check"."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from _lib import (
     config,
@@ -35,6 +37,8 @@ from _lib import (
     notes,
     shaping_checks,
     shaping_copy,
+    sketch_request_checks,
+    sketch_requests,
 )
 from _lib import location as locations
 from _lib.findings import ERROR, WARNING, Finding, ordered
@@ -57,6 +61,11 @@ _OF_PRODUCT = (
     ids.ELEMENT_NAMESPACE,
 )
 
+#: The kinds that keep some references below their top, each with how all it keeps are read.
+_NESTED: Mapping[str, Callable[[Mapping[str, Any]], list[Reference]]] = {
+    ids.ELEMENT_NAMESPACE: elements.references,
+    ids.SKETCH_REQUEST_NAMESPACE: sketch_requests.references,
+}
 
 #: What the person does to a record that needs a look, where it is not edited, by its kind.
 _LOOKED = {ids.SHAPING_POINT_NAMESPACE: "settle it again, set it aside or open it again"}
@@ -104,6 +113,7 @@ def check(root: Path) -> Report:
     found.extend(_follows(held))
     found.extend(shaping_checks.findings(held))
     found.extend(element_checks.findings(held))
+    found.extend(sketch_request_checks.findings(held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
@@ -172,7 +182,7 @@ def _products(held: model.Holdings) -> list[Finding]:
             wanted = layout.product_folder(held.location, product)
             message = f"a record of the product `{product}` lies outside `{wanted}/`: move it"
             found.append(Finding(ERROR, record.rel, message, "product"))
-    for kind in (*kinds.NAMES, ids.ELEMENT_NAMESPACE):
+    for kind in (*kinds.NAMES, *_NESTED):
         for record_id, record in held.of_kind(kind).items():
             owner = ids.named(record_id)
             for each in _references(kind, record):
@@ -192,7 +202,7 @@ def _named_nothing(held: model.Holdings) -> list[Finding]:
     """Each reference a record keeps to a kind of record the location holds none of, which the
     core's data validation only warns of (DEC-002 point 11)."""
     found: list[Finding] = []
-    for kind in (*kinds.NAMES, ids.ELEMENT_NAMESPACE):
+    for kind in (*kinds.NAMES, *_NESTED):
         for record_id, record in held.of_kind(kind).items():
             for each in _references(kind, record):
                 if each.id is None or held.of_kind(each.kind):
@@ -208,8 +218,8 @@ def _named_nothing(held: model.Holdings) -> list[Finding]:
 def _references(kind: str, record: model.Record) -> list[Reference]:
     """Each reference the record `record`, of the kind `kind`, keeps to a record of the
     location."""
-    if kind == ids.ELEMENT_NAMESPACE:
-        return elements.references(record.data)
+    if kind in _NESTED:
+        return _NESTED[kind](record.data)
     return [each for refs in kinds.NAMES[kind] for each in refs.references(record.data)]
 
 

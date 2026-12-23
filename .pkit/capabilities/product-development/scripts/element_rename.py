@@ -24,7 +24,7 @@ from pathlib import PurePosixPath
 
 from _lib import acting, element_writes, elements, ids, kinds, layout
 from _lib.acting import Context
-from _lib.element_writes import Acted
+from _lib.recording import Acted
 from _lib.references import retargeted
 from _lib.shaping_writes import quoted
 

@@ -79,6 +79,9 @@ COMMANDS = (
     "shaping_variation_split_off",
     "shaping_variation_try_again",
     "show",
+    "sketch_request_new",
+    "sketch_request_record_start",
+    "sketch_request_withdraw",
     "state_experience",
     "status",
 )
