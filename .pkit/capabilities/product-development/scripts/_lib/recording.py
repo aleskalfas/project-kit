@@ -1,18 +1,22 @@
 """What the commands that write a record share (DEC-002 points 3, 6 and 7): the location's files,
 read with a refusal where they cannot be listed; the product a record goes into, which the location
-must hold; a record the command acts on, which the location must hold; the records a record names,
-each of the location and never of another product; a principle's, a factor's or an exploration's
-research file, as it stands or as it starts; the Markdown copies a write of a report, an
-exploration, a shaping point or a variation touches (DEC-005 point 2; DEC-006 point 8); and, once a
-principle's or a factor's words change, which verdicts judged it as it stood and now count for
-nothing until given again or confirmed. What a record rests on is `resting`'s."""
+must hold; a record the command acts on, which the location must hold, read under the capability's
+lock where the command changes it; the records a record names, each of the location and never of
+another product; a principle's, a factor's or an exploration's research file, as it stands or as it
+starts; the Markdown copies a write of a report, an exploration, a shaping point or a variation
+touches (DEC-005 point 2; DEC-006 point 8); and, once a principle's or a factor's words change,
+which verdicts judged it as it stood and now count for nothing until given again or confirmed. What
+a record rests on is `resting`'s."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
-from _lib import copies, ids, layout, listing, model, shaping_copy, support
+from _lib import copies, ids, layout, listing, model, numbering, shaping_copy, support, writes
 from _lib.model import Holdings
 from _lib.references import Refs
 from _lib.writes import Files, Refused
@@ -46,6 +50,32 @@ def found(held_now: Holdings, record_id: str, kinds: Iterable[str]) -> model.Fou
         said = ids.spoken(kind) if kind else " or ".join(ids.spoken(each) for each in wanted)
         raise Refused(f"`{held_now.location}/` holds no {said} `{record_id}`")
     return hit
+
+
+@dataclass(frozen=True)
+class Acted:
+    """The record of a product's a command acts on: the files it writes, the location's files, the
+    record, and its id and product as they now stand."""
+
+    files: Files
+    held: Holdings
+    record: model.Record
+    id: str
+    product: str
+
+
+@contextmanager
+def acting_on(root: Path, record_id: str, kind: str) -> Iterator[Acted]:
+    """The record of a product's, of the kind `kind`, that `record_id` names, under the capability's
+    lock. Raises Refused where the location holds none."""
+    with numbering.locked(root):
+        files = Files(root, writes.for_writing(root))
+        held_now = held(files)
+        record = found(held_now, record_id, [kind]).record
+        now = str(record.data["id"])
+        named = ids.named(now)
+        assert named is not None and named.product is not None
+        yield Acted(files, held_now, record, now, named.product)
 
 
 def referenced(

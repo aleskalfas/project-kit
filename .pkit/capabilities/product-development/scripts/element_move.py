@@ -21,7 +21,7 @@ from datetime import date, datetime
 
 from _lib import acting, element_writes, elements, kinds
 from _lib.acting import Context
-from _lib.element_writes import Acted
+from _lib.recording import Acted
 from _lib.shaping_writes import quoted
 from _lib.writes import Refused
 

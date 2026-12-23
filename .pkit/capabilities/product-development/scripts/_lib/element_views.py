@@ -71,7 +71,7 @@ def element_lines(held: Holdings, element_id: str, record: Record) -> list[str]:
     lines.append("  contains:" if inside else "  contains: nothing")
     lines += [f"    {each}" for each in inside]
     lines.append("  states, the latest last:")
-    lines += [f"    {each.name}{_because(each.entry)}" for each in shaping.states(data)]
+    lines += [f"    {each.name}{because(each.entry)}" for each in shaping.states(data)]
     history = elements.history(data)
     lines.append("  history, the latest last:" if history else "  history: no change yet")
     for entry in history:
@@ -92,25 +92,26 @@ def concerned(held: Holdings, data: Mapping[str, Any], indent: str) -> list[str]
     never named one."""
     named = kinds.CONCERNS.ids(data)
     lines = [f"{indent}concerns:"] if named else []
-    for each in named:
-        record = held.element(each)
-        lines.append(
-            f"{indent}  {_listed(record) if record is not None else f'{each}  (not held)'}"
-        )
+    lines += [f"{indent}  {listed_by_id(held, each)}" for each in named]
     for entry in map(as_mapping, as_list(data.get(elements.DROPPED))):
         dropped = ids.referred(entry.get(elements.ELEMENT), ids.ELEMENT_NAMESPACE)
-        lines.append(f"{indent}no longer concerns {dropped}{_because(entry)}")
+        lines.append(f"{indent}no longer concerns {dropped}{because(entry)}")
     return lines
 
 
 def _tree(held: Holdings, product: str, indent: str) -> list[str]:
     return [
-        f"{indent}{'  ' * each.depth}{_listed(each.record)}"
-        for each in elements.tree(held, product)
+        f"{indent}{'  ' * each.depth}{listed(each.record)}" for each in elements.tree(held, product)
     ]
 
 
-def _listed(record: Record) -> str:
+def listed_by_id(held: Holdings, element_id: str) -> str:
+    """The line the element `element_id` takes in a list of those a record names."""
+    record = held.element(element_id)
+    return listed(record) if record is not None else f"{element_id}  (not held)"
+
+
+def listed(record: Record) -> str:
     """The line an element takes in a list: its id, its mark, whether it is retired, and what it is
     for."""
     data = record.data
@@ -137,7 +138,7 @@ def _entry(entry: Mapping[str, Any]) -> list[str]:
     was = as_mapping(entry.get(elements.BEFORE))
     changed = [str(each) for each in as_list(entry.get(elements.CHANGED))]
     said = " and ".join(_CHANGED.get(each, f"{each} changed") for each in changed)
-    lines = [f"    {said}{_because(entry)}"]
+    lines = [f"    {said}{because(entry)}"]
     return lines + [f"      before: {_was(key, was)}" for key in changed]
 
 
@@ -152,7 +153,7 @@ def _was(key: str, was: Mapping[str, Any]) -> str:
     return _line(str(was[key]))
 
 
-def _because(entry: Mapping[str, Any]) -> str:
+def because(entry: Mapping[str, Any]) -> str:
     """Why a state was set or a change was made, where the entry says, who made it and when."""
     why = as_text(entry.get(shaping.WHY))
     said = f", because {_line(why)}" if why else ""

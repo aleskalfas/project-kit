@@ -7,14 +7,14 @@ its number, so a reference that gives an earlier name still leads to it."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from _lib import ids, kinds, shaping
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
-from _lib.references import Reference
+from _lib.references import Reference, under
 
 #: The keys an element keeps its parts under. Its history names a change by the key it changed,
 #: its name, which its id holds, under `name`.
@@ -175,19 +175,15 @@ def references(data: Mapping[str, Any]) -> list[Reference]:
     its history holds from before."""
     found = [
         *kinds.CONTAINER.references(data),
-        *_under(f"/{STANDS_FOR}", kinds.STANDS_FOR.references(as_mapping(data.get(STANDS_FOR)))),
+        *under(f"/{STANDS_FOR}", kinds.STANDS_FOR.references(as_mapping(data.get(STANDS_FOR)))),
     ]
     for index, entry in enumerate(history(data)):
         was = as_mapping(entry.get(BEFORE))
         at = f"/{HISTORY}/{index}/{BEFORE}"
-        found += _under(at, kinds.CONTAINER.references(was))
+        found += under(at, kinds.CONTAINER.references(was))
         stood = kinds.STANDS_FOR.references(as_mapping(was.get(STANDS_FOR)))
-        found += _under(f"{at}/{STANDS_FOR}", stood)
+        found += under(f"{at}/{STANDS_FOR}", stood)
     return found
-
-
-def _under(pointer: str, found: Iterable[Reference]) -> list[Reference]:
-    return [replace(each, pointer=f"{pointer}{each.pointer}") for each in found]
 
 
 def covered(data: Mapping[str, Any]) -> dict[str, Any]:
