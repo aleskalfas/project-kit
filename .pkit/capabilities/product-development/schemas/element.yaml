@@ -1,0 +1,51 @@
+# An element of a product (product-development DEC-007 point 3): one thing its ideas are made of.
+#
+# - `id` — the product's id, `el`, its number within the product and its name,
+#   `<product>--el-<number>-<name>`, which the file's name repeats:
+#   `<location>/products/<product>/<id>.yaml`. The id holds the name, and nothing else repeats it.
+#   The number alone says which element is meant; a rename changes the name here, in the file's
+#   name and in every reference to the element.
+# - `mark` — `product`, a piece of what the product is, or `scene`, what is shown around the
+#   product to set the moment it is used.
+# - `stands-for` — for a scene element, what it stands for, one of `factor`, `[factor:<id>]`,
+#   `principle`, `[principle:<id>]`, or `people`, a group of the product's people in words.
+# - `container` — the element that contains it, `[element:<id>]`; left out for a root of the tree.
+# - `purpose` — what it is for.
+# - `how-it-works` — how it works, written once it is known.
+# - `states` — `active`, as it was written, then `retired`, with `why`, where it was. Each keeps
+#   who set it and the moment, under `by` and `at`.
+# - `history` — each change: what `changed`, by its key here, the name as `name`; what stood
+#   `before` under each, one that held nothing left out; `why`, `by` and `at`.
+#
+# `pkit product element new` writes it, or `element new-scene` several scene elements, and `change`,
+# `rename`, `move`, `mark` and `retire` change it, each on the person's yes. The body below is the
+# reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:element
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: bike-repair--el-005-stranded-rider
+mark: scene
+stands-for:
+  people: riders
+purpose: Shows who needs the repair, and where
+how-it-works: Stands beside the bike by the roadside, a phone in one hand
+states:
+  - state: active
+    by: A. Person
+    at: "2026-12-22T09:00:00+01:00"
+history:
+  - changed:
+      - name
+    before:
+      name: rider
+    why: Riders on the move appear too, and this one waits
+    by: A. Person
+    at: "2026-12-22T09:20:00+01:00"
+  - changed:
+      - how-it-works
+    why: Settled as the roadside was drawn
+    by: A. Person
+    at: "2026-12-22T10:05:00+01:00"

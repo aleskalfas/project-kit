@@ -1,0 +1,33 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A product holds an element tree: the things its ideas are made of, such as
+  a repair van or an arrival notice, each with a name, a mark, product or
+  scene, what it is for, how it works and the element that contains it
+  (#4063, DEC-007). The new `element` group writes it, each on your word:
+  `element new <product>`; `element new-scene <product>`, several scene
+  elements on one yes, each with a name and a purpose; and, each with why,
+  `element change`, `rename`, `move`, `mark` and `retire`. A scene element
+  may stand for a factor of the product's context, by its id, or for a group
+  of its people in words, and a move of its mark to product clears that. An
+  element's id is `<product>--el-<NNN>-<name>` and its file is named by it.
+  Only the number says which element is meant: a rename changes the element's
+  file, its file's name and every data file of the product that refers to it,
+  naming them first, and an id with an earlier name still leads to it in
+  every command. Its history keeps what stood before each change, with why,
+  who and the moment. `shaping point new` and `add`, `new-choice` and
+  `edit-choice` take `--elements`, the elements a shaping point or a product
+  choice concerns, and `shaping point drop-element` has a shaping point no
+  longer name one, with why. `status` and `show` give a product's tree, and
+  `show` on an element gathers what is said about it. `split-off` copies
+  every element as it stands. The check reports an element containing itself,
+  a product element that stands for something, and a name or a number two
+  elements have, under the new labels `contains`, `stands-for`,
+  `element-name` and `element-number`; `pkit data validate` reports a data
+  file that still gives an earlier name. New schema, format 1:
+  `product-development:element`, owning its namespace; a shaping point takes
+  an optional `elements` and `elements-dropped`, and a product choice an
+  optional `elements`. Files written before stay valid. This release draws no
+  sketch from the tree.

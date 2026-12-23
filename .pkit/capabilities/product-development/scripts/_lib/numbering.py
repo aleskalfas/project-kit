@@ -70,9 +70,9 @@ def given_all(held: Holdings, numbers: Mapping[str, int]) -> dict[str, object]:
     }
 
 
-def give(files: Files, held: Holdings, numbering: str) -> int:
-    """Give the next number in `numbering`, putting `numbering.yaml` with it given into `files`.
-    Call under `locked`."""
-    number = next_number(kept(held), held.numbered(), numbering)
-    files.put(layout.numbering_path(files.location), given(held, numbering, number))
-    return number
+def give(files: Files, held: Holdings, numbering: str, count: int = 1) -> int:
+    """Give the next `count` numbers in `numbering`, one after another, putting `numbering.yaml`
+    with them given into `files`. Returns the first. Call under `locked`."""
+    first = next_number(kept(held), held.numbered(), numbering)
+    files.put(layout.numbering_path(files.location), given(held, numbering, first + count - 1))
+    return first

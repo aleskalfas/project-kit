@@ -13,6 +13,7 @@ A *shaping point* is one question about the shaping, such as how often the app a
 - **Its words are the person's.** Its question, its options and the slug that names it in its id are written as the person gives or agrees them ("The person's words" in the dispatcher). The question is written once: where the person changes it later, write a new shaping point, and set the old one aside with why.
 - **The skeleton, or a variation.** A shaping point of no variation is a skeleton point. Give `--variation` only for a question that belongs to the variations it names (step 4).
 - **What informs it.** Name the explorations and the reports of the product that inform it through `--informed-by`. A shaping point names them, never the reverse, and its words never go to a researcher (point 2).
+- **The elements it concerns.** Where the product's element tree holds what the question is about, name it through `--elements`, by its id, on the person's yes ([product-development:DEC-007-sketching-elements] point 3). `pkit product show <product>` lists the tree.
 
 Writing it is the person's yes to its words, asked as the dispatcher's "Asking a judgement" says: run the command without `--person-decided`, show the person the question it prints, and on their yes run it again with the flag.
 
@@ -44,10 +45,16 @@ Each is the person's judgement, asked one at a time, with your recommendation, a
   pkit product shaping point reopen <id> --why "<why>" [--note "<where it stands>"] --person-decided
   ```
 
-- **Add** an option the person weighs, an exploration or a report that informs it, or a variation it belongs to. Options are only added, never reworded or removed. A skeleton point stays the skeleton's: a question that proves to belong to a variation is written anew there, and the old one set aside with why.
+- **Add** an option the person weighs, an exploration or a report that informs it, a variation it belongs to, or an element it concerns. Options are only added, never reworded or removed. A skeleton point stays the skeleton's: a question that proves to belong to a variation is written anew there, and the old one set aside with why.
 
   ```
-  pkit product shaping point add <id> [--option "<option>"] [--informed-by <id>...] [--variation <id>...] --person-decided
+  pkit product shaping point add <id> [--option "<option>"] [--informed-by <id>...] [--variation <id>...] [--elements <id>...] --person-decided
+  ```
+
+- **No longer name an element,** with why, which the shaping point keeps.
+
+  ```
+  pkit product shaping point drop-element <id> <element> --why "<why>" --person-decided
   ```
 
 ## 3. Try a variation
@@ -97,7 +104,7 @@ pkit product shaping variation split-off <id> --product <new product> --why "<wh
 
 Before you ask, tell the person what the new product takes and what it leaves:
 
-- **It takes** the variation's whole skeleton, renumbered as its own skeleton points, each naming the one it came from; copies of the intended experience, the qualities and the factors as they stand; and a record of where it came from.
+- **It takes** the variation's whole skeleton, renumbered as its own skeleton points, each naming the one it came from; copies of the intended experience, the qualities and the factors as they stand; copies of every element as it stands, those only the original's other variations use included, which the person may retire in the new product; and a record of where it came from.
 - **It leaves** the principle uses, the product choices, the research notes, the explorations and their reports with the original.
 - **Its factors start again as assumed:** the person judges each study again for the new product, as `context-and-experience.md` says.
 - **A variation set aside splits as it stood when it was set aside,** so nothing the product settled or set aside since reaches the new product.

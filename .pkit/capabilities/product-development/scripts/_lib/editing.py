@@ -1,16 +1,17 @@
 """How a command changes the words of a principle, a factor, a quality, a principle use or a product
-choice, and what a product choice rests on (DEC-002 points 5, 7 to 9): each field given replaces its
-words whole, the records named given replace those it named, its id never changes, and the file is
-written only where its content changes. A record that rests on another takes its fingerprints again
-as it is written, and a principle or a factor says which verdicts judged it as it stood, since they
-now count for nothing. A change to words that are a judgement of the person's, such as a factor's
-statement, or to what a record names, is written only on their word, with who gave it and the day
-(DEC-002 points 2 and 10); any other change is content, so it asks nothing."""
+choice, what a product choice rests on, and the elements it concerns (DEC-002 points 5, 7 to 9;
+DEC-007 point 3): each field given replaces its words whole, the records named given replace those
+it named, its id never changes, and the file is written only where its content changes. A record
+that rests on another takes its fingerprints again as it is written, and a principle or a factor
+says which verdicts judged it as it stood, since they now count for nothing. A change to words that
+are a judgement of the person's, such as a factor's statement, or to what a record names, is written
+only on their word, with who gave it and the day (DEC-002 points 2 and 10); any other change is
+content, so it asks nothing."""
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from _lib import acting, ids, recording, writes
@@ -26,10 +27,12 @@ JUDGED = (ids.PRINCIPLE_NAMESPACE, ids.FACTOR_NAMESPACE)
 Retake = Callable[[Holdings, dict[str, Any]], dict[str, Any]]
 
 
-def parser(kind: Words, of: str, example: str, refs: Refs | None = None) -> argparse.ArgumentParser:
+def parser(
+    kind: Words, of: str, example: str, names: Sequence[Refs] = ()
+) -> argparse.ArgumentParser:
     """The parser of the command that changes a record of `kind`, of the kind `of`, and what it
-    names where `refs` says."""
-    flags = [*kind.judged, *([refs.flag] if refs is not None else [])]
+    names, as `names` says."""
+    flags = [*kind.judged, *(refs.flag for refs in names)]
     judged = " and ".join(f"`--{name}`" for name in flags)
     asked = (
         f" A change to {judged} is the person's judgement: asked at a terminal, needed off one."
@@ -43,7 +46,7 @@ def parser(kind: Words, of: str, example: str, refs: Refs | None = None) -> argp
     )
     made.add_argument("id", help=f"The {said}'s id, such as `{example}`.")
     kind.add_flags(made, required=False)
-    if refs is not None:
+    for refs in names:
         refs.add_flag(made, required=False)
     if flags:
         acting.person_decided(made)
@@ -56,24 +59,25 @@ def edit(
     kind: Words,
     of: str,
     retake: Retake | None = None,
-    refs: Refs | None = None,
+    names: Sequence[Refs] = (),
 ) -> None:
-    """Change the record `args.id`, of the kind `of`, as `args` asks, and what it names where
-    `refs` says."""
+    """Change the record `args.id`, of the kind `of`, as `args` asks, and what it names, as `names`
+    says."""
     files = writes.Files(ctx.root, writes.for_writing(ctx.root))
     held = recording.held(files)
     record = recording.found(held, args.id, [of]).record
-    named = refs.given(args) if refs is not None else None
-    changed = kind.changed(record.data, args, more=named is not None)
-    if refs is not None and named is not None:
-        changed = refs.replaced(changed, recording.referenced(held, _product(args.id), refs, named))
+    named = [(refs, given) for refs in names if (given := refs.given(args)) is not None]
+    changed = kind.changed(record.data, args, more=bool(named))
+    for refs, given in named:
+        changed = refs.replaced(changed, recording.referenced(held, _product(args.id), refs, given))
     said = ids.spoken(of)
     if changed == dict(record.data):
         ctx.say(f"The {said} `{args.id}` says that already; nothing changed.")
         return
     reads = [_reads(kind, name, changed) for name in kind.judgement_changed(record.data, changed)]
-    if refs is not None and refs.ids(changed) != refs.ids(record.data):
-        reads.append(f"resting on {refs.said(changed)}")
+    for refs in names:
+        if refs.ids(changed) != refs.ids(record.data):
+            reads.append(f"{refs.reads} {refs.said(changed)}")
     if reads:
         changed = acting.judged(ctx, changed)
     files.put(record.rel, retake(held, changed) if retake is not None else changed)

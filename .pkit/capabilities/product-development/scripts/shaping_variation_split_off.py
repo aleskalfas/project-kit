@@ -10,11 +10,11 @@ split-off <id> --product <new> --why [--person-decided]`: split a variation off 
 own on the person's word, with the new product's id and why (DEC-006 point 6). A variation tried
 splits from its whole skeleton as it stands; one set aside, from its whole skeleton as it stood when
 it was set aside, worked out from the states kept with their moments, so nothing the product settled
-or set aside since reaches the new product. The new product takes, all or none, as `splitting`
-says: that skeleton, renumbered as its own, each shaping point naming the one it came from; copies
-of the original's intended experience, qualities and factors as they stand, the factors with no
-research file; and the record of where it came from, `<new>--split-from`, all in its own folder
-with an evidence file of its own. The variation is marked split off, naming the new product, a final
+or set aside since reaches the new product. The new product takes, all or none, as `splitting` says:
+that skeleton, renumbered as its own, each shaping point naming the one it came from; copies of the
+original's intended experience, qualities, factors and elements as they stand, the factors with no
+research file; and the record of where it came from, `<new>--split-from`, all in its own folder with
+an evidence file of its own. The variation is marked split off, naming the new product, a final
 state, and both products' shaping copies are written. Refused for a variation the location does not
 hold, one folded in or split off, a new product's id of another form, and one the location holds or
 whose folder exists. The person's judgement: asked at a terminal, needed off one."""
@@ -127,8 +127,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             question=f"Split the variation `{args.id}`, "
             f"{shaping_writes.quoted(record.data.get(shaping.IDEA, ''))}, off as the product "
             f"`{new}`, because {shaping_writes.quoted(why)}? It takes the variation's whole "
-            f"skeleton{when}, and copies of the intended experience, the qualities and the factors "
-            f"of `{product}`, the factors' verdicts left behind.",
+            f"skeleton{when}, and copies of the intended experience, the qualities, the factors "
+            f"and the elements of `{product}`, the factors' verdicts left behind.",
             decided=args.person_decided,
         )
 

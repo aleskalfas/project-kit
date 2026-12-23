@@ -4,22 +4,25 @@ a variation set aside, its state at the moment the variation was set aside, with
 and when, renumbered under the new product as skeleton points, each naming as text the one it came
 from; copies of the original's intended experience and qualities as they stand, keeping their who
 and when; copies of its factors with no research file, so each one's support starts again as
-assumed; and the record of where it came from, the original product's id and the variation's, as
-text. Every copied record takes an id under the new product, every reference among the copies is
-rewritten to the new ids, and each fingerprint that matched before the split is taken again over the
-copies, so the split makes nothing need a look that did not before. Principle uses, product choices,
-research notes, explorations and their reports stay with the original."""
+assumed; copies of every element as it stands, retired ones and histories included, the elements a
+shaping point of the skeleton concerns among them (DEC-007); and the record of where it came from,
+the original product's id and the variation's, as text. Every copied record takes an id under the
+new product, every reference among the copies is rewritten to the new ids, and each fingerprint that
+matched before the split is taken again over the copies, so the split makes nothing need a look that
+did not before. Principle uses, product choices, research notes, explorations and their reports stay
+with the original."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from _lib import fingerprint, ids, layout, numbering, shaping
+from _lib import elements, fingerprint, ids, kinds, layout, numbering, shaping
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping
+from _lib.references import retargeted
 
 
 @dataclass(frozen=True)
@@ -43,30 +46,8 @@ def taken(
     named = ids.named(variation_id)
     product = named.product if named is not None and named.product else ""
     placed = shaping.taking_part(shaping.whole_skeleton(held, variation_id, upto))
-    kept_numbers = numbering.kept(held)
-    given = held.numbered()
-    renamed: dict[str, str] = {}
-    numbers: dict[str, int] = {}
-    groups = (
-        (ids.FACTOR_KIND, list(held.of_product(product, ids.FACTOR_NAMESPACE))),
-        (ids.QUALITY_KIND, list(held.of_product(product, ids.QUALITY_NAMESPACE))),
-    )
-    for short, old_ids in groups:
-        base = numbering.next_number(kept_numbers, given, ids.numbering_of(new, short))
-        for offset, old in enumerate(old_ids):
-            renamed[old] = ids.numbered_id(new, short, base + offset)
-        if old_ids:
-            numbers[ids.numbering_of(new, short)] = base + len(old_ids) - 1
-    point_numbering = ids.numbering_of(new, ids.SHAPING_POINT_KIND)
-    base = numbering.next_number(kept_numbers, given, point_numbering)
-    for offset, each in enumerate(placed):
-        slug = ids.slug_of(each.point) or "point"
-        renamed[each.point] = ids.slugged_id(new, ids.SHAPING_POINT_KIND, base + offset, slug)
-    if placed:
-        numbers[point_numbering] = base + len(placed) - 1
+    renamed, numbers = _renumbered(held, product, placed, new)
     experience = held.of_kind(ids.EXPERIENCE_NAMESPACE).get(ids.experience_id(product))
-    if experience is not None:
-        renamed[ids.experience_id(product)] = ids.experience_id(new)
     copies: dict[str, Record] = {}
     folder = layout.product_folder(held.location, new)
     for factor_id in held.of_product(product, ids.FACTOR_NAMESPACE):
@@ -90,9 +71,47 @@ def taken(
         _copy(copies, folder, renamed[quality_id], {**data, "id": renamed[quality_id]})
     for each in placed:
         _copy(copies, folder, renamed[each.point], _point(held, each, renamed, copies))
+    for old, record in elements.of_product(held, product).items():
+        data = retargeted({**record.data, "id": renamed[old]}, _to_copies(held, renamed))
+        _copy(copies, folder, renamed[old], data)
     split_from = ids.split_from_id(new)
     _copy(copies, folder, split_from, {**origin, "id": split_from})
     return Split(list(copies.values()), numbers)
+
+
+def _renumbered(
+    held: Holdings, product: str, placed: list[shaping.Placed], new: str
+) -> tuple[dict[str, str], dict[str, int]]:
+    """The id each copied record takes under `new`, by the one it has, each kind numbered on from
+    the numbers `new` gave before, its slug or its name kept; and the highest number given in each
+    numbering of `new`."""
+    kept_numbers, given = numbering.kept(held), held.numbered()
+    renamed: dict[str, str] = {}
+    if ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE):
+        renamed[ids.experience_id(product)] = ids.experience_id(new)
+    numbers: dict[str, int] = {}
+    groups: tuple[tuple[str, dict[str, str]], ...] = (
+        (ids.FACTOR_KIND, dict.fromkeys(held.of_product(product, ids.FACTOR_NAMESPACE), "")),
+        (ids.QUALITY_KIND, dict.fromkeys(held.of_product(product, ids.QUALITY_NAMESPACE), "")),
+        (ids.SHAPING_POINT_KIND, {each.point: ids.slug_of(each.point) or "" for each in placed}),
+        (
+            ids.ELEMENT_KIND,
+            {
+                old: elements.name_of(record.data)
+                for old, record in elements.of_product(held, product).items()
+            },
+        ),
+    )
+    for short, slugs in groups:
+        if not slugs:
+            continue
+        own = ids.numbering_of(new, short)
+        first = numbering.next_number(kept_numbers, given, own)
+        for number, (old, slug) in enumerate(slugs.items(), first):
+            plain = ids.numbered_id(new, short, number)
+            renamed[old] = f"{plain}-{slug}" if slug else plain
+        numbers[own] = first + len(slugs) - 1
+    return renamed, numbers
 
 
 def _record(held: Holdings, record_id: str) -> Mapping[str, Any]:
@@ -104,16 +123,29 @@ def _copy(copies: dict[str, Record], folder: str, record_id: str, data: Mapping[
     copies[record_id] = Record(f"{folder}/{record_id}{layout.SUFFIX}", dict(data))
 
 
+def _to_copies(held: Holdings, renamed: Mapping[str, str]) -> Callable[[str], str]:
+    """The id of the copy of the record an id names, or that id where the record is not copied, as a
+    principle, which is the repository's, is not."""
+
+    def copied(named: str) -> str:
+        element = held.element(named)
+        return renamed.get(str(element.data["id"]) if element is not None else named, named)
+
+    return copied
+
+
 def _point(
     held: Holdings, placed: shaping.Placed, renamed: Mapping[str, str], copies: Mapping[str, Record]
 ) -> dict[str, Any]:
-    """The copy of a shaping point of the whole skeleton: its question and options, its state as
-    the skeleton was read, with who and when, its qualities and fingerprints taken over the copies,
-    and the id of the point it came from, as text; a skeleton point, informed by nothing."""
+    """The copy of a shaping point of the whole skeleton: its question and options, its state as the
+    skeleton was read, with who and when, its qualities and fingerprints taken over the copies, the
+    copies of the elements it concerns, and the id of the point it came from, as text; a skeleton
+    point, informed by nothing."""
     data = placed.record.data
     state = _rewritten(dict(placed.state.entry), shaping.QUALITIES, ids.QUALITY_NAMESPACE, renamed)
     state = _retaken(held, state, renamed, copies)
     options = shaping.options_of(data)
+    concerned = kinds.CONCERNS.content({ids.ELEMENT_NAMESPACE: kinds.CONCERNS.ids(data)})
     return {
         "pkit_schema": layout.SHAPING_POINT,
         "schema_version": 1,
@@ -121,6 +153,7 @@ def _point(
         shaping.CAME_FROM: placed.point,
         shaping.QUESTION: data.get(shaping.QUESTION),
         **({shaping.OPTIONS: options} if options else {}),
+        **retargeted(concerned, _to_copies(held, renamed)),
         shaping.STATES: [state],
     }
 

@@ -28,6 +28,7 @@ metadata:
     - pkit product shaping point set-aside
     - pkit product shaping point reopen
     - pkit product shaping point add
+    - pkit product shaping point drop-element
     - pkit product shaping variation new
     - pkit product shaping variation set-aside
     - pkit product shaping variation try-again
@@ -54,6 +55,7 @@ reads:
     - .pkit/capabilities/product-development/decisions/DEC-004-product-guide.md
     - .pkit/capabilities/product-development/decisions/DEC-005-field-exploration.md
     - .pkit/capabilities/product-development/decisions/DEC-006-shaping-a-product.md
+    - .pkit/capabilities/product-development/decisions/DEC-007-sketching-elements.md
     - .pkit/capabilities/product-development/README.md
 ---
 
@@ -69,7 +71,7 @@ The capability splits the work three ways ([product-development:DEC-001-product-
 
 How a project's files are kept is [product-development:DEC-002-product-data-model], and how research is saved and waits on the person is [product-development:DEC-003-product-research]; how a field is explored through an exploration and its reports is [product-development:DEC-005-field-exploration]; how a product is shaped, one question at a time over a skeleton its variations share, is [product-development:DEC-006-shaping-a-product]. Whose answer an agent that follows this skill records, and how it explains the chain, is [product-development:DEC-004-product-guide] points 5 and 9. Every command, file and check is in `.pkit/capabilities/product-development/README.md`.
 
-This release holds principles, and products with their context, intended experience, qualities, shaping, principle uses and product choices, with the person's verdict on each study cited for a principle or a factor. It shows what needs a look and which product choices are at risk, and takes the person's confirmation that a record or a verdict still holds. On the person's yes, the capability's researcher looks into a principle or a factor on the web and saves a note beside it, which waits on their verdicts, or answers a part of an exploration with a report, which waits until they set it aside. The rest of the chain, experience tests and the lean-business experiments linked to a principle use, comes in later releases: explain it where asked, as "Explaining the chain" below says, and record nothing of it.
+This release holds principles, and products with their context, intended experience, qualities, shaping, principle uses and product choices, with the person's verdict on each study cited for a principle or a factor. It shows what needs a look and which product choices are at risk, and takes the person's confirmation that a record or a verdict still holds. On the person's yes, the capability's researcher looks into a principle or a factor on the web and saves a note beside it, which waits on their verdicts, or answers a part of an exploration with a report, which waits until they set it aside. It keeps a product's element tree too, written through the `pkit product element` commands on the person's yes ([product-development:DEC-007-sketching-elements] point 3; the README, "The element tree"); drafting it with the person gets a step of its own once this capability sketches. The rest of the chain, experience tests and the lean-business experiments linked to a principle use, comes in later releases: explain it where asked, as "Explaining the chain" below says, and record nothing of it.
 
 ## Acceptance gate
 
