@@ -1,7 +1,7 @@
 """What the commands that write a product's sketch requests share (product-development DEC-007 point
 5): what a request serves; the elements it draws and those its behaviour notes name, none of them
 retired, and each a note names among those the request brings; its annotations and its notes, each
-with its number; and a start of a sketcher, which
+with its number; and a start of a sketcher, refused where the page could no longer be saved, which
 keeps the fingerprint of the shaping point or the variation the request serves, and, for each
 element it brings, its words as they stand and the fingerprints of its words and of its place, held
 by the element's number, so a rename makes nothing kept here stale (DEC-008 point 7)."""
@@ -97,6 +97,41 @@ def still_open(request_id: str, data: Mapping[str, Any]) -> None:
             f"the sketch request `{request_id}` is {shaping.called(state)}: write a new one, "
             f"`pkit product sketch request new`"
         )
+
+
+def still_drawable(held: Holdings, product: str, request_id: str, data: Mapping[str, Any]) -> None:
+    """Refuse a request, `data`, whose page could no longer be saved, as the element tree of
+    `product` now stands: one that asks to draw an element since retired, or whose note names one
+    retired or no longer among those the request brings. Names each. A retired element that only a
+    branch brings refuses nothing, since the sketcher does not draw it."""
+    lost = [
+        f"`{element_id}` {gone}"
+        for element_id in kinds.DRAWS.ids(data)
+        if (gone := _gone(held, element_id))
+    ]
+    brought = requests.brought(held, product, data)
+    for note in requests.notes(data):
+        for element_id in kinds.INVOLVES.ids(note):
+            gone = _gone(held, element_id)
+            if gone is None and element_id not in brought:
+                gone = "is no longer among the elements the request brings"
+            if gone is not None:
+                number = note.get(requests.NUMBER)
+                lost.append(f"`{element_id}`, which behaviour note {number} names, {gone}")
+    if lost:
+        raise Refused(
+            f"nothing drawn from the sketch request `{request_id}` could be saved any more: "
+            f"{'; '.join(lost)}. Withdraw it, `pkit product sketch request withdraw {request_id}`, "
+            f"and ask again, `pkit product sketch request new {product}`"
+        )
+
+
+def _gone(held: Holdings, element_id: str) -> str | None:
+    """Why the element `element_id` can be drawn no more, or None where it can."""
+    record = held.element(element_id)
+    if record is None:
+        return "is held no longer"
+    return "is retired" if elements.is_retired(record.data) else None
 
 
 def started(

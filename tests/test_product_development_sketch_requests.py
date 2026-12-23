@@ -2,8 +2,9 @@
 written, withdrawn and given each start of a sketcher only on the person's word; its annotations and
 behaviour notes numbered; each refusal made when it is written; a start keeping, by each element's
 number, the words and the two fingerprints of every element the request brings, which no rename
-makes stale, and the fingerprint of the shaping point or the variation it serves (DEC-008 point 7);
-`show` and `status`; and the check's findings (DEC-002 point 11)."""
+makes stale, and the fingerprint of the shaping point or the variation it serves (DEC-008 point 7),
+and refused where the page could no longer be saved; `show` and `status`; and the check's findings
+(DEC-002 point 11)."""
 
 from __future__ import annotations
 
@@ -386,6 +387,63 @@ def test_a_split_makes_nothing_a_start_keeps_of_what_it_serves_stale(
     assert served(here, POINT) == on_point
     assert served(here, "cargo--sp-001-how-to-book") == on_point
     assert errors(here) == []
+
+
+def test_a_start_is_refused_where_an_element_to_draw_was_retired(here: World) -> None:
+    ok(here, "sketch_request_new", *asking(SCREEN, NOTICE, RIDER), DECIDED)
+    ok(here, "element_retire", SCREEN, *WHY, DECIDED)
+    ok(here, "element_retire", NOTICE, *WHY, DECIDED)
+
+    said = refused(here, "sketch_request_record_start", REQUEST, *SKETCHER, DECIDED)
+
+    assert f"`{SCREEN}` is retired" in said and f"`{NOTICE}` is retired" in said
+    assert RIDER not in said
+    assert f"sketch request withdraw {REQUEST}" in said and "sketch request new" in said
+
+
+def test_a_start_is_refused_where_a_note_names_an_element_no_longer_brought(here: World) -> None:
+    ok(
+        here,
+        "element_new",
+        PRODUCT,
+        *("--name", "price-tag", "--mark", "product"),
+        *("--purpose", "Says the price", "--container", SCREEN),
+        DECIDED,
+    )
+    tag = f"{PRODUCT}--el-006-price-tag"
+    notes = (
+        *("--note", "Choosing a slot books it", SCREEN, PICKER),
+        *("--note", "The price follows the slot", PICKER, tag),
+    )
+    requested(here, *notes)
+    ok(here, "element_move", PICKER, "--container", PHONE, *WHY, DECIDED)
+    ok(here, "element_retire", tag, *WHY, DECIDED)
+
+    said = refused(here, "sketch_request_record_start", REQUEST, *SKETCHER, DECIDED)
+
+    assert f"`{PICKER}`, which behaviour note 1 names, is no longer among" in said
+    assert f"`{PICKER}`, which behaviour note 2 names, is no longer among" in said
+    assert f"`{tag}`, which behaviour note 2 names, is retired" in said
+    assert SCREEN not in said
+    assert f"sketch request withdraw {REQUEST}" in said
+
+
+@pytest.mark.parametrize("lost", [NOTICE, VARIATION])
+def test_a_start_is_refused_where_a_file_the_request_names_is_gone(here: World, lost: str) -> None:
+    ok(here, "sketch_request_new", *asking(SCREEN, NOTICE, serves=VARIATION), DECIDED)
+    (here.root / file_of(lost)).unlink()
+
+    said = refused(here, "sketch_request_record_start", REQUEST, *SKETCHER, DECIDED)
+    assert f"`{lost}`" in said
+
+
+def test_a_start_is_made_where_a_retired_element_lies_deeper_and_no_note_names_it(
+    here: World,
+) -> None:
+    requested(here, "--note", "The rider books here", SCREEN)
+    ok(here, "element_retire", PICKER, *WHY, DECIDED)
+
+    assert [each["number"] for each in started(here)["brought"]] == [3, 4]
 
 
 def test_a_sketchers_name_of_another_form_is_refused(here: World) -> None:

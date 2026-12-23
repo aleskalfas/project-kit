@@ -12,7 +12,8 @@ fingerprint of the shaping point or the variation the request serves; and, for e
 request brings, held by the element's number, its purpose and how it works as they stand, which the
 page's outline will show, and the fingerprints of its words and of its place (DEC-008 point 7). It
 starts no agent. A request may be started on again, and each start is kept. Refused for a request
-the location does not hold, one withdrawn, and a name of another form than an
+the location does not hold, one withdrawn, one whose page could no longer be saved, since an element
+it names was retired or a note names one it no longer brings, and a name of another form than an
 agent's. The person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
@@ -58,6 +59,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     with recording.acting_on(ctx.root, args.id, ids.SKETCH_REQUEST_NAMESPACE) as acted:
         data = acted.record.data
         sketch_request_writes.still_open(acted.id, data)
+        sketch_request_writes.still_drawable(acted.held, acted.product, acted.id, data)
         start = sketch_request_writes.started(ctx, acted.held, acted.product, data, sketcher)
         starts = [*requests.starts(data), start]
         acted.files.put(acted.record.rel, {**data, requests.STARTS: starts})
