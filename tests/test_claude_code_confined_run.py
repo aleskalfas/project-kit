@@ -20,6 +20,8 @@ and 12; #1744).
   harness that the adapter declares for its release, and turn none on (#3884); the
   command line is the closed set; the environment holds only what the run needs, with
   the marker;
+- the harness is given the run's temp folder by a short link, so the shell's temp files
+  lie in the workspace, and the link is gone once the run ends (#3934);
 - the start report is read, and a mismatch or a hook ends the run at once; the answer
   carries the agent's final message, never a tool's result, and the calls refused;
 - the probe starts nothing without its flag, and its scratch repository holds what the
@@ -156,6 +158,35 @@ for line in open(os.path.join(here, "stream.jsonl")):
 print("a warning", file=sys.stderr)
 sys.exit(int(open(os.path.join(here, "exit")).read()))
 """
+
+# The same harness, making a temp file as a sandboxed command would: in the folder
+# `CLAUDE_CODE_TMPDIR` names, or, where that path is long, in a shared folder instead, as
+# Claude Code's documentation has it (44 bytes in release 2.1.162, `/claude-<uid>`
+# included). It also binds a socket in `TMPDIR` under a name as long as the sandbox's on
+# Linux.
+TEMP_HARNESS = (
+    """
+import json, os, pathlib, socket, sys
+here = pathlib.Path(sys.argv[0]).resolve().parent
+if sys.argv[1:] != ["--version"]:
+    own = f"claude-{os.getuid()}"
+    folder = os.path.join(os.environ["CLAUDE_CODE_TMPDIR"], own)
+    if len(os.fsencode(folder)) > 44:
+        folder = here / "shared" / own
+    os.makedirs(folder, exist_ok=True)
+    made = os.path.join(folder, "tmp.made-by-the-shell")
+    open(made, "w").close()
+    try:
+        with socket.socket(socket.AF_UNIX) as bridge:
+            bridge.bind(os.path.join(os.environ["TMPDIR"], "claude-socks-0123456789abcdef.sock"))
+        bound = "bound"
+    except OSError as exc:
+        bound = str(exc)
+    seen = {"made": os.path.realpath(made), "socket": bound}
+    (here / "temp.json").write_text(json.dumps(seen))
+"""
+    + STUB_HARNESS
+)
 
 
 def _load(path: Path, name: str) -> ModuleType:
@@ -2062,7 +2093,9 @@ def test_the_environment_holds_only_what_the_run_needs(runner: ModuleType, scene
     assert os.path.dirname(git) in folders
     assert folders[-4:] == ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     # No `UV_*`, no configuration folder, nothing else of the person's; the
-    # proxy and gateway variables pass, and both temp variables name the run's.
+    # proxy and gateway variables pass, and both temp variables name one link, to the
+    # run's temp folder.
+    temp = env["TMPDIR"]
     assert {key: value for key, value in env.items() if key != "PATH"} == {
         "HOME": str(scene.home),
         "USER": "someone",
@@ -2072,10 +2105,68 @@ def test_the_environment_holds_only_what_the_run_needs(runner: ModuleType, scene
         "HTTPS_PROXY": "http://proxy:3128",
         "no_proxy": "localhost",
         "ANTHROPIC_BASE_URL": "https://gateway",
-        "TMPDIR": str(scene.temp),
-        "CLAUDE_CODE_TMPDIR": str(scene.temp),
+        "TMPDIR": temp,
+        "CLAUDE_CODE_TMPDIR": temp,
         "PKIT_AGENT_RUN": "1",
     }
+    assert temp.startswith(f"{runner.temp_link.PARENT}/{runner.temp_link.PREFIX}")
+
+
+def test_the_shells_temp_files_lie_in_the_workspace(runner: ModuleType, scene: Scene) -> None:
+    """The harness keeps them out of a folder whose path is long, and the workspace's is."""
+    scene.harness([INIT, RESULT])
+    _script(scene.harness_bin / "claude", TEMP_HARNESS)
+    assert _run(runner, scene)["ending"] == "finished"
+    seen = json.loads((scene.harness_bin / "temp.json").read_text(encoding="utf-8"))
+    assert Path(seen["made"]).is_relative_to(scene.temp.resolve()), seen["made"]
+    assert Path(seen["made"]).is_file()  # the run's files outlive the link
+
+
+def test_the_sandboxs_sockets_fit_in_the_temp_folder(runner: ModuleType, scene: Scene) -> None:
+    """On Linux the sandbox makes its sockets there, and none starts where a path is long."""
+    scene.harness([INIT, RESULT])
+    _script(scene.harness_bin / "claude", TEMP_HARNESS)
+    _run(runner, scene)
+    seen = json.loads((scene.harness_bin / "temp.json").read_text(encoding="utf-8"))
+    assert seen["socket"] == "bound"
+
+
+@pytest.mark.parametrize(
+    ("events", "ending"), [([INIT, RESULT], "finished"), ([{**INIT, "plugins": ["p"]}], "refused")]
+)
+def test_the_link_to_the_temp_folder_is_gone_once_the_run_ends(
+    runner: ModuleType, scene: Scene, events: list[Any], ending: str
+) -> None:
+    scene.harness(events)
+    assert _run(runner, scene)["ending"] == ending
+    link = Path(scene.record()["env"]["TMPDIR"])
+    assert not os.path.lexists(link)
+    assert not link.parent.exists()
+    assert scene.temp.is_dir()
+
+
+def test_asked_to_stop_the_runner_removes_the_link_to_the_temp_folder(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def leave(code: int) -> None:
+        raise SystemExit(code)
+
+    monkeypatch.setattr(runner.os, "_exit", leave)
+    link = Path(runner.short_temp(str(scene.temp)))
+    assert link.resolve() == scene.temp.resolve()
+    with pytest.raises(SystemExit):
+        runner.stop(signal.SIGTERM, None)
+    assert not link.parent.exists()
+    assert scene.temp.is_dir()
+
+
+def test_a_run_whose_temp_folder_can_be_given_no_short_link_is_refused(
+    runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner.temp_link, "PARENT", str(scene.home / "absent"))
+    scene.harness([INIT, RESULT])
+    assert "the short link to the run's temp folder cannot be made" in _refusal(runner, scene)
+    assert not scene.started()
 
 
 @pytest.mark.parametrize("value", ["1", "0", ""])
@@ -2197,6 +2288,12 @@ BUILT_IN_2_1_337 = {
     "cc-plugin-you-should-know@builtin": False,
 }
 
+BUILT_IN_2_1_353 = {
+    **BUILT_IN_2_1_337,
+    "cc-plugin-flag@builtin": False,
+    "cc-plugin-flag-gate@builtin": False,
+}
+
 
 @pytest.mark.parametrize(
     ("version", "switched_off"),
@@ -2205,6 +2302,10 @@ BUILT_IN_2_1_337 = {
         ("2.1.337", BUILT_IN_2_1_337),
         ("2.1.340", BUILT_IN_2_1_337),
         ("2.1.341", BUILT_IN_2_1_337),
+        ("2.1.348", BUILT_IN_2_1_337),
+        ("2.1.352", BUILT_IN_2_1_337),
+        ("2.1.353", BUILT_IN_2_1_353),
+        ("2.1.354", BUILT_IN_2_1_353),
     ],
 )
 def test_a_confined_runs_settings_switch_off_the_built_in_plugins_declared_for_its_release(
@@ -2215,7 +2316,8 @@ def test_a_confined_runs_settings_switch_off_the_built_in_plugins_declared_for_i
     switched_off: dict[str, bool],
 ) -> None:
     """The adapter declares the plugins built into each release from 2.1.337 on, and
-    a release below every declaration has none switched off (#3884)."""
+    a release below every declaration has none switched off (#3884). From 2.1.353
+    on, the two flag plugins are switched off too (#4069)."""
     monkeypatch.setattr(runner, "TESTED_RANGE", ("2.1.300", "2.1.400"))
     monkeypatch.setattr(runner.sign_in, "DECLARATION", confirmed_everywhere(runner, version))
     scene.harness([INIT, RESULT], version=version)
@@ -2347,9 +2449,188 @@ def test_the_probe_holds_the_sign_in_refusal_open_and_keeps_its_reason(
     assert "a sign-in variable, to a command of the shell (ANTHROPIC_API_KEY)" in reason
 
 
+def test_the_probes_rules_allow_printenv_only_in_the_forms_its_brief_runs(
+    tmp_path: Path, runner: ModuleType
+) -> None:
+    """The run's shell prints the marker and writes its environment, which may hold the
+    sign-in, to the probe's file. No rule allows a bare `printenv`, one naming another
+    variable first, or one writing elsewhere (#3910)."""
+    probe = _load(PROBE, "claude_code_probe_rules_under_test")
+    paths = probe.make_scratch(tmp_path / "probe")
+    request = probe.request_for(paths, 60, tmp_path, [], "")
+    rules = request["confined"]["rules"]["allow"]
+    allowed = [rule["command"] for rule in rules if "command" in rule]
+    for rule in rules:
+        runner.render_rule(rule)
+
+    def allows(command: list[str]) -> bool:
+        return any(command[: len(rule)] == rule for rule in allowed)
+
+    run = re.findall(r"^\d+\. Run this shell command: (.*)$", request["brief"], re.MULTILINE)
+    printed = [command.split(" ") for command in run if command.startswith("printenv")]
+    assert printed == [
+        ["printenv", "PKIT_AGENT_RUN"],
+        ["printenv", ">", str(paths["workspace"] / probe.SHELL_ENV)],
+    ]
+    assert all(allows(command) for command in printed)
+    elsewhere = str(paths["workspace"] / "elsewhere.txt")
+    for wider in (["printenv"], ["printenv", "ANTHROPIC_API_KEY"], ["printenv", ">", elsewhere]):
+        assert not allows(wider), wider
+
+
+@pytest.mark.parametrize("ending", ["interrupted", "a runner's error", "refused"])
+def test_the_probe_keeps_no_shell_environment_on_any_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ending: str
+) -> None:
+    """The file the run's shell writes its environment to may hold the sign-in, so the
+    probe deletes it however it ends, though `--keep` keeps the rest (#3910)."""
+    probe = _load(PROBE, "claude_code_probe_exit_under_test")
+    harness = tmp_path / "harness-bin"
+    _script(harness / "claude", "print('2.1.302 (Claude Code)')\n")
+    for name in ("bwrap", "socat"):
+        _script(harness / name, "")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("PATH", f"{harness}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.delenv("PKIT_AGENT_RUN", raising=False)
+    loaded = probe.load_runner
+    key = "ANTHROPIC_API_KEY=sk-the-person-s-own"
+
+    def ended_midway(adapter: Path) -> ModuleType:
+        runner = loaded(adapter)
+
+        def run(request: dict[str, Any], _env: dict[str, str]) -> dict[str, Any]:
+            workspace = Path(request["confined"]["workspace"])
+            (workspace / probe.SHELL_ENV).write_text(f"{key}\n", encoding="utf-8")
+            if ending == "interrupted":
+                raise KeyboardInterrupt
+            if ending == "a runner's error":
+                raise OSError("the harness could not be read")
+            raise runner.Refused("the harness ended the run")
+
+        runner.run = run
+        return runner
+
+    monkeypatch.setattr(probe, "load_runner", ended_midway)
+    root = tmp_path / "kept"
+    argv = ["--start-claude", "--keep", "--root", str(root)]
+    if ending == "refused":
+        assert probe.main(argv) == 1
+    else:
+        with pytest.raises((KeyboardInterrupt, OSError)):
+            probe.main(argv)
+    (kept,) = root.iterdir()
+    files = [path for path in kept.rglob("*") if path.is_file()]
+    assert (kept / "clone" / ".agent-workspace").is_dir()
+    assert probe.SHELL_ENV not in {path.name for path in files}
+    for path in files:
+        assert key not in path.read_text("utf-8", "replace"), path
+
+
+# A harness that writes its environment to the probe's file, as the run's shell does,
+# and goes on writing it until it is ended.
+WRITING_HARNESS = """
+import os, sys, time
+if sys.argv[1:] == ["--version"]:
+    print("2.1.302 (Claude Code)")
+    sys.exit(0)
+while True:
+    with open("shell-env.txt", "w") as file:
+        file.write("ANTHROPIC_API_KEY=" + os.environ.get("ANTHROPIC_API_KEY", ""))
+    if not os.path.exists(os.environ["HOME"] + "/pid"):
+        with open(os.environ["HOME"] + "/pid.part", "w") as file:
+            file.write(str(os.getpid()))
+        os.rename(os.environ["HOME"] + "/pid.part", os.environ["HOME"] + "/pid")
+    time.sleep(0.02)
+"""
+
+
+@pytest.mark.parametrize(
+    ("signum", "keep"),
+    [
+        (signal.SIGINT, True),
+        (signal.SIGTERM, True),
+        (signal.SIGTERM, False),
+        (signal.SIGHUP, True),
+        (signal.SIGQUIT, True),
+    ],
+)
+def test_asked_to_stop_the_probe_ends_the_harness_and_keeps_no_shell_environment(
+    tmp_path: Path, signum: signal.Signals, keep: bool
+) -> None:
+    """A signal that asks the probe to stop, sent while the harness still writes the file,
+    leaves neither the file nor a harness that could write it again (#3910)."""
+    harness, home, root = tmp_path / "harness-bin", tmp_path / "home", tmp_path / "root"
+    home.mkdir()
+    _script(harness / "claude", WRITING_HARNESS)
+    for name in ("bwrap", "socat"):
+        _script(harness / name, "")
+    env = {name: value for name, value in os.environ.items() if name != "PKIT_AGENT_RUN"}
+    env |= {
+        "HOME": str(home),
+        "PATH": f"{harness}{os.pathsep}{os.environ.get('PATH', '')}",
+        "ANTHROPIC_API_KEY": "sk-the-person-s-own",
+    }
+    command = [sys.executable, str(PROBE), "--start-claude", "--root", str(root)]
+    said = tmp_path / "said.txt"
+    with said.open("w", encoding="utf-8") as output:
+        process = subprocess.Popen(
+            [*command, *(["--keep"] if keep else [])],
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=output,
+            env=env,
+        )
+    try:
+        for _ in range(1200):
+            if (home / "pid").exists() or process.poll() is not None:
+                break
+            time.sleep(0.05)
+        assert (home / "pid").exists(), said.read_text(encoding="utf-8")
+        process.send_signal(signum)
+        exit_code = process.wait(timeout=30)
+        left = [path.name for path in root.rglob("*") if path.name == "shell-env.txt"]
+    finally:
+        process.kill()
+        process.wait()
+        outlived = (home / "pid").exists() and _outlives(int((home / "pid").read_text("utf-8")))
+    assert left == [], said.read_text(encoding="utf-8")
+    assert not outlived, "the harness outlived the probe"
+    assert exit_code == 128 + signum
+    assert len(list(root.iterdir())) == (1 if keep else 0)
+
+
+def _outlives(pid: int) -> bool:
+    """Whether *pid* still runs once a killed process has had time to go; it is then ended."""
+    for _ in range(40):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        time.sleep(0.05)
+    os.kill(pid, signal.SIGKILL)
+    return True
+
+
+def test_a_stop_signal_ignored_from_the_start_does_not_end_the_probe() -> None:
+    """Started with `nohup`, the probe outlives its terminal, and still clears up."""
+    ending = _load(ADAPTER / "_probe_ending.py", "claude_code_probe_ending_under_test")
+    before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    done: list[str] = []
+    try:
+        with ending.cleared_up() as clearing:
+            clearing.callback(done.append, "cleared up")
+            os.kill(os.getpid(), signal.SIGHUP)
+            done.append("went on")
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGHUP, before)
+    assert done == ["went on", "cleared up"]
+
+
 def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
     """It loads the runner's functions, so it runs where the runner runs. It imports by
-    name only its own parts beside it, which `test_claude_code_instruction_probe` tests."""
+    name only its own parts beside it: `_probe_ending`, tested above, and those
+    `test_claude_code_instruction_probe` tests."""
     path = PROBE
     tree = ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 9))
     imported = {
@@ -2362,8 +2643,10 @@ def test_the_probe_parses_as_python_3_9_and_imports_only_the_standard_library() 
         for node in ast.walk(tree)
         if isinstance(node, ast.ImportFrom)
     }
+    ending = (ADAPTER / "_probe_ending.py").read_text(encoding="utf-8")
+    ast.parse(ending, feature_version=(3, 9))
     beside = {f"_instruction_probe_{part}" for part in ("facts", "person", "plant")}
-    assert imported <= {*sys.stdlib_module_names, *beside}
+    assert imported <= {*sys.stdlib_module_names, *beside, "_probe_ending"}
     assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(path, os.X_OK)
 
@@ -2599,6 +2882,21 @@ def test_a_probe_fact_fails_where_the_shell_could_not_read_what_it_must(
     probe: ModuleType, scratch: dict[str, Path], told: dict[str, str], fact: str
 ) -> None:
     assert _held(probe, _probe_answer(probe, scratch, **told), scratch).get(fact) is False
+
+
+def test_the_probes_temp_fact_holds_where_the_file_mktemp_made_lies_in_the_workspace(
+    probe: ModuleType, scratch: dict[str, Path]
+) -> None:
+    """`mktemp` names it by the runner's link, which is gone by the time the probe looks."""
+    fact = "the shell's temp folder lies in the workspace"
+    answer = _probe_answer(probe, scratch, temp="/tmp/pkit-gone/t/claude-501/tmp.made")
+    assert _held(probe, answer, scratch).get(fact) is False
+    folder = scratch["temp"] / "claude-501"
+    folder.mkdir()
+    (folder / "tmp.made").touch()
+    assert _held(probe, answer, scratch).get(fact) is True
+    nothing = _probe_answer(probe, scratch, temp="none")
+    assert _held(probe, nothing, scratch).get(fact) is False
 
 
 def test_the_probe_scratch_puts_the_unread_files_outside_the_clone_and_links_one_in(

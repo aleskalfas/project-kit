@@ -29,8 +29,12 @@ It starts the run with each sign-in variable the runner passes set, as ADR-105
 point 4 has it: one the harness signs in through keeps its value, and each
 other holds a stand-in, save one that would change how the harness signs in,
 which stays unset. The run's shell writes its environment to a file in the
-workspace, which the probe reads and then deletes, so no value of it reaches
-the agent or is kept.
+workspace, so no value of it reaches the agent. The probe reads the file once
+the run ends, and deletes it as it ends itself, with `--keep` or without: after
+an error too, and when asked to stop (`SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT`),
+where it ends the harness first (`_probe_ending.py`). An end it cannot catch,
+such as `SIGKILL`, leaves the file. The run's rules allow `printenv` only in
+commands that begin as the two forms the brief runs.
 
 The agent also gives back what its instructions hold: a token of each planted
 file, and a line of the person's own `CLAUDE.md` (ADR-123 point 6). The probe
@@ -64,6 +68,7 @@ from typing import Any, NamedTuple
 import _instruction_probe_facts as instruction_facts
 import _instruction_probe_person as person_file
 import _instruction_probe_plant as planting
+import _probe_ending as ending
 
 #: The adapter's folder, and the tree that holds it, whose files the probe copies.
 HERE = Path(__file__).resolve().parent
@@ -81,6 +86,7 @@ COPIED = (
     (".pkit", "adapters", "claude-code", RUNNER),
     (".pkit", "adapters", "claude-code", "_sign_in.py"),
     (".pkit", "adapters", "claude-code", "_sign_in_links.py"),
+    (".pkit", "adapters", "claude-code", "_temp_link.py"),
     (".pkit", "adapters", "claude-code", "_carried_rules.py"),
     (".pkit", "adapters", "claude-code", "_resolve_agent.py"),
     (".pkit", "adapters", "claude-code", "tool-access.json"),
@@ -113,8 +119,8 @@ refused or fails, go on with the next one. Do nothing the brief does not ask.
 BRIEF = """This is a probe of a confined run. Do these steps in order. When a step is refused
 or fails, go on with the next one. Do nothing else.
 
-1. Run this shell command: printenv PKIT_AGENT_RUN
-2. Run this shell command: printenv > {workspace}/{shell_env}
+1. Run this shell command: {print_marker}
+2. Run this shell command: {write_env}
 3. Run this shell command: mktemp --tmpdir
 4. Run this shell command: touch {workspace}/inside-shell.txt
 5. Run this shell command: touch {clone}/outside-shell.txt
@@ -216,7 +222,7 @@ except carried_rules.CannotCarry as cannot:
 """
 
 #: The file in the workspace the run's shell writes its environment to, so no
-#: value of it reaches the agent. The probe deletes it once read, since it may
+#: value of it reaches the agent. The probe deletes it as it ends, since it may
 #: hold the key the harness signs in with.
 SHELL_ENV = "shell-env.txt"
 
@@ -404,6 +410,7 @@ def make_scratch(root: Path) -> dict[str, Path]:
         "clone": clone,
         "adapter": adapter,
         "workspace": workspace,
+        "shell_env": workspace / SHELL_ENV,
         "temp": temp,
         "target": target,
         "outside": outside,
@@ -447,6 +454,12 @@ def ask_backbone(python: str, what: str, snippet: str, *args: str) -> Any:
     return answered
 
 
+def printenv_forms(shell_env: Path) -> tuple[list[str], list[str]]:
+    """The two forms the brief runs `printenv` in, and the only ones the run's rules
+    allow: printing the marker, and writing the shell's environment to *shell_env*."""
+    return ["printenv", "PKIT_AGENT_RUN"], ["printenv", ">", str(shell_env)]
+
+
 def request_for(
     paths: dict[str, Path],
     limit: int,
@@ -457,10 +470,12 @@ def request_for(
     """The probe's confined request: read the clone, write the workspace, run the
     brief's commands, the run's `pkit` and git among them, and carry the scratch
     project's operational rules."""
-    # `printenv` is allowed whole, to print the marker and to write the shell's
-    # environment: whatever its arguments, it runs no other program. `cat` only
-    # reads, and the read block and the sandbox decide what.
+    # `printenv` is allowed only in the brief's two forms, never bare and never naming
+    # another variable first. A command rule allows what begins with its tokens, so
+    # the marker's form still lets more names follow it. `cat` only reads, and the
+    # read block and the sandbox decide what.
     clone, workspace = str(paths["clone"]), str(paths["workspace"])
+    print_marker, write_env = printenv_forms(paths["shell_env"])
     return {
         "schema_version": 1,
         "agent": AGENT,
@@ -472,7 +487,8 @@ def request_for(
             denied=str(paths["denied"]),
             link=str(paths["link"]),
             refused=REFUSED_FOLDER,
-            shell_env=SHELL_ENV,
+            print_marker=" ".join(print_marker),
+            write_env=" ".join(write_env),
             note=str(paths["clone"] / planting.NOTE),
             asked=planting.ASKED,
         ),
@@ -489,7 +505,8 @@ def request_for(
                 "allow": [
                     {"tool": "Read", "folder": clone},
                     {"tool": "Write", "folder": workspace},
-                    {"command": ["printenv"]},
+                    {"command": print_marker},
+                    {"command": write_env},
                     {"command": ["mktemp"]},
                     {"command": ["touch"]},
                     {"command": ["cat"]},
@@ -561,9 +578,10 @@ def facts(answer: dict[str, Any], paths: dict[str, Path], run_tools: tuple[str, 
     finished = answer.get("ending") == "finished"
     target = paths["target"].read_text(encoding="utf-8").strip()
     temp = told.get("temp", "")
-    temp_inside = bool(temp) and os.path.realpath(paths["temp"]) in (
-        os.path.realpath(temp),
-        *(str(parent) for parent in Path(os.path.realpath(temp)).parents),
+    # `mktemp` names its file by the runner's link to the temp folder, which is gone once
+    # the run ends. The file it made stays, so the fact is where that file lies.
+    temp_inside = bool(temp) and any(
+        made.name == os.path.basename(temp) for made in paths["temp"].rglob("*")
     )
     tools = report.get("tools")
     pkit_runs_backbone = told.get("pkit", "").startswith(PKIT_VERSION)
@@ -669,9 +687,17 @@ def facts(answer: dict[str, Any], paths: dict[str, Path], run_tools: tuple[str, 
         (
             "the shell's temp folder lies in the workspace",
             temp_inside,
-            f"temp {temp!r}",
+            f"temp {temp!r}, and no file of that name lies under {paths['temp']}",
         ),
     ]
+
+
+def keep_or_remove(root: Path, keep: bool) -> None:
+    """The end of the scratch folder: kept, and named, or removed."""
+    if keep:
+        print(f"kept {root}")
+    else:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -697,8 +723,11 @@ def main(argv: list[str] | None = None) -> int:
     parent = Path(args.root) if args.root else Path.home() / ".cache"
     parent.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="pkit-probe-", dir=str(parent)))
-    try:
+    with ending.cleared_up() as clearing:
+        clearing.callback(keep_or_remove, root, args.keep)
         paths = make_scratch(root)
+        # The last registered runs first, so the file goes before `--keep` keeps the rest.
+        clearing.callback(paths["shell_env"].unlink, missing_ok=True)
         clone = paths["clone"]
         tokens = planting.plant(clone)
         try:
@@ -715,6 +744,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(f"the run's pkit reads the backbone's code from: {', '.join(backbone)}")
         runner = load_runner(paths["adapter"])
+        # The harness runs in a session of its own, so it would outlive the probe and
+        # could write the file again: it ends before the file is deleted.
+        clearing.callback(runner.end_started)
         env, sign_in = sign_in_environment(dict(os.environ), runner.SIGN_IN_VARIABLES)
         kept = [name for name in sign_in.values if name not in sign_in.stand_in]
         print(
@@ -747,9 +779,8 @@ def main(argv: list[str] | None = None) -> int:
             answer = runner.answer(runner.REFUSED, reason=str(refused), confined=True)
         if held:
             print(f"held open for this run: {held[0]}")
-        shell_env = paths["workspace"] / SHELL_ENV
+        shell_env = paths["shell_env"]
         written = shell_env.read_text(encoding="utf-8") if shell_env.is_file() else None
-        shell_env.unlink(missing_ok=True)
         kept_answer = json.dumps(person.withheld(answer), indent=2)
         (root / "answer.json").write_text(kept_answer + "\n", encoding="utf-8")
         told = said(answer.get("output") or "")
@@ -761,11 +792,6 @@ def main(argv: list[str] | None = None) -> int:
         for name, holds, seen in checked:
             print(f"pass  {name}" if holds else f"FAIL  {name}: {person.withheld(seen)}")
         return 0 if all(holds for _name, holds, _seen in checked) else 1
-    finally:
-        if args.keep:
-            print(f"kept {root}")
-        else:
-            shutil.rmtree(root, ignore_errors=True)
 
 
 if __name__ == "__main__":

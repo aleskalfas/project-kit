@@ -25,6 +25,10 @@ commands:
     script: scripts/read-floor.py
     help: "Read the floor's project file (DEC-005 point 8) from its text on standard input, and answer it as JSON: {\"floor\": <its content>}, or {\"problem\": <why it cannot be read>} where the text is not YAML or holds a value JSON does not hold. The floor's check, which runs under the bare python3 to keep the active environment, reads the file through it. --json prints that answer; without it, one line. A query: read-only, offline; `pkit sync` provisions its dependencies, so it needs uv on PATH."
     query-contract: true
+  pages:
+    script: scripts/pages.py
+    help: "The pages of good practice and the project's conventions an agent reads for a change, as one commit holds them (ADR-116): the one answer the software-engineer and each reviewer of the panel take. --commit names the commit, such as the change's base a brief names; --head with --base takes the merge base of a head and its base branch, as this clone holds it, so fetch the branch first. Joins the list of pages with the kinds the project declares, and gives each page with its text, its place in the order and the files it binds on, then the project's conventions. Given paths, which need not exist, it names for each the pages that bind on it. --agent asks for the conventions as the agents' overlay names them for that agent; --json prints one document. Exits 0 when resolved and 1 when unresolved, with why and the fix. A query: read-only, offline; it writes only its own folder in the agent workspace, removed when it ends, and `pkit sync` provisions its dependencies, so it needs uv on PATH."
+    query-contract: true
   landing-check:
     script: scripts/landing-check.py
     help: "The floor's check at project-management's landing (DEC-005 point 2; project-management DEC-089 point 2): the command this capability's entry of pkit::work-tracking:landing-checks names, which the backbone's means runs from the root of the tree the landing command runs in. Reads {\"base\", \"head\"}, two full commit ids, on standard input; runs the floor's check on the head as a commit against the base's tip, with the bundles and tools installed in that tree; prints {\"findings\": [...]}, the floor's findings in the point's form, each bundle as the finding's part. Exits 0 whenever it ran the check, whatever it found; 2 on input it cannot read. Writes only its own folder in the agent workspace, as the floor's check does, and removes it when it ends."
@@ -38,8 +42,9 @@ validators:
     command: check-settings
 
 # Connection points (COR-053): the roles this capability provides, the floor's slot
-# it defines under the first (DEC-005 point 4) and the point of pages under the second
-# (DEC-007 point 6). See the README, "The floor of checks" and "The point of pages".
+# it defines under the first (DEC-005 point 4), and the point of pages and the
+# declaration of kinds under the second (DEC-007 point 6, ADR-116). See the README,
+# "The floor of checks", "The point of pages" and "The kinds a project declares".
 connections:
   roles: [pkit::code-checks, pkit::good-practice]
   extension-points:
@@ -48,25 +53,43 @@ connections:
         schema_version: 1
         schema: good-practice-pages.schema.json
         description: >-
-          The pages of good practice the software-engineer and the code-review
-          panel read when they run (DEC-007 point 6), each entry the id of the
-          capability that ships a page and the page's path in the repository.
-          Each agent reads what the point resolves to through `pkit connections
-          resolve`, this capability's page first, then each other page listed,
-          then the project's own conventions, which win where they speak.
-          This capability's page is the default and always takes part, and a
-          capability for a language adds its own. Additive, so a page leaves
-          only through the project's removal override with its reason, and an
-          agent reads no page the point does not list; a filler that cannot
-          answer, or a project file that does not validate, leaves the whole
-          point unresolved, and the agents then read no page: the builder
-          stops and a reviewer withholds its approval.
+          The pages of good practice (DEC-007 point 6), each entry the page's id,
+          its path in the repository, and what it is written for: a kind of
+          software, a language's files, both or neither (ADR-116 point 2). The
+          software-engineer and the code-review panel take their pages from
+          `pkit software-engineering pages`, which joins this list with the kinds
+          the project declares, and read no page that answer does not list. This
+          capability's pages, the general one and one for each kind it names, are
+          the default and always take part, and a capability for a language adds
+          its own. Additive, so a page leaves only through the project's removal
+          override with its reason. A filler that cannot answer, or a project
+          file that does not validate, leaves the whole point unresolved, and the
+          agents then read no page: the builder stops and a reviewer withholds
+          its approval.
         combination: additive
         default:
           participation: always
           value:
             - id: software-engineering
               page: .pkit/capabilities/software-engineering/good-practice.md
+            - id: software-engineering.command-line-tool
+              page: .pkit/capabilities/software-engineering/good-practice/command-line-tool.md
+              kind: command-line-tool
+        inert: fail
+      pkit::good-practice:kinds:
+        schema_version: 1
+        schema: good-practice-kinds.schema.json
+        description: >-
+          The kinds of software a project's code is, such as a command-line tool,
+          each with the files it covers (DEC-013 point 2, ADR-116 point 1). Only a
+          declared kind's pages reach the agents, each binding on that kind's
+          files. The project's own file is the one filler, and a value a
+          capability gives leaves the agents' answer unresolved. With no file the
+          project has no kind, and its agents read the pages written for no kind.
+          The companion schema holds the one list of the kinds' names, and asks a
+          reason for each exclusion. A file that names another kind, or cannot be
+          read, leaves the point unresolved, never empty.
+        combination: single
         inert: fail
       pkit::code-checks:bundles:
         schema_version: 1

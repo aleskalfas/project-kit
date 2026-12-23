@@ -25,7 +25,10 @@
   the agent made no call of says the agent declined it or skipped it;
 - the checks pass the script to the sandbox runtime as its own words;
 - one command runs each form, with the means off and on, through a stub harness, prints
-  each fact, and prints and keeps no real sign-in value.
+  each fact, and prints and keeps no real sign-in value;
+- a working run gives the harness its temp folder by a short link, so the shell's temp
+  files lie in the workspace, and the link is gone once the run ends or is interrupted;
+  the probe checks where the shell's temp file lies (#4074).
 
 A stub harness on a PATH the test builds stands in for `claude`: no real agent starts.
 """
@@ -77,6 +80,9 @@ OUTPUT = importlib.import_module("_sign_in_probe_output")
 HEADER = importlib.import_module("_sign_in_probe_header")
 PARTS = (INSIDE, PERSON, PROXY, SCRATCH, BRIEF, STREAM, FACTS, OUTPUT, HEADER)
 
+# The runner's module of the short link to a run's temp folder.
+TEMP_LINK = importlib.import_module("_temp_link")
+
 REAL_KEY = "sk-real-0123456789abcdef0123456789"
 REAL_FILE_TOKEN = "oauth-real-fedcba9876543210fedcba98"
 
@@ -110,9 +116,13 @@ def _store_tool(folder: Path, held: str) -> Path:
 # environment, less the variables the credential setting denies, reads each file a Read
 # step names, refusing one the setting denies, and answers each Grep step with the file.
 # A working run's hook runs before each call. It prints the stream a run with those
-# calls gives.
+# calls gives. It gives the shell its temp folder as Claude Code's documentation has it:
+# the folder `CLAUDE_CODE_TMPDIR` names, where that path is short (44 bytes in release
+# 2.1.162, `/claude-<uid>` included, or the bytes a `temp-limit` file beside it names),
+# and else a shared folder; and it makes a file there, as the shell would. Where an
+# `interrupt` file lies beside it, it interrupts the probe instead, as a person's Ctrl-C.
 STUB_HARNESS = r"""
-import json, os, re, subprocess, sys
+import json, os, re, signal, subprocess, sys, time
 here = os.path.dirname(os.path.abspath(sys.argv[0]))
 if sys.argv[1:] == ["--version"]:
     print("2.1.999 (Claude Code)")
@@ -120,13 +130,29 @@ if sys.argv[1:] == ["--version"]:
 argv = sys.argv[1:]
 settings = json.loads(argv[argv.index("--settings") + 1])
 brief = sys.stdin.read()
+named = {name: os.environ.get(name) for name in ("TMPDIR", "CLAUDE_CODE_TMPDIR")}
+limit_file = os.path.join(here, "temp-limit")
+limit = int(open(limit_file).read()) if os.path.exists(limit_file) else 44
+own = f"claude-{os.getuid()}"
+shell_temp = os.path.join(named["CLAUDE_CODE_TMPDIR"] or "", own)
+if not named["CLAUDE_CODE_TMPDIR"] or len(os.fsencode(shell_temp)) > limit:
+    shell_temp = os.path.join(here, "shared", own)
+os.makedirs(shell_temp, exist_ok=True)
+made = os.path.join(shell_temp, "tmp.made-by-the-shell")
+open(made, "w").close()
 count = len([name for name in os.listdir(here) if name.startswith("record-")])
 with open(os.path.join(here, f"record-{count}.json"), "w") as handle:
-    json.dump({"settings": settings, "brief": brief, "cwd": os.getcwd()}, handle)
+    json.dump({"settings": settings, "brief": brief, "cwd": os.getcwd(), "temp": named,
+               "made": os.path.realpath(made)}, handle)
+if os.path.exists(os.path.join(here, "interrupt")):
+    os.kill(os.getppid(), signal.SIGINT)
+    time.sleep(2)
+    sys.exit(1)
 credentials = settings["sandbox"].get("credentials", {})
 hidden = {entry["name"] for entry in credentials.get("envVars", [])}
 denied = {os.path.realpath(entry["path"]) for entry in credentials.get("files", [])}
 env = {key: value for key, value in os.environ.items() if key not in hidden}
+env["TMPDIR"] = shell_temp
 hooks = settings.get("hooks", {}).get("PreToolUse", [])
 refused = []
 def emit(event):
@@ -1061,7 +1087,7 @@ def harness_bin(
     adapter = tmp_path / "adapter"
     adapter.mkdir()
     shutil.copy2(RUNNER, adapter / RUNNER.name)
-    for name in ("_sign_in.py", "_sign_in_links.py", "_carried_rules.py"):
+    for name in ("_sign_in.py", "_sign_in_links.py", "_carried_rules.py", "_temp_link.py"):
         shutil.copy2(ADAPTER / name, adapter / name)
     shutil.copy2(DECLARATION, adapter / DECLARATION.name)
     _script(adapter / "_resolve_agent.py", IDENTITY_RESOLVER)
@@ -1172,3 +1198,69 @@ def test_a_step_the_agent_made_no_call_of_says_the_agent_declined_or_skipped_it(
         assert f"FAIL      {name}\n          {words}" in printed, name
     assert "the run made no such call" not in printed
     assert "it wrote no results" not in printed
+
+
+# --- a working run's temp folder -----------------------------------------------------------------
+
+TEMP_LINE = "the shell's temp folder lies in the workspace"
+
+
+def _working_run(probe: ModuleType, scratch_parent: Path) -> int:
+    """A working run, with the means off, through the probe's one command."""
+    argv = ["--start-claude", "--root", str(scratch_parent), "--keep", "--limit", "120"]
+    return probe.main([*argv, "--form", "working", "--means", "off"])
+
+
+def _workspace_temp(scratch_parent: Path) -> Path:
+    (kept,) = scratch_parent.iterdir()
+    return (kept / "working-off" / "clone" / ".agent-workspace" / ".tmp").resolve()
+
+
+def test_a_working_runs_shell_makes_its_temp_files_in_the_workspace(
+    probe: ModuleType, tmp_path: Path, harness_bin: Path
+) -> None:
+    """The harness is given the temp folder by a short link, since it keeps the shell's
+    temp files out of a folder whose path is long, and the link is gone once the run
+    ends."""
+    scratch_parent = tmp_path / "scratch"
+    _working_run(probe, scratch_parent)
+    (record,) = [json.loads(path.read_text()) for path in harness_bin.glob("record-*.json")]
+    temp = _workspace_temp(scratch_parent)
+    assert Path(record["made"]).is_relative_to(temp), record["made"]
+    assert Path(record["made"]).is_file()  # the run's files outlive the link
+    link = record["temp"]["TMPDIR"]
+    assert record["temp"]["CLAUDE_CODE_TMPDIR"] == link
+    assert link.startswith(f"{TEMP_LINK.PARENT}/{TEMP_LINK.PREFIX}"), link
+    assert not os.path.lexists(link)
+    assert not Path(link).parent.exists()
+
+
+def test_an_interrupted_working_run_leaves_no_link_to_its_temp_folder(
+    probe: ModuleType, tmp_path: Path, harness_bin: Path
+) -> None:
+    """A person's Ctrl-C stops the probe while its harness runs."""
+    (harness_bin / "interrupt").write_text("")
+    with pytest.raises(KeyboardInterrupt):
+        _working_run(probe, tmp_path / "scratch")
+    (record,) = [json.loads(path.read_text()) for path in harness_bin.glob("record-*.json")]
+    link = record["temp"]["TMPDIR"]
+    assert link.startswith(f"{TEMP_LINK.PARENT}/{TEMP_LINK.PREFIX}"), link
+    assert not os.path.lexists(link)
+    assert not Path(link).parent.exists()
+
+
+@pytest.mark.parametrize(("limit", "status"), [(44, "pass"), (0, "FAIL")])
+def test_the_probe_checks_where_a_working_runs_shell_makes_its_temp_file(
+    probe: ModuleType,
+    tmp_path: Path,
+    harness_bin: Path,
+    capsys: pytest.CaptureFixture[str],
+    limit: int,
+    status: str,
+) -> None:
+    """It passes only where the file the shell made lies in the workspace: with a limit of
+    0 bytes the harness gives the shell its shared folder instead."""
+    (harness_bin / "temp-limit").write_text(str(limit))
+    _working_run(probe, tmp_path / "scratch")
+    printed = capsys.readouterr().out
+    assert f"{status:<8}  {TEMP_LINE}\n" in printed, printed

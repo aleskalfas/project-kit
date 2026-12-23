@@ -23,7 +23,7 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from _lib import bundles, contract
+from _lib import bundles, contract, links
 from _lib.origins import Origins, Scope, Texts, trace
 
 #: The second copy of the base, under the run's folder, one for each bundle (DEC-005 point 2).
@@ -96,5 +96,6 @@ class CopyRun:
         tree = self.folder / f"{FORMATTED_TREE}-{self.bundle.id}"
         shutil.copytree(self.sides.base_tree, tree, symlinks=True)
         for path, lines in changed.items():
-            (tree / path).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+            text = "".join(f"{line}\n" for line in lines)
+            links.place_for(tree, path).write_text(text, encoding="utf-8")
         return tree
