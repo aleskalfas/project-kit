@@ -1,0 +1,16 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The software-engineering capability names a second kind of software, `library`, and ships its
+  page of good practice, `good-practice/library.md`, in the default of the list
+  of pages (DEC-013 points 1 and 12). A project that declares the kind in its
+  file for `pkit::good-practice:kinds` has its builder and reviewers read the
+  page on the files it covers: what code that imports a library relies on, from
+  its declared interface and error types to leaving the process, its settings
+  and its dependencies' versions to the program. Its three Security lines are
+  marked `[block]`. The security review grows stricter for every project,
+  whatever kinds it declares: the security-reviewer's definition gains insecure
+  defaults, secrets disclosed in logs, errors or an object's printed form, and
+  resource exhaustion from outside input among the classes it blocks on.

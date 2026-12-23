@@ -53,9 +53,12 @@ TOOL = {
     "page": TOOL_PAGE,
     "kind": "command-line-tool",
 }
+LIBRARY_PAGE = ".pkit/capabilities/software-engineering/good-practice/library.md"
+LIBRARY = {"id": "software-engineering.library", "page": LIBRARY_PAGE, "kind": "library"}
 DEFAULT_PAGES = [
     ("software-engineering", "the default", GENERAL_PAGE),
     ("software-engineering.command-line-tool", "the default", TOOL_PAGE),
+    ("software-engineering.library", "the default", LIBRARY_PAGE),
 ]
 LANGUAGE = "language-test"
 LANGUAGE_PAGE = f".pkit/capabilities/{LANGUAGE}/good-practice.md"
@@ -95,7 +98,7 @@ def test_software_engineering_provides_the_role_and_defines_the_point_of_pages()
         "combination": "additive",
         "inert": "fail",
     }
-    assert point["default"] == {"participation": "always", "value": [GENERAL, TOOL]}
+    assert point["default"] == {"participation": "always", "value": [GENERAL, TOOL, LIBRARY]}
     for entry in point["default"]["value"]:
         assert (REPO_ROOT / entry["page"]).is_file()
 
@@ -105,6 +108,7 @@ def test_software_engineering_provides_the_role_and_defines_the_point_of_pages()
     [
         GENERAL,
         TOOL,
+        LIBRARY,
         LANGUAGE_ENTRY,
         {**LANGUAGE_ENTRY, "covers": ["**/*.lang", "tools/*"]},
         {**LANGUAGE_ENTRY, "id": f"{LANGUAGE}.library", "kind": "library", "covers": ["**/*.lang"]},
@@ -302,6 +306,7 @@ def test_python_s_page_is_listed_wherever_its_capability_is_installed(
         ("software-engineering-python", PYTHON_ENTRY),
         ("the default", GENERAL),
         ("the default", TOOL),
+        ("the default", LIBRARY),
     ]
     assert (repo.root / PYTHON_PAGE).is_file()
 

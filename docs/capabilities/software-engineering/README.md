@@ -234,9 +234,9 @@ flowchart TD
   - It carries no opinion of its own on how code is shaped. Where your corpus speaks, the corpus decides. Where the corpus is silent, its definition sends it to the pages of good practice that software-engineering DEC-007 decides.
   - The reviewers of its change judge its design, and the `architect` agent judges it too where the change touches the big picture.
 - **The development process.** The software grows one piece of work at a time, one behaviour or several related ones, each working end to end when it lands. Each promised behaviour gets a test that runs it as a user or a caller would. The test fails, on what it checks, against the code as it stood before the piece. The piece is done once its tests pass on the code that lands and the change is reviewed ([the reference, "The development process"](../../../.pkit/capabilities/software-engineering/README.md#the-development-process)).
-- **The code-review panel.** Three reviewer agents, each with a remit of its own:
+- **The code-review panel.** Three reviewer agents, each with a remit of its own ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)):
   - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces
-  - `security-reviewer`: authentication, secrets on a command line, shell injection, cryptography and dependencies
+  - `security-reviewer`: authentication, secrets on a command line or in a log, shell injection, cryptography, insecure defaults and dependencies
   - `docs-reviewer`: whether the documentation keeps up with the code, and the answers the change wrote
 - **When each is required.** In agent review mode, project-management's gate requires all three on a pull request whose diff changes code. It also requires `docs-reviewer` on each pull request whose closing issue has a `type`. The reference says which files count as code ([the reference, "When each reviewer is required"](../../../.pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required)). In human review mode, their verdicts only advise (project-management DEC-032).
 - **The findings.** A reviewer withholds its approval only for a failure of the change in its remit, a `[block]` finding. That is an objective failure, or a judged block of the `code-reviewer`. A judged block names what the `code-reviewer` sees break a line of the page of good practice, such as that a function does one job. A `[person]` finding goes to the person who authorises the merge, and an `[advisory]` one holds nothing ([the reference, "How a finding is tagged"](../../../.pkit/capabilities/software-engineering/README.md#how-a-finding-is-tagged)).
@@ -300,6 +300,7 @@ $ pkit connections resolve pkit::good-practice:pages
                          additive · inert fail · default always — resolved
                          entry    software-engineering — the default
                          entry    software-engineering.command-line-tool — the default
+                         entry    software-engineering.library — the default
                          filler   default of software-engineering (always): taken
 $ mkdir -p docs/pkit/fillers/pkit/good-practice
 $ printf 'schema_version: 1\nvalue: []\nremove:\n  - id: software-engineering\n    reason: Our conventions hold the standard we build to.\n' > docs/pkit/fillers/pkit/good-practice/pages.yaml
@@ -307,12 +308,13 @@ $ pkit connections resolve pkit::good-practice:pages
     pkit::good-practice:pages
                          additive · inert fail · default always — resolved
                          entry    software-engineering.command-line-tool — the default
+                         entry    software-engineering.library — the default
                          removed  software-engineering — Our conventions hold the standard we build to. (from the default)
                          filler   project filler docs/pkit/fillers/pkit/good-practice/pages.yaml: taken
                          filler   default of software-engineering (always): taken
 ```
 
-The list first holds software-engineering's general page and its page for a command-line tool. Once the general page is dropped, the list leaves it out, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
+The list first holds software-engineering's general page and its pages for a command-line tool and a library. Once the general page is dropped, the list leaves it out, and shows the removal with your reason. To replace a page, drop it and write what you want in your own conventions ([the reference, "The point of pages"](../../../.pkit/capabilities/software-engineering/README.md#the-point-of-pages)).
 
 ### A walking skeleton
 

@@ -75,6 +75,9 @@ connections:
             - id: software-engineering.command-line-tool
               page: .pkit/capabilities/software-engineering/good-practice/command-line-tool.md
               kind: command-line-tool
+            - id: software-engineering.library
+              page: .pkit/capabilities/software-engineering/good-practice/library.md
+              kind: library
         inert: fail
       pkit::good-practice:kinds:
         schema_version: 1
