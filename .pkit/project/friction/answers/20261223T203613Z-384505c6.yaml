@@ -16,59 +16,62 @@ answers:
       - 20261223T021341Z-8c815a6d.yaml
       - 20261223T144723Z-8b224547.yaml
       - 20261223T184517Z-054af75b.yaml
+      - 20261223T190357Z-f83de160.yaml
+      - 20261223T192807Z-77e060f2.yaml
+      - 20261223T194124Z-36d0f8ba.yaml
     revalidated:
-      at: 2026-12-23T20:03:11Z
+      at: 2026-12-23T20:36:13Z
       outcome: unchanged
-      unchanged-because: "The one file of the library this change adds, `browser.py`, starts a browser and opens a page in it for the check of a sketch that #4089 builds. No command imports it, so no command, file, id or check label the README lists does anything else than before, and what it says of the library, that the commands share it, holds of the modules they use. It says that this release draws no sketch, which stays true, and says nothing of a browser. Which browsers count, what a page is refused and what a sketch \"not opened\" means bear on a person only once a command opens a page: the open #4089 explains them there. Every deferral that stood is kept, since #4064 and #4026, which each waits on, are both open and this change builds nothing of theirs."
+      unchanged-because: "The one file of the library this change adds, `browser.py`, starts a browser and opens a page in it for the check of a sketch that #4089 builds. No command imports it, so no command, file, id or check label the README lists does anything else than before, the sketch requests the base now explains among them. The README says that a sketch request is kept and that nothing is drawn from one yet, which stays true, and says nothing of a browser. Which browsers count, what a page is refused and what a sketch \"not opened\" means bear on a person only once a command opens a page: the open #4089 explains them there. Every deferral that stood is kept, since #4064, #4081 and #4026, which they name, are open and this change builds nothing of theirs."
       deferred:
         - anchor:
             kind: record
             value: product-development:DEC-001
-          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README explains elements, sketch requests, annotations and behaviour notes, but not what DEC-007 and DEC-008 add to DEC-001 on the sketches themselves, a storyboard's other meaning and an element's views, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-001#1
-          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README explains elements, sketch requests, annotations and behaviour notes, but not what DEC-007 and DEC-008 add to DEC-001 on the sketches themselves, a storyboard's other meaning and an element's views, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-001#2
-          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README explains elements, sketch requests, annotations and behaviour notes, but not what DEC-007 and DEC-008 add to DEC-001 on the sketches themselves, a storyboard's other meaning and an element's views, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-001#3
-          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README explains elements, sketch requests, annotations and behaviour notes, but not what DEC-007 and DEC-008 add to DEC-001 on the sketches themselves, a storyboard's other meaning and an element's views, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-001#4
-          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README explains elements, sketch requests, annotations and behaviour notes, but not what DEC-007 and DEC-008 add to DEC-001 on the sketches themselves, a storyboard's other meaning and an element's views, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-002
-          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README gives a sketch request's file, id, references and checks, but not what DEC-007 and DEC-008 add to DEC-002 on sketches, kept views, their pages, ids and looks, and the style file, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-002#11
-          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README gives a sketch request's file, id, references and checks, but not what DEC-007 and DEC-008 add to DEC-002 on sketches, kept views, their pages, ids and looks, and the style file, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-002#2
-          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README gives a sketch request's file, id, references and checks, but not what DEC-007 and DEC-008 add to DEC-002 on sketches, kept views, their pages, ids and looks, and the style file, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-002#3
-          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README gives a sketch request's file, id, references and checks, but not what DEC-007 and DEC-008 add to DEC-002 on sketches, kept views, their pages, ids and looks, and the style file, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-002#4
-          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README gives a sketch request's file, id, references and checks, but not what DEC-007 and DEC-008 add to DEC-002 on sketches, kept views, their pages, ids and looks, and the style file, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-002#6
-          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README gives a sketch request's file, id, references and checks, but not what DEC-007 and DEC-008 add to DEC-002 on sketches, kept views, their pages, ids and looks, and the style file, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-002#7
-          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README gives a sketch request's file, id, references and checks, but not what DEC-007 and DEC-008 add to DEC-002 on sketches, kept views, their pages, ids and looks, and the style file, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-003
@@ -124,12 +127,12 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-006
-          reason: "The README now says which elements a shaping point concerns and that a split copies every element, but not that a split copies the style file and leaves sketch requests and sketches behind, nor that a sketch rests on the shaping point it serves, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README says that a split copies every element and leaves sketch requests behind, but not that it copies the style file and the kept views and keeps each element's number, nor that a sketch rests on the shaping point it serves, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-006#6
-          reason: "The README now says which elements a shaping point concerns and that a split copies every element, but not that a split copies the style file and leaves sketch requests and sketches behind, nor that a sketch rests on the shaping point it serves, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README says that a split copies every element and leaves sketch requests behind, but not that it copies the style file and the kept views and keeps each element's number, nor that a sketch rests on the shaping point it serves, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
         - anchor:
             kind: record
             value: product-development:DEC-006#7
-          reason: "The README now says which elements a shaping point concerns and that a split copies every element, but not that a split copies the style file and leaves sketch requests and sketches behind, nor that a sketch rests on the shaping point it serves, none of them built yet. #4064 explains them as it builds them."
+          reason: "The README says that a split copies every element and leaves sketch requests behind, but not that it copies the style file and the kept views and keeps each element's number, nor that a sketch rests on the shaping point it serves, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
