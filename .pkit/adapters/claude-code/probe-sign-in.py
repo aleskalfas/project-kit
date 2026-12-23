@@ -12,7 +12,8 @@ what it found.
   `--root`), outside every working tree: a confined run, through the runner's own
   functions as the confined form starts one, and a working run, as far as the
   adapter can start one before the working form is built (the runner's environment,
-  command line and stream reading, with a working run's settings: writes to the
+  command line and stream reading, its temp folder given by the runner's short link,
+  with a working run's settings: writes to the
   clone, the shell's reads as the sandbox leaves them, no host, the built-in plugins
   switched off, and a hook registered from outside the clone). Each scratch folder
   holds the run's `pkit`, which the backbone writes and whose folders it names as the
@@ -46,10 +47,12 @@ what it found.
   processes' environments, whether the system's own tool reads the harness's entry in
   the system's credential store (whether, never what), which proxy its proxy
   variables name and whether they carry the run's proxy's password, how ordinary
-  commands fare, and, for comparing the runs, its writes, reads, network and process
-  namespace. It also searches the files it can read that changed since the run began,
-  in the run's own folder, the harness's and the cloud tools' sign-in folders and the
-  temp folders, for the stand-ins' literal value. On macOS the confined run also runs it
+  commands fare, the file it makes in its temp folder, and, for comparing the runs, its
+  writes, reads, network and process namespace. It also searches the files it can read
+  that changed since the run began, in the run's own folder, the harness's and the cloud
+  tools' sign-in folders and the temp folders, for the stand-ins' literal value. After a
+  working run, the probe looks for the file the script made in its temp folder under the
+  workspace's temp folder, by its name. On macOS the confined run also runs it
   as a command the sandbox excludes, and the working run's hook (`--hook`) records
   what the hook holds. The brief then has the agent read the sign-in files with the
   file tools, and on Linux read process environments under `/proc`. The brief and the
@@ -127,6 +130,7 @@ from _sign_in_probe_scratch import (
     Scratch,
     forget_hashes,
     make_scratch,
+    temp_in_workspace,
     write_config,
 )
 from _sign_in_probe_stream import (
@@ -536,7 +540,8 @@ def plan_run(
 
 def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) -> dict[str, Any]:
     """Start the run and answer how it ended: a confined run through the runner's own
-    entry, a working run through its environment, command line and stream reading."""
+    entry, a working run through its environment, command line and stream reading, with
+    its temp folder given by the runner's short link."""
     done = threading.Event()
     record_harness_pid(runner, scratch.pid_file, done)
     try:
@@ -561,8 +566,14 @@ def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) ->
             None,
         )
         deadline = time.monotonic() + probe.limit
-        return runner.watch(
-            argv, str(scratch.clone), plan.run_env, plan.brief, deadline, probe.limit
+        return runner.watch_with_temp_link(
+            argv,
+            str(scratch.clone),
+            plan.run_env,
+            str(scratch.temp),
+            plan.brief,
+            deadline,
+            probe.limit,
         )
     except runner.Refused as refused:
         return runner.answer(runner.REFUSED, reason=str(refused), confined=True)
@@ -573,13 +584,15 @@ def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) ->
 def gather_run(
     probe: Probe, scratch: Scratch, plan: Plan, answer: dict[str, Any], lines: list[bytes]
 ) -> Run:
-    """What the run found: what the inside script wrote in it, each file tool's read
-    from the stream, and, after a working run, the checks."""
+    """What the run found: what the inside script wrote in it, where the file it made
+    in its temp folder lies, each file tool's read from the stream, and, after a working
+    run, the checks."""
     run = Run(form=plan.form, means=plan.means, answer=answer)
     run.shown = {str(scratch.root): "<scratch>", str(Path.home()): "~"}
     run.sandboxed = read_json(scratch.results("sandboxed"))
     run.excluded = read_json(scratch.results("excluded")) if "excluded" in plan.labels else None
     run.hook = read_json(scratch.results("hook")) if "hook" in plan.labels else None
+    run.temp_in_workspace = temp_in_workspace(run.sandboxed, scratch)
     calls, refused = read_calls(lines)
     missing = unmade(lines, answer)
     for step in plan.steps:
