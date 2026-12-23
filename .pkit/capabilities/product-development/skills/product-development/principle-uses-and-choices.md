@@ -42,11 +42,11 @@ Ask the person for each product choice, in their words:
 What a product choice rests on is the person's judgement (DEC-001 point 3), so it is asked as step 1 says, and records who gave it and the day. The command refuses an id the location does not hold, and a record of another product: a product's records name only its own and the shared principles.
 
 ```
-pkit product new-choice <product> --title "<title>" --statement "<statement>" --rests-on <id> ... --person-decided
-pkit product edit-choice <id> [--title ...] [--statement ...] [--rests-on <id> ...] [--person-decided]
+pkit product new-choice <product> --title "<title>" --statement "<statement>" --rests-on <id> ... [--elements <id> ...] --person-decided
+pkit product edit-choice <id> [--title ...] [--statement ...] [--rests-on <id> ...] [--elements <id> ...] [--person-decided]
 ```
 
-`--rests-on` given to `edit-choice` replaces what the choice rested on, and is asked as a judgement. A new title or statement alone is content, and asks nothing.
+`--elements` names the elements of the product the choice concerns, where its element tree holds them; the choice does not rest on them. `--rests-on` given to `edit-choice` replaces what the choice rested on, and `--elements` the elements it named, and each is asked as a judgement. A new title or statement alone is content, and asks nothing.
 
 Which product choices act through a principle use is worked out from the choices that name it, never written in its argument. So recording a choice leaves the argument as it was.
 

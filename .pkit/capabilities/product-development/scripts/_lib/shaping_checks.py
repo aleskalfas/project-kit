@@ -1,20 +1,21 @@
 """What the check finds broken in a product's shaping, as errors, whether a command or a hand edit
 wrote it (product-development DEC-006 Implications; DEC-002 point 11): a shaping point naming a
-variation, a shaping point it replaces, a quality it answers, or an exploration or a report the
-product does not hold, the core's data validation only warning where the location holds none of the
-kind; a shaping point of no variation naming one it replaces; a replacing point naming itself or a
-point that is not the skeleton's; two replacing points of one variation, not set aside, replacing
-the same point; and a shaping point whose first state is later than its variation's fold-in or
-split. Each finding's label is listed in the README's "The check"."""
+variation, a shaping point it replaces, a quality it answers, an element it concerns, or no longer
+does, or an exploration or a report the product does not hold, the core's data validation only
+warning where the location holds none of the kind; a shaping point of no variation naming one it
+replaces; a replacing point naming itself or a point that is not the skeleton's; two replacing
+points of one variation, not set aside, replacing the same point; and a shaping point whose first
+state is later than its variation's fold-in or split. Each finding's label is listed in the README's
+"The check"."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 
-from _lib import ids, model, shaping
+from _lib import elements, ids, kinds, model, shaping
 from _lib.findings import ERROR, Finding
 from _lib.model import Holdings, Record
-from _lib.reading import as_list
+from _lib.reading import as_list, as_mapping
 
 
 def findings(held: Holdings) -> list[Finding]:
@@ -41,6 +42,14 @@ def _references(record: Record) -> Iterator[tuple[str, str, str]]:
             named = ids.referred(token, kind)
             if named is not None:
                 yield f"/{key}/{index}", kind, named
+    for each in kinds.CONCERNS.references(data):
+        if each.id is not None:
+            yield each.pointer, each.kind, each.id
+    for index, entry in enumerate(as_list(data.get(elements.DROPPED))):
+        named = ids.referred(as_mapping(entry).get(elements.ELEMENT), ids.ELEMENT_NAMESPACE)
+        if named is not None:
+            pointer = f"/{elements.DROPPED}/{index}/{elements.ELEMENT}"
+            yield pointer, ids.ELEMENT_NAMESPACE, named
     target = shaping.replaced(data)
     if target is not None:
         yield f"/{shaping.REPLACES}", ids.SHAPING_POINT_NAMESPACE, target

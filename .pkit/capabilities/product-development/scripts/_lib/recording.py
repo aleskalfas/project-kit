@@ -63,7 +63,7 @@ def referenced(
                 f"records name only its own records and the shared principles"
             )
         hit = found(held_now, record_id, refs.kinds)
-        chosen[hit.kind].add(record_id)
+        chosen[hit.kind].add(str(hit.record.data["id"]))
     return refs.content(chosen)
 
 

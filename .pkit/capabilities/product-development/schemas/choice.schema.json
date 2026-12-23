@@ -3,7 +3,7 @@
   "$id": "choice.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A product choice — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--ch-<NNN>.yaml` (product-development DEC-002 points 4 and 7; DEC-001 point 1): one thing the product is or does, such as the home screen showing progress first, and the principle uses, qualities and factors of its product it rests on, one at least, each by a reference. It keeps the fingerprint of each as it stood when the choice was last written, beside its content (point 7). Where one of them changes, it needs a look, and the person edits it or confirms, with a reason, that it still holds, kept under `confirmed`. What it rests on is the person's judgement (DEC-001 point 3), so it keeps who gave it and the day, beside its content, where no fingerprint covers them (point 10). That each record it names is of its own product, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `choice` namespace, each product choice one entry named by its `id` (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--ch-<NNN>.yaml` (product-development DEC-002 points 4 and 7; DEC-001 point 1): one thing the product is or does, such as the home screen showing progress first, and the principle uses, qualities and factors of its product it rests on, one at least, each by a reference. It may name the elements of its product it concerns, which it does not rest on (DEC-007 point 3). It keeps the fingerprint of each as it stood when the choice was last written, beside its content (point 7). Where one of them changes, it needs a look, and the person edits it or confirms, with a reason, that it still holds, kept under `confirmed`. What it rests on, and the elements it concerns, are the person's judgement (DEC-001 point 3), so it keeps who gave it and the day, beside its content, where no fingerprint covers them (point 10). That each record it names is of its own product, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `choice` namespace, each product choice one entry named by its `id` (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -77,12 +77,20 @@
         "$ref": "product-shapes.schema.json#/$defs/factor-ref"
       }
     },
+    "elements": {
+      "description": "The elements of the product it concerns, each `[element:<id>]` (DEC-007 point 3). It rests on none of them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/element-ref"
+      }
+    },
     "rests-on": {
       "description": "The fingerprint of each principle use, quality and factor it rests on, by its id.",
       "$ref": "product-shapes.schema.json#/$defs/rests-on"
     },
     "by": {
-      "description": "Who gave what it rests on, as it now reads.",
+      "description": "Who gave what it rests on and the elements it concerns, as they now read.",
       "$ref": "product-shapes.schema.json#/$defs/person"
     },
     "on": {

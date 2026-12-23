@@ -39,7 +39,7 @@ DAY = date(2026, 12, 11)
 MORNING = datetime(2026, 12, 11, 9, 0, tzinfo=timezone(timedelta(hours=1)))
 
 #: The `_lib` modules the tests read, loaded with the commands so they share them.
-LIB_NAMES = ("acting", "backbone", "checks", "ids", "writes")
+LIB_NAMES = ("acting", "backbone", "checks", "fingerprint", "holding", "ids", "writes")
 
 #: The commands, by their scripts' names.
 COMMANDS = (
@@ -49,6 +49,13 @@ COMMANDS = (
     "edit_principle",
     "edit_principle_use",
     "edit_quality",
+    "element_change",
+    "element_mark",
+    "element_move",
+    "element_new",
+    "element_new_scene",
+    "element_rename",
+    "element_retire",
     "judge_study",
     "new_exploration",
     "new_choice",
@@ -61,6 +68,7 @@ COMMANDS = (
     "research_set_aside",
     "set_location",
     "shaping_point_add",
+    "shaping_point_drop_element",
     "shaping_point_new",
     "shaping_point_reopen",
     "shaping_point_set_aside",

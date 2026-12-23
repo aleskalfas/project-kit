@@ -1,0 +1,62 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#   "ruamel.yaml==0.19.1",
+# ]
+# ///
+"""product-development capability — element retire, `pkit product element retire <id> --why
+[--person-decided]`: retire an element on the person's yes, with why (DEC-007 point 3): a state
+added after the one it started with, with who retired it and the moment. It stays in the tree, never
+removed, every reference to it still resolves, and what it contains stays as it is. Refused for an
+element the location does not hold, and one retired already. The person's word: asked at a terminal,
+needed off one."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date, datetime
+
+from _lib import acting, element_writes, elements, kinds, shaping, shaping_writes
+from _lib.acting import Context
+from _lib.shaping_writes import quoted
+from _lib.writes import Refused
+
+
+def parser() -> argparse.ArgumentParser:
+    made = argparse.ArgumentParser(
+        prog="pkit product element retire",
+        description="Retire an element, with why. It stays in the tree, and what refers to it "
+        "still does. The person's word: asked at a terminal, needed off one.",
+    )
+    made.add_argument("id", help="The element's id, such as `bike-repair--el-004-spares-drawer`.")
+    kinds.WHY.add_flags(made, required=True)
+    acting.person_decided(made)
+    return made
+
+
+def run(args: argparse.Namespace, ctx: Context) -> None:
+    why = kinds.WHY.given(args)["why"]
+    with element_writes.acting_on(ctx, args.id) as acted:
+        data = acted.record.data
+        if elements.is_retired(data):
+            raise Refused(f"the element `{acted.id}` is retired already")
+        entry = shaping_writes.stamped(ctx, {shaping.STATE: elements.RETIRED, shaping.WHY: why})
+        element_writes.write(
+            ctx,
+            acted,
+            shaping_writes.with_state(acted.held, data, entry),
+            f"Retired the element `{acted.id}`",
+            question=f"Retire the element `{acted.id}`, {element_writes.described(data)}, because "
+            f"{quoted(why)}?",
+            decided=args.person_decided,
+        )
+
+
+def main() -> int:
+    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

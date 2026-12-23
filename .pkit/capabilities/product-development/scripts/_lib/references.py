@@ -3,12 +3,13 @@
 principle use to its principle, and a product choice to the principle uses, qualities and factors it
 rests on. Each is kept under the key of its kind as a reference token (COR-019), in a list or, where
 the record names one, alone. The commands, the check and the views read one description of each,
-so they agree on where a record's references lie."""
+so they agree on where a record's references lie. And the rewriting of the references a file keeps,
+wherever they lie in it, where the records they name take other ids."""
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -35,13 +36,15 @@ class Reference:
 class Refs:
     """What a kind of record names: the flag that gives it, each key it keeps references under with
     the namespace they name, what the flag asks for, whether the record names one record alone, and
-    whether the flag may be given with no id, for none."""
+    whether the flag may be given with no id, for none; and how a question says that the record
+    names them."""
 
     flag: str
     keys: Mapping[str, str]
     asks: str
     single: bool = False
     empty: bool = False
+    reads: str = "resting on"
 
     @property
     def kinds(self) -> tuple[str, ...]:
@@ -65,6 +68,11 @@ class Refs:
         if value is None:
             return None
         return [str(value)] if self.single else [str(each) for each in value]
+
+    @property
+    def required(self) -> bool:
+        """Whether a new record names one at least."""
+        return not self.empty
 
     def references(self, data: Mapping[str, Any]) -> list[Reference]:
         """Each reference the record `data` keeps, in its keys' order."""
@@ -110,6 +118,22 @@ class Refs:
         named = self.ids(data)
         return ", ".join(f"`{each}`" for each in named) if named else "nothing"
 
+    def clause(self, data: Mapping[str, Any]) -> str:
+        """What a question adds for the records `data` names, such as `, concerning ...`; empty
+        where it names none."""
+        return f", {self.reads} {self.said(data)}" if self.ids(data) else ""
+
     @property
     def _dest(self) -> str:
         return self.flag.replace("-", "_")
+
+
+def retargeted(value: Any, renamed: Callable[[str], str]) -> Any:
+    """`value` with each reference token in it, at any depth, naming the id `renamed` gives for the
+    id it names; any other text, a token inside a sentence among it, stands."""
+    if isinstance(value, Mapping):
+        return {key: retargeted(each, renamed) for key, each in value.items()}
+    if isinstance(value, list):
+        return [retargeted(each, renamed) for each in value]
+    token = ids.read_reference(value)
+    return ids.reference(token[0], renamed(token[1])) if token is not None else value

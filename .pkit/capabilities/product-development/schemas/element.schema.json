@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "element.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "An element of a product — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--el-<NNN>-<name>.yaml` (product-development DEC-007 point 3): one thing a product's ideas are made of, such as the van, the booking or the arrival notice, with its name, which its id carries, its mark, product or scene, what a scene element stands for, its purpose, how it works, the element that contains it, its states and its history. Each element names at most one container, so a product's elements form a tree. The person may change, rename, move, mark and retire it, each with why, and its history keeps what stood before each change, from which its former names and earlier words are worked out. A rename changes its id's name, its file's name and every reference to it, and its number stays. That a container is no element it contains, that only a scene element names what it stands for, that a name and a number belong to one element of the product, that the records it names are its own product's or a principle, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `element` namespace, each element one entry named by its `id`, which `[element:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "mark",
+    "purpose",
+    "states"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:element`.",
+      "const": "product-development:element"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The element's id, its product's, `el`, its number within the product and its name, such as `bike-repair--el-004-spares-drawer`. The number never changes; a rename changes the name.",
+      "$ref": "product-shapes.schema.json#/$defs/element-id"
+    },
+    "mark": {
+      "description": "`product`, a piece of what the product is, or `scene`, what is shown around the product to set the moment it is used, as the person marks it.",
+      "enum": [
+        "product",
+        "scene"
+      ]
+    },
+    "stands-for": {
+      "description": "For a scene element, what it stands for: a factor of the product's context, or a group of the product's people in words. A product element has none.",
+      "$ref": "product-shapes.schema.json#/$defs/stands-for"
+    },
+    "container": {
+      "description": "The element that contains it, `[element:<id>]`; left out for a root of the tree.",
+      "$ref": "product-shapes.schema.json#/$defs/element-ref"
+    },
+    "purpose": {
+      "description": "What it is for, for the product's people or for the product.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "how-it-works": {
+      "description": "How it works, written once it is known.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "states": {
+      "description": "Its states, in the order they were set; the latest is its state.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "Active: written, on the person's yes.",
+            "type": "object",
+            "required": [
+              "state",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "active"
+              },
+              "by": {
+                "description": "Who wrote it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they wrote it.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Retired, with why. It stays in the tree, and every reference to it resolves.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "retired"
+              },
+              "why": {
+                "description": "Why it is retired.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who retired it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they retired it.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "history": {
+      "description": "Each change to it, in the order they were made.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "changed",
+          "why",
+          "by",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "description": "What changed: its `name`, its `purpose`, `how-it-works`, its `container`, its `mark` or what it `stands-for`; a move of its mark to product that clears what it stood for names both.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "name",
+                "purpose",
+                "how-it-works",
+                "container",
+                "mark",
+                "stands-for"
+              ]
+            }
+          },
+          "before": {
+            "description": "What stood under each before the change; one left out held nothing.",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "description": "The name it had.",
+                "$ref": "product-shapes.schema.json#/$defs/element-name"
+              },
+              "mark": {
+                "description": "The mark it had.",
+                "enum": [
+                  "product",
+                  "scene"
+                ]
+              },
+              "stands-for": {
+                "description": "What it stood for.",
+                "$ref": "product-shapes.schema.json#/$defs/stands-for"
+              },
+              "container": {
+                "description": "The element that contained it.",
+                "$ref": "product-shapes.schema.json#/$defs/element-ref"
+              },
+              "purpose": {
+                "description": "What its purpose said.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "how-it-works": {
+                "description": "What its words on how it works said.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              }
+            }
+          },
+          "why": {
+            "description": "Why it changed.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "by": {
+            "description": "Who changed it.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment they changed it.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    }
+  }
+}

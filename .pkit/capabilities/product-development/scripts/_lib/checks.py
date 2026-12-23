@@ -8,7 +8,8 @@ product, a study a research file or a research note names that the evidence file
 holding what it serves does not hold, and a research file, a findings file or a research note
 serving, or a record or a note set aside naming, a kind of record the location holds none of, which
 the core only warns of, and an exploration following a report or a lead that does not
-resolve; what a product's shaping holds broken (`shaping_checks`); and, as a warning, each
+resolve; what a product's shaping holds broken (`shaping_checks`), and what its element tree does
+(`element_checks`); and, as a warning, each
 judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
 product's shaping that differs from what it is generated from, or is missing (`copies`,
 `shaping_copy`). What
@@ -23,6 +24,8 @@ from pathlib import Path
 from _lib import (
     config,
     copies,
+    element_checks,
+    elements,
     ids,
     kinds,
     layout,
@@ -36,6 +39,7 @@ from _lib import (
 from _lib import location as locations
 from _lib.findings import ERROR, WARNING, Finding, ordered
 from _lib.reading import as_list, as_mapping
+from _lib.references import Reference
 from _lib.root import CONFIG
 
 #: Where each file's shape, and each reference that names nothing, is checked.
@@ -50,6 +54,7 @@ _OF_PRODUCT = (
     *ids.PRODUCT_KINDS,
     *ids.SLUGGED_KINDS,
     ids.SPLIT_FROM_NAMESPACE,
+    ids.ELEMENT_NAMESPACE,
 )
 
 
@@ -98,6 +103,7 @@ def check(root: Path) -> Report:
     found.extend(_notes(root, held))
     found.extend(_follows(held))
     found.extend(shaping_checks.findings(held))
+    found.extend(element_checks.findings(held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
@@ -166,10 +172,10 @@ def _products(held: model.Holdings) -> list[Finding]:
             wanted = layout.product_folder(held.location, product)
             message = f"a record of the product `{product}` lies outside `{wanted}/`: move it"
             found.append(Finding(ERROR, record.rel, message, "product"))
-    for kind, refs in kinds.NAMES.items():
+    for kind in (*kinds.NAMES, ids.ELEMENT_NAMESPACE):
         for record_id, record in held.of_kind(kind).items():
             owner = ids.named(record_id)
-            for each in refs.references(record.data):
+            for each in _references(kind, record):
                 other = ids.named(each.id)
                 if owner is None or other is None or other.product in (None, owner.product):
                     continue
@@ -186,9 +192,9 @@ def _named_nothing(held: model.Holdings) -> list[Finding]:
     """Each reference a record keeps to a kind of record the location holds none of, which the
     core's data validation only warns of (DEC-002 point 11)."""
     found: list[Finding] = []
-    for kind, refs in kinds.NAMES.items():
+    for kind in (*kinds.NAMES, ids.ELEMENT_NAMESPACE):
         for record_id, record in held.of_kind(kind).items():
-            for each in refs.references(record.data):
+            for each in _references(kind, record):
                 if each.id is None or held.of_kind(each.kind):
                     continue
                 message = (
@@ -197,6 +203,14 @@ def _named_nothing(held: model.Holdings) -> list[Finding]:
                 )
                 found.append(Finding(ERROR, f"{record.rel}#{each.pointer}", message, "refers"))
     return found
+
+
+def _references(kind: str, record: model.Record) -> list[Reference]:
+    """Each reference the record `record`, of the kind `kind`, keeps to a record of the
+    location."""
+    if kind == ids.ELEMENT_NAMESPACE:
+        return elements.references(record.data)
+    return [each for refs in kinds.NAMES[kind] for each in refs.references(record.data)]
 
 
 def _looks(held: model.Holdings) -> list[Finding]:

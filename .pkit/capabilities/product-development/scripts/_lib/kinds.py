@@ -5,7 +5,9 @@ a quality the product must have for that interaction; a factor of the product's 
 principle, of one of three kinds; a principle use, the argument that its principle works in the
 product; a product choice, which names the principle uses, qualities and factors it rests on; an
 exploration, its task and its purpose (DEC-005 point 1); and a shaping point, its question and what
-settles it, and a variation, its idea, with what a shaping point names (DEC-006 points 2 and 4).
+settles it, and a variation, its idea, with what a shaping point names (DEC-006 points 2 and 4);
+and an element, its purpose and how it works, with its container, what a scene element stands for,
+and the elements a shaping point or a product choice concerns (DEC-007 point 3).
 Which factors bear on the product, the intended experience, a principle use's argument and what a
 product choice rests on are the person's judgements (DEC-001 point 3): a field that holds one is
 marked as such, and the intended experience and an exploration are each one whole, which its command
@@ -138,11 +140,21 @@ RESTS = Refs(
     "least; given on a change, they replace those it rested on.",
 )
 
+#: The elements a shaping point or a product choice concerns, which it does not rest on (DEC-007
+#: point 3).
+CONCERNS = Refs(
+    "elements",
+    {"elements": ids.ELEMENT_NAMESPACE},
+    "The elements of this product it concerns, by their ids, which it does not rest on.",
+    empty=True,
+    reads="concerning",
+)
+
 #: What each kind of record names among the location's records, by its kind.
 NAMES = {
-    ids.EXPERIENCE_NAMESPACE: ANSWERS,
-    ids.PRINCIPLE_USE_NAMESPACE: USES,
-    ids.CHOICE_NAMESPACE: RESTS,
+    ids.EXPERIENCE_NAMESPACE: (ANSWERS,),
+    ids.PRINCIPLE_USE_NAMESPACE: (USES,),
+    ids.CHOICE_NAMESPACE: (RESTS, CONCERNS),
 }
 
 #: How deep an exploration's task goes (DEC-005 point 1), with what each is.
@@ -211,8 +223,9 @@ SETTLING = Words(
     },
 )
 
-#: Why a state is set: setting aside a shaping point or a variation, opening a shaping point
-#: again, or trying a variation again, folding it in or splitting it off (DEC-006 points 2 to 6).
+#: Why a state is set, or an element is changed: setting aside a shaping point or a variation,
+#: opening a shaping point again, or trying a variation again, folding it in or splitting it off
+#: (DEC-006 points 2 to 6); and each change to an element, and its retirement (DEC-007 point 3).
 WHY = Words(layout.SHAPING_POINT, {"why": Field("why", "Why, in your words.")})
 
 #: A variation's words: its idea, one way of carrying the product's idea out (DEC-006 point 4).
@@ -248,4 +261,40 @@ ANSWERED = Refs(
     {"qualities": ids.QUALITY_NAMESPACE},
     "The qualities of the product its answer answers, by their ids; it rests on each.",
     empty=True,
+)
+
+#: An element's words: its purpose, and how it works, written once it is known (DEC-007 point 3).
+ELEMENT = Words(
+    layout.ELEMENT,
+    {
+        "purpose": Field(
+            "purpose",
+            "What it is for, for the product's people or for the product, such as to tell the "
+            "rider that the mechanic has arrived.",
+        ),
+        "how-it-works": Field(
+            "how it works",
+            "How it works, once that is known, such as sounding once when the van stops at the "
+            "meeting spot.",
+            optional=True,
+        ),
+    },
+)
+
+#: The element that contains an element; one that names none is a root of the tree.
+CONTAINER = Refs(
+    "container",
+    {"container": ids.ELEMENT_NAMESPACE},
+    "The element of this product that contains it, by its id.",
+    single=True,
+)
+
+#: The factor of the product's context a scene element stands for, a principle being one of them
+#: (DEC-001 point 4; DEC-007 point 3).
+STANDS_FOR = Refs(
+    "stands-for",
+    {"factor": ids.FACTOR_NAMESPACE, "principle": ids.PRINCIPLE_NAMESPACE},
+    "For a scene element, the factor of the product's context it stands for, a principle among "
+    "them, by its id.",
+    single=True,
 )
