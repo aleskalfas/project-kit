@@ -40,7 +40,7 @@ The pieces this record builds on:
 The module is `.pkit/agents/overlay_values.py`, propagated neutral code at the agents area's root, beside the reader of tool access and the picker, by the rule [ADR-003](ADR-003-permission-core-code-home.md) states. Its path is part of its interface. Its module level uses only the standard library, and it imports its YAML library, ruamel, inside the function that reads.
 
 - **What it reads.** The overlay's text, which its caller gives it: read from the file as it stands, read at a commit, or held in memory, such as a document a writer is editing. A caller that reads the file as it stands may name its path instead. The module parses each text once in a process, keyed on the text.
-- **What a definition names.** Given a definition's front matter as its caller parsed it, the module says which categories it names, and through which channel. A category is named where an entry of a field the deploy resolves is its placeholder whole. `owns`, `needs`, `answers`, and `reads`' `paths` and `records` are required: a category one of them names that the overlay names nothing for refuses the agent. `reads.patterns` is optional: a category only it names is dropped where the overlay names nothing. A placeholder anywhere else, such as in `description`, names no category. The categories come in the order the front matter first names each, its fields read as written, each once. The module holds these fields and channels and the test of a placeholder, and no caller keeps a copy. The ownership module is among its callers: it reads a capability's agent's front matter, asks the module which categories the definition names, and keeps those named in `owns`, as the direction between neutral modules below allows.
+- **What a definition names.** Given a definition's front matter as its caller parsed it, the module says which categories it names, and through which channel. A category is named where an entry of a field the deploy resolves is its placeholder whole. `owns`, `needs`, `answers`, and `reads`' `paths` and `records` are required: a category one of them names that the overlay names nothing for refuses the agent. `reads.patterns` is optional: a category only it names is dropped where the overlay names nothing. A placeholder anywhere else, such as in `description`, names no category, save an agent category's in a grant, as the end of this bullet says. The categories come in the order the front matter first names each, its fields read as written, each once. The module holds these fields and channels and the test of a placeholder, and no caller keeps a copy. The ownership module is among its callers: it reads a capability's agent's front matter, asks the module which categories the definition names, and keeps those named in `owns`, as the direction between neutral modules below allows. A category is named in a grant too, where an entry of a tool the adapter's declaration names as starting an agent has the category's placeholder as its whole argument, read from the entries the reader of tool access gives. It is an agent category, neither required nor optional, whose value the deploy writes into the grant only through the check of COR-079 point 4 (refinement per [ADR-124](ADR-124-agent-point-candidates.md)).
 - **What the overlay gives.** For an agent and a category, the agent's override where `overrides.<agent>` holds the category's key, else the top-level value. An override's key with no value still replaces the top-level value, and names nothing. For a command's own use of a category, it is the top-level value. An absent key, and a key with no value, give nothing, and the module says which of the two it was, since the deploy warns of an optional key left with no value. The reserved `model` and `effort` of an override are no categories: the module neither reads nor gives them, and each caller reads them as it does.
 - **Every part calls it.** Every part that reads what the overlay gives a category asks the module, and none keeps a reading of its own. Every part that compares such a value as a path compares by the ownership module's rule, below, and by no rule of its own. A part that edits the overlay's text keeps its own document, reads from it only whether a line still holds what it wrote, and asks the module for any value, given the document's text.
 
@@ -81,6 +81,7 @@ The tests of a copy's mapping compare no paths. The kept-copy test and the out-o
 - **The module of this point never loads the ownership module.** It compares no value as a path: the tests of a copy's mapping compare text (above).
 - **The ownership module's tier predicate and its rule for paths stay loadable with nothing else from the tree.** Neither loads another module, so the packaging build's isolated load of it, and the parts that ask whether a path is a synced copy, are as they were.
 - **Where the ownership module cannot load the module of this point,** it cannot tell which categories its check of write grants binds, and raises an error of its own naming the module and why. It never answers with core's write-carrying categories alone, which would leave a capability's agent's grant unchecked. Its caller answers as one that cannot reach a module (below): for the resolver, it cannot tell the agent's resolution, and the deploy changes nothing for the name.
+- **The agents area's module of COR-079 point 4's check,** `agent_categories.py`, loads lazily the reader of tool access, the picker, the module of this point and the ownership module. The ownership module loads the module of this point lazily, as above. No neutral module loads `agent_categories.py`, so no module comes to load itself (refinement per ADR-124).
 
 **An overlay that does not read** is one whose text does not parse as YAML, holds a mapping with a key twice, or has a top level, an `overrides` or an override for an agent that is not a mapping, such as a list or a scalar. Whether an overlay reads is a property of its text, so one agent's override that is not a mapping leaves the overlay unread for every agent and every caller. An overlay that is absent, or whose text is empty or holds only comments, reads, and names nothing. An `overrides` with no value, and an agent's key under it with no value, read, and name no override. The module raises its own error for an overlay that does not read, naming why: the parser's message, the key held twice, or which of the top level, `overrides` and an agent's override is not a mapping, and what it is.
 
@@ -124,6 +125,21 @@ If you needed a value shown here and found it missing, or could not use it, say 
 - **Hidden and confusable characters escaped,** as JSON's `\uXXXX`, or its short form such as `\n`: every control character (C0, DEL and C1), every Unicode format character, such as a bidirectional override or a zero-width space, the line and paragraph separators U+2028 and U+2029, and a lone surrogate. Every other character, printable non-ASCII among them, stays as written. So no value spans two lines, and no character the reader cannot see changes how a value reads.
 - **In a fenced block** whose fence is one backtick longer than the longest run of backticks in the JSON, and at least three. So a backtick in a value never closes the block.
 
+**Where the definition names an agent category,** the statement gains fixed words and a fenced JSON block, escaped as above. They come after the block of values and before its request for a report line. It is a fact beside the mapping, not part of it (COR-075 point 2) (refinement per [ADR-124](ADR-124-agent-point-candidates.md) point 5):
+
+````markdown
+**Agents your grant reaches through a category.** For each category below, your grant lets you start the agent shown, or `null` and the reason it lets you start none. Where a person asks for the work of such an agent and your grant reaches none, tell them the category's value, the reason, and that a person appoints another candidate with `pkit agents appoint <category> <agent>`. Never start another agent in its place.
+
+```json
+{
+  "product-development.sketcher": {
+    "agent": null,
+    "reason": "its filler targets an older version of the point"
+  }
+}
+```
+````
+
 ### 3. The report line
 
 The statement asks for one line, not an item of a list, naming each value the agent needed and found missing or could not use, and no line where every value it needed served. Its place follows the form whoever started the agent asks for (COR-075 point 4):
@@ -142,13 +158,16 @@ The resolver holds the prefix beside the other three lines' prefixes, and the de
 
 The fourth line is the copy's sixth: the front matter's opening line, the mark, the three lines of ADR-087 point 4, then this one. The three earlier lines keep their places. The parts that read the mapping read the copy's first six lines. The parts that read only the mark's line or the recorded definition read five lines, and stay as they are.
 
+A fifth line follows it, the outcome of COR-079 point 4's check for each agent category, as the copy's seventh; the module of that check computes its payload and compares it (refinement per [ADR-124](ADR-124-agent-point-candidates.md)).
+
 ### 5. The kept copy, and a copy out of date with the overlay
 
-**The kept copy.** Given the earlier copy, the resolver keeps it on a refusal for a cause other than its tool access only where all three hold, whatever caused the refusal:
+**The kept copy.** Given the earlier copy, the resolver keeps it on a refusal for a cause other than its tool access only where all four hold, whatever caused the refusal:
 
 - the tool access its mark records gives nothing the current text's does not (ADR-087 point 4)
 - its fourth line reads as a mapping, and for each category the mapping records, the module gives the very same value from the overlay now
 - each value the mapping records passes the lifecycle area's ownership module's check of write grants, asked for each recorded category, so that the ownership module alone says which categories the check binds
+- its fifth line records, for each agent category the current text names, the entry the check of COR-079 point 4 gives when the deploy runs; a copy without that line is not kept where the current text names an agent category (refinement per [ADR-124](ADR-124-agent-point-candidates.md) point 6)
 
 The second test is equality, as COR-075 point 6 decides. The third runs every check the resolver makes of a value the overlay gives, which is that check alone, whether or not the resolution reached it before it was refused. A copy with no fourth line, or one whose fourth line does not read, is not kept, and the deploy removes it, naming why. Where the test cannot load the ownership module, or the module of point 1, or the overlay does not read, it cannot tell, and the deploy changes nothing for the name.
 
@@ -160,11 +179,13 @@ The second test is equality, as COR-075 point 6 decides. The third runs every ch
 
 A part built later that reports the deployed copies' state to a person calls the same function.
 
+**Out of date with the check of an agent category.** A copy is out of date, too, where its fifth line differs from what COR-079 point 4's check gives now, or where it has no fifth line and its definition names an agent category. The binary computes "now" with the agents area's module of that check, handing it the document its read command's builder makes, the deploy's refusal included. The module answers this test, and every report that names copies out of date calls it beside this module's test of the mapping (refinement per [ADR-124](ADR-124-agent-point-candidates.md) point 6).
+
 **A part that reads a copy for what its agent holds** is no such report, and calls neither the function nor the module. It asks what the agent that runs holds, which the copy says whatever the overlay now gives, so whether the copy is out of date changes none of its findings (COR-075 point 7).
 
 ### 6. The runner states what the deploy states
 
-The runner leaves nothing out of the body the resolver gives. In a confined and a working run it adds the carried rules after it (refinement per [ADR-123](ADR-123-unattended-run-carries-rules.md) point 1), and nothing else. Both its forms pass the body the resolver gives, which opens with the statement, so the harness gets it as the run's instructions. A confined run's resolver reads the overlay, and loads the module, at the pinned commit (ADR-066 point 3), so its statement is that overlay's. The runner reads no overlay itself. For a name no place ships, the harness loads the agent by name, and it gets no statement.
+The runner leaves nothing out of the body the resolver gives. In a confined and a working run it adds the carried rules after it (refinement per [ADR-123](ADR-123-unattended-run-carries-rules.md) point 1), and nothing else. Both its forms pass the body the resolver gives, which opens with the statement, so the harness gets it as the run's instructions. A confined run's resolver reads the overlay, and loads the module, at the pinned commit (ADR-066 point 3), so its statement is that overlay's. The runner reads no overlay itself. For a name no place ships, the harness loads the agent by name, and it gets no statement. The runner's resolver resolves and checks an agent category as the deploy does (refinement per [ADR-124](ADR-124-agent-point-candidates.md)).
 
 ### 7. Claude Code's support answer
 
