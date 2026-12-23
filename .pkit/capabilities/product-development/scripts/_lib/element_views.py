@@ -1,8 +1,9 @@
 """The lines a product's elements take in the read-only commands, `show` and `status` (DEC-007 point
 3): the element tree, each element under the one that contains it, with its mark and what it is for;
 and what is said about one element: its name and former names, its mark and what it stands for, its
-purpose, how it works, its container and what it contains, its states, its history, and the shaping
-points and product choices that name it. Each is worked out from the files and never stored, and
+purpose, how it works, its container and what it contains, its states, its history, the shaping
+points and product choices that name it, and the sketch requests that do, each with its behaviour
+notes that name it (DEC-007 points 4 and 5). Each is worked out from the files and never stored, and
 returned as lines for the command to print."""
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from _lib import elements, ids, kinds, shaping
+from _lib import elements, ids, kinds, shaping, sketch_requests
 from _lib.copies import line as _line
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
@@ -83,6 +84,21 @@ def element_lines(held: Holdings, element_id: str, record: Record) -> list[str]:
         kind = ids.spoken(named.kind) if named is not None else ""
         said = as_text(each.data.get(shaping.QUESTION)) or as_text(each.data.get("title")) or ""
         lines.append(f"    {record_id}  {kind}: {_line(said)}")
+    return [*lines, *_requests(held, current)]
+
+
+def _requests(held: Holdings, element_id: str) -> list[str]:
+    """The lines that list the sketch requests that name the element `element_id`, each with its
+    state, its question and each of its behaviour notes that names the element."""
+    found = sketch_requests.naming(held, element_id)
+    lines = ["  sketch requests naming it:" if found else "  sketch requests naming it: none"]
+    for request_id, record in found.items():
+        state = shaping.called(sketch_requests.state(record.data))
+        question = _line(as_text(record.data.get(sketch_requests.QUESTION)) or "")
+        lines.append(f"    {request_id}  {state}: {question}")
+        for note in sketch_requests.notes_naming(record.data, element_id):
+            words = _line(as_text(note.get(sketch_requests.WORDS)) or "")
+            lines.append(f"      behaviour note {note.get(sketch_requests.NUMBER, '')}: {words}")
     return lines
 
 

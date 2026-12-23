@@ -2,12 +2,14 @@
 DEC-007 point 3): an element's name, which its id carries, and its former names, from its history;
 its mark, product or scene, and what a scene element stands for; whether it is retired; the element
 that contains it and those it contains, and so the tree; the shaping points and product choices
-that name it; each reference it keeps; and what a fingerprint of it covers. An element is told by
-its number, so a reference that gives an earlier name still leads to it."""
+that name it; each reference it keeps; the branches a sketch request brings, each an element with
+all it contains (DEC-007 point 5); and what each of its two fingerprints covers, its words and its
+place (DEC-008 point 7). An element is told by its number, so a reference that gives an earlier name
+still leads to it."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -37,6 +39,10 @@ ELEMENT = "element"
 PRODUCT = "product"
 SCENE = "scene"
 MARKS = (PRODUCT, SCENE)
+
+#: What each of an element's two fingerprints is taken of (DEC-008 point 7).
+WORDS_OF = "element-words"
+PLACE_OF = "element-place"
 
 #: An element's states: in the tree as it stands, or retired, which it stays.
 ACTIVE = "active"
@@ -150,6 +156,22 @@ def tree(held: Holdings, product: str) -> list[Placed]:
     return list(placed.values())
 
 
+def branches(held: Holdings, product: str, element_ids: Iterable[str]) -> dict[str, Record]:
+    """The branches of the elements `element_ids` of `product`: each of them and every element it
+    contains, at any depth, retired ones among them, each once, in the tree's order."""
+    wanted = {ids.read_numbered(each) for each in element_ids}
+    found: dict[str, Record] = {}
+    top: int | None = None
+    for each in tree(held, product):
+        if top is not None and each.depth <= top:
+            top = None
+        if top is None and ids.read_numbered(each.element) in wanted:
+            top = each.depth
+        if top is not None:
+            found[each.element] = each.record
+    return found
+
+
 def naming(held: Holdings, element_id: str) -> dict[str, Record]:
     """Each shaping point and product choice that names the element `element_id`, by its id, the
     shaping points first."""
@@ -165,7 +187,8 @@ def naming(held: Holdings, element_id: str) -> dict[str, Record]:
 
 
 def concerns(data: Mapping[str, Any], element_id: str) -> bool:
-    """Whether the shaping point or the product choice `data` names the element `element_id`."""
+    """Whether `data`, a shaping point, a product choice, a sketch request or one of its behaviour
+    notes, names the element `element_id`."""
     wanted = ids.read_numbered(element_id)
     return any(ids.read_numbered(each) == wanted for each in kinds.CONCERNS.ids(data))
 
@@ -186,14 +209,17 @@ def references(data: Mapping[str, Any]) -> list[Reference]:
     return found
 
 
-def covered(data: Mapping[str, Any]) -> dict[str, Any]:
-    """What a fingerprint of the element `data` covers: its purpose, how it works, its container, by
-    its number, and whether it is retired, never its name, its mark or what it stands for (DEC-007
-    point 6)."""
+def covered_words(data: Mapping[str, Any]) -> dict[str, Any]:
+    """What the fingerprint of the words of the element `data` covers: its purpose and how it works,
+    never its name, its mark or what it stands for (DEC-007 point 6; DEC-008 point 7)."""
+    return {PURPOSE: data.get(PURPOSE), HOW_IT_WORKS: data.get(HOW_IT_WORKS)}
+
+
+def covered_place(data: Mapping[str, Any]) -> dict[str, Any]:
+    """What the fingerprint of the place of the element `data` covers: its container, by its number,
+    and whether it is retired (DEC-007 point 6; DEC-008 point 7)."""
     container = ids.read_numbered(next(iter(kinds.CONTAINER.ids(data)), None))
     return {
-        PURPOSE: data.get(PURPOSE),
-        HOW_IT_WORKS: data.get(HOW_IT_WORKS),
         CONTAINER: container.number if container is not None else None,
         RETIRED: is_retired(data),
     }

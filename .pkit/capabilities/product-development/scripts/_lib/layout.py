@@ -11,8 +11,8 @@ person to read (DEC-005 points 1 to 3); each shaping point and variation in its 
 as `<id>.yaml`, the record of where a product split off from a variation came from as
 `<product>--split-from.yaml`, and the Markdown copy of the product's shaping beside them,
 `<product>--shaping.md` (DEC-006 points 2, 4, 6 and 8); each element in its product's folder as
-`<id>.yaml`, renamed with it (DEC-007 point 3); and the ids given, `numbering.yaml`, at the
-location's top.
+`<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5); and
+the ids given, `numbering.yaml`, at the location's top.
 A file is known by the schema it names, and a record by the id written in it, never by its path."""
 
 from __future__ import annotations
@@ -62,6 +62,7 @@ SHAPING_POINT = f"{CAPABILITY}:shaping-point"
 VARIATION = f"{CAPABILITY}:variation"
 SPLIT_FROM = f"{CAPABILITY}:split-from"
 ELEMENT = f"{CAPABILITY}:element"
+SKETCH_REQUEST = f"{CAPABILITY}:sketch-request"
 
 #: The schemas of a product's own records, each in the product's folder.
 PRODUCT_SCHEMAS = (
@@ -75,6 +76,7 @@ PRODUCT_SCHEMAS = (
     VARIATION,
     SPLIT_FROM,
     ELEMENT,
+    SKETCH_REQUEST,
 )
 
 #: The name of a product's shaping copy, after the product's id (DEC-006 point 8).

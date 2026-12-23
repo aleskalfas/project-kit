@@ -6,8 +6,10 @@ principle, of one of three kinds; a principle use, the argument that its princip
 product; a product choice, which names the principle uses, qualities and factors it rests on; an
 exploration, its task and its purpose (DEC-005 point 1); and a shaping point, its question and what
 settles it, and a variation, its idea, with what a shaping point names (DEC-006 points 2 and 4);
-and an element, its purpose and how it works, with its container, what a scene element stands for,
-and the elements a shaping point or a product choice concerns (DEC-007 point 3).
+an element, its purpose and how it works, with its container, what a scene element stands for, and
+the elements a shaping point or a product choice concerns (DEC-007 point 3); and a sketch request,
+the question its sketch answers, what it serves, the elements to draw and those a behaviour note
+names (DEC-007 point 5).
 Which factors bear on the product, the intended experience, a principle use's argument and what a
 product choice rests on are the person's judgements (DEC-001 point 3): a field that holds one is
 marked as such, and the intended experience and an exploration are each one whole, which its command
@@ -225,7 +227,8 @@ SETTLING = Words(
 
 #: Why a state is set, or an element is changed: setting aside a shaping point or a variation,
 #: opening a shaping point again, or trying a variation again, folding it in or splitting it off
-#: (DEC-006 points 2 to 6); and each change to an element, and its retirement (DEC-007 point 3).
+#: (DEC-006 points 2 to 6); each change to an element, and its retirement (DEC-007 point 3); and
+#: withdrawing a sketch request (DEC-007 point 5).
 WHY = Words(layout.SHAPING_POINT, {"why": Field("why", "Why, in your words.")})
 
 #: A variation's words: its idea, one way of carrying the product's idea out (DEC-006 point 4).
@@ -297,4 +300,46 @@ STANDS_FOR = Refs(
     "For a scene element, the factor of the product's context it stands for, a principle among "
     "them, by its id.",
     single=True,
+)
+
+#: What a sketch request says in words of its own: the question its sketch answers (DEC-007 point
+#: 1).
+SKETCH_REQUEST = Words(
+    layout.SKETCH_REQUEST,
+    {
+        "question": Field(
+            "question",
+            "The one question the sketch answers, in your words, such as how the rider sees the "
+            "mechanic coming.",
+        ),
+    },
+)
+
+#: The shaping point or the variation a sketch request serves; one that serves neither serves the
+#: product as a whole (DEC-007 point 1).
+SERVES = Refs(
+    "serves",
+    {"shaping-point": ids.SHAPING_POINT_NAMESPACE, "variation": ids.VARIATION_NAMESPACE},
+    "What the sketch serves, by its id: one shaping point or one variation of the product, or the "
+    "product itself, for the product as a whole.",
+    single=True,
+)
+
+#: The elements a sketch request asks to draw, each bringing all it contains (DEC-007 point 5).
+DRAWS = Refs(
+    "elements",
+    {"elements": ids.ELEMENT_NAMESPACE},
+    "The elements of the product to draw, by their ids, one at least. Each brings every element "
+    "it contains, at any depth.",
+    reads="drawing",
+)
+
+#: The elements a behaviour note of a sketch request names (DEC-007 point 4).
+INVOLVES = Refs(
+    "note",
+    {"elements": ids.ELEMENT_NAMESPACE},
+    "A behaviour note: how something in the sketch should work, in your words, then the ids of the "
+    "elements it involves, one at least, each among those the request brings. Give it once for "
+    "each note.",
+    reads="naming",
 )

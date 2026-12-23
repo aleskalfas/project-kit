@@ -1,0 +1,79 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#   "ruamel.yaml==0.19.1",
+# ]
+# ///
+"""product-development capability — sketch request record-start, `pkit product sketch request
+record-start <id> --sketcher <name> [--person-decided]`: record on an open sketch request that a
+sketcher is started on it (DEC-007 point 5): which sketcher, who said so and the moment, and, for
+each element the request brings, held by the element's number, its purpose and how it works as they
+stand, which the page's outline will show, and the fingerprints of its words and of its place
+(DEC-008 point 7). It starts no agent. A request may be started on again, and each start is kept.
+Refused for a request the location does not hold, one withdrawn, and a name of another form than an
+agent's. The person's word: asked at a terminal, needed off one."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date, datetime
+
+from _lib import acting, ids, recording, sketch_request_writes
+from _lib import sketch_requests as requests
+from _lib.acting import Context
+from _lib.shaping_writes import quoted
+from _lib.writes import Refused
+
+
+def parser() -> argparse.ArgumentParser:
+    made = argparse.ArgumentParser(
+        prog="pkit product sketch request record-start",
+        description="Record on an open sketch request that a sketcher is started on it, with the "
+        "words of the elements it brings as they stand. It starts no agent. The person's word: "
+        "asked at a terminal, needed off one.",
+        epilog="Example: pkit product sketch request record-start "
+        "bike-repair--rq-001-booking-screen --sketcher product-sketcher",
+    )
+    made.add_argument("id", help="The request's id, such as `bike-repair--rq-001-booking-screen`.")
+    made.add_argument(
+        "--sketcher",
+        required=True,
+        metavar="NAME",
+        help="The name of the agent that draws, such as `product-sketcher`.",
+    )
+    acting.person_decided(made)
+    return made
+
+
+def run(args: argparse.Namespace, ctx: Context) -> None:
+    sketcher = str(args.sketcher)
+    if not ids.is_segment(sketcher):
+        raise Refused(
+            f"`{sketcher}` is no agent's name: lower-case words of letters and digits joined by "
+            f"single hyphens, such as `product-sketcher`"
+        )
+    with recording.acting_on(ctx.root, args.id, ids.SKETCH_REQUEST_NAMESPACE) as acted:
+        data = acted.record.data
+        sketch_request_writes.still_open(acted.id, data)
+        start = sketch_request_writes.started(ctx, acted.held, acted.product, data, sketcher)
+        starts = [*requests.starts(data), start]
+        acted.files.put(acted.record.rel, {**data, requests.STARTS: starts})
+        acting.act(
+            ctx,
+            acted.files,
+            f"Recorded the start of `{sketcher}` on the sketch request `{acted.id}`: "
+            f"`{acted.record.rel}`.",
+            question=f"Record that the sketcher `{sketcher}` is started on the sketch request "
+            f"`{acted.id}`, {quoted(data.get(requests.QUESTION, ''))}?",
+            decided=args.person_decided,
+        )
+
+
+def main() -> int:
+    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

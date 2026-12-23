@@ -1,0 +1,68 @@
+# A sketch request (product-development DEC-007 point 5): the person's yes to a new sketch or
+# storyboard of a product, written down. What it asks is written once: a changed request is a new
+# one.
+#
+# - `id` — the product's id, `rq`, its number within the product and the slug the person said yes
+#   to, `<product>--rq-<number>-<slug>`, which the file's name repeats:
+#   `<location>/products/<product>/<id>.yaml`.
+# - `kind` — `sketch`, one page, or `storyboard`, a sketch of numbered frames.
+# - `sketch-slug` — the slug that will name the sketch in its own id.
+# - `serves` — what the sketch serves, one of `shaping-point`, `[shaping-point:<id>]`, `variation`,
+#   `[variation:<id>]`, or `product`, the product's own id, for the product as a whole.
+# - `question` — the one question the sketch answers.
+# - `elements` — the elements to draw, each `[element:<id>]`. Each brings every element it contains,
+#   at any depth, worked out from the element tree.
+# - `annotations` — the marks asked for that explain the drawing and show no element, each with its
+#   `number` and its `words`.
+# - `behaviour-notes` — how something in the sketch should work, each with its `number`, its
+#   `words` and the `elements` it involves. Who gave them and when are the first state's.
+# - `states` — `open`, as it was written, then `withdrawn`, with `why`, where it was. Each keeps who
+#   set it and the moment, under `by` and `at`.
+# - `starts` — each start of a sketcher on it: the `sketcher`, `by`, `at`, and under `brought`, by
+#   its `number`, each element the request brought: its `purpose` and `how-it-works` as they stood,
+#   and the `fingerprints` of its `words` and of its `place` (DEC-008 point 7).
+#
+# `pkit product sketch request new` writes it, `withdraw` withdraws it and `record-start` adds a
+# start, each on the person's yes. Nothing draws from it yet. The body below is the reference
+# instance: valid, the schema's self-test.
+
+pkit_schema: product-development:sketch-request
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: bike-repair--rq-001-waiting-rider
+kind: sketch
+sketch-slug: waiting-rider
+serves:
+  shaping-point: "[shaping-point:bike-repair--sp-004-how-fast-we-arrive]"
+question: What does the rider do until the mechanic comes?
+elements:
+  - "[element:bike-repair--el-005-stranded-rider]"
+annotations:
+  - number: 1
+    words: A "20 minutes later" stamp
+behaviour-notes:
+  - number: 1
+    words: The rider can walk on while the mechanic is under way
+    elements:
+      - "[element:bike-repair--el-005-stranded-rider]"
+states:
+  - state: open
+    by: A. Person
+    at: "2026-12-23T09:00:00+01:00"
+starts:
+  - sketcher: product-sketcher
+    by: A. Person
+    at: "2026-12-23T09:05:00+01:00"
+    brought:
+      - number: 5
+        purpose: Shows who needs the repair, and where
+        how-it-works: Stands beside the bike by the roadside, a phone in one hand
+        fingerprints:
+          words:
+            form: 1
+            sha256: ba478c431b7677470dead98bf14a96d72aac4658ae1d69e4b533407a94bfa2c5
+          place:
+            form: 1
+            sha256: fbd09bb0eed362a0a95dec39b8fc635e3162008f8ade2e4afdca65c7d6d42ca6

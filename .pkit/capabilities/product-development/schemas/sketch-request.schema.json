@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sketch-request.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A sketch request of a product — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--rq-<NNN>-<slug>.yaml` (product-development DEC-007 point 5): the person's yes to a new sketch or storyboard, written down: what it is to draw, the question it answers, what it serves, the annotations asked for and the behaviour notes, each with its number, its states, and each start of a sketcher on it. What it asks is written once: a changed request is a new one. That it serves its own product, or a shaping point or a variation of it, that the elements it names are its own product's, and that the file's name repeats its id, are the capability's check's to hold. An element it names that was retired or moved since makes it no error. Document-shaped schema: the file IS the resource, and owns the `sketch-request` namespace, each request one entry named by its `id`, which `[sketch-request:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "kind",
+    "sketch-slug",
+    "serves",
+    "question",
+    "elements",
+    "states"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:sketch-request`.",
+      "const": "product-development:sketch-request"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The request's id, its product's, `rq`, its number within the product and the slug the person said yes to, such as `bike-repair--rq-001-booking-screen`.",
+      "$ref": "product-shapes.schema.json#/$defs/sketch-request-id"
+    },
+    "kind": {
+      "description": "What it asks for: a `sketch`, one page, or a `storyboard`, a sketch of numbered frames (DEC-007 point 7).",
+      "enum": [
+        "sketch",
+        "storyboard"
+      ]
+    },
+    "sketch-slug": {
+      "description": "The slug that will name the sketch in its own id.",
+      "$ref": "product-shapes.schema.json#/$defs/segment"
+    },
+    "serves": {
+      "description": "What the sketch serves (DEC-007 point 1): one shaping point or one variation of the product, by a reference, or the product as a whole, by its id.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "shaping-point": {
+          "description": "The shaping point it serves, `[shaping-point:<id>]`.",
+          "$ref": "product-shapes.schema.json#/$defs/shaping-point-ref"
+        },
+        "variation": {
+          "description": "The variation it serves, `[variation:<id>]`.",
+          "$ref": "product-shapes.schema.json#/$defs/variation-ref"
+        },
+        "product": {
+          "description": "The request's own product, served as a whole.",
+          "$ref": "product-shapes.schema.json#/$defs/product-id"
+        }
+      }
+    },
+    "question": {
+      "description": "The one question the sketch answers, in the person's words.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "elements": {
+      "description": "The elements to draw, each `[element:<id>]`. Each brings its branch: itself and every element it contains, at any depth, worked out from the element tree.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/element-ref"
+      }
+    },
+    "annotations": {
+      "description": "The annotations asked for: marks that explain the drawing and show no element (DEC-007 point 2).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "words"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "description": "Its number within the request, from 1.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "words": {
+            "description": "What it is, in the person's words, such as an arrow along the van's route.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          }
+        }
+      }
+    },
+    "behaviour-notes": {
+      "description": "The behaviour notes: how something in the sketch should work, given by the person with the request (DEC-007 point 4).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "words",
+          "elements"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "description": "Its number within the sketch, from 1.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "words": {
+            "description": "How it should work, in the person's words.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "elements": {
+            "description": "The elements it involves, each `[element:<id>]` and, when the request was written, among those the request brings.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "product-shapes.schema.json#/$defs/element-ref"
+            }
+          }
+        }
+      }
+    },
+    "states": {
+      "description": "Its states, in the order they were set; the latest is its state.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "Open: written, on the person's yes, and nothing saved from it.",
+            "type": "object",
+            "required": [
+              "state",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "open"
+              },
+              "by": {
+                "description": "Who said yes to it, and so gave its annotations and its behaviour notes.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they said yes.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Withdrawn, with why. It stays, with its words.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "withdrawn"
+              },
+              "why": {
+                "description": "Why it is withdrawn.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who withdrew it.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they withdrew it.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "starts": {
+      "description": "Each start of a sketcher on it, the latest last.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "sketcher",
+          "by",
+          "at",
+          "brought"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sketcher": {
+            "description": "The agent started, by its name.",
+            "$ref": "product-shapes.schema.json#/$defs/segment"
+          },
+          "by": {
+            "description": "Who said that it be started.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment the start was recorded.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          },
+          "brought": {
+            "description": "Each element the request brought at that moment, as it then stood, held by its number, so a rename changes nothing here.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "number",
+                "purpose",
+                "fingerprints"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "number": {
+                  "description": "The element's number within the product.",
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "purpose": {
+                  "description": "What it was for, which the page's outline shows (DEC-007 point 2).",
+                  "$ref": "product-shapes.schema.json#/$defs/text"
+                },
+                "how-it-works": {
+                  "description": "How it worked, where that was written, which the page's outline shows.",
+                  "$ref": "product-shapes.schema.json#/$defs/text"
+                },
+                "fingerprints": {
+                  "description": "The element's two fingerprints (DEC-008 point 7).",
+                  "type": "object",
+                  "required": [
+                    "words",
+                    "place"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "words": {
+                      "description": "The fingerprint of its words, its purpose and how it works.",
+                      "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+                    },
+                    "place": {
+                      "description": "The fingerprint of its place, its container, by its number, and whether it is retired.",
+                      "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

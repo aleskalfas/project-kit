@@ -1,0 +1,25 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  Your yes to a sketch is written down as a sketch request (#4084, DEC-007
+  point 5): whether it asks for a sketch or a storyboard, what the sketch
+  serves, a shaping point, a variation or the product as a whole, the one
+  question it answers, the elements to draw, each bringing every element it
+  contains, the annotations asked for and the behaviour notes, each with its
+  number. The new `sketch request` group writes it, each on your word:
+  `sketch request new <product>`; `sketch request withdraw <id>`, with why;
+  and `sketch request record-start <id>`, which records the sketcher started
+  on it, the moment, and each element it brings as it then stands, its
+  words and two fingerprints, held by the element's number, so a rename
+  makes nothing stale. `new` refuses an element retired or not held, and a
+  note naming an element the request does not bring. A request's id is
+  `<product>--rq-<NNN>-<slug>` and its file is named by it. `status`, and
+  `show` on a product, list the open requests; `show` gives one, and on an
+  element lists the requests and the behaviour notes that name it. The check
+  holds what a request names to its own product. An element retired or moved
+  after it was asked for makes the request no error. New schema, format 1:
+  `product-development:sketch-request`, owning its namespace. Files written
+  before stay valid. Nothing draws from a request yet, and none asks for a
+  sketch to be drawn again.
