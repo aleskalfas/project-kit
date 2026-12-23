@@ -7,10 +7,13 @@ the content, such as the fingerprints a record keeps of what it rests on, who ju
 and the person's confirmation that it still holds: a fingerprint of a principle, a factor or an
 intended experience covers its file but those, under `of: <kind>`, so one kind's fingerprint never
 stands for another's. A shaping point's covers less than its file: its question, its latest state
-and that state's answer (DEC-006 point 7). So does an element's: its purpose, how it works, its
-container, by its number, and whether it is retired, so no rename and no move of its mark changes it
-(DEC-007 point 6). The form's version fixes what each kind covers, and every
-form the capability shipped stays here."""
+and that state's answer (DEC-006 point 7). For a sketch that serves it, a shaping point's covers its
+question and whether it is set aside, and a variation's its idea and whether it is set aside, each
+under an `of` of its own (DEC-007 point 6). An element has two fingerprints, each under an `of` of
+its own: one of its words, its purpose and how it works, and one of its place, its container, by its
+number, and whether it is retired, so no rename, its container's included, and no move of its mark
+changes either (DEC-007 point 6; DEC-008 point 7). The form's version fixes what each covers, and
+every form the capability shipped stays here."""
 
 from __future__ import annotations
 
@@ -42,6 +45,16 @@ BESIDE = (RESTS_ON, BY, ON, CONFIRMED)
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 
 
+#: What a fingerprint covers that is not a whole record's: a shaping point's, that of a shaping
+#: point or a variation a sketch serves, and each of an element's two, by what it is taken of.
+_COVERED: Mapping[str, Callable[[Mapping[str, Any]], dict[str, Any]]] = {
+    ids.SHAPING_POINT_NAMESPACE: shaping.covered,
+    **dict.fromkeys(shaping.SERVED_OF.values(), shaping.covered_as_served),
+    elements.WORDS_OF: elements.covered_words,
+    elements.PLACE_OF: elements.covered_place,
+}
+
+
 @dataclass(frozen=True)
 class Fingerprint:
     """The form a fingerprint was taken with, and its digest."""
@@ -66,13 +79,11 @@ def normalised(value: Any) -> Any:
 
 
 def covers(of: str, record: Mapping[str, Any]) -> dict[str, Any]:
-    """What a fingerprint of the record `record`, of the kind `of`, covers: its file but its binding
-    and what it keeps beside its content; for a shaping point, what `shaping.covered` names, and for
-    an element, what `elements.covered` names."""
-    if of == ids.SHAPING_POINT_NAMESPACE:
-        return {"of": of, "content": shaping.covered(record)}
-    if of == ids.ELEMENT_NAMESPACE:
-        return {"of": of, "content": elements.covered(record)}
+    """What a fingerprint of the record `record` taken of `of`, its kind or a name `_COVERED`
+    holds, covers: what `_COVERED` names for it, or the record's file but its binding and what it
+    keeps beside its content."""
+    if of in _COVERED:
+        return {"of": of, "content": _COVERED[of](record)}
     content = {key: value for key, value in record.items() if key not in (*BINDING, *BESIDE)}
     return {"of": of, "content": content}
 
@@ -86,7 +97,8 @@ def take(covered: Any, form: int = FORM) -> Fingerprint:
 
 
 def of_record(of: str, record: Mapping[str, Any], form: int = FORM) -> Fingerprint:
-    """The fingerprint of the record `record`, of the kind `of`, which a judgement on it takes."""
+    """The fingerprint of the record `record`, taken of `of`, its kind or a name `_COVERED` holds,
+    which a judgement on it takes."""
     return take(covers(of, record), form)
 
 

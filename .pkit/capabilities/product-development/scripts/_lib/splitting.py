@@ -9,8 +9,8 @@ shaping point of the skeleton concerns among them (DEC-007); and the record of w
 the original product's id and the variation's, as text. Every copied record takes an id under the
 new product, every reference among the copies is rewritten to the new ids, and each fingerprint that
 matched before the split is taken again over the copies, so the split makes nothing need a look that
-did not before. Principle uses, product choices, research notes, explorations and their reports stay
-with the original."""
+did not before. Principle uses, product choices, research notes, explorations and their reports, and
+sketch requests, which serve the original's shaping points, stay with the original."""
 
 from __future__ import annotations
 

@@ -5,9 +5,10 @@ state as it stood at an earlier moment is worked out too; the skeleton, the shap
 variation and of a variation folded in; a variation's whole skeleton, each skeleton point not set
 aside, save where a replacing point of the variation not set aside takes its place, and each of the
 variation's own shaping points not set aside; what a shaping point's fingerprint covers, its
-question, its latest state and that state's answer; and the records a shaping point rests on, the
-intended experience and the qualities a settled one answers, and, for a replacing point not set
-aside, the skeleton point it replaces."""
+question, its latest state and that state's answer; what a sketch rests on of the shaping point or
+the variation it serves (DEC-007 point 6); and the records a shaping point rests on, the intended
+experience and the qualities a settled one answers, and, for a replacing point not set aside, the
+skeleton point it replaces."""
 
 from __future__ import annotations
 
@@ -49,6 +50,13 @@ TRIED = "tried"
 FOLDED_IN = "folded-in"
 SPLIT_OFF = "split-off"
 ENDED = (FOLDED_IN, SPLIT_OFF)
+
+#: What the fingerprint of the shaping point or the variation a sketch serves is taken of, by its
+#: kind (DEC-007 point 6). A shaping point's other fingerprint covers its answer too.
+SERVED_OF = {
+    ids.SHAPING_POINT_NAMESPACE: "served-shaping-point",
+    ids.VARIATION_NAMESPACE: "served-variation",
+}
 
 #: How a shaping point stands in a variation's whole skeleton (DEC-006 point 4).
 SHARED = "shared"
@@ -172,6 +180,19 @@ def covered(data: Mapping[str, Any]) -> dict[str, Any]:
         QUESTION: data.get(QUESTION),
         STATE: state.name if state is not None else None,
         ANSWER: state.entry.get(ANSWER) if state is not None else None,
+    }
+
+
+def covered_as_served(data: Mapping[str, Any]) -> dict[str, Any]:
+    """What the fingerprint of the shaping point or the variation `data` covers for a sketch that
+    serves it: its question or its idea, and whether it is set aside (DEC-007 point 6). A variation
+    set aside and then split off still reads as set aside, since a split makes nothing need a look
+    (DEC-006 point 6)."""
+    lasting = [each.name for each in states(data) if each.name not in ENDED]
+    return {
+        QUESTION: data.get(QUESTION),
+        IDEA: data.get(IDEA),
+        SET_ASIDE: lasting[-1:] == [SET_ASIDE],
     }
 
 

@@ -9,9 +9,8 @@ their word."""
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from typing import Any
 
 from _lib import (
@@ -27,34 +26,17 @@ from _lib import (
     writes,
 )
 from _lib.acting import Context
-from _lib.model import Holdings, Record
+from _lib.model import Holdings
 from _lib.reading import as_list, as_mapping
+from _lib.recording import Acted
 from _lib.shaping_writes import quoted
 from _lib.writes import Files, Refused
 
 
-@dataclass(frozen=True)
-class Acted:
-    """The element a command acts on: the files it writes, the location's files, the element's
-    record, and its id and product as they now stand."""
-
-    files: Files
-    held: Holdings
-    record: Record
-    id: str
-    product: str
-
-
-@contextmanager
-def acting_on(ctx: Context, element_id: str) -> Iterator[Acted]:
+def acting_on(ctx: Context, element_id: str) -> AbstractContextManager[Acted]:
     """The element whose number `element_id` gives, under the capability's lock. Raises Refused
     where the location holds none."""
-    with numbering.locked(ctx.root):
-        files = Files(ctx.root, writes.for_writing(ctx.root))
-        held = recording.held(files)
-        record = recording.found(held, element_id, [ids.ELEMENT_NAMESPACE]).record
-        found = str(record.data["id"])
-        yield Acted(files, held, record, found, shaping_writes.product_of(found))
+    return recording.acting_on(ctx.root, element_id, ids.ELEMENT_NAMESPACE)
 
 
 # --- what an element may be ----------------------------------------------------------------------

@@ -106,7 +106,10 @@ def unresolved(here: World) -> list[str]:
 
 
 def fingerprint(here: World, element_id: str) -> Any:
-    return pd.LIB["fingerprint"].of_record("element", data_of(here, element_id))
+    """The element's two fingerprints, of its words and of its place."""
+    taken = pd.LIB["fingerprint"].of_record
+    data = data_of(here, element_id)
+    return taken("element-words", data), taken("element-place", data)
 
 
 # --- written on the person's word ----------------------------------------------------------------
