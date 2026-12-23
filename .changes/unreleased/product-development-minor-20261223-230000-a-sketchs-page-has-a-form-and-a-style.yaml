@@ -12,7 +12,9 @@ body: >
   states a page or a view declares. A product's first sketch request now
   also writes `<product>--sketch-style.md`, how its sketches look in words,
   with a reference drawing beside it, as copies of the default, and `pkit
-  product sketch style change` changes a section of it on your yes. A start
+  product sketch style change` changes a section of it on your yes. A
+  product whose requests are older gets both with its next start of a
+  sketcher, or with its first change of the style. A start
   of a sketcher keeps the fingerprint of the style it was given, under
   `style`, and splitting a variation off copies the style. Nothing draws a
   sketch yet. If you recorded a start with an earlier candidate, record it
