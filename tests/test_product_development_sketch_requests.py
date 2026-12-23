@@ -2,7 +2,8 @@
 written, withdrawn and given each start of a sketcher only on the person's word; its annotations and
 behaviour notes numbered; each refusal made when it is written; a start keeping, by each element's
 number, the words and the two fingerprints of every element the request brings, which no rename
-makes stale (DEC-008 point 7); `show` and `status`; and the check's findings (DEC-002 point 11)."""
+makes stale, and the fingerprint of the shaping point or the variation it serves (DEC-008 point 7);
+`show` and `status`; and the check's findings (DEC-002 point 11)."""
 
 from __future__ import annotations
 
@@ -70,10 +71,16 @@ def asking(
     return (PRODUCT, *words, "--elements", *(elements or (SCREEN,)))
 
 
-def requested(here: World, *more: str) -> Any:
+def requested(here: World, *more: str, serves: str = POINT) -> Any:
     """Write the request for the booking screen on the person's word; its file."""
-    ok(here, "sketch_request_new", *asking(), *more, DECIDED)
+    ok(here, "sketch_request_new", *asking(serves=serves), *more, DECIDED)
     return data_of(here, REQUEST)
+
+
+def started(here: World) -> Any:
+    """Record a start on the request for the booking screen on the person's word; the start."""
+    ok(here, "sketch_request_record_start", REQUEST, *SKETCHER, DECIDED)
+    return data_of(here, REQUEST)["starts"][-1]
 
 
 def file_of(record_id: str) -> str:
@@ -110,6 +117,14 @@ def standing(here: World, element_id: str) -> dict[str, Any]:
         "words": taken("element-words", data).as_data(),
         "place": taken("element-place", data).as_data(),
     }
+
+
+def served(here: World, record_id: str) -> dict[str, Any]:
+    """The fingerprint of the shaping point or the variation as a sketch serving it rests on it,
+    as it now stands."""
+    kind = "shaping-point" if "--sp-" in record_id else "variation"
+    of_record = pd.LIB["fingerprint"].of_record
+    return of_record(f"served-{kind}", data_of(here, record_id)).as_data()
 
 
 # --- written on the person's word ----------------------------------------------------------------
@@ -312,6 +327,67 @@ def test_a_rename_makes_nothing_a_started_request_keeps_stale(here: World) -> No
     assert not [each for each in pd.check_findings(here) if each[0] == "look"]
 
 
+@pytest.mark.parametrize(
+    ("serves", "aside", "again"),
+    [
+        (POINT, "shaping_point_set_aside", "shaping_point_reopen"),
+        (VARIATION, "shaping_variation_set_aside", "shaping_variation_try_again"),
+    ],
+)
+def test_a_start_keeps_what_the_request_serves_and_whether_it_is_set_aside(
+    here: World, serves: str, aside: str, again: str
+) -> None:
+    requested(here, serves=serves)
+    first = started(here)["served"]
+    assert first == served(here, serves)
+
+    ok(here, aside, serves, *WHY, DECIDED)
+    assert started(here)["served"] == served(here, serves) != first
+    ok(here, again, serves, *WHY, DECIDED)
+    assert started(here)["served"] == served(here, serves) == first
+    assert errors(here) == []
+
+
+def test_what_a_start_keeps_of_a_shaping_point_stands_when_it_is_settled(here: World) -> None:
+    requested(here)
+    kept_then = started(here)["served"]
+    ok(here, "shaping_point_add", POINT, "--option", "By phone", DECIDED)
+    ok(here, "shaping_point_settle", POINT, "--answer", "By phone", *WHY, DECIDED)
+    assert served(here, POINT) == kept_then
+
+    other = ("--slug", "how-to-pay", "--question", "How does a rider pay?")
+    ok(here, "shaping_point_new", PRODUCT, *other, DECIDED)
+    assert served(here, f"{PRODUCT}--sp-002-how-to-pay") != kept_then
+
+
+def test_a_start_on_a_request_serving_the_product_keeps_no_fingerprint_of_it(here: World) -> None:
+    requested(here, serves=PRODUCT)
+    assert "served" not in started(here)
+    assert errors(here) == []
+
+
+@pytest.mark.parametrize("set_aside", [False, True])
+def test_a_split_makes_nothing_a_start_keeps_of_what_it_serves_stale(
+    here: World, set_aside: bool
+) -> None:
+    second = asking(slug="on-a-bike", serves=VARIATION)
+    ok(here, "sketch_request_new", *asking(), DECIDED)
+    ok(here, "sketch_request_new", *second, DECIDED)
+    if set_aside:
+        ok(here, "shaping_variation_set_aside", VARIATION, *WHY, DECIDED)
+    on_point = started(here)["served"]
+    on_a_bike = f"{PRODUCT}--rq-002-on-a-bike"
+    ok(here, "sketch_request_record_start", on_a_bike, *SKETCHER, DECIDED)
+    on_variation = data_of(here, on_a_bike)["starts"][-1]["served"]
+
+    ok(here, "shaping_variation_split_off", VARIATION, "--product", "cargo", *WHY, DECIDED)
+
+    assert served(here, VARIATION) == on_variation
+    assert served(here, POINT) == on_point
+    assert served(here, "cargo--sp-001-how-to-book") == on_point
+    assert errors(here) == []
+
+
 def test_a_sketchers_name_of_another_form_is_refused(here: World) -> None:
     requested(here)
     argv = (REQUEST, "--sketcher", "The Sketcher", DECIDED)
@@ -455,6 +531,21 @@ def test_validation_finds_what_a_request_names_wrongly(
     write(here.root, file_of(REQUEST), {**data, **change})
 
     assert (label, f"{file_of(REQUEST)}#/{pointer}") in errors(here)
+
+
+@pytest.mark.parametrize("serves", [POINT, PRODUCT])
+def test_validation_holds_a_start_to_what_its_request_serves(here: World, serves: str) -> None:
+    requested(here, serves=serves)
+    start = started(here)
+    data = data_of(here, REQUEST)
+    fingerprint = served(here, POINT)
+    wrong = {key: value for key, value in start.items() if key != "served"}
+    if serves == PRODUCT:
+        wrong = {**start, "served": fingerprint}
+
+    write(here.root, file_of(REQUEST), {**data, "starts": [wrong]})
+
+    assert [label for label, _ in errors(here)] == ["data"]
 
 
 def test_a_request_serving_a_kind_the_location_holds_none_of_is_found(here: World) -> None:

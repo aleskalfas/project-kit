@@ -7,11 +7,12 @@
 # ///
 """product-development capability — sketch request record-start, `pkit product sketch request
 record-start <id> --sketcher <name> [--person-decided]`: record on an open sketch request that a
-sketcher is started on it (DEC-007 point 5): which sketcher, who said so and the moment, and, for
-each element the request brings, held by the element's number, its purpose and how it works as they
-stand, which the page's outline will show, and the fingerprints of its words and of its place
-(DEC-008 point 7). It starts no agent. A request may be started on again, and each start is kept.
-Refused for a request the location does not hold, one withdrawn, and a name of another form than an
+sketcher is started on it (DEC-007 point 5): which sketcher, who said so and the moment; the
+fingerprint of the shaping point or the variation the request serves; and, for each element the
+request brings, held by the element's number, its purpose and how it works as they stand, which the
+page's outline will show, and the fingerprints of its words and of its place (DEC-008 point 7). It
+starts no agent. A request may be started on again, and each start is kept. Refused for a request
+the location does not hold, one withdrawn, and a name of another form than an
 agent's. The person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations

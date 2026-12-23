@@ -219,6 +219,10 @@
             "description": "The moment the start was recorded.",
             "$ref": "product-shapes.schema.json#/$defs/moment"
           },
+          "served": {
+            "description": "The fingerprint of the shaping point or the variation the request serves, as it stood at that moment: of its question or its idea, and of whether it is set aside (DEC-007 point 6). A request serving the product as a whole keeps none.",
+            "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+          },
           "brought": {
             "description": "Each element the request brought at that moment, as it then stood, held by its number, so a rename changes nothing here.",
             "type": "array",
@@ -266,6 +270,38 @@
               }
             }
           }
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "serves": {
+        "type": "object",
+        "required": [
+          "product"
+        ]
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "starts": {
+        "items": {
+          "properties": {
+            "served": false
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "starts": {
+        "items": {
+          "required": [
+            "served"
+          ]
         }
       }
     }

@@ -18,9 +18,11 @@
 #   `words` and the `elements` it involves. Who gave them and when are the first state's.
 # - `states` — `open`, as it was written, then `withdrawn`, with `why`, where it was. Each keeps who
 #   set it and the moment, under `by` and `at`.
-# - `starts` — each start of a sketcher on it: the `sketcher`, `by`, `at`, and under `brought`, by
-#   its `number`, each element the request brought: its `purpose` and `how-it-works` as they stood,
-#   and the `fingerprints` of its `words` and of its `place` (DEC-008 point 7).
+# - `starts` — each start of a sketcher on it: the `sketcher`, `by`, `at`; under `served`, the
+#   fingerprint of the shaping point or the variation the request serves, none for the product as a
+#   whole; and under `brought`, by its `number`, each element the request brought: its `purpose` and
+#   `how-it-works` as they stood, and the `fingerprints` of its `words` and of its `place` (DEC-008
+#   point 7).
 #
 # `pkit product sketch request new` writes it, `withdraw` withdraws it and `record-start` adds a
 # start, each on the person's yes. Nothing draws from it yet. The body below is the reference
@@ -55,6 +57,9 @@ starts:
   - sketcher: product-sketcher
     by: A. Person
     at: "2026-12-23T09:05:00+01:00"
+    served:
+      form: 1
+      sha256: 4643e12e69eccb94208a00539bef6f412cb96eb0dd8851139ec5e3d515040b09
     brought:
       - number: 5
         purpose: Shows who needs the repair, and where

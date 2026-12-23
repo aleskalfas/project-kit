@@ -146,7 +146,7 @@ commands:
         help: "Withdraw a sketch request, <id> --why (DEC-007 point 5), with who and the moment. It stays, with its words. Refused for one withdrawn already. Your word: asks at a terminal, needs --person-decided off one."
       record-start:
         script: scripts/sketch_request_record_start.py
-        help: "Record that a sketcher is started on an open sketch request, <id> --sketcher <name> (DEC-007 point 5), with who said so and the moment, and, for each element the request brings, held by its number, its purpose and how it works as they stand and the fingerprints of its words and of its place (DEC-008 point 7). It starts no agent. Each start is kept, the latest last. Refused for a request withdrawn. Your word: asks at a terminal, needs --person-decided off one."
+        help: "Record that a sketcher is started on an open sketch request, <id> --sketcher <name> (DEC-007 point 5), with who said so and the moment, the fingerprint of the shaping point or the variation the request serves, and, for each element the request brings, held by its number, its purpose and how it works as they stand and the fingerprints of its words and of its place (DEC-008 point 7). It starts no agent. Each start is kept, the latest last. Refused for a request withdrawn. Your word: asks at a terminal, needs --person-decided off one."
 validators:
   check:
     command: check

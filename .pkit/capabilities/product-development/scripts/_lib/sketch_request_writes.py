@@ -1,9 +1,10 @@
 """What the commands that write a product's sketch requests share (product-development DEC-007 point
 5): what a request serves; the elements it draws and those its behaviour notes name, none of them
 retired, and each a note names among those the request brings; its annotations and its notes, each
-with its number; and a start of a sketcher, which keeps, for each element the request brings, its
-words as they stand and the fingerprints of its words and of its place, held by the element's
-number, so a rename makes nothing kept here stale (DEC-008 point 7)."""
+with its number; and a start of a sketcher, which
+keeps the fingerprint of the shaping point or the variation the request serves, and, for each
+element it brings, its words as they stand and the fingerprints of its words and of its place, held
+by the element's number, so a rename makes nothing kept here stale (DEC-008 point 7)."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from _lib import elements, fingerprint, ids, kinds, recording, shaping, shaping_
 from _lib import sketch_requests as requests
 from _lib.acting import Context
 from _lib.model import Holdings
+from _lib.reading import as_mapping
 from _lib.references import Refs
 from _lib.shaping_writes import quoted
 from _lib.writes import Refused
@@ -101,15 +103,27 @@ def started(
     ctx: Context, held: Holdings, product: str, data: Mapping[str, Any], sketcher: str
 ) -> dict[str, Any]:
     """The start of `sketcher` on the request `data` of `product`, as the request keeps it: who
-    recorded it and the moment, and each element it brings as it now stands."""
+    recorded it and the moment, the fingerprint of the shaping point or the variation it serves,
+    none for the product as a whole, and each element it brings as it now stands. Raises Refused
+    where the location no longer holds what it serves."""
     brought = requests.brought(held, product, data)
     return shaping_writes.stamped(
         ctx,
         {
             requests.SKETCHER: sketcher,
+            **_served_as_it_stands(held, data),
             requests.BROUGHT: [_as_it_stands(record.data) for record in brought.values()],
         },
     )
+
+
+def _served_as_it_stands(held: Holdings, data: Mapping[str, Any]) -> dict[str, Any]:
+    named = kinds.SERVES.ids(as_mapping(data.get(requests.SERVES)))
+    if not named:
+        return {}
+    hit = recording.found(held, named[0], kinds.SERVES.kinds)
+    taken = fingerprint.of_record(shaping.SERVED_OF[hit.kind], hit.record.data)
+    return {requests.SERVED: taken.as_data()}
 
 
 def _as_it_stands(data: Mapping[str, Any]) -> dict[str, Any]:

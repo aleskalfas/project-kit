@@ -11,10 +11,11 @@ body: >
   number. The new `sketch request` group writes it, each on your word:
   `sketch request new <product>`; `sketch request withdraw <id>`, with why;
   and `sketch request record-start <id>`, which records the sketcher started
-  on it, the moment, and each element it brings as it then stands, its
-  words and two fingerprints, held by the element's number, so a rename
-  makes nothing stale. `new` refuses an element retired or not held, and a
-  note naming an element the request does not bring. A request's id is
+  on it, the moment, the fingerprint of the shaping point or the variation
+  it serves, and each element it brings as it then stands, its words and two
+  fingerprints, held by the element's number, so a rename makes nothing
+  stale. `new` refuses an element retired or not held, and a note naming an
+  element the request does not bring. A request's id is
   `<product>--rq-<NNN>-<slug>` and its file is named by it. `status`, and
   `show` on a product, list the open requests; `show` gives one, and on an
   element lists the requests and the behaviour notes that name it. The check
