@@ -3,7 +3,7 @@ kind: minor
 custom:
   category: Added
 body: >
-  software-engineering names a second kind of software, `library`, and ships its
+  The software-engineering capability names a second kind of software, `library`, and ships its
   page of good practice, `good-practice/library.md`, in the default of the list
   of pages (DEC-013 points 1 and 12). A project that declares the kind in its
   file for `pkit::good-practice:kinds` has its builder and reviewers read the
