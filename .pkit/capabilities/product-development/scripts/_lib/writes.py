@@ -1,7 +1,8 @@
 """Every write of the location's files, alike (DEC-002 points 1, 2 and 12): built (`Files`), each
 file whole in the one layout and only where its content changes; held to the check and the data
 validation (`holding`); then written (`commit`), each file beside its place first and moved into it,
-through no link, with an undo that takes every step back where one fails. Until a location is
+through no link, a file whose record is renamed taken away once its new one stands, with an undo
+that takes every step back where one fails. Until a location is
 recorded, a write goes to the default and records it, running the command being the consent, unless
 the default holds files of another kind (COR-049 point 5)."""
 
@@ -9,7 +10,7 @@ from __future__ import annotations
 
 import os
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -92,11 +93,13 @@ def _copy_of_ours(root: Path, rel: str) -> bool:
 @dataclass
 class Files:
     """What a command writes: each file's text as it would stand, by its path relative to the
-    project root, and the values it records in the configuration."""
+    project root, the files it renames, each new path by the old, and the values it records in the
+    configuration."""
 
     root: Path
     target: Target
     texts: dict[str, str] = field(default_factory=dict)
+    moved: dict[str, str] = field(default_factory=dict)
     settings: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -134,6 +137,15 @@ class Files:
         if (self.root / rel).exists() or rel in self.texts:
             raise Refused(f"`{rel}` exists already, and holds another record: move it")
         self.texts[rel] = emitting.text(data)
+
+    def move(self, rel: str, to: str, data: Mapping[str, Any]) -> None:
+        """Write the record of the file `rel` as `data` in the file `to`, and take `rel` away.
+        Raises Refused where another file lies at `to`."""
+        if to == rel:
+            self.put(rel, data)
+            return
+        self.put_new(to, data)
+        self.moved[rel] = to
 
     def put_text(self, rel: str, text: str) -> bool:
         """Write the file `rel` as the text `text`, such as a Markdown copy, unless it holds that
@@ -205,10 +217,10 @@ class Undo:
         return left
 
 
-def commit(root: Path, written: Mapping[str, str]) -> Undo:
-    """Write each file of `written` whole, in its order. Returns how to take the write back. Raises
-    Refused, with every step taken back, where a path is not below `root`, is reached through a
-    link, or a step fails."""
+def commit(root: Path, written: Mapping[str, str], gone: Iterable[str] = ()) -> Undo:
+    """Write each file of `written` whole, in its order, then take away each file `gone` names.
+    Returns how to take the write back. Raises Refused, with every step taken back, where a path is
+    not below `root`, is reached through a link, or a step fails."""
     undo = Undo(root)
     try:
         for rel, text in written.items():
@@ -216,6 +228,10 @@ def commit(root: Path, written: Mapping[str, str]) -> Undo:
             _make_folders(root, path.parent, undo)
             undo.saved.append((path, path.read_bytes() if path.is_file() else None))
             write_whole(path, text.encode("utf-8"))
+        for rel in gone:
+            path = _writable(root, rel)
+            undo.saved.append((path, path.read_bytes()))
+            path.unlink()
     except OSError as exc:
         left = undo()
         unrestored = f"; these could not be put back: {', '.join(left)}" if left else ""

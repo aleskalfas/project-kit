@@ -1,7 +1,8 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
 principle, intended experience, quality, factor, principle use, product choice, exploration, shaping
-point, variation and record of where a product was split from by the id written in it, wherever in
-the location its file lies, each research file by the principle, factor or exploration it names,
+point, variation, record of where a product was split from and element by the id written in it,
+wherever in the location its file lies, an element's id read by its number, so an earlier name still
+leads to it (DEC-007 point 3), each research file by the principle, factor or exploration it names,
 each findings file by the principle use it names, each research note by its id, each product by its
 folder, and each folder's evidence slugs. A file that names no schema of the capability is left out,
 and one that cannot be read is noted, so the check, the commands and the views read one answer."""
@@ -28,6 +29,7 @@ KINDS = {
     layout.SHAPING_POINT: ids.SHAPING_POINT_NAMESPACE,
     layout.VARIATION: ids.VARIATION_NAMESPACE,
     layout.SPLIT_FROM: ids.SPLIT_FROM_NAMESPACE,
+    layout.ELEMENT: ids.ELEMENT_NAMESPACE,
 }
 
 #: The kinds whose studies the person gives a verdict on, each by the key its research file names
@@ -87,11 +89,23 @@ class Holdings:
         return self.records[kind]
 
     def find(self, record_id: str) -> Found | None:
-        """The record whose id is `record_id`, of whatever kind, or None."""
+        """The record whose id is `record_id`, of whatever kind, or None. An element is found by its
+        number, whatever name the id gives after it (DEC-007 point 3)."""
         for kind, held in self.records.items():
             if record_id in held:
                 return Found(kind, held[record_id])
-        return None
+        element = self.element(record_id)
+        return Found(ids.ELEMENT_NAMESPACE, element) if element is not None else None
+
+    def element(self, element_id: str) -> Record | None:
+        """The element the number in `element_id` names, or None."""
+        held = self.records[ids.ELEMENT_NAMESPACE]
+        if element_id in held or ids.element_name(element_id) is None:
+            return held.get(element_id)
+        wanted = ids.read_numbered(element_id)
+        return next(
+            (record for each, record in held.items() if ids.read_numbered(each) == wanted), None
+        )
 
     def research_of(self, served_id: str) -> Record | None:
         """The research file that serves the principle or factor `served_id`, or None."""

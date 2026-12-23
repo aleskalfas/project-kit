@@ -31,14 +31,14 @@ Asks = Callable[[Holdings, str, str, Mapping[str, Any]], str]
 class Kind:
     """A kind of a product's numbered records: its fields, its namespace, how it takes what it
     rests on, where it rests on something, the question that takes the person's word for a new
-    record, where adding one is their judgement, what it names among the location's records, and
-    whether it starts a findings file beside it."""
+    record, where adding one is their judgement, what it names among the location's records, each
+    through a flag of its own, and whether it starts a findings file beside it."""
 
     words: Words
     of: str
     retake: Retake | None = None
     asks: Asks | None = None
-    refs: Refs | None = None
+    refs: tuple[Refs, ...] = ()
     findings: bool = False
 
 
@@ -62,8 +62,8 @@ def _argued(held: Holdings, record_id: str, product: str, content: Mapping[str, 
 
 def _chosen(held: Holdings, record_id: str, product: str, content: Mapping[str, Any]) -> str:
     return (
-        f"Record the product choice `{record_id}`, {content['title']}, of `{product}`, resting on "
-        f"{kinds.RESTS.said(content)}?"
+        f"Record the product choice `{record_id}`, {content['title']}, of `{product}`"
+        f"{kinds.RESTS.clause(content)}{kinds.CONCERNS.clause(content)}?"
     )
 
 
@@ -74,10 +74,16 @@ PRINCIPLE_USE = Kind(
     ids.PRINCIPLE_USE_NAMESPACE,
     resting.on_argument,
     asks=_argued,
-    refs=kinds.USES,
+    refs=(kinds.USES,),
     findings=True,
 )
-CHOICE = Kind(kinds.CHOICE, ids.CHOICE_NAMESPACE, resting.on_choice, asks=_chosen, refs=kinds.RESTS)
+CHOICE = Kind(
+    kinds.CHOICE,
+    ids.CHOICE_NAMESPACE,
+    resting.on_choice,
+    asks=_chosen,
+    refs=(kinds.RESTS, kinds.CONCERNS),
+)
 
 
 def parser(kind: Kind, description: str) -> argparse.ArgumentParser:
@@ -85,8 +91,8 @@ def parser(kind: Kind, description: str) -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(prog=f"pkit product new-{kind.of}", description=description)
     made.add_argument("product", help="The product's id, such as `habit-app`.")
     kind.words.add_flags(made, required=True)
-    if kind.refs is not None:
-        kind.refs.add_flag(made, required=True)
+    for refs in kind.refs:
+        refs.add_flag(made, required=refs.required)
     if kind.asks is not None:
         acting.person_decided(made)
     return made
@@ -104,9 +110,9 @@ def start(ctx: Context, args: argparse.Namespace, kind: Kind) -> None:
         number = numbering.give(files, held, ids.numbering_of(product, short))
         record_id = ids.numbered_id(product, short, number)
         content = kind.words.content(record_id, fields)
-        if kind.refs is not None:
-            named = recording.referenced(held, product, kind.refs, kind.refs.given(args) or [])
-            content = kind.refs.replaced(content, named)
+        for refs in kind.refs:
+            named = recording.referenced(held, product, refs, refs.given(args) or [])
+            content = refs.replaced(content, named)
         if kind.retake is not None:
             content = kind.retake(held, content)
         if kind.asks is not None:

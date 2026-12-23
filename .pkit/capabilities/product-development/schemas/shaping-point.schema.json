@@ -3,7 +3,7 @@
   "$id": "shaping-point.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A shaping point — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--sp-<NNN>-<slug>.yaml` (product-development DEC-006 point 2): one question about what a product is and does, with the options weighed and the states the person set, the latest being its state: open, with a note of where it stands; settled, with the answer, why, and the qualities it answers; or set aside, with why. Each state keeps who set it and the moment. The question is written once, options are only added, and every state is kept, so the path stays. It names the variations it belongs to, none for a skeleton point; for a replacing point, the skeleton point it replaces; and the explorations and reports that inform it. A settled state keeps the fingerprint of the product's intended experience and of the qualities it answers, and a replacing point that of the point it replaces, beside its content (DEC-006 point 7); where one changes, it needs a look, and the person sets a state anew or confirms, with a reason, that it still holds, kept under `confirmed`. A shaping point a product split off from a variation took names, as text, the one it came from (point 6). That the records it names are its own product's, that a replacing point belongs to a variation and replaces a skeleton point, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `shaping-point` namespace, each shaping point one entry named by its `id`, which `[shaping-point:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--sp-<NNN>-<slug>.yaml` (product-development DEC-006 point 2): one question about what a product is and does, with the options weighed and the states the person set, the latest being its state: open, with a note of where it stands; settled, with the answer, why, and the qualities it answers; or set aside, with why. Each state keeps who set it and the moment. The question is written once, options are only added, and every state is kept, so the path stays. It names the variations it belongs to, none for a skeleton point; for a replacing point, the skeleton point it replaces; the explorations and reports that inform it; and the elements it concerns, those it no longer names kept with why (DEC-007 point 3). A settled state keeps the fingerprint of the product's intended experience and of the qualities it answers, and a replacing point that of the point it replaces, beside its content (DEC-006 point 7); where one changes, it needs a look, and the person sets a state anew or confirms, with a reason, that it still holds, kept under `confirmed`. A shaping point a product split off from a variation took names, as text, the one it came from (point 6). That the records it names are its own product's, that a replacing point belongs to a variation and replaces a skeleton point, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `shaping-point` namespace, each shaping point one entry named by its `id`, which `[shaping-point:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -68,6 +68,47 @@
       "minItems": 1,
       "items": {
         "$ref": "product-shapes.schema.json#/$defs/research-note-ref"
+      }
+    },
+    "elements": {
+      "description": "The elements of the product it concerns, each `[element:<id>]` (DEC-007 point 3). It rests on none of them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/element-ref"
+      }
+    },
+    "elements-dropped": {
+      "description": "The elements it concerned and no longer names, in the order the person dropped them, each with why. One may be named again.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "element",
+          "why",
+          "by",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "description": "The element, `[element:<id>]`.",
+            "$ref": "product-shapes.schema.json#/$defs/element-ref"
+          },
+          "why": {
+            "description": "Why it is no longer named.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "by": {
+            "description": "Who dropped it.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment they dropped it.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
       }
     },
     "states": {

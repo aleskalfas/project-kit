@@ -12,6 +12,10 @@
 # - `replaces` — for a variation's point that replaces a skeleton point, that point,
 #   `[shaping-point:<id>]`. Only a replacing point not set aside replaces.
 # - `explorations`, `reports` — the explorations and reports of the product that inform it.
+# - `elements` — the elements of the product it concerns, each `[element:<id>]`. It rests on none
+#   of them.
+# - `elements-dropped` — the elements it no longer names, each with the `element`, `why`, `by` and
+#   `at`.
 # - `came-from` — for a shaping point a product split off from a variation took, the id of the
 #   one it came from, as text.
 # - `states` — each state, in the order it was set, the latest being its state: `open`, with
@@ -24,8 +28,9 @@
 #   changed: `because`, `by` and `on`. A new state drops it.
 #
 # `pkit product shaping point new` writes it, on the person's yes; `settle`, `set-aside` and
-# `reopen` add a state, and `add` an option, an exploration or a report that informs it, or a
-# variation it belongs to, each on the person's word. The body below is the reference instance:
+# `reopen` add a state, and `add` an option, an exploration or a report that informs it, a
+# variation it belongs to or an element it concerns, which `drop-element` has it no longer name,
+# each on the person's word. The body below is the reference instance:
 # valid, the schema's self-test.
 
 pkit_schema: product-development:shaping-point
@@ -40,6 +45,8 @@ options:
   - Within forty minutes in the city centre
 explorations:
   - "[exploration:bike-repair--ex-002-battery-failures]"
+elements:
+  - "[element:bike-repair--el-005-stranded-rider]"
 states:
   - state: open
     note: Being tried in the cargo-bike variation

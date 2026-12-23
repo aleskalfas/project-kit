@@ -6,15 +6,16 @@
 # ]
 # ///
 """product-development capability — shaping point add, `pkit product shaping point add <id>
-[--option <text>]... [--informed-by <id>...] [--variation <id>...] [--person-decided]`: add to a
-shaping point, on the person's word, an option weighed, an exploration or a report of its product
-that informs it, or a variation of its product it belongs to (DEC-006 point 2). Options are added,
-never reworded or removed, and its question and states are left as they are. Refused for a shaping
-point the location does not hold, an option, a record or a variation it holds already, an
-exploration or a report of another product, a variation of another product or one folded in or
-split off, a variation added to a skeleton point, which stays the skeleton's, and a variation in
-which another replacing point, not set aside, replaces what it replaces. The person's word: asked at
-a terminal, needed off one."""
+[--option <text>]... [--informed-by <id>...] [--variation <id>...] [--elements <id>...]
+[--person-decided]`: add to a shaping point, on the person's word, an option weighed, an exploration
+or a report of its product that informs it, a variation of its product it belongs to, or an element
+of its product it concerns (DEC-006 point 2; DEC-007 point 3). Options are added, never reworded or
+removed, and its question and states are left as they are. Refused for a shaping point the location
+does not hold, an option, a record or a variation it holds already, an exploration, a report or an
+element of another product, a variation of another product or one folded in or split off, a
+variation added to a skeleton point, which stays the skeleton's, and a variation in which another
+replacing point, not set aside, replaces what it replaces. The person's word: asked at a terminal,
+needed off one."""
 
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ import sys
 from datetime import date, datetime
 from typing import Any
 
-from _lib import acting, kinds, recording, shaping, shaping_writes, writes
+from _lib import acting, elements, ids, kinds, recording, shaping, shaping_writes, writes
 from _lib.acting import Context
 from _lib.model import Holdings, Record
 from _lib.reading import as_list
@@ -34,7 +35,8 @@ def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product shaping point add",
         description="Add to a shaping point an option, an exploration or a report that informs "
-        "it, or a variation it belongs to. The person's word: asked at a terminal, needed off one.",
+        "it, a variation it belongs to, or an element it concerns. The person's word: asked at a "
+        "terminal, needed off one.",
     )
     made.add_argument("id", help="The shaping point's id, such as `bike-repair--sp-004-how-fast`.")
     made.add_argument(
@@ -50,6 +52,7 @@ def parser() -> argparse.ArgumentParser:
         help="The explorations and the reports of the product that inform it, by their ids.",
     )
     kinds.BELONGS.add_flag(made, required=False)
+    kinds.CONCERNS.add_flag(made, required=False)
     acting.person_decided(made)
     return made
 
@@ -75,8 +78,19 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     if given:
         data.update(_belongs(held, product, args.id, data, given))
         said.append(f"belonging to {', '.join(f'`{each}`' for each in given)}")
+    concerned = kinds.CONCERNS.given(args)
+    if concerned:
+        added = _concerned(held, product, data, concerned)
+        said.append(f"{kinds.CONCERNS.reads} {kinds.CONCERNS.said(added)}")
+        data.update(
+            kinds.CONCERNS.content(
+                {ids.ELEMENT_NAMESPACE: [*kinds.CONCERNS.ids(data), *kinds.CONCERNS.ids(added)]}
+            )
+        )
     if not said:
-        raise Refused("give something to add: `--option`, `--informed-by` or `--variation`")
+        raise Refused(
+            "give something to add: `--option`, `--informed-by`, `--variation` or `--elements`"
+        )
     shaping_writes.write(
         ctx,
         files,
@@ -110,6 +124,17 @@ def _informed(
         if each in named:
             raise Refused(f"the shaping point is informed by `{each}` already")
     return shaping_writes.informing(held, product, [*named, *given])
+
+
+def _concerned(
+    held: Holdings, product: str, data: dict[str, Any], given: list[str]
+) -> dict[str, Any]:
+    """The elements `given` names, as the shaping point keeps them, refused where it names one
+    already."""
+    for each in given:
+        if elements.concerns(data, each):
+            raise Refused(f"the shaping point names the element `{each}` already")
+    return recording.referenced(held, product, kinds.CONCERNS, given)
 
 
 def _belongs(

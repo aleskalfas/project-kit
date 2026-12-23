@@ -11,8 +11,8 @@ from __future__ import annotations
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from _lib import backbone, checks, layout, listing
@@ -41,11 +41,13 @@ def hold(files: Files) -> Held:
     """Hold the write `files` to the check and to the backbone's data validation, as the files stand
     and as the write would leave them. Raises Refused where either cannot be run."""
     written = files.written()
+    renamed = {layout.name_of(rel): layout.name_of(to) for rel, to in files.moved.items()}
     under_both = {CONFIG: written[CONFIG]} if CONFIG in written else {}
     staging = Path(tempfile.mkdtemp(prefix="product-development-"))
     try:
-        before = _found(files, _staged(files, staging / "before", under_both))
-        after = _found(files, _staged(files, staging / "after", written))
+        found = _found(files, _staged(files, staging / "before", under_both))
+        before = [_as_renamed(finding, renamed) for finding in found]
+        after = _found(files, _staged(files, staging / "after", written, files.moved))
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     errors_after = [f for f in after if f.severity == ERROR]
@@ -57,9 +59,18 @@ def hold(files: Files) -> Held:
     return Held(tuple(ordered(added)), tuple(ordered(standing)), tuple(ordered(warned)))
 
 
-def _staged(files: Files, into: Path, laid: Mapping[str, str]) -> Path:
+def _as_renamed(finding: Finding, renamed: Mapping[str, str]) -> Finding:
+    """The finding `finding` as it reads once each record `renamed` names, by its file's name, has
+    its new one, so an error already in a renamed record's file is not taken for one added."""
+    location, message = finding.location, finding.message
+    for old, new in renamed.items():
+        location, message = location.replace(old, new), message.replace(old, new)
+    return replace(finding, location=location, message=message)
+
+
+def _staged(files: Files, into: Path, laid: Mapping[str, str], gone: Collection[str] = ()) -> Path:
     """A copy, at `into`, of the location's YAML files, its Markdown copies and the configuration,
-    with `laid` laid over it."""
+    those `gone` names left out, with `laid` laid over it."""
     try:
         held = (
             listing.files(files.root, files.location)
@@ -68,7 +79,9 @@ def _staged(files: Files, into: Path, laid: Mapping[str, str]) -> Path:
         )
     except listing.ListingFailed as exc:
         raise Refused(f"the files of `{files.location}` cannot be listed: {exc}") from exc
-    copied = [rel for rel in held if rel.endswith((layout.SUFFIX, layout.COPY_SUFFIX))]
+    copied = [
+        rel for rel in held if rel.endswith((layout.SUFFIX, layout.COPY_SUFFIX)) and rel not in gone
+    ]
     copied += [CONFIG] if (files.root / CONFIG).is_file() else []
     for rel in copied:
         _place(into / rel, (files.root / rel).read_bytes())

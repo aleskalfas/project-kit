@@ -7,17 +7,18 @@
 # ///
 """product-development capability — shaping point new, `pkit product shaping point new <product>
 --slug --question [--option <text>]... [--variation <id>...] [--replaces <id>] [--informed-by
-<id>...] [--note] [--person-decided]`: write a shaping point of a product on the person's yes
-(DEC-006 point 2): one question, the options weighed, the variations it belongs to, none for a
-skeleton point, the skeleton point it replaces, where it is a variation's, and the explorations and
-reports that inform it, open, with who wrote it and the moment. Its id is the product's, `sp`, the
-next number never given within the product and the slug, `<product>--sp-<NNN>-<slug>`, written to
-the product's folder, and the product's shaping copy written again. The question is written once: a
-changed question is a new shaping point. Refused for a product the location does not hold, a slug
-of another form, a variation of another product or one folded in or split off, a replacing point of
-no variation, one replacing a point that is not the skeleton's, is set aside, or that another
-replacing point of its variation replaces, and an exploration or a report of another product. The
-person's word: asked at a terminal, needed off one."""
+<id>...] [--elements <id>...] [--note] [--person-decided]`: write a shaping point of a product on
+the person's yes (DEC-006 point 2): one question, the options weighed, the variations it belongs to,
+none for a skeleton point, the skeleton point it replaces, where it is a variation's, and the
+explorations and reports that inform it, the elements it concerns, open, with who wrote it and the
+moment. Its id is the product's, `sp`, the next number never given within the product and the slug,
+`<product>--sp-<NNN>-<slug>`, written to the product's folder, and the product's shaping copy
+written again. The question is written once: a changed question is a new shaping point. Refused for
+a product the location does not hold, a slug of another form, a variation of another product or one
+folded in or split off, a replacing point of no variation, one replacing a point that is not the
+skeleton's, is set aside, or that another replacing point of its variation replaces, and an
+exploration, a report or an element of another product. The person's word: asked at a terminal,
+needed off one."""
 
 from __future__ import annotations
 
@@ -60,6 +61,7 @@ def parser() -> argparse.ArgumentParser:
         metavar="ID",
         help="The explorations and the reports of the product that inform it, by their ids.",
     )
+    kinds.CONCERNS.add_flag(made, required=False)
     acting.person_decided(made)
     return made
 
@@ -87,6 +89,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         if target is not None:
             shaping_writes.replaceable(held, product, target, variation_ids)
         informed = shaping_writes.informing(held, product, args.informed_by or [])
+        concerned = recording.referenced(
+            held, product, kinds.CONCERNS, kinds.CONCERNS.given(args) or []
+        )
         number = numbering.give(files, held, ids.numbering_of(product, ids.SHAPING_POINT_KIND))
         point_id = ids.slugged_id(product, ids.SHAPING_POINT_KIND, number, slug)
         content: dict[str, Any] = {
@@ -102,6 +107,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
                 else {}
             ),
             **informed,
+            **concerned,
         }
         opened = {shaping.STATE: shaping.OPEN, **_note(fields)}
         content = shaping_writes.with_state(held, content, shaping_writes.stamped(ctx, opened))
@@ -149,7 +155,8 @@ def _question(
     return (
         f"Write the shaping point `{point_id}` of the product `{product}`, open: "
         f"{shaping_writes.quoted(content[shaping.QUESTION])}{weighed}{where}{replacing}"
-        f"{informed}? Its question is written once: a changed question is a new shaping point."
+        f"{informed}{kinds.CONCERNS.clause(content)}? Its question is written once: a changed "
+        f"question is a new shaping point."
     )
 
 
