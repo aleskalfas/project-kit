@@ -28,7 +28,6 @@ from ruamel.yaml import YAML
 
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.friction_documents import commit_install
-from tests.in_process import load
 from tests.software_engineering_practice_support import (
     DECLARED,
     GENERAL,
@@ -55,6 +54,8 @@ from tests.software_engineering_practice_support import (
 
 PACKAGE = (SE_REL / "package.yaml").as_posix()
 PYTHON = ["**/*.py"]
+LIBRARY = "library"
+LIBRARY_PAGE = f"{GENERAL}.{LIBRARY}"
 
 
 @pytest.fixture
@@ -199,19 +200,19 @@ def test_each_page_binds_by_what_it_is_written_for_and_takes_its_place_from_it(
     assert document["information"] == []
 
 
-def test_a_file_two_kinds_cover_is_bound_by_both_kinds_pages() -> None:
-    """The list names one kind today, so the join is asked of plain values."""
-    (practice,) = load("software-engineering", "practice")
-    kinds = [
-        practice.Kind("command-line-tool", ("src/**",)),
-        practice.Kind("library", ("src/lib/**",)),
-    ]
-    pages = [
-        practice.Page("se.command-line-tool", "a.md", kind="command-line-tool"),
-        practice.Page("se.library", "b.md", kind="library"),
-    ]
-    assert practice.binding("src/lib/x.py", pages, kinds) == pages
-    assert practice.binding("src/x.py", pages, kinds) == pages[:1]
+def test_a_file_two_kinds_cover_is_bound_by_both_kinds_pages(adopter: AdopterRepo) -> None:
+    """A tool whose library lies inside its tree: the library's page, which
+    software-engineering ships beside the tool's, binds on the library's files alone, and
+    the two are peers there."""
+    _declare(adopter, {KIND: {"covers": ["src/**"]}, LIBRARY: {"covers": ["src/lib/**"]}})
+    document = answer(adopter, "--commit", "HEAD", "src/lib/parse.py", "src/main.py")
+    assert ids(document) == [GENERAL, KIND_PAGE, LIBRARY_PAGE]
+    assert binding(document) == {
+        "src/lib/parse.py": [(KIND_PAGE, 2), (LIBRARY_PAGE, 2), (GENERAL, 3)],
+        "src/main.py": [(KIND_PAGE, 2), (GENERAL, 3)],
+    }
+    shipped = {page["id"]: page["page"] for page in document["pages"]}
+    assert shipped[LIBRARY_PAGE] == (SE_REL / "good-practice" / "library.md").as_posix()
 
 
 def test_a_language_s_page_written_ahead_of_covers_binds_on_every_file_and_is_reported(
