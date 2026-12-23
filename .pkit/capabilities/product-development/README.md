@@ -88,6 +88,7 @@ pkit:
         - product-development:DEC-008#4
         - product-development:DEC-008#6
         - product-development:DEC-008#7
+        - COR-016
       artefact:
         - .pkit/cli/README.md#merge-target
         - .pkit/adapters/claude-code/README.md#settings
