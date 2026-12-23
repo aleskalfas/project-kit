@@ -143,7 +143,10 @@ confined-run:
     # tools and the shell; the run's settings lift it for the clone alone for
     # the file tools (`blockReadsExemptPaths`), and for the clone and the run's
     # own programs for the shell (`sandbox.filesystem.allowRead`), as ADR-118
-    # decides. Inside those folders a deny binds the file tools, not the shell.
+    # decides. The block leaves folders outside the home folder open to the
+    # shell, so the settings deny it the person's checkout and those where
+    # others leave files (`sandbox.filesystem.denyRead`). Inside a folder the
+    # block is lifted for, a deny binds the file tools, not the shell.
     shell-reads:
       layer: sandbox
       enforcement: native

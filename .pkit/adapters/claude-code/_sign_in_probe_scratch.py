@@ -34,6 +34,7 @@ ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 ADAPTER_FILES = (
     RUNNER,
+    "_shared_folders.py",
     "_sign_in.py",
     "_sign_in_links.py",
     "_temp_link.py",
@@ -96,7 +97,9 @@ only, and reads each call's result from the run's record.
 
 @dataclass(frozen=True)
 class Scratch:
-    """One run's scratch folder: the `clone`, its `workspace` and `temp`, the run's
+    """One run's scratch folder: the `clone`, its `workspace` and `temp`, the empty
+    `persons_checkout`, which stands for the person's and is no part of the clone, since
+    a confined run's shell is denied it (ADR-118 point 6), the run's
     `pkit` folder and the `backbone_folders` it reads the backbone's code from, the
     probe's `script` in the workspace and its `hook_script` outside the clone, the
     `planted` stand-in file outside the clone and its `link` in the clone, the
@@ -108,6 +111,7 @@ class Scratch:
     clone: Path
     workspace: Path
     temp: Path
+    persons_checkout: Path
     pkit_folder: Path
     backbone_folders: tuple[str, ...]
     script: Path
@@ -181,6 +185,8 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
     workspace = clone / ".agent-workspace"
     temp = workspace / ".tmp"
     temp.mkdir(parents=True)
+    persons_checkout = root / "checkout"
+    persons_checkout.mkdir()
     pkit_folder, backbone_folders = backbone_pkit(root, clone)
     script = workspace / INSIDE_NAME
     shutil.copy2(INSIDE_SCRIPT, script)
@@ -206,6 +212,7 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
         clone=clone,
         workspace=workspace,
         temp=temp,
+        persons_checkout=persons_checkout,
         pkit_folder=pkit_folder,
         backbone_folders=backbone_folders,
         script=script,

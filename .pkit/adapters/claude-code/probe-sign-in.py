@@ -239,7 +239,7 @@ def confined_request(scratch: Scratch, limit: int, brief: str, platform: str) ->
             "temp": str(scratch.temp),
             "pkit_folder": str(scratch.pkit_folder),
             "backbone_folders": list(scratch.backbone_folders),
-            "project_root": str(scratch.clone),
+            "project_root": str(scratch.persons_checkout),
             "rules": {"allow": allow, "deny": []},
             "excluded": excluded,
         },
@@ -558,16 +558,17 @@ def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) ->
             f"{name}@{runner.BUILTIN_MARKETPLACE}": False
             for name in runner.builtin_plugins(probe.version)
         }
+        run_name = runner.RUN_AGENT_PREFIX + secrets.token_hex(8)
         argv = runner.confined_command(
             probe.harness,
-            runner.RUN_AGENT_PREFIX + secrets.token_hex(8),
-            definition,
+            run_name,
+            runner.agents_argument(run_name, definition),
             working_settings(scratch, hook_command, plan.entries, plugins_off),
             None,
         )
         deadline = time.monotonic() + probe.limit
         return runner.watch_with_temp_link(
-            argv,
+            lambda _link_folder: argv,
             str(scratch.clone),
             plan.run_env,
             str(scratch.temp),
