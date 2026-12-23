@@ -1,0 +1,133 @@
+answers:
+  - artefact: .pkit/capabilities/product-development/README.md
+    read:
+      - 20261211T034050Z-2ba4db5f.yaml
+      - 20261211T065331Z-bf274ee9.yaml
+      - 20261212T003539Z-788e68b9.yaml
+      - 20261212T010636Z-44a5f3ab.yaml
+      - 20261212T015232Z-0c7299b8.yaml
+      - 20261212T022900Z-f467b747.yaml
+      - 20261212T114200Z-867e3831.yaml
+      - 20261214T224635Z-a94a14f0.yaml
+      - 20261214T225851Z-441c4f9b.yaml
+      - 20261215T123943Z-bdf1922a.yaml
+      - 20261221T233329Z-638ee443.yaml
+      - 20261223T014828Z-246f0879.yaml
+      - 20261223T021341Z-8c815a6d.yaml
+    revalidated:
+      at: 2026-12-23T14:47:23Z
+      outcome: unchanged
+      unchanged-because: "The README describes what the capability ships, which is the element tree: it says that this release draws no sketch and that sketches come later, and what it says of elements is what the commands do. This change adds DEC-008, on drawing each element as a view and keeping views, and refines DEC-001, DEC-002, DEC-004, DEC-006 and DEC-007 for it, and builds none of it, so what the README says still holds, the element tree the base brought in included. It says that a split renumbers the elements under the new product, which is what the command does until the open #4081 has each keep its number, as DEC-006 point 6 now decides. The README owes nothing on views until they are built: #4064 draws a sketch's elements as views, and #4081 keeps views and explains them in the README. The deferrals kept are those the element tree's change wrote, for sketches in #4064 and the guide's sketcher in #4026. Those this change wrote before it, which named #4063, now closed, and #4064 for kept views, which #4081 now builds, go."
+      deferred:
+        - anchor:
+            kind: record
+            value: product-development:DEC-001
+          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-001#1
+          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-001#2
+          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-001#3
+          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-001#4
+          reason: "The README now explains the element tree, but not what DEC-007 adds to DEC-001 on sketches, sketch requests, annotations, behaviour notes and storyboards, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002
+          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#11
+          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#2
+          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#3
+          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#4
+          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#6
+          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#7
+          reason: "The README now gives an element's file, id and references and the check's findings on elements, but not what DEC-007 adds to DEC-002 on sketch requests, sketches, their pages, ids and looks, and the style file, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-003
+          reason: "DEC-007 refines DEC-003 point 5 so the guide's grant also reaches the sketcher the overlay's category names, not built yet. The README describes the guide reaching the sketcher once it is built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-003#5
+          reason: "DEC-007 refines DEC-003 point 5 so the guide's grant also reaches the sketcher the overlay's category names, not built yet. The README describes the guide reaching the sketcher once it is built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#1
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#10
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#2
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#3
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#4
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#5
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#6
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#7
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#8
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#9
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-006
+          reason: "The README now says which elements a shaping point concerns and that a split copies every element, but not that a split copies the style file and leaves sketch requests and sketches behind, nor that a sketch rests on the shaping point it serves, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-006#6
+          reason: "The README now says which elements a shaping point concerns and that a split copies every element, but not that a split copies the style file and leaves sketch requests and sketches behind, nor that a sketch rests on the shaping point it serves, none of them built yet. #4064 explains them as it builds them."
+        - anchor:
+            kind: record
+            value: product-development:DEC-006#7
+          reason: "The README now says which elements a shaping point concerns and that a split copies every element, but not that a split copies the style file and leaves sketch requests and sketches behind, nor that a sketch rests on the shaping point it serves, none of them built yet. #4064 explains them as it builds them."
