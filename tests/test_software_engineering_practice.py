@@ -56,6 +56,8 @@ PACKAGE = (SE_REL / "package.yaml").as_posix()
 PYTHON = ["**/*.py"]
 LIBRARY = "library"
 LIBRARY_PAGE = f"{GENERAL}.{LIBRARY}"
+FRONTEND = "web-frontend"
+FRONTEND_PAGE = f"{GENERAL}.{FRONTEND}"
 
 
 @pytest.fixture
@@ -213,6 +215,22 @@ def test_a_file_two_kinds_cover_is_bound_by_both_kinds_pages(adopter: AdopterRep
     }
     shipped = {page["id"]: page["page"] for page in document["pages"]}
     assert shipped[LIBRARY_PAGE] == (SE_REL / "good-practice" / "library.md").as_posix()
+
+
+def test_a_web_frontend_s_page_binds_on_the_frontend_s_files_alone(adopter: AdopterRepo) -> None:
+    """A repository that keeps a frontend beside its service's code, which is of no declared
+    kind: the page software-engineering ships reaches the frontend's files, whatever their
+    format, and no other."""
+    _declare(adopter, {FRONTEND: {"covers": ["web/**"]}})
+    document = answer(adopter, "--commit", "HEAD", "web/index.html", "web/app/x.ts", "api/x.py")
+    assert ids(document) == [GENERAL, FRONTEND_PAGE]
+    assert binding(document) == {
+        "web/index.html": [(FRONTEND_PAGE, 2), (GENERAL, 3)],
+        "web/app/x.ts": [(FRONTEND_PAGE, 2), (GENERAL, 3)],
+        "api/x.py": [(GENERAL, 3)],
+    }
+    shipped = {page["id"]: page["page"] for page in document["pages"]}
+    assert shipped[FRONTEND_PAGE] == (SE_REL / "good-practice" / "web-frontend.md").as_posix()
 
 
 def test_a_language_s_page_written_ahead_of_covers_binds_on_every_file_and_is_reported(

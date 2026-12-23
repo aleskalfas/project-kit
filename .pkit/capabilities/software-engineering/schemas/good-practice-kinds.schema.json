@@ -15,7 +15,8 @@
       "description": "The name of a kind of software: what code is to those who use it. A name joins the list in the change that adds its page to software-engineering's default.",
       "enum": [
         "command-line-tool",
-        "library"
+        "library",
+        "web-frontend"
       ]
     },
     "pattern": {
