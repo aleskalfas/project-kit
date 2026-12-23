@@ -1,0 +1,49 @@
+/* What the save puts into every sketch's page beside `page.js` (product-development DEC-007 point 2):
+   the outline, its switch, and the bar that steps through a storyboard's frames. A sketch's paper
+   and ink are its own, whatever scheme the reader's browser is in, so no browser darkens them. */
+:root{color-scheme:only light}
+
+.sketch-outline-over{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none}
+.sketch-outline-button{position:fixed;top:12px;right:12px;font:14px -apple-system,"Segoe UI",Roboto,sans-serif;padding:8px 12px;border:1px solid #2563eb;color:#2563eb;background:#fff;border-radius:6px;cursor:pointer}
+.sketch-outline{display:none;position:fixed;top:56px;right:12px;bottom:12px;overflow:auto;width:300px;box-sizing:border-box;font:13px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2937;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:10px 12px}
+.sketch-outline-shown [data-drawing]{width:calc(100vw - 324px)}
+.sketch-outline-shown .sketch-outline{display:block}
+.sketch-outline-picks [data-drawing]{cursor:pointer}
+
+.sketch-outline ul{list-style:none;margin:0;padding:0}
+.sketch-outline li{margin-top:2px}
+.sketch-outline li ul{margin-left:5px;padding-left:8px;border-left:1px solid #d1d5db}
+.sketch-outline small{color:#6b7280;font-size:11px}
+.sketch-outline p{margin:0 0 6px}
+.sketch-outline i{display:block;font-style:normal;font-size:11px;color:#6b7280}
+.sketch-outline-frame{margin-top:10px;font-weight:600}
+.sketch-outline-row{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:5px;padding:2px 6px;cursor:pointer}
+.sketch-outline-row b{color:#2563eb;font-weight:600;font-family:ui-monospace,Menlo,Consolas,monospace}
+.sketch-outline-row.is-over{background:#eaf1fe}
+.sketch-outline-row.is-on{background:#2563eb;color:#fff}
+.sketch-outline-row.is-on b,.sketch-outline-row.is-on small{color:#fff}
+.sketch-outline-about{display:none;padding:4px 6px 8px}
+.sketch-outline-row.is-on+.sketch-outline-about{display:block}
+.sketch-outline-state{font:12px -apple-system,"Segoe UI",Roboto,sans-serif;margin:2px 6px 2px 0;padding:2px 8px;border:1px solid #d1d5db;border-radius:10px;background:#f3f4f6;color:#1f2937;cursor:pointer}
+
+.sketch-outline-box{transition:opacity .12s}
+.sketch-outline-edge{fill:none;stroke:#2563eb;stroke-width:1.3;stroke-dasharray:6 5}
+.sketch-outline-tag{fill:#2563eb}
+.sketch-outline-name{font:12px ui-monospace,Menlo,Consolas,monospace;fill:#fff}
+.sketch-outline-picking .sketch-outline-box{opacity:.28}
+.sketch-outline-picking .sketch-outline-box.is-over,.sketch-outline-picking .sketch-outline-box.is-on{opacity:1}
+.sketch-outline-box.is-over .sketch-outline-edge{stroke-width:2;stroke-dasharray:none}
+.sketch-outline-box.is-on .sketch-outline-edge{stroke-width:3;stroke-dasharray:none;fill:#2563eb;fill-opacity:.1}
+
+.sketch-steps{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:center;gap:10px;font:14px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2937;background:#fafafa}
+.sketch-steps button{font:inherit;padding:7px 14px;border:1px solid #9ca3af;background:#fff;color:#1f2937;border-radius:6px;cursor:pointer}
+.sketch-steps button[aria-pressed="true"]{border-color:#1f2937;font-weight:600}
+.sketch-steps span{min-width:260px;text-align:center;color:#4b5563}
+.sketch-steps-shown [data-drawing]{height:calc(100vh - 56px)}
+.sketch-steps-shown .sketch-outline{bottom:68px}
+.sketch-steps-away{display:none}
+
+/* a drawing higher than it is wide would shrink out of reading in one window, so its page scrolls */
+.sketch-high body{height:auto;overflow:auto}
+.sketch-high [data-drawing]{height:auto}
+.sketch-high.sketch-steps-shown body{padding-bottom:56px}

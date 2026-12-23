@@ -1,0 +1,17 @@
+# The limits a view placed on a sketch is held to (product-development DEC-008 points 2 and 4), in
+# the one place that states them: the check, the README and a sketcher's instructions read them here.
+# They come from a few drawings, and change here alone.
+
+# A drawing's width, in the units every size below is measured in.
+drawing-width: 1600
+
+# The smallest lettering, as it stands on the drawing through every view that holds it, in the
+# direction in which it is squeezed most.
+lettering:
+  at-least: 13
+
+# How large a view may stand beside the size it was drawn at, through every view that holds it. One
+# whose part is marked as far off may stand smaller.
+view-size:
+  at-least: 0.7
+  at-most: 1.35

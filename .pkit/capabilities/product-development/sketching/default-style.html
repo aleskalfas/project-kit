@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sketch — handing over the bicycle (idea)</title>
+<style>
+  .sketch-page{margin:0;height:100%;background:#fafafa;overflow:hidden}
+  .sketch-drawing{display:block;width:100vw;height:100vh}
+  .sketch-title{font:24px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#1f2937}
+  .sketch-title-line{fill:none;stroke:#3b3b3b;stroke-width:1;stroke-linecap:round;opacity:.5}
+  .sketch-caption,.sketch-note{font:20px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#1f2937}
+  .sketch-label{font:17px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#1f2937}
+  .sketch-arrow{fill:none;stroke:#3b3b3b;stroke-width:1.2;stroke-linecap:round;opacity:.8}
+  .sketch-frame-edge{fill:none;stroke:#3b3b3b;stroke-width:1.2;opacity:.55}
+  .sketch-ground{fill:none;stroke:#3b3b3b;stroke-width:1.4;stroke-linecap:round;opacity:.85}
+  .sketch-shadow{fill:url(#sketch-hatch);opacity:.45}
+</style>
+</head>
+<body class="sketch-page">
+<svg class="sketch-drawing" data-drawing data-states="ready fetching-a-spare" data-state="ready" viewBox="0 0 1600 860" preserveAspectRatio="xMidYMid meet" aria-label="A storyboard of two frames: a rider hands a bicycle over at a repair van; the van and the rider seen from behind the van">
+<defs>
+<pattern id="sketch-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="6" stroke="#4a4a4a"/></pattern>
+<clipPath id="sketch-above-counter"><rect x="-200" y="-400" width="400" height="260"/></clipPath>
+</defs>
+<g data-title><text class="sketch-title" x="28" y="64">Sketch — handing over the bicycle (idea)</text><path class="sketch-title-line" d="M28 75Q250 79 478 74"/></g>
+
+<g data-frame="1">
+<rect class="sketch-frame-edge" data-frame-edge x="40" y="168" width="960" height="592" rx="4"/>
+<text class="sketch-caption" data-caption x="40" y="150">1. The rider hands the bicycle over</text>
+<g data-part="street-houses" data-element="el-008-street-houses" data-far transform="translate(40 697.2) scale(.6)">
+<svg class="vw-001-el-008-a" data-view="vw-001-el-008-a" x="20" y="-628" width="1552" height="618" viewBox="20 -628 1552 618">
+<style>
+.vw-001-el-008-a{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+</style>
+<g class="vw-001-el-008-a-row"></g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', V = 'vw-001-el-008-a', H = V + '-hatch-' + Math.random().toString(36).slice(2);
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1, o = .4) => E(p, 'path', { d, stroke: K, 'stroke-width': w, opacity: o });
+E(E(root, 'pattern', { id: H, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' }), 'path', { d: 'M0 0V7', stroke: '#4a4a4a', 'stroke-width': .9 });
+const h = root.querySelector(':scope > .' + V + '-row');
+P(h, 'M22 -12 V-560 L44 -590 H520 L544 -560 V-12 M22 -560 H544 M22 -548 H544');
+P(h, 'M470 -590 V-626 H498 V-590');
+P(h, 'M716 -12 V-600 H1064 V-12 M706 -600 H1074 V-612 H706 Z');
+P(h, 'M1064 -510 H1560 V-12 M1056 -510 L1084 -560 H1540 L1570 -510 Z');
+for (const x of [1128, 1262, 1396]) P(h, `M${x} -466 H${x + 74} V-366 H${x} Z M${x + 37} -466 V-366 M${x} -424 H${x + 74} M${x - 7} -360 H${x + 81}`);
+P(h, 'M1450 -12 V-222 H1528 V-12 M1460 -12 V-212 H1518 V-12 M1460 -160 H1518 M1508 -96 v7');
+P(h, 'M1096 -300 H1560', 1, .25);
+E(h, 'path', { d: 'M1084 -560 H1540 L1570 -510 H1056 Z', fill: `url(#${H})`, opacity: .16 });
+})();
+]]></script>
+</svg>
+</g>
+<g data-ground><path class="sketch-ground" d="M56 690H984"/></g>
+<g data-part="repair-van" data-element="el-001-repair-van" data-state="drawer-closed" transform="translate(370 690) scale(.72)">
+<path class="sketch-shadow" d="M-400 2H460L430 17H-370Z"/>
+<svg class="vw-001-el-001-a" data-view="vw-001-el-001-a" data-states="drawer-closed drawer-open" x="-430" y="-592" width="974" height="594" viewBox="-430 -592 974 594">
+<style>
+.vw-001-el-001-a{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+.vw-001-el-001-a-words{fill:#1f2937;text-anchor:middle}
+.vw-001-el-001-a-name{font-size:36px;font-weight:600;letter-spacing:1px}
+.vw-001-el-001-a-turn{animation:vw-001-el-001-a-turn 14s linear infinite}
+@keyframes vw-001-el-001-a-turn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.vw-001-el-001-a-turn{animation:none}}
+</style>
+<g transform="translate(-500 -780)">
+<g data-part="roof-wheel" data-element="el-012-roof-wheel"></g>
+<g class="vw-001-el-001-a-body"></g>
+<g data-part="tool-wall" data-element="el-011-tool-wall"></g>
+<g data-part="fold-down-counter" data-element="el-010-fold-down-counter"></g>
+<g data-part="van-awning" data-element="el-009-van-awning"></g>
+<g data-part="van-name" data-element="el-013-van-name"></g>
+<g data-part="spares-drawer" data-element="el-004-spares-drawer" data-state="closed" transform="translate(428 610)">
+<svg class="vw-001-el-004-a" data-view="vw-001-el-004-a" data-states="closed open" x="-6" y="-6" width="154" height="98" viewBox="-6 -6 154 98">
+<style>
+.vw-001-el-004-a{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+.vw-001-el-004-a{cursor:pointer}
+.vw-001-el-004-a-words{fill:#1f2937;text-anchor:middle;font:600 19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;letter-spacing:1px}
+.vw-001-el-004-a-tray{transform:scaleY(0);transition:transform .7s ease}
+.vw-001-el-004-a-front{transition:transform .7s ease}
+.vw-001-el-004-a-open .vw-001-el-004-a-tray{transform:none}
+.vw-001-el-004-a-open .vw-001-el-004-a-front{transform:translate(-3px,36px) scale(1.043)}
+</style>
+<g class="vw-001-el-004-a-slot"></g>
+<g class="vw-001-el-004-a-tray"></g>
+<g class="vw-001-el-004-a-front"></g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', W = '#fafafa', V = 'vw-001-el-004-a', H = V + '-hatch-' + Math.random().toString(36).slice(2);
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1.1, o = .85, f = 'none') => E(p, 'path', { d, fill: f, stroke: K, 'stroke-width': w, opacity: o });
+const M = (p, d, w = 1.5) => { P(p, d, w, 1, W); P(p, d, w * .6, .4).setAttribute('transform', 'translate(1.3 -1)'); };
+const S = (p, d, o = .45) => E(p, 'path', { d, fill: `url(#${H})`, opacity: o });
+const C = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`;
+const at = n => root.querySelector(':scope > .' + V + '-' + n);
+E(E(root, 'pattern', { id: H, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' }), 'path', { d: 'M0 0V6', stroke: '#4a4a4a' });
+const slot = at('slot'), tray = at('tray'), front = at('front');
+P(slot, 'M-4 -4 H144 V50 H-4 Z', 1.2, 1, W); S(slot, 'M-3 -3 H143 V49 H-3 Z', .6);
+P(tray, 'M3 0 H137 L142 38 H-2 Z', 1.3, 1, W); S(tray, 'M3 0 H137 L138 8 H2 Z', .5);
+P(tray, 'M46 0 L44 38 M94 0 L96 38', 1, .7);
+P(tray, C(23, 22, 12) + C(23, 22, 8), 1.1, .9); P(tray, 'M31 30 l5 4', 2, .9);
+P(tray, 'M54 12 h28 v6 h-28 Z M57 24 h28 v6 h-28 Z', 1.1, .9); P(tray, C(108, 15, 4) + C(122, 18, 4) + C(112, 28, 4) + C(126, 30, 4), 1.1, .9);
+M(front, 'M4 0 H136 Q140 0 140 4 V42 Q140 46 136 46 H4 Q0 46 0 42 V4 Q0 0 4 0 Z');
+E(front, 'text', { x: 70, y: 21, class: V + '-words' }).textContent = 'SPARES';
+M(front, 'M50 28 H90 Q90 40 70 40 Q50 40 50 28 Z', 1.2); S(front, 'M52 29 H88 Q88 33 70 33 Q52 33 52 29 Z', .7);
+/* its state is the one its holder names; a click changes it, and is announced */
+const say = (what, state) => root.dispatchEvent(new CustomEvent('view-announces', { bubbles: true, detail: { element: 'el-004', view: V, what, state } }));
+let open;
+const show = to => { open = to; root.classList.toggle(V + '-open', open); };
+const read = () => show(root.parentNode?.getAttribute?.('data-state') === 'open');
+read(); if (root.parentNode) new MutationObserver(read).observe(root.parentNode, { attributes: true, attributeFilter: ['data-state'] });
+root.addEventListener('click', () => { show(!open); say(open ? 'opened' : 'closed', open ? 'open' : 'closed'); });
+})();
+]]></script>
+</svg>
+</g>
+<g data-part="work-stand" data-element="el-003-work-stand"></g>
+</g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', W = '#fafafa', V = 'vw-001-el-001-a', H = V + '-hatch-' + Math.random().toString(36).slice(2), X = H + '-cross';
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1.1, o = .85, f = 'none', k = K) => E(p, 'path', { d, fill: f, stroke: k, 'stroke-width': w, opacity: o });
+const M = (p, d, w = 1.6, f = W) => { P(p, d, w, 1, f); P(p, d, w * .6, .4).setAttribute('transform', 'translate(1.3 -1)'); };
+const S = (p, d, o = .45) => E(p, 'path', { d, fill: `url(#${H})`, opacity: o });
+const L = (p, d, w, l = 1.4) => { P(p, d, w, 1); P(p, d, w - 2 * l, 1, 'none', W); };
+const C = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`;
+const B = (x, y, w, h, r = 0) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+const spokes = (x, y, r0, r1, n) => { let d = ''; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = a + (i % 2 ? .35 : -.35); d += `M${(x + r0 * Math.cos(b)).toFixed(1)} ${(y + r0 * Math.sin(b)).toFixed(1)}L${(x + r1 * Math.cos(a)).toFixed(1)} ${(y + r1 * Math.sin(a)).toFixed(1)}`; } return d; };
+const at = n => root.querySelector(':scope > g > [data-part="' + n + '"], :scope > g > .' + V + '-' + n);
+E(E(root, 'pattern', { id: H, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' }), 'path', { d: 'M0 0V6', stroke: '#4a4a4a' });
+E(E(root, 'pattern', { id: X, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(-35)' }), 'path', { d: 'M0 0V7M0 0H7', stroke: '#4a4a4a', 'stroke-width': .8 });
+
+const rw = at('roof-wheel');
+M(rw, 'M536 306 L556 240 H564 L584 306 Z', 1.3); M(rw, C(560, 240, 50)); P(rw, C(560, 240, 43));
+P(E(E(rw, 'g', { transform: 'translate(560 240)' }), 'g', { class: V + '-turn' }), spokes(0, 0, 7, 43, 18), .9, .65);
+M(rw, C(560, 240, 7), 1.2);
+
+const v = at('body');
+P(v, 'M640 305 V296 H880 V305 M700 296 V305 M760 296 V305 M820 296 V305', 1.2, .8);
+M(v, 'M112 728 Q88 726 88 700 V545 Q90 492 136 482 L206 468 L262 330 Q272 305 300 305 H914 Q940 305 940 332 V728 H870 A71 71 0 0 0 730 728 H262 A71 71 0 0 0 122 728 Z');
+S(v, 'M262 728 H730 Q732 716 738 704 H254 Q260 716 262 728 Z M870 728 H940 V704 H862 Q868 716 870 728 Z');
+S(v, 'M926 312 Q940 316 940 332 V700 H926 Z', .4);
+P(v, 'M254 704 H738 M862 704 H940', 1.1, .75); P(v, 'M280 318 H926', 1, .5);
+P(v, 'M206 468 L216 473 L270 338', 1.2, .8);
+P(v, 'M98 560 H205 M96 575 H205 M95 590 H205 M95 605 H205 M95 620 H150', 1, .6);
+M(v, C(126, 524, 19), 1.5); P(v, C(126, 524, 13), 1, .7); S(v, C(126, 524, 13), .3);
+M(v, B(72, 694, 52, 17, 7), 1.5); S(v, B(74, 703, 48, 7, 3), .5); P(v, 'M150 496 Q178 486 204 482', 1, .55);
+P(v, 'M282 332 H412 V700 H262 Q258 664 228 652 V470 Z', 1.4);
+M(v, 'M291 346 H398 V456 H247 Z', 1.4); S(v, 'M330 346 H362 L317 456 H285 Z', .28);
+P(v, 'M240 560 H400 M240 575 H400 M240 590 H400 M240 605 H400 M240 620 H400', 1, .55);
+M(v, B(368, 480, 30, 9, 4), 1.2); P(v, 'M236 440 Q218 430 212 420', 1.4); M(v, B(202, 388, 15, 36, 6), 1.4);
+M(v, B(918, 610, 12, 34, 4), 1.2); S(v, B(918, 610, 12, 34, 4), .5);
+for (const x of [192, 800]) {
+  P(v, `M${x - 63} 728 A63 63 0 0 1 ${x + 63} 728`, 1, .6); M(v, C(x, 723, 56));
+  E(v, 'circle', { cx: x, cy: 723, r: 46, stroke: `url(#${X})`, 'stroke-width': 17, opacity: .5 });
+  P(v, C(x, 723, 37), 1.4, .9); P(v, C(x, 723, 16), 1.2, .8);
+  for (let i = 0; i < 6; i++) P(v, C(x + 26 * Math.cos(i * 1.0472), 723 + 26 * Math.sin(i * 1.0472), 3), 1, .7);
+}
+
+const tw = at('tool-wall');
+M(tw, B(470, 372, 420, 190), 1.5); S(tw, B(471, 373, 418, 32), .4);
+let dots = ''; for (let y = 418; y < 550; y += 14) for (let x = 484; x < 884; x += 14) dots += `M${x} ${y}h.1`;
+P(tw, dots, 1.6, .22);
+M(tw, C(532, 456, 40), 1.4); P(tw, C(532, 456, 34), 1, .7); P(tw, spokes(532, 456, 5, 34, 16), .8, .5); P(tw, C(532, 456, 5), 1, .8); P(tw, 'M532 416 V409', 1.4);
+for (const x of [612, 626]) { M(tw, `M${x - 20} 448a20 38 0 1 1 40 0a20 38 0 1 1 -40 0Z`, 1.3); P(tw, `M${x - 13} 448a13 30 0 1 1 26 0a13 30 0 1 1 -26 0Z`, 1, .7, W); }
+for (const [x, h] of [[664, 66], [684, 56], [702, 47], [718, 39]]) {
+  P(tw, `M${x - 2.5} 426 V${406 + h} M${x + 2.5} 426 V${406 + h}`, 1.1, 1);
+  P(tw, `M${x - 5} 415 Q${x - 9} 424 ${x - 2.5} 427 M${x + 5} 415 Q${x + 9} 424 ${x + 2.5} 427 M${x - 5} 415 L${x - 2} 421 H${x + 2} L${x + 5} 415`, 1.2, .9); P(tw, C(x, 411 + h, 5), 1.2, .9);
+}
+
+const co = at('fold-down-counter');
+P(co, 'M480 577 L486 594 M890 577 L884 594', 1.4);
+M(co, B(456, 562, 448, 15, 3)); S(co, B(458, 570, 444, 6), .5);
+M(co, 'M486 562 V552 H494 V538 H482 V526 H514 V538 H506 V552 H518 V562 Z', 1.3);
+M(co, 'M516 526 H530 V538 H516 Z', 1.3); P(co, 'M530 532 H544 M544 524 V540', 1.4, .9);
+M(co, 'M598 562 V545 Q598 540 604 539 L608 530 H614 L618 539 Q624 540 624 545 V562 Z', 1.3); P(co, 'M611 530 L628 515', 1.3, .9);
+
+const aw = at('van-awning'), n = 10, s = 45.2;
+let edge = 'M478 336 H882 L906 380'; for (let i = 0; i < n; i++) edge += ` q${-s / 2} 18 ${-s} 0`;
+M(aw, edge + ' Z');
+for (let i = 0; i < n; i++) {
+  const a = 478 + i * 40.4, c = 454 + i * s;
+  if (i % 2 === 0) S(aw, `M${a} 336 H${a + 40.4} L${c + s} 380 q${-s / 2} 18 ${-s} 0 Z`, .5);
+  if (i) P(aw, `M${a} 336 L${c} 380`, 1, .7);
+}
+P(aw, 'M454 380 H906', 1, .6);
+
+const le = at('van-name');
+E(le, 'text', { x: 735, y: 623, class: V + '-words ' + V + '-name' }).textContent = 'SPOKE WAGON';
+E(le, 'text', { x: 735, y: 647, class: V + '-words' }).textContent = 'bicycles mended while you wait';
+
+const ws = at('work-stand');
+L(ws, 'M944 640 H1003', 9); M(ws, B(938, 624, 10, 32, 2), 1.4); P(ws, 'M1003 742 L980 780 M1003 742 L1026 780', 1.5, .9);
+L(ws, 'M1003 772 V556', 11); M(ws, B(994, 632, 18, 16, 3), 1.4); L(ws, 'M1003 554 H1022', 10);
+M(ws, 'M1020 540 H1042 V549 H1031 V559 H1042 V568 H1020 Z', 1.5); P(ws, 'M1026 540 V530 M1020 530 H1032', 1.4, .9);
+
+/* it holds the drawer: it names the drawer's state, and says what the drawer said as its own */
+const say = (what, state) => root.dispatchEvent(new CustomEvent('view-announces', { bubbles: true, detail: { element: 'el-001', view: V, what, state } }));
+const drawer = at('spares-drawer');
+const read = () => { drawer.dataset.state = root.parentNode?.getAttribute?.('data-state') === 'drawer-open' ? 'open' : 'closed'; };
+read(); if (root.parentNode) new MutationObserver(read).observe(root.parentNode, { attributes: true, attributeFilter: ['data-state'] });
+root.addEventListener('view-announces', event => {
+  if (event.target.parentNode !== drawer) return;
+  drawer.dataset.state = event.detail.state;
+  say('drawer-' + event.detail.what, 'drawer-' + event.detail.state);
+});
+})();
+]]></script>
+</svg>
+</g>
+<g data-part="mechanic" data-element="el-002-mechanic" data-state="working" clip-path="url(#sketch-above-counter)" transform="translate(579 633.8) scale(.72)">
+<svg class="vw-001-el-002-a" data-view="vw-001-el-002-a" data-states="working looking-up" x="-52" y="-302" width="130" height="304" viewBox="-52 -302 130 304">
+<style>
+.vw-001-el-002-a{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+.vw-001-el-002-a-head{transition:transform .5s ease}
+.vw-001-el-002-a-looking .vw-001-el-002-a-head{transform:translate(-5px,4px) rotate(-14deg) scaleX(-1)}
+</style>
+<g class="vw-001-el-002-a-figure" transform="translate(-800 -702)"></g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', W = '#fafafa', V = 'vw-001-el-002-a', H = V + '-hatch-' + Math.random().toString(36).slice(2);
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1.1, o = .85, f = 'none', k = K) => E(p, 'path', { d, fill: f, stroke: k, 'stroke-width': w, opacity: o });
+const M = (p, d, w = 1.5) => { P(p, d, w, 1, W); P(p, d, w * .6, .4).setAttribute('transform', 'translate(1.3 -1)'); };
+const S = (p, d, o = .45) => E(p, 'path', { d, fill: `url(#${H})`, opacity: o });
+const L = (p, d, w, l = 1.5) => { P(p, d, w, 1); P(p, d, w - 2 * l, 1, 'none', W); };
+E(E(root, 'pattern', { id: H, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' }), 'path', { d: 'M0 0V6', stroke: '#4a4a4a' });
+const f = root.querySelector(':scope > .' + V + '-figure');
+L(f, 'M785 575 Q784 635 785 690', 24); L(f, 'M815 575 Q816 635 815 690', 24);
+M(f, 'M776 690 H798 V702 H774 Z', 1.4); M(f, 'M804 690 H826 Q836 694 836 702 H804 Z', 1.4);
+M(f, 'M768 590 L766 500 Q766 480 786 475 L814 475 Q834 480 834 500 L832 590 Z');
+M(f, 'M792 462 V476 Q800 484 809 476 V462', 1.3);
+M(f, 'M783 610 V506 H817 V610 Z', 1.3); S(f, 'M784 507 H816 V609 H784 Z', .4); P(f, 'M784 506 L789 477 M816 506 L811 477', 1.3);
+const h = E(E(E(f, 'g', { transform: 'translate(801 456)' }), 'g', { class: V + '-head' }), 'g', { transform: 'translate(-801 -456)' });
+M(h, 'M782 434 Q781 462 802 464 Q820 463 821 443 L825 442 L820 432 V424 H782 Z');
+P(h, 'M804 435 v2 M815 435 v2', 2.2, .9); P(h, 'M805 451 Q812 455 817 450', 1.2, .9); P(h, 'M787 438 q-6 -2 -4 5 q2 4 5 2');
+M(h, 'M779 429 Q776 404 802 404 Q820 405 822 424 L837 428 Q836 432 828 431 L779 430 Z'); S(h, 'M780 428 Q777 406 798 405 L796 428 Z');
+L(f, 'M773 491 Q757 513 754 530 Q764 548 781 554', 16); P(f, 'M757 540 L767 531', 1.1, .8);
+L(f, 'M827 491 Q842 511 846 530 Q856 546 871 553', 16); P(f, 'M842 541 L852 531', 1.1, .8);
+const read = () => root.classList.toggle(V + '-looking', root.parentNode?.getAttribute?.('data-state') === 'looking-up');
+read(); if (root.parentNode) new MutationObserver(read).observe(root.parentNode, { attributes: true, attributeFilter: ['data-state'] });
+})();
+]]></script>
+</svg>
+</g>
+<g data-part="rider" data-element="el-005-rider" transform="translate(857 690) scale(.72)">
+<svg class="vw-001-el-005-a" data-view="vw-001-el-005-a" x="-62" y="-302" width="104" height="304" viewBox="-62 -302 104 304">
+<style>
+.vw-001-el-005-a{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+</style>
+<g class="vw-001-el-005-a-figure" transform="translate(-1216 -780)"></g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', W = '#fafafa', V = 'vw-001-el-005-a', H = V + '-hatch-' + Math.random().toString(36).slice(2), X = H + '-cross';
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1.1, o = .85, f = 'none', k = K) => E(p, 'path', { d, fill: f, stroke: k, 'stroke-width': w, opacity: o });
+const M = (p, d, w = 1.5) => { P(p, d, w, 1, W); P(p, d, w * .6, .4).setAttribute('transform', 'translate(1.3 -1)'); };
+const S = (p, d, o = .45, i = H) => E(p, 'path', { d, fill: `url(#${i})`, opacity: o });
+const L = (p, d, w, l = 1.5) => { P(p, d, w, 1); P(p, d, w - 2 * l, 1, 'none', W); };
+E(E(root, 'pattern', { id: H, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' }), 'path', { d: 'M0 0V6', stroke: '#4a4a4a' });
+E(E(root, 'pattern', { id: X, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(-35)' }), 'path', { d: 'M0 0V7M0 0H7', stroke: '#4a4a4a', 'stroke-width': .8 });
+const f = root.querySelector(':scope > .' + V + '-figure');
+L(f, 'M1224 640 Q1230 700 1236 766', 23); L(f, 'M1207 640 Q1200 700 1194 766', 23);
+M(f, 'M1224 768 H1248 V780 H1212 Q1213 772 1224 768 Z', 1.4); M(f, 'M1182 768 H1206 V780 H1170 Q1171 772 1182 768 Z', 1.4);
+L(f, 'M1234 566 Q1252 594 1250 636', 16);
+M(f, 'M1192 652 Q1194 610 1191 575 Q1191 553 1208 549 H1226 Q1242 553 1242 574 Q1239 612 1243 652 Q1218 659 1192 652 Z');
+S(f, 'M1228 551 Q1241 555 1241 574 Q1238 612 1242 652 L1229 655 Q1226 600 1228 551 Z'); P(f, 'M1210 551 Q1212 600 1209 655', 1, .65);
+M(f, 'M1208 536 V550 Q1217 557 1226 549 V534', 1.3);
+M(f, 'M1231 508 Q1233 538 1213 539 Q1197 538 1196 519 L1191 518 L1196 508 V500 H1231 Z');
+P(f, 'M1202 511 v2 M1212 511 v2', 2.2, .9); P(f, 'M1200 526 Q1205 530 1211 526', 1.2, .9);
+M(f, 'M1195 505 Q1194 483 1215 482 Q1238 483 1237 508 Q1236 522 1230 528 Q1229 514 1222 502 Q1208 507 1195 505 Z'); S(f, 'M1195 504 Q1195 484 1215 483 Q1237 484 1236 508 Q1235 520 1230 526 Q1228 512 1222 502 Q1208 506 1195 504 Z', .55, X);
+M(f, 'M1232 492a10 10 0 1 1 20 0a10 10 0 1 1 -20 0Z', 1.4); S(f, 'M1232 492a10 10 0 1 1 20 0a10 10 0 1 1 -20 0Z', .55, X);
+L(f, 'M1201 567 Q1194 588 1187 597 Q1176 603 1164 603', 16);
+})();
+]]></script>
+</svg>
+</g>
+<g data-part="rider-bicycle" data-element="el-006-rider-bicycle" transform="translate(854 690) scale(.72)">
+<path class="sketch-shadow" d="M-140 2H140L124 10H-124Z"/>
+<svg class="vw-001-el-006-a" data-view="vw-001-el-006-a" x="-162" y="-184" width="322" height="186" viewBox="-162 -184 322 186">
+<style>
+.vw-001-el-006-a{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+</style>
+<g class="vw-001-el-006-a-machine" transform="translate(-1212 -780)"></g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', W = '#fafafa', V = 'vw-001-el-006-a', H = V + '-hatch-' + Math.random().toString(36).slice(2);
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1.1, o = .85, f = 'none', k = K) => E(p, 'path', { d, fill: f, stroke: k, 'stroke-width': w, opacity: o });
+const M = (p, d, w = 1.5) => { P(p, d, w, 1, W); P(p, d, w * .6, .4).setAttribute('transform', 'translate(1.3 -1)'); };
+const S = (p, d, o = .45) => E(p, 'path', { d, fill: `url(#${H})`, opacity: o });
+const L = (p, d, w, l = 1.4) => { P(p, d, w, 1); P(p, d, w - 2 * l, 1, 'none', W); };
+const C = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`;
+E(E(root, 'pattern', { id: H, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' }), 'path', { d: 'M0 0V6', stroke: '#4a4a4a' });
+const b = root.querySelector(':scope > .' + V + '-machine');
+for (const x of [1120, 1305]) {
+  P(b, C(x, 720, 60), 1.6, .95); P(b, C(x, 720, 54), 1.2);
+  E(b, 'circle', { cx: x, cy: 720, r: 57, stroke: `url(#${H})`, 'stroke-width': 6, opacity: .6 });
+  let d = ''; for (let i = 0; i < 20; i++) { const a = i * .31416, c = a + (i % 2 ? .35 : -.35); d += `M${(x + 5 * Math.cos(c)).toFixed(1)} ${(720 + 5 * Math.sin(c)).toFixed(1)}L${(x + 54 * Math.cos(a)).toFixed(1)} ${(720 + 54 * Math.sin(a)).toFixed(1)}`; }
+  P(b, d, .8, .45); P(b, C(x, 720, 5), 1.3, .95, W);
+}
+P(b, 'M1056 704 A66 66 0 0 1 1118 654 M1306 654 A66 66 0 0 1 1369 704', 1.4, .8);
+L(b, 'M1305 720 L1225 728', 6, 1.2); L(b, 'M1305 720 L1254 640', 6, 1.2);
+L(b, 'M1146 648 L1225 728', 8.5); L(b, 'M1142 632 L1252 640', 8.5); L(b, 'M1225 728 L1260 616', 8.5);
+L(b, 'M1138 618 L1147 656 Q1148 690 1120 720', 8);
+P(b, 'M1225 715 L1305 713 M1225 741 L1305 727', 1.2);
+P(b, C(1225, 728, 13), 1.5, .95, W); P(b, C(1225, 728, 4), 1.2, .9); P(b, 'M1225 728 L1208 751 M1200 752 H1217', 2.6, .9);
+M(b, 'M1238 609 Q1262 602 1286 604 Q1291 612 1280 616 Q1258 614 1240 614 Q1235 612 1238 609 Z'); S(b, 'M1240 610 Q1262 604 1286 605 Q1289 612 1280 615 Q1258 613 1240 613 Z', .6);
+P(b, 'M1138 618 L1135 604', 4, .9); L(b, 'M1126 606 Q1142 598 1172 603', 6.5, 1.3);
+M(b, C(1117, 622, 8), 1.3); P(b, 'M1125 622 H1137', 1.4, .9);
+})();
+]]></script>
+</svg>
+</g>
+<g data-part="repair-ticket" data-element="el-007-repair-ticket" transform="translate(846 587) skewY(-12) scale(.78 .9)">
+<svg class="vw-001-el-007-a" data-view="vw-001-el-007-a" data-flat x="-20" y="0" width="40" height="66" viewBox="-20 0 40 66">
+<style>
+.vw-001-el-007-a{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+.vw-001-el-007-a-words{fill:#1f2937;text-anchor:middle;font-size:26px;font-weight:600}
+</style>
+<g class="vw-001-el-007-a-paper"></g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', W = '#fafafa', V = 'vw-001-el-007-a';
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1.1, o = .85, f = 'none') => E(p, 'path', { d, fill: f, stroke: K, 'stroke-width': w, opacity: o });
+const M = (p, d, w = 1.5) => { P(p, d, w, 1, W); P(p, d, w * .6, .4).setAttribute('transform', 'translate(1.3 -1)'); };
+const t = root.querySelector(':scope > .' + V + '-paper');
+M(t, 'M-9 14 H9 L17 23 V63 H-17 V23 Z', 1.5); P(t, 'M-3 21 a3 3 0 1 1 6 0 a3 3 0 1 1 -6 0 Z', 1.1, .9); P(t, 'M0 21 Q-3 8 0 0 Q3 8 0 21', 1, .8);
+E(t, 'text', { x: 0, y: 48, class: V + '-words' }).textContent = '7'; P(t, 'M-11 56 H11', 1, .5);
+})();
+]]></script>
+</svg>
+</g>
+<g data-annotation="1"><path class="sketch-arrow" d="M842 458Q800 446 768 496M783 488L767 498L766 479"/></g>
+<g data-note="1" data-elements="el-004-spares-drawer el-002-mechanic"><text class="sketch-note" x="130" y="810">opening the spares drawer makes the mechanic look up</text><path class="sketch-arrow" d="M330 790Q320 712 354 640M339 650L355 638L360 657"/></g>
+</g>
+
+<g data-frame="2">
+<rect class="sketch-frame-edge" data-frame-edge x="1030" y="168" width="540" height="592" rx="4"/>
+<text class="sketch-caption" data-caption x="1030" y="150">2. The same van, seen from behind</text>
+<g data-ground><path class="sketch-ground" d="M1046 690H1554"/></g>
+<g data-part="repair-van" data-element="el-001-repair-van" data-state="drawer-closed" transform="translate(1270 690) scale(.85)">
+<path class="sketch-shadow" d="M-186 2H186L172 15H-172Z"/>
+<svg class="vw-001-el-001-b" data-view="vw-001-el-001-b" data-states="drawer-closed drawer-open" x="-252" y="-594" width="504" height="606" viewBox="-252 -594 504 606">
+<style>
+.vw-001-el-001-b{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+.vw-001-el-001-b-words{fill:#1f2937;text-anchor:middle;font-size:17px}
+.vw-001-el-001-b-name{font-size:33px;font-weight:600;letter-spacing:1px}
+.vw-001-el-001-b-tread{stroke-dasharray:4 6;animation:vw-001-el-001-b-tread 14s linear infinite}
+@keyframes vw-001-el-001-b-tread{to{stroke-dashoffset:-310}}
+@media (prefers-reduced-motion:reduce){.vw-001-el-001-b-tread{animation:none}}
+</style>
+<g data-part="roof-wheel" data-element="el-012-roof-wheel"></g>
+<g class="vw-001-el-001-b-body"></g>
+<g data-part="fold-down-counter" data-element="el-010-fold-down-counter"></g>
+<g data-part="van-awning" data-element="el-009-van-awning"></g>
+<g data-part="van-name" data-element="el-013-van-name"></g>
+<g data-part="spares-drawer" data-element="el-004-spares-drawer" data-state="closed" transform="translate(-181 -170)">
+<svg class="vw-001-el-004-b" data-view="vw-001-el-004-b" data-states="closed open" x="-62" y="-6" width="66" height="58" viewBox="-62 -6 66 58">
+<style>
+.vw-001-el-004-b{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+.vw-001-el-004-b{cursor:pointer}
+.vw-001-el-004-b-tray{transform:scaleX(0);transition:transform .7s ease}
+.vw-001-el-004-b-front{transition:transform .7s ease}
+.vw-001-el-004-b-open .vw-001-el-004-b-tray{transform:none}
+.vw-001-el-004-b-open .vw-001-el-004-b-front{transform:translate(-54px,0)}
+</style>
+<g class="vw-001-el-004-b-tray"></g>
+<g class="vw-001-el-004-b-front"></g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', W = '#fafafa', V = 'vw-001-el-004-b', H = V + '-hatch-' + Math.random().toString(36).slice(2);
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1.1, o = .85, f = 'none') => E(p, 'path', { d, fill: f, stroke: K, 'stroke-width': w, opacity: o });
+const M = (p, d, w = 1.5) => { P(p, d, w, 1, W); P(p, d, w * .6, .4).setAttribute('transform', 'translate(1.3 -1)'); };
+const S = (p, d, o = .45) => E(p, 'path', { d, fill: `url(#${H})`, opacity: o });
+const at = n => root.querySelector(':scope > .' + V + '-' + n);
+E(E(root, 'pattern', { id: H, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' }), 'path', { d: 'M0 0V6', stroke: '#4a4a4a' });
+const tray = at('tray'), front = at('front');
+P(tray, 'M-46 12 a10 10 0 0 1 20 0 M-42 12 a6 6 0 0 1 12 0 M-20 12 v-7 h11 v7', 1.1, .9);
+P(tray, 'M-54 10 H0 V42 H-54 Z', 1.4, 1, W); S(tray, 'M-54 34 H0 V42 H-54 Z', .5); P(tray, 'M-54 34 H0', 1, .6);
+E(front, 'path', { d: 'M-20 -4 H0 V50 H-20 Z', fill: 'transparent' });
+M(front, 'M-6 0 H0 V46 H-6 Z', 1.3); P(front, 'M-6 28 H-14 V38 H-6', 1.3, .95, W);
+/* its state is the one its holder names; a click changes it, and is announced */
+const say = (what, state) => root.dispatchEvent(new CustomEvent('view-announces', { bubbles: true, detail: { element: 'el-004', view: V, what, state } }));
+let open;
+const show = to => { open = to; root.classList.toggle(V + '-open', open); };
+const read = () => show(root.parentNode?.getAttribute?.('data-state') === 'open');
+read(); if (root.parentNode) new MutationObserver(read).observe(root.parentNode, { attributes: true, attributeFilter: ['data-state'] });
+root.addEventListener('click', () => { show(!open); say(open ? 'opened' : 'closed', open ? 'open' : 'closed'); });
+})();
+]]></script>
+</svg>
+</g>
+<g data-part="work-stand" data-element="el-003-work-stand"></g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', W = '#fafafa', V = 'vw-001-el-001-b', H = V + '-hatch-' + Math.random().toString(36).slice(2), X = H + '-cross';
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1.1, o = .85, f = 'none', k = K) => E(p, 'path', { d, fill: f, stroke: k, 'stroke-width': w, opacity: o });
+const M = (p, d, w = 1.6, f = W) => { P(p, d, w, 1, f); P(p, d, w * .6, .4).setAttribute('transform', 'translate(1.3 -1)'); };
+const S = (p, d, o = .45, i = H) => E(p, 'path', { d, fill: `url(#${i})`, opacity: o });
+const L = (p, d, w, l = 1.4) => { P(p, d, w, 1); P(p, d, w - 2 * l, 1, 'none', W); };
+const B = (x, y, w, h, r = 0) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+const at = n => root.querySelector(':scope > [data-part="' + n + '"], :scope > .' + V + '-' + n);
+E(E(root, 'pattern', { id: H, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' }), 'path', { d: 'M0 0V6', stroke: '#4a4a4a' });
+E(E(root, 'pattern', { id: X, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(-35)' }), 'path', { d: 'M0 0V7M0 0H7', stroke: '#4a4a4a', 'stroke-width': .8 });
+
+const rw = at('roof-wheel');
+M(rw, 'M-9 -474 L-6 -540 H6 L9 -474 Z', 1.3);
+M(rw, B(-5, -590, 10, 100, 5)); P(rw, 'M0 -586 V-494', 5, .5).setAttribute('class', V + '-tread'); M(rw, B(-10, -544, 20, 8, 3), 1.2);
+
+const v = at('body');
+for (const x of [-166, 120]) { M(v, B(x, -78, 46, 78, 9)); S(v, B(x + 1, -77, 44, 76, 9), .55, X); }
+P(v, 'M-140 -475 V-484 H140 V-475 M-70 -484 V-475 M70 -484 V-475', 1.2, .8);
+P(v, 'M-178 -352 Q-188 -348 -194 -352 M178 -352 Q188 -348 194 -352', 1.4); M(v, B(-206, -392, 15, 36, 6), 1.4); M(v, B(191, -392, 15, 36, 6), 1.4);
+M(v, 'M-180 -52 V-448 Q-180 -475 -152 -475 H152 Q180 -475 180 -448 V-52 Z');
+S(v, 'M166 -471 Q180 -466 180 -448 V-76 H166 Z', .4); S(v, 'M-180 -76 H180 V-52 H-180 Z'); P(v, 'M-180 -76 H180', 1.1, .75); P(v, 'M-164 -462 H164', 1, .5);
+P(v, B(-158, -448, 316, 366, 9), 1.4, .9); P(v, 'M0 -448 V-82', 1.4, .9);
+for (const y of [-420, -270, -110]) { M(v, B(-164, y, 8, 18, 2), 1.1); M(v, B(156, y, 8, 18, 2), 1.1); }
+M(v, B(-140, -432, 126, 96, 9), 1.4); M(v, B(14, -432, 126, 96, 9), 1.4);
+S(v, 'M-86 -432 H-54 L-98 -336 H-130 Z', .28); S(v, 'M68 -432 H100 L56 -336 H24 Z', .28);
+P(v, 'M-140 -160 H-14 M-140 -145 H-14 M-140 -130 H-14 M-140 -115 H-14 M14 -160 H140 M14 -145 H140 M14 -130 H140 M14 -115 H140', 1, .55);
+M(v, B(-12, -222, 9, 30, 4), 1.2); M(v, B(3, -222, 9, 30, 4), 1.2);
+for (const x of [-175, 163]) { M(v, B(x, -170, 12, 34, 4), 1.2); S(v, B(x, -170, 12, 34, 4), .5); }
+M(v, B(-188, -64, 376, 17, 7), 1.5); S(v, B(-186, -55, 372, 7, 3), .5);
+
+const co = at('fold-down-counter');
+P(co, 'M-236 -203 L-181 -182', 1.4);
+M(co, B(-246, -218, 66, 15, 3)); S(co, B(-244, -210, 62, 6), .5);
+M(co, 'M-228 -218 V-228 H-221 V-242 H-232 V-254 H-204 V-242 H-215 V-228 H-208 V-218 Z', 1.3);
+
+const aw = at('van-awning');
+P(aw, 'M-246 -398 L-181 -366', 1.4);
+M(aw, 'M-180 -444 L-250 -400 V-391 Q-244 -382 -238 -391 V-398 L-180 -434 Z'); S(aw, 'M-180 -444 L-250 -400 V-391 Q-244 -382 -238 -391 V-398 L-180 -434 Z', .5);
+
+const le = at('van-name');
+for (const [x, y, name, s] of [[-77, -290, 1, 'SPOKE'], [77, -290, 1, 'WAGON'], [-77, -264, 0, 'bicycles mended'], [77, -264, 0, 'while you wait']]) E(le, 'text', { x, y, class: V + '-words' + (name ? ' ' + V + '-name' : '') }).textContent = s;
+
+const ws = at('work-stand');
+M(ws, B(72, -158, 40, 34, 3), 1.4);
+P(ws, 'M92 -36 L62 4 M92 -36 L122 4 M92 -36 L92 10', 1.6, .95);
+L(ws, 'M92 -8 V-226', 11); M(ws, B(81, -150, 22, 18, 3), 1.4);
+M(ws, B(79, -244, 26, 30, 3), 1.5); P(ws, 'M92 -244 V-214 M92 -244 V-254 M85 -254 H99', 1.4, .9);
+
+/* it holds the drawer: it names the drawer's state, and says what the drawer said as its own */
+const say = (what, state) => root.dispatchEvent(new CustomEvent('view-announces', { bubbles: true, detail: { element: 'el-001', view: V, what, state } }));
+const drawer = at('spares-drawer');
+const read = () => { drawer.dataset.state = root.parentNode?.getAttribute?.('data-state') === 'drawer-open' ? 'open' : 'closed'; };
+read(); if (root.parentNode) new MutationObserver(read).observe(root.parentNode, { attributes: true, attributeFilter: ['data-state'] });
+root.addEventListener('view-announces', event => {
+  if (event.target.parentNode !== drawer) return;
+  drawer.dataset.state = event.detail.state;
+  say('drawer-' + event.detail.what, 'drawer-' + event.detail.state);
+});
+})();
+]]></script>
+</svg>
+</g>
+<g data-part="rider" data-element="el-005-rider" transform="translate(1508 690) scale(.85)">
+<path class="sketch-shadow" d="M-50 2H40L30 10H-40Z"/>
+<svg class="vw-001-el-005-a" data-view="vw-001-el-005-a" x="-62" y="-302" width="104" height="304" viewBox="-62 -302 104 304">
+<style>
+.vw-001-el-005-a{fill:none;stroke:none;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;letter-spacing:0;text-anchor:start;font:19px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;cursor:auto;pointer-events:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+</style>
+<g class="vw-001-el-005-a-figure" transform="translate(-1216 -780)"></g>
+<script><![CDATA[
+(() => {
+const root = document.currentScript.parentNode, K = '#3b3b3b', W = '#fafafa', V = 'vw-001-el-005-a', H = V + '-hatch-' + Math.random().toString(36).slice(2), X = H + '-cross';
+const E = (p, t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+const P = (p, d, w = 1.1, o = .85, f = 'none', k = K) => E(p, 'path', { d, fill: f, stroke: k, 'stroke-width': w, opacity: o });
+const M = (p, d, w = 1.5) => { P(p, d, w, 1, W); P(p, d, w * .6, .4).setAttribute('transform', 'translate(1.3 -1)'); };
+const S = (p, d, o = .45, i = H) => E(p, 'path', { d, fill: `url(#${i})`, opacity: o });
+const L = (p, d, w, l = 1.5) => { P(p, d, w, 1); P(p, d, w - 2 * l, 1, 'none', W); };
+E(E(root, 'pattern', { id: H, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' }), 'path', { d: 'M0 0V6', stroke: '#4a4a4a' });
+E(E(root, 'pattern', { id: X, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(-35)' }), 'path', { d: 'M0 0V7M0 0H7', stroke: '#4a4a4a', 'stroke-width': .8 });
+const f = root.querySelector(':scope > .' + V + '-figure');
+L(f, 'M1224 640 Q1230 700 1236 766', 23); L(f, 'M1207 640 Q1200 700 1194 766', 23);
+M(f, 'M1224 768 H1248 V780 H1212 Q1213 772 1224 768 Z', 1.4); M(f, 'M1182 768 H1206 V780 H1170 Q1171 772 1182 768 Z', 1.4);
+L(f, 'M1234 566 Q1252 594 1250 636', 16);
+M(f, 'M1192 652 Q1194 610 1191 575 Q1191 553 1208 549 H1226 Q1242 553 1242 574 Q1239 612 1243 652 Q1218 659 1192 652 Z');
+S(f, 'M1228 551 Q1241 555 1241 574 Q1238 612 1242 652 L1229 655 Q1226 600 1228 551 Z'); P(f, 'M1210 551 Q1212 600 1209 655', 1, .65);
+M(f, 'M1208 536 V550 Q1217 557 1226 549 V534', 1.3);
+M(f, 'M1231 508 Q1233 538 1213 539 Q1197 538 1196 519 L1191 518 L1196 508 V500 H1231 Z');
+P(f, 'M1202 511 v2 M1212 511 v2', 2.2, .9); P(f, 'M1200 526 Q1205 530 1211 526', 1.2, .9);
+M(f, 'M1195 505 Q1194 483 1215 482 Q1238 483 1237 508 Q1236 522 1230 528 Q1229 514 1222 502 Q1208 507 1195 505 Z'); S(f, 'M1195 504 Q1195 484 1215 483 Q1237 484 1236 508 Q1235 520 1230 526 Q1228 512 1222 502 Q1208 506 1195 504 Z', .55, X);
+M(f, 'M1232 492a10 10 0 1 1 20 0a10 10 0 1 1 -20 0Z', 1.4); S(f, 'M1232 492a10 10 0 1 1 20 0a10 10 0 1 1 -20 0Z', .55, X);
+L(f, 'M1201 567 Q1194 588 1187 597 Q1176 603 1164 603', 16);
+})();
+]]></script>
+</svg>
+</g>
+<g data-label data-element="el-004-spares-drawer"><text class="sketch-label"><tspan x="1040" y="610">spares </tspan><tspan x="1040" y="630">drawer</tspan></text></g>
+</g>
+</svg>
+<script>
+/* what the page stages: while a van's drawer is open, the mechanic of that frame, where there is one, looks up */
+(() => {
+  const drawing = document.querySelector('[data-drawing]'), vans = drawing.querySelectorAll('[data-part="repair-van"]');
+  const look = van => {
+    const mechanic = van.closest('[data-frame]').querySelector('[data-part="mechanic"]');
+    if (mechanic) mechanic.dataset.state = van.dataset.state === 'drawer-open' ? 'looking-up' : 'working';
+  };
+  for (const van of vans) new MutationObserver(() => look(van)).observe(van, { attributes: true, attributeFilter: ['data-state'] });
+  const read = () => { for (const van of vans) van.dataset.state = drawing.dataset.state === 'fetching-a-spare' ? 'drawer-open' : 'drawer-closed'; };
+  new MutationObserver(read).observe(drawing, { attributes: true, attributeFilter: ['data-state'] });
+})();
+</script>
+</body>
+</html>
