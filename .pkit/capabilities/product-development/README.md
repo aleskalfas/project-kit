@@ -120,9 +120,9 @@ The capability decides what is built and why. It builds nothing: the drawing, th
   - [product-development:DEC-006-shaping-a-product]: shaping a product one question at a time, over a skeleton its variations share, and folding a variation in or splitting it off.
   - [product-development:DEC-007-sketching-elements]: sketching a product's ideas from its element tree, each sketch asked for by a request.
   - [product-development:DEC-008-element-views]: how each element in a sketch is drawn as a drawing of its own, a *view*, and how the views you keep are used again. This release gives the markup of a view, and keeps none.
-- `schemas/` — the shape of each file it writes: a principle, a product's intended experience, a quality, a factor, the research file of a principle, a factor or an exploration, a research note or a report, an exploration, a shaping point, a variation, where a product split off from a variation came from, an element, a sketch request, a principle use's argument and its findings file, a product choice, the ids given and its configuration, with the shapes they share.
+- `schemas/` — the shape of each data file it writes: a principle, a product's intended experience, a quality, a factor, the research file of a principle, a factor or an exploration, a research note or a report, an exploration, a shaping point, a variation, where a product split off from a variation came from, an element, a sketch request, a principle use's argument and its findings file, a product choice, the ids given and its configuration, with the shapes they share.
 - `scripts/` — the `pkit product` commands, and the library they share.
-- `sketching/` — what a sketch's page is made with, as "A sketch's page" below says: `page.css` and `page.js`, the style and the script every saved page will hold; `default-style.md` and `default-style.html`, how sketches look until you say otherwise, in words and as a reference drawing; and `limits.yaml`, the one place that states the limits a view on a sketch is held to.
+- `sketching/` — what a sketch's page is made with, as "A sketch's page" below says: `page.css` and `page.js`, the style and the script every saved page will hold; `default-style.md` and `default-style.html`, how sketches look until you say otherwise, in words and as a reference drawing; and `limits.yaml`, the limits a view on a sketch is held to.
 - `agents/` — the guide, `product-guide.md`, the agent you start a session as to work on a product, and the general researcher, `product-researcher.md`, which looks into one question, or one part of an exploration, on the web and saves a research note or a report.
 - `permissions/` — the permission fragment whose privilege `product-development:beyond-research-save` recognizes every shell segment but the researcher's save, and whose grant denies it to `agent:product-researcher`.
 - `skills/product-development/` — the skill, which guides you through recording a principle and your verdict on each study (`principles.md`), through setting up a product: its context, its intended experience and its qualities (`context-and-experience.md`), and through arguing how a principle works in your product and recording its product choices (`principle-uses-and-choices.md`), through looking again at what needs a look and at the product choices at risk (`looking-again.md`), through research: a batch of questions on your yes, its report, and your verdicts on the studies a note cites, and exploring a field: an exploration drafted with you, its parts researched as a batch, and each report read with you (`research.md`), and through shaping the product: its questions drafted and settled with you one at a time, variations tried over its skeleton, and one folded in or split off (`shaping.md`).
@@ -131,7 +131,7 @@ This is a provisional release. Its data shapes may change between release candid
 
 ## What its first release does not do yet
 
-- **It holds principles, products with their context, intended experience, qualities, shaping, principle uses and product choices, your verdicts on the studies of principles and factors, the research notes saved beside them, the explorations you write to explore a field, with the reports that answer them, and each product's element tree and sketch requests, and nothing else of the chain yet.** How settled shaping points lead into principle uses and product choices, and checking a fact a shaping point rests on, come in later releases ([product-development:DEC-006-shaping-a-product], "Not decided here"). It shows what *needs a look* and which product choices are *at risk*, and takes your confirmation that a record or a verdict still holds. Experience tests and linking lean-business experiments to a principle use come in later releases. So a principle use's support is its principle's, since nothing is tested in the product yet, and a product choice is at risk only through a principle use that is *assumed*.
+- **It holds principles, products with their context, intended experience, qualities, shaping, principle uses and product choices, your verdicts on the studies of principles and factors, the research notes saved beside them, the explorations you write to explore a field, with the reports that answer them, and each product's element tree, its sketch requests and how its sketches look, and nothing else of the chain yet.** How settled shaping points lead into principle uses and product choices, and checking a fact a shaping point rests on, come in later releases ([product-development:DEC-006-shaping-a-product], "Not decided here"). It shows what *needs a look* and which product choices are *at risk*, and takes your confirmation that a record or a verdict still holds. Experience tests and linking lean-business experiments to a principle use come in later releases. So a principle use's support is its principle's, since nothing is tested in the product yet, and a product choice is at risk only through a principle use that is *assumed*.
 - **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
 - **It draws no sketch.** A sketch draws elements of a product's element tree, on your yes to what it shows ([product-development:DEC-007-sketching-elements]). This release keeps the tree, your requests for a sketch and how a product's sketches look, and gives the markup a sketch is written in, but draws nothing from them. It ships no sketcher, and a request asks only for a new sketch, never to draw one again. The skill has no step of its own for the tree: you, or the guide on your word, write it through the `pkit product element` commands, as "The element tree" below says. A request you write yourself, through the `pkit product sketch request` commands, as "Asking for a sketch" below says: the guide writes none while it can start no sketcher (point 9).
@@ -162,7 +162,7 @@ Beside the chain sits research, which informs and never validates. A change to t
 
 ## Your files, research and the guide
 
-- **Your files.** A project keeps its principles in a shared `principles/` folder and each product in a folder of its own under `products/`, both inside one folder: `product-development/` at the repository's root, unless you record another before the first ([product-development:DEC-002-product-data-model] points 1 and 3). Every file of its own is YAML, bound to a schema the capability ships, and written by its commands, each judgement on your word (point 2).
+- **Your files.** A project keeps its principles in a shared `principles/` folder and each product in a folder of its own under `products/`, both inside one folder: `product-development/` at the repository's root, unless you record another before the first ([product-development:DEC-002-product-data-model] points 1 and 3). Every record is a YAML file, bound to a schema the capability ships, and written by its commands, each judgement on your word (point 2).
 - **One file for each thing something else rests on,** so a change flags only what rests on it, and an argument is kept apart from what was found about it (point 4).
 - **Files named for the reader.** Each record's file is named by its id, and the id of an exploration, a shaping point, a variation or an element ends with words that say what it is, such as `bike-repair--el-004-spares-drawer.yaml`. An element's name may change, and a rename changes its file's name with it, as "The element tree" below says.
 - **A principle's id carries its origin,** a short name you give the repository's principles with the first one, such as `habits-lab--pri-007`, so a copy keeps its id (point 6).
@@ -284,8 +284,8 @@ Say you shape the bike-repair service and want to see its booking screen, to ans
 - **Annotations.** Ask for each you want, such as a "20 minutes later" stamp: a sketch is to hold no other (point 2).
 - **Behaviour notes.** A note may name only elements the request brings, none of them retired. For "choosing a slot sends the rider a notice with the mechanic's name", on the slot picker and the arrival notice, you ask for the arrival notice too (point 4).
 - **Written once.** What a request asks never changes: for a changed request, withdraw it, with why, and write a new one. The one withdrawn stays, with its words. An element retired, moved or renamed later leaves a request valid, and a rename changes its name in the request.
-- **How it will look.** The product's first request also writes how its sketches look, as "How a product's sketches look" below says.
-- **Each start of a sketcher, recorded.** `sketch request record-start` writes on the request that a sketcher is started on it, with what it is to draw from, and in what style, as that stands at the moment, so a change made while it draws can be told.
+- **How it will look** is the product's own style, as "How a product's sketches look" below says.
+- **Each start of a sketcher, recorded.** `sketch request record-start` writes on the request that a sketcher is started on it, with what it is to draw from, as that stands at the moment, so a change made while it draws can be told.
 - **A start refused.** Where an element you asked to draw was retired since, or a note names one retired or moved out of what the request brings, no page drawn from the request could be saved. The refusal names each such element: withdraw the request and ask again.
 
 ## A sketch's page
@@ -299,6 +299,8 @@ A sketch is one web page that holds everything it needs and loads nothing ([prod
 - **Light and dark.** A sketch is ink on light paper, and stays so whatever scheme your browser is in.
 
 ### The markup
+
+This part and the next, "A view that can be placed", are for whoever writes a sketcher. If you only ask for sketches, skip both.
 
 Everything drawn stands in one `svg` tag, the drawing, 1600 units wide and of any height. What the check, the save and the outline read is marked by an attribute (point 9; [product-development:DEC-008-element-views] point 2). Below, "the product's element" is written as its number and name, `el-004-spares-drawer`, never with the product's id.
 
@@ -329,6 +331,8 @@ Everything drawn stands in one `svg` tag, the drawing, 1600 units wide and of an
 
 ### A view that can be placed
 
+This part, too, is for whoever writes a sketcher. If you only ask for sketches, skip it.
+
 A view is one `svg` tag right inside its part, with its own `style` and `script` tags, and works wherever it stands because it leans on nothing around it ([product-development:DEC-008-element-views] point 6):
 
 - **Drawn in the drawing's units,** its `viewBox` as large as its `width` and `height`, so that a part with no scale shows it at the size it was drawn.
@@ -340,20 +344,20 @@ A view is one `svg` tag right inside its part, with its own `style` and `script`
 
 ### What fits
 
-No lettering may stand too small to read, and no view much smaller or larger than it was drawn. [`sketching/limits.yaml`](sketching/limits.yaml) states the limits, and nothing else repeats them ([product-development:DEC-008-element-views] point 4).
+No lettering may stand too small to read, and no view much smaller or larger than it was drawn. The capability keeps the limits in one place, [`sketching/limits.yaml`](sketching/limits.yaml) ([product-development:DEC-008-element-views] point 4).
 
 ### How a product's sketches look
 
 Each product has one style file, `<product>--sketch-style.md`, which says in words how its sketches look, and beside it a reference drawing, `<product>--sketch-style.html`. Every sketcher is given both, so a sketch drawn in one session reads like one drawn in another ([product-development:DEC-007-sketching-elements] point 6).
 
-- **Where it comes from.** The product's first sketch request writes both, as copies of the default this capability ships: a clean drawing with a hand touch, thin ink lines on plain paper, shade by hatching. A product split off from a variation takes the original's instead.
-- **Changing it.** Say you want thicker lines. `pkit product sketch style change bike-repair --section Lines --words "Main shapes are 2 units thick, and details 1.4."` replaces the section "Lines" whole, on your yes to its words. The file keeps who and the moment above its words, for its first writing and for each change.
+- **Where it comes from.** The product's first sketch request writes both, unless the product has them already, such as from a split ("Shaping the product" above). It copies the default this capability ships: a clean drawing with a hand touch, thin ink lines on plain paper, shade by hatching.
+- **Changing it.** Say you want thicker lines. `pkit product sketch style change bike-repair --section Lines --words "Main shapes are 2 units thick, and details 1.4."` replaces the section "Lines" whole, on your yes to its words.
 - **What a change reaches.** Sketches asked for later follow it, and earlier ones stay as drawn. The reference drawing stays too, and where the two differ, the words hold.
-- **Told apart.** Each start of a sketcher keeps the fingerprint of the words and the drawing as they stood, so a sketch in an earlier style can be told.
+- **Told apart.** Each start of a sketcher keeps the style's fingerprint, described under "Fingerprints" below, so a sketch in an earlier style can be told ([product-development:DEC-008-element-views] point 4).
 
 ## The location's files
 
-A command writes each file in one fixed layout, so it changes a file only where its content changes, and names in `pkit_schema` the schema the file is bound to ([product-development:DEC-002-product-data-model] points 2 and 12):
+A command writes each record in one fixed layout, so it changes a record's file only where its content changes, and names in `pkit_schema` the schema the record is bound to ([product-development:DEC-002-product-data-model] points 2 and 12):
 
 ```
 product-development/                    the location, unless you record another
@@ -418,7 +422,7 @@ product-development/                    the location, unless you record another
 - **Where a product came from,** `product-development:split-from`, lies in the folder of a product split off from a variation, and holds the original `product`'s id and the `variation`'s, as text, never as references, with `why`, `by` and `at` (point 6).
 - **An element,** `product-development:element`, lies in its product's folder and holds its `mark`, `product` or `scene`; for a scene element, under `stands-for`, the `factor`, the `principle` or the `people` it stands for; its `container`, the element that contains it; its `purpose`; and `how-it-works`. Its id holds its name. Its `states` are `active`, then `retired`, with `why`. Its `history` keeps each change: what `changed`, by its key in the file and the name as `name`; what stood `before` under each, one that held nothing left out; and `why`. Each state and each change keeps who and the moment, under `by` and `at` ([product-development:DEC-007-sketching-elements] point 3).
 - **A sketch request,** `product-development:sketch-request`, lies in its product's folder and holds its `kind`, `sketch` or `storyboard`; under `sketch-slug`, the slug that will name the sketch in its id; under `serves`, the `shaping-point`, the `variation` or the `product` it serves; its `question`; and under `elements`, the elements to draw. Its `annotations` each hold a `number`, from 1, and their `words`, and its `behaviour-notes` a `number`, from 1, their `words` and the `elements` they name. Its `states` are `open`, then `withdrawn`, with `why`, and each keeps who and the moment, under `by` and `at`: who gave the annotations and the notes, and when, is the first state's. Its `starts`, the latest last, each keep the `sketcher`, `by` and `at`; under `served`, the fingerprint of the shaping point or the variation it serves, none where it serves the product; under `style`, that of how the product's sketches look; and under `brought`, each element the request brought, held by its `number`: its `purpose` and `how-it-works` as they stood, and under `fingerprints` those of its `words` and its `place` (points 4 to 6).
-- **How a product's sketches look,** `<product>--sketch-style.md` in its folder, is Markdown, bound to no schema: its words in sections, below a block that keeps, under `history`, who wrote or changed them and the moment, under `by` and `at`, and the `section` changed. `<product>--sketch-style.html` beside it is a page. Neither is a record, so nothing rests on them ([product-development:DEC-007-sketching-elements] point 6).
+- **How a product's sketches look,** `<product>--sketch-style.md` in its folder, is Markdown, bound to no schema: its words in sections, below a block that keeps, under `history`, for their first writing and for each change, who and the moment, under `by` and `at`, and, for a change, its `section`. `<product>--sketch-style.html` beside it is a page. Neither is a record, so nothing rests on them ([product-development:DEC-007-sketching-elements] point 6).
 - **The copy of a product's shaping,** `<product>--shaping.md` in its folder, is generated from its shaping points and variations, bound to no schema, and read by no command. Never edit it (point 8).
 - **The ids given,** `product-development:numbering`, keep the highest number each numbering has given, so a number is never given again, even once its file is gone. A new number is one past the larger of the one kept and the highest the files hold, so a file lost or merged by hand to a lower number gives no number twice (point 6). Two commands run at once never give the same number.
 
@@ -446,7 +450,7 @@ An element has two fingerprints: one of its words, its purpose and how it works,
 
 For a sketch that serves it, a shaping point has a second fingerprint, of its question and whether it is set aside, and a variation has one, of its idea and whether it is set aside ([product-development:DEC-007-sketching-elements] point 6). So settling the shaping point, or splitting the variation off, changes neither.
 
-How a product's sketches look has one, of its words and its reference drawing, which each start of a sketcher keeps ([product-development:DEC-008-element-views] point 4). Who changed the words, and when, is no part of it.
+How a product's sketches look has one, of its words and its reference drawing. Who changed the words, and when, is no part of it.
 
 ## Commands
 
@@ -492,7 +496,7 @@ Each answers to `pkit product <command>`; `--help` gives its flags and what it r
 | `element move <id>` | Moves it into `--container`, or to the top of the tree with `--no-container`, with `--why`. Refuses itself and any element it contains, at any depth. Your word, asked as above. |
 | `element mark <id> product` or `scene` | Moves its mark, with `--why`, and, to `scene`, optionally `--stands-for` or `--stands-for-people`. A move to `product` clears what it stood for. Refuses the mark it has. Your word, asked as above. |
 | `element retire <id>` | Retires it, with `--why`. Refuses one retired already. Your word, asked as above. |
-| `sketch request new <product>` | Writes a request for a new sketch with `--slug`, `--kind`, `sketch` or `storyboard`, `--serves` with the id of a shaping point, a variation or the product itself, `--question`, and `--elements` with the elements to draw, one at least; and optionally `--annotation`, once for each, `--note` with a behaviour note's words and then the ids of the elements it names, once for each, and `--sketch-slug` where the sketch's slug is not the request's. Its question lists every element the request brings. Writes how the product's sketches look, where it has no style file yet. Prints its id. Refuses a slug of another form, an id the location does not hold, a record of another product, a note naming no element, and an element "Asking for a sketch" above says it may not name. Your word, asked as above. |
+| `sketch request new <product>` | Writes a request for a new sketch with `--slug`, `--kind`, `sketch` or `storyboard`, `--serves` with the id of a shaping point, a variation or the product itself, `--question`, and `--elements` with the elements to draw, one at least; and optionally `--annotation`, once for each, `--note` with a behaviour note's words and then the ids of the elements it names, once for each, and `--sketch-slug` where the sketch's slug is not the request's. Its question lists every element the request brings. May also write the style file, as "How a product's sketches look" above says. Prints its id. Refuses a slug of another form, an id the location does not hold, a record of another product, a note naming no element, and an element "Asking for a sketch" above says it may not name. Your word, asked as above. |
 | `sketch request withdraw <id>` | Withdraws it, with `--why`. Refuses one withdrawn already. Your word, asked as above. |
 | `sketch request record-start <id>` | Records that the agent `--sketcher` names is started on it. Starts no agent. Refuses a request withdrawn, or one that can no longer be drawn, as "Asking for a sketch" above says. Your word, asked as above. |
 | `sketch style change <product>` | Replaces the words of one section of how the product's sketches look, `--section` naming its heading, with `--words`. Writes the style file first where the product has none. Refuses a section the style does not have, naming those it has, and words that hold a heading. Your word, asked as above. |
@@ -504,7 +508,7 @@ A command that writes holds the files it would write to the check and to `pkit d
 
 `pkit product check` reads the files of the location as they stand, never today's date, and is the `product-development:check` member of `pkit validate` ([product-development:DEC-002-product-data-model] point 11). Where no location is recorded and no default folder exists, it answers with no finding.
 
-Each file's shape, a reference that names nothing, one that gives an element's earlier name among them, and an id given twice are the `data` member's of `pkit validate`, as `pkit data validate <location>` does alone, so the check reports only what that cannot see. It reads the files git sees, those it tracks and those it neither tracks nor ignores; outside a git repository it reads the files as they lie. Each finding is an error but `look` and `copy`, warnings, which fail no check:
+Each data file's shape, a reference that names nothing, one that gives an element's earlier name among them, and an id given twice are the `data` member's of `pkit validate`, as `pkit data validate <location>` does alone, so the check reports only what that cannot see. It reads the files git sees, those it tracks and those it neither tracks nor ignores; outside a git repository it reads the files as they lie. Each finding is an error but `look` and `copy`, warnings, which fail no check:
 
 | Label | What it finds |
 |---|---|
