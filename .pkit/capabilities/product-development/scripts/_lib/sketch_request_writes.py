@@ -2,9 +2,10 @@
 5): what a request serves; the elements it draws and those its behaviour notes name, none of them
 retired, and each a note names among those the request brings; its annotations and its notes, each
 with its number; and a start of a sketcher, refused where the page could no longer be saved, which
-keeps the fingerprint of the shaping point or the variation the request serves, and, for each
-element it brings, its words as they stand and the fingerprints of its words and of its place, held
-by the element's number, so a rename makes nothing kept here stale (DEC-008 point 7)."""
+keeps the fingerprint of the shaping point or the variation the request serves, that of the style
+the sketcher is given (DEC-008 point 4), and, for each element it brings, its words as they stand
+and the fingerprints of its words and of its place, held by the element's number, so a rename makes
+nothing kept here stale (DEC-008 point 7)."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from _lib.model import Holdings
 from _lib.reading import as_mapping
 from _lib.references import Refs
 from _lib.shaping_writes import quoted
+from _lib.sketch_style import Style
 from _lib.writes import Refused
 
 
@@ -135,11 +137,17 @@ def _gone(held: Holdings, element_id: str) -> str | None:
 
 
 def started(
-    ctx: Context, held: Holdings, product: str, data: Mapping[str, Any], sketcher: str
+    ctx: Context,
+    held: Holdings,
+    product: str,
+    data: Mapping[str, Any],
+    sketcher: str,
+    style: Style,
 ) -> dict[str, Any]:
     """The start of `sketcher` on the request `data` of `product`, as the request keeps it: who
     recorded it and the moment, the fingerprint of the shaping point or the variation it serves,
-    none for the product as a whole, and each element it brings as it now stands. Raises Refused
+    none for the product as a whole, that of `style`, which the sketcher is given, and each element
+    it brings as it now stands. Raises Refused
     where the location no longer holds what it serves."""
     brought = requests.brought(held, product, data)
     return shaping_writes.stamped(
@@ -147,6 +155,7 @@ def started(
         {
             requests.SKETCHER: sketcher,
             **_served_as_it_stands(held, data),
+            requests.STYLE: style.fingerprint(),
             requests.BROUGHT: [_as_it_stands(record.data) for record in brought.values()],
         },
     )

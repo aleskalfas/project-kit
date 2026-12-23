@@ -20,9 +20,10 @@
 #   set it and the moment, under `by` and `at`.
 # - `starts` — each start of a sketcher on it: the `sketcher`, `by`, `at`; under `served`, the
 #   fingerprint of the shaping point or the variation the request serves, none for the product as a
-#   whole; and under `brought`, by its `number`, each element the request brought: its `purpose` and
-#   `how-it-works` as they stood, and the `fingerprints` of its `words` and of its `place` (DEC-008
-#   point 7).
+#   whole; under `style`, the fingerprint of how the product's sketches look, which the sketcher is
+#   given (DEC-008 point 4); and under `brought`, by its `number`, each element the request brought:
+#   its `purpose` and `how-it-works` as they stood, and the `fingerprints` of its `words` and of its
+#   `place` (DEC-008 point 7).
 #
 # `pkit product sketch request new` writes it, `withdraw` withdraws it and `record-start` adds a
 # start, each on the person's yes. Nothing draws from it yet. The body below is the reference
@@ -60,6 +61,9 @@ starts:
     served:
       form: 1
       sha256: 4643e12e69eccb94208a00539bef6f412cb96eb0dd8851139ec5e3d515040b09
+    style:
+      form: 1
+      sha256: 9d3c5b0e7f7a4c0f1b2a6e58d1c4f3a29b8e7d6c5f4a3b2c1d0e9f8a7b6c5d4e
     brought:
       - number: 5
         purpose: Shows who needs the repair, and where

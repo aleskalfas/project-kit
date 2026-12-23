@@ -1,0 +1,19 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A sketch's page has a form, and each product keeps how its sketches look
+  (#4087, DEC-007 points 2, 6, 7 and 9, DEC-008 points 1, 2, 4 and 6). The
+  README gives the markup a sketch is written in: its parts, views, labels,
+  annotations, behaviour notes, frames and states. The script every saved
+  page will hold shows the outline, the parts as a tree with what each is
+  for and how it works, and steps through a storyboard's frames and the
+  states a page or a view declares. A product's first sketch request now
+  also writes `<product>--sketch-style.md`, how its sketches look in words,
+  with a reference drawing beside it, as copies of the default, and `pkit
+  product sketch style change` changes a section of it on your yes. A start
+  of a sketcher keeps the fingerprint of the style it was given, under
+  `style`, and splitting a variation off copies the style. Nothing draws a
+  sketch yet. If you recorded a start with an earlier candidate, record it
+  again: a start with no `style` is an error.
