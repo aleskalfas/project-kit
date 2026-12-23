@@ -2303,6 +2303,24 @@ def test_the_link_to_the_temp_folder_is_gone_once_the_run_ends(
     assert scene.temp.is_dir()
 
 
+def test_settings_refused_once_the_link_is_made_leave_no_link(
+    runner: ModuleType, scene: Scene, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The settings name the link's folder, so their check comes after the link is made."""
+    links = tmp_path / "links"
+    links.mkdir()
+    made = []
+    make = runner.temp_link.make
+    monkeypatch.setattr(runner.temp_link, "PARENT", str(links))
+    monkeypatch.setattr(runner.temp_link, "make", lambda temp: made.append(make(temp)) or made[-1])
+    monkeypatch.setattr(runner, "SETTINGS_SCHEMA", {})
+    scene.harness([INIT, RESULT])
+    _refusal(runner, scene)
+    assert not scene.started()
+    assert len(made) == 1
+    assert list(links.iterdir()) == []
+
+
 def test_asked_to_stop_the_runner_removes_the_link_to_the_temp_folder(
     runner: ModuleType, scene: Scene, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -71,8 +71,9 @@ each plugin built into the harness that the adapter declares for its release
 (`sign_in_means`, ADR-120 point 2), the checked definition
 under a name unique to the run, and a closed set of flags. The harness is given
 the run's temp folder by a short link to it, since it keeps the shell's temp
-files out of a folder whose path is long (`_temp_link.py`, ADR-066 point 6).
-The runner removes the link once the run ends. It reads the
+files out of a folder whose path is long (`watch_with_temp_link`, ADR-066 point
+6), as a working run's harness is too. The runner removes the link once the run
+ends. It reads the
 harness's stream: a start report that does not match the run's settings, any
 plugin it lists among them, or a hook, ends the run at once. The adapter's
 README, "The agent runner", states each part.
@@ -111,6 +112,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -2410,6 +2412,35 @@ def short_temp(temp: str) -> str:
         ) from None
 
 
+def watch_with_temp_link(
+    command_with: Callable[[str], list[str]],
+    cwd: str,
+    env: dict[str, str],
+    temp: str,
+    brief: str,
+    deadline: float,
+    limit: int,
+) -> dict[str, Any]:
+    """Start the harness with the run's temp folder *temp* given by a short link
+    (`short_temp`) in both temp variables, read its stream (`watch`), and answer how the
+    run ended. The harness's command line is what *command_with* gives for the folder
+    that holds the link. The link is removed once the run ends, an error, a refusal of
+    *command_with*'s or an interrupt included, and by `stop` where the runner is asked to
+    stop. *env* is left as it was.
+
+    A confined run and a working run each start the harness this way, once every other
+    check before the start has passed: the working run's shell, too, writes its temp
+    files in a folder of the clone (ADR-073 point 1). Only a confined run's command line
+    names the link's folder, among the shell's allowed reads (ADR-118 point 2)."""
+    try:
+        link = short_temp(temp)
+        argv = command_with(os.path.dirname(link))
+        linked = {**env, **dict.fromkeys(TEMP_VARIABLES, link)}
+        return watch(argv, cwd, linked, brief, deadline, limit)
+    finally:
+        temp_link.remove_all()
+
+
 def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     """Run a confined request (ADR-066 points 2 to 6 and 9), and answer how it
     ended. The limit counts from here, so the checks before the start count
@@ -2445,16 +2476,22 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
     run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
     carried = carried_rules.added_to(definition, request[carried_rules.KEY])
     agents = agents_argument(run_name, carried)
-    try:
-        link = short_temp(confined["temp"])
-        run_env.update(dict.fromkeys(TEMP_VARIABLES, link))
-        lists = read_lists(confined, git, os.path.dirname(link))
+
+    def command_with(link_folder: str) -> list[str]:
+        lists = read_lists(confined, git, link_folder)
         settings = run_settings(confined, env, version, lists, means)
         check_settings(settings, lists, means)
-        argv = confined_command(harness, run_name, agents, settings, effort)
-        return watch(argv, workspace, run_env, request["brief"], deadline, request["limit_seconds"])
-    finally:
-        temp_link.remove_all()
+        return confined_command(harness, run_name, agents, settings, effort)
+
+    return watch_with_temp_link(
+        command_with,
+        workspace,
+        run_env,
+        confined["temp"],
+        request["brief"],
+        deadline,
+        request["limit_seconds"],
+    )
 
 
 def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
