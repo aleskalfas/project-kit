@@ -1,0 +1,16 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The capability can open a page in a browser you already have, for the
+  sketch check that follows (#4086, DEC-009). It looks for Google Chrome,
+  Chromium, Microsoft Edge, Brave and Vivaldi, on macOS and Linux, and takes
+  the first that works. It installs none, and no flag, setting or
+  environment variable names one. It starts the browser in the background,
+  with an empty throwaway profile under
+  `.agent-workspace/product-development/browser/`, removed when the command
+  ends, and leaves your own windows, tabs and sign-ins alone. The browser's
+  own sandbox stays on, and a page opened so reaches nothing outside itself,
+  your machine included. No command uses it yet, so nothing you run changes
+  in this release.
