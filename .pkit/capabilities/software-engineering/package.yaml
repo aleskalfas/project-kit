@@ -78,6 +78,9 @@ connections:
             - id: software-engineering.library
               page: .pkit/capabilities/software-engineering/good-practice/library.md
               kind: library
+            - id: software-engineering.web-frontend
+              page: .pkit/capabilities/software-engineering/good-practice/web-frontend.md
+              kind: web-frontend
         inert: fail
       pkit::good-practice:kinds:
         schema_version: 1
