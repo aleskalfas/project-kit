@@ -12,12 +12,12 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 - **The slot stays taken.** Not knowing is never read as "it has ended".
 - **It is shown for what it is.** Each command that counts the slots lists it as "cannot tell", apart from the runs it sees running, with the reason and what a person can do.
-- **It comes free in two ways:** a later check finds out, or a person who has looked says it is over and removes the note that holds it. It never comes free by waiting, and the agent never frees it on its own judgement.
+- **It comes free** where a later check finds out, by the process or by a lock its run held, where the agent that started a helper ends its note, or where a person who has looked says it is over and removes the note that holds it. It never comes free by waiting, and the agent never frees it on its own judgement.
 - **What is known to have ended is noted at once,** so a run that finished normally leaves nothing to ask about later.
 
 **An example.** Two reviewers run in a virtual machine, and the machine restarts. Both are gone, but the methodology cannot be sure: a copied virtual machine can carry the same identity, so "this ran before the restart" does not prove it ran *here*. The next review says that two slots are held by runs it cannot tell of, which ran before a restart. The person knows it was this machine, tells the agent to remove that note, and the slots are free. On an ordinary Mac the restart itself settles it, and nobody is asked.
 
-**What it leaves.** What a build does on "cannot tell", as it is resumed, recovered or brought back, stays under the cautious rule that already holds, until a record of its own decides it. How runs are counted where one command cannot see the processes of another, as inside a sandbox on Linux, is left to a record of its own, and nothing is counted before that record is accepted.
+**What it leaves.** What a build does on "cannot tell", as it is resumed, recovered or brought back, stays under the cautious rule that already holds, until a record of its own decides it. How runs are counted where one command cannot see the processes of another, as inside a sandbox on Linux, [ADR-125](ADR-125-runs-told-by-lock.md) decides.
 
 **Why an ADR.** Several commands share one register, and the backbone's reading decides what it counts. How those parts fit together is an architecture record's question ([COR-025](../../../.pkit/decisions/core/COR-025-adr-decision-space.md), "Distinct from PRJ").
 
@@ -36,31 +36,33 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 **Terms.** *Running*, *ended*, *cannot tell*, *a recorded process* and *a process space* are ADR-103's. *The register*, *an entry*, *the clone*, *the agent's call* and *a session's process* are ADR-100's. *A slot*, *the pace*, *the agent* and *a helper* are [project-management:DEC-082-pace-of-subagents]'s.
 
-- **A hold** is an entry that keeps slots where no process it names reads as *running* and at least one reads as *cannot tell*.
+- **A hold** is an entry that keeps slots where no process it names reads as *running* and at least one reads as *cannot tell* or has no name, and no lock tells that its run goes on.
 
 ## Decision
 
-**A process the backbone cannot tell has ended counts in the register as one that lives, and the hold is shown apart from a run. Only a later reading that tells, or a person who has confirmed that the process ended, frees it. An end once learned is kept, so it is never asked again.**
+**A process the backbone cannot tell has ended counts in the register as one that lives, and the hold is shown apart from a run. Only a later reading that tells, a run's lock found free, the lead of a helper that returned, or a person who has confirmed that the process ended, frees it. An end once learned is kept, so it is never asked again.**
 
-**What it does not decide.** Where one command can read no process another named (Context), each entry would be a hold at every later count, and the clone would soon stop. How the register counts there, or whether a run is entered at all, is left to the record that [project-kit#3545](https://github.com/aleskalfas/project-kit/issues/3545) asks for. The register is built only once that record is accepted, so no clone fills with holds meanwhile.
+**What it does not decide.** Where one command can read no process another named (Context), each entry would be a hold at every later count, and the clone would soon stop. How the register counts there, or whether a run is entered at all, [ADR-125](ADR-125-runs-told-by-lock.md) decides.
 
 ### 1. A process that cannot be told ended keeps its slot, and is shown apart
 
-- **It keeps its slot.** The count reads *cannot tell* as it reads a process that lives. So an entry keeps the slots it holds (ADR-100 point 5). Once a review's or a drift run's command is read as ended, its entry holds one for each of its reviewers or fixers not read or recorded as ended (ADR-100 point 6). The count removes no entry while a process it names reads *cannot tell*.
+- **It keeps its slot.** The count reads *cannot tell* as it reads a process that lives. So an entry keeps the slots it holds (ADR-100 point 5). Once a review's or a drift run's command is read as ended, its entry holds one for each of its reviewers or fixers not read or recorded as ended (ADR-100 point 6). The count removes no entry while a process it names reads *cannot tell*, unless the entry's lock tells that they ended (refinement per [ADR-125](ADR-125-runs-told-by-lock.md) point 2).
 - **Shown apart.** Each command that counts the slots lists each hold it finds, whether or not a slot is free, apart from the runs that go on. So a hold that slows the clone is seen before it stops it. The command gives the hold's file, its processes' ids, the backbone's reason for each (ADR-103 point 1), and the way out of point 3.
-- **Passed on by the agent.** The agent tells the person of each hold a command lists. Where holds leave no slot free, it reports a stop of its clone, as [project-management:DEC-081-delegation-between-seats] point 8 has it, or tells the person where its clone has no directing seat. It raises no escalation of a Task: the cause is the clone's, as a locked signing key's is, though the step it stops is a Task's ([project-management:DEC-099-stuck-tasks] point 1).
+- **Passed on by the agent.** The agent tells the person of each hold a command lists. Where holds leave no slot free, it reports a stop of its clone, as [project-management:DEC-081-delegation-between-seats] point 8 has it, or tells the person where its clone has no directing seat. It raises no escalation of a Task: the cause is the clone's, as a locked signing key's is, though the step it stops is a Task's ([project-management:DEC-099-stuck-tasks] point 1). It passes on no entry whose helper it still waits on, and while such a helper holds a slot, holds are no stop of its clone, since that slot comes free as the helper returns. It ends the entry of a helper it no longer waits on where it saw that helper end. Any other hold it passes on once in a session, and again where holds leave no slot free. An agent that itself works as a helper tells its lead of a hold instead, and reports no stop (refinement per [ADR-125](ADR-125-runs-told-by-lock.md) point 3).
 
 ### 2. An end once learned is kept
 
 - **By the run itself.** A run of the review or the drift command waits on each reviewer or fixer it started, so it knows each one's end with no reading (ADR-103 point 1). It takes each out of its entry as it ends, which lowers the entry's slots only as ADR-100 point 5 says, never while another waits to start. It removes the entry as its last act, once none is left.
+- **By a helper's lead.** It waited on the helper, so it ends the helper's entry as the helper returns, and that is no judgement on a hold (refinement per [ADR-125](ADR-125-runs-told-by-lock.md) point 3).
 - **In a build's state.** Whoever makes a build's state final records there each process the state names whose end it learned, by having waited on it or from a reading that told. A later writer keeps what an earlier one recorded.
 - **The writer's own name.** It leaves its own out, since it cannot record its own end and the build's lock tells of it while it lives (ADR-100 points 2 and 6). An earlier writer's it records as ended, since whoever holds that lock knows that no earlier writer lives (ADR-100 point 2, "The lock tells the writers gone").
 - **Never read again.** A process so recorded counts as ended for every part that reads the file, with no reading. So a build that ended normally keeps no slot, and after a restart no command asks of its processes.
 - **Safe in a folder a sandboxed command writes.** An ended process stays ended, so the record never goes stale. One forged frees no more than removing the file would, which ADR-100 point 5 already leaves to the folder.
 
-### 3. A later reading or a person frees a hold, and nothing else
+### 3. A later reading, a run's lock, a helper's lead or a person frees a hold, and nothing else
 
 - **A later reading.** Every count reads again, so a hold comes free at the first count whose reading tells: once a failed read works, or after a restart where the backbone reads a process of an earlier boot as ended (ADR-103 point 3).
+- **A run's lock.** Where the entry's processes cannot be read, its lock found free in the entry's own boot tells that they ended (refinement per [ADR-125](ADR-125-runs-told-by-lock.md) point 2).
 - **The agent looks first.** Before it asks the person, the agent tells them what it can see of the hold: what the run was, when it started, whether the machine has restarted since, and what only the person can confirm.
 - **A person.** A person who has confirmed that the processes ended removes the entry, as they remove one that cannot be read (ADR-100 point 10), or has the agent remove it on their word for that entry. A build's state file they remove as ADR-100 point 10 says for a slot held by a process that never ends.
 - **Never the agent alone, and never time.** The agent removes no hold on its own reading, and no time limit frees one, as none ends an entry (ADR-100 point 6).
