@@ -1,0 +1,17 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit visual check` now refuses a name a component declares by a word YAML
+  reads as true, false or null, such as a value named `off`, and says so
+  (#4021). It names the file, the key and what YAML reads the word as, for an
+  option, a state, a value, a field, a layout and a slot, which it let pass
+  before, though `pkit validate` refused the same file. An option whose words
+  are such, as in `current: [no, yes]` or `[true, false]`, is refused naming
+  each word, where the check said before that the option was neither words nor
+  an item of a list. The refusals of a part, a run style's word, a component
+  token and what `lists` declares, and of a component a `use` names so, give
+  the same reason. A piece that uses such a component may now fail the check
+  where it passed before: give the name another word, wherever the component,
+  a brand or content names it.

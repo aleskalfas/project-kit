@@ -33,6 +33,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/_lib/config_text.py
         - .pkit/capabilities/visual-communication/scripts/_lib/viewing.py
         - .pkit/capabilities/visual-communication/scripts/_lib/names.py
+        - .pkit/capabilities/visual-communication/scripts/_lib/component_names.py
         - .pkit/capabilities/visual-communication/scripts/_lib/files.py
         - .pkit/capabilities/visual-communication/scripts/_lib/reading.py
         - .pkit/capabilities/visual-communication/scripts/_lib/records.py

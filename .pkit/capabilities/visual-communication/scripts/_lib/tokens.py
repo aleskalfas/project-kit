@@ -221,7 +221,7 @@ from _lib.env import MissingFont, UnvaluedRole
 from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
 from _lib.libraries import FOUNDATIONS, LibraryError, read_library
-from _lib.names import COMPONENT, ORDER, PRIVATE, is_name, is_segment, is_token_path
+from _lib.names import COMPONENT, ORDER, PRIVATE, is_name, is_segment, is_token_path, quoted
 from _lib.outlines import CLOSE_IT, SIGN_OUTLINE, Outline, read_outline
 from _lib.reading import ReadError, read_json, read_yaml
 
@@ -621,7 +621,7 @@ def read_component_tokens(
         for token, decl in (declared if isinstance(declared, Mapping) else {}).items():
             token_path = f"{COMPONENT}.{name}.{component}.{token}"
             where = f"{TOKENS}.{token}"
-            what = f"`{name}/{component}`: the token `{token}`"
+            what = f"`{name}/{component}`: the token {quoted(token)}"
             if not is_name(token):
                 said.add(
                     TOKEN_SHAPE,
