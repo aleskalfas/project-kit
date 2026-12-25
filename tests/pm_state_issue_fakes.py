@@ -6,7 +6,8 @@ make: a page of an issue's comments, an author's access and who opened an issue
 written from a file, a new issue, a lock, and a reopen or a close. It also lists
 the open pull requests, which `prs` holds as each one's head branch by its
 number. Every comment and issue it is handed is authored by `author`, as GitHub
-authors one by the account `gh` runs as. An issue a test adds is opened by
+authors one by the account `gh` runs as, with the type GitHub records for it: a
+bot's for a login with the `[bot]` suffix, else a user's. An issue a test adds is opened by
 `author` too, unless the test names its `opener`, and carries the labels and
 assignees the test names. No test reaches GitHub.
 
@@ -142,7 +143,9 @@ class FakeRepo:
         """A comment on the issue, by `author` (the fake's own by default); an
         author of `""` stands for an account GitHub no longer has."""
         cid = next(COMMENT_IDS)
-        user = None if author == "" else {"login": author or self.author}
+        login = author or self.author
+        kind = "Bot" if login.endswith("[bot]") else "User"
+        user = None if author == "" else {"login": login, "type": kind}
         comment = {
             "id": cid,
             "user": user,
