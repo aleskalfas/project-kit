@@ -288,7 +288,7 @@ It exits `0` where the answer is resolved, `1` where it is unresolved, and `2` o
 
 The copy leaves some files out ([What a copy of a commit holds](#what-a-copy-of-a-commit-holds), below). A page of the conventions among them is read from the commit itself.
 
-It needs `uv` on `PATH`, as `read-floor` does ("The floor of checks" below).
+`pages` needs `uv` on `PATH`, as `read-floor` does ("The floor of checks" below).
 
 ## The producer: `software-engineer`
 
@@ -545,9 +545,9 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 - **Folders:** `.claude/agents/`, `.claude/commands/`, `.idea/` and `.vscode/`.
 - **Files:** `.bash_profile`, `.bashrc`, `.gitconfig`, `.gitmodules`, `.mcp.json`, `.profile`, `.ripgreprc`, `.zprofile` and `.zshrc`.
 
-They are left out inside the sandbox and outside it, so both give one answer.
+They are left out inside the sandbox and outside it, so both give one answer, save for a file the check reads (below).
 
-**A file the command reads is never left out.** The check reads each file a bundle is given and each file of its environment. It also reads each file a bundle covers, where one of its tools reads the whole program. Where such a file lies at one of these paths, as where a project's bundle checks `.mcp.json`, the check judges it outside the sandbox. Inside, it cannot be copied, so the check fails with an `unreadable` finding that names it: run the check outside the sandbox.
+**A file the check reads is never left out.** The check reads each file a bundle is given and each file of its environment. It also reads each file a bundle covers, where one of its tools reads the whole program. Where such a file lies at one of these paths, as where a project's bundle checks `.mcp.json`, the check judges it outside the sandbox. Inside, it cannot be copied, so the check fails with an `unreadable` finding that names it: run the check outside the sandbox.
 
 ### The comparison with the base
 
