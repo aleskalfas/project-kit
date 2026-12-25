@@ -346,7 +346,7 @@ A view is one `svg` tag right inside its part, with its own `style` and `script`
 
 ### What fits
 
-No lettering may stand too small to read, and no view much smaller or larger than it was drawn. The capability keeps the limits in one place, [`sketching/limits.yaml`](sketching/limits.yaml), each with a small allowance beside it, since two machines measure a hair apart ([product-development:DEC-008-element-views] point 4).
+No lettering may stand too small to read, and no view much smaller or larger than it was drawn ([product-development:DEC-008-element-views] point 4). The capability keeps the limits in one place, [`sketching/limits.yaml`](sketching/limits.yaml), which also holds how far a size may miss its limit, and how unevenly a view may be stretched, and still pass.
 
 ### Checking a page
 
