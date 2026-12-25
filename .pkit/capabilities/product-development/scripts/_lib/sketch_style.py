@@ -32,7 +32,10 @@ SECTION = "section"
 
 _FENCE = "---\n"
 _HEADING = re.compile(r"^## +(?P<name>.*?) *$", re.MULTILINE)
-_ANY_HEADING = re.compile(r"^#", re.MULTILINE)
+
+#: A heading of any level as Markdown reads one: a line of one to six `#`, then a space or nothing.
+#: One that begins with a colour, such as `#fafafa`, is none.
+_ANY_HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -92,15 +95,21 @@ def ensured(ctx: Context, files: Files, product: str) -> Style:
 
 
 def started(files: Files, product: str) -> str | None:
-    """What to say of the style of `product` where `files` starts it, or None where it starts
-    none."""
+    """What to say of each file of the style of `product` that `files` starts, or None where it
+    starts neither."""
     words_rel, drawing_rel = _paths(files, product)
-    if words_rel not in files.texts or (files.root / words_rel).is_file():
-        return None
-    return (
-        f"how its sketches look, as product-development ships it, `{words_rel}`, with its "
-        f"reference drawing, `{drawing_rel}`"
+    words, drawing = (
+        rel in files.texts and not (files.root / rel).is_file() for rel in (words_rel, drawing_rel)
     )
+    if words:
+        beside = f", with its reference drawing, `{drawing_rel}`" if drawing else ""
+        return f"how its sketches look, as product-development ships it, `{words_rel}`{beside}"
+    if drawing:
+        return (
+            f"the reference drawing of how its sketches look, as product-development ships it, "
+            f"`{drawing_rel}`, which was missing"
+        )
+    return None
 
 
 def put_words(files: Files, product: str, style: Style) -> None:
@@ -131,8 +140,8 @@ def section_words(given: str) -> str:
         raise Refused("`--words` is given with no words: write some")
     if _ANY_HEADING.search(words):
         raise Refused(
-            "the words of a section hold no heading, a line beginning with `#`: change one section "
-            "at a time"
+            "the words of a section hold no heading, a line beginning with `#` and a space: change "
+            "one section at a time"
         )
     return words
 

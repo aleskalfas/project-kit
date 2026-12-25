@@ -9,7 +9,8 @@
   const html = document.documentElement, drawing = document.querySelector('[data-drawing]');
   if (!drawing) return;
   const words = JSON.parse(document.querySelector('script[data-outline-words]')?.textContent || '{}');
-  const onPage = selector => [...drawing.querySelectorAll(selector)].filter(e => !e.closest('[data-view]'));
+  /* what the page itself holds in `holder`: a mark of the page's inside a view, which the check finds, is passed over */
+  const onPage = (selector, holder = drawing) => [...holder.querySelectorAll(selector)].filter(e => !e.closest('[data-view]'));
   const frames = onPage('[data-frame]');
 
   function tag(kind, cls = '', text = '') {
@@ -51,21 +52,24 @@
     return { left: Math.min(...across), right: Math.max(...across), top: Math.min(...down), bottom: Math.max(...down) };
   }
   const WHOLE = drawing.getAttribute('viewBox'), AIR = 20;                 // the air around a frame, in the drawing's units
-  /* fit the whole drawing to the room there is, or `frame` alone, with its caption and what is written for it */
-  function fit(frame) {
+  /* the boxes of what `frame` shows alone, its caption and what is written for it among them; none where it shows nothing */
+  function boxesIn(frame) {
+    const units = drawing.getScreenCTM().inverse();
+    const written = onPage('[data-frame-edge], [data-caption], [data-label], [data-annotation], [data-note]', frame);
+    return (onPage('[data-frame-edge]', frame).length ? written : [frame])
+      .map(each => boxOf(each, units.multiply(each.getScreenCTM()))).filter(box => box.right > box.left || box.bottom > box.top);
+  }
+  /* fit the whole drawing to the room there is, or what the boxes of a frame shown alone take */
+  function fit(boxes) {
     drawing.setAttribute('viewBox', WHOLE);
-    if (frame) {
-      const written = [...frame.querySelectorAll('[data-frame-edge], [data-caption], [data-label], [data-annotation], [data-note]')];
-      const units = drawing.getScreenCTM().inverse();
-      const boxes = (frame.querySelector('[data-frame-edge]') ? written : [frame])
-        .map(each => boxOf(each, units.multiply(each.getScreenCTM()))).filter(box => box.right > box.left || box.bottom > box.top);
+    if (boxes) {
       const left = Math.min(...boxes.map(box => box.left)) - AIR, top = Math.min(...boxes.map(box => box.top)) - AIR;
       const right = Math.max(...boxes.map(box => box.right)) + AIR, bottom = Math.max(...boxes.map(box => box.bottom)) + AIR;
       drawing.setAttribute('viewBox', [left, top, right - left, bottom - top].join(' '));
     }
     const { width, height } = drawing.viewBox.baseVal;
     html.style.setProperty('--sketch-ratio', height / width);
-    html.classList.toggle('sketch-high', !frame && height > width);
+    html.classList.toggle('sketch-high', !boxes && height > width);
   }
 
   /* ---- the list ---- */
@@ -112,13 +116,19 @@
     made.append(...inside.map(part => entry(part, list(held, part.element))));
     return made;
   }
+  /* what lists a part: the part that holds it, or the page's own frame */
+  function holderOf(part) {
+    let holder = part.parentNode.closest('[data-part], [data-frame]');
+    while (holder && !holder.matches('[data-part]') && !frames.includes(holder)) holder = holder.parentNode.closest('[data-part], [data-frame]');
+    return holder;
+  }
   function build() {
     parts = [...drawing.querySelectorAll('[data-part]')]
       .filter(element => !only || only.contains(element))
       .map(element => ({ element, name: element.dataset.part, number: numberIn(element.dataset.element) }));
     const held = new Map();
     for (const part of parts) {
-      const holder = part.element.parentNode.closest('[data-part], [data-frame]');
+      const holder = holderOf(part.element);
       part.depth = 0;
       for (let e = part.element.parentNode.closest('[data-part]'); e; e = e.parentNode.closest('[data-part]')) part.depth++;
       held.set(holder, [...(held.get(holder) || []), part]);
@@ -257,25 +267,30 @@
 
   /* ---- a storyboard's frames, one at a time ---- */
 
-  const caption = frame => { const line = frame.querySelector('[data-caption]'); return line ? said(line).replace(/^\d+\.\s*/, '') : ''; };
+  const caption = frame => { const [line] = onPage('[data-caption]', frame); return line ? said(line).replace(/^\d+\.\s*/, '') : ''; };
   const called = frame => `Frame ${frame.dataset.frame} — ${caption(frame)}`;
   function steps() {
     /* what is drawn outside every frame, as the title is; what only defines, such as a clip, still serves the frame shown */
     const outside = [...drawing.children].filter(each => each.matches('g, text') && !frames.some(frame => each.contains(frame)));
     const bar = tag('div', 'sketch-steps'), where = tag('span');
     const step = (text, to) => { const made = tag('button', '', text); made.onclick = to; bar.append(made); return made; };
+    let at = null;                                                       // the frame stepped to
+    const alone = frame => { for (const each of [...frames, ...outside]) each.classList.toggle('sketch-steps-away', !!frame && each !== frame); };
     const show = frame => {
-      only = frame;
-      for (const each of [...frames, ...outside]) each.classList.toggle('sketch-steps-away', !!only && each !== only);
-      fit(only);
-      where.textContent = only ? `Frame ${frames.indexOf(only) + 1} of ${frames.length} — ${caption(only)}` : 'All frames';
-      all.setAttribute('aria-pressed', String(!only));
+      at = frame;
+      alone(at);
+      const boxes = at ? boxesIn(at) : [];
+      only = boxes.length ? at : null;                                   // one that shows nothing leaves the drawing shown whole
+      if (!only) alone(null);
+      fit(only && boxes);
+      where.textContent = at ? `Frame ${frames.indexOf(at) + 1} of ${frames.length} — ${caption(at)}` : 'All frames';
+      all.setAttribute('aria-pressed', String(!at));
       letGo();
       if (shown()) build();
       draw();
     };
-    const back = () => show(only ? frames[Math.max(0, frames.indexOf(only) - 1)] : frames.at(-1));
-    const on = () => show(only ? frames[Math.min(frames.length - 1, frames.indexOf(only) + 1)] : frames[0]);
+    const back = () => show(at ? frames[Math.max(0, frames.indexOf(at) - 1)] : frames.at(-1));
+    const on = () => show(at ? frames[Math.min(frames.length - 1, frames.indexOf(at) + 1)] : frames[0]);
     step('← Previous', back);
     const all = step('All', () => show(null));
     step('Next →', on);

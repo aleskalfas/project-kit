@@ -315,6 +315,54 @@ def test_the_outline_reads_alike_in_light_and_dark(opens: Opens) -> None:
     assert in_light[0] == ["rgb(31, 41, 55)", "rgb(255, 255, 255)"]
 
 
+def storyboard(*frames: str) -> str:
+    """A page of frames, each a group that `frames` fills, numbered from 1."""
+    held = "\n".join(f'<g data-frame="{n}">{each}</g>' for n, each in enumerate(frames, 1))
+    return (
+        '<!DOCTYPE html>\n<html lang="en">\n<head><title>Frames</title></head>\n<body>\n'
+        f'<svg data-drawing viewBox="0 0 1600 900">\n{held}\n</svg>\n</body>\n</html>'
+    )
+
+
+@real_browser
+def test_the_outline_passes_over_a_frame_inside_a_view(opens: Opens) -> None:
+    """The check finds such a frame (DEC-008 point 8). A part in it is listed under the part that
+    holds the view, and the page's own frame keeps its own caption."""
+    inner = (
+        '<g data-frame="1"><text data-caption>9. Not the page\'s</text>'
+        f'<g data-part="late-slot" data-element="el-006-late-slot">{box()}</g></g>'
+    )
+    picker = (
+        '<g data-part="slot-picker" data-element="el-003-slot-picker">'
+        f"{view('vw-001-el-003-a', inner)}</g>"
+    )
+    page = storyboard(f"{picker}<text data-caption>1. The rider picks</text>{box(80)}")
+    seen = opens(
+        page,
+        "outline.click(); const listed = rows(); one('.sketch-steps button:last-of-type').click(); "
+        "return [listed, one('.sketch-steps span').textContent];",
+    )
+    assert seen == [
+        ["slot-picker el-003", "  late-slot el-006"],
+        "Frame 1 of 1 — The rider picks",
+    ]
+
+
+@real_browser
+def test_a_frame_that_holds_nothing_leaves_the_drawing_shown_whole(opens: Opens) -> None:
+    page = storyboard(f"<text data-caption>1. The rider books</text>{box()}", "")
+    seen = opens(
+        page,
+        """
+        const drawing = one('[data-drawing]'), next = one('.sketch-steps button:last-of-type'), got = [];
+        const note = () => got.push([drawing.getAttribute('viewBox') === '0 0 1600 900', one('rect').getBoundingClientRect().width > 0]);
+        note(); next.click(); note(); next.click(); note();
+        return [got, one('.sketch-steps span').textContent];
+        """,  # noqa: E501 - each line is one step
+    )
+    assert seen == [[[True, True], [False, True], [True, True]], "Frame 2 of 2 — "]
+
+
 # --- the reference drawing, in the browser ------------------------------------------------------
 
 
