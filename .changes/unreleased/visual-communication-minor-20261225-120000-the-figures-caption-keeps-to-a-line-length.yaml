@@ -1,0 +1,18 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Changed
+body: >
+  The figure of the foundations' version being built, 1.2.0, sets its caption at
+  the brand's length of a line, `size.line`, while its diagram keeps the
+  figure's whole width between its margins (#4018). Before, the caption ran as
+  wide as the diagram, so on the neutral brand, 928 px wide at a body of 16 px,
+  two sentences ran as one line of some 130 characters. On that brand's version
+  being built, 1.1.0, a line now ends within 600 px. The caption keeps its left
+  edge at the diagram's. Under a brand that gives `size.line` no value, such as
+  the neutral brand's 1.0.0, a line runs no longer than `size.figure`. So a figure
+  no wider than that draws as before, and in a wider one, such as a figure in a
+  slide's slot, a long caption may break sooner than it did. A figure drawn on
+  this version changes only once its project takes the version anew: `pkit visual
+  add foundations --being-built` takes it, and `pkit visual add foundations`
+  still takes the release 1.1.0.

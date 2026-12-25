@@ -4,7 +4,8 @@ schema_version: 1
 status: experimental
 about: >-
   A figure for a documentation page, one page alone: its diagram, and its caption below
-  it. Its width comes from the brand's figure width, its height from its content.
+  it. Its width comes from the brand's figure width, its height from its content. A line of
+  its caption runs no longer than the brand's length of a line.
 
 fields:
   type: object
@@ -42,7 +43,7 @@ parts:
     text: {content: caption, style: type.body, fill: text-secondary}
     x: "=body.x"
     y: "=body.bottom + min(caption.height, @space.2)"
-    width: "=body.width"
+    width: "=min(@size.line, body.width)"
 
 preferred:
   width: "=@size.figure"
