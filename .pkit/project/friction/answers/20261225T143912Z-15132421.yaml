@@ -1,0 +1,19 @@
+answers:
+  - artefact: docs/capabilities/project-management/README.md
+    read:
+      - 20261207T224803Z-ee1acad7.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T141346Z-b26e370c.yaml
+      - 20261211T153617Z-949f0265.yaml
+      - 20261211T222517Z-5e8cfec6.yaml
+      - 20261213T013617Z-28b48e45.yaml
+      - 20261213T014824Z-e091e7a9.yaml
+      - 20261214T225400Z-d4be07a3.yaml
+      - 20261214T225917Z-90d140ae.yaml
+      - 20261214T231309Z-f4a2a961.yaml
+      - 20261215T002825Z-67146d36.yaml
+      - 20261215T121019Z-03d9c454.yaml
+    revalidated:
+      at: 2026-12-25T14:39:12Z
+      outcome: unchanged
+      unchanged-because: The guide links to the reference's setup section as the place that holds what an agent needs to use the capability, and says that setup takes a configuration, labels on GitHub, and seats for parallel work. That section's configuration example gains one optional key, the ceiling on how many runs go at once, so setup asks for nothing more, and the link still leads there.

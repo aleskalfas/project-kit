@@ -214,6 +214,43 @@ def test_the_schema_refuses_what_the_engine_refuses(case: str, path: str, value:
     assert engine_issues(data) != [], case
 
 
+#: Each place a component gives a name or a word of its own, as `(key path the engine finds it
+#: at, the component's data)`, each `off`, which YAML reads as false (DEC-002 point 4).
+OFF_NAMES: list[tuple[str, dict[str, Any]]] = [
+    ("values.off", changed("values.off", "=@space.1")),
+    ("options.off", changed("options.off", ["normal", "strong"])),
+    ("options.emphasis", changed("options.emphasis", ["off", "strong"])),
+    ("states.off", changed("states", {"off": {"colour": "success"}})),
+    ("parts.off", changed("parts.off", {"slot": "text"})),
+    ("fields.properties.off", changed("fields.properties.off", {"type": "string"})),
+    (
+        "fields.properties.tags.items.properties.off",
+        changed(
+            "fields.properties.tags.items",
+            {"type": "object", "properties": {"off": {"type": "string"}}},
+        ),
+    ),
+    (
+        "fields.properties.text.x-pkit-runs",
+        changed("fields.properties.text", {"type": "string", "x-pkit-runs": ["off"]}),
+    ),
+    ("layouts.off", changed("layouts", {"off": {"slots": {"text": {}}}})),
+    (
+        "layouts.frame.slots.off",
+        changed("layouts", {"frame": {"slots": {"off": {}}}}),
+    ),
+]
+
+
+@pytest.mark.parametrize(("where", "data"), OFF_NAMES, ids=[where for where, _ in OFF_NAMES])
+def test_the_engine_and_the_schema_refuse_a_name_yaml_reads_as_no_text(
+    where: str, data: dict[str, Any]
+) -> None:
+    assert problems(data) != []
+    said = [message for _, at, message in engine_issues(data) if at == where]
+    assert any("`off` (YAML reads it as false)" in message for message in said), said
+
+
 # --- a switch and a `when` by a size (DEC-021 point 3) ------------------------------------------
 
 

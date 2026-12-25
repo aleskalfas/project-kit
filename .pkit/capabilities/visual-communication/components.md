@@ -438,7 +438,7 @@ The figure draws its caption only when the content gives one:
     text: {content: caption, style: type.body, fill: text-secondary}
     x: "=body.x"
     y: "=body.bottom + min(caption.height, @space.2)"
-    width: "=body.width"
+    width: "=min(@size.line, body.width)"
 ```
 
 A text part may show a fact of the export it is drawn for, or the number of the page it lies on, where it would show a field. It names the fact by `fact`, in place of `content`:

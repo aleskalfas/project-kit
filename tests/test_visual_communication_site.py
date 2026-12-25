@@ -675,6 +675,16 @@ def test_a_slides_documents_draw_in_every_renderer_as_the_lines_its_scene_holds(
             assert all("".join(files).count(path) == 1 for path in documents), renderer
 
 
+def with_no_length_of_a_line(root: Path) -> None:
+    """The copy at `root` of the test brand that gives sizes, made to give `size.line` no
+    value, as its version that gives none: a caption keeps to the length a brand gives
+    (`tests/test_visual_communication_figure.py`)."""
+    path = version_folder(root, "test-brand", "1.1.0") / "tokens" / "base.tokens.json"
+    held = json.loads(path.read_text(encoding="utf-8"))
+    del held["size"]["line"]
+    write(path, json.dumps(held))
+
+
 def test_the_deck_and_the_figure_draw_as_before_in_every_renderer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -682,6 +692,8 @@ def test_the_deck_and_the_figure_draw_as_before_in_every_renderer(
     the foundations being built as on their release 1.0.0, a piece that names no size draws
     byte for byte the same, in each renderer (DEC-022 point 3, DEC-021 point 2): the deck of
     the card's reference piece, in two languages and four combinations, and a figure. The
+    length of a line, which the figure's caption keeps to and the brand that gives sizes
+    gives a value, is taken back (`with_no_length_of_a_line`). The
     deck being built places its lead and its visual otherwise, stands a page's ends by a
     margin of its own, and numbers its slides, which the comparison of the foundations takes
     back (`starter.DECK_PLACES`, `starter.DECK_NUMBER`). The starter being built reads the
@@ -690,6 +702,7 @@ def test_the_deck_and_the_figure_draw_as_before_in_every_renderer(
     reference piece so in SVG."""
     importable(monkeypatch, svg, pdf, html)
     root = as_released_location(project(tmp_path))
+    with_no_length_of_a_line(root)
     names = ("card", "figure")
     for name in names:
         drawn = list(renders(project_of(root, name)))
