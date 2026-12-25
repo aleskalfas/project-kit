@@ -383,7 +383,7 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 - **Input the tests do not hold.** Before its verdict, `code-reviewer` names the kinds of input the change will meet in ordinary use. It tries the change on those no test of the change holds ([software-engineering:DEC-018-what-the-task-leaves-unsaid] point 1).
   - **At the base too,** where the change alters what existing code gives.
   - **By reading,** where it may not run the change's code, as under the build command.
-  - **A later review is bounded** (the record's point 4). It searches only what the author changed since the head its latest verdict names. The line on a case the task leaves out then blocks only a case those commits changed, or one blocked before that still fails.
+  - **A later review is bounded** (the record's point 4). It searches only what the builder changed since the head its latest verdict names. The line on a case the task leaves out then blocks only a case those commits changed, or one blocked before that still fails.
 - **A page's Security section.** `security-reviewer` judges the Security section of each page of good practice. `code-reviewer` leaves that section to `security-reviewer`, so one defect draws one block ([software-engineering:DEC-007-page-of-good-practice] point 7).
 - **Owning a defect.** The change owns a defect it introduces, newly exposes, moves, copies or widens, or one it asserts away ("How a finding is tagged" below).
 - **A documentation obligation.** It is a code-to-doc mapping of project-management that covers the changed surface, or a documentation convention the corpus declares. With neither, missing documentation is advisory.
