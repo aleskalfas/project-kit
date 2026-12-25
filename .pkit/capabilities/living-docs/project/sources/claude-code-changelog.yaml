@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../schemas/source.schema.json
+title: Claude Code changelog
+url: https://code.claude.com/docs/en/changelog
+version: "2.1.358"
