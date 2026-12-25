@@ -1,11 +1,15 @@
 """One commit's files, read from a copy of them, and why a commit gives no answer.
 
+A file the copy leaves out (`_lib.left_out`), such as a page of the project's conventions
+under `.claude/commands/`, is read from the commit itself.
+
 `Unresolved` is raised by whatever reads the commit for the pages of good practice, and
 carries the reason and the fix the answer shows (ADR-116 point 6).
 """
 
 from __future__ import annotations
 
+import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,8 +33,11 @@ class Unresolved(Exception):
 
 @dataclass
 class CommitTree:
-    """A copy of one commit's files. `files` are the paths the commit holds."""
+    """The files of `commit`, a commit of the repository at `root`: `folder` holds the copy
+    of them, and `files` are the paths the commit holds."""
 
+    root: Path
+    commit: str
     folder: Path
     files: Sequence[str]
     _held: frozenset[str] = field(init=False)
@@ -51,7 +58,23 @@ class CommitTree:
         file = self.folder / path
         if not file.resolve().is_relative_to(self.folder.resolve()):
             raise FileNotFoundError(f"{path} links outside the repository")
-        return file.read_text(encoding="utf-8")
+        return file.read_text(encoding="utf-8") if file.exists() else self._left_out(path)
+
+    def _left_out(self, path: str) -> str:
+        """The text of `path`, which the copy does not hold, from the commit: a link is
+        followed within the commit, as reading the copy follows it."""
+        asked = subprocess.run(
+            ["git", "cat-file", "--batch", "--follow-symlinks"],
+            cwd=self.root,
+            input=f"{self.commit}:{path}\n".encode(),
+            capture_output=True,
+            check=False,
+        )
+        found, _, content = asked.stdout.partition(b"\n")
+        kind_and_size = found.split()[1:]
+        if len(kind_and_size) != 2 or kind_and_size[0] != b"blob":
+            raise FileNotFoundError(f"the commit gives no text for {path}")
+        return content[: int(kind_and_size[1])].decode("utf-8")
 
     def packages(self) -> Mapping[str, Mapping[str, Any]]:
         """Each installed capability's package metadata, by the capability's name."""

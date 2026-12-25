@@ -286,7 +286,11 @@ The answer lists the pages in the order to read them, from place 3 to place 1, a
 - `set_aside`: each page set aside, with its `id`, `page`, `kind` and `reason`.
 - `information`: each `message` for information, with the `id` of the page it is about.
 
-It exits `0` where the answer is resolved, `1` where it is unresolved, and `2` on a usage error. It is read-only and offline. It reads a copy of the commit in `.agent-workspace/software-engineering/pages-runs/`, removed when it ends. It needs `uv` on `PATH`, as `read-floor` does ("The floor of checks" below).
+It exits `0` where the answer is resolved, `1` where it is unresolved, and `2` on a usage error. It is read-only and offline. It reads a copy of the commit in `.agent-workspace/software-engineering/pages-runs/`, removed when it ends.
+
+The copy leaves some files out ([What a copy of a commit holds](#what-a-copy-of-a-commit-holds), below). A page of the conventions among them is read from the commit itself.
+
+`pages` needs `uv` on `PATH`, as `read-floor` does ("The floor of checks" below).
 
 ## The producer: `software-engineer`
 
@@ -510,7 +514,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 - **The base:** `--base`, or the default branch where it names none. The working tree is compared with the commit where it left the base, its untracked files included. A commit `--head` names is compared with the commit where it left the base's tip.
 - **The head:** the working tree, or the commit `--head` names, which the check copies into `.agent-workspace/software-engineering/check-runs/` and removes when done.
-- **The base's side:** a copy of the commit where the head left the base, in the same folder. The head's files of each bundle's environment take the place of its own.
+- **The base's side:** a copy of the commit where the head left the base, in the same folder. For each bundle that has a file to check, the head's files of its environment take the place of the base's. What the copy holds is under [What a copy of a commit holds](#what-a-copy-of-a-commit-holds), below.
 - **What a bundle is given:** one document on its standard input for each side, with these keys. A touched file of a bundle's environment, such as `pyproject.toml`, has the bundle check every file the bundle covers, on both sides.
   - `side`: `head` or `base`.
   - `tree`: the absolute path of the tree under check.
@@ -540,6 +544,24 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 - **`--json`:** `{"floor": <the file's content>}`, or `{"problem": <why it cannot be read>}` where the text is not YAML or holds a value JSON does not, such as an unquoted date. Without it, one line.
 - **What it needs:** `uv` on `PATH`. The command and the validator each run in an environment of their own, which uv makes from the packages their scripts declare. `pkit capabilities install` and `pkit sync` prepare it, as they prepare every query command's, so a run needs no network. Without `uv`, the floor's check cannot read a floor's project file, and fails where the head has one.
 - **Exit codes:** `0` when it answered, `2` on a usage error.
+
+### What a copy of a commit holds
+
+`check` and `pages` each read a commit from a copy in the agent workspace. The copy holds every file of the commit but those at a path Claude Code's sandbox lets no command write, at any depth:
+
+- **Folders:** `.claude/agents/`, `.claude/commands/`, `.idea/` and `.vscode/`.
+- **Files:** `.bash_profile`, `.bashrc`, `.gitconfig`, `.gitmodules`, `.mcp.json`, `.profile`, `.ripgreprc`, `.zprofile` and `.zshrc`.
+
+They are left out inside the sandbox and outside it, so both give one answer, save for a file the check reads (below).
+
+**A file the check reads is never left out.** The check reads:
+
+- each touched file a bundle covers, or every file it covers where the change touches its environment
+- for a bundle that has a file to check, each file of its environment
+- each file such a bundle covers, where one of its tools reads the whole program
+- each file of the commit that a link among these leads to
+
+Such a file may lie at one of the paths above, as where a project's bundle checks `.mcp.json`. Outside the sandbox, the check judges it. Inside, it cannot be copied, so the check fails with an `unreadable` finding that names it: run the check outside the sandbox.
 
 ### The comparison with the base
 
