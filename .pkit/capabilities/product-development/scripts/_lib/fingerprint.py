@@ -12,8 +12,9 @@ question and whether it is set aside, and a variation's its idea and whether it 
 under an `of` of its own (DEC-007 point 6). An element has two fingerprints, each under an `of` of
 its own: one of its words, its purpose and how it works, and one of its place, its container, by its
 number, and whether it is retired, so no rename, its container's included, and no move of its mark
-changes either (DEC-007 point 6; DEC-008 point 7). The form's version fixes what each covers, and
-every form the capability shipped stays here."""
+changes either (DEC-007 point 6; DEC-008 point 7). How a product's sketches look is no record, and
+its fingerprint covers its words and its reference drawing (DEC-008 point 4). The form's version
+fixes what each covers, and every form the capability shipped stays here."""
 
 from __future__ import annotations
 

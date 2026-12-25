@@ -28,6 +28,7 @@ STARTS = "starts"
 SKETCHER = "sketcher"
 SERVED = "served"
 BROUGHT = "brought"
+STYLE = "style"
 FINGERPRINTS = "fingerprints"
 PLACE = "place"
 

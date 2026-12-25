@@ -36,7 +36,7 @@ from datetime import date
 from _lib import (
     acting,
     confirmation,
-    element_views,
+    element_lines,
     fingerprint,
     ids,
     kinds,
@@ -44,11 +44,11 @@ from _lib import (
     looks,
     model,
     notes,
-    shaping_views,
+    record_lines,
+    shaping_lines,
     sketch_request_lines,
     support,
     uses,
-    views,
 )
 from _lib.acting import Context
 from _lib.model import Holdings, Record
@@ -67,7 +67,7 @@ _NOT_COUNTING = {
     fingerprint.UNREADABLE: "its fingerprint cannot be checked: counts for nothing",
 }
 
-#: The fields of each kind a record's view lists, by its kind.
+#: The fields of each kind `show` lists of a record, by its kind.
 _WORDS = {
     ids.PRINCIPLE_NAMESPACE: kinds.PRINCIPLE,
     ids.FACTOR_NAMESPACE: kinds.FACTOR,
@@ -81,10 +81,10 @@ _WORDS = {
 #: How each kind of a product's shaping, an element and a sketch request show, by their kind
 #: (DEC-006 points 2 to 6; DEC-007 points 4 and 5).
 _LINES = {
-    ids.SHAPING_POINT_NAMESPACE: shaping_views.point_lines,
-    ids.VARIATION_NAMESPACE: shaping_views.variation_lines,
-    ids.SPLIT_FROM_NAMESPACE: shaping_views.split_from_lines,
-    ids.ELEMENT_NAMESPACE: element_views.element_lines,
+    ids.SHAPING_POINT_NAMESPACE: shaping_lines.point_lines,
+    ids.VARIATION_NAMESPACE: shaping_lines.variation_lines,
+    ids.SPLIT_FROM_NAMESPACE: shaping_lines.split_from_lines,
+    ids.ELEMENT_NAMESPACE: element_lines.element_lines,
     ids.SKETCH_REQUEST_NAMESPACE: sketch_request_lines.request_lines,
 }
 
@@ -117,7 +117,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace, ctx: Context) -> None:
-    found = views.seen(ctx.root)
+    found = record_lines.seen(ctx.root)
     record_id = str(args.id)
     if args.task:
         _task(ctx, found, record_id)
@@ -158,7 +158,7 @@ def _judged(ctx: Context, held: Holdings, of: str, record_id: str, record: Recor
     """A principle or a factor: its words, its support and each study with its verdict."""
     verdicts = support.verdicts(of, record.data, held.research_of(record_id))
     ctx.say(f"{record_id}  {record.data.get('title', '')}")
-    beside = views.apart(verdicts)
+    beside = record_lines.apart(verdicts)
     ctx.say(f"  support: {support.support(verdicts)}{'; ' if beside else ''}{'; '.join(beside)}")
     _fields(ctx, _WORDS[of], record, "  ")
     _who(ctx, record, "  ")
@@ -175,7 +175,7 @@ def _experience(
     ctx: Context, held: Holdings, record: Record, indent: str = "", *, alone: bool = True
 ) -> None:
     """An intended experience: its words, and each factor and principle it answers; and, shown
-    `alone` rather than within its product's view, which lists them, whether it needs a look."""
+    `alone` rather than within its product, which lists them, whether it needs a look."""
     ctx.say(f"{indent}{record.data.get('id', '')}  the intended experience")
     _fields(ctx, kinds.EXPERIENCE, record, f"{indent}  ")
     _who(ctx, record, f"{indent}  ")
@@ -205,26 +205,26 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
     ctx.say("  factors:" if factors else "  factors: none yet")
     for factor_id, record in factors.items():
-        ctx.say(f"    {views.listed(ids.FACTOR_NAMESPACE, factor_id, record, held)}")
+        ctx.say(f"    {record_lines.listed(ids.FACTOR_NAMESPACE, factor_id, record, held)}")
     principle_uses = held.of_product(product, ids.PRINCIPLE_USE_NAMESPACE)
     ctx.say("  principle uses:" if principle_uses else "  principle uses: none yet")
     for use_id, record in principle_uses.items():
-        ctx.say(f"    {views.listed_use(use_id, record, held)}")
+        ctx.say(f"    {record_lines.listed_use(use_id, record, held)}")
     choices = held.of_product(product, ids.CHOICE_NAMESPACE)
     ctx.say("  product choices:" if choices else "  product choices: none yet")
     for choice_id, record in choices.items():
-        ctx.say(f"    {views.listed_choice(choice_id, record, held)}")
+        ctx.say(f"    {record_lines.listed_choice(choice_id, record, held)}")
     explorations = held.of_product(product, ids.EXPLORATION_NAMESPACE)
     ctx.say("  explorations:" if explorations else "  explorations: none yet")
     for exploration_id, record in explorations.items():
-        ctx.say(f"    {views.listed_exploration(exploration_id, record, held)}")
-    for line in element_views.product_lines(held, product, "  "):
+        ctx.say(f"    {record_lines.listed_exploration(exploration_id, record, held)}")
+    for line in element_lines.product_lines(held, product, "  "):
         ctx.say(line)
     for line in sketch_request_lines.open_lines(held, product, "  "):
         ctx.say(line)
-    for line in shaping_views.product_lines(held, product, "  "):
+    for line in shaping_lines.product_lines(held, product, "  "):
         ctx.say(line)
-    for line in views.needing_a_look(looks.of_product(held, product), "  "):
+    for line in record_lines.needing_a_look(looks.of_product(held, product), "  "):
         ctx.say(line)
     ctx.say(f"  folder: {held.products[product]}")
 
@@ -233,9 +233,9 @@ def _use(ctx: Context, held: Holdings, use_id: str, record: Record) -> None:
     """A principle use: its principle, its support, its argument and the product choices that act
     through it, worked out from the choices that name it."""
     found = uses.standing(held, use_id, record)
-    ctx.say(f"{use_id}  a principle use of {views.principle_of(found)}")
+    ctx.say(f"{use_id}  a principle use of {record_lines.principle_of(found)}")
     said = [f"{found.support}, its principle's, as nothing is tested here yet"]
-    ctx.say(f"  support: {'; '.join([*said, *views.against_principle(found)])}")
+    ctx.say(f"  support: {'; '.join([*said, *record_lines.against_principle(found)])}")
     _fields(ctx, kinds.PRINCIPLE_USE, record, "  ")
     _who(ctx, record, "  ")
     _looked(ctx, held, ids.PRINCIPLE_USE_NAMESPACE, record, "  ")
@@ -254,13 +254,13 @@ def _choice(ctx: Context, held: Holdings, choice_id: str, record: Record) -> Non
     ctx.say(f"{choice_id}  {record.data.get('title', '')}")
     _fields(ctx, kinds.CHOICE, record, "  ")
     _who(ctx, record, "  ")
-    for line in views.at_risk(held, record):
+    for line in record_lines.at_risk(held, record):
         ctx.say(f"  {line}")
     _looked(ctx, held, ids.CHOICE_NAMESPACE, record, "  ")
     ctx.say("  rests on:")
     for named_id in kinds.RESTS.ids(record.data):
         ctx.say(f"    {_rested_on(held, named_id)}")
-    for line in element_views.concerned(held, record.data, "  "):
+    for line in element_lines.concerned(held, record.data, "  "):
         ctx.say(line)
 
 
@@ -270,13 +270,13 @@ def _rested_on(held: Holdings, record_id: str) -> str:
     if hit is None:
         return f"{record_id}  (not held)"
     if hit.kind == ids.PRINCIPLE_USE_NAMESPACE:
-        return views.listed_use(record_id, hit.record, held)
+        return record_lines.listed_use(record_id, hit.record, held)
     if hit.kind == ids.FACTOR_NAMESPACE:
-        return views.listed(ids.FACTOR_NAMESPACE, record_id, hit.record, held)
+        return record_lines.listed(ids.FACTOR_NAMESPACE, record_id, hit.record, held)
     return f"{record_id}  {hit.record.data.get('title', '')}"
 
 
-def _task(ctx: Context, found: views.Seen | None, exploration_id: str) -> None:
+def _task(ctx: Context, found: record_lines.Seen | None, exploration_id: str) -> None:
     """What a researcher is given of the exploration `exploration_id`: its id and its task,
     and nothing else of the product, its purpose least of all (DEC-005 point 4). Raises Refused
     for an id that names no exploration the location holds."""

@@ -59,7 +59,8 @@ def for_writing(root: Path) -> Target:
 
 def _another_kind(root: Path, folder: str) -> str | None:
     """Why `folder` cannot take the capability's files unasked: it holds a file that names no schema
-    of the capability's and is no folder's evidence file, nor the Markdown copy of such a file."""
+    of the capability's and is no folder's evidence file, nor one of the files that are no
+    record."""
     if not (root / folder).is_dir():
         return None
     try:
@@ -69,20 +70,20 @@ def _another_kind(root: Path, folder: str) -> str | None:
     for rel in held:
         if listing.hidden(PurePosixPath(rel).relative_to(folder).as_posix()):
             continue
-        if PurePosixPath(rel).name == layout.EVIDENCE or _copy_of_ours(root, rel):
+        if PurePosixPath(rel).name == layout.EVIDENCE or _no_record_of_ours(root, rel):
             continue
         if layout.schema_named(root, rel) is None:
             return f"holds `{rel}`, a file of another kind"
     return None
 
 
-def _copy_of_ours(root: Path, rel: str) -> bool:
-    """Whether `rel` is the Markdown copy of a file that names a schema of the capability's, or of
-    a product's shaping."""
+def _no_record_of_ours(root: Path, rel: str) -> bool:
+    """Whether `rel` is a file of the capability's that names no schema: the Markdown copy of one
+    that does, or a file a product keeps that is no record."""
+    if layout.is_no_record(rel):
+        return True
     if not rel.endswith(layout.COPY_SUFFIX):
         return False
-    if layout.is_shaping_copy(rel):
-        return True
     record = f"{rel.removesuffix(layout.COPY_SUFFIX)}{layout.SUFFIX}"
     return layout.schema_named(root, record) is not None
 

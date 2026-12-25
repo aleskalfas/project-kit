@@ -42,8 +42,8 @@ def seen(root: Path) -> Seen | None:
 
 
 def apart(found: Sequence[support.Verdict]) -> list[str]:
-    """What the views show beside a principle's or a factor's support: the studies found to go
-    against it, and the verdicts taken against an earlier version of it."""
+    """What `show` and `status` put beside a principle's or a factor's support: the studies found to
+    go against it, and the verdicts taken against an earlier version of it."""
     said: list[str] = []
     against = support.against(found)
     if against:
@@ -100,16 +100,16 @@ def principle_of(found: uses.Standing) -> str:
 
 
 def against_principle(found: uses.Standing) -> list[str]:
-    """The studies found to go against a principle use's principle, which the views show beside
-    the principle use for the person to judge (DEC-002 point 7)."""
+    """The studies found to go against a principle use's principle, which `show` and `status`
+    put beside the principle use for the person to judge (DEC-002 point 7)."""
     if not found.against:
         return []
     return [f"{count(len(found.against), 'study', 'studies')} found to go against its principle"]
 
 
 def beside_use(found: uses.Standing) -> list[str]:
-    """What the views show beside a principle use's support in a list: the product choices that
-    act through it, and what `against_principle` names."""
+    """What `show` and `status` put beside a principle use's support in a list: the product choices
+    that act through it, and what `against_principle` names."""
     acted = count(len(found.choices), "product choice", "product choices")
     return [f"acted through by {acted}", *against_principle(found)]
 

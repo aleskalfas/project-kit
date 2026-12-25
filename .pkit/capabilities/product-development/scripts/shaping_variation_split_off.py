@@ -13,11 +13,12 @@ it was set aside, worked out from the states kept with their moments, so nothing
 or set aside since reaches the new product. The new product takes, all or none, as `splitting` says:
 that skeleton, renumbered as its own, each shaping point naming the one it came from; copies of the
 original's intended experience, qualities, factors and elements as they stand, the factors with no
-research file; and the record of where it came from, `<new>--split-from`, all in its own folder with
-an evidence file of its own. The variation is marked split off, naming the new product, a final
-state, and both products' shaping copies are written. Refused for a variation the location does not
-hold, one folded in or split off, a new product's id of another form, and one the location holds or
-whose folder exists. The person's judgement: asked at a terminal, needed off one."""
+research file; a copy of how its sketches look, where it says so, with the reference drawing; and
+the record of where it came from, `<new>--split-from`, all in its own folder with an evidence file
+of its own. The variation is marked split off, naming the new product, a final state, and both
+products' shaping copies are written. Refused for a variation the location does not hold, one folded
+in or split off, a new product's id of another form, and one the location holds or whose folder
+exists. The person's judgement: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ from _lib import (
     recording,
     shaping,
     shaping_writes,
+    sketch_style,
     splitting,
     writes,
 )
@@ -104,6 +106,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         files.start(f"{folder}/{layout.EVIDENCE}", writes.EMPTY_EVIDENCE)
         for each in split.records:
             files.put_new(each.rel, each.data)
+        styled = sketch_style.copied(files, product, new)
         if split.numbers:
             files.put(
                 layout.numbering_path(files.location), numbering.given_all(held, split.numbers)
@@ -128,7 +131,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             f"{shaping_writes.quoted(record.data.get(shaping.IDEA, ''))}, off as the product "
             f"`{new}`, because {shaping_writes.quoted(why)}? It takes the variation's whole "
             f"skeleton{when}, and copies of the intended experience, the qualities, the factors "
-            f"and the elements of `{product}`, the factors' verdicts left behind.",
+            f"and the elements of `{product}`, the factors' verdicts left behind"
+            + (", and of how its sketches look." if styled else "."),
             decided=args.person_decided,
         )
 

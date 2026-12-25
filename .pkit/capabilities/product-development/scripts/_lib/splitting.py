@@ -10,7 +10,8 @@ the original product's id and the variation's, as text. Every copied record take
 new product, every reference among the copies is rewritten to the new ids, and each fingerprint that
 matched before the split is taken again over the copies, so the split makes nothing need a look that
 did not before. Principle uses, product choices, research notes, explorations and their reports, and
-sketch requests, which serve the original's shaping points, stay with the original."""
+sketch requests, which serve the original's shaping points, stay with the original. How its sketches
+look is no record, and the command that splits copies it (`sketch_style`)."""
 
 from __future__ import annotations
 

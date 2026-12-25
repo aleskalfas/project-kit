@@ -82,6 +82,7 @@ COMMANDS = (
     "sketch_request_new",
     "sketch_request_record_start",
     "sketch_request_withdraw",
+    "sketch_style_change",
     "state_experience",
     "status",
 )

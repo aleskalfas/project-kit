@@ -9,6 +9,7 @@ the one found, and say which; on the project's pipeline, which has one, they fai
 
 from __future__ import annotations
 
+import contextlib
 import os
 import socket
 import struct
@@ -435,9 +436,9 @@ def no_real_browser(why: str) -> None:
     pytest.skip(why)
 
 
-@pytest.fixture
-def real(root: Path) -> Iterator[Any]:
-    """A real browser that works here."""
+@contextlib.contextmanager
+def real_browser_in(root: Path) -> Iterator[Any]:
+    """A real browser that works here, for as long as the block. Skips where none does."""
     if not browser.found(root):
         no_real_browser("no browser built on Chrome's engine on this machine")
     try:
@@ -447,6 +448,13 @@ def real(root: Path) -> Iterator[Any]:
         if not any(stop.sandbox or stop.as_root for stop in none.tried):
             raise
         no_real_browser(f"a sandbox stopped the browser: {none}")
+
+
+@pytest.fixture
+def real(root: Path) -> Iterator[Any]:
+    """A real browser that works here."""
+    with real_browser_in(root) as started:
+        yield started
 
 
 def let_run(page: Any, done: Callable[[], bool]) -> None:
@@ -674,9 +682,15 @@ def test_a_window_a_click_opens_is_closed_and_the_page_goes_on(real: Any) -> Non
         page._answer("Input.dispatchMouseEvent", type=kind, x=99, y=99, button="left", clickCount=1)
     let_run(page, lambda: bool(page.tried))
     assert page.tried == [browser.Tried(browser.WINDOW_OPENED, "about:blank")]
-    targets = real._started.call("Target.getTargets")["targetInfos"]
-    tabs = [each["browserContextId"] for each in targets if each["type"] == "page"]
-    assert tabs.count(page._context) == 1
+
+    def windows() -> int:
+        targets = real._started.call("Target.getTargets")["targetInfos"]
+        tabs = [each["browserContextId"] for each in targets if each["type"] == "page"]
+        return tabs.count(page._context)
+
+    # The browser closes the window in its own time, after it is named.
+    let_run(page, lambda: windows() == 1)
+    assert windows() == 1
     assert page.ask("() => 'goes on'") == "goes on"
 
 

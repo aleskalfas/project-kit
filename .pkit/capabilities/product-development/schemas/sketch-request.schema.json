@@ -203,6 +203,7 @@
           "sketcher",
           "by",
           "at",
+          "style",
           "brought"
         ],
         "additionalProperties": false,
@@ -221,6 +222,10 @@
           },
           "served": {
             "description": "The fingerprint of the shaping point or the variation the request serves, as it stood at that moment: of its question or its idea, and of whether it is set aside (DEC-007 point 6). A request serving the product as a whole keeps none.",
+            "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+          },
+          "style": {
+            "description": "The fingerprint of how the product's sketches look as it stood at that moment, its words and its reference drawing, which the sketcher is given (DEC-008 point 4).",
             "$ref": "product-shapes.schema.json#/$defs/fingerprint"
           },
           "brought": {

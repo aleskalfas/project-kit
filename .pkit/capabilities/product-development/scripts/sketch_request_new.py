@@ -13,11 +13,12 @@ bringing all it contains, what the sketch serves, the one question it answers, a
 and behaviour notes asked for, each numbered within the request, with who gave them and the moment.
 Its id is the product's, `rq`, the next number never given within the product and the slug,
 `<product>--rq-<NNN>-<slug>`, written to the product's folder. The sketch takes a slug of its own
-through `--sketch-slug`, the request's where it is left out. Nothing draws from a request yet.
-Refused for a product the location does not hold, a slug of another form, a shaping point, a
-variation or an element of another product, an element retired or not held, and a note naming no
-element or one the request does not bring. The person's word: asked at a terminal, needed off
-one."""
+through `--sketch-slug`, the request's where it is left out. A product with no style file yet gets
+one with it, how its sketches look, a copy of the one the capability ships, with its reference
+drawing (point 6). Nothing draws from a request yet. Refused for a product the location does not
+hold, a slug of another form, a shaping point, a variation or an element of another product, an
+element retired or not held, and a note naming no element or one the request does not bring. The
+person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -38,6 +39,7 @@ from _lib import (
     shaping,
     shaping_writes,
     sketch_request_writes,
+    sketch_style,
     writes,
 )
 from _lib import sketch_requests as requests
@@ -129,11 +131,15 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         }
         rel = layout.product_record_path(files.location, product, request_id)
         files.put_new(rel, data)
+        sketch_style.ensured(ctx, files, product)
+        wrote = sketch_style.started(files, product)
         acting.act(
             ctx,
             files,
-            f"Wrote the sketch request `{request_id}`, open: `{rel}`. Nothing draws from it yet.",
-            question=_question(held, product, data),
+            f"Wrote the sketch request `{request_id}`, open: `{rel}`. Nothing draws from it yet."
+            + (f" Wrote {wrote}." if wrote else ""),
+            question=_question(held, product, data)
+            + (f" It writes {wrote}, too." if wrote else ""),
             decided=args.person_decided,
         )
 

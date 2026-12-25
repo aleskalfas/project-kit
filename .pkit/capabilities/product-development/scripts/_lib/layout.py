@@ -4,16 +4,18 @@ product in a folder of its own, `products/<product>/`, its intended experience, 
 principle uses and product choices each as `<id>.yaml`, a factor's research file beside it, and a
 principle use's findings file beside its argument, `<id>.findings.yaml`; each of those folders'
 evidence file, `evidence.yaml`, the evidence capability's, and its folder of research notes,
-`notes/`, each note as `<id>.yaml` (DEC-003 point 1); each exploration in its product's
-folder as `<id>.yaml`, the reports it set aside in a research file beside it, and each report in the
-product's `notes/`, each exploration and report with its Markdown copy beside it, `<id>.md`, for the
-person to read (DEC-005 points 1 to 3); each shaping point and variation in its product's folder
-as `<id>.yaml`, the record of where a product split off from a variation came from as
+`notes/`, each note as `<id>.yaml` (DEC-003 point 1); each exploration in its product's folder as
+`<id>.yaml`, the reports it set aside in a research file beside it, and each report in the product's
+`notes/`, each exploration and report with its Markdown copy beside it, `<id>.md`, for the person to
+read (DEC-005 points 1 to 3); each shaping point and variation in its product's folder as
+`<id>.yaml`, the record of where a product split off from a variation came from as
 `<product>--split-from.yaml`, and the Markdown copy of the product's shaping beside them,
 `<product>--shaping.md` (DEC-006 points 2, 4, 6 and 8); each element in its product's folder as
-`<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5); and
-the ids given, `numbering.yaml`, at the location's top.
-A file is known by the schema it names, and a record by the id written in it, never by its path."""
+`<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5); how
+the product's sketches look, in words, `<product>--sketch-style.md`, with a reference drawing beside
+it, `<product>--sketch-style.html`, neither of them a record (DEC-007 point 6); and the ids given,
+`numbering.yaml`, at the location's top. A file is known by the schema it names, and a record by the
+id written in it, never by its path."""
 
 from __future__ import annotations
 
@@ -82,6 +84,11 @@ PRODUCT_SCHEMAS = (
 #: The name of a product's shaping copy, after the product's id (DEC-006 point 8).
 SHAPING_COPY = "--shaping.md"
 
+#: The names of how a product's sketches look and of its reference drawing, after the product's id
+#: (DEC-007 point 6).
+STYLE = "--sketch-style.md"
+STYLE_DRAWING = "--sketch-style.html"
+
 #: The schemas whose files belong in the location, and nowhere else (DEC-002 point 1).
 LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED, FINDINGS, NOTE, *PRODUCT_SCHEMAS)
 
@@ -145,10 +152,22 @@ def shaping_copy_path(location: str, product: str) -> str:
     return f"{product_folder(location, product)}/{product}{SHAPING_COPY}"
 
 
-def is_shaping_copy(rel: str) -> bool:
-    """Whether `rel` lies where a product's folder keeps the Markdown copy of its shaping."""
+def style_path(location: str, product: str) -> str:
+    """Where the words on how the sketches of `product` look lie: in its folder, named by its id."""
+    return f"{product_folder(location, product)}/{product}{STYLE}"
+
+
+def style_drawing_path(location: str, product: str) -> str:
+    """Where the reference drawing of the sketches of `product` lies: beside the words."""
+    return f"{product_folder(location, product)}/{product}{STYLE_DRAWING}"
+
+
+def is_no_record(rel: str) -> bool:
+    """Whether `rel` lies where a product's folder keeps a file that is no record: the Markdown copy
+    of its shaping, how its sketches look, or the reference drawing beside that."""
     path = PurePosixPath(rel)
-    return path.name == f"{path.parent.name}{SHAPING_COPY}" and path.parent.parent.name == PRODUCTS
+    names = {f"{path.parent.name}{suffix}" for suffix in (SHAPING_COPY, STYLE, STYLE_DRAWING)}
+    return path.name in names and path.parent.parent.name == PRODUCTS
 
 
 def numbering_path(location: str) -> str:
