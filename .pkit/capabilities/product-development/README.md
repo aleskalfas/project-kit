@@ -371,7 +371,7 @@ Say a sketcher drew the booking screen, but left out the slot picker you asked f
 | `note` | A behaviour note the request does not hold, one whose words or elements differ from the request's, and one that names an element the page does not show. |
 | `frame` | A storyboard's frames out of order, one without a caption, a part outside every frame, and a page whose kind is not the one asked for. |
 | `view` | A view of another element than its part's, one that is not right inside a part, a second one in a part, a code not made of this request's number and its element's, and one code on two different drawings. |
-| `placed` | A view placed smaller or larger than the limits let it be, through all that holds it, one tilted that does not say it is flat, and one mirrored while it carries lettering. It names the size and the limit. |
+| `placed` | A view placed smaller or larger than the limits let it be, through all that holds it, one tilted that does not say it is flat, and one mirrored while it carries lettering. Where a view's size breaks a limit, it names both. |
 | `inside` | In a view: a label, an annotation, a note, a frame or an `id`; a part whose element the view's own does not contain; and a view that is not flat inside one that says it is. |
 | `own-names` | In a view: a class or an animation that does not begin with its code, and a style rule that does not end on one of its own classes. |
 | `page` | A page that does not begin or end as "The markup" above says, holds none or several drawings, uses a class name of the shipped script's, or whose drawing is not 1600 units wide. |
