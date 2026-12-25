@@ -982,6 +982,18 @@ class Reader:
         """Issue ``number``'s record, read once a run through the containment seam."""
         return self._record(number)
 
+    def ancestors(
+        self, number: int
+    ) -> tuple[tuple[tuple[int, containment.IssueRecord], ...], tuple[str, ...]]:
+        """Every ancestor of issue ``number`` in this repository with its record, the
+        nearest first, and why the walk is not whole, where it is not."""
+        record = self._record(number)
+        if isinstance(record, containment.UnreadIssue):
+            return (), (f"#{number}'s record could not be read ({record.detail})",)
+        above: list[str] = []
+        found = self._ancestors(number, record, above, [])
+        return tuple(found), tuple(above)
+
     def links(self, number: int) -> Links:
         """Issue ``number``'s links, read once a run, the failed read attributed."""
         return self._links_of(number)
