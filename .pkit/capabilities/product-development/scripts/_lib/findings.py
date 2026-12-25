@@ -19,7 +19,7 @@ ORDER = {ERROR: 0, WARNING: 1, INFO: 2}
 @dataclass(frozen=True)
 class Finding:
     """One thing the check found: `location` is a file relative to the project root, with `#` and a
-    JSON Pointer where it lies within the file."""
+    JSON Pointer where it lies within the file, or, in a sketch's page, `:` and its line."""
 
     severity: str
     location: str

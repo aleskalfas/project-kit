@@ -39,7 +39,10 @@ DAY = date(2026, 12, 11)
 MORNING = datetime(2026, 12, 11, 9, 0, tzinfo=timezone(timedelta(hours=1)))
 
 #: The `_lib` modules the tests read, loaded with the commands so they share them.
-LIB_NAMES = ("acting", "backbone", "checks", "fingerprint", "holding", "ids", "writes")
+LIB_NAMES = (
+    *("acting", "backbone", "checks", "fingerprint", "holding", "ids", "sketch_limits"),
+    *("sketch_page", "writes"),
+)
 
 #: The commands, by their scripts' names.
 COMMANDS = (
@@ -79,6 +82,7 @@ COMMANDS = (
     "shaping_variation_split_off",
     "shaping_variation_try_again",
     "show",
+    "sketch_check",
     "sketch_request_new",
     "sketch_request_record_start",
     "sketch_request_withdraw",

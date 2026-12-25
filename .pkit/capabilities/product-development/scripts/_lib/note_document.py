@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import copies, ids
+from _lib import copies, ids, workspace
 from _lib.reading import ReadError, load_yaml
 from _lib.writes import Refused
 
@@ -122,15 +122,7 @@ def source(root: Path, given: Path) -> Path:
     """The document `given`, relative to the working directory where it is not absolute. Raises
     Refused where it is no file in product-development's folder of the agent workspace of `root`,
     or is reached through a link."""
-    folder = root / WORKSPACE
-    path = given if given.is_absolute() else Path.cwd() / given
-    steps = (folder.parent.parent, folder.parent, folder, path)
-    if any(step.is_symlink() for step in steps) or not path.resolve().is_relative_to(
-        folder.resolve()
-    ):
-        raise Refused(
-            f"`{given}` lies outside `{WORKSPACE}/`, and a document is read only from there"
-        )
+    path = workspace.inside(root, WORKSPACE, given, "a document")
     if not path.is_file():
         raise Refused(f"`{given}` is no file")
     return path

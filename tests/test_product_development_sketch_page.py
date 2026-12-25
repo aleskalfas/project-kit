@@ -22,14 +22,6 @@ from tests.test_visual_communication_viewing_browser import found_browser, real_
 SKETCHING = pd.CAPABILITY / "sketching"
 REFERENCE = (SKETCHING / "default-style.html").read_text(encoding="utf-8")
 
-#: The policy the save puts first in a page's head (DEC-007 point 1), which the script must run
-#: under.
-POLICY = (
-    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
-    "style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; "
-    "base-uri 'none'\">"
-)
-
 #: How long a browser may take over one page, in seconds.
 PATIENCE = 60
 
@@ -38,22 +30,17 @@ PATIENCE = 60
 
 
 def put_together(page: str, words: dict[str, Any], steps: str) -> str:
-    """`page` with what the save puts into one, and `steps`, JavaScript whose value the test
-    reads, run once the page has loaded."""
-    held = json.dumps(words).replace("<", "\\u003c")
-    style, script = ((SKETCHING / name).read_text(encoding="utf-8") for name in PUT)
-    put = (
-        f'<script type="application/json" data-outline-words>{held}</script>'
-        f"<style>{style}</style><script>{script}</script>"
+    """`page` as the save writes it, the policy its scripts must run under among what that puts in,
+    and `steps`, JavaScript whose value the test reads, run once the page has loaded."""
+    whole = pd.LIB["sketch_page"].put_together(page, words)
+    asks = (
         f"<script>{HELPERS}(async () => {{ let seen; try {{ seen = await (async () => {{ {steps} "
         f"}})(); }} catch (e) {{ seen = {{ stopped: String(e) }}; }} "
         "const said = document.createElement('pre'); said.id = 'seen'; "
         "said.textContent = JSON.stringify(seen); document.body.append(said); })();</script>"
     )
-    return page.replace("<head>", f"<head>{POLICY}", 1).replace("</body>", f"{put}</body>")
+    return whole.replace("</body>", f"{asks}</body>")
 
-
-PUT = ("page.css", "page.js")
 
 #: What the steps of a test use: a wait, the outline's lines as they read, what is lit or picked in
 #: the list and in the drawing, and a mouse event at the middle of a thing.

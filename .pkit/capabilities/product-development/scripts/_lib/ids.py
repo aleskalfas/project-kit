@@ -16,9 +16,11 @@ as `<product>--split-from` (DEC-006 points 2, 4 and 6). An element is numbered w
 and its id adds its name, `<product>--el-<number>-<name>`: the name changes with the element, so its
 number alone says which element is meant (DEC-007 point 3). A sketch request is numbered within its
 product and named by a slug, as an exploration is, `<product>--rq-<number>-<slug>` (DEC-007 point
-5). Each number of a record has three digits or more, a part's two or more, and the part of an id
-before its number names its numbering. The kinds' names are also the namespaces a reference names.
-The schemas' shared shapes hold the same patterns, and a test holds the two equal."""
+5). A sketch's page names an element without its product, `el-<number>-<name>`, and a view by its
+code, `vw-<request>-el-<element>-<letter>` (DEC-007 point 9; DEC-008 point 1). Each number of a
+record has three digits or more, a part's two or more, and the part of an id before its number names
+its numbering. The kinds' names are also the namespaces a reference names. The schemas' shared
+shapes hold the same patterns, and a test holds the two equal."""
 
 from __future__ import annotations
 
@@ -66,6 +68,9 @@ VARIATION_KIND = "va"
 ELEMENT_KIND = "el"
 SKETCH_REQUEST_KIND = "rq"
 
+#: What opens a view's code (DEC-008 point 1).
+VIEW_KIND = "vw"
+
 #: The kinds of a product's records numbered and named by a slug after their number, by the
 #: namespace each is (DEC-005 point 1; DEC-006 points 2 and 4; DEC-007 point 5).
 SLUGGED_KINDS = {
@@ -92,6 +97,13 @@ PART_DIGITS = 2
 #: A study's slug, the form the evidence capability gives a record's id.
 SLUG = r"[a-z0-9][a-z0-9-]*"
 
+#: An element as a sketch's page names it, and a view's code (DEC-007 point 9; DEC-008 point 1).
+DRAWN = rf"{ELEMENT_KIND}-(?P<number>[0-9]{{{DIGITS},}})-(?P<name>{NAME})"
+VIEW = (
+    rf"{VIEW_KIND}-(?P<request>[0-9]{{{DIGITS},}})"
+    rf"-{ELEMENT_KIND}-(?P<element>[0-9]{{{DIGITS},}})-(?P<letter>[a-z])"
+)
+
 _SEGMENT = re.compile(rf"{SEGMENT}\Z")
 _PRINCIPLE = re.compile(
     rf"(?P<origin>{SEGMENT})--{PRINCIPLE_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z"
@@ -113,6 +125,8 @@ _ELEMENT = re.compile(
     rf"(?P<product>{SEGMENT})--{ELEMENT_KIND}-(?P<number>[0-9]{{{DIGITS},}})-(?P<name>{NAME})\Z"
 )
 _NAME = re.compile(rf"{NAME}\Z")
+_DRAWN = re.compile(rf"{DRAWN}\Z")
+_VIEW = re.compile(rf"{VIEW}\Z")
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
 _SPLIT_FROM = re.compile(rf"(?P<product>{SEGMENT})--{SPLIT_FROM_NAMESPACE}\Z")
 _REFERENCE = re.compile(rf"\[(?P<namespace>{SEGMENT}):(?P<id>[a-z0-9-]+)\]\Z")
@@ -223,6 +237,50 @@ def element_name(text: object) -> str | None:
     """The name the element's id `text` carries, or None where it is no element's id."""
     found = _ELEMENT.match(text) if isinstance(text, str) else None
     return found["name"] if found is not None else None
+
+
+def drawn_number(number: int) -> str:
+    """How a sketch's page writes an element's number alone, such as `el-004` (DEC-007 point 9)."""
+    return f"{ELEMENT_KIND}-{number:0{DIGITS}d}"
+
+
+def drawn_id(number: int, name: str) -> str:
+    """How a sketch's page names the element numbered `number` and named `name`, without its
+    product, such as `el-004-spares-drawer` (DEC-007 point 9)."""
+    return f"{drawn_number(number)}-{name}"
+
+
+def read_drawn(text: str) -> tuple[int, str] | None:
+    """The number and the name of the element `text` names as a sketch's page does, or None where
+    it names none, a number written with more digits than it takes among them."""
+    found = _DRAWN.match(text)
+    if found is None:
+        return None
+    number, name = int(found["number"]), found["name"]
+    return (number, name) if drawn_id(number, name) == text else None
+
+
+@dataclass(frozen=True)
+class ViewCode:
+    """A view's code: the number of the request it was drawn for, its element's number, and its
+    letter among the views of that element drawn for that request (DEC-008 point 1)."""
+
+    request: int
+    element: int
+    letter: str
+
+    def __str__(self) -> str:
+        return f"{VIEW_KIND}-{self.request:0{DIGITS}d}-{drawn_number(self.element)}-{self.letter}"
+
+
+def read_view_code(text: str) -> ViewCode | None:
+    """`text` read as a view's code, or None where it is none, a number written with more digits
+    than it takes among them."""
+    found = _VIEW.match(text)
+    if found is None:
+        return None
+    code = ViewCode(int(found["request"]), int(found["element"]), found["letter"])
+    return code if str(code) == text else None
 
 
 def split_from_id(product: str) -> str:

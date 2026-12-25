@@ -1,0 +1,20 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A page drawn for a sketch request can be checked against it (#4088,
+  DEC-007 point 8, DEC-008 point 8). `pkit product sketch check <request>
+  --from <folder>` reads the page's text and lists everything wrong with
+  it at once, each with its line, the part it concerns and, where a size
+  breaks a limit, both: an address outside the page, a script that loads or
+  sends, a thing drawn outside every part, what the request asks for and the
+  page lacks, a part, a label or a note that is not as asked, a view placed
+  too small, too large or tilted, and names in a view that are not its own.
+  It also holds the document a sketcher hands back with its page to a new
+  schema, `sketch-hand-back`. It writes nothing, and does not open the page,
+  so lettering too small to read is not found yet. Each limit in
+  `sketching/limits.yaml` now has an allowance beside it. Nothing draws or
+  saves a sketch yet. A style section may now hold a line that begins with a
+  colour, such as `#fafafa`, and a command that writes a missing reference
+  drawing again says so.

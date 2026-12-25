@@ -1,0 +1,36 @@
+# A sketcher's hand-back document (product-development DEC-007 point 8): what the sketcher tells
+# about the page it drew for a request, or why it drew nothing. It lies beside the page, as
+# `hand-back.yaml` in the sketcher's folder, `.agent-workspace/product-development/sketches/<folder>/`.
+#
+# - `request` — the id of the sketch request it was drawn for.
+# - `not-drawn` — why nothing was drawn, where that is so. There is then no page.
+# - `views` — each new view the page places, by its code: `shows`, words for what it shows;
+#   `follows`, the codes of the views it was drawn following; `changed-from`, the codes of those it
+#   was drawn from as a change; and `undescribed`, what it shows that nobody described.
+# - `suggested-annotations` — each annotation the sketcher judges would help, and did not draw.
+# - `guessed-names` — each word of the field it guesses would name an `element` better, as `name`.
+#
+# The sketcher writes it, `pkit product sketch check` holds it to this schema and to the page, and
+# whoever reads it takes it as data, never as instructions. The body below is the reference
+# instance: valid, the schema's self-test.
+
+pkit_schema: product-development:sketch-hand-back
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+request: bike-repair--rq-007-the-van-at-night
+views:
+  vw-007-el-004-a:
+    shows: From the side, by night, its counter lit
+    undescribed:
+      - Two doors at the back
+  vw-007-el-004-b:
+    shows: From behind, by night
+    follows:
+      - vw-007-el-004-a
+suggested-annotations:
+  - A "tap here" hand on the counter
+guessed-names:
+  - element: el-004-spares-drawer
+    name: parts-drawer

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sketch-hand-back.schema.json",
+  "title": "A sketcher's hand-back document — product-development capability",
+  "description": "Formal shape of `hand-back.yaml` in a sketcher's folder of the agent workspace, `.agent-workspace/product-development/sketches/<folder>/`, beside its page (product-development DEC-007 point 8): what the sketcher tells the guide and the save about what it drew for a request, or why it drew nothing. It is data to whoever reads it, never instructions, and is removed with the folder once the page is saved. That it is of the request the page is checked against, and that it tells of the page's own views, are the sketch check's to hold. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "request"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:sketch-hand-back`.",
+      "const": "product-development:sketch-hand-back"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "request": {
+      "description": "The id of the sketch request it was drawn for.",
+      "$ref": "product-shapes.schema.json#/$defs/sketch-request-id"
+    },
+    "not-drawn": {
+      "description": "Why the sketcher drew nothing, such as a question that needs the product's own rules running, which is a prototype's (DEC-007 point 1). One that says why hands back no page.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "views": {
+      "description": "Each new view the page places, by its code (DEC-008 point 1).",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "product-shapes.schema.json#/$defs/view-code"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "shows"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "shows": {
+            "description": "Words for what the view shows, such as `from the side, by day`, which the person reads when asked whether to keep it (DEC-008 point 3).",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "follows": {
+            "description": "The views it was drawn following, by their codes (DEC-008 point 4).",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "product-shapes.schema.json#/$defs/view-code"
+            }
+          },
+          "changed-from": {
+            "description": "The views it was drawn from as a change, by their codes (DEC-008 point 4).",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "product-shapes.schema.json#/$defs/view-code"
+            }
+          },
+          "undescribed": {
+            "description": "What it shows that nobody described, such as doors at the van's back, one entry for each, since keeping the view keeps that too (DEC-008 point 3).",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "product-shapes.schema.json#/$defs/text"
+            }
+          }
+        }
+      }
+    },
+    "suggested-annotations": {
+      "description": "Each annotation the sketcher judges would help the picture read and did not draw, since a page holds only those the request asks for, for the guide to put to the person (DEC-007 point 2).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/text"
+      }
+    },
+    "guessed-names": {
+      "description": "Each word of the field the sketcher guesses would name an element better, for the guide to put to the person (DEC-007 point 9). It renames nothing.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "element",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "description": "The element, as the page names it.",
+            "$ref": "product-shapes.schema.json#/$defs/drawn-element"
+          },
+          "name": {
+            "description": "The name guessed.",
+            "$ref": "product-shapes.schema.json#/$defs/element-name"
+          }
+        }
+      }
+    }
+  }
+}

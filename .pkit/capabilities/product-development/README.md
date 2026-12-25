@@ -81,6 +81,7 @@ pkit:
         - product-development:DEC-007#5
         - product-development:DEC-007#6
         - product-development:DEC-007#7
+        - product-development:DEC-007#8
         - product-development:DEC-007#9
         - product-development:DEC-008
         - product-development:DEC-008#1
@@ -88,6 +89,7 @@ pkit:
         - product-development:DEC-008#4
         - product-development:DEC-008#6
         - product-development:DEC-008#7
+        - product-development:DEC-008#8
         - COR-016
       artefact:
         - .pkit/cli/README.md#merge-target
@@ -120,7 +122,7 @@ The capability decides what is built and why. It builds nothing: the drawing, th
   - [product-development:DEC-006-shaping-a-product]: shaping a product one question at a time, over a skeleton its variations share, and folding a variation in or splitting it off.
   - [product-development:DEC-007-sketching-elements]: sketching a product's ideas from its element tree, each sketch asked for by a request.
   - [product-development:DEC-008-element-views]: how each element in a sketch is drawn as a drawing of its own, a *view*, and how the views you keep are used again. This release gives the markup of a view, and keeps none.
-- `schemas/` — the shape of each data file it writes: a principle, a product's intended experience, a quality, a factor, the research file of a principle, a factor or an exploration, a research note or a report, an exploration, a shaping point, a variation, where a product split off from a variation came from, an element, a sketch request, a principle use's argument and its findings file, a product choice, the ids given and its configuration, with the shapes they share.
+- `schemas/` — the shape of each data file it writes: a principle, a product's intended experience, a quality, a factor, the research file of a principle, a factor or an exploration, a research note or a report, an exploration, a shaping point, a variation, where a product split off from a variation came from, an element, a sketch request, a principle use's argument and its findings file, a product choice, the ids given and its configuration, with the shapes they share; and what a sketcher hands back with a page.
 - `scripts/` — the `pkit product` commands, and the library they share.
 - `sketching/` — what a sketch's page is made with, as "A sketch's page" below says: `page.css` and `page.js`, the style and the script every saved page will hold; `default-style.md` and `default-style.html`, how sketches look until you say otherwise, in words and as a reference drawing; and `limits.yaml`, the limits a view on a sketch is held to.
 - `agents/` — the guide, `product-guide.md`, the agent you start a session as to work on a product, and the general researcher, `product-researcher.md`, which looks into one question, or one part of an exploration, on the web and saves a research note or a report.
@@ -134,7 +136,7 @@ This is a provisional release. Its data shapes may change between release candid
 - **It holds principles, products with their context, intended experience, qualities, shaping, principle uses and product choices, your verdicts on the studies of principles and factors, the research notes saved beside them, the explorations you write to explore a field, with the reports that answer them, and each product's element tree, its sketch requests and how its sketches look, and nothing else of the chain yet.** How settled shaping points lead into principle uses and product choices, and checking a fact a shaping point rests on, come in later releases ([product-development:DEC-006-shaping-a-product], "Not decided here"). It shows what *needs a look* and which product choices are *at risk*, and takes your confirmation that a record or a verdict still holds. Experience tests and linking lean-business experiments to a principle use come in later releases. So a principle use's support is its principle's, since nothing is tested in the product yet, and a product choice is at risk only through a principle use that is *assumed*.
 - **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
-- **It draws no sketch.** A sketch draws elements of a product's element tree, on your yes to what it shows ([product-development:DEC-007-sketching-elements]). This release keeps the tree, your requests for a sketch and how a product's sketches look, and gives the markup a sketch is written in, but draws nothing from them. It ships no sketcher, and a request asks only for a new sketch, never to draw one again. The skill has no step of its own for the tree: you, or the guide on your word, write it through the `pkit product element` commands, as "The element tree" below says. A request you write yourself, through the `pkit product sketch request` commands, as "Asking for a sketch" below says: the guide writes none while it can start no sketcher (point 9).
+- **It draws no sketch.** A sketch draws elements of a product's element tree, on your yes to what it shows ([product-development:DEC-007-sketching-elements]). This release keeps the tree, your requests for a sketch and how a product's sketches look, gives the markup a sketch is written in, and checks the text of a page written for a request against it, but draws nothing itself, and neither opens nor saves a page. It ships no sketcher, and a request asks only for a new sketch, never to draw one again. The skill has no step of its own for the tree: you, or the guide on your word, write it through the `pkit product element` commands, as "The element tree" below says. A request you write yourself, through the `pkit product sketch request` commands, as "Asking for a sketch" below says: the guide writes none while it can start no sketcher (point 9).
 - **It guides no route of stages,** from a first mock-up to a version people use, and does not put a product live or run it. A project runs its route by its own means meanwhile, and this capability holds the chain each stage rests on (point 2).
 
 ## The chain
@@ -301,7 +303,7 @@ A sketch is one web page that holds everything it needs and loads nothing ([prod
 
 ### The markup
 
-This part and the next, "A view that can be placed", are for whoever writes a sketcher. If you only ask for sketches, skip both.
+This part and the three after it, up to "Checking a page", are for whoever writes a sketcher. If you only ask for sketches, skip all four.
 
 Everything drawn stands in one `svg` tag, the drawing, 1600 units wide and of any height. What the check, the save and the outline read is marked by an attribute (point 9; [product-development:DEC-008-element-views] point 2). Below, "the product's element" is written as its number and name, `el-004-spares-drawer`, never with the product's id.
 
@@ -328,11 +330,10 @@ Everything drawn stands in one `svg` tag, the drawing, 1600 units wide and of an
 - **In the markup, never from a script:** every attribute above but `data-state`. A script may move, show or restyle what is marked, and draw marks inside a part, a view or an annotation (point 2).
 - **Placing a view.** The part's `transform` says where its view stands, its size, its tilt and whether it is mirrored, and a `clip-path` on the part hides what stands behind something else, as the counter hides the mechanic's legs. Beside its view, a part may hold marks that only this scene has, such as the van's shadow. A view in front is filled with the paper, so what is behind it does not show.
 - **The page's own names.** A page styles its marks by classes of its own. Class names that begin with `sketch-outline`, `sketch-steps` or `sketch-high` are the shipped script's.
+- **How a page begins and ends.** It begins `<!DOCTYPE html>`, `<html>`, `<head>` and ends `</body>`, `</html>`, with nothing between these tags, so that what the save puts in comes first and last.
 - **What the save adds.** The page carries no policy, no outline and none of the elements' words: the save puts them in. The words stand in a `<script type="application/json" data-outline-words>`, an object that holds, under each element's number, such as `el-004`, its `purpose` and its `how-it-works`. The shipped script and style also size the page, its body and the drawing, and lay them out at the width of the device, so a page needs no `viewport` of its own, and one it has is overwritten.
 
 ### A view that can be placed
-
-This part, too, is for whoever writes a sketcher. If you only ask for sketches, skip it.
 
 A view is one `svg` tag right inside its part, with its own `style` and `script` tags, and works wherever it stands because it leans on nothing around it ([product-development:DEC-008-element-views] point 6):
 
@@ -345,7 +346,40 @@ A view is one `svg` tag right inside its part, with its own `style` and `script`
 
 ### What fits
 
-No lettering may stand too small to read, and no view much smaller or larger than it was drawn. The capability keeps the limits in one place, [`sketching/limits.yaml`](sketching/limits.yaml) ([product-development:DEC-008-element-views] point 4).
+No lettering may stand too small to read, and no view much smaller or larger than it was drawn. The capability keeps the limits in one place, [`sketching/limits.yaml`](sketching/limits.yaml), each with a small allowance beside it, since two machines measure a hair apart ([product-development:DEC-008-element-views] point 4).
+
+### Checking a page
+
+Say a sketcher drew the booking screen, but left out the slot picker you asked for, and one label names a part by its old name. The check lists both, each with its line and the part it concerns, and writes nothing ([product-development:DEC-007-sketching-elements] point 8):
+
+`pkit product sketch check bike-repair--rq-001-booking-screen --from .agent-workspace/product-development/sketches/booking-screen`
+
+- **What it reads.** The request, the element tree as it now stands, and the sketcher's folder. A sketcher makes one of its own in `.agent-workspace/product-development/sketches/`, with its page, `page.html`, and its hand-back document, `hand-back.yaml`.
+- **From the page's text alone.** It puts the page together as the save would write it, and does not open it, and says so each time. So what only an open page shows is not found: lettering too small to read, a part that never appears, a script that fails, or a size that a style or a script sets, since it reads sizes from the `transform` attributes.
+- **Everything at once.** It lists all it finds and exits 1, and exits 0 where it finds nothing.
+
+| Label | What it finds |
+|---|---|
+| `outside` | What loads from an address outside the page, or names one, in a tag, a style or a script. A form, a base address, and a policy or a refresh of the page's own. |
+| `script` | A script that plainly loads, connects, sends or moves the page away, such as `fetch(...)`, `window.open(...)` or `location = ...`. |
+| `unmarked` | A thing drawn outside every part, annotation and ground, or beside the drawing, and a second ground in one scene. |
+| `missing` | An element the request names that no part, or no view, shows, and an annotation or a behaviour note it holds that the page does not draw. |
+| `part` | A part with no name or no element, one that gives its element an earlier name, and one that shows an element the request does not bring, the product does not hold, or you retired. |
+| `name` | A part's name that is not its element's, stands twice in one sketch, frame or view, or is not numbered in turn: `repair-van`, `repair-van-2`, `repair-van-3`. |
+| `label` | A label whose words are not its element's name, or whose element no part there shows. |
+| `annotation` | An annotation with no number, or one the request does not hold. |
+| `note` | A behaviour note the request does not hold, one whose words or elements differ from the request's, and one that names an element the page does not show. |
+| `frame` | A storyboard's frames out of order, one without a caption, a part outside every frame, and a page whose kind is not the one asked for. |
+| `view` | A view of another element than its part's, one that is not right inside a part, a second one in a part, a code not made of this request's number and its element's, and one code on two different drawings. |
+| `placed` | A view placed smaller or larger than the limits let it be, through all that holds it, one tilted that does not say it is flat, and one mirrored while it carries lettering. It names the size and the limit. |
+| `inside` | In a view: a label, an annotation, a note, a frame or an `id`; a part whose element the view's own does not contain; and a view that is not flat inside one that says it is. |
+| `own-names` | In a view: a class or an animation that does not begin with its code, and a style rule that does not end on one of its own classes. |
+| `page` | A page that does not begin or end as "The markup" above says, holds none or several drawings, uses a class name of the shipped script's, or whose drawing is not 1600 units wide. |
+| `hand-back` | A hand-back document that is missing, or of another shape or request, one that has no words for a view of the page or tells of a view the page does not place, and one that says why nothing was drawn beside a page. |
+
+**What it cannot judge** is whether a script stages or computes the product's rules, whether the drawing reads well, whether a pose or a style fits the scene, and whether the element tree is complete. A script that hides what it does passes too: what holds a page is the policy the save puts in.
+
+**The hand-back document,** `product-development:sketch-hand-back`, says what the page cannot. It holds the `request`'s id, and under `views`, for each view of the page, by its code, words for what it `shows`, and, where so, the codes of the views it `follows` or was `changed-from`, and what it shows that is `undescribed`. It may hold `suggested-annotations`, each one the sketcher judges would help, and `guessed-names`, each an `element` with a better `name` the sketcher guesses the field uses, all for you to say yes or no to. A sketcher that drew nothing says why under `not-drawn`, and hands back no page. The schema's own example, [`schemas/sketch-hand-back.yaml`](schemas/sketch-hand-back.yaml), shows one.
 
 ### How a product's sketches look
 
@@ -500,6 +534,7 @@ Each answers to `pkit product <command>`; `--help` gives its flags and what it r
 | `sketch request new <product>` | Writes a request for a new sketch with `--slug`, `--kind`, `sketch` or `storyboard`, `--serves` with the id of a shaping point, a variation or the product itself, `--question`, and `--elements` with the elements to draw, one at least; and optionally `--annotation`, once for each, `--note` with a behaviour note's words and then the ids of the elements it names, once for each, and `--sketch-slug` where the sketch's slug is not the request's. Its question lists every element the request brings. May also write the style file, as "How a product's sketches look" above says. Prints its id. Refuses a slug of another form, an id the location does not hold, a record of another product, a note naming no element, and an element "Asking for a sketch" above says it may not name. Your word, asked as above. |
 | `sketch request withdraw <id>` | Withdraws it, with `--why`. Refuses one withdrawn already. Your word, asked as above. |
 | `sketch request record-start <id>` | Records that the agent `--sketcher` names is started on it. Writes the style file first where the product has none. Starts no agent. Refuses a request withdrawn, or one that can no longer be drawn, as "Asking for a sketch" above says. Your word, asked as above. |
+| `sketch check <request>` | Checks the page a sketcher drew for the request, in the folder `--from`, as "Checking a page" above says, and lists everything wrong with it. Exits 1 where it finds something. Refuses a folder outside `.agent-workspace/product-development/sketches/` or with no page, and a request withdrawn, one no sketcher was started on, and one that can no longer be drawn. Read-only. |
 | `sketch style change <product>` | Replaces the words of one section of how the product's sketches look, `--section` naming its heading, with `--words`. Writes the style file first where the product has none. Refuses a section the style does not have, naming those it has, and words that hold a heading. Your word, asked as above. |
 | `confirm <id> --because <reason>` | Records that a record that needs a look, an intended experience, a quality, a principle use, a product choice or a shaping point, still holds, taking its fingerprints again and keeping your reason, who and the day. With `--study <study>`, for a principle or a factor, records that your verdict on that study, given on an earlier version of it, still holds, so it counts again. A record that needs no look, or a verdict that counts already, is left as it is. Your judgement: asked at a terminal, and needs `--person-decided` off one. |
 
