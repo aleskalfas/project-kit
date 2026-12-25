@@ -1,0 +1,10 @@
+component: claude-code
+kind: none
+body: >
+  Internal. The adapter ships `probe-run-lock.py`, a script a person runs to
+  confirm on a platform what the register of a clone's runs is to rest on, as
+  ADR-100 point 11 asks: that a lock a run holds reads as taken from another
+  command of a session's shell and from a terminal, and as free once the run
+  and its last run command have ended, and that the boot the backbone gives
+  reads the same from each. It starts no agent. Nothing the adapter runs on an
+  adopter's behalf changes.

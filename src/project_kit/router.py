@@ -478,7 +478,10 @@ def _run_pinned(pin: str, running: str, argv: list[str], environ: MutableMapping
         _notice_pin_unresolved(pin, running, environ)
         return
 
-    completed = subprocess.run([*_pinned_base(pin), *argv], env=env)
+    # `close_fds=False` hands on each descriptor the caller passed this command, as
+    # route 1's exec does, such as the lock `pkit agents run` holds (ADR-125 point 1).
+    # This process's own descriptors stay behind (PEP 446).
+    completed = subprocess.run([*_pinned_base(pin), *argv], env=env, close_fds=False)
     sys.exit(completed.returncode)
 
 
