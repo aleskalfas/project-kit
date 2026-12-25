@@ -47,6 +47,7 @@ REFUSED = (
     ".vscode/settings.json",
     "packages/one/.claude/agents/builder.md",
     "packages/one/.vscode/settings.json",
+    ".idea/pyproject.toml",
 )
 
 
@@ -135,6 +136,61 @@ def test_a_file_a_bundle_reads_is_in_the_copy_wherever_it_lies(repo: AdopterRepo
     (finding,) = document["findings"]
     assert (code, finding["rule"]) == (1, "unreadable")
     assert ".mcp.json" in finding["message"]
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_bundle_with_no_file_to_check_asks_nothing_of_the_copies(
+    make_adopter_repo: MakeAdopterRepo,
+) -> None:
+    """The Python bundle has no file here, and a file of its environment lies where the
+    copies leave it out. The project's own bundle is judged as though it were alone."""
+    repo = make_adopter_repo(
+        capabilities=("project-management", "software-engineering", "software-engineering-python"),
+        prepare=commit_install,
+    )
+    repo.commit("the harness's and the editor's files", dict.fromkeys(REFUSED, "bad\n"))
+    _bundle(repo, ["**/*.txt"])
+    base = repo.commit("a text", {"a.txt": "bad\n"})
+    head = repo.commit("the change", {"a.txt": "bad\nworse, bad\n"})
+    outside = run_check(repo, "--base", base, "--head", head)
+    _confine(repo)
+    code, document, stderr = run_check(repo, "--base", base, "--head", head)
+    found = [(f["rule"], f["file"], f["line"], f["standing"]) for f in document["findings"]]
+    assert found == [("bad", "a.txt", 1, "held"), ("bad", "a.txt", 2, "new")], stderr
+    assert (code, document) == outside[:2]
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.parametrize(
+    "links",
+    [
+        {"docs/style.md": "../.claude/commands/style.md"},
+        {"docs/style.md": "../ours/style.md", "ours": ".claude/commands"},
+        {
+            "docs/style.md": "../.vscode/style.md",
+            ".vscode/style.md": "../.claude/commands/style.md",
+        },
+    ],
+    ids=["to a file left out", "through a linked folder", "through a link left out"],
+)
+def test_a_covered_file_that_links_to_one_left_out_is_read_at_the_base(
+    repo: AdopterRepo, links: dict[str, str]
+) -> None:
+    """The change writes a file of its own in the link's place and keeps the line the link
+    led to, so the base had that line."""
+    _bundle(repo, ["docs/*.md"])
+    for path, target in links.items():
+        (repo.root / path).parent.mkdir(exist_ok=True)
+        (repo.root / path).symlink_to(target)
+    base = repo.commit("link our style", None)
+    (repo.root / "docs/style.md").unlink()
+    repo.write({"docs/style.md": "bad\nmore\n"})
+    code, document, stderr = run_check(repo, "--base", base)
+    found = [(f["rule"], f["file"], f["line"], f["standing"]) for f in document["findings"]]
+    assert found == [("bad", "docs/style.md", 1, "held")], stderr
+    assert code == 0
 
 
 def test_the_pages_answer_with_the_conventions_wherever_they_lie(repo: AdopterRepo) -> None:

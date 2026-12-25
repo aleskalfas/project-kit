@@ -66,6 +66,11 @@ class Plan:
             self.bundle.id, self.bundle.origin, list(self.files), base_files=list(self.base_files)
         )
 
+    @property
+    def runs(self) -> bool:
+        """Whether the bundle runs: it has a file to check at the head."""
+        return bool(self.files)
+
 
 def plan(
     bundle: bundles_mod.Bundle,
@@ -118,15 +123,16 @@ def plan(
 
 
 def read_from_copies(plans: Iterable[Plan], held: Iterable[str]) -> frozenset[str]:
-    """The paths the bundles that run read from the copies, of those either side holds: the
-    files each is given, the files of its environment, and every file it covers where one of
-    its tools reads the whole program."""
+    """The paths the check reads from the copies, of those either side holds: the files of
+    each plan, whose lines are traced whether or not its bundle runs; and for a bundle that
+    runs, the files of its environment, and every file it covers where one of its tools reads
+    the whole program."""
     given: set[str] = set()
     named: set[str] = set()
     for plan in plans:
-        if not plan.files:
-            continue
         given.update(plan.files, plan.base_files)
+        if not plan.runs:
+            continue
         named.update(plan.bundle.environment)
         if any(tool.get("reads") == "program" for tool in plan.bundle.tools):
             named.update(plan.bundle.covers)

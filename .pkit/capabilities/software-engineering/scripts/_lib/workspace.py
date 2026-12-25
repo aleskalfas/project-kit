@@ -24,7 +24,7 @@ from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 
 from _lib.change import BaseUnreadable
-from _lib.left_out import left_out
+from _lib.left_out import led_to, left_out
 
 #: Where the capability keeps what its runs write, under the agent workspace (COR-046).
 CAPABILITY_WORKSPACE = Path(".agent-workspace") / "software-engineering"
@@ -41,7 +41,8 @@ _COPY_CONFIGURATION = (
 
 class Workspace:
     """The run's own folder under `kind`, the folder of its command's runs. `read` is the
-    paths the command reads from its copies, which no copy leaves out."""
+    paths the command reads from its copies: no copy leaves one out, nor a file of the
+    commit that a link among them leads to."""
 
     def __init__(self, root: Path, kind: str, read: Collection[str] = frozenset()) -> None:
         self.read = read
@@ -75,11 +76,17 @@ class Workspace:
         def git(*step: str, given: str = "") -> str:
             return _git(root, environment, commit, step, given)
 
+        def write(paths: Sequence[str]) -> None:
+            prefix = f"--prefix={target}/"
+            git("checkout-index", "--quiet", prefix, "-z", "--stdin", given="\0".join(paths))
+
         git("read-tree", commit)
-        unwritten = left_out(git("ls-files", "-z").split("\0"), self.read)
-        if unwritten:
-            git("update-index", "--force-remove", "-z", "--stdin", given="\0".join(unwritten))
-        git("checkout-index", "--all", "--quiet", f"--prefix={target}/")
+        paths = [path for path in git("ls-files", "-z").split("\0") if path]
+        unwritten = set(left_out(paths, self.read))
+        write([path for path in paths if path not in unwritten])
+        while linked := led_to(target, self.read, unwritten):
+            write(linked)
+            unwritten.difference_update(linked)
         index.unlink(missing_ok=True)
         return target
 

@@ -507,7 +507,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 - **The base:** `--base`, or the default branch where it names none. The working tree is compared with the commit where it left the base, its untracked files included. A commit `--head` names is compared with the commit where it left the base's tip.
 - **The head:** the working tree, or the commit `--head` names, which the check copies into `.agent-workspace/software-engineering/check-runs/` and removes when done.
-- **The base's side:** a copy of the commit where the head left the base, in the same folder. The head's files of each bundle's environment take the place of its own. What the copy holds is under [What a copy of a commit holds](#what-a-copy-of-a-commit-holds), below.
+- **The base's side:** a copy of the commit where the head left the base, in the same folder. For each bundle that has a file to check, the head's files of its environment take the place of the base's. What the copy holds is under [What a copy of a commit holds](#what-a-copy-of-a-commit-holds), below.
 - **What a bundle is given:** one document on its standard input for each side, with these keys. A touched file of a bundle's environment, such as `pyproject.toml`, has the bundle check every file the bundle covers, on both sides.
   - `side`: `head` or `base`.
   - `tree`: the absolute path of the tree under check.
@@ -547,7 +547,14 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
 
 They are left out inside the sandbox and outside it, so both give one answer, save for a file the check reads (below).
 
-**A file the check reads is never left out.** The check reads each file a bundle is given and each file of its environment. It also reads each file a bundle covers, where one of its tools reads the whole program. Where such a file lies at one of these paths, as where a project's bundle checks `.mcp.json`, the check judges it outside the sandbox. Inside, it cannot be copied, so the check fails with an `unreadable` finding that names it: run the check outside the sandbox.
+**A file the check reads is never left out.** The check reads:
+
+- each touched file a bundle covers, or every file it covers where the change touches its environment
+- for a bundle that has a file to check, each file of its environment
+- each file such a bundle covers, where one of its tools reads the whole program
+- each file of the commit that a link among these leads to
+
+Such a file may lie at one of the paths above, as where a project's bundle checks `.mcp.json`. Outside the sandbox, the check judges it. Inside, it cannot be copied, so the check fails with an `unreadable` finding that names it: run the check outside the sandbox.
 
 ### The comparison with the base
 
