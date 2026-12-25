@@ -1,0 +1,7 @@
+component: living-docs
+kind: none
+body: >
+  The Claude Code adapter's README captures Claude Code's changelog, and the
+  harness's own description of its built-in privacy plugin (#3912), as
+  sources in living-docs' project tier. The project tier is this repository's
+  own and never ships, so no surface moves.
