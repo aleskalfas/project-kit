@@ -3,10 +3,12 @@
 - **The folder** lies under the capability's name (COR-046), in a folder of the command's
   own, and is named for the run's process. It is removed when the run ends, and each run
   first removes the folders that runs no longer running left there (`Workspace`).
-- **A copy of a commit** holds every file of its tree (`copy_of`). It is written through an
-  index of its own, so the repository's index, its working tree and its refs stay as they
-  are. `git archive` is not used, since a project's `export-ignore` attribute leaves files
-  out of it, such as a `docs/` folder that holds the project's files for its data points.
+- **A copy of a commit** holds every file of its tree (`copy_of`), but those a confined
+  session may not write and the command does not read (`_lib.left_out`). It is written
+  through an index of its own, so the repository's index, its working tree and its refs
+  stay as they are. `git archive` is not used, since a project's `export-ignore` attribute
+  leaves files out of it, such as a `docs/` folder that holds the project's files for its
+  data points.
 - **A link is copied as the commit holds it,** so it may lead out of the copy. A file is
   written into a copy through `_lib.links`, which follows none.
 - **Nothing is fetched and nothing of the repository's is run:** no hook starts, and a file
@@ -18,9 +20,11 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 
 from _lib.change import BaseUnreadable
+from _lib.left_out import left_out
 
 #: Where the capability keeps what its runs write, under the agent workspace (COR-046).
 CAPABILITY_WORKSPACE = Path(".agent-workspace") / "software-engineering"
@@ -36,9 +40,11 @@ _COPY_CONFIGURATION = (
 
 
 class Workspace:
-    """The run's own folder under `kind`, the folder of its command's runs."""
+    """The run's own folder under `kind`, the folder of its command's runs. `read` is the
+    paths the command reads from its copies, which no copy leaves out."""
 
-    def __init__(self, root: Path, kind: str) -> None:
+    def __init__(self, root: Path, kind: str, read: Collection[str] = frozenset()) -> None:
+        self.read = read
         self.runs = root / CAPABILITY_WORKSPACE / kind
         self.folder = self.runs / str(os.getpid())
 
@@ -65,28 +71,39 @@ class Workspace:
         target.mkdir()
         index = self.folder / f"{name}.index"
         environment = {**os.environ, "GIT_INDEX_FILE": str(index), "GIT_LFS_SKIP_SMUDGE": "1"}
-        configured = [word for setting in _COPY_CONFIGURATION for word in ("-c", setting)]
-        for step in (
-            ["read-tree", commit],
-            ["checkout-index", "--all", "--quiet", f"--prefix={target}/"],
-        ):
-            done = subprocess.run(
-                ["git", *configured, *step],
-                cwd=root,
-                env=environment,
-                capture_output=True,
-                text=True,
-                errors="replace",
-                check=False,
-            )
-            if done.returncode != 0:
-                detail = done.stderr.strip().splitlines()
-                raise BaseUnreadable(
-                    f"the files of {commit} cannot be copied"
-                    + (f": {detail[-1]}" if detail else "")
-                )
+
+        def git(*step: str, given: str = "") -> str:
+            return _git(root, environment, commit, step, given)
+
+        git("read-tree", commit)
+        unwritten = left_out(git("ls-files", "-z").split("\0"), self.read)
+        if unwritten:
+            git("update-index", "--force-remove", "-z", "--stdin", given="\0".join(unwritten))
+        git("checkout-index", "--all", "--quiet", f"--prefix={target}/")
         index.unlink(missing_ok=True)
         return target
+
+
+def _git(
+    root: Path, environment: Mapping[str, str], commit: str, step: Sequence[str], given: str
+) -> str:
+    """git's output for `step`, one of copying `commit`, under the copy's configuration, with
+    `given` on its input. A path that is not UTF-8 passes through it unchanged."""
+    configured = [word for setting in _COPY_CONFIGURATION for word in ("-c", setting)]
+    done = subprocess.run(
+        ["git", *configured, *step],
+        cwd=root,
+        env=environment,
+        input=os.fsencode(given),
+        capture_output=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        detail = done.stderr.decode("utf-8", errors="replace").strip().splitlines()
+        raise BaseUnreadable(
+            f"the files of {commit} cannot be copied" + (f": {detail[-1]}" if detail else "")
+        )
+    return os.fsdecode(done.stdout)
 
 
 def _running(name: str) -> bool:

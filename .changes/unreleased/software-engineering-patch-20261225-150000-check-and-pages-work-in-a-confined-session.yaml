@@ -1,0 +1,11 @@
+component: software-engineering
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit software-engineering check` and `pages` work inside Claude Code's
+  sandbox. Each copies a commit's files into the agent workspace, and the
+  sandbox refuses a write to paths such as `.claude/agents/` there, so `pages`
+  answered `unresolved` and `check` failed with `unreadable`. The copy now
+  leaves out the files at those paths, inside the sandbox and outside it, save
+  one the command reads. The README names them.

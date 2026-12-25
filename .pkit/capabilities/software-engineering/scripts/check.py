@@ -244,7 +244,8 @@ def _run_bundles(
     head_environment = [p for p in every_head if patterns.matches_any(p, environment)]
     base_environment = [p for p in every_base if patterns.matches_any(p, environment)]
     scope = _scope(plans, touched, changed)
-    with Workspace(root, "check-runs") as workspace:
+    read = judge.read_from_copies(plans, {*every_head, *every_base})
+    with Workspace(root, "check-runs", read) as workspace:
         head_tree = root if head.commit is None else workspace.copy_of(root, head.commit, "head")
         base_tree = workspace.copy_of(root, base_commit, "base")
         texts = _read(scope, head_tree, base_tree, {*head_environment, *base_environment})

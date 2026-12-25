@@ -117,6 +117,22 @@ def plan(
     )
 
 
+def read_from_copies(plans: Iterable[Plan], held: Iterable[str]) -> frozenset[str]:
+    """The paths the bundles that run read from the copies, of those either side holds: the
+    files each is given, the files of its environment, and every file it covers where one of
+    its tools reads the whole program."""
+    given: set[str] = set()
+    named: set[str] = set()
+    for plan in plans:
+        if not plan.files:
+            continue
+        given.update(plan.files, plan.base_files)
+        named.update(plan.bundle.environment)
+        if any(tool.get("reads") == "program" for tool in plan.bundle.tools):
+            named.update(plan.bundle.covers)
+    return frozenset(given.union(path for path in held if patterns.matches_any(path, named)))
+
+
 def report_excluded(report: rep.Report, plan: Plan) -> None:
     """Each touched file an exclusion leaves out of the bundle, or out of one of its tools,
     reported as excluded, never as checked."""
