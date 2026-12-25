@@ -12,9 +12,11 @@ fold of its own:
     renews its claim on a Task ([project-management:DEC-059-topology-of-seats]
     point 9);
   * the state-issue seam (``_lib/state_issues``, [pkit:ADR-071] point 5):
-    ``state-claim``, ``state-release``, ``state-force-release`` and
-    ``state-session`` on a state issue ([project-management:DEC-058-state-issues],
-    [project-management:DEC-084-seat-session-address] point 1).
+    ``state-claim``, ``state-release``, ``state-force-release``,
+    ``state-session``, ``state-pace`` and ``state-pace-clear`` on a state issue
+    ([project-management:DEC-058-state-issues],
+    [project-management:DEC-084-seat-session-address] point 1,
+    [project-management:DEC-082-pace-of-subagents] point 6).
 
 Each seam names its event types and their payload, here in :data:`EVENT_TYPES`
 and in the capability's ``audit-log`` schema. Neither builds a stamp itself.
@@ -135,6 +137,20 @@ EVENT_TYPES: dict[str, EventType] = {
             STATE_ISSUE,
             ("key", "clone", "name", "machine", "address", "process", "id"),
             ("key", "clone", "name", "machine"),
+            "🪑",
+        ),
+        EventType(
+            "state-pace",
+            STATE_ISSUE,
+            ("key", "value", "setter", "seat", "clone", "forced", "id"),
+            ("key", "value", "setter"),
+            "🪑",
+        ),
+        EventType(
+            "state-pace-clear",
+            STATE_ISSUE,
+            ("key", "whose", "setter", "seat", "clone", "forced", "id"),
+            ("key", "whose", "setter"),
             "🪑",
         ),
     )
@@ -277,10 +293,30 @@ def _state_payload(ev: Event) -> str:
             f"{code(_shown(ev, 'key'))} · clone {code(_shown(ev, 'clone'))}"
             f" · session {code(_shown(ev, 'name'))} on {code(_shown(ev, 'machine'))}"
         )
+    if ev.type in ("state-pace", "state-pace-clear"):
+        return _pace_payload(ev)
     return (
         f"{code(_shown(ev, 'key'))} · clone {code(_shown(ev, 'clone'))}"
         f" at {_shown(ev, 'place') or 'an unnamed place'}"
     )
+
+
+def _pace_payload(ev: Event) -> str:
+    """A setting or a clear of a seat's pace, with its setter: a person, or the
+    directing seat, each with its clone's key where the event names one."""
+    if ev.type == "state-pace":
+        said = f"pace {code(_shown(ev, 'value'))}, set by "
+    elif ev.get("whose") == "person":
+        said = "the person's pace cleared by "
+    else:
+        said = "the directing seat's pace cleared by "
+    seat = _shown(ev, "seat")
+    said += f"the seat {code(seat)}" if seat else "a person"
+    if _shown(ev, "clone"):
+        said += f" · clone {code(_shown(ev, 'clone'))}"
+    if ev.get("forced"):
+        said += " · by force"
+    return f"{code(_shown(ev, 'key'))} · {said}"
 
 
 def one_line(value: str) -> str:

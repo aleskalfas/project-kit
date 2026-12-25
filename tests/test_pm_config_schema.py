@@ -403,6 +403,29 @@ def test_milestone_close_trigger_is_a_closed_set(
     assert _errors(validator, doc)
 
 
+@pytest.mark.parametrize(
+    ("value", "valid"),
+    [
+        pytest.param("off", True, id="off"),
+        pytest.param(1, True, id="one"),
+        pytest.param(12, True, id="twelve"),
+        pytest.param("max", True, id="max"),
+        pytest.param(0, False, id="zero"),
+        pytest.param(-1, False, id="negative"),
+        pytest.param(1.5, False, id="a-fraction"),
+        pytest.param("4", False, id="a-number-as-text"),
+        pytest.param("many", False, id="an-unknown-word"),
+        pytest.param(True, False, id="true"),
+        pytest.param(None, False, id="nothing"),
+    ],
+)
+def test_the_ceiling_is_off_a_whole_number_of_at_least_one_or_max(
+    validator: Draft202012Validator, value: Any, valid: bool
+) -> None:
+    """DEC-082 point 1."""
+    assert (_errors(validator, {**_minimal(), "subagents": value}) == []) is valid
+
+
 def test_mesh_peer_must_be_a_github_uri(validator: Draft202012Validator) -> None:
     """`check-mesh` exits with a usage error on any other form."""
     doc = _minimal() | {"mesh_peers": ["https://github.com/owner/repo"]}

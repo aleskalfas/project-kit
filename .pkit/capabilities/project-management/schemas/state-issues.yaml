@@ -31,12 +31,16 @@ view:
 
 # The event types a state issue's log holds. A session's event records the
 # session that runs a seat's loop ([project-management:DEC-081-delegation-between-seats]
-# point 4, [project-management:DEC-084-seat-session-address] point 1).
+# point 4, [project-management:DEC-084-seat-session-address] point 1). A pace's
+# events set and clear a seat's pace, a part of the seat's state folded apart from
+# its holder ([project-management:DEC-082-pace-of-subagents] point 6).
 events:
   - "[audit-log:state-claim]"
   - "[audit-log:state-release]"
   - "[audit-log:state-force-release]"
   - "[audit-log:state-session]"
+  - "[audit-log:state-pace]"
+  - "[audit-log:state-pace-clear]"
 
 # Kinds of state. Lookup by id, the marker's `kind`.
 #

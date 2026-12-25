@@ -26,7 +26,7 @@ for path in (SCRIPTS, TESTS):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from _lib import audit_log, issue_list, provenance  # noqa: E402
+from _lib import audit_log, issue_list, pace, provenance  # noqa: E402
 from _lib import state_issues as si  # noqa: E402
 
 from pm_state_issue_fakes import FakeRepo  # noqa: E402
@@ -771,6 +771,8 @@ def test_construction_every_write_comes_from_the_seams_constructors() -> None:
     repo.issues[number].state = "CLOSED"
     si.claim(number, "seat", "planner", ME, run)
     si.record_session(number, "seat", "planner", ME, LOOP, run)
+    si.record_pace(number, "seat", "planner", pace.Act(pace.PERSON, value="2"), run)
+    si.record_pace(number, "seat", "planner", pace.Act(pace.PERSON, whose=pace.PERSON), run)
     si.release(number, "seat", "planner", ME, run)
     si.claim(number, "seat", "planner", OTHER, run)
     si.force_release(number, "seat", "planner", BOB, "stale", run)
