@@ -29,6 +29,8 @@ from ruamel.yaml import YAML
 from ruamel.yaml.constructor import SafeConstructor
 from ruamel.yaml.error import MarkedYAMLError, YAMLError
 
+from _lib.names import quoted, yaml_value
+
 #: The one YAML version the capability reads.
 YAML_VERSION = "1.2"
 
@@ -187,9 +189,10 @@ def _check_json_value(value: Any, where: str, at: str = "") -> None:
     if isinstance(value, Mapping):
         for key, item in value.items():
             if not isinstance(key, str):
+                named = "" if yaml_value(key) is None else ", or where it is a name, give another"
                 raise ReadError(
-                    f"{where}{at or 'the document'} has the key {key!r}, which is not text: "
-                    f"quote it"
+                    f"{where}{at or 'the document'} has the key {quoted(key)}, which is not "
+                    f"text: quote it{named}"
                 )
             _check_json_value(item, where, f"{at}/{key}")
         return
