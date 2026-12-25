@@ -682,9 +682,15 @@ def test_a_window_a_click_opens_is_closed_and_the_page_goes_on(real: Any) -> Non
         page._answer("Input.dispatchMouseEvent", type=kind, x=99, y=99, button="left", clickCount=1)
     let_run(page, lambda: bool(page.tried))
     assert page.tried == [browser.Tried(browser.WINDOW_OPENED, "about:blank")]
-    targets = real._started.call("Target.getTargets")["targetInfos"]
-    tabs = [each["browserContextId"] for each in targets if each["type"] == "page"]
-    assert tabs.count(page._context) == 1
+
+    def windows() -> int:
+        targets = real._started.call("Target.getTargets")["targetInfos"]
+        tabs = [each["browserContextId"] for each in targets if each["type"] == "page"]
+        return tabs.count(page._context)
+
+    # The browser closes the window in its own time, after it is named.
+    let_run(page, lambda: windows() == 1)
+    assert windows() == 1
     assert page.ask("() => 'goes on'") == "goes on"
 
 
