@@ -292,7 +292,10 @@ def test_a_sketch_has_no_steps_and_a_high_drawing_scrolls(opens: Opens) -> None:
     )
     assert opens(SKETCH, steps) == [False, False, 1600]
     high = SKETCH.replace("0 0 1600 900", "0 0 1600 3200").replace("height:100vh", "")
-    assert opens(high, steps) == [False, True, 1600]
+    # A scroll bar takes room on some systems and lies over the page on others.
+    beside_the_bar = steps.replace(".width]", ".width - document.body.clientWidth]")
+    assert beside_the_bar != steps
+    assert opens(high, beside_the_bar) == [False, True, 0]
 
 
 @real_browser
