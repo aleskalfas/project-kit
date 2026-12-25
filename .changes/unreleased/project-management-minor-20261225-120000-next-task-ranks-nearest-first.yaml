@@ -1,0 +1,12 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit pm next-task --after <N>` takes the ready Task nearest the work just
+  done (DEC-082 point 5). N is the Task whose work freed the slot: the Tasks of
+  its Feature come first, then those of its EPIC, then those of its Milestone,
+  then the rest, by priority within each. This clone's own Tasks still come
+  before the pool's. Which Tasks are ready is reckoned as before, and without
+  `--after` their order is as before. A number that names no Task starts nothing
+  and exits 2, as does `--after` given with `--task`.
