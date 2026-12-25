@@ -71,6 +71,8 @@ pkit:
         - "ADR-122#1"
         - "ADR-122#5"
         - ADR-123
+        - "ADR-125#1"
+        - "ADR-125#2"
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"
@@ -117,6 +119,7 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── _confined_probe_planted.py         # the files that probe plants where the run's shell must read none, and what it saw of them
 ├── _confined_probe_reader.py          # the part that probe copies into its run, which reads files by paths no command names
 ├── _probe_ending.py                   # the part that has that probe clear up as it ends, on a stop signal too
+├── probe-run-lock.py                  # the probe of a run's lock and of the boot the backbone gives; a person runs it, and it starts no agent
 ├── probe-messaging.py                 # the probe of messaging between sessions; a person runs it, never a test
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
@@ -855,6 +858,30 @@ It makes a new scratch folder under `~/.cache` (or `--root`), outside every work
 The sessions it starts shorten the deadline of a held message through `CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS`, so a step waits a minute at most rather than five.
 
 It writes the harness's version and each measurement's result to `results.md` in the scratch folder, or to `--out`: a table of the results, then each measurement's findings and the evidence they rest on. In the file, `<scratch>` stands for the scratch folder and `~` for the home folder, the user's and the machine's names are replaced, and each listing leaves out the rows of sessions outside the probe. Read the results before posting them anywhere, since what the probe replaces is all it knows to replace. The scratch folder keeps the raw evidence as it was, so remove it once done. The results are recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->.
+
+### The probe of a run's lock (`probe-run-lock.py`)
+
+The register of a clone's runs is to tell by a lock that a run goes on, where it cannot read the run's processes ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) points 1 and 2). `probe-run-lock.py` confirms on a platform what that rests on. Three commands share the work, each in a place a reading comes from. In a session, have the agent run the first in the background and then the second, each as a command of its own. Run the third in a terminal of your own. All three run from the same checkout:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-run-lock.py hold
+```
+
+```sh
+python3 .pkit/adapters/claude-code/probe-run-lock.py watch --as session
+```
+
+```sh
+python3 .pkit/adapters/claude-code/probe-run-lock.py watch --as terminal
+```
+
+It starts no agent. `hold` starts a run that holds a lock and passes it to two real `pkit agents run` commands, whose runner is a stub that starts a sleeping program. It then kills the run, the first run command and the last, one at a time. At each step both watchers read the lock and the boot. `hold` ends what it started and prints a verdict on each fact:
+
+- the lock reads as taken from both places while the run or one of its run commands goes on
+- it reads as free from both once the last run command has ended, though what the run commands started goes on
+- `pkit recorded-process boot` gives one boot from both
+
+It exits 0 only when every fact was read and passes. A reading a watcher took from the wrong place, such as the terminal's from a session's shell, counts as not read. The results are kept in `results.md`, in a new folder under `.agent-workspace/run-lock-probe/`, the place `--root` changes. Each command waits up to fifteen minutes for the others, and `--patience` sets another time in seconds.
 
 ### The declaration of a session (`session.yaml`)
 
