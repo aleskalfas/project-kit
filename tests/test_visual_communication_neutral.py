@@ -524,7 +524,7 @@ def compared(root: Path) -> dict[str, tuple[Any, Any]]:
     look taken back to its release's (`with_the_releases_look`), on the foundations being
     built, as their release would show it (`starter.as_released`), and under the brand's
     release on theirs. Each drawing is a document of values and the previews. The brand
-    being built gives `size.line`, which no piece that names no size reads, an order's ends,
+    being built gives `size.line`, which no piece the comparison draws reads, an order's ends,
     which no piece the starter's release draws takes a step of, and the type of a page's
     title, which no component of the starter's release reads (`GIVEN`). Its lead is taken
     back to its body (`TAKEN_BACK`)."""
@@ -550,8 +550,8 @@ def test_each_reference_render_draws_on_the_foundations_being_built_as_on_their_
     starter's release holds, drawn with that release, draws under it on them as under the
     brand's release 1.0.0 on theirs, byte for byte: each preview, but for the foundations'
     version they name, and its values, but for the role `size.site` they add, which the
-    brand gives as wide as its slide on a desktop, `size.line`, which no piece that names
-    no size reads, those of a run's sign and ground, at its smallest space, an order's,
+    brand gives as wide as its slide on a desktop, `size.line`, which no piece the
+    comparison draws reads, those of a run's sign and ground, at its smallest space, an order's,
     whose ends it gives greys of their own and whose text is its neutral family's, the type
     of a page's title, which no component of the starter's release reads, the lead, which
     their deck's lead takes and the comparison takes back to the body, their deck's title,

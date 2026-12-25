@@ -80,6 +80,9 @@ ROLES: dict[str, Any] = {
         "lineHeight": 1.2,
     },
 }
+# The test brand gives the length of a line no value, so it takes the width of a figure, which
+# its default aliases (DEC-008 point 2).
+ROLES["size.line"] = ROLES["size.figure"]
 # The deck's tokens, to which the test brand gives no value, so each takes the shared role its
 # default aliases (DEC-035 point 4): the title the heading, the lead the lead type, which the
 # test brand gives none either, so it takes the body (DEC-072 point 3), and the step of the
