@@ -21,6 +21,9 @@
   killed, and `SIGTERM` to `pkit agents run` stops the runner and its harness;
 - the marker of a run refuses the run before anything is read (ADR-066 point 8);
 - the calls the harness refused are read leniently from the runner's answer;
+- the command holds the lock its caller passes until it ends, where a pin runs
+  another release too, and no process it starts holds it; a lock that cannot be
+  held refuses the run (ADR-125 point 1);
 - the command's document, exits and usage errors.
 
 The confined form, its clone and its check are `tests/test_agent_confinement.py`'s.
@@ -29,6 +32,7 @@ The confined form, its clone and its check are `tests/test_agent_confinement.py`
 from __future__ import annotations
 
 import dataclasses
+import fcntl
 import importlib.util
 import io
 import json
@@ -38,6 +42,7 @@ import stat
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 
@@ -807,3 +812,193 @@ def test_sigterm_stops_the_runner_and_its_harness(
         time.sleep(0.05)
     os.kill(harness, signal.SIGKILL)
     pytest.fail("the harness survived the stop")
+
+
+# --- the caller's lock --------------------------------------------------------------
+
+
+# A runner that starts a program, as a runner starts its harness, then names itself and
+# the command that started it. Both go on after that command is killed.
+_OUTLIVING_RUNNER = """
+import json, os, subprocess, sys, time
+quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+program = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], **quiet)
+seen = os.environ["RUNNER_SEEN"]
+with open(seen + ".part", "w") as stream:
+    json.dump({"command": os.getppid(), "runner": os.getpid(), "program": program.pid}, stream)
+os.replace(seen + ".part", seen)
+time.sleep(60)
+"""
+
+# Stands in for `uvx --from <source> pkit <argument>...`, which runs a release.
+_UVX = """#!/bin/sh
+shift 3
+[ "$1" = --version ] && exit 0
+exec "{python}" -P -m project_kit "$@"
+"""
+
+_RUN_COMMAND = ["-P", "-m", "project_kit"]
+_ROUTED_COMMAND = ["-P", "-c", "from project_kit.router import main; main()"]
+
+
+def _is_free(lock: Path) -> bool:
+    """Whether the lock on `lock` is free, tried as a later command tries it."""
+    descriptor = os.open(lock, os.O_RDONLY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    finally:
+        os.close(descriptor)
+    return True
+
+
+def _comes_free(lock: Path) -> bool:
+    """Whether the lock is free once a process just killed is gone."""
+    for _ in range(200):
+        if _is_free(lock):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def _read_when_written(path: Path, process: subprocess.Popen[bytes]) -> dict[str, int]:
+    for _ in range(600):
+        if path.is_file():
+            return json.loads(path.read_text(encoding="utf-8"))
+        if process.poll() is not None:
+            break
+        time.sleep(0.05)
+    process.kill()
+    _, stderr = process.communicate()
+    pytest.fail(f"the runner never started: {stderr.decode()}")
+
+
+@pytest.mark.process("a lock passed by a descriptor, and freed as a killed process ends")
+@pytest.mark.parametrize(
+    ("command", "caller_took_it"),
+    [(_RUN_COMMAND, True), (_RUN_COMMAND, False), (_ROUTED_COMMAND, True)],
+    ids=["taken-by-the-caller", "only-opened-by-the-caller", "through-a-pinned-release"],
+)
+def test_the_command_alone_holds_its_callers_lock_until_it_ends(
+    make_adopter_repo: MakeAdopterRepo,
+    harness_bin: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    command: list[str],
+    caller_took_it: bool,
+) -> None:
+    root = make_adopter_repo(root=tmp_path / "project").root
+    _sole_runner(root, _OUTLIVING_RUNNER)
+    if command is _ROUTED_COMMAND:
+        (root / ".pkit" / "version-pin").write_text("0.0.1\n", encoding="utf-8")
+        uvx = harness_bin / "uvx"
+        uvx.write_text(_UVX.format(python=sys.executable), encoding="utf-8")
+        uvx.chmod(0o755)
+    for routing in ("PKIT_NO_ROUTE", "PKIT_ROUTED"):
+        monkeypatch.delenv(routing, raising=False)
+    seen = tmp_path / "seen.json"
+    monkeypatch.setenv("RUNNER_SEEN", str(seen))
+    lock = tmp_path / "entry.lock"
+    lock.touch()
+    descriptor = os.open(lock, os.O_RDONLY)
+    if caller_took_it:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    options = ["--folder", str(root), "--limit", "60", "--lock", str(descriptor)]
+    process = subprocess.Popen(
+        [sys.executable, *command, "agents", "run", AGENT, *options],
+        cwd=root,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        pass_fds=[descriptor],
+    )
+    assert process.stdin is not None
+    process.stdin.write(b"Go.")
+    process.stdin.close()
+    process.stdin = None
+    started = _read_when_written(seen, process)
+    try:
+        os.close(descriptor)  # the caller ends
+        if command is _ROUTED_COMMAND:  # and so does the router, which only hands on
+            process.kill()
+            process.wait(timeout=20)
+        assert not _is_free(lock)
+        os.kill(started["command"], signal.SIGKILL)
+        assert _comes_free(lock)
+        for survivor in ("runner", "program"):
+            os.kill(started[survivor], 0)
+    finally:
+        # The runner leads a group of its own, the program it started in it.
+        os.killpg(started["runner"], signal.SIGKILL)
+        process.communicate()
+
+
+@pytest.fixture
+def passed(tmp_path: Path) -> Iterator[dict[str, int]]:
+    """Descriptors as a caller passes them, by what each is on: a free lock's file, one
+    another run holds, and a folder. `own` is one no caller passed."""
+    for name in ("free", "held", "own"):
+        (tmp_path / name).touch()
+    other_run = os.open(tmp_path / "held", os.O_RDONLY)
+    fcntl.flock(other_run, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    names = {"free": "free", "held": "held", "folder": "."}
+    descriptors = {name: os.open(tmp_path / at, os.O_RDONLY) for name, at in names.items()}
+    for descriptor in descriptors.values():
+        os.set_inheritable(descriptor, True)
+    own = os.open(tmp_path / "own", os.O_RDONLY)  # not inheritable, by PEP 446
+    yield {**descriptors, "own": own}
+    for descriptor in (*descriptors.values(), own, other_run):
+        os.close(descriptor)
+
+
+@pytest.mark.parametrize(
+    ("which", "says"),
+    [
+        ("held", "another run holds it"),
+        ("folder", "is no regular file"),
+        ("own", "the caller passed no file at descriptor"),
+    ],
+)
+def test_a_lock_that_cannot_be_held_refuses_the_run(
+    make_adopter_repo: MakeAdopterRepo,
+    tmp_path: Path,
+    passed: dict[str, int],
+    which: str,
+    says: str,
+) -> None:
+    root = make_adopter_repo(root=tmp_path / "project").root
+    ran = tmp_path / "ran"
+    _sole_runner(root, f"open({str(ran)!r}, 'w').close()\n")
+    options = ["--folder", str(root), "--limit", "5", "--lock", str(passed[which]), "--json"]
+    result = CliRunner().invoke(main, ["agents", "run", AGENT, *options], input="Go.")
+    assert result.exit_code == 1, result.output
+    document = json.loads(result.stdout)
+    assert document["ending"] == agent_runs.REFUSED
+    assert says in document["reason"]
+    assert not ran.exists()
+
+
+def test_the_runners_request_names_no_lock(
+    make_adopter_repo: MakeAdopterRepo, tmp_path: Path, passed: dict[str, int]
+) -> None:
+    """A runner refuses a request with a key it does not know."""
+    root = make_adopter_repo(root=tmp_path / "project").root
+    answer = {"schema_version": 1, "ending": "finished", "exit_code": 0}
+    _sole_runner(
+        root,
+        f"import json, sys\nanswer = {answer!r}\nanswer['output'] = sys.stdin.read()\n"
+        "print(json.dumps(answer))\n",
+    )
+    run = run_agent(root, _request(tmp_path, lock=passed["free"]))
+    assert run.ending == agent_runs.FINISHED, run.reason
+    assert "lock" not in json.loads(run.output)
+
+
+@pytest.mark.parametrize("descriptor", ["0", "2", "-1"])
+def test_a_standard_stream_is_no_lock(make_adopter_repo: MakeAdopterRepo, descriptor: str) -> None:
+    """The brief comes on standard input, and may be a file."""
+    root = make_adopter_repo().root
+    options = ["--folder", str(root), "--limit", "5", "--lock", descriptor]
+    result = CliRunner().invoke(main, ["agents", "run", AGENT, *options], input="Go.")
+    assert result.exit_code == 2, result.output

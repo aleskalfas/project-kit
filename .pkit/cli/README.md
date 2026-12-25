@@ -13,12 +13,14 @@ pkit:
         - src/project_kit/router.py
         - src/project_kit/cli_render.py
         - src/project_kit/agent_runs.py
+        - src/project_kit/run_lock.py
         - src/project_kit/agent_confinement.py
         - src/project_kit/backbone_folders.py
         - src/project_kit/review_clones.py
         - src/project_kit/harness_session.py
         - src/project_kit/harness_support.py
         - src/project_kit/recorded_processes.py
+        - src/project_kit/system_boot.py
         - src/project_kit/install.py
         - src/project_kit/candidates.py
         - src/project_kit/capabilities.py
@@ -238,6 +240,8 @@ pkit:
         - "ADR-116#6"
         - COR-078
         - ADR-121
+        - "ADR-125#1"
+        - "ADR-125#2"
       artefact:
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#an-undefined-category
@@ -1349,7 +1353,8 @@ With the bounds as they stand, a dry run takes at most `98` seconds, and a landi
 A command that starts an agent never calls a harness ([ADR-066](../../tech-docs/architecture/decisions/ADR-066-unattended-agent-runner.md) point 1). It asks the backbone, and the backbone starts the runner the project's adapter registers, which starts the harness (`src/project_kit/agent_runs.py`). project-management's `review-pr` starts its reviewers this way, and its `fix-drift` the granted fixers, when [its README, "Starting the fixers"](../capabilities/project-management/README.md#starting-the-fixers--fix-drift) says. What the runner owes is in [the adapters README, "The agent runner"](../adapters/README.md#the-agent-runner). How the backbone runs it is the agent-run policy in [the lifecycle reference's manifest schema, "How a registered command is run"](../lifecycle/manifest.md#how-a-registered-command-is-run).
 
 <a id="agents-run-agent---folder-dir----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json"></a>
-### `agents run <agent> (--folder <dir> [--local-settings] | --clone-at <sha> --clone-remote <name> --clone-url <url> --clone-default <branch> [--clone-branch <branch>]... --clone-head-ref <ref> --clone-head <sha> | --commit <sha> --rules-of <capability>:<command> --files-to <dir>) --limit <seconds> [--effort <level>] [--json]`
+<a id="agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json"></a>
+### `agents run <agent> (--folder <dir> [--local-settings] | --clone-at <sha> --clone-remote <name> --clone-url <url> --clone-default <branch> [--clone-branch <branch>]... --clone-head-ref <ref> --clone-head <sha> | --commit <sha> --rules-of <capability>:<command> --files-to <dir>) --limit <seconds> [--effort <level>] [--lock <descriptor>] [--json]`
 
 Runs `<agent>` once, on the brief read from standard input, and ends it at `<seconds>`. Two forms, the first of which may run in a reviewer's clone, with the `--clone-` options in place of `--folder`:
 
@@ -1374,11 +1379,15 @@ Runs `<agent>` once, on the brief read from standard input, and ends it at `<sec
   - **The files.** Then it copies the workspace's regular files to `<dir>`, never the temp folder. It follows no link, and refuses a file with more than one link, an entry a file system may read as `.git`, a name `<dir>` already holds, and what passes 64 MiB in all. What it refuses counts as a breach. Then it removes the clone.
 
 - **The marker.** Inside an agent run, where `PKIT_AGENT_RUN` is set at all, even empty, the command refuses before it reads anything, in both forms (ADR-066 point 8). The runner sets the marker for every process of a run.
+- **`--lock`,** in either form, passes the command the lock of its caller's entry in the register of the clone's runs ([ADR-125](../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) point 1). A later command that cannot read this one's process then tries the lock to tell whether the run goes on. `<descriptor>` is the number, 3 or higher, of a file descriptor the command inherits, open on a regular file.
+  - **Held until the command ends,** however it ends. The lock is `flock`'s, so the caller and each run command it passes the descriptor to hold one lock, free once the last of them has ended.
+  - **Passed to nothing the command starts:** not the runner, the harness or a program they run. In a project pinned to another backbone version, the router hands the descriptor on to that version's command.
+  - **Refused, with `ending` `refused` and the reason,** where the caller passed nothing at that descriptor, where what it passed is no regular file, or where the lock cannot be taken, as where another run holds it. The command never waits for it.
 - **The runner.** The backbone finds the command a registered adapter registers in its `commands:` tree under `run-agent`, through its one lookup of that tree. For a confined run, and a run in a reviewer's clone, it reads that registration, and runs the runner, from the clone. For an unconfined run whose `<dir>` is a project's root, holding the backbone's manifest, it does so from `<dir>`. So a run in a clone at a commit runs that commit's runner, which picks that commit's definition of a shipped agent. Else it does so from the project root. A capability's command of that name is no runner. With none, the run is refused and the reason names the registered adapters. With more than one, it is refused too, until a record says how a project names its harness.
 - **What it passes.** The runner reads the request on its standard input: the agent, the brief, the limit, the effort, and the folder, with the project root as the checkout the local settings come from where `--local-settings` asks, or the confined form's block and the operational rules. A run in a reviewer's clone names the clone as the folder and the project root as that checkout, and adds `seat_permissions`: the project root, whose settings give the run's rules, and the folder beside the clone the runner writes them in. No flag that bypasses permissions reaches any run (ADR-066 point 4). The runner passes only the flags its adapter's README lists.
 - **The bounds.** At the limit the runner ends the harness and the processes still descended from it, as the adapters README says. The backbone gives the runner thirty seconds more to answer, then asks it to stop and kills it two seconds later. `SIGTERM` or `SIGHUP` to the command stops the runner the same way, so a caller that ends the command at its own bound ends the harness too. In a project pinned to another backbone version, the router runs the command through `uvx`, and such a signal to the router does not reach it. The runner still ends the harness at the limit.
 - **Inside a command the backbone runs**, such as a validator or a predicate, the run is refused before anything else. That run's kill asks nothing first, so the harness would outlive it.
-- **Usage errors, exit 2.** An agent name that is not a letter or digit followed by letters, digits, `.`, `_` or `-`; an empty brief, or one holding a NUL character; a folder that does not exist; `--folder` with any confined option, or the confined options not all three; a `--clone-` option with `--folder`, `--local-settings` or a confined option, or without the others but `--clone-branch`; `--local-settings` without `--folder`; a commit that is not a full id the repository holds; a `--rules-of` that is not `<capability>:<command>`; a limit outside 1 second to a week; an effort outside `low`, `medium`, `high`, `xhigh`, `max`.
+- **Usage errors, exit 2.** An agent name that is not a letter or digit followed by letters, digits, `.`, `_` or `-`; an empty brief, or one holding a NUL character; a folder that does not exist; `--folder` with any confined option, or the confined options not all three; a `--clone-` option with `--folder`, `--local-settings` or a confined option, or without the others but `--clone-branch`; `--local-settings` without `--folder`; a commit that is not a full id the repository holds; a `--rules-of` that is not `<capability>:<command>`; a limit outside 1 second to a week; an effort outside `low`, `medium`, `high`, `xhigh`, `max`; a `--lock` below 3.
 - **With `--json`**, one line of JSON, keys sorted: `schema_version` (`1`; a reader refuses a version it does not know), `agent`, `runner` (the adapter whose runner ran it, or `null`), `ending`, `exit_code`, `output` (the agent's), `diagnostics` (what the harness wrote on standard error), `reason`, `refused_calls` (the calls the harness refused, where it reports them), `confined` and `refusal_cause` (`run-folder` where a run is refused because the backbone's folder for it cannot be made or written, as from inside a sandbox on Linux, else `null`; a set; a reader reads the key missing, as from a backbone older than it, or a value it does not know, as no cause). A confined run adds `commit`, `check` (`verdict`, `clean`, `breach` or `not-run` ([named no reading](#machine-readable-output)), and its `changes`, one line each; `null` where the run was refused before its clone was made), `files` (the folder its files were copied to, or `null`) and `excluded` (each command run outside the sandbox, as its words). The endings, a set ([named no reading](#machine-readable-output)):
 
 | `ending` | When | `exit_code` |
@@ -1386,7 +1395,7 @@ Runs `<agent>` once, on the brief read from standard input, and ends it at `<sec
 | `finished` | the harness ran and exited | the harness's |
 | `not-started` | the harness, or the runner, could not be started | `null` |
 | `timed-out` | stopped at the limit, by the runner or, past its thirty seconds, by the backbone | `null` |
-| `refused` | refused before it started, with the reason: a run inside an agent run or inside a command the backbone runs, no runner or more than one, a runner whose script is gone or lies outside its adapter's folder, a harness or an agent the runner cannot find, a request the runner does not run; for a confined run, also a clone, a workspace or a record of its state that cannot be made, rules that cannot be held, or a harness that cannot confine it, as its adapter's README says; for a run in a reviewer's clone, also a clone, its workspace or the folder for its rules that cannot be made, a head reference that does not resolve to `--clone-head`, or rules of the project's the runner cannot read | `null` |
+| `refused` | refused before it started, with the reason: a run inside an agent run or inside a command the backbone runs, a caller's lock that cannot be held, no runner or more than one, a runner whose script is gone or lies outside its adapter's folder, a harness or an agent the runner cannot find, a request the runner does not run; for a confined run, also a clone, a workspace or a record of its state that cannot be made, rules that cannot be held, or a harness that cannot confine it, as its adapter's README says; for a run in a reviewer's clone, also a clone, its workspace or the folder for its rules that cannot be made, a head reference that does not resolve to `--clone-head`, or rules of the project's the runner cannot read | `null` |
 | `no-answer` | the runner ended without an answer the backbone can read; whether the harness ran is not known | `null` |
 
 - **Without `--json`**, the agent's output on standard output, and `agent <agent>: <how it ended>` on standard error, with a confined run's check and each command it ran outside the sandbox.
@@ -2805,7 +2814,7 @@ Whether a process that a part of the methodology recorded, and did not start, st
 
 **A name** is the one [`harness session`](#harness-session---reply-address---json) gives a session's process: one line of text, tagged with its form, which holds the process's space, its id and, where it could be read, the start time the operating system fixed when it made the process. Its space is held in a form derived for the repository, from its `origin` remote, the same in every clone of it and with no key, so a name may go on the tracker. A repository with no `origin` gets no name. Only the backbone writes names, reads them or compares them.
 
-Each command reads one JSON request on standard input. A request it refuses, such as one that is no JSON, not of the form below, or holding a name that is no string, prints no document and exits 1, saying why. Without `--json`, each prints a line for people for each answer.
+`read` and `compare` each read one JSON request on standard input. A request they refuse, such as one that is no JSON, not of the form below, or holding a name that is no string, prints no document and exits 1, saying why. Without `--json`, each prints a line for people for each answer. `boot` reads no request.
 
 ### `recorded-process read [--json]`
 
@@ -2827,6 +2836,17 @@ Reads `{"pairs": [[<name>, <name>], ...]}`, and gives `{"schema_version": 1, "pa
 - **`one`:** both names hold one space and one id and, where both hold a start time, one start time;
 - **`two`:** they hold two spaces, two ids, or two start times;
 - **`cannot-tell`:** either is of no form pkit reads, or holds no whole space.
+
+### `recorded-process boot [--json]`
+
+Gives the boot of the system the command runs in, for a record that stays in the clone (ADR-103 point 1, [ADR-125](../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) point 2). A run's lock found free tells that the run ended only within the boot it was entered in, since two systems that share a folder may not see each other's locks. Read-only, offline; exit 0 whenever it answered.
+
+It gives `{"schema_version": 1, "boot", "why"}`:
+
+- **`boot`** is one line of text, to store and compare whole, or `null` where the boot could not be read. It reads the same inside the harness's sandbox and outside it, and starts with the name of its source: on Linux the boot's own identity, on macOS the start time of the system's first process. It needs neither the machine's identity nor an `origin` remote.
+- **`why`** says for people why the boot could not be read, and is `null` where it was.
+
+The boot is no part of a process's name. It is not derived for the repository, so it goes on no tracker. Without `--json`, the command prints the boot's text, or why it could not be read.
 
 **The sets may grow** (ADR-097 point 4): the states, the readings and the answers. A reader takes a state or an answer it does not know as `cannot-tell`, a reading it does not know as no reading, and a `schema_version` it does not know, or no document, as no answer. Each part that asks says what `cannot-tell` means for it, and none acts on it as on `ended` where that would end, replace or free what a live process holds (ADR-103 point 6).
 

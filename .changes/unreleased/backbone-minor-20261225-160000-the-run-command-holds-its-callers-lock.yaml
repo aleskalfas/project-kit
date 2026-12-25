@@ -1,0 +1,17 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit agents run` takes `--lock <descriptor>`, the lock of its caller's entry
+  in the register of a clone's runs, by an open file descriptor it inherits
+  (ADR-125 point 1). It holds the lock until it ends, however it ends, and
+  passes it to nothing it starts, so a later command that cannot see the run's
+  process can try the lock to tell whether the run goes on. A project pinned to
+  another release hands the descriptor on to that release's command. A lock
+  that is no regular file or cannot be held refuses the run, saying why.
+  `pkit recorded-process boot [--json]` gives the boot of the system a command
+  runs in, by a source that reads the same inside the harness's sandbox and
+  outside it, or why it could not be read (ADR-103 point 1). A process's name
+  is unchanged. Nothing passes the lock or keeps the boot yet. The CLI and
+  adapters references say so.
