@@ -50,8 +50,8 @@ roles:
   # slide, since a desktop page fills a screen as a slide does (DEC-004 point 7).
   size.site: {type: dimension, default: '{size.slide}'}
   # The length of a line of text, at most, which a web part caps its text at, and the figure
-  # its caption: a brand that gives it no value caps a line at its figure's width (DEC-008
-  # point 2).
+  # its caption and its source: a brand that gives it no value caps a line at its figure's
+  # width (DEC-008 point 2).
   size.line: {type: dimension, default: '{size.figure}'}
   # The lengths of a run's sign and ground (DEC-036 point 3): the gap between a sign and
   # the run's first character, the room a ground leaves at each end of its span, and the

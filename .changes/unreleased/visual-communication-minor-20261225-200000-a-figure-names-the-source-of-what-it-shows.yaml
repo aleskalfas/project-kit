@@ -1,0 +1,19 @@
+component: visual-communication
+kind: minor
+custom:
+  category: Added
+body: >
+  A figure names the source of what it shows, or marks it as an example (#4017).
+  The figure of the foundations' version being built, 1.2.0, takes an optional
+  field `source` beside `caption`, a line in the content's own words, given in
+  each language. It stands under the caption, on lines of its own at the
+  caption's left edge, no line longer than `size.line`, and where the caption
+  would where there is none. The figure writes no word of its own before it. A
+  figure that gives none draws as before. The skill's step for writing a piece's
+  content now asks whoever asked for an explaining piece for the source of a
+  figure's facts, or whether they are made up, and the graphic-design reviewer
+  names this field as where the fix of a figure with neither belongs. `pkit
+  visual add foundations --being-built` takes the version, and a piece on an
+  earlier one keeps naming its source in the caption. A brand's own drawing of
+  the figure that does not take `source` leaves a figure that gives one to the
+  foundations' own drawing, and the check says so.
