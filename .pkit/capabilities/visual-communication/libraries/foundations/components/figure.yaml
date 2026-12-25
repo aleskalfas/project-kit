@@ -3,9 +3,10 @@ schema_version: 1
 
 status: experimental
 about: >-
-  A figure for a documentation page, one page alone: its diagram, and its caption below
-  it. Its width comes from the brand's figure width, its height from its content. A line of
-  its caption runs no longer than the brand's length of a line.
+  A figure for a documentation page, one page alone: its diagram, then its caption, then
+  its source, each below the one before. Its width comes from the brand's figure width,
+  its height from its content. A line of its caption or its source runs no longer than the
+  brand's length of a line.
 
 fields:
   type: object
@@ -18,6 +19,12 @@ fields:
       type: string
       description: What the figure shows, in a sentence or two.
       x-pkit-prose: true
+    source:
+      type: string
+      description: >-
+        The source of what the figure shows, or a word that it is an example, in the
+        content's own words, such as "Source: the team's 2025 survey".
+      x-pkit-prose: true
 
 # One layout, whose slots are the places the content fills. It holds no slot of pages,
 # so the figure is one page itself.
@@ -26,6 +33,7 @@ layouts:
     slots:
       body: {}
       caption: {}
+      source: {}
 
 parts:
   background:
@@ -44,10 +52,18 @@ parts:
     x: "=body.x"
     y: "=body.bottom + min(caption.height, @space.2)"
     width: "=min(@size.line, body.width)"
+  # A wider gap over it than the caption has tells it from the caption. Without a caption
+  # it stands where the caption would.
+  source:
+    when: source
+    text: {content: source, style: type.body, fill: text-secondary}
+    x: "=body.x"
+    y: "=caption.bottom + min(source.height, @space.2) + min(caption.height, source.height, @space.2)"
+    width: "=min(@size.line, body.width)"
 
 preferred:
   width: "=@size.figure"
-  height: "=caption.bottom + @space.3"
+  height: "=max(caption.bottom, source.bottom) + @space.3"
 
 # The smallest text size of each medium the figure's page is made for (DEC-055 points 2,
 # 3 and 8).
