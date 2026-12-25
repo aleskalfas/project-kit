@@ -411,7 +411,7 @@ The runner writes both lists, and the denies, on every release. A release on whi
 
 **What the privacy plugin does.** `cc-plugin-privacy` refuses a call that gives the person's email address, the signed-in account's or git's, as a client's identity, such as in the `User-Agent` of a web request. By Claude Code's changelog it checks shell commands and the scripts they run, file writes, web fetches and calls to MCP servers, git's address from 2.1.334 on, and switching the plugin off stops the check. On 2.1.358 on macOS, `claude plugin details cc-plugin-privacy@builtin` says it also refuses "a user-tier plugin's own read of the session's identity". What each form of run has of it:
 
-- **A confined run** goes without it, and loses no protection it relies on. It has no tool that fetches from the web, no MCP server and no other plugin, and its shell reaches no host. What that leaves unchecked is under "What stays open" below.
+- **A confined run** goes without it, and loses no protection it relies on. It has no tool that fetches from the web, no MCP server and no other plugin, and a command inside its sandbox reaches no host. What that leaves unchecked is under "What stays open" below.
 - **A working run,** once its form is built (#2290), goes without it too as the runner stands, since the runner ends a run whose start report lists any plugin. A working run's shell reaches the hosts its project lists ([ADR-073](../../../tech-docs/architecture/decisions/ADR-073-builder-runs.md) point 3), so nothing then checks whether a command gives one of them the address.
 - **An unconfined run** has it as the person's and the project's settings leave it: the runner switches no plugin off there.
 
