@@ -350,13 +350,13 @@ No lettering may stand too small to read, and no view much smaller or larger tha
 
 ### Checking a page
 
-Say a sketcher drew the booking screen, but left out the slot picker you asked for, and one label names a part by its old name. The check lists both, each with its line and the part it concerns, and writes nothing ([product-development:DEC-007-sketching-elements] point 8):
+Say a sketcher drew the booking screen, but left out the slot picker you asked for, and one label names a part by its old name. The check lists both, each with its line and the part it concerns ([product-development:DEC-007-sketching-elements] point 8):
 
 `pkit product sketch check bike-repair--rq-001-booking-screen --from .agent-workspace/product-development/sketches/booking-screen`
 
 - **What it reads.** The request, the element tree as it now stands, and the sketcher's folder. A sketcher makes one of its own in `.agent-workspace/product-development/sketches/`, with its page, `page.html`, and its hand-back document, `hand-back.yaml`.
 - **From the page's text alone.** It puts the page together as the save would write it, and does not open it, and says so each time. So what only an open page shows is not found: lettering too small to read, a part that never appears, a script that fails, or a size that a style or a script sets, since it reads sizes from the `transform` attributes.
-- **Everything at once.** It lists all it finds and exits 1, and exits 0 where it finds nothing.
+- **Everything at once.** It lists all it finds, never only the first.
 
 | Label | What it finds |
 |---|---|
@@ -534,7 +534,7 @@ Each answers to `pkit product <command>`; `--help` gives its flags and what it r
 | `sketch request new <product>` | Writes a request for a new sketch with `--slug`, `--kind`, `sketch` or `storyboard`, `--serves` with the id of a shaping point, a variation or the product itself, `--question`, and `--elements` with the elements to draw, one at least; and optionally `--annotation`, once for each, `--note` with a behaviour note's words and then the ids of the elements it names, once for each, and `--sketch-slug` where the sketch's slug is not the request's. Its question lists every element the request brings. May also write the style file, as "How a product's sketches look" above says. Prints its id. Refuses a slug of another form, an id the location does not hold, a record of another product, a note naming no element, and an element "Asking for a sketch" above says it may not name. Your word, asked as above. |
 | `sketch request withdraw <id>` | Withdraws it, with `--why`. Refuses one withdrawn already. Your word, asked as above. |
 | `sketch request record-start <id>` | Records that the agent `--sketcher` names is started on it. Writes the style file first where the product has none. Starts no agent. Refuses a request withdrawn, or one that can no longer be drawn, as "Asking for a sketch" above says. Your word, asked as above. |
-| `sketch check <request>` | Checks the page a sketcher drew for the request, in the folder `--from`, as "Checking a page" above says, and lists everything wrong with it. Exits 1 where it finds something. Refuses a folder outside `.agent-workspace/product-development/sketches/` or with no page, and a request withdrawn, one no sketcher was started on, and one that can no longer be drawn. Read-only. |
+| `sketch check <request>` | Checks the page a sketcher drew for the request, in the folder `--from`, as "Checking a page" above says. Exits 1 where it finds something or refuses, and 0 otherwise. Refuses a folder outside `.agent-workspace/product-development/sketches/` or with no page, and a request withdrawn, one no sketcher was started on, and one that can no longer be drawn. Read-only. |
 | `sketch style change <product>` | Replaces the words of one section of how the product's sketches look, `--section` naming its heading, with `--words`. Writes the style file first where the product has none. Refuses a section the style does not have, naming those it has, and words that hold a heading. Your word, asked as above. |
 | `confirm <id> --because <reason>` | Records that a record that needs a look, an intended experience, a quality, a principle use, a product choice or a shaping point, still holds, taking its fingerprints again and keeping your reason, who and the day. With `--study <study>`, for a principle or a factor, records that your verdict on that study, given on an earlier version of it, still holds, so it counts again. A record that needs no look, or a verdict that counts already, is left as it is. Your judgement: asked at a terminal, and needs `--person-decided` off one. |
 
