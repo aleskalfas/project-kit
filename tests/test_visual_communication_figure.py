@@ -4,8 +4,8 @@ DEC-008 point 2, DEC-022 point 5; #4018).
 - Under a brand that gives `size.line`, as the neutral brand does, no line of a caption of
   two sentences runs past it, in English and in Czech. The caption keeps its left edge at
   the diagram's, and the diagram keeps the figure's whole width between its margins.
-- Under a brand that gives the role no value, the role takes the figure's width, so the
-  caption runs as wide as the diagram.
+- Under a brand that gives the role no value, the role takes the value of `size.figure`,
+  so in a figure that stands alone, as wide as that, the caption runs as wide as the diagram.
 
 Each figure is read and drawn from a project's files, through the pipeline every command
 draws a piece by. Run in this process (`tests/in_process.py`); it starts no `pkit`.
@@ -98,10 +98,11 @@ def test_no_line_of_a_caption_runs_past_the_brands_length_of_a_line(
     assert wide == lengths["size.figure"] - 2 * lengths["space.3"]
 
 
-def test_under_a_brand_that_gives_no_length_of_a_line_a_caption_runs_as_wide_as_the_diagram(
+def test_with_no_length_of_a_line_the_caption_of_a_figure_alone_is_as_wide_as_its_diagram(
     tmp_path: Path,
 ) -> None:
-    """The test brand gives `size.line` no value, so the role takes the figure's width."""
+    """The test brand gives `size.line` no value, so the role takes that of `size.figure`,
+    the width of a figure that stands alone."""
     root = project(tmp_path)
     copy_library(root, TEST_BRAND, "test-brand", "1.0.0")
     listed = {"source": {"kind": "project"}, "versions": {"1.0.0": {"released": False}}}
