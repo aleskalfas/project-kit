@@ -1,0 +1,3 @@
+# yaml-language-server: $schema=../../schemas/source.schema.json
+title: Claude Code's own description of its built-in privacy plugin, as `claude plugin details cc-plugin-privacy@builtin` prints it
+version: "2.1.358"
