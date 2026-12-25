@@ -26,7 +26,7 @@ import pytest
 from tests.in_process import load
 from tests.product_development_browser import VERSION, called, logged, stand_in
 
-(browser,) = load("product-development", "browser")
+browser, browser_folder = load("product-development", "browser", "browser_folder")
 
 PAGE = "<!doctype html><title>a page</title><p id='words'>Some words</p>"
 
@@ -64,7 +64,7 @@ def root(tmp_path: Path) -> Path:
 
 def profiles(root: Path) -> list[Path]:
     """What the module's folder in the agent workspace holds."""
-    folder = root / browser.WORKSPACE
+    folder = root / browser_folder.WORKSPACE
     return list(folder.iterdir()) if folder.exists() else []
 
 
@@ -184,7 +184,18 @@ def test_it_starts_over_a_pipe_in_a_group_of_its_own_with_its_sandbox_on(
     assert not [flag for flag in flags if "--remote-debugging-port" in flag]
     assert not [flag for flag in flags for word in UNSAFE if word in flag.split("=")[0]]
     [profile] = [flag.split("=", 1)[1] for flag in flags if flag.startswith("--user-data-dir=")]
-    assert (root / browser.WORKSPACE).resolve() in Path(profile).parents
+    assert (root / browser_folder.WORKSPACE).resolve() in Path(profile).parents
+
+
+def test_it_is_given_none_of_what_else_the_commands_environment_holds(
+    monkeypatch: pytest.MonkeyPatch, listed: Any, root: Path
+) -> None:
+    monkeypatch.setenv("REGISTRY_TOKEN", "held by the command alone")
+    [program] = listed({})
+    with browser.working(root, passes):
+        pass
+    given = set(logged(program)[0]["environment"])
+    assert "HOME" in given and "REGISTRY_TOKEN" not in given
 
 
 # --- its limits -------------------------------------------------------------------------------
@@ -354,7 +365,7 @@ def test_a_folder_a_cut_off_command_left_is_removed_and_one_in_use_is_kept(
     with browser.working(root, passes):
         assert len(profiles(root)) == 1
         [in_use] = profiles(root)
-        left = in_use.with_name(f"{browser.RUN}left")
+        left = in_use.with_name(f"{browser_folder.RUN}left")
         (left / "profile").mkdir(parents=True)
         with browser.working(root, passes):
             assert not left.exists()
@@ -366,7 +377,7 @@ def test_a_folder_a_cut_off_command_left_is_removed_and_one_in_use_is_kept(
 def test_the_folder_of_a_killed_command_is_free_for_a_later_run(listed: Any, root: Path) -> None:
     """The lock that keeps a folder is the system's, so it goes however its command ends."""
     listed({})
-    folder = root / browser.WORKSPACE / f"{browser.RUN}killed"
+    folder = root / browser_folder.WORKSPACE / f"{browser_folder.RUN}killed"
     folder.mkdir(parents=True)
     holds = (
         "import fcntl, os, sys, time\n"
@@ -384,10 +395,40 @@ def test_the_folder_of_a_killed_command_is_free_for_a_later_run(listed: Any, roo
         assert not folder.exists()
 
 
+@pytest.mark.parametrize("step", ["fcntl.flock", "pathlib.Path.rename"])
+def test_a_folder_that_cannot_be_made_whole_is_not_left(
+    monkeypatch: pytest.MonkeyPatch, listed: Any, root: Path, step: str
+) -> None:
+    [program] = listed({})
+
+    def fails(*_: Any) -> None:
+        raise OSError("no locks here")
+
+    monkeypatch.setattr(step, fails)
+    assert "no locks here" in str(none_works(root))
+    assert profiles(root) == [] and not logged(program)
+
+
+def test_a_folder_a_command_was_cut_off_making_is_removed_once_it_is_old(
+    listed: Any, root: Path
+) -> None:
+    listed({})
+    old, new = (
+        root / browser_folder.WORKSPACE / f"{browser_folder.MAKING}{name}"
+        for name in ("old", "new")
+    )
+    for folder in (old, new):
+        folder.mkdir(parents=True)
+    then = time.time() - 2 * browser_folder.MAKING_SECONDS
+    os.utime(old, (then, then))
+    with browser.working(root, passes):
+        assert new.exists() and not old.exists()
+
+
 def test_nothing_is_kept_or_removed_through_a_link(listed: Any, root: Path, tmp_path: Path) -> None:
     [program] = listed({})
     elsewhere = tmp_path / "elsewhere"
-    kept = elsewhere / Path(browser.WORKSPACE).relative_to(".agent-workspace") / "run-kept"
+    kept = elsewhere / Path(browser_folder.WORKSPACE).relative_to(".agent-workspace") / "run-kept"
     kept.mkdir(parents=True)
     (root / ".agent-workspace").symlink_to(elsewhere)
     assert "link" in str(none_works(root))
@@ -397,32 +438,84 @@ def test_nothing_is_kept_or_removed_through_a_link(listed: Any, root: Path, tmp_
 # --- what a page does -------------------------------------------------------------------------
 
 
+def a_window(session: str, **more: str) -> list[Any]:
+    """What the browser tells of a window the page started, `more` of it among it."""
+    window = {
+        "targetId": session,
+        "type": "page",
+        "url": "",
+        "browserContextId": "context",
+        **more,
+    }
+    told = {"sessionId": session, "targetInfo": window, "waitingForDebugger": True}
+    return ["Target.attachedToTarget", told, False]
+
+
 def test_a_window_that_opens_is_closed_and_a_dialog_is_closed_unanswered(
     listed: Any, root: Path
 ) -> None:
-    window = {
-        "targetId": "new",
-        "type": "page",
-        "url": "about:blank",
-        "browserContextId": "context",
-    }
-    told = {"sessionId": "its own", "targetInfo": window, "waitingForDebugger": True}
     dialog = {"type": "confirm", "message": "Run this command?"}
     [program] = listed(
+        {"events": [a_window("new"), ["Page.javascriptDialogOpening", dialog, True]]}
+    )
+    with browser.working(root, passes) as started:
+        page = started.open(PAGE)
+        page.ask("() => 1")
+        assert page.tried == [browser.Tried(browser.WINDOW_OPENED, "")]
+        assert page.messages == [browser.Message(browser.DIALOG, "Run this command?")]
+    assert called(program, "Target.closeTarget") == [{"targetId": "new"}]
+    assert called(program, "Page.handleJavaScriptDialog") == [{"accept": False}]
+
+
+def test_each_window_is_named_once_however_the_browser_tells_of_it(listed: Any, root: Path) -> None:
+    """One a script or a link opens is told twice, and one a key held on a click opens once."""
+
+    def opened(address: str) -> list[Any]:
+        return ["Page.windowOpen", {"url": address}, True]
+
+    first, second = "https://example.invalid/a", "https://example.invalid/b"
+    listed(
         {
             "events": [
-                ["Target.attachedToTarget", told, False],
-                ["Page.javascriptDialogOpening", dialog, True],
+                a_window("told before its address", openerId="tab"),
+                opened(first),
+                opened(second),
+                a_window("told after its address", openerId="tab"),
+                a_window("told alone"),
             ]
         }
     )
     with browser.working(root, passes) as started:
         page = started.open(PAGE)
         page.ask("() => 1")
-        assert page.tried == [browser.Tried(browser.WINDOW_OPENED, "about:blank")]
-        assert page.messages == [browser.Message(browser.DIALOG, "Run this command?")]
-    assert called(program, "Target.closeTarget") == [{"targetId": "new"}]
-    assert called(program, "Page.handleJavaScriptDialog") == [{"accept": False}]
+        assert [each.address for each in page.tried] == [first, second, ""]
+
+
+def test_a_policy_report_that_lacks_a_field_is_named_as_far_as_it_tells(
+    listed: Any, root: Path
+) -> None:
+    told = {"contentSecurityPolicyViolationType": "kURLViolation"}
+    issue = {"issue": {"details": {"contentSecurityPolicyIssueDetails": told}}}
+    listed({"events": [["Audits.issueAdded", issue, True]]})
+    with browser.working(root, passes) as started:
+        page = started.open(PAGE)
+        page.ask("() => 1")
+        assert [each.kind for each in page.tried] == [browser.REQUEST]
+
+
+def test_a_box_that_cannot_be_measured_is_never_taken_for_one_not_laid_out(
+    listed: Any, root: Path
+) -> None:
+    boxes = {"result": {"type": "object", "subtype": "array", "objectId": "boxes"}}
+    held = {"result": [{"name": "0", "value": {"objectId": "a box"}}]}
+    answers = {"Runtime.callFunctionOn": boxes, "Runtime.getProperties": held}
+    refuses = {"method": "DOM.getContentQuads", "kind": "refuse"}
+    listed({"answers": answers, "fault": refuses})
+    with (
+        pytest.raises(browser.Stopped, match=r"DOM\.getContentQuads"),
+        browser.working(root, passes) as started,
+    ):
+        started.open(PAGE).corners("() => document.querySelectorAll('p')")
 
 
 # --- in a real browser ------------------------------------------------------------------------
