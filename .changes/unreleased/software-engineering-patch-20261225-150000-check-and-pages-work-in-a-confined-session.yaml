@@ -8,4 +8,4 @@ body: >
   sandbox refuses a write to paths such as `.claude/agents/` there, so `pages`
   answered `unresolved` and `check` failed with `unreadable`. The copy now
   leaves out the files at those paths, inside the sandbox and outside it, save
-  one the command reads. The README names them.
+  one the check reads. The README names them.
