@@ -9,10 +9,11 @@
 --section <heading> --words <text> [--person-decided]`: change how a product's sketches look, one
 section of its style file at a time, on the person's yes to its words (DEC-007 point 6), the words
 given replacing the section's whole. The file keeps who and the moment. A product with no style file
-yet gets one first, a copy of the one the capability ships, with its reference drawing, which this
-command never changes. Sketches asked for later follow the change, and earlier ones stay as drawn.
-Refused for a product the location does not hold, a section the style does not have, and words that
-hold a heading. The person's word: asked at a terminal, needed off one."""
+yet gets one first, a copy of the one the capability ships, with its reference drawing, and one
+whose drawing is missing gets that; this command never changes a drawing that stands. Sketches asked
+for later follow the change, and earlier ones stay as drawn. Refused for a product the location does
+not hold, a section the style does not have, and words that hold a heading. The person's word: asked
+at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -72,9 +73,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             files,
             (f"Wrote {wrote}. " if wrote else "")
             + f"Changed the section `{heading}` of how the sketches of `{product}` look: `{rel}`. "
-            f"The reference drawing stays as it was drawn.",
+            f"The reference drawing does not follow it.",
             question=f"Change the section `{heading}` of how the sketches of `{product}` look to "
-            f"read {quoted(words)}, where it reads {quoted(before)}?",
+            f"read {quoted(words)}, where it reads {quoted(before)}?"
+            + (f" It writes {wrote}, too." if wrote else ""),
             decided=args.person_decided,
         )
 

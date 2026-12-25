@@ -146,6 +146,8 @@ def test_words_the_section_holds_already_change_nothing(here: World) -> None:
         ("Thickness", THICKER, "`Lines`"),
         ("Lines", "   ", "--words"),
         ("Lines", "Thin.\n\n## Shading\n\nNone.", "heading"),
+        ("Lines", "# Thin", "heading"),
+        ("Lines", "Thin.\n   ###\nNone.", "heading"),
     ],
 )
 def test_a_change_the_style_cannot_take_is_refused(
@@ -153,6 +155,47 @@ def test_a_change_the_style_cannot_take_is_refused(
 ) -> None:
     ok(here, "sketch_request_new", *asking(), DECIDED)
     assert named in refused(here, "sketch_style_change", *change(section, words), DECIDED)
+
+
+@pytest.mark.parametrize("words", ["Ink is\n#3b3b3b, on\n#fafafa.", "#1 is the outline."])
+def test_a_line_that_begins_with_a_colour_or_a_number_is_no_heading(
+    here: World, words: str
+) -> None:
+    ok(here, "sketch_style_change", *change(words=words), DECIDED)
+    assert f"## Lines\n\n{words}\n\n## Shading" in words_of(here)
+
+
+@pytest.mark.parametrize(
+    ("command", "argv"),
+    [
+        ("sketch_request_new", asking("second-look")),
+        ("sketch_request_record_start", (REQUEST, "--sketcher", "product-sketcher")),
+        ("sketch_style_change", change()),
+    ],
+)
+def test_a_reference_drawing_written_again_is_said(
+    here: World, command: str, argv: tuple[str, ...]
+) -> None:
+    """The words stand, so the drawing beside them alone is written."""
+    ok(here, "sketch_request_new", *asking(), DECIDED)
+    (here.root / DRAWING).unlink()
+    words = words_of(here)
+
+    waiting = here.run(command, *argv)
+    said = ok(here, command, *argv, DECIDED)
+
+    assert waiting.code == 3 and DRAWING in waiting.out
+    assert DRAWING in said
+    if command != "sketch_style_change":
+        assert WORDS not in said and words_of(here) == words
+    assert (here.root / DRAWING).read_bytes() == (SKETCHING / "default-style.html").read_bytes()
+
+
+def test_a_style_whose_drawing_stands_says_nothing_of_it(here: World) -> None:
+    ok(here, "sketch_request_new", *asking(), DECIDED)
+    (here.root / WORDS).unlink()
+    said = ok(here, "sketch_request_new", *asking("second-look"), DECIDED)
+    assert WORDS in said and DRAWING not in said
 
 
 def test_a_style_whose_block_cannot_be_read_is_refused_and_kept(here: World) -> None:

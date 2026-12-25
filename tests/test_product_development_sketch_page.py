@@ -22,14 +22,6 @@ from tests.test_visual_communication_viewing_browser import found_browser, real_
 SKETCHING = pd.CAPABILITY / "sketching"
 REFERENCE = (SKETCHING / "default-style.html").read_text(encoding="utf-8")
 
-#: The policy the save puts first in a page's head (DEC-007 point 1), which the script must run
-#: under.
-POLICY = (
-    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
-    "style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; "
-    "base-uri 'none'\">"
-)
-
 #: How long a browser may take over one page, in seconds.
 PATIENCE = 60
 
@@ -38,22 +30,17 @@ PATIENCE = 60
 
 
 def put_together(page: str, words: dict[str, Any], steps: str) -> str:
-    """`page` with what the save puts into one, and `steps`, JavaScript whose value the test
-    reads, run once the page has loaded."""
-    held = json.dumps(words).replace("<", "\\u003c")
-    style, script = ((SKETCHING / name).read_text(encoding="utf-8") for name in PUT)
-    put = (
-        f'<script type="application/json" data-outline-words>{held}</script>'
-        f"<style>{style}</style><script>{script}</script>"
+    """`page` as the save writes it, the policy its scripts must run under among what that puts in,
+    and `steps`, JavaScript whose value the test reads, run once the page has loaded."""
+    whole = pd.LIB["sketch_page"].put_together(page, words)
+    asks = (
         f"<script>{HELPERS}(async () => {{ let seen; try {{ seen = await (async () => {{ {steps} "
         f"}})(); }} catch (e) {{ seen = {{ stopped: String(e) }}; }} "
         "const said = document.createElement('pre'); said.id = 'seen'; "
         "said.textContent = JSON.stringify(seen); document.body.append(said); })();</script>"
     )
-    return page.replace("<head>", f"<head>{POLICY}", 1).replace("</body>", f"{put}</body>")
+    return whole.replace("</body>", f"{asks}</body>")
 
-
-PUT = ("page.css", "page.js")
 
 #: What the steps of a test use: a wait, the outline's lines as they read, what is lit or picked in
 #: the list and in the drawing, and a mouse event at the middle of a thing.
@@ -313,6 +300,54 @@ def test_the_outline_reads_alike_in_light_and_dark(opens: Opens) -> None:
     assert (light, dark) == (False, True)
     assert in_light == in_dark
     assert in_light[0] == ["rgb(31, 41, 55)", "rgb(255, 255, 255)"]
+
+
+def storyboard(*frames: str) -> str:
+    """A page of frames, each a group that `frames` fills, numbered from 1."""
+    held = "\n".join(f'<g data-frame="{n}">{each}</g>' for n, each in enumerate(frames, 1))
+    return (
+        '<!DOCTYPE html>\n<html lang="en">\n<head><title>Frames</title></head>\n<body>\n'
+        f'<svg data-drawing viewBox="0 0 1600 900">\n{held}\n</svg>\n</body>\n</html>'
+    )
+
+
+@real_browser
+def test_the_outline_passes_over_a_frame_inside_a_view(opens: Opens) -> None:
+    """The check finds such a frame (DEC-008 point 8). A part in it is listed under the part that
+    holds the view, and the page's own frame keeps its own caption."""
+    inner = (
+        '<g data-frame="1"><text data-caption>9. Not the page\'s</text>'
+        f'<g data-part="late-slot" data-element="el-006-late-slot">{box()}</g></g>'
+    )
+    picker = (
+        '<g data-part="slot-picker" data-element="el-003-slot-picker">'
+        f"{view('vw-001-el-003-a', inner)}</g>"
+    )
+    page = storyboard(f"{picker}<text data-caption>1. The rider picks</text>{box(80)}")
+    seen = opens(
+        page,
+        "outline.click(); const listed = rows(); one('.sketch-steps button:last-of-type').click(); "
+        "return [listed, one('.sketch-steps span').textContent];",
+    )
+    assert seen == [
+        ["slot-picker el-003", "  late-slot el-006"],
+        "Frame 1 of 1 — The rider picks",
+    ]
+
+
+@real_browser
+def test_a_frame_that_holds_nothing_leaves_the_drawing_shown_whole(opens: Opens) -> None:
+    page = storyboard(f"<text data-caption>1. The rider books</text>{box()}", "")
+    seen = opens(
+        page,
+        """
+        const drawing = one('[data-drawing]'), next = one('.sketch-steps button:last-of-type'), got = [];
+        const note = () => got.push([drawing.getAttribute('viewBox') === '0 0 1600 900', one('rect').getBoundingClientRect().width > 0]);
+        note(); next.click(); note(); next.click(); note();
+        return [got, one('.sketch-steps span').textContent];
+        """,  # noqa: E501 - each line is one step
+    )
+    assert seen == [[[True, True], [False, True], [True, True]], "Frame 2 of 2 — "]
 
 
 # --- the reference drawing, in the browser ------------------------------------------------------

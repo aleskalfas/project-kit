@@ -28,7 +28,7 @@ from _lib.writes import Files, Refused
 
 #: The exit codes every command shares.
 DONE = 0
-REFUSED = 1
+REFUSED = 1  # what a check that found something ends with too
 USAGE = 2
 ASKED = 3
 
@@ -129,14 +129,16 @@ def real_context(on: date, at: datetime | None = None) -> Context:
     )
 
 
-Run = Callable[[argparse.Namespace, Context], None]
+#: What a command does, and its exit code where it ends otherwise than done, such as a check that
+#: found something.
+Run = Callable[[argparse.Namespace, Context], int | None]
 
 
 def invoke(parser: argparse.ArgumentParser, run: Run, argv: Sequence[str], ctx: Context) -> int:
     """Run the command `run` with `argv`, as `parser` reads it, in `ctx`; its exit code."""
     args = parser.parse_args(list(argv))
     try:
-        run(args, ctx)
+        code = run(args, ctx)
     except Asked as exc:
         print(exc.question, file=ctx.out)
         print(
@@ -148,7 +150,7 @@ def invoke(parser: argparse.ArgumentParser, run: Run, argv: Sequence[str], ctx: 
     except Refused as exc:
         print(f"{parser.prog}: refused: {exc}", file=ctx.err)
         return REFUSED
-    return DONE
+    return DONE if code is None else code
 
 
 def main(parser: argparse.ArgumentParser, run: Run, on: date, at: datetime | None = None) -> int:

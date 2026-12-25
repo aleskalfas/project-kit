@@ -1,6 +1,9 @@
 # The limits a view placed on a sketch is held to (product-development DEC-008 points 2 and 4), in
 # the one place that states them: the check, the README and a sketcher's instructions read them here.
 # They come from a few drawings, and change here alone.
+#
+# Two machines measure a hair apart, so each limit gives way by the `allowance` beside it (DEC-009
+# point 1): what misses a limit by no more than that passes.
 
 # A drawing's width, in the units every size below is measured in.
 drawing-width: 1600
@@ -9,9 +12,17 @@ drawing-width: 1600
 # direction in which it is squeezed most.
 lettering:
   at-least: 13
+  allowance: 0.1
 
 # How large a view may stand beside the size it was drawn at, through every view that holds it. One
 # whose part is marked as far off may stand smaller.
 view-size:
   at-least: 0.7
   at-most: 1.35
+  allowance: 0.005
+
+# How far apart the smallest and the largest a view is stretched may lie, as a share of the larger,
+# before it counts as tilted, which only a flat one may be. The share is itself the allowance: a
+# view that is scaled and turned alone is stretched alike in every direction.
+tilt:
+  at-most: 0.01
