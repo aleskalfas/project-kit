@@ -1,0 +1,9 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit workspace remove` removes a session's files from inside a sandbox that
+  hides the folders above the checkout. It stopped on every path there, saying
+  that `.agent-workspace` cannot be opened. It now passes through those folders
+  without listing them, still following no link.
