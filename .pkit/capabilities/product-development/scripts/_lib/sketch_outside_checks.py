@@ -12,8 +12,15 @@ from _lib import markup, script_uses, stylesheet
 from _lib.markup import Tag
 from _lib.sketch_faults import OUTSIDE, SCRIPT, Fault
 
-#: The names of the SVG and HTML namespaces, which are written as addresses and are none.
-NAMESPACES = ("http://www.w3.org/2000/svg", "http://www.w3.org/1999/xhtml")
+#: The names of the SVG and HTML namespaces, and of those their markup uses for its `xlink:`, `xml:`
+#: and `xmlns:` attributes, which are written as addresses and are none.
+NAMESPACES = (
+    "http://www.w3.org/2000/svg",
+    "http://www.w3.org/1999/xhtml",
+    "http://www.w3.org/1999/xlink",
+    "http://www.w3.org/XML/1998/namespace",
+    "http://www.w3.org/2000/xmlns/",
+)
 
 #: The attributes whose value is an address, on whatever tag they stand.
 _ADDRESSES = frozenset(

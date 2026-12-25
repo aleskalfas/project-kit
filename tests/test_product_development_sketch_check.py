@@ -245,6 +245,16 @@ WRONG = {
         "outside",
         "example.org",
     ),
+    "an older link's address": (
+        SLOT,
+        f'{SLOT}<use xlink:href="https://example.org/slots.svg#a"/>',
+        *("outside", "example.org"),
+    ),
+    "a namespace of another's": (
+        "<svg data-drawing",
+        '<svg xmlns:shop="https://example.org/shop" data-drawing',
+        *("outside", "example.org"),
+    ),
     "a base": ("<title>", '<base target="_top"><title>', "outside", "base"),
     "a policy of its own": (
         "<title>",
@@ -552,6 +562,17 @@ FINE = {
     "a namespace on a tag": (
         "<svg data-drawing",
         '<svg xmlns="http://www.w3.org/2000/svg" data-drawing',
+    ),
+    "the namespaces a drawing's markup uses": (
+        "<svg data-drawing",
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        'xmlns:xml="http://www.w3.org/XML/1998/namespace" data-drawing',
+    ),
+    "an older link to a place in the page": (SLOT, f'{SLOT}<use xlink:href="#hatch"/>'),
+    "a namespace declared by a script": (
+        SCRIPT,
+        "drawing.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:xlink', "
+        "'http://www.w3.org/1999/xlink');",
     ),
     "a picture as data": (
         SLOT,
