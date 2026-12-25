@@ -612,10 +612,6 @@ FINE = {
         ".vw-001-el-002-a-words{",
         ".vw-001-el-002-a > :is(.vw-001-el-002-a-words, .vw-001-el-002-a-line)::before{",
     ),
-    "a part that groups others": (
-        GROUND,
-        f'{GROUND}<g data-part="booking-screen-2" data-element="el-002-booking-screen"></g>',
-    ),
 }
 
 
@@ -644,7 +640,7 @@ def test_a_page_without_a_requested_element_or_with_no_view_of_it(here: World) -
 
     plain = with_change(RIDER, '<path d="M0 0H40"/>')
     [(label, message)] = [each for each in found(here, plain) if each[0] != "hand-back"]
-    assert label == "missing" and "no view" in message and "el-001-stranded-rider" in message
+    assert label == "part" and "no view" in message and "el-001-stranded-rider" in message
 
 
 def test_a_note_whose_element_no_part_shows(here: World) -> None:
@@ -659,6 +655,142 @@ def test_a_note_whose_element_no_part_shows(here: World) -> None:
 def test_a_page_with_no_drawing_says_so_alone(here: World) -> None:
     page = with_change("<svg data-drawing ", "<svg ")
     assert [label for label, _ in found(here, page) if label != "hand-back"] == ["page"]
+
+
+# --- what a part that stands on the page itself holds ---------------------------------------------
+
+VAN = view("vw-001-el-001-a", '<path d="M0 0H90"/>')
+DRAWER = view("vw-001-el-002-a", '<path d="M0 0H30"/>')
+MARK = '<path d="M0 90H80"/>'
+
+
+def part(name: str, *inside: str) -> str:
+    number = {"repair-van": 1, "spares-drawer": 2, "rider": 3}[name]
+    return f'<g data-part="{name}" data-element="el-{number:03d}-{name}">{"".join(inside)}</g>'
+
+
+@pytest.fixture
+def van(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    """A request that asks for a repair van, which contains a spares drawer, and brings no rider."""
+    world = product(tmp_path, monkeypatch, [("repair-van", 0), ("spares-drawer", 1), ("rider", 0)])
+    asked(world, "sketch", ["el-001-repair-van"])
+    return world
+
+
+def found_in(van: World, drawn: str) -> list[Any]:
+    """What the check finds in a page that draws `drawn` alone, with words for each view of it."""
+    codes = sorted(set(re.findall(r'data-view="([^"]+)"', drawn)))
+    told = "".join(f"\n  {code}: {{shows: As drawn}}" for code in codes) or " {}"
+    head = HAND_BACK[: HAND_BACK.index("views:")]
+    page = (
+        "<!DOCTYPE html>\n<html>\n<head><title>Van</title></head>\n"
+        f"<body>\n{BEFORE_DRAWING}{drawn}</svg>\n</body>\n</html>\n"
+    )
+    return found(van, page, f"{head}views:{told}\n")
+
+
+@pytest.mark.parametrize(
+    "drawn",
+    [
+        pytest.param(part("repair-van", MARK, VAN), id="a view with its shadow"),
+        pytest.param(
+            part("repair-van", VAN, part("spares-drawer", DRAWER)), id="a view beside a part"
+        ),
+        pytest.param(part("spares-drawer", part("repair-van", VAN)), id="a part that groups"),
+        pytest.param(
+            part(
+                "spares-drawer",
+                "<title>Van</title><g><a>",
+                part("repair-van", VAN),
+                "</a></g>",
+                '<g data-label data-element="el-001-repair-van"><text>Repair van</text></g>',
+            ),
+            id="a part that groups through plain groups, with a label",
+        ),
+        pytest.param(
+            part("repair-van", VAN.replace("</svg>", part("spares-drawer", MARK) + "</svg>")),
+            id="a part in a view that draws its element itself",
+        ),
+        pytest.param(
+            part("repair-van", VAN.replace("</svg>", part("spares-drawer") + "</svg>")),
+            id="a part in a view that holds nothing",
+        ),
+    ],
+)
+def test_a_part_that_holds_what_it_may_has_nothing_to_mend(van: World, drawn: str) -> None:
+    assert found_in(van, drawn) == []
+
+
+@pytest.mark.parametrize(
+    ("drawn", "label", "named"),
+    [
+        pytest.param(
+            part("repair-van", VAN) + part("spares-drawer", MARK),
+            *("part", ("`spares-drawer`", "a `path` of its own", "`el-002-spares-drawer`")),
+            id="its own marks and no view",
+        ),
+        pytest.param(
+            part("repair-van", VAN, part("spares-drawer", MARK)),
+            *("part", ("`spares-drawer`", "a `path` of its own")),
+            id="the same, in a part of the page's",
+        ),
+        pytest.param(
+            part("spares-drawer", part("repair-van", VAN), f"<g>{MARK}</g>"),
+            *("part", ("`spares-drawer`", "a `path` of its own", "only the parts")),
+            id="its own marks beside the parts it groups",
+        ),
+        pytest.param(
+            part("repair-van", VAN) + part("spares-drawer", "<g><title>Drawer</title></g>"),
+            *("part", ("`spares-drawer`", "nothing", "`el-002-spares-drawer`")),
+            id="nothing at all",
+        ),
+        pytest.param(
+            part("repair-van", MARK),
+            *("part", ("`repair-van`", "a `path` of its own")),
+            id="a requested element's own marks",
+        ),
+        pytest.param(
+            part("repair-van", part("spares-drawer", DRAWER)),
+            *("missing", ("`el-001-repair-van`", "`repair-van` only groups")),
+            id="a requested element that only groups",
+        ),
+        pytest.param(
+            part("repair-van", MARK, DRAWER),
+            *("view", ("`el-001`", "`el-002`")),
+            id="a view of another element",
+        ),
+        pytest.param(
+            part("repair-van", f"<g>{VAN}</g>"),
+            *("view", ("vw-001-el-001-a",)),
+            id="a view set apart from its part",
+        ),
+        pytest.param(
+            part(
+                "repair-van",
+                f'<g class="vw-001-el-001-a" data-view="vw-001-el-001-a">'
+                f"{part('spares-drawer', MARK)}</g>",
+            ),
+            *("view", ("is a `g`",)),
+            id="a view that is no svg",
+        ),
+        pytest.param(
+            part("repair-van", VAN) + part("rider", MARK),
+            *("part", ("`el-003-rider`", "does not bring")),
+            id="an element not brought",
+        ),
+    ],
+)
+def test_one_thing_wrong_in_a_part_is_said_once(
+    van: World, drawn: str, label: str, named: Sequence[str]
+) -> None:
+    [(its, message)] = found_in(van, drawn)
+    assert its == label
+    assert all(each in message for each in named), message
+
+
+def test_a_part_of_a_requested_element_is_not_told_to_only_group(van: World) -> None:
+    [(label, message)] = found_in(van, part("repair-van", MARK, part("spares-drawer", DRAWER)))
+    assert label == "part" and "as a view" in message and "only the parts" not in message
 
 
 # --- the element tree as it stands ----------------------------------------------------------------
@@ -731,6 +863,13 @@ def test_the_reference_drawing_the_capability_ships_passes(storyboard: World) ->
 def test_a_storyboards_frames_are_held(storyboard: World, old: str, new: str, named: str) -> None:
     seen = found(storyboard, with_change(old, new, REFERENCE), TOLD)
     assert [message for label, message in seen if label == "frame" and named in message], seen
+
+
+def test_a_part_that_draws_its_element_itself_in_a_frame_is_found(storyboard: World) -> None:
+    mechanic = '<g data-part="mechanic" data-element="el-002-mechanic"><path d="M0 0V9"/></g>'
+    page = with_change('<g data-frame="2">', f'<g data-frame="2">{mechanic}', REFERENCE)
+    [(label, message)] = found(storyboard, page, TOLD)
+    assert label == "part" and "`f2--mechanic`" in message
 
 
 def test_a_storyboard_with_no_frame_is_none(storyboard: World) -> None:

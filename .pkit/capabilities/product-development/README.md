@@ -315,7 +315,7 @@ Everything drawn stands in one `svg` tag, the drawing, 1600 units wide and of an
 | `data-frame-edge` | a shape in a frame | The line around the frame. |
 | `data-caption` | a text in a frame | The frame's caption. |
 | `data-ground` | a group | The plain ground the scene stands on, one for a sketch or for each frame. It shows none of the product's elements. |
-| `data-part="spares-drawer"` | a group | A part, by its name: its element's, with `-2`, `-3` and so on for each further showing in the same sketch, frame or view. A part may hold parts. |
+| `data-part="spares-drawer"` | a group | A part, by its name: its element's, with `-2`, `-3` and so on for each further showing in the same sketch, frame or view. A part may hold parts. One that stands on the page itself, inside no view, holds a view of its element or only groups other parts. |
 | `data-element="el-004-spares-drawer"` | a part, a label | The product's element it shows. |
 | `data-view="vw-007-el-004-b"` | an `svg` right inside a part | A view, by its code: the number of the request it was drawn for, its element's number, and a letter for each view of that element drawn for that request. |
 | `data-flat` | a view | Its element is flat, as a poster is, so its part may be tilted. |
@@ -363,8 +363,8 @@ Say a sketcher drew the booking screen, but left out the slot picker you asked f
 | `outside` | What loads from an address outside the page, or names one, in a tag, a style or a script. A form, a base address, and a policy or a refresh of the page's own. |
 | `script` | A script that plainly loads, connects, sends or moves the page away, such as `fetch(...)`, `window.open(...)` or `location = ...`. |
 | `unmarked` | A thing drawn outside every part, annotation and ground, or beside the drawing, and a second ground in one scene. |
-| `missing` | An element the request names that no part, or no view, shows, and an annotation or a behaviour note it holds that the page does not draw. |
-| `part` | A part with no name or no element, one that gives its element an earlier name, and one that shows an element the request does not bring, the product does not hold, or you retired. |
+| `missing` | An element the request names that no part shows, or only a part that groups others and holds no view of it, and an annotation or a behaviour note it holds that the page does not draw. |
+| `part` | A part with no name or no element, one that gives its element an earlier name, and one that shows an element the request does not bring, the product does not hold, or you retired. Also a part that stands on the page itself and neither holds a view of its element nor only groups other parts, such as a van's spares drawer drawn as plain lines, or a part that holds nothing. |
 | `name` | A part's name that is not its element's, stands twice in one sketch, frame or view, or is not numbered in turn: `repair-van`, `repair-van-2`, `repair-van-3`. |
 | `label` | A label whose words are not its element's name, or whose element no part there shows. |
 | `annotation` | An annotation with no number, or one the request does not hold. |

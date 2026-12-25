@@ -18,7 +18,8 @@ SCRIPT = "script"
 UNMARKED = "unmarked"
 #: What the request asks for that the page does not show.
 MISSING = "missing"
-#: A part that shows no element it may show.
+#: A part that shows no element it may show, or stands on the page itself and draws its element in
+#: no view.
 PART = "part"
 #: A part's name that is not its element's, or not numbered as a further showing is.
 NAME = "name"

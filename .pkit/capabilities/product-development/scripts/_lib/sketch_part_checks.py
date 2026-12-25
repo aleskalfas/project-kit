@@ -1,8 +1,9 @@
 """What is wrong in how a sketch's page draws the elements its request asks for (DEC-007 points 2
-and 8; DEC-008 point 8): a thing drawn outside every part, annotation and ground; a part or a label
-that shows no element it may; a part's name that is not its element's; a label that does not read as
-its element; and an element the request names that no part, or no view, shows. An element is told by
-its number, and its present name must go with it."""
+and 8; DEC-008 points 2 and 8): a thing drawn outside every part, annotation and ground; a part or a
+label that shows no element it may; a part on the page itself that draws its element in no view; a
+part's name that is not its element's; a label that does not read as its element; and an element the
+request names that no part, or no view, shows. An element is told by its number, and its present
+name must go with it."""
 
 from __future__ import annotations
 
@@ -34,11 +35,18 @@ _MARKS = (
     marks.TITLE,
 )
 
+#: What is the page's wherever it stands, and so none of the drawing of a part that holds it.
+_THE_PAGES = (
+    *(marks.LABEL, marks.ANNOTATION, marks.NOTE, marks.TITLE),
+    *(marks.GROUND, marks.FRAME_EDGE, marks.CAPTION),
+)
+
 
 def faults(marked: Marks, asked: Asked) -> Iterator[Fault]:
     """Each fault in how the page draws and names what is asked."""
     yield from _unmarked(marked)
     yield from _parts(marked, asked)
+    yield from _without_a_view(marked, asked)
     yield from _names(marked, asked)
     yield from _labels(marked, asked)
     yield from _missing(marked, asked)
@@ -132,6 +140,65 @@ def _shows(tag: Tag, what: str, asked: Asked, label: str) -> Iterator[Fault]:
         yield Fault(tag, f"{what} shows `{element}`, which the request does not bring", label)
 
 
+# --- what a part on the page itself holds ---------------------------------------------------------
+
+
+def _without_a_view(marked: Marks, asked: Asked) -> Iterator[Fault]:
+    """Each part that stands on the page itself and neither holds a view nor only groups other parts
+    (DEC-008 point 2). One whose element it may not show is found as that alone, since which view it
+    needs is open until it shows another; what is wrong with a view it holds, `sketch_view_checks`
+    finds."""
+    for part in marked.parts:
+        element = asked.held.get(marks.shown(part) or 0)
+        if element is None or element.retired or element.number not in asked.brought:
+            continue
+        if _in_a_view(part) or _holds_a_view(part) or _only_groups(part):
+            continue
+        held = list(_drawn_in(part))
+        own = next((each for each in held if not _is_a_part(each)), None)
+        may_group = any(map(_is_a_part, held)) and element.number not in asked.named
+        draws = f"draws a `{own.name}` of its own" if own is not None else "holds nothing drawn"
+        or_else = ", or leave only the parts in it" if may_group else ""
+        yield Fault(
+            part,
+            f"the part `{called(part)}` {draws}, and no view of `{element}`: draw `{element}` as a "
+            f"view, one `svg` with `{marks.VIEW}`, right inside the part{or_else}",
+            PART,
+        )
+
+
+def _in_a_view(part: Tag) -> bool:
+    return part.around(marks.VIEW) is not None
+
+
+def _holds_a_view(part: Tag) -> bool:
+    """Whether `part` holds a view that no part inside it does, right inside it or not."""
+    return any(each.has(marks.VIEW) and each.around(marks.PART) is part for each in part.all())
+
+
+def _only_groups(part: Tag) -> bool:
+    """Whether `part` holds other parts, and nothing drawn beside them."""
+    held = list(_drawn_in(part))
+    return bool(held) and all(map(_is_a_part, held))
+
+
+def _drawn_in(tag: Tag) -> Iterator[Tag]:
+    """Each part and each other thing drawn that `tag` holds, right inside it or through tags that
+    only hold others."""
+    for each in tag.tags:
+        if each.name in _DRAWS_NOTHING or any(each.has(mark) for mark in _THE_PAGES):
+            continue
+        if each.name in _HOLDS and not _is_a_part(each) and not each.has(marks.VIEW):
+            yield from _drawn_in(each)
+        else:
+            yield each
+
+
+def _is_a_part(tag: Tag) -> bool:
+    """Whether `tag` is marked as a part, with a name or, wrongly, without one."""
+    return tag.has(marks.PART) or tag.has(marks.ELEMENT)
+
+
 # --- a part's name ------------------------------------------------------------------------------
 
 
@@ -216,23 +283,16 @@ def _labels(marked: Marks, asked: Asked) -> Iterator[Fault]:
 
 
 def _missing(marked: Marks, asked: Asked) -> Iterator[Fault]:
-    """Each element the request names that no part shows, or that only parts holding no view of it,
-    and standing in no other's, do."""
+    """Each element the request names that no part shows, or that is shown only by parts of the page
+    itself that group others. A part that shows it and fails to in any other way is found itself."""
     for number in asked.named:
         shown = [part for part in marked.parts if marks.shown(part) == number]
         if not shown:
             why = "no part shows it"
-        elif not any(_by_a_view(part, number) for part in shown):
-            why = f"no view shows it: the part `{called(shown[0])}` holds none of it"
+        elif all(_only_groups(part) and not _in_a_view(part) for part in shown):
+            why = f"no view shows it: the part `{called(shown[0])}` only groups other parts"
         else:
             continue
         yield Fault(
             marked.drawing, f"the request asks for `{asked.held[number]}`, and {why}", MISSING
         )
-
-
-def _by_a_view(part: Tag, number: int) -> bool:
-    view = marks.view_in(part)
-    return part.around(marks.VIEW) is not None or (
-        view is not None and marks.element_of(view) == number
-    )
