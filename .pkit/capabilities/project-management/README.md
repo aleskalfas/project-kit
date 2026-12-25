@@ -1293,7 +1293,7 @@ A worker takes only from its pools (`next-task`, below), and a close rolls its o
 
 #### Taking the next ready Task — `next-task` (per [project-management:DEC-059-topology-of-seats] point 7)
 
-`pkit pm next-task` takes this clone's own Task, else the next ready Task: from the one pool every seat shares where no pools are declared, otherwise only from the pools its seat serves. It starts the Task, claimed, through `start-work`. It reads the open issues of work once, through the one read of issues. It ranks this clone's own Tasks, and then the pool's, by priority, the highest first ([project-management:DEC-012-classification-axes]), and then by number, the lowest first.
+`pkit pm next-task` takes this clone's own Task, else the next ready Task: from the one pool every seat shares where no pools are declared, otherwise only from the pools its seat serves. It starts the Task, claimed, through `start-work`. It reads the open issues of work once, through the one read of issues. It ranks this clone's own Tasks, and then the pool's, by priority, the highest first ([project-management:DEC-012-classification-axes]), and then by number, the lowest first. Where a Task's work just freed the slot, `--after` ranks them by how near they stand to it ("Nearest the work just done" below).
 
 A ready Task is one of two kinds:
 
@@ -1302,7 +1302,7 @@ A ready Task is one of two kinds:
 
 **This clone's own Tasks.** A Task in Backlog that this clone's instance owns is this clone's own work, outside the pool, as a lead owns what it files for itself to build. Such a Task comes first where it is ready in sequence and it falls in the seat's scope.
 
-**The pools.** Where the topology declares pools of workers, `next-task` reads the open milestones once and maps each `Pool:` line to its pool. It keeps only a Task whose native milestone is an open milestone of a pool the seat serves, this clone's own Tasks among them. The seat's scope then narrows what its pools hold, and a seat that names no pool takes nothing. Where no pool is declared, it reads no milestone ([project-management:DEC-061-pools-of-workers] points 5 and 8).
+**The pools.** Where the topology declares pools of workers, `next-task` reads the open milestones once and maps each `Pool:` line to its pool. It keeps only a Task whose native milestone is an open milestone of a pool the seat serves, this clone's own Tasks among them. The seat's scope then narrows what its pools hold, and a seat that names no pool takes nothing. Where no pool is declared, it does not read the open milestones ([project-management:DEC-061-pools-of-workers] points 5 and 8).
 
 - **Milestones that cannot be read:** the seat takes nothing, never the whole Backlog, and the command exits 3
 - **Nothing ready:** the command exits 5 and says why in terms of the seat's pools, such as `pool alpha has no open milestone`
@@ -1326,6 +1326,20 @@ What else holds a Task back:
 
 **Two clones at once never both start one Task.** Where `start-work` fails and the Task is now another instance's, the first claim held. This clone then takes the next ready Task. Any other failure of `start-work` stops the run, with its exit code.
 
+**Nearest the work just done.** `next-task --after <N>` names the Task whose work freed the slot ([project-management:DEC-082-pace-of-subagents] point 5). The Tasks it may take are the same as without it, and they rank by what they share with N:
+
+1. N's Feature
+2. N's EPIC
+3. N's Milestone, by the native field
+4. none of these
+
+Within each, the highest in priority comes first, so a Task of higher priority elsewhere waits until the nearer ones are taken. This clone's own Tasks still come before the pool's, and rank by nearness among themselves. Without `--after`, as at a session's start, nothing is ranked by nearness.
+
+- **What N lacks is passed over.** Where N has no Feature, its EPIC's Tasks come first. An Umbrella counts as neither a Feature nor an EPIC, and nor does an issue whose type cannot be told
+- **Where the native parent and the first line disagree,** a Task counts under both
+- **What it reads:** the record of N and of its parents and, where N has a Feature, an EPIC or a Milestone, of each ready Task and of theirs, each once in a run. Where N's cannot be read, a warning says so, and the Tasks rank as without `--after`. Where another cannot, a warning says so, and its Task ranks by what was read
+- **A number that names no Task,** such as a Feature's or a pull request's, starts nothing and exits 2. So does `--after` given with `--task`, which names the one Task to take
+
 **A Task a directive names.** `next-task --task <N>` takes the Task a directive from the worker's directing seat names ([project-management:DEC-081-delegation-between-seats] point 6). It takes N only where N is among the Tasks this run would offer the clone: ready, in its seat's scope, in its pools where the topology declares them, and neither assigned to another account nor held by another instance. It starts N claimed, through the same `start-work`, so the clash guard keeps a second agent off it whichever seat named it.
 
 - **Otherwise it starts nothing,** and exits 6 with why, such as `it is in no open Milestone of the pools this seat serves`. A directive widens nothing: scheduling the Task, or putting it into a pool, stays the person's act
@@ -1342,7 +1356,7 @@ What else holds a Task back:
 |---|---|
 | 0 | A Task was started, a dry run said which it would start, or the person declined the `Start #N?` prompt, and the command printed `aborted.` |
 | 1 | Membership refused, or the foreign-repo guard did |
-| 2 | A clone that holds no seat, a planner's seat or a seat that cannot be confirmed, a listing that reached `--limit`, or code that cannot read the topology in full |
+| 2 | A clone that holds no seat, a planner's seat or a seat that cannot be confirmed, a listing that reached `--limit`, code that cannot read the topology in full, or an `--after` that names no Task |
 | 3 | The open issues could not be read, or where pools are declared the open milestones, or where the board carries the state its Status, or a ready Task's owner could not be read and no other Task was free |
 | 5 | No Task is ready for this clone, so nothing was started. Where pools are declared, the line says why in terms of the seat's pools |
 | 6 | The Task `--task` names is not among those this clone may take, or another instance claimed it first, so nothing was started. The line says why |
