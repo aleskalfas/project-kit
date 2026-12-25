@@ -370,11 +370,11 @@ Say a sketcher drew the booking screen, but left out the slot picker you asked f
 | `annotation` | An annotation with no number, or one the request does not hold. |
 | `note` | A behaviour note the request does not hold, one whose words or elements differ from the request's, and one that names an element the page does not show. |
 | `frame` | A storyboard's frames out of order, one without a caption, a part outside every frame, and a page whose kind is not the one asked for. |
-| `view` | A view of another element than its part's, one that is not right inside a part, a second one in a part, a code not made of this request's number and its element's, and one code on two different drawings. |
-| `placed` | A view placed smaller or larger than the limits let it be, through all that holds it, one tilted that does not say it is flat, and one mirrored while it carries lettering. Where a view's size breaks a limit, it names both. |
+| `view` | A view of another element than its part's, one that is not right inside a part, a second one in a part, one that is no `svg`, a code not made of this request's number and its element's, and one code on two different drawings, whatever size each stands at. |
+| `placed` | A view placed smaller or larger than the limits let it be, through all that holds it, one tilted that does not say it is flat, and one mirrored while it carries lettering. Also a `transform` it cannot read. Where a view's size breaks a limit, it names both. |
 | `inside` | In a view: a label, an annotation, a note, a frame or an `id`; a part whose element the view's own does not contain; and a view that is not flat inside one that says it is. |
 | `own-names` | In a view: a class or an animation that does not begin with its code, and a style rule that does not end on one of its own classes. |
-| `page` | A page that does not begin or end as "The markup" above says, holds none or several drawings, uses a class name of the shipped script's, or whose drawing is not 1600 units wide. |
+| `page` | A page that does not begin or end as "The markup" above says, holds none or several drawings, uses a class name of the shipped script's, already holds the elements' words the save puts in, `data-outline-words`, or whose drawing is no `svg` or is not 1600 units wide. |
 | `hand-back` | A hand-back document that is missing, or of another shape or request, one that has no words for a view of the page or tells of a view the page does not place, and one that says why nothing was drawn beside a page. |
 
 **What it cannot judge** is whether a script stages or computes the product's rules, whether the drawing reads well, whether a pose or a style fits the scene, and whether the element tree is complete. A script that hides what it does passes too: what holds a page is the policy the save puts in.

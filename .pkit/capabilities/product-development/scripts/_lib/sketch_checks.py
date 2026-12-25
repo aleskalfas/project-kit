@@ -6,14 +6,12 @@ the sketcher's hand-back document. It opens no page and writes nothing. The save
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from _lib import (
-    holding,
     markup,
-    sketch_folder,
+    sketch_hand_back_checks,
     sketch_limits,
     sketch_marks,
     sketch_note_checks,
@@ -26,9 +24,8 @@ from _lib import (
 )
 from _lib.findings import ERROR, Finding
 from _lib.markup import Tag
-from _lib.reading import as_mapping
 from _lib.sketch_asked import Asked
-from _lib.sketch_faults import HAND_BACK, PAGE, Fault
+from _lib.sketch_faults import PAGE, Fault
 from _lib.sketch_folder import Folder
 from _lib.sketch_marks import Marks
 
@@ -48,7 +45,7 @@ def findings(
     faults.sort(key=lambda fault: fault.at.start)
     return [
         *dict.fromkeys(_finding(folder, fault) for fault in faults),
-        *_hand_back(root, folder, request_id, marked),
+        *sketch_hand_back_checks.findings(root, folder, request_id, marked),
     ]
 
 
@@ -92,50 +89,3 @@ def _finding(folder: Folder, fault: Fault) -> Finding:
     name = f"`{sketch_marks.called(part)}`" if part is not None else ""
     where = f", in the part {name}" if name and name not in fault.message else ""
     return Finding(ERROR, f"{folder.page_rel}:{fault.at.line}", fault.message + where, fault.label)
-
-
-# --- the hand-back document -------------------------------------------------------------------
-
-
-def _hand_back(
-    root: Path, folder: Folder, request_id: str, marked: Marks | None
-) -> Iterator[Finding]:
-    """What is wrong in the hand-back document: its shape, the request it names, a reason for
-    drawing nothing beside a page, and a view of the page it has no words for, or the other way
-    round."""
-
-    def wrong(message: str, pointer: str = "") -> Finding:
-        place = f"{folder.hand_back_rel}{f'#/{pointer}' if pointer else ''}"
-        return Finding(ERROR, place, message, HAND_BACK)
-
-    data = folder.hand_back
-    if data is None:
-        yield wrong("the folder holds no hand-back document that can be read")
-        return
-    if data.get("pkit_schema") != sketch_folder.SCHEMA:
-        yield wrong(f"the hand-back document names no `pkit_schema: {sketch_folder.SCHEMA}`")
-        return
-    shape = [
-        replace(each, label=HAND_BACK)
-        for each in holding.data_validation(root, root, folder.rel)
-        if each.severity == ERROR
-    ]
-    if shape:
-        yield from shape
-        return
-    if data.get(sketch_folder.REQUEST) != request_id:
-        given = data.get(sketch_folder.REQUEST)
-        yield wrong(f"it is of the request `{given}`, not `{request_id}`", sketch_folder.REQUEST)
-    if data.get(sketch_folder.NOT_DRAWN):
-        yield wrong("it says why nothing was drawn, beside a page", sketch_folder.NOT_DRAWN)
-    told = as_mapping(data.get(sketch_folder.VIEWS))
-    drawn = dict.fromkeys(
-        view.get(sketch_marks.VIEW) or "" for view in (marked.views if marked is not None else ())
-    )
-    for code in drawn:
-        if code and code not in told:
-            yield wrong(f"it has no words for the view `{code}`, which the page places")
-    for code in told:
-        if code not in drawn:
-            why = f"it tells of the view `{code}`, which the page does not place"
-            yield wrong(why, f"{sketch_folder.VIEWS}/{code}")

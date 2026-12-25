@@ -34,6 +34,9 @@ _ORDERS = {
     "refresh": "a refresh",
 }
 
+#: How deep pages held in an `srcdoc` are read, one in another. No sketch needs one.
+_DEEPEST_PAGE = 4
+
 _URL = re.compile(r"url\(\s*(?P<quote>['\"]?)(?P<address>.*?)(?P=quote)\s*\)", re.IGNORECASE)
 _IMPORT = re.compile(r"@import\b[^;]*", re.IGNORECASE)
 
@@ -55,7 +58,8 @@ def inside(address: str) -> bool:
     )
 
 
-def _tag(tag: Tag) -> Iterator[Fault]:
+def _tag(tag: Tag, depth: int = 0) -> Iterator[Fault]:
+    """Each fault of `tag`, which stands in a page held `depth` deep in others."""
     if tag.name == "form":
         yield Fault(tag, "a sketch submits no form, and the page holds a `form`", OUTSIDE)
     if tag.name == "base":
@@ -66,23 +70,27 @@ def _tag(tag: Tag) -> Iterator[Fault]:
             tag, f"the page carries {order} of its own: the save puts the policy in", OUTSIDE
         )
     for name, value in tag.attributes.items():
-        yield from _attribute(tag, name, value)
+        yield from _attribute(tag, name, value, depth)
     if tag.name == "style":
         yield from _style(tag, tag.code, "a style")
     if tag.name == "script":
         yield from _script(tag, tag.code, "a script")
 
 
-def _attribute(tag: Tag, name: str, value: str) -> Iterator[Fault]:
+def _attribute(tag: Tag, name: str, value: str, depth: int) -> Iterator[Fault]:
     where = f"the `{name}` of a `{tag.name}`"
     if name in _ADDRESSES or (tag.name == "object" and name == "data"):
         if not inside(value):
             yield _named(tag, where, value.strip())
     elif name.startswith("on"):
         yield from _script(tag, value, where)
+    elif name == "srcdoc" and depth == _DEEPEST_PAGE:
+        why = f"{where} holds pages in pages, more than {_DEEPEST_PAGE} deep, too deep to be read"
+        yield Fault(tag, why, OUTSIDE)
     elif name == "srcdoc":
         for each in markup.read(value).root.all():
-            yield from (Fault(tag, fault.message, fault.label) for fault in _tag(each))
+            for fault in _tag(each, depth + 1):
+                yield Fault(tag, fault.message, fault.label)
     else:
         yield from _style(tag, value, where)
 

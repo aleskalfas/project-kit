@@ -220,6 +220,17 @@ SLOT = '<rect class="vw-001-el-003-a-slot" width="40" height="30"/>'
 FIGURE = '<g class="vw-001-el-001-a-figure">'
 IN_PICKER = 'data-part="slot-picker" data-element="el-003-slot-picker"'
 
+
+def held_in_pages(depth: int) -> str:
+    """A picture from outside, in a page in a page, `depth` of them."""
+    inner = '<img src="van.png">'
+    for _ in range(depth):
+        inner = (
+            f"<iframe srcdoc='{inner.replace('&', '&amp;').replace(chr(39), '&#39;')}'></iframe>"
+        )
+    return f"<foreignObject>{inner}</foreignObject>"
+
+
 #: Each thing the check finds: what of the page is changed, to what, its label, and what its message
 #: must name.
 WRONG = {
@@ -290,6 +301,12 @@ WRONG = {
         "van.png",
     ),
     "a form": (SLOT, f"{SLOT}<foreignObject><form></form></foreignObject>", "outside", "form"),
+    "an address in a page in a page": (SLOT, f"{SLOT}{held_in_pages(2)}", "outside", "van.png"),
+    "a page too deep in others to read": (
+        SLOT,
+        f"{SLOT}{held_in_pages(300)}",
+        *("outside", "too deep"),
+    ),
     # a script's plain uses
     "a fetch": (SCRIPT, "fetch('data:,');", "script", "fetch"),
     "a socket": (SCRIPT, "new WebSocket(drawing.id);", "script", "WebSocket"),
@@ -434,7 +451,7 @@ WRONG = {
     # a view
     "a view of another element": ("vw-001-el-001-a", "vw-001-el-005-a", "view", "el-005"),
     "a code of another request": ("vw-001-el-001-a", "vw-002-el-001-a", "view", "vw-001-el-001-a"),
-    "a code of another form": ("vw-001-el-001-a", "rider", "view", "rider"),
+    "a code of another form": ("vw-001-el-001-a", "rider", "view", "`vw-001-el-004-a`"),
     "a view set apart from its part": (RIDER, f"<g>{RIDER}</g>", "view", "vw-001-el-001-a"),
     "one code on two drawings": (
         GROUND,
@@ -589,6 +606,12 @@ FINE = {
     "a second showing": (
         GROUND,
         f'{GROUND}<g data-part="stranded-rider-2" data-element="el-001-stranded-rider">{RIDER}</g>',
+    ),
+    "a second showing at another size": (
+        GROUND,
+        f'{GROUND}<g data-part="stranded-rider-2" data-element="el-001-stranded-rider">'
+        + RIDER.replace('width="200" height="100"', 'width="180" height="90"')
+        + "</g>",
     ),
     "a group that only holds": (GROUND, f"<g>{GROUND}</g>"),
     "a wrapper around the drawing": (BEFORE_DRAWING, f"<main>{BEFORE_DRAWING}"),

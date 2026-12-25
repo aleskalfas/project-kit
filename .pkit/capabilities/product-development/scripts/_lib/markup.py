@@ -32,9 +32,10 @@ _CDATA_END = "]]>"
 @dataclass(eq=False)
 class Tag:
     """A tag: its name and its attributes' names in lower case, the tag that holds it, the line it
-    starts on, where it starts and ends in the page's text, and what it holds, tags and words in
-    their order. `foreign` says whether it is read by SVG's rules, not HTML's, and `depth` how many
-    tags hold it."""
+    starts on, and what it holds, tags and words in their order. `start` and `end` are where it
+    stands in the page's text, and `opened` where its own tag ends and what it holds begins.
+    `foreign` says whether it is read by SVG's rules, not HTML's, and `depth` how many tags hold
+    it."""
 
     name: str
     attributes: Mapping[str, str]
@@ -43,6 +44,7 @@ class Tag:
     start: int
     foreign: bool = False
     depth: int = 0
+    opened: int = 0
     end: int = 0
     held: list[Tag | str] = field(default_factory=list)
 
@@ -179,7 +181,7 @@ class _Reader(HTMLParser):
         made = Tag(
             tag, attributes, self._open, line, start, self._foreign(tag), self._open.depth + 1
         )
-        made.end = start + len(self.get_starttag_text() or "")
+        made.opened = made.end = start + len(self.get_starttag_text() or "")
         self._open.held.append(made)
         return made
 
