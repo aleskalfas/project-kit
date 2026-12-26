@@ -87,10 +87,10 @@ Split the task into parts, each a question within it, such as one on what fails 
 **With pictures, on the same yes.** Where the person would gain from seeing how things in the field looked, propose how many pictures each part may keep, such as "with up to 20 pictures from each". Before their yes, run the command below without `--person-decided`: it records nothing, and prints what the yes may cost at most and that each picture looked at goes to the model's provider. Say both. On their yes, run it with the flag, before you start any researcher (DEC-010 point 5):
 
 ```
-pkit product research allow-pictures <id> --part <slug>... --keep <number> --person-decided
+pkit product research allow-pictures <id> --part <slug> --keep <number> --person-decided
 ```
 
-It records the yes beside the exploration, and puts on this computer the imaging library the look needs. Where it cannot, it records nothing and says why: tell the person, and start the batch without pictures if they wish. Never run a look yourself: the capability denies it to you.
+Give `--part` once for each part. It records the yes beside the exploration, and puts on this computer the imaging library the look needs. Where it cannot, it records nothing and says why: tell the person, and start the batch without pictures if they wish. Never run a look yourself: the capability denies it to you.
 
 Give each researcher, in the background, the exploration's id, its task as `pkit product show <id> --task` prints it, and the part it answers: its slug and its question, in the person's words; and, where the person said yes to pictures, how many the part may keep, such as "at most 20 pictures". Give it nothing else of the product, and never the purpose: that command prints none of it. Say what a search reveals, and that a prompt may come, as step 1 says.
 

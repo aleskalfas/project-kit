@@ -88,7 +88,13 @@ Where the person said yes to pictures, you do not choose by the caption. You ask
       looked-for: the brewing lever of a machine of the 1950s, close enough to see its handle
   ```
 
-For each picture you hear a code, such as `pic-003`, with what an agent saw in it, or why it was not taken or not looked at. Then decide:
+**To see how one place in a machine was worked,** such as where the barista stood at an old espresso machine, look for the place first and then for each control there, one after another: the brewing lever, the steam tap, the gauge.
+
+- **Where to look.** The page of a museum or an archive about that very machine, a manual or a repair guide with photographs, or the page of somebody who restores one. A page of many machines in small pictures seldom shows a control.
+- **Which picture to ask for.** One whose caption names the control or the place, before one whose caption names the machine alone. The whole machine from the front is worth one look, for where each control sits.
+- **What you say you look for.** One thing for each picture, with how it must be seen, such as "the steam tap of a lever machine, close enough to see which way it turns".
+
+For each picture you hear a code, such as `pic-003`, and in short what an agent saw in it, or why it was not taken or not looked at. The report's record keeps the rest. Then decide:
 
 - **It shows what you looked for:** note its code, and keep it.
 - **It shows it in part, or not,** such as "the whole bar, the lever hidden behind a cup": search on, for another picture on that page or for another page.
@@ -96,7 +102,7 @@ For each picture you hear a code, such as `pic-003`, with what an agent saw in i
 - **Several pictures fit, or none does:** the answer lists what the page shows. Ask again by an `address` from the list.
 - **It was taken and not looked at:** you may keep it on its caption alone, and the report says that nobody looked.
 
-You may look at three pictures for each you may keep, and ask for five pages for each. Each answer says how many are left. Stop once you have enough, or once a part of the field gives no more. Send looks for different pages at the same time if you like: each takes up to two minutes. A picture you do not name in your report is removed when you save it.
+You may look at three pictures for each you may keep, and ask for five pages for each. Each answer says how many are left. **Stop looking for a thing** once one picture shows it clearly, or once two more pages about it gave nothing new, and go on to the next. **Stop altogether** once each thing was looked for, or a count is used up. Each thing you did not find goes into your report under `not-found`, in the words you looked for it by, so that the person knows what is still to be seen. Send looks for different pages at the same time if you like: each takes up to two minutes. A picture you do not name in your report is removed when you save it.
 
 A description says what a picture shows, not what was so. A fact you read from one needs a source, as any other (DEC-010 point 1).
 
