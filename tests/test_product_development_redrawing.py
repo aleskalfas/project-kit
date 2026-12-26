@@ -312,12 +312,25 @@ def test_fields_that_name_nobody_say_nothing() -> None:
 
 @pytest.mark.parametrize(
     "xmp",
-    [b"<x", b'<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>', b"\xff\xfe<a/>"],
-    ids=["broken", "with entities", "no text"],
+    [
+        b"<x",
+        b'<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>',
+        b"<!DOCTYPE a>" + XMP,
+        b"\xff\xfe<a/>",
+    ],
+    ids=["broken", "with entities", "with a document type", "no text"],
 )
 def test_a_field_that_cannot_be_read_names_nobody_and_the_picture_stands(xmp: bytes) -> None:
     redrawn = redraw(saved(lever(), "JPEG", xmp=xmp))
     assert (redrawn.owner, redrawn.width) == (None, 320)
+
+
+def test_a_comment_or_quoted_text_in_the_fields_hides_no_name() -> None:
+    noted = XMP.replace(b"<dc:creator>", b"<!-- made by a program --><dc:creator>")
+    quoted = noted.replace("A. Bakér".encode(), "<![CDATA[A. Bakér]]>".encode())
+    assert quoted.count(b"<!") == 2
+    redrawn = redraw(saved(lever(), "JPEG", xmp=quoted))
+    assert (redrawn.owner, redrawn.notice) == ("A. Bakér", "All theirs")
 
 
 def test_a_field_is_kept_as_words_of_one_line_and_no_longer_than_that() -> None:
@@ -396,6 +409,19 @@ def test_a_process_that_hangs_is_ended_with_all_it_started(
     while time.monotonic() < deadline and _runs(child):
         time.sleep(0.05)
     assert not _runs(child)
+
+
+@in_its_process
+def test_a_deadline_that_passes_over_a_file_is_told_as_the_time_that_ran_out(
+    program: Callable[..., None],
+) -> None:
+    program("time.sleep(60)")
+    with (
+        pytest.raises(redrawing.NotRedrawn) as stopped,
+        redrawing.Redrawing(LIMITS, time.monotonic() + 1.5) as redraws,
+    ):
+        redraws.redraw(saved(lever(), "JPEG"))
+    assert stopped.value.why == redrawing.OUT_OF_TIME
 
 
 def _runs(process: int) -> bool:

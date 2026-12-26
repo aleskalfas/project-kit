@@ -30,7 +30,7 @@ from typing import Any
 from urllib.request import getproxies
 
 from _lib import web_address
-from _lib.in_time import within
+from _lib.in_time import OUT_OF_TIME, RAN_OUT, within
 from _lib.web_address import WebAddress
 
 #: What a site is told asks it.
@@ -56,7 +56,6 @@ TOO_HEAVY = "too-heavy"
 CUT_SHORT = "cut-short"
 #: The site's name leads nowhere, or the site did not answer as one does.
 NO_SITE = "no-site"
-OUT_OF_TIME = "out-of-time"
 #: The network is out of reach: by the offline marker, for a sandbox, behind a proxy, or at all.
 OFFLINE = "offline"
 SANDBOX = "sandbox"
@@ -113,7 +112,7 @@ class Bounds:
         """How many seconds are left. Raises NotFetched where none are."""
         left = self.by - time.monotonic()
         if left <= 0:
-            raise NotFetched(OUT_OF_TIME, "the time for the whole call ran out")
+            raise NotFetched(OUT_OF_TIME, RAN_OUT)
         return left
 
     def wait(self) -> float:
@@ -203,7 +202,9 @@ def _looked_up(host: str, bounds: Bounds) -> list[Any]:
 
     try:
         return within(bounds.wait(), ask)
-    except socket.gaierror as exc:
+    except TimeoutError:
+        raise
+    except OSError as exc:
         raise _out_of_reach(exc) or NotFetched(
             NO_SITE,
             f"`{host}` leads nowhere: there is no such site, or the network is out of reach",
@@ -244,16 +245,20 @@ def _reached(host: str, addresses: list[str], bounds: Bounds) -> socket.socket:
 
 def _out_of_reach(failure: OSError) -> NotFetched | None:
     """What keeps this machine from the network, where `failure` shows it."""
-    if failure.errno in (errno.EPERM, errno.EACCES):
+    # A lookup's codes are its own, and on some systems the numbers of the system's errors.
+    looked_up = isinstance(failure, socket.gaierror)
+    code = None if looked_up else failure.errno
+    if code in (errno.EPERM, errno.EACCES):
         return NotFetched(SANDBOX, "a sandbox around this command keeps it from the network")
-    answered = failure.errno == errno.ECONNREFUSED
+    answered = code == errno.ECONNREFUSED
     if not answered and {"https", "all"} & getproxies().keys():
         return NotFetched(
             PROXY,
             "this computer, or a sandbox around this command, reaches the network through a "
             "proxy, which this command does not use",
         )
-    if failure.errno in (errno.ENETUNREACH, errno.ENETDOWN, socket.EAI_AGAIN):
+    unanswered = looked_up and failure.errno == socket.EAI_AGAIN
+    if unanswered or code in (errno.ENETUNREACH, errno.ENETDOWN):
         return NotFetched(NO_NETWORK, "the network is out of reach")
     return None
 

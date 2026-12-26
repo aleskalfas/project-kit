@@ -25,6 +25,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any
 
+from _lib.in_time import OUT_OF_TIME, RAN_OUT
 from _lib.picture_limits import Limits
 
 PROGRAM = Path(__file__).resolve().parents[2] / "pictures" / "redraw.py"
@@ -78,8 +79,8 @@ def install() -> None:
 
 
 class NotRedrawn(Exception):
-    """Why no picture came of a file: a code, one of those above or of the program's own
-    (`no-picture`, `too-many-pixels`, `broken`, `too-heavy`), and in words."""
+    """Why no picture came of a file: a code, one of those above, `OUT_OF_TIME` or one of the
+    program's own (`no-picture`, `too-many-pixels`, `broken`, `too-heavy`), and in words."""
 
     def __init__(self, why: str, words: str) -> None:
         super().__init__(words)
@@ -103,7 +104,8 @@ class Redrawn:
 
 class Redrawing:
     """The imaging library, ready for the next file while it is entered: `by` is the moment of the
-    monotonic clock by which all is done. Entering it raises NoLibrary."""
+    monotonic clock by which all is done. Entering it raises NoLibrary, or NotRedrawn where it is
+    not ready by then."""
 
     def __init__(self, limits: Limits, by: float) -> None:
         self._limits = limits
@@ -129,6 +131,8 @@ class Redrawing:
         try:
             answer, _ = process.communicate(file, timeout=min(self._left(), self._limits.unpacking))
         except subprocess.TimeoutExpired as exc:
+            if not self._left():
+                raise NotRedrawn(OUT_OF_TIME, RAN_OUT) from exc
             raise NotRedrawn(TOO_SLOW, "the imaging library took too long over it") from exc
         finally:
             _stop(process)
@@ -166,7 +170,7 @@ class Redrawing:
         """Wait until `process` says that it is ready."""
         said, _, _ = select.select([process.stdout], [], [], self._left())
         if not said:
-            raise NoLibrary("the imaging library did not start in time")
+            raise NotRedrawn(OUT_OF_TIME, RAN_OUT)
         assert process.stdout is not None
         if process.stdout.readline() != _READY:
             why = b""

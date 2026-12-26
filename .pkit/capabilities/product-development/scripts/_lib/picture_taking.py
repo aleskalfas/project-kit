@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from _lib import fetching, page_pictures, picture_limits, redrawing, web_address
 from _lib.fetching import NotFetched, Turn
-from _lib.in_time import within
+from _lib.in_time import OUT_OF_TIME, RAN_OUT, within
 from _lib.page_pictures import NoPage, PagePictures, Shown
 from _lib.picture_limits import Limits
 from _lib.redrawing import NoLibrary, NotRedrawn, Redrawing, Redrawn
@@ -85,6 +85,8 @@ def shown(
     except NoPage as exc:
         raise NotTaken(NO_PAGE, f"what its address gave was not read as a page: {exc}") from exc
     except TimeoutError as exc:
+        if time.monotonic() >= by:
+            raise NotTaken(OUT_OF_TIME, RAN_OUT) from exc
         raise NotTaken(NO_PAGE, "its markup takes too long to read") from exc
 
 
@@ -98,9 +100,12 @@ def take(
     clock, each site asked in its `turn`. Raises `redrawing.NoLibrary`, with nothing fetched, where
     the imaging library does not start."""
     limits = limits or picture_limits.read()
-    with Redrawing(limits, by) as redraws:
-        call = _Call(limits, by, redraws, turn)
-        return [call.ended(each) for each in asked]
+    try:
+        with Redrawing(limits, by) as redraws:
+            call = _Call(limits, by, redraws, turn)
+            return [call.ended(each) for each in asked]
+    except NotRedrawn as exc:  # the library was not ready by the deadline
+        return [NotTaken(exc.why, str(exc)) for _ in asked]
 
 
 class _Call:
@@ -155,7 +160,7 @@ class _Call:
 
 #: Why a file was not fetched where no smaller size is asked for: the site said no, or the time is
 #: up.
-_NO_OTHER_SIZE = frozenset((fetching.REFUSED, fetching.OUT_OF_TIME))
+_NO_OTHER_SIZE = frozenset((fetching.REFUSED, OUT_OF_TIME))
 
 
 def _chosen(page: PagePictures, asked: Asked) -> Shown:
