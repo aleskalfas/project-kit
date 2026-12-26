@@ -9,11 +9,14 @@ browser.
 `says` is what it writes as it starts, `{profile}` in it its profile's folder, and `exit` the code
 it then ends with; `events` are told once
 a page has loaded, each a method, its params and whether it is the page's own or the browser's;
+`answers` holds what it answers a method with, by its name, in place of its own;
 `ignores_close` keeps it running when it is asked to close. A `fault` names a method and what
-happens at it: `hang`, `die`, `garbage`, `refuse`, `empty` or `flood`, with `says` where it dies.
+happens at it: `hang`, `die`, `garbage`, `refuse`, `empty` or `flood`, with `says` where it dies, or
+`move`, where the page moves away and the call is never answered.
 
-**What it leaves.** Each line of its log is a JSON message: its process, its group and its flags
-first, then each call it was sent, and the helper it starts where it hangs.
+**What it leaves.** Each line of its log is a JSON message: its process, its group, its flags and
+the names of its environment first, then each call it was sent, and the helper it starts where it
+hangs.
 
 It runs alone, by path, so it reads only the standard library."""
 
@@ -138,6 +141,7 @@ class _Browser:
             "Target.createBrowserContext": {"browserContextId": CONTEXT},
             "Page.createIsolatedWorld": {"executionContextId": 7},
             "Runtime.callFunctionOn": {"result": {"type": "string", "value": "an answer"}},
+            **self.plan.get("answers", {}),
         }.get(method, {})
 
     def strike(self, message: Mapping[str, Any]) -> None:
@@ -157,6 +161,8 @@ class _Browser:
             self.send({"id": message["id"], "error": {"code": 1, "message": "not today"}})
         elif kind == "empty":
             self.reply(message, {})
+        elif kind == "move":
+            self.tell("Page.frameNavigated", {"frame": {"id": TAB, "url": "about:blank"}})
         elif kind == "flood":
             until = time.monotonic() + HANG_SECONDS
             said = {"args": [{"type": "string", "value": "again"}]}
@@ -167,7 +173,8 @@ class _Browser:
 def main() -> None:
     plan = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     browser = _Browser(plan)
-    browser.log({"process": os.getpid(), "group": os.getpgrp(), "flags": sys.argv[2:]})
+    here = {"process": os.getpid(), "group": os.getpgrp()}
+    browser.log({**here, "flags": sys.argv[2:], "environment": sorted(os.environ)})
     profile = next(flag for flag in sys.argv if flag.startswith("--user-data-dir="))
     sys.stderr.write(plan.get("says", "").replace("{profile}", profile.partition("=")[2]))
     sys.stderr.flush()

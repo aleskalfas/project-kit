@@ -1,6 +1,6 @@
 """What the check of a sketch's page finds wrong, each with where it stands in the page's markup and
 its label, a short stable name of its kind that the capability's README lists under "Checking a
-page". An open page's findings carry the same (DEC-007 point 8)."""
+page"; and the same of an open page (DEC-007 point 8)."""
 
 from __future__ import annotations
 
@@ -38,6 +38,24 @@ OWN_NAMES = "own-names"
 #: The sketcher's hand-back document.
 HAND_BACK = "hand-back"
 
+# What only an open page shows.
+
+#: An error a script raises.
+RAISES = "raises"
+#: A part, or an annotation the request asks for, that is seen in no state.
+UNSEEN = "unseen"
+#: Lettering too small to read.
+LETTERING = "lettering"
+#: A state a view declares and draws nothing in, one a part names and its view does not declare, and
+#: one that cannot be shown, such as where the page shows no drawing.
+STATE = "state"
+#: What the page tried to reach, or where it tried to go.
+REACHES = "reaches"
+#: What a view changes outside itself.
+LEAKS = "leaks"
+#: The page stops the browser, or outlasts the check.
+STOPS = "stops"
+
 
 @dataclass(frozen=True)
 class Fault:
@@ -45,5 +63,14 @@ class Fault:
     its label."""
 
     at: Tag
+    message: str
+    label: str
+
+
+@dataclass(frozen=True)
+class OpenFault:
+    """One thing found wrong in an open page, in plain words, and its label. It stands on no line of
+    the page's text, so its words name the part and the state."""
+
     message: str
     label: str

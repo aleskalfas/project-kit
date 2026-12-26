@@ -16,8 +16,8 @@ from _lib.sketch_asked import Asked
 from _lib.sketch_faults import INSIDE, VIEW, Fault
 from _lib.sketch_marks import Marks, called, view_called
 
-#: What only the page draws, by the attribute that marks it.
-_THE_PAGES = {
+#: What only the page draws, so no view may hold it, by the attribute that marks it.
+_NOT_IN_A_VIEW = {
     marks.LABEL: "a label",
     marks.ANNOTATION: "an annotation",
     marks.NOTE: "a behaviour note",
@@ -25,6 +25,10 @@ _THE_PAGES = {
     marks.FRAME_EDGE: "a frame's edge",
     marks.CAPTION: "a frame's caption",
 }
+
+#: What of a view's own tag says how large it stands, which its placing is held to, and is none of
+#: its drawing.
+_SIZES = frozenset(("width", "height"))
 
 
 def faults(marked: Marks, asked: Asked) -> Iterator[Fault]:
@@ -59,7 +63,7 @@ def _code(view: Tag, asked: Asked) -> Iterator[Fault]:
         yield Fault(
             view,
             f"the view in `{name}` has the code `{given}`, and a code is made of the request's "
-            f"number, its element's and a letter, such as `vw-{asked.number:03d}-el-004-a`",
+            f"number, its element's and a letter, such as `{ids.ViewCode(asked.number, 4, 'a')}`",
             VIEW,
         )
         return
@@ -86,7 +90,7 @@ def _held(view: Tag) -> Iterator[Fault]:
         if tag.has("id"):
             why = f"the view in `{name}` holds an `id`, `{tag.get('id')}`, which two copies share"
             yield Fault(tag, why, INSIDE)
-        for mark, said in _THE_PAGES.items():
+        for mark, said in _NOT_IN_A_VIEW.items():
             if tag.has(mark):
                 why = (
                     f"the view in `{name}` holds {said}, which is the page's and stands outside it"
@@ -109,12 +113,18 @@ def _one_drawing_a_code(marked: Marks) -> Iterator[Fault]:
     for view in marked.views:
         code = view.get(marks.VIEW) or ""
         earlier = first.setdefault(code, view)
-        if marked.page.source(view) != marked.page.source(earlier):
+        if _drawing(marked, view) != _drawing(marked, earlier):
             why = (
                 f"the views in `{view_called(earlier)}` and `{view_called(view)}` have one code, "
                 f"`{code}`, and differ: a drawing of its own takes a letter of its own"
             )
             yield Fault(view, why, VIEW)
+
+
+def _drawing(marked: Marks, view: Tag) -> tuple[dict[str, str], str]:
+    """What `view` draws, whatever size it stands at."""
+    own = {name: value for name, value in view.attributes.items() if name not in _SIZES}
+    return own, marked.page.text[view.opened : view.end]
 
 
 def _contained(part: Tag, asked: Asked) -> Iterator[Fault]:

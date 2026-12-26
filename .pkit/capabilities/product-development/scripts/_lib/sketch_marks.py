@@ -5,6 +5,7 @@ wrongly is read as it stands, and the check says what is wrong with it."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from _lib import ids, markup
@@ -20,6 +21,7 @@ PART = "data-part"
 ELEMENT = "data-element"
 VIEW = "data-view"
 FLAT = "data-flat"
+STATES = "data-states"
 FAR = "data-far"
 LABEL = "data-label"
 ANNOTATION = "data-annotation"
@@ -126,6 +128,10 @@ def called(part: Tag) -> str:
         names.append((holder.get(PART) if holder is not None else None) or "(no name)")
         view = view.around(VIEW)
     frame = frame_of(part)
-    if frame is not None:
-        names.append(f"f{frame.get(FRAME)}")
-    return "--".join(reversed(names))
+    return cited(names[::-1], frame.get(FRAME) if frame is not None else None)
+
+
+def cited(names: Sequence[str], frame: str | None) -> str:
+    """How a part is cited by its name, the last of `names`, after that of each part whose view
+    holds it, and by the number of its frame, None where it stands in none."""
+    return "--".join((*((f"f{frame}",) if frame is not None else ()), *names))

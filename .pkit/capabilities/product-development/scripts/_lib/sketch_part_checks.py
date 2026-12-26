@@ -35,8 +35,8 @@ _MARKS = (
     marks.TITLE,
 )
 
-#: What is the page's wherever it stands, and so none of the drawing of a part that holds it.
-_THE_PAGES = (
+#: What a part may hold beside its element's drawing, and so says nothing of what it draws.
+_BESIDE_ITS_DRAWING = (
     *(marks.LABEL, marks.ANNOTATION, marks.NOTE, marks.TITLE),
     *(marks.GROUND, marks.FRAME_EDGE, marks.CAPTION),
 )
@@ -186,7 +186,7 @@ def _drawn_in(tag: Tag) -> Iterator[Tag]:
     """Each part and each other thing drawn that `tag` holds, right inside it or through tags that
     only hold others."""
     for each in tag.tags:
-        if each.name in _DRAWS_NOTHING or any(each.has(mark) for mark in _THE_PAGES):
+        if each.name in _DRAWS_NOTHING or any(each.has(mark) for mark in _BESIDE_ITS_DRAWING):
             continue
         if each.name in _HOLDS and not _is_a_part(each) and not each.has(marks.VIEW):
             yield from _drawn_in(each)

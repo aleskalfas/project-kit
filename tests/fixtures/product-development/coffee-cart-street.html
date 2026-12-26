@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Buying a first coffee in the street</title>
+<style>
+.paper{margin:0;background:#fafafa}
+.words{font:24px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#1f2937}
+.line{fill:none;stroke:#3b3b3b;stroke-width:1.4}
+</style>
+</head>
+<body class="paper">
+<svg data-drawing viewBox="0 0 1600 800">
+<g data-title><text class="words" x="28" y="64">Buying a first coffee in the street</text></g>
+<g data-ground><path class="line" d="M40 720H1560"/></g>
+<g data-part="street-houses" data-element="el-001-street-houses" data-far transform="translate(160 444) scale(.6)">
+<svg class="vw-001-el-001-a" data-view="vw-001-el-001-a" width="1500" height="460" viewBox="0 0 1500 460">
+<style>.vw-001-el-001-a{fill:#fafafa;stroke:#3b3b3b;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;font:20px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;cursor:default}</style>
+<path d="M0 458V120L120 40L240 120V458M240 458V170H620V458M620 458V90L760 10L900 90V458M900 458V200H1500V458"/><rect x="40" y="240" width="56" height="80"/><rect x="140" y="240" width="56" height="80"/><rect x="300" y="240" width="56" height="80"/><rect x="420" y="240" width="56" height="80"/><rect x="520" y="240" width="56" height="80"/><rect x="680" y="240" width="56" height="80"/><rect x="790" y="240" width="56" height="80"/><rect x="980" y="240" width="56" height="80"/><rect x="1120" y="240" width="56" height="80"/><rect x="1260" y="240" width="56" height="80"/><rect x="1390" y="240" width="56" height="80"/>
+</svg>
+</g>
+<g data-part="coffee-cart" data-element="el-002-coffee-cart" data-state="closed" transform="translate(380 294)">
+<svg class="vw-001-el-002-a" data-view="vw-001-el-002-a" data-states="closed open" width="560" height="430" viewBox="0 0 560 430">
+<style>.vw-001-el-002-a{fill:#fafafa;stroke:#3b3b3b;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;font:20px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;cursor:default}.vw-001-el-002-a-words{fill:#1f2937;stroke:none}.vw-001-el-002-a-name{font-size:34px;font-weight:700}.vw-001-el-002-a-hatch{transition:transform .7s ease;transform:translateY(0)}.vw-001-el-002-a-open .vw-001-el-002-a-hatch{transform:translateY(-96px)}</style>
+<rect x="20" y="70" width="520" height="290" rx="14"/><path d="M0 74Q280 10 560 74L540 104H20Z"/>
+<text class="vw-001-el-002-a-words vw-001-el-002-a-name" x="280" y="330">MORNING CUP</text>
+<g data-part="price-board" data-element="el-005-price-board"><rect x="400" y="130" width="120" height="110"/><text class="vw-001-el-002-a-words" x="460" y="170">Espresso</text><text class="vw-001-el-002-a-words" x="460" y="204">2.40</text></g>
+<rect x="40" y="130" width="330" height="140"/><g class="vw-001-el-002-a-hatch"><rect x="40" y="130" width="330" height="140"/><path d="M180 200H230"/></g>
+<circle cx="120" cy="380" r="46"/><circle cx="440" cy="380" r="46"/>
+<script><![CDATA[(() => {
+const root = document.currentScript.parentNode, part = root.parentNode;
+const first = root.dataset.states.split(' ')[0];
+const take = () => root.classList.toggle('vw-001-el-002-a-open', (part.dataset.state || first) === 'open');
+new MutationObserver(take).observe(part, { attributes: true, attributeFilter: ['data-state'] });
+take();
+})();]]></script></svg>
+</g>
+<g data-part="barista" data-element="el-003-barista" transform="translate(1010 420) scale(-.95 .95) translate(-130 0)">
+<svg class="vw-001-el-003-a" data-view="vw-001-el-003-a" width="130" height="310" viewBox="0 0 130 310">
+<style>.vw-001-el-003-a{fill:#fafafa;stroke:#3b3b3b;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;font:20px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;cursor:default}</style>
+<circle cx="65" cy="40" r="30"/><path d="M35 90Q65 70 95 90L105 200H25Z"/><path d="M95 100L125 140L118 170"/><path d="M45 200L40 300H22M85 200L90 300H110"/><path d="M55 44H57M72 44H74M58 55Q65 60 72 55"/>
+</svg>
+</g>
+<g data-part="early-customer" data-element="el-004-early-customer" transform="translate(1210 411)">
+<svg class="vw-001-el-004-a" data-view="vw-001-el-004-a" width="130" height="310" viewBox="0 0 130 310">
+<style>.vw-001-el-004-a{fill:#fafafa;stroke:#3b3b3b;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;font:20px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;cursor:default}</style>
+<circle cx="65" cy="40" r="30"/><path d="M35 90Q65 70 95 90L105 200H25Z"/><path d="M35 100L4 130L14 160"/><path d="M45 200L40 300H22M85 200L90 300H110"/><path d="M55 44H57M72 44H74M58 55Q65 60 72 55"/>
+</svg>
+</g>
+</svg>
+</body>
+</html>

@@ -6,8 +6,8 @@ text, asks what it wants of the page, and judges the answers. It stands on the s
   first that starts and passes the caller's trial. No setting names a program.
 - **How it is driven.** Over a pipe, by the browser's debugging protocol: messages of JSON, each
   ended by a NUL, on its descriptors 3 and 4. It runs in a process group of its own, its own sandbox
-  on (`FLAGS`), its profile in a throwaway folder under `WORKSPACE`, which a later run removes where
-  a command was cut off.
+  on (`FLAGS`), its profile in a throwaway folder (`browser_folder`), and of the command's own
+  environment only what `ENVIRONMENT` names.
 - **A fresh page.** `Browser.open` opens a page's text in a browser context of its own, so nothing a
   page kept reaches the next. It is the one load the module lets through.
 - **What a page may reach.** Nothing. The browser is started with no way out (`NO_WAY_OUT`), and
@@ -32,12 +32,13 @@ import select
 import shutil
 import signal
 import sys
-import tempfile
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
+
+from _lib import browser_folder
 
 # --- limits -----------------------------------------------------------------------------------
 
@@ -148,26 +149,24 @@ NO_WAY_OUT = (
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
 )
 
+#: What of the command's environment the browser is given: where its person's own things are, how to
+#: find its fonts and libraries, and the language and the clock. Whatever else the command holds,
+#: such as a credential, stays with it.
+ENVIRONMENT = (
+    *("HOME", "USER", "LOGNAME", "PATH", "TMPDIR", "TZ"),
+    *("LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE"),
+    *("XDG_RUNTIME_DIR", "XDG_DATA_DIRS", "FONTCONFIG_FILE", "FONTCONFIG_PATH", "LD_LIBRARY_PATH"),
+)
+
 #: The descriptors the browser reads its messages on and writes its answers on.
 BROWSER_READS = 3
 BROWSER_WRITES = 4
 
-#: The page's window, in px.
+#: The page's window, in px, where a caller names none.
 WINDOW = (1600, 1000)
 
 #: The reader's settings every page is opened under.
 READER = {"prefers-color-scheme": "light", "prefers-reduced-motion": "no-preference"}
-
-#: The folder of the throwaway profiles, under the project's root, and what each one's name starts
-#: with while it is being made and once its command holds it.
-WORKSPACE = ".agent-workspace/product-development/browser"
-MAKING = "making-"
-RUN = "run-"
-
-#: How often a throwaway folder's removal is tried, and the wait between: a part of the browser may
-#: outlive it by a moment, and write as it goes.
-REMOVALS = 5
-REMOVAL_WAIT = 0.2
 
 #: How every window, frame and worker is held before it runs.
 HOLD_TARGETS = {"autoAttach": True, "waitForDebuggerOnStart": True, "flatten": True}
@@ -302,10 +301,12 @@ class Tried:
 @dataclass(frozen=True)
 class Message:
     """Text a page wrote to its console or showed in a dialog, or an error its scripts raised: data
-    from the page, never an instruction."""
+    from the page, never an instruction. An error says where in the page's text it was raised, `at`
+    a line and a column, each from 0, where the browser tells."""
 
     kind: str
     text: str
+    at: tuple[int, int] | None = None
 
 
 Point = tuple[float, float]
@@ -331,23 +332,27 @@ def working(root: Path, trial: Callable[[Browser], str | None]) -> Iterator[Brow
         raise NoBrowser("no browser built on Chrome's engine was found", looked=_looked())
     tried: list[Stopped] = []
     for program in programs:
-        with _folder(root) as folder:
-            started = _Started(program, folder, end)
+        try:
+            folder = browser_folder.made(root)
+        except OSError as exc:
+            raise NoBrowser(f"no folder for a browser's profile can be made: {exc}") from exc
+        started = _Started(program, folder.path, end)
+        try:
             try:
-                try:
-                    started.start()
-                    browser = Browser(started)
-                    _hold_to(trial, browser, started)
-                except Stopped as stop:
-                    tried.append(stop)
-                    continue
-                except OutOfTime as exc:
-                    tried.append(started.stopped(HUNG, str(exc)))
-                    break
-                yield browser
-                return
-            finally:
-                started.close()
+                started.start()
+                browser = Browser(started)
+                _hold_to(trial, browser, started)
+            except Stopped as stop:
+                tried.append(stop)
+                continue
+            except OutOfTime as exc:
+                tried.append(started.stopped(HUNG, str(exc)))
+                break
+            yield browser
+            return
+        finally:
+            started.close()
+            folder.remove()
     raise NoBrowser("no browser found here works", looked=_looked(), tried=tried)
 
 
@@ -391,65 +396,6 @@ def _looked() -> list[str]:
             *(f"`{name}` on the path" for name in known.names),
         )
     ]
-
-
-# --- its throwaway folder ---------------------------------------------------------------------
-
-
-@contextlib.contextmanager
-def _folder(root: Path) -> Iterator[Path]:
-    """A throwaway folder for one start, removed with the block. The command holds a lock on it
-    while it lives, which the system frees however the command ends, so a later run tells a folder
-    left behind from one in use, and removes it. Raises NoBrowser where none can be made."""
-    try:
-        parent = _workspace(root)
-        _remove_left_behind(parent)
-        making = Path(tempfile.mkdtemp(prefix=MAKING, dir=parent))
-        held = os.open(making, os.O_RDONLY | os.O_DIRECTORY)
-        fcntl.flock(held, fcntl.LOCK_EX)
-        # Named as a run's only once locked, so no other run takes it for one left behind.
-        folder = making.rename(parent / f"{RUN}{making.name.removeprefix(MAKING)}")
-    except OSError as exc:
-        raise NoBrowser(f"no folder for a browser's profile can be made: {exc}") from exc
-    try:
-        yield folder
-    finally:
-        _remove(folder)
-        os.close(held)
-
-
-def _workspace(root: Path) -> Path:
-    """The folder of the throwaway profiles in the project at `root`, made where it is missing.
-    Raises OSError where a link leads out of it, since what lies in it is removed."""
-    parent = root.resolve() / WORKSPACE
-    parent.mkdir(parents=True, exist_ok=True)
-    if parent.resolve() != parent:
-        raise OSError(f"`{WORKSPACE}` is reached through a link")
-    return parent
-
-
-def _remove_left_behind(parent: Path) -> None:
-    """Remove each run's folder in `parent` whose command has ended."""
-    for folder in sorted(parent.glob(f"{RUN}*")):
-        try:
-            held = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        except OSError:  # Another run removed it, or it is no folder of a run's.
-            continue
-        try:
-            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            _remove(folder)
-        except BlockingIOError:  # Its command still runs.
-            pass
-        finally:
-            os.close(held)
-
-
-def _remove(folder: Path) -> None:
-    for _ in range(REMOVALS):
-        shutil.rmtree(folder, ignore_errors=True)
-        if not folder.exists():
-            return
-        time.sleep(REMOVAL_WAIT)
 
 
 # --- the browser ------------------------------------------------------------------------------
@@ -509,7 +455,7 @@ class _Started:
             return os.posix_spawn(
                 self.program,
                 arguments,
-                os.environ,
+                {name: os.environ[name] for name in ENVIRONMENT if name in os.environ},
                 file_actions=[
                     (os.POSIX_SPAWN_OPEN, 0, os.devnull, os.O_RDONLY, 0),
                     (os.POSIX_SPAWN_OPEN, 1, os.devnull, os.O_WRONLY, 0),
@@ -575,9 +521,16 @@ class _Started:
         return result if isinstance(result, dict) else {}
 
     def answer(
-        self, method: str, *, session: str = "", within: float | None = None, **params: Any
+        self,
+        method: str,
+        *,
+        session: str = "",
+        within: float | None = None,
+        broken: Callable[[], bool] = lambda: False,
+        **params: Any,
     ) -> dict[str, Any]:
-        """The whole answer to one call, an error among them."""
+        """The whole answer to one call, an error among them. Once what the browser tells makes the
+        call `broken`, it may never be answered, so an error is given in its place."""
         seconds = CALL_SECONDS if within is None else within
         deadline = min(time.monotonic() + seconds, self._end)
         mine = self.post(method, session=session, **params)
@@ -588,6 +541,8 @@ class _Started:
             if message.get("id") == mine:
                 return message
             self._hear(message)
+            if broken():
+                return {"error": f"what `{method}` was asked of is gone"}
 
     def post(self, method: str, *, session: str = "", **params: Any) -> int:
         """Send one call, wait for no answer, and give its id."""
@@ -718,13 +673,14 @@ class Browser:
         """The browser's name and version, as it gives them."""
         return self._started.version
 
-    def open(self, text: str) -> Page:
-        """The page whose HTML is `text`, freshly loaded, alone in the browser: the page opened
-        before it is closed, and keeps nothing for this one. Gives the page as far as it loaded,
-        since one that moves away as it loads is told by what it `tried`."""
+    def open(self, text: str, window: tuple[int, int] = WINDOW) -> Page:
+        """The page whose HTML is `text`, freshly loaded in a window of the size `window`, alone in
+        the browser: the page opened before it is closed, and keeps nothing for this one. Gives the
+        page as far as it loaded, since one that moves away as it loads is told by what it
+        `tried`."""
         if self._page is not None:
             self._page.leave()
-        self._page = Page(self._started)
+        self._page = Page(self._started, window)
         self._started.hearer = self._page.hear
         self._page.load(text)
         return self._page
@@ -737,10 +693,11 @@ class Page:
     """A page `Browser.open` opened: what it `tried` that was refused, each once, and the
     `messages` it wrote, both as far as they were heard by the last call made of it."""
 
-    def __init__(self, browser: _Started) -> None:
+    def __init__(self, browser: _Started, window: tuple[int, int]) -> None:
         self.tried: list[Tried] = []
         self.messages: list[Message] = []
         self._browser = browser
+        self._window = window
         self._context = ""
         self._session = ""
         self._sessions: set[str] = set()
@@ -762,7 +719,7 @@ class Page:
     def corners(self, function: str, *arguments: Any) -> list[tuple[Corners, ...]]:
         """The corners of the boxes of each element in the list `function` gives, called as `ask`
         calls it: one for most, one a line for an element that runs over several lines, and
-        none for one that is not laid out."""
+        none for one that is not laid out or no longer in the page."""
         given = self._called(function, arguments, by_value=False)
         if given.get("subtype") != "array":
             raise AskFailed("what was asked gave no list of elements")
@@ -773,9 +730,7 @@ class Page:
         return [self._corners(element.get("objectId")) for element in elements]
 
     def _corners(self, element: str | None) -> tuple[Corners, ...]:
-        # The browser gives an error where the element is no longer in the page.
-        answer = self._answer("DOM.getContentQuads", objectId=element)
-        quads = answer.get("result", {}).get("quads", [])
+        quads = self._call("DOM.getContentQuads", "quads", objectId=element)
         return tuple(((q[0], q[1]), (q[2], q[3]), (q[4], q[5]), (q[6], q[7])) for q in quads)
 
     def picture(self, clip: tuple[float, float, float, float] | None = None) -> bytes:
@@ -786,7 +741,7 @@ class Page:
             left, top, width, height = clip
             box = {"x": left, "y": top, "width": width, "height": height, "scale": 1}
             # Asked only where it is needed, since the browser lays the page out anew for it.
-            beyond = left + width > WINDOW[0] or top + height > WINDOW[1]
+            beyond = left + width > self._window[0] or top + height > self._window[1]
             asked |= {"clip": box, "captureBeyondViewport": beyond}
         return base64.b64decode(self._call("Page.captureScreenshot", "data", **asked))
 
@@ -824,7 +779,10 @@ class Page:
 
     def _answer(self, method: str, **params: Any) -> dict[str, Any]:
         self._hold_to_being_there()
-        return self._browser.answer(method, session=self._session, **params)
+        # A picture asked for as the page moves away is never answered.
+        return self._browser.answer(
+            method, session=self._session, broken=lambda: bool(self._gone), **params
+        )
 
     def _hold_to_being_there(self) -> None:
         if self._gone:
@@ -836,6 +794,7 @@ class Page:
         """Open a file of `text` in a tab, and a browser context, of its own, everything it may
         start held first, as far as the page loads."""
         browser = self._browser
+        wide, high = self._window
         file = browser.folder / "page.html"
         file.write_text(text, encoding="utf-8")
         self._context = browser.call("Target.createBrowserContext").get("browserContextId", "")
@@ -852,7 +811,7 @@ class Page:
             # A scale of 0 leaves the browser's own, which its flag set.
             (
                 "Emulation.setDeviceMetricsOverride",
-                {"width": WINDOW[0], "height": WINDOW[1], "deviceScaleFactor": 0, "mobile": False},
+                {"width": wide, "height": high, "deviceScaleFactor": 0, "mobile": False},
             ),
             (
                 "Emulation.setEmulatedMedia",
@@ -867,7 +826,8 @@ class Page:
         browser.hear_until(
             lambda: self._loaded or bool(self._gone), CALL_SECONDS, "the page did not load"
         )
-        if not self._gone:
+        # One that moved away by now is told by what it tried, and by the first question of it.
+        with contextlib.suppress(PageGone):
             self._world = self._call(
                 "Page.createIsolatedWorld",
                 "executionContextId",
@@ -908,7 +868,8 @@ class Page:
         elif method == "Runtime.consoleAPICalled":
             self._said(CONSOLE, " ".join(_shown(each) for each in params["args"]))
         elif method == "Runtime.exceptionThrown":
-            self._said(ERROR, _error(params["exceptionDetails"]))
+            details = params["exceptionDetails"]
+            self._said(ERROR, _error(details), self._raised_at(details))
         elif session == self._session:
             self._moved(method, params)
 
@@ -928,7 +889,8 @@ class Page:
         for method, params in (*HOLDS, ("Runtime.runIfWaitingForDebugger", {})):
             self._browser.post(method, session=session, **params)
         if is_tab:
-            if not any(each.kind == WINDOW_OPENED for each in self.tried):
+            # One the page's own window opened is told by `Page.windowOpen` too, with its address.
+            if "openerId" not in target:
                 self._refused(WINDOW_OPENED, target["url"])
             self._browser.post("Target.closeTarget", targetId=target["targetId"])
 
@@ -957,7 +919,8 @@ class Page:
         found = issue.get("details", {}).get("contentSecurityPolicyIssueDetails", {})
         if found.get("contentSecurityPolicyViolationType") != "kURLViolation":
             return
-        address = found.get("blockedURL") or f"an address its {found['violatedDirective']} refuses"
+        directive = found.get("violatedDirective", "policy")
+        address = found.get("blockedURL") or f"an address its {directive} refuses"
         if not address.startswith("data"):
             self._refused(REQUEST, address)
 
@@ -980,9 +943,18 @@ class Page:
         if tried not in self.tried and len(self.tried) < MOST_KEPT:
             self.tried.append(tried)
 
-    def _said(self, kind: str, text: str) -> None:
+    def _said(self, kind: str, text: str, at: tuple[int, int] | None = None) -> None:
         if len(self.messages) < MOST_KEPT:
-            self.messages.append(Message(kind, self._plain(text)))
+            self.messages.append(Message(kind, self._plain(text), at))
+
+    def _raised_at(self, details: Mapping[str, Any]) -> tuple[int, int] | None:
+        """Where in the page's own file an error was raised, by the innermost call that lies in
+        it."""
+        calls = details.get("stackTrace", {}).get("callFrames", [])
+        for each in (details, *calls):
+            if each.get("url") == self._address and self._address:
+                return each["lineNumber"], each["columnNumber"]
+        return None
 
     def _plain(self, text: str) -> str:
         """`text` cut to its length, its page's file named without the throwaway folder it is in,
