@@ -50,6 +50,7 @@ dev = [
     "fonttools==4.68.0",  # visual-communication reads font metrics with it; pinned likewise
     "uniseg==0.10.1",  # visual-communication breaks lines by Unicode's rules with it; pinned likewise
     "resvg-py==0.5.0",  # visual-communication draws a page as an image with it; pinned likewise
+    "pillow==13.0.0",  # product-development makes a picture from the web anew with it; as its script pins it
 ]
 
 [tool.hatch.version]
