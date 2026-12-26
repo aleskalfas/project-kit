@@ -8,10 +8,10 @@ returned as lines for the command to print."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
-from _lib import elements, ids, kinds, shaping, sketch_requests
+from _lib import elements, ids, kinds, shaping, sketch_requests, sketch_versions
 from _lib.copies import line as _line
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
@@ -94,12 +94,24 @@ def _requests(held: Holdings, element_id: str) -> list[str]:
     lines = ["  sketch requests naming it:" if found else "  sketch requests naming it: none"]
     for request_id, record in found.items():
         state = shaping.called(sketch_requests.state(record.data))
-        question = _line(as_text(record.data.get(sketch_requests.QUESTION)) or "")
+        purpose = sketch_versions.purpose(held, record.data)
+        question = _line(as_text(purpose.get(sketch_requests.QUESTION)) or "")
+        aside = _set_aside(held, record)
         lines.append(f"    {request_id}  {state}: {question}")
         for note in sketch_requests.notes_naming(record.data, element_id):
             words = _line(as_text(note.get(sketch_requests.WORDS)) or "")
-            lines.append(f"      behaviour note {note.get(sketch_requests.NUMBER, '')}: {words}")
+            number = note.get(sketch_requests.NUMBER, "")
+            gone = ", set aside" if number in aside else ""
+            lines.append(f"      behaviour note {number}{gone}: {words}")
     return lines
+
+
+def _set_aside(held: Holdings, request: Record) -> Collection[int]:
+    """The numbers of the notes set aside of the sketch `request` made a version of, if any."""
+    state = shaping.latest(request.data)
+    made = sketch_requests.MADE_IN.ids(state.entry) if state is not None else []
+    sketch = held.of_kind(ids.SKETCH_NAMESPACE).get(made[0]) if made else None
+    return sketch_versions.aside(sketch.data) if sketch is not None else ()
 
 
 def concerned(held: Holdings, data: Mapping[str, Any], indent: str) -> list[str]:

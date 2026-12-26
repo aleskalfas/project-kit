@@ -72,7 +72,12 @@ _NESTED: Mapping[str, Callable[[Mapping[str, Any]], list[Reference]]] = {
 }
 
 #: What the person does to a record that needs a look, where it is not edited, by its kind.
-_LOOKED = {ids.SHAPING_POINT_NAMESPACE: "settle it again, set it aside or open it again"}
+_LOOKED = {
+    ids.SHAPING_POINT_NAMESPACE: "settle it again, set it aside or open it again",
+    ids.SKETCH_NAMESPACE: (
+        "have it drawn again, `pkit product sketch request redraw`, or set it aside"
+    ),
+}
 
 
 @dataclass

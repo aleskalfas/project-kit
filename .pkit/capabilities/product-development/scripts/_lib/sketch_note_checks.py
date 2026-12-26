@@ -50,7 +50,8 @@ def _notes(marked: Marks, asked: Asked) -> Iterator[Fault]:
             which = (
                 f"note {number}" if number is not None else f"a note with no number, `{marks.NOTE}`"
             )
-            yield Fault(tag, f"the page draws {which}, and the request holds none such", NOTE)
+            why = "you set it aside" if number in asked.aside else "the request holds none such"
+            yield Fault(tag, f"the page draws {which}, and {why}", NOTE)
             continue
         drawn.add(note.number)
         yield from _note(tag, note, asked)

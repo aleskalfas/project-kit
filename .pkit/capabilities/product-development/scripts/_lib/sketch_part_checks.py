@@ -3,8 +3,10 @@ and 8; DEC-008 points 2 and 8): a thing drawn outside every part, annotation and
 label that shows no element it may; a part on the page itself that draws its element in no view; a
 part's name that is not its element's; a label that does not read as its element; and an element the
 request names that no part, or no view, shows. An element is told by its number, and its present
-name must go with it. On a saved page, what concerns views is left out, and what the request asked
-is read as it stood then (DEC-002 point 11)."""
+name must go with it. A view carried unchanged from the version redrawn keeps the names it was drawn
+with, and a part keeps the name its element was first drawn under in the sketch (DEC-007 points 2
+and 8). On a saved page, what concerns views is left out, and what the request asked is read as it
+stood then (DEC-002 point 11)."""
 
 from __future__ import annotations
 
@@ -155,12 +157,22 @@ def _shows(tag: Tag, what: str, asked: Asked, label: str) -> Iterator[Fault]:
     if element is None:
         yield Fault(tag, f"{what} shows `{given}`, and the product holds no such element", label)
         return
+    if _carried(tag, asked):
+        if name != element.name and name not in element.former:
+            yield Fault(tag, f"{what} shows `{given}`, and `{element}` was never so named", label)
+        return
     if name != element.name:
         yield Fault(tag, f"{what} shows `{given}`, and that element is named `{element}`", label)
     if element.retired:
         yield Fault(tag, f"{what} shows `{element}`, which is retired", label)
     if number not in asked.brought:
         yield Fault(tag, f"{what} shows `{element}`, which the request does not bring", label)
+
+
+def _carried(tag: Tag, asked: Asked) -> bool:
+    """Whether `tag` stands in a view carried from the version redrawn, which `sketch_redraw_checks`
+    holds to its drawing there."""
+    return any(asked.carries(each.get(marks.VIEW)) for each in tag.holders())
 
 
 # --- what a part on the page itself holds ---------------------------------------------------------
@@ -230,7 +242,8 @@ def _names(marked: Marks, asked: Asked) -> Iterator[Fault]:
     than once, or stands twice, in its scene: a view, else a frame, else the sketch."""
     scenes: dict[Tag | None, list[Tag]] = {}
     for part in marked.parts:
-        scenes.setdefault(part.around(marks.VIEW) or marks.frame_of(part), []).append(part)
+        if not _carried(part, asked):
+            scenes.setdefault(part.around(marks.VIEW) or marks.frame_of(part), []).append(part)
     for parts in scenes.values():
         yield from _in_a_scene(parts, asked)
 
@@ -247,12 +260,14 @@ def _in_a_scene(parts: list[Tag], asked: Asked) -> Iterator[Fault]:
             yield Fault(part, f"two parts are named `{called(part)}`", NAME)
             continue
         taken.add(name)
-        showing = _which_showing(name, element.name)
+        right = asked.part_name(element)
+        showing = _which_showing(name, right)
         if showing is None:
+            its = "its name" if right == element.name else "the name it was first drawn under"
             yield Fault(
                 part,
-                f"the part `{called(part)}` shows `{element}`, and takes its name, "
-                f"`{element.name}`, with `-2`, `-3` and so on for each further showing",
+                f"the part `{called(part)}` shows `{element}`, and takes {its}, `{right}`, with "
+                f"`-2`, `-3` and so on for each further showing",
                 NAME,
             )
             continue
@@ -260,7 +275,8 @@ def _in_a_scene(parts: list[Tag], asked: Asked) -> Iterator[Fault]:
     for element, found in showings.items():
         for place, (showing, part) in enumerate(sorted(found, key=lambda each: each[0]), 1):
             if showing != place:
-                right = element.name if place == 1 else f"{element.name}-{place}"
+                name = asked.part_name(element)
+                right = name if place == 1 else f"{name}-{place}"
                 yield Fault(
                     part,
                     f"the part `{called(part)}` is showing {place} of `{element}` there, and is "

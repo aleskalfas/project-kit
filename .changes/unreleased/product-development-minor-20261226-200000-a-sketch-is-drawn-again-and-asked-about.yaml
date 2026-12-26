@@ -1,0 +1,24 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A sketch is drawn again, set aside, and asked about when what it was
+  drawn from changes (#4091, DEC-007, DEC-008). `pkit product sketch
+  request redraw <sketch>` writes a request for its next version. It
+  brings the annotations and the behaviour notes along under their
+  numbers, says which elements change and from which views, and answers
+  each reason the sketch needs a look. `sketch request record-start`
+  refuses a request whose sketch needs a look for a reason that came
+  later. `sketch check` finds a view of the version redrawn that was
+  changed, left out or drawn anew though nobody asked. `sketch add` saves
+  the next version and keeps the page before it unchanged, as
+  `<id>--v<number>.html`. A sketch needs a look once an element it shows
+  changes its words, is retired or moves to another container, or once
+  what it serves changes its question or is set aside. `status`, `show`
+  and `pkit validate` say so, and `confirm` takes your word that it still
+  holds. `sketch set-aside`, `sketch take-up` and `sketch note set-aside`
+  set a sketch or a note aside, and take a sketch up again. A sketch now
+  keeps what a view shows that nobody described, and `show` gives it. An
+  earlier version is held to the start it was drawn from. A save cut
+  short is finished though the sketcher's folder is gone.

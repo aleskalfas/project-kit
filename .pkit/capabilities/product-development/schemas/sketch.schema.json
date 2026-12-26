@@ -3,7 +3,7 @@
   "$id": "sketch.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A sketch's data file — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<id>/<id>.yaml`, `<id>` being the sketch's, `<product>--sk-<NNN>-<slug>`, or `<product>--sb-<NNN>-<slug>` for a storyboard (product-development DEC-007 point 6): the sketch's versions, each with the request it fulfilled and what its page draws, what the sketch rests on, and what the person decided about it since. Its latest page lies beside it, as `<id>.html`. What it serves, its question, its kind and its notes' words are its requests', and are never repeated here. `pkit product sketch add` writes it, and records no one as having judged. That its parts and annotations are those of its page, and that its file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `sketch` namespace, each sketch one entry named by its `id`, which `[sketch:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<id>/<id>.yaml`, `<id>` being the sketch's, `<product>--sk-<NNN>-<slug>`, or `<product>--sb-<NNN>-<slug>` for a storyboard (product-development DEC-007 point 6): the sketch's versions, each with the request it fulfilled and what its page draws, what the sketch rests on, and what the person decided about it since. Its latest page lies beside it, as `<id>.html`, and each earlier version's, as `<id>--v<number>.html`. What it serves, its question, its kind and its notes' words are its requests', and are never repeated here. `pkit product sketch add` writes its versions, and records no one as having judged; the commands that set a sketch or a note aside, take a sketch up and confirm one write the rest, on the person's word. That its parts and annotations are those of its page, and that its file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `sketch` namespace, each sketch one entry named by its `id`, which `[sketch:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -69,7 +69,7 @@
             "$ref": "product-shapes.schema.json#/$defs/text"
           },
           "style": {
-            "description": "The fingerprint of how the product's sketches looked when the sketcher was started, which it was drawn in (DEC-008 point 4).",
+            "description": "The fingerprint of the style it was drawn in (DEC-008 point 4): of how the product's sketches looked when the sketcher was started, or, for a version drawn again in the style it had, that of the version before.",
             "$ref": "product-shapes.schema.json#/$defs/fingerprint"
           },
           "annotations": {
@@ -131,7 +131,7 @@
             }
           },
           "views": {
-            "description": "The sketcher's words for each view that nobody kept, by its code (DEC-008 point 3).",
+            "description": "The sketcher's words for each view that nobody kept, by its code (DEC-008 point 3). A view carried from the version redrawn keeps the words it was saved with.",
             "type": "object",
             "minProperties": 1,
             "propertyNames": {
@@ -164,6 +164,14 @@
                   "uniqueItems": true,
                   "items": {
                     "$ref": "product-shapes.schema.json#/$defs/view-code"
+                  }
+                },
+                "undescribed": {
+                  "description": "What it shows that nobody described, such as doors at the van's back, one entry for each, since keeping the view keeps that too (DEC-008 point 3).",
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "product-shapes.schema.json#/$defs/text"
                   }
                 }
               }

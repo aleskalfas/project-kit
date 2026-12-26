@@ -3,16 +3,12 @@
   "$id": "sketch-request.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A sketch request of a product — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--rq-<NNN>-<slug>.yaml` (product-development DEC-007 point 5): the person's yes to a new sketch or storyboard, written down: what it is to draw, the question it answers, what it serves, the annotations asked for and the behaviour notes, each with its number, its states, and each start of a sketcher on it. What it asks is written once: a changed request is a new one. That it serves its own product, or a shaping point or a variation of it, that the elements it names are its own product's, and that the file's name repeats its id, are the capability's check's to hold. An element it names that was retired or moved since makes it no error. Document-shaped schema: the file IS the resource, and owns the `sketch-request` namespace, each request one entry named by its `id`, which `[sketch-request:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--rq-<NNN>-<slug>.yaml` (product-development DEC-007 point 5): the person's yes to a sketch or storyboard, a new one or one drawn again, written down: what it is to draw, for a new one the question it answers and what it serves, for one drawn again the version it redraws and what changes, the annotations asked for and the behaviour notes, each with its number, its states, and each start of a sketcher on it. What it asks is written once: a changed request is a new one. That it serves its own product, or a shaping point or a variation of it, that the elements it names are its own product's, and that the file's name repeats its id, are the capability's check's to hold. An element it names that was retired or moved since makes it no error. Document-shaped schema: the file IS the resource, and owns the `sketch-request` namespace, each request one entry named by its `id`, which `[sketch-request:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
     "schema_version",
     "id",
-    "kind",
-    "sketch-slug",
-    "serves",
-    "question",
     "elements",
     "states"
   ],
@@ -66,6 +62,23 @@
       "description": "The one question the sketch answers, in the person's words.",
       "$ref": "product-shapes.schema.json#/$defs/text"
     },
+    "redraws": {
+      "description": "For a sketch drawn again, that sketch, `[sketch:<id>]`. What it serves, its question, its kind and its slug stay those of its first request (DEC-007 point 5).",
+      "$ref": "product-shapes.schema.json#/$defs/sketch-ref"
+    },
+    "version": {
+      "description": "The version it redraws, the sketch's latest when the request was written.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "asks": {
+      "description": "What the person asks to change, in their words.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "new-style": {
+      "description": "Whether it is drawn in the product's style as that stands when a sketcher is started, or, where false, in the style of the version it redraws (DEC-008 point 4).",
+      "type": "boolean"
+    },
     "elements": {
       "description": "The elements to draw, each `[element:<id>]`. Each brings its branch: itself and every element it contains, at any depth, worked out from the element tree.",
       "type": "array",
@@ -75,8 +88,118 @@
         "$ref": "product-shapes.schema.json#/$defs/element-ref"
       }
     },
+    "changed": {
+      "description": "Each element whose drawing the person asks to change, in the whole sketch (DEC-008 point 4). Every view of the version redrawn that shows neither one of these nor one drawn afresh stays unchanged.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "element",
+          "words",
+          "from"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "description": "The element, `[element:<id>]`.",
+            "$ref": "product-shapes.schema.json#/$defs/element-ref"
+          },
+          "words": {
+            "description": "What changes, in the person's words, such as the van's counter now at the back.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "from": {
+            "description": "The views of the version redrawn that the new drawing starts from, by their codes, each showing the element.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "product-shapes.schema.json#/$defs/view-code"
+            }
+          }
+        }
+      }
+    },
+    "afresh": {
+      "description": "Each element to be drawn without looking at its views, for new ideas of it, `[element:<id>]` (DEC-008 point 4).",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/element-ref"
+      }
+    },
+    "looks": {
+      "description": "The person's answer to each reason the sketch needed a look when the request was written (DEC-008 point 4), each named by what it is `of`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "An element the version shows: its `words`, its purpose or how it works, changed, or its `place`, since it was retired or moved to another container.",
+            "type": "object",
+            "required": [
+              "of",
+              "number",
+              "answer"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "of": {
+                "enum": [
+                  "words",
+                  "place"
+                ]
+              },
+              "number": {
+                "description": "The element's number within the product, so a rename changes nothing here.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "answer": {
+                "description": "Whether the drawing changes for it, or still holds.",
+                "enum": [
+                  "changes",
+                  "holds"
+                ]
+              },
+              "stands": {
+                "description": "The fingerprint of what changed as it stood when the person answered, so one that changed again since is told from it. None where the location held it no longer.",
+                "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+              }
+            }
+          },
+          {
+            "description": "What the sketch serves: its question or its idea changed, or whether it is set aside.",
+            "type": "object",
+            "required": [
+              "of",
+              "answer"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "of": {
+                "const": "served"
+              },
+              "answer": {
+                "description": "Whether the drawing changes for it, or still holds.",
+                "enum": [
+                  "changes",
+                  "holds"
+                ]
+              },
+              "stands": {
+                "description": "The fingerprint of what changed as it stood when the person answered, so one that changed again since is told from it. None where the location held it no longer.",
+                "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+              }
+            }
+          }
+        ]
+      }
+    },
     "annotations": {
-      "description": "The annotations asked for: marks that explain the drawing and show no element (DEC-007 point 2).",
+      "description": "The annotations asked for: marks that explain the drawing and show no element (DEC-007 point 2). A request that redraws a sketch holds those of the request before it that the person kept, each under its number, and those added.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -88,7 +211,7 @@
         "additionalProperties": false,
         "properties": {
           "number": {
-            "description": "Its number within the request, from 1.",
+            "description": "Its number within the request, from 1. In a sketch drawn again, one kept keeps its number, and one added takes a number no request of the sketch used.",
             "type": "integer",
             "minimum": 1
           },
@@ -100,7 +223,7 @@
       }
     },
     "behaviour-notes": {
-      "description": "The behaviour notes: how something in the sketch should work, given by the person with the request (DEC-007 point 4).",
+      "description": "The behaviour notes: how something in the sketch should work, given by the person with the request (DEC-007 point 4). A request that redraws a sketch holds only those it adds, and brings the sketch's others that are not set aside.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -113,7 +236,7 @@
         "additionalProperties": false,
         "properties": {
           "number": {
-            "description": "Its number within the sketch, from 1.",
+            "description": "Its number within the sketch, from 1. One added to a sketch drawn again takes a number no request of the sketch used.",
             "type": "integer",
             "minimum": 1
           },
@@ -250,11 +373,11 @@
             "$ref": "product-shapes.schema.json#/$defs/moment"
           },
           "served": {
-            "description": "The fingerprint of the shaping point or the variation the request serves, as it stood at that moment: of its question or its idea, and of whether it is set aside (DEC-007 point 6). A request serving the product as a whole keeps none.",
+            "description": "The fingerprint of the shaping point or the variation the request, or the first one of the sketch it redraws, serves, as it stood at that moment: of its question or its idea, and of whether it is set aside (DEC-007 point 6). One serving the product as a whole keeps none.",
             "$ref": "product-shapes.schema.json#/$defs/fingerprint"
           },
           "style": {
-            "description": "The fingerprint of how the product's sketches look as it stood at that moment, its words and its reference drawing, which the sketcher is given (DEC-008 point 4).",
+            "description": "The fingerprint of the style the sketcher draws in (DEC-008 point 4), words and reference drawing: the product's as it stood at that moment, or, for a sketch drawn again in the style it had, that of the version redrawn.",
             "$ref": "product-shapes.schema.json#/$defs/fingerprint"
           },
           "brought": {
@@ -309,33 +432,71 @@
     }
   },
   "if": {
-    "properties": {
-      "serves": {
-        "type": "object",
-        "required": [
-          "product"
-        ]
-      }
-    }
+    "required": [
+      "redraws"
+    ]
   },
   "then": {
+    "description": "One that draws a sketch again.",
+    "required": [
+      "redraws",
+      "version",
+      "asks",
+      "new-style"
+    ],
     "properties": {
-      "starts": {
-        "items": {
-          "properties": {
-            "served": false
-          }
-        }
-      }
+      "kind": false,
+      "sketch-slug": false,
+      "serves": false,
+      "question": false
     }
   },
   "else": {
+    "description": "One for a new sketch.",
+    "required": [
+      "kind",
+      "sketch-slug",
+      "serves",
+      "question"
+    ],
     "properties": {
-      "starts": {
-        "items": {
+      "redraws": false,
+      "version": false,
+      "asks": false,
+      "new-style": false,
+      "changed": false,
+      "afresh": false,
+      "looks": false
+    },
+    "if": {
+      "properties": {
+        "serves": {
+          "type": "object",
           "required": [
-            "served"
+            "product"
           ]
+        }
+      }
+    },
+    "then": {
+      "properties": {
+        "starts": {
+          "items": {
+            "properties": {
+              "served": false
+            }
+          }
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "starts": {
+          "items": {
+            "required": [
+              "served"
+            ]
+          }
         }
       }
     }

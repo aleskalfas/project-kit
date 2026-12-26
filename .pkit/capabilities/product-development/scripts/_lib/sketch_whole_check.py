@@ -5,16 +5,16 @@ nothing, and hands back the pictures for whoever runs it to write."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from _lib import ids, markup, sketch_checks, sketch_marks, sketch_opening, sketch_page
 from _lib.findings import ERROR, Finding
 from _lib.reading import as_list, as_mapping
 from _lib.sketch_asked import Asked
 from _lib.sketch_folder import CHANGED_FROM, FOLLOWS, VIEWS, Folder
+from _lib.sketch_handed import Handed
 from _lib.sketch_opening import NewView, Opened
 
 
@@ -26,32 +26,37 @@ class Checked:
     opened: Opened
 
 
-def check(
-    root: Path, folder: Folder, request_id: str, asked: Asked, start: Mapping[str, Any]
-) -> Checked:
-    """Check what the sketcher left in `folder` against the request `request_id`, which asks
-    `asked`, and `start`, the latest start of a sketcher on it."""
-    in_text = sketch_checks.findings(root, folder, request_id, asked, start)
-    opened = _opened(root, folder, asked, start, [each.message for each in in_text])
+def check(root: Path, handed: Handed) -> Checked:
+    """Check what the sketcher `handed` over: the page and the hand-back in its folder, against its
+    request, the latest start of a sketcher on it and the version it redraws, if any."""
+    folder, asked, start, before = handed.folder, handed.asked, handed.start, handed.before
+    in_text = sketch_checks.findings(root, folder, handed.request.id, asked, start, before)
+    opened = _opened(root, handed, [each.message for each in in_text])
     in_the_open = [
         Finding(ERROR, folder.page_rel, fault.message, fault.label) for fault in opened.faults
     ]
     return Checked((*in_text, *in_the_open), opened)
 
 
-def _opened(
-    root: Path, folder: Folder, asked: Asked, start: Mapping[str, Any], said: Sequence[str]
-) -> Opened:
+def _opened(root: Path, handed: Handed, said: Sequence[str]) -> Opened:
+    folder, asked, before = handed.folder, handed.asked, handed.before
     page = markup.read(folder.page)
     drawings = sketch_marks.drawings(page)
     if not drawings:
         return Opened(why_not="it has no drawing")
     try:
-        whole = sketch_page.put_together(folder.page, sketch_page.outline_words(start))
+        whole = sketch_page.put_together(folder.page, sketch_page.outline_words(handed.start))
     except sketch_page.Unfit:
         return Opened(why_not="it cannot take what the save puts in")
     new = _new(sketch_marks.read(page, drawings[0]), folder, asked)
-    return sketch_opening.opened(root, whole, annotations=asked.annotations, new=new, said=said)
+    return sketch_opening.opened(
+        root,
+        whole,
+        annotations=asked.annotations,
+        new=new,
+        said=said,
+        before=before.marked if before is not None else None,
+    )
 
 
 def _new(marked: sketch_marks.Marks, folder: Folder, asked: Asked) -> list[NewView]:

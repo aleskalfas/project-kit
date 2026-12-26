@@ -1,12 +1,16 @@
 """A product's sketch requests, worked out each time they are read (product-development DEC-007
 point 5): a request's state, open, withdrawn or fulfilled; what it serves; the elements it brings,
-its elements' branches; its annotations and behaviour notes, each by its number; its starts, each a
-sketcher started on it; the requests that name an element, whether to draw it or in a note; and each
-reference a request keeps, wherever it lies in it."""
+its elements' branches; its annotations and behaviour notes, each by its number; the sketch it draws
+again, where it does, the elements it asks to be changed or drawn afresh, and its answer to each
+reason that sketch needs a look (DEC-008 point 4); its starts, each a sketcher started on it; the
+requests that name an element, whether to draw it or in a note; and each reference a request keeps,
+wherever it lies in it. What a request that redraws leaves to its sketch's earlier ones is
+`sketch_versions`'."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 from _lib import elements, ids, kinds, shaping
@@ -32,6 +36,23 @@ STYLE = "style"
 FINGERPRINTS = "fingerprints"
 PLACE = "place"
 
+#: The keys of a request that draws a sketch again: what the person asks to change, in their words;
+#: each element to be changed, with words of its own and the views to start `from`; the answers to
+#: the reasons the sketch needs a look, each saying what it is `of`, the answer, and the fingerprint
+#: of it as it stood; and whether it is in the product's style as it now stands.
+ASKS = "asks"
+CHANGED = "changed"
+FROM = "from"
+LOOKS = "looks"
+OF = "of"
+ANSWER = shaping.ANSWER
+STANDS = "stands"
+NEW_STYLE = "new-style"
+
+#: The person's answers to a reason: the drawing changes for it, or it still holds.
+CHANGES = "changes"
+HOLDS = "holds"
+
 #: What a request asks for (DEC-007 points 1 and 7).
 SKETCH = "sketch"
 STORYBOARD = "storyboard"
@@ -45,6 +66,12 @@ FULFILLED = "fulfilled"
 #: What the state of a fulfilled request names: the version of a sketch a save made from it.
 MADE_IN = Refs("made-in", {"sketch": ids.SKETCH_NAMESPACE}, "The sketch it made.", single=True)
 VERSION = "version"
+
+#: The sketch a request draws again, with its `version` beside it, and the element one is changed.
+REDRAWS = Refs("redraws", {"redraws": ids.SKETCH_NAMESPACE}, "The sketch to redraw.", single=True)
+CHANGES_ONE = Refs(
+    "change", {"element": ids.ELEMENT_NAMESPACE}, "The element to change.", single=True
+)
 
 
 def of_product(held: Holdings, product: str) -> dict[str, Record]:
@@ -91,9 +118,50 @@ def notes(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return [as_mapping(each) for each in as_list(data.get(NOTES))]
 
 
+def redraws(data: Mapping[str, Any]) -> str | None:
+    """The id of the sketch the request `data` draws again, or None for a new one's."""
+    return next(iter(REDRAWS.ids(data)), None)
+
+
+def changed(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Each element the request `data` asks to be changed, with its words and the views to start
+    from."""
+    return [as_mapping(each) for each in as_list(data.get(CHANGED))]
+
+
+def drawn_anew(data: Mapping[str, Any]) -> list[str]:
+    """The ids of the elements the request `data` asks to be changed or drawn afresh."""
+    return [
+        *(each for one in changed(data) for each in CHANGES_ONE.ids(one)),
+        *kinds.AFRESH.ids(data),
+    ]
+
+
+def looks(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Each reason to look at the sketch that the request `data` answers, with its answer."""
+    return [as_mapping(each) for each in as_list(data.get(LOOKS))]
+
+
+def reason_name(of: str, number: int | None) -> str:
+    """How the person names a reason to look at a sketch: `of` what it is, after the element's
+    `number` where it is of one, such as `el-003:words`."""
+    return of if number is None else f"{ids.drawn_number(number)}:{of}"
+
+
 def starts(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """Each start of a sketcher the request `data` records, the latest last."""
     return [as_mapping(each) for each in as_list(data.get(STARTS))]
+
+
+def start_before(data: Mapping[str, Any], at: datetime) -> Mapping[str, Any]:
+    """The latest start the request `data` records that was made by the moment `at`, which a page
+    saved then was drawn from, whatever was recorded since; empty where there is none."""
+    made = [
+        each
+        for each in starts(data)
+        if (begun := shaping.moment(each.get(shaping.AT))) is not None and begun <= at
+    ]
+    return made[-1] if made else {}
 
 
 def numbers_brought(start: Mapping[str, Any]) -> frozenset[int]:
@@ -112,7 +180,9 @@ def naming(held: Holdings, element_id: str) -> dict[str, Record]:
     return {
         request_id: record
         for request_id, record in of_product(held, named.product).items()
-        if elements.concerns(record.data, element_id) or notes_naming(record.data, element_id)
+        if elements.concerns(record.data, element_id)
+        or notes_naming(record.data, element_id)
+        or ids.read_numbered(element_id) in map(ids.read_numbered, drawn_anew(record.data))
     }
 
 
@@ -122,13 +192,18 @@ def notes_naming(data: Mapping[str, Any], element_id: str) -> list[Mapping[str, 
 
 
 def references(data: Mapping[str, Any]) -> list[Reference]:
-    """Each reference the request `data` keeps: what it serves, the elements it names to draw, those
-    each behaviour note names, and the sketch a save made from it. What a start recorded is held by
-    an element's number, and is no reference."""
+    """Each reference the request `data` keeps: what it serves, the sketch it draws again, the
+    elements it names to draw, those it asks to be changed or drawn afresh, those each behaviour
+    note names, and the sketch a save made from it. What a start or an answer to a reason recorded
+    is held by an element's number, and is no reference."""
     found = [
         *under(f"/{SERVES}", kinds.SERVES.references(as_mapping(data.get(SERVES)))),
+        *REDRAWS.references(data),
         *kinds.DRAWS.references(data),
+        *kinds.AFRESH.references(data),
     ]
+    for index, one in enumerate(changed(data)):
+        found += under(f"/{CHANGED}/{index}", CHANGES_ONE.references(one))
     for index, note in enumerate(notes(data)):
         found += under(f"/{NOTES}/{index}", kinds.INVOLVES.references(note))
     for index, entry in enumerate(as_list(data.get(shaping.STATES))):

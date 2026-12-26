@@ -13,15 +13,14 @@ product, whether it states its intended experience, how many qualities, factors,
 product choices it holds, each of its factors with its support, as a principle's, and its waiting
 notes, each principle use with its support from its principle's, beside it the product choices that
 act through it and the studies found to go against its principle, each product choice with what it
-rests on and, where it is at risk, the principle uses that put it there, each exploration with
-how many reports answer it and, under it, each report that waits on the person, its element tree,
-each element with its mark and what it is for, its open sketch requests, each with its question,
-what it serves and the latest start of a sketcher on it, its sketches, and apart those saved
-unopened, each with why, its shaping, how many skeleton points and
-variations it holds and the open shaping points of the skeleton and of each variation tried, and
-each of its records that needs a look, a shaping point among them, with why (DEC-001 point 5;
-DEC-002 points 7 to 11; DEC-003 point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points 3, 5
-and 6);
+rests on and, where it is at risk, the principle uses that put it there, each exploration with how
+many reports answer it and, under it, each report that waits on the person, its element tree, each
+element with its mark and what it is for, its open sketch requests, each with its question, what it
+serves and the latest start of a sketcher on it, its sketches, those set aside marked, and apart
+those saved unopened, each with why, its shaping, how many skeleton points and variations it holds
+and the open shaping points of the skeleton and of each variation tried, and each of its records
+that needs a look, a shaping point and a sketch among them, with why (DEC-001 point 5; DEC-002
+points 7 to 11; DEC-003 point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points 3, 5 and 6);
 read-only."""
 
 from __future__ import annotations

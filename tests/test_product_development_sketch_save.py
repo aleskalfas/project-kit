@@ -193,7 +193,7 @@ def test_the_fingerprints_are_the_starts_though_an_element_changed_while_it_was_
     assert "soonest" not in page_of(here)
 
 
-def test_what_the_hand_back_holds_for_the_person_is_said_before_it_goes(here: World) -> None:
+def test_what_the_hand_back_holds_is_said_and_only_what_a_view_shows_is_kept(here: World) -> None:
     told = HAND_BACK.replace(
         "    shows: Two slots\n", "    shows: Two slots\n    undescribed:\n      - A clock\n"
     )
@@ -204,7 +204,13 @@ def test_what_the_hand_back_holds_for_the_person_is_said_before_it_goes(here: Wo
     assert done.code == 0, done.err
     for said in ("A clock", "An arrow to the slot", "time-picker"):
         assert said in done.out
-    assert "undescribed" not in (here.root / DATA).read_text(encoding="utf-8")
+    [version] = kept(here, DATA)["versions"]
+    assert version["views"]["vw-001-el-003-a"] == {"shows": "Two slots", "undescribed": ["A clock"]}
+    text = (here.root / DATA).read_text(encoding="utf-8")
+    assert "An arrow to the slot" not in text and "time-picker" not in text
+    shown = ok(here, "show", SKETCH)
+    assert "vw-001-el-003-a  Two slots" in shown and "nobody described: A clock" in shown
+    assert errors(here) == []
 
 
 def test_a_storyboard_takes_a_number_of_its_own_and_its_parts_their_frames(saved: World) -> None:

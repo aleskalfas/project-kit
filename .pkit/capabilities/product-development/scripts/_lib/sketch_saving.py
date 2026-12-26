@@ -1,8 +1,10 @@
 """What the save of a checked page writes (product-development DEC-007 points 6 and 8), put together
-from the page, its request and the request's latest start: a new sketch's id, its page with what the
-save puts in, its data file, whose parts and annotations are read back from that page, and the
-request, fulfilled. No act of a person's is among it: the person's words stay in the request, and
-what the sketcher tells of its views is kept as its own. `sketch_add` holds and writes it."""
+from the page, its request and the request's latest start: a new sketch, with its id and its folder,
+or the next version of the one the request draws again, the version before it kept beside it as it
+was; the page with what the save puts in; the data file, whose parts and annotations are read back
+from that page; and the request, fulfilled. No act of a person's is among it: the person's words
+stay in the request, and what the sketcher tells of its views is kept as its own. `sketch_add` holds
+and writes it."""
 
 from __future__ import annotations
 
@@ -19,10 +21,11 @@ from _lib import (
     sketch_folder,
     sketch_page,
     sketch_saved,
+    sketch_versions,
     sketches,
 )
 from _lib import sketch_requests as requests
-from _lib.model import Holdings
+from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping
 from _lib.sketch_handed import Handed, Request
 from _lib.sketch_opening import Opened
@@ -34,49 +37,99 @@ FIRST = 1
 
 
 @dataclass(frozen=True)
-class NewSketch:
-    """A sketch put into a write: its id, and where its page goes."""
+class Made:
+    """A version put into a write: its sketch's id, its number, and where its page goes."""
 
-    id: str
+    sketch: str
+    number: int
     page: str
 
 
-def put_new(files: Files, held: Holdings, handed: Handed, opened: Opened, at: str) -> NewSketch:
-    """Put into `files` the new sketch of the page `handed` over, saved at the moment `at`, which
-    the check `opened` or not: its number, its folder whole, and its request fulfilled."""
+def put(files: Files, held: Holdings, handed: Handed, opened: Opened, at: str) -> Made:
+    """Put into `files` what the page `handed` over, saved at the moment `at`, which the check
+    `opened` or not, makes: a new sketch, or the next version of the one its request draws again."""
+    sketch = sketch_versions.redrawn(held, handed.request.data)
+    if sketch is None:
+        return _put_new(files, held, handed, opened, at)
+    return _put_next(files, held, sketch, handed, opened, at)
+
+
+def _put_new(files: Files, held: Holdings, handed: Handed, opened: Opened, at: str) -> Made:
+    """Put a new sketch into `files`: its number, its folder whole, and its request fulfilled."""
     request, data = handed.request, handed.request.data
     kind = ids.STORYBOARD_KIND if handed.asked.storyboard else ids.SKETCH_KIND
     number = numbering.give(files, held, ids.numbering_of(request.product, kind))
     sketch_id = ids.slugged_id(request.product, kind, number, str(data[requests.SKETCH_SLUG]))
     page = whole(handed)
+    rel = layout.sketch_path(files.location, request.product, sketch_id)
+    drawn = _drawn(handed, page, opened, FIRST, at)
+    start = {"pkit_schema": layout.SKETCH, "schema_version": 1, "id": sketch_id}
+    files.put_folder({layout.sketch_page_path(rel): page, rel: _with_version(start, drawn)})
+    fulfil(files, request, sketch_id, FIRST, at)
+    return Made(sketch_id, FIRST, layout.sketch_page_path(rel))
+
+
+def _put_next(
+    files: Files, held: Holdings, sketch: Record, handed: Handed, opened: Opened, at: str
+) -> Made:
+    """Put the next version of `sketch` into `files`: the page of the version before it, under that
+    version's number, then its own page, then the data file, and its request fulfilled. In that
+    order, a save cut short anywhere leaves each version the data file names with its page
+    (`sketch_saved.page_of`), and the same command saves the new one again from the start."""
+    latest = sketches.latest(sketch.data)
+    before, sketch_id = int(latest[requests.NUMBER]), str(sketch.data["id"])
+    was = sketch_saved.text(files.root, sketch_saved.page_of(files.root, sketch, latest))
+    files.put_text(layout.sketch_page_path(sketch.rel, before), was)
+    page = whole(handed)
+    files.put_text(layout.sketch_page_path(sketch.rel), page)
+    told = as_mapping(latest.get(sketches.VIEWS))
+    drawn = _drawn(handed, page, opened, before + 1, at, told)
+    files.put(sketch.rel, _with_version(sketch.data, drawn))
+    fulfil(files, handed.request, sketch_id, before + 1, at)
+    return Made(sketch_id, before + 1, layout.sketch_page_path(sketch.rel))
+
+
+@dataclass(frozen=True)
+class _Drawn:
+    """A version as the data file keeps it, and the fingerprints of what it rests on."""
+
+    version: dict[str, Any]
+    rests_on: dict[str, Any]
+
+
+def _drawn(
+    handed: Handed,
+    page: str,
+    opened: Opened,
+    number: int,
+    at: str,
+    told: Mapping[str, Any] | None = None,
+) -> _Drawn:
+    """The version `number` that `page`, as the save writes it, makes. What each view carried from
+    the version before shows is in `told`, that version's words."""
     marked = sketch_saved.read(page).marked
     parts = sketch_saved.parts(marked)
     version = {
-        requests.NUMBER: FIRST,
-        **sketches.FULFILS.content({ids.SKETCH_REQUEST_NAMESPACE: [request.id]}),
+        requests.NUMBER: number,
+        **sketches.FULFILS.content({ids.SKETCH_REQUEST_NAMESPACE: [handed.request.id]}),
         shaping.AT: at,
         requests.SKETCHER: handed.start.get(requests.SKETCHER),
         requests.STYLE: handed.start.get(requests.STYLE),
         **_as_opened(opened),
         sketches.PARTS: [each.as_data(_element_id(handed, each)) for each in parts],
         **_annotated(sketch_saved.annotations(marked)),
-        **_views(handed.folder.hand_back),
+        **_views(parts, handed.folder.hand_back, told or {}),
     }
-    rel = layout.sketch_path(files.location, request.product, sketch_id)
-    files.put_folder(
-        {
-            layout.sketch_page_path(rel): page,
-            rel: {
-                "pkit_schema": layout.SKETCH,
-                "schema_version": 1,
-                "id": sketch_id,
-                sketches.VERSIONS: [version],
-                fingerprint.RESTS_ON: _rests_on(handed.start, parts),
-            },
-        }
-    )
-    fulfil(files, request, sketch_id, FIRST, at)
-    return NewSketch(sketch_id, layout.sketch_page_path(rel))
+    return _Drawn(version, _rests_on(handed.start, parts))
+
+
+def _with_version(data: Mapping[str, Any], drawn: _Drawn) -> dict[str, Any]:
+    """The sketch `data` with the version `drawn` as its latest, resting on what that rests on."""
+    return {
+        **data,
+        sketches.VERSIONS: [*sketches.versions(data), drawn.version],
+        fingerprint.RESTS_ON: drawn.rests_on,
+    }
 
 
 def whole(handed: Handed) -> str:
@@ -116,15 +169,16 @@ def _annotated(numbers: Sequence[int]) -> dict[str, Any]:
     return {requests.ANNOTATIONS: [{requests.NUMBER: each} for each in numbers]} if numbers else {}
 
 
-def _views(hand_back: Mapping[str, Any] | None) -> dict[str, Any]:
-    """The sketcher's words for what each view shows, and the views it followed or was changed from
-    (DEC-008, "Schemas")."""
-    kept = (sketch_folder.SHOWS, sketch_folder.FOLLOWS, sketch_folder.CHANGED_FROM)
-    told = {
-        code: {key: view[key] for key in kept if key in view}
-        for code, view in as_mapping((hand_back or {}).get(sketch_folder.VIEWS)).items()
-    }
-    return {sketches.VIEWS: told} if told else {}
+def _views(
+    parts: Sequence[Part], hand_back: Mapping[str, Any] | None, told: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The sketcher's words for each view the `parts` hold: what it shows, the views it followed or
+    was changed from, and what it shows that nobody described (DEC-008, "Schemas"), a new view's
+    from the `hand_back` and a carried one's as `told` with the version before."""
+    drawn = dict.fromkeys(part.view for part in parts if part.view is not None)
+    words = {**told, **as_mapping((hand_back or {}).get(sketch_folder.VIEWS))}
+    kept = {code: words[code] for code in drawn if code in words}
+    return {sketches.VIEWS: kept} if kept else {}
 
 
 def _rests_on(start: Mapping[str, Any], parts: Sequence[Part]) -> dict[str, Any]:
