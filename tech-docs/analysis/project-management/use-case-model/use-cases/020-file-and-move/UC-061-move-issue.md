@@ -45,6 +45,7 @@ pkit:
         - .pkit/capabilities/project-management/scripts/sync-board.py
         - .pkit/capabilities/project-management/scripts/_lib/board_status.py
         - .pkit/capabilities/project-management/scripts/close-issue.py
+        - .pkit/capabilities/project-management/scripts/comment-issue.py
         - .pkit/capabilities/project-management/scripts/_lib/composed_move.py
         - .pkit/capabilities/project-management/scripts/_lib/checkbox_gate.py
         - .pkit/capabilities/project-management/scripts/_lib/move_journal.py
@@ -124,6 +125,7 @@ pkit:
         - project-management:DEC-087#2
         - project-management:DEC-087#4
         - project-management:DEC-087#5
+        - software-engineering:DEC-020#7
         - COR-076#4
         - COR-076#5
       artefact:
@@ -227,6 +229,13 @@ pkit:
 - **6n.** The [checks of waits](../../../glossary.md#term-checks-of-waits--checks-of-waits) are on, and a [wait](../../../glossary.md#term-wait--wait) of the Task's own or of an ancestor's is open, or the Task declares none. `start-work` refuses before it writes anything, and names each wait that holds the Task ([DEC-085 point 8](../../../../../../.pkit/capabilities/project-management/decisions/DEC-085-issue-waits.md#8-the-lifecycles-gates-read-the-waits)). The developer may pass `--bypass-waits "<R>"`, and the system posts the reason in an audit comment before it starts the Task ([DEC-014](../../../../../../.pkit/capabilities/project-management/decisions/DEC-014-validation-severity-model.md)).
 - **6o.** The parent issue of variant 6c claims a deferred build that no artefact is shown to mark at the default branch's tip. The system holds the close as in variant 1k, and refuses `--yes` alone ([DEC-087 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-087-deferred-builds-claimed.md#5-a-completed-close-of-a-claiming-issue-is-held-until-a-mark-shows-the-build)). The developer goes ahead with `--close-unmarked <point>` for each, or a yes at the terminal, and the path rejoins at variant 6c.
 - **6p.** The developer's account has a pull request of its own with no work for the days the project sets, waiting on no person. `start-work` refuses before it writes anything, and lists each with how long it has been idle ([DEC-094 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-094-idle-changes-gate-new-work.md#1-starting-a-task-checks-the-authors-idle-pull-requests)). The developer may pass `--bypass-idle "<R>"`, and the system posts the reason, the pull requests and the [bypass](../../../glossary.md#term-bypass--bypass)'s end on the Task ([DEC-094 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-094-idle-changes-gate-new-work.md#2-a-bypass-with-a-reason-opens-the-gate-for-a-while)). Later starts pass those pull requests over until the bypass ends, a day later by default and at most seven.
+- **6q.** The parent issue of variant 6c is an EPIC whose [batch plan](../../../glossary.md#term-batch-plan--batch-plan) carried the line `Design brief: yes`, in a project with software-engineering installed. Before the AI agent asks the developer to authorise the close, it posts a summary there with `pkit pm comment-issue` ([DEC-006](../../../../../../.pkit/capabilities/project-management/decisions/DEC-006-state-machine-and-cascade.md) and [software-engineering's DEC-020 point 7](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#7-a-summary-when-the-work-ends)). The path rejoins at variant 6c.
+  - **What the summary says:** it covers the whole work:
+    - what was decided without the developer
+    - each library added
+    - what changed in the record of the choices the whole software rests on
+  - **Work with no EPIC:** the agent posts the summary on the work's Task, before it asks for the merge that closes the Task.
+  - **No check:** `close-issue` does not look for the summary. Only the developer asked to close sees whether it was posted.
 - **7a.** The developer moves the Task to Done directly: `pkit pm move-issue <N> --to done`. The system checks that each checkbox is ticked before it writes ([DEC-007](../../../../../../.pkit/capabilities/project-management/decisions/DEC-007-checkbox-validation.md)).
 
 > [!WARNING]

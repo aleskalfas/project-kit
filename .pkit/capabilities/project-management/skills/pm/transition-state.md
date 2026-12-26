@@ -112,6 +112,19 @@ pkit project-management close-issue <N> --mode pr-merge [--no-cascade]
 pkit project-management close-issue <N> --mode pr-merge --pr <M> [--close-unmarked <point> ...] [--dry-run] [--yes]
 ```
 
+**Close a container** (an EPIC, a Feature or an Umbrella whose children have all closed and whose boxes are all ticked). Ask the user before running it, for each container on its own. The close is the person's, so off a terminal it needs `--yes`. It is held, as the completed close above is, for each deferred build the container claims that no artefact marks: show the user each point, and add `--close-unmarked <point>` for each only on their go-ahead:
+```
+pkit project-management close-issue <N> --mode cascade-eligibility-close [--close-unmarked <point> ...] [--dry-run] [--yes]
+```
+
+**Before you ask the user to close the EPIC of a work with a design brief, post the work's summary on it,** where software-engineering is installed ([software-engineering:DEC-020-design-brief] point 7). Post it with `comment-issue <N> --body "<the summary>" --yes`, and give the user its link when you ask.
+
+- **Which work has a brief:** the EPIC's body carries the line "Design brief: yes". Where it does not, look at the first Task of the foundation the EPIC's outline names: a brief is a record whose front matter carries `design-brief: true`.
+- **What the summary says,** in a few plain lines: what was decided without the user, each library added, and what changed in the brief since they accepted it. Say "none" where one of the three has nothing.
+- **What it draws on:** the work's merged changes and their records, and the project's table of libraries where it keeps one ([software-engineering:DEC-016-technology-choices] point 1). Read them, rather than write it from memory.
+- **A work with no EPIC,** such as one piece that waited on a new brief: post it on the piece's Task, before you ask the user to authorise the merge that closes it.
+- **No command checks it.** Only the user, asked to close, sees whether it was posted. A work with no brief closes as before, with no summary.
+
 **Reopen** (removes the state label, so the issue reads as backlog with a milestone and todo without; also repairs an open issue still labelled done):
 ```
 pkit project-management reopen-issue <N> [--reason "<text>"] [--dry-run] [--yes]

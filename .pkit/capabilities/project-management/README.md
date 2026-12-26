@@ -51,6 +51,9 @@ pkit:
         - "ADR-122#1"
         - "ADR-122#5"
         - ADR-121
+        - "software-engineering:DEC-020#1"
+        - "software-engineering:DEC-020#5"
+        - "software-engineering:DEC-020#7"
       artefact:
         - .pkit/decisions/README.md#checking-a-changes-numbering
 ---
@@ -1415,6 +1418,16 @@ At the start of each session, the project-manager agent lists the seats with `se
 
 Where the Tasks of new work would share a choice that nothing settles yet, batch planning plans in two stages ([project-management:DEC-060-foundation-before-slices]). The first plan files the EPIC, with the intent and an outline of the slices, and only the Feature of the work's foundation: a Task for the records of the shared choices, then a walking skeleton built on them. The slices are planned in a second plan, once the person closes that Feature. Where software-engineering is installed, and the conventions corpus it reads offers a location the project owns, the skeleton's change also writes the conventions it settles into that corpus. The person accepts the entries with that change, as an act of their own beside authorising its merge, and the change merges only once they have, so its pull request waits in Review until then ([project-management:DEC-060-foundation-before-slices] point 2). A Task in Review waits on its reviewers and a person, not on its owner, so its claim does not lapse while it waits ([project-management:DEC-059-topology-of-seats] point 9). The agent's storyboard walks one round of each role's loop, and a worker's later round that meets each of these situations.
 
+A choice the work sets out to replace counts as one nothing settles yet, where its Tasks would share the new one. Say a service moves from one database to another: the record of the old database settles nothing about the new one, so the move starts with a foundation.
+
+**A plan says whether the work takes a design brief,** where software-engineering is installed ([software-engineering:DEC-020-design-brief]). A design brief is one architecture record that holds the work's main choices, such as its storage or its framework, each with its reason. Every plan put to you carries one line:
+
+- **"Design brief: yes",** where the work's Tasks would share a main choice nothing settles yet. The brief is then the foundation's first Task, and the slices are planned only once you have accepted it. No delegate accepts it for you.
+- **"Design brief: yes",** too, where the work changes a main choice of an accepted brief. A new brief then takes a Task of its own, and the piece that needs the change waits on that Task.
+- **"Design brief: no, because …"** in every other plan, with the reason, such as "because it settles no shared choice". Ask for a brief where you think the plan wrongly leaves one out.
+
+In a project without software-engineering, a plan carries no such line, and a foundation's first Task holds a record of each architectural choice.
+
 #### Closing, reopening and editing an issue — `close-issue` / `reopen-issue` / `edit-issue`
 
 **`close-issue`** is *not* in the seven-command palette — it handles closure outside forward-progress flow. **`reopen-issue`** undoes a closure, and **`edit-issue`** changes an issue's title, body or milestone without moving it in the lifecycle.
@@ -1459,6 +1472,8 @@ Where the Tasks of new work would share a choice that nothing settles yet, batch
 - a first line in a form the issue's type does not allow is quoted in a warning, with the allowed forms, and the parent it names is checked all the same;
 - a native parent in another repository is named and not checked;
 - where the issue's record cannot be read, the first line's parent is checked, with a warning that the native one was not compared.
+
+**Before the agent asks you to close work with a design brief, it posts a short summary,** where software-engineering is installed ([software-engineering:DEC-020-design-brief] point 7). The summary is a comment on the work's EPIC, or on the piece's Task where the work has no EPIC. It says what was decided without you, each library added, and what changed in the brief. No command checks that it is there, so look for it before you authorise the close. Work without a brief closes with no summary.
 
 **A parent is eligible to close only once its last open child closes** ([project-management:DEC-006-state-machine-and-cascade], [project-management:DEC-034-cascade-slot-binding]). Whether a parent has an open child left is the process engine's fold over its children (`pkit process cascade`), as `--mode=cascade-eligibility-close` reads it. A parent with no open child left and every box ticked is reported eligible, with the command that closes it:
 

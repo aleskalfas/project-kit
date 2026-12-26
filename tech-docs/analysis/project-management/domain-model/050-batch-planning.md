@@ -13,6 +13,8 @@ pkit:
         - project-management:DEC-029
         - project-management:DEC-054
         - project-management:DEC-060
+        - software-engineering:DEC-020#1
+        - software-engineering:DEC-020#5
       artefact:
         - TERM-use-case-entry
         - TERM-batch-plan
@@ -103,6 +105,7 @@ A batch plan is the outline the project-manager agent drafts for an intent. It h
 - one row for each [issue](../glossary.md#term-issue--issue): its type, title, parent, [workstream](../glossary.md#term-workstream--workstream), [Milestone](../glossary.md#term-milestone--milestone), priority and use-case entries (DEC-029 and [DEC-054 point 5](../../../../.pkit/capabilities/project-management/decisions/DEC-054-use-case-validation.md#5-the-planning-step))
 - the active entries the intent touches that no issue names, and the work that no entry describes (DEC-054 point 5)
 - each choice the slices would share, judged settled, in hand by an open [foundation](../glossary.md#term-foundation--foundation), or open ([DEC-060 point 3](../../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#3-the-first-plan-files-the-foundation-and-the-second-plans-the-slices))
+- the line `Design brief: yes`, or `Design brief: no, because …` with its reason, in a [project](../../core/glossary.md#term-project--project) with software-engineering installed ([software-engineering's DEC-020 point 1](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#1-which-work-takes-a-brief))
 - the [findings](../../core/glossary.md#term-finding--finding) of the [reviewers](../../core/glossary.md#term-reviewer--reviewer) run on it (DEC-029)
 
 **Relations:**
@@ -129,6 +132,8 @@ A foundation is the first part of new work whose slices would share a choice tha
 
 Its Tasks are built one at a time. The first holds a record of each architectural choice, which a person accepts. One thin slice, built end to end on those records, then settles the choices of convention.
 
+Where software-engineering is installed and a choice the whole software rests on is open, such as its storage, the first Task writes one record. The record holds each such choice, with a point for each. Only a person accepts the record, and the slices are planned after that ([software-engineering's DEC-020 point 1](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#1-which-work-takes-a-brief) and [point 5](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#5-the-person-accepts-it-at-every-level)).
+
 **Attributes:**
 
 - the choices it settles, which its Feature's body lists ([DEC-060 point 2](../../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#2-the-foundation-is-one-feature-built-one-task-at-a-time))
@@ -145,6 +150,7 @@ Its Tasks are built one at a time. The first holds a record of each architectura
 **Always true:**
 
 - A choice that an open foundation settles is in hand, so new work plans no foundation of its own for that choice ([DEC-060 point 1](../../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#1-a-choice-that-tasks-would-share-and-nothing-settles-calls-for-a-foundation)).
+- A choice the work sets out to replace is open, where its Tasks would share the new one (DEC-060 point 1).
 - A foundation that proves wrong is changed through a Task of its own, and never worked around ([DEC-060 point 5](../../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#5-a-foundation-that-proves-wrong-is-changed-never-worked-around)).
 - Where one agent builds all the work in order, a person may fold its thin slice into the work's first slice (DEC-060 point 2).
 
@@ -159,6 +165,7 @@ Each concept below lists the use cases, journeys and requirements whose text lin
 
 **Batch plan:**
 
+- [UC-061 — Move my issue through its lifecycle, each move checked](../use-case-model/use-cases/020-file-and-move/UC-061-move-issue.md)
 - [UC-063 — Plan an intent into an EPIC and its work, filed once I approve the batch plan](../use-case-model/use-cases/010-plan/UC-063-plan-intent.md)
 - [UC-083 — Plan an intent into Tasks that one agent can each finish](../use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md)
 - [UC-091 — Measure one topology against another on comparable work](../use-case-model/use-cases/040-work-in-parallel/UC-091-measure-topologies.md)
