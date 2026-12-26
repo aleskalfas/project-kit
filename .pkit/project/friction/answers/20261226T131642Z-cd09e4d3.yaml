@@ -1,0 +1,25 @@
+answers:
+  - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-091-measure-topologies.md
+    read:
+      - 20261029T002130Z-82af462f.yaml
+      - 20261102T222657Z-8f1fae4a.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261128T213706Z-24d5efa5.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T151839Z-784c06d9.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T141346Z-b26e370c.yaml
+      - 20261211T213415Z-7c6a7585.yaml
+      - 20261211T222215Z-eb8b90fa.yaml
+      - 20261214T005111Z-2caba41e.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261226T130103Z-ff6515ac.yaml
+    revalidated:
+      at: 2026-12-26T13:16:42Z
+      outcome: updated
