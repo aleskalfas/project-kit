@@ -20,7 +20,7 @@ _EMPTY = frozenset(
 ) | {"track", "wbr"}
 
 #: The tags whose words are not shown on the page.
-_UNSHOWN = frozenset(("script", "style", "title", "desc", "metadata", "template"))
+UNSHOWN = frozenset(("script", "style", "title", "desc", "metadata", "template"))
 
 #: How deep tags hold each other: a browser puts a tag that would stand deeper beside the last.
 _DEEPEST = 512
@@ -91,7 +91,7 @@ class Tag:
         for each in self.held:
             if isinstance(each, str):
                 yield each
-            elif each.name not in _UNSHOWN:
+            elif each.name not in UNSHOWN:
                 yield from each._shown()
 
     @property

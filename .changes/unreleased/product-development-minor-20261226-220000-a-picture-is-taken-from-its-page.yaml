@@ -1,0 +1,16 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The capability can take a picture from the web page that shows it, for the
+  researcher's look that follows (#4143, DEC-010 point 3). Given the page
+  and the picture's caption or address, it finds the picture in the page's
+  markup, fetches the largest version given there, and makes it anew from its
+  pixels alone, with the owner and the licence the file names. Where several
+  pictures fit, it lists them and takes none. It asks only public sites, over
+  `https`, as a guest, and through no proxy. The limits stand in
+  `pictures/limits.yaml`. The imaging library, Pillow, is pinned in
+  `pictures/redraw.py` and runs in a process of its own for each file. DEC-010
+  and the refinements it names to DEC-001 to DEC-007 are added. No command
+  uses this yet, so nothing you run changes in this release.

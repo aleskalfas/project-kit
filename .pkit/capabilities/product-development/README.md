@@ -12,6 +12,7 @@ pkit:
         - .pkit/capabilities/product-development/schemas/*.yaml
         - .pkit/capabilities/product-development/sketching/*
         - .pkit/capabilities/product-development/explorer/*
+        - .pkit/capabilities/product-development/pictures/*
         - .pkit/capabilities/product-development/skills/product-development/*.md
         - .pkit/capabilities/product-development/agents/product-guide.md
         - .pkit/capabilities/product-development/agents/product-researcher.md
@@ -101,6 +102,8 @@ pkit:
         - product-development:DEC-009#5
         - product-development:DEC-009#6
         - product-development:DEC-009#7
+        - product-development:DEC-010
+        - product-development:DEC-010#3
         - COR-016
       artefact:
         - .pkit/cli/README.md#merge-target
@@ -135,10 +138,12 @@ The capability decides what is built and why. It builds nothing: the drawing, th
   - [product-development:DEC-007-sketching-elements]: sketching a product's ideas from its element tree, each sketch asked for by a request.
   - [product-development:DEC-008-element-views]: how each element in a sketch is drawn as a drawing of its own, a *view*, and how the views you keep are used again. This release gives the markup of a view, and keeps none.
   - [product-development:DEC-009-sketch-browser]: how a sketch's page is opened to be checked, in a browser you already have, and what it may reach there.
+  - [product-development:DEC-010-field-pictures]: how the researcher finds pictures of a field and has each looked at, on your yes to a number, and where they are kept. "What its first release does not do yet" below says how far this release goes.
 - `schemas/` — the shape of each data file it writes: a principle, a product's intended experience, a quality, a factor, the research file of a principle, a factor or an exploration, a research note or a report, an exploration, a shaping point, a variation, where a product split off from a variation came from, an element, a sketch request, a sketch, a principle use's argument and its findings file, a product choice, the ids given and its configuration, with the shapes they share; and what a sketcher hands back with a page.
 - `scripts/` — the `pkit product` commands, and the library they share.
 - `sketching/` — what a sketch's page is made with, as "A sketch's page" below says: `page.css` and `page.js`, the style and the script every saved page holds; `default-style.md` and `default-style.html`, how sketches look until you say otherwise, in words and as a reference drawing; `limits.yaml`, the limits a view on a sketch is held to; and `reading.js` and `alone.js`, what the check asks of an open page, which no page holds.
 - `explorer/` — what the sketch explorer's page is made of, as "The sketch explorer" below says: its look, `page.css`, its frame, `body.html`, its scripts, and `relay.js`, which stands beside a view shown there.
+- `pictures/` — how a picture is taken from the page that shows it, as "A picture taken from its page" below says: `limits.yaml`, the limits it is held to, and `redraw.py`, the program that makes it anew from its pixels alone.
 - `agents/` — the guide, `product-guide.md`, the agent you start a session as to work on a product, and the general researcher, `product-researcher.md`, which looks into one question, or one part of an exploration, on the web and saves a research note or a report; and the sketcher, `product-sketcher.md`, which draws the sketch a request asks for and saves it.
 - `permissions/` — the permission fragment that holds two agents' shells to their own commands. Its privilege `product-development:beyond-research-save` recognizes every shell segment but the researcher's save, and `product-development:beyond-sketch-check-and-save` every one but the sketcher's check and save, and its grants deny the first to `agent:product-researcher` and the second to `agent:product-sketcher`.
 - `skills/product-development/` — the skill, which guides you through recording a principle and your verdict on each study (`principles.md`), through setting up a product: its context, its intended experience and its qualities (`context-and-experience.md`), and through arguing how a principle works in your product and recording its product choices (`principle-uses-and-choices.md`), through looking again at what needs a look and at the product choices at risk (`looking-again.md`), through research: a batch of questions on your yes, its report, and your verdicts on the studies a note cites, and exploring a field: an exploration drafted with you, its parts researched as a batch, and each report read with you (`research.md`), and through shaping the product: its questions drafted and settled with you one at a time, variations tried over its skeleton, and one folded in or split off (`shaping.md`).
@@ -151,6 +156,7 @@ This is a provisional release. Its data shapes may change between release candid
 - **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
 - **The guide starts no sketcher.** A sketch draws elements of a product's element tree, on your yes to what it shows ([product-development:DEC-007-sketching-elements]). This release keeps the tree, your requests for a sketch and how a product's sketches look, gives the markup a sketch is written in, checks a page written for a request against it, in a browser you already have where one works, and saves a page that passes under its product, as "A saved sketch" below says. It ships one sketcher, which you start yourself on a request, as "The sketcher" below says. A drawing of an element is carried from one version of a sketch to the next, and no command yet keeps one to be used in another sketch. The skill has no step of its own for the tree: you, or the guide on your word, write it through the `pkit product element` commands, as "The element tree" below says. A request you write yourself, through the `pkit product sketch request` commands, as "Asking for a sketch" below says: the guide writes none while it can start no sketcher (point 9).
+- **It keeps no picture of a field.** A report links its pictures, as "Exploring a field" below says. The part that takes a picture from its page is built, and nothing you run uses it yet: looking at a picture, going through them with the guide, taking them into the project and giving them to a sketcher come in later releases ([product-development:DEC-010-field-pictures]).
 - **It guides no route of stages,** from a first mock-up to a version people use, and does not put a product live or run it. A project runs its route by its own means meanwhile, and this capability holds the chain each stage rests on (point 2).
 
 ## The chain
@@ -251,9 +257,21 @@ A product often draws on a field that no principle or factor covers yet, and you
 
 - **Its parts, on your yes.** The guide splits the task into parts, each a question with a slug of its own, and proposes them as a batch. Your yes starts one researcher for each, given the exploration's id, its task as `pkit product show <id> --task` prints it, and its part, and nothing else of your product: the purpose stays home (point 4).
 - **Its reports.** Each researcher saves a *report* through `pkit product research add`, a research note serving the exploration, in the product's `notes/`, its sources in the product's evidence file. Its id is the exploration's, its part's number within the exploration and its part's slug, such as `bike-repair--ex-002-battery-failures--01-roadside-repairs`. A part whose researcher saved nothing leaves no trace but what the guide tells you (point 2).
-- **Leads and pictures.** A report numbers the *leads* the researcher found worth a deeper look, each with why, which decide nothing. It links the *pictures* that show how things looked, each by the page that shows it, with a caption taken only from the page's text. The researcher's tools read a page's text and see no picture, so a picture's address and caption carry the honest mark a quote carries. A picture is linked, never copied, since its rights are its owner's: you open the links, and neither the researcher nor the guide views them (point 2).
+- **Leads and pictures.** A report numbers the *leads* the researcher found worth a deeper look, each with why, which decide nothing. It links the *pictures* that show how things looked, each by the page that shows it, with a caption taken only from the page's text. The researcher's tools read a page's text and see no picture, so a picture's address and caption carry the honest mark a quote carries. In this release a picture is linked, never copied: you open the links, and neither the researcher nor the guide views them.
 - **A copy for reading.** Beside each report and each exploration, the command that writes it writes a Markdown copy, `<id>.md`, for you to read: a report's question, findings, its sources as links, its leads and its pictures; an exploration's task, purpose, what it follows from and its reports. Each says that it is generated: never edit it. The commands write it again whenever its record or the exploration's reports change, and the check warns of a copy that differs (point 2).
 - **A report moves nothing.** It backs no factor or principle. It waits until you set it aside once read, through `research set-aside`, and `status` lists the reports that wait under their exploration. What follows from it is yours: a narrower exploration from a lead, a factor or a principle to write, or an idea to take on. A report's sources lie in the product's evidence file, so you may give a verdict on one for a factor of the product without a new search; a source a principle rests on is added to the principles' own evidence file (point 3).
+
+#### A picture taken from its page
+
+No command does this yet ([product-development:DEC-010-field-pictures] point 3). Say a page tells the story of an old espresso machine beside a picture of its lever. Given the page and the picture's caption, the capability finds the picture in the page's markup and fetches it in the largest version given there. It keeps the pixels alone, with the owner and the licence the file names, or says why it cannot.
+
+- **Which picture.** One alone must fit the caption, or have the address, that was asked for. Where several fit, it lists them and takes none. It runs no script, so it finds no picture a script builds, and it reads no PDF.
+- **What it refuses.** An address that is not `https` on its usual port (an `http` one is tried as `https`), or that carries a name or a password, and a site whose name leads to an address that is not public, such as one inside your own network. It asks as a guest: it says what it is, sends no cookie, asks for one thing at a time, and takes a site's no for an answer.
+- **The limits** stand in one place, [`pictures/limits.yaml`](pictures/limits.yaml): how many bytes, pixels and redirects it takes, how large a picture it keeps, and how long one call has. Where a larger version breaks a limit, it tries the next smaller one the page gives.
+- **Pixels alone.** The picture is written anew as a JPEG or a PNG. A comment, a place, a script or a second file inside the one that came is left behind.
+- **What does the unpacking.** Pillow, an imaging library, in the one version `pictures/redraw.py` names, in a process of its own for each file. A file that breaks the library ends that process alone. The process gets none of the secrets in the command's environment.
+- **What that process does not hold.** It runs as you do. A file made to take the library over could read your files and use the network. What stands against that is the library's version, raised with each security fix for these kinds of file.
+- **Where it cannot reach the network,** it says why: a sandbox, a proxy, which it never goes through, a run held offline, or a network that is down.
 
 ## Shaping the product
 
@@ -745,3 +763,4 @@ Its decisions are cited as [the decisions README, "Citing"](../../decisions/READ
 ## Dependencies
 
 - **The evidence capability,** whose records a principle and any other factor cite as their research (point 8).
+- **Pillow,** the imaging library a picture is made anew with, in the version `pictures/redraw.py` names. `uv` keeps it in its cache. Nothing installs it yet, since no command uses it.
