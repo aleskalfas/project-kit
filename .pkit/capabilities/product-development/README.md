@@ -513,7 +513,7 @@ A sketch was drawn from words that may change. Say you change how the slot picke
 
 | What changed since it was drawn, or since you last confirmed it | The reason's name |
 |---|---|
-| What an element its latest version shows is for, or how it works, unless only kept views show it there | `el-007:words` |
+| What an element its latest version shows is for, or how it works, unless only kept views not retired show it there | `el-007:words` |
 | An element it shows was retired, or moved to another container | `el-007:place` |
 | A kept view it rests on was retired, as "What a change asks about" below says | `vw-001-el-007-a:retired` |
 | You marked it as broken by a change | `mark-1:broken` |
