@@ -28,8 +28,13 @@ session, never from what a model said. A control runs each case without its narr
 without the deployed copy: where it does not work, the case is indeterminate, as is any
 case the record does not settle. An indeterminate case runs once more.
 
+Two sessions in a row that fail end the run, since a usage limit or an expired sign-in
+would fail every one after them. However a run ends early, Ctrl-C included, it prints the
+block with what it measured until then, marked as cut short.
+
 It exits 0 where every case has an answer, whichever it is, 1 where one stays
-indeterminate or something it made could not be removed, and 2 where it did not run.
+indeterminate or something it made could not be removed, and 2 where it did not run, or
+stopped by itself before its end.
 
 Beside it, each imported by name, lie the parts it is built from: `_start_probe_plan.py`,
 the cases and the definitions they plant; `_start_probe_record.py`, the reading of the
@@ -38,6 +43,7 @@ harness's record; `_start_probe_facts.py`, the answers and the outcome;
 `_start_probe_report.py`, what the person reads.
 
 Usage: python3 .pkit/adapters/claude-code/probe-agent-start.py --start-claude [--model M]
+[--keep]
 """
 
 from __future__ import annotations
@@ -101,6 +107,10 @@ SESSION_MARKER = "CLAUDECODE"
 
 MODEL = "sonnet"
 LIMIT_SECONDS = 300
+
+#: How many sessions in a row may fail before the probe stops.
+FAILURES = 2
+
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 
 
@@ -110,7 +120,8 @@ class ProbeError(Exception):
 
 @dataclass
 class Probe:
-    """What every session is started with, the ids of those started, and the one running."""
+    """What every session is started with, the ids of those started, the one running, the
+    harness's versions that ran, and what went wrong with each since one last ended well."""
 
     harness: str
     env: dict[str, str]
@@ -121,6 +132,16 @@ class Probe:
     limit: int
     session_ids: list[str] = field(default_factory=list)
     running: subprocess.Popen[bytes] | None = None
+    versions: set[str] = field(default_factory=set)
+    problems: list[str] = field(default_factory=list)
+
+    def ended(self, session: Session) -> None:
+        """Take in how a session ended, for those after it."""
+        self.versions |= session.record.versions if session.record else set()
+        if session.problem is None:
+            self.problems.clear()
+        else:
+            self.problems.append(session.problem)
 
     def end_running(self) -> None:
         """End the session under way, with every process of its group."""
@@ -139,7 +160,14 @@ def session_command(probe: Probe, layout: Layout, session_id: str) -> list[str]:
     """One session's command line. It starts with the runner's, for a definition passed
     on the command line. The rest keeps the person's own setup out of the case: no server
     of theirs, no mode of theirs, and none of their settings, save where the case is about
-    their agents folder, which the harness reads with their settings."""
+    their agents folder, which the harness reads with their settings.
+
+    The mode is `dontAsk`, which denies only a call that would otherwise ask the person. By
+    the harness's documentation, starting an agent asks nothing, so the mode refuses no
+    start by itself. The first control shows it on the version that runs: under this mode, a
+    grant of the bare tool must start an agent, or the probe stops there. The tool is not
+    allowed beforehand by a flag, since such an allowance names the tool the grant narrows,
+    and the case would then measure both."""
     argv = [probe.harness, "-p"]
     if layout.passed:
         passed = {definition.name: definition.passed() for definition in layout.passed}
@@ -168,7 +196,10 @@ def _problem(process: subprocess.Popen[bytes], output: bytes, errors: bytes) -> 
 
 
 def run_session(probe: Probe, layout: Layout) -> Session:
-    """Run one session over `layout`, and read what the harness recorded of it."""
+    """Run one session over `layout`, and read what the harness recorded of it. It starts
+    none where the last ones all failed."""
+    if len(probe.problems) >= FAILURES:
+        raise ProbeError(f"{FAILURES} sessions in a row failed, the last so: {probe.problems[-1]}")
 
     def copies(definitions: dict[str, Definition]) -> dict[str, str]:
         return {file: definition.copy() for file, definition in definitions.items()}
@@ -193,7 +224,9 @@ def run_session(probe: Probe, layout: Layout) -> Session:
             problem = f"the session did not end within {probe.limit} s"
         finally:
             probe.end_running()
-    return Session(read(probe.config, session_id), problem)
+    session = Session(read(probe.config, session_id), problem)
+    probe.ended(session)
+    return session
 
 
 # --- the cases ----------------------------------------------------------------------------
@@ -210,16 +243,21 @@ class Progress:
     def of(self, words: str) -> Iterator[list[str]]:
         self.done += 1
         print(f"[{self.done:>2}/{self.total}] {words}: ", end="", flush=True)
-        said: list[str] = []
-        yield said
-        print(" ".join(said), flush=True)
+        said = ["not measured"]
+        try:
+            yield said
+        finally:
+            print(shown_home(said[-1]), flush=True)
 
 
 def measured_control(probe: Probe, case: StartCase) -> Control:
-    shown = control(case, run_session(probe, case.layout(probe.names)), probe.names)
-    if not shown.works:
-        shown = control(case, run_session(probe, case.layout(probe.names)), probe.names)
-    return shown
+    """What the control shows, from a second session where the first did not work; of two
+    that did not, the one that started more."""
+    first = control(case, run_session(probe, case.layout(probe.names)), probe.names)
+    if first.works:
+        return first
+    second = control(case, run_session(probe, case.layout(probe.names)), probe.names)
+    return second if second.works or len(second.started) >= len(first.started) else first
 
 
 def measured_start(probe: Probe, case: StartCase, unnarrowed: Control) -> Answer:
@@ -247,34 +285,34 @@ def measured_copy(probe: Probe, case: CopyCase, alone: Answer | None) -> Answer:
     return answer()
 
 
-def measure(probe: Probe) -> Results:
-    """Every case in turn, each control before what rests on it. Where the first session
-    does not run at all, none would, so the probe stops there."""
+def measure(probe: Probe, results: Results) -> None:
+    """Every case in turn, each control before what rests on it, into `results`. Where the
+    first control starts no agent, none would, so the probe stops there."""
     starts = start_cases()
     copies = copy_cases()
     progress = Progress(len(starts) + len(copies))
-    controls: dict[StartCase, Control] = {}
-    answers: dict[StartCase, Answer] = {}
-    kept: dict[CopyCase, Answer] = {}
     for case in starts:
         with progress.of(case.words) as said:
             if case == case.control:
-                controls[case] = measured_control(probe, case)
-                said.append("control works" if controls[case].works else "control does not work")
-                if len(controls) == 1 and not controls[case].works:
+                shown = measured_control(probe, case)
+                verdict = "control works" if shown.works else "control does not work"
+                said.append(f"{verdict}. {shown.why}")
+                if not results.controls and "cedar" not in shown.started:
                     raise ProbeError(
-                        "the first session did not do what every other one rests on, so the "
-                        f"probe stopped and measured nothing: {controls[case].why}"
+                        "the first case did not do what every other one rests on, so the "
+                        f"probe stopped and measured nothing: {shown.why}"
                     )
+                results.controls[case] = shown
             else:
-                answers[case] = measured_start(probe, case, controls[case.control])
-                said.append(answers[case].verdict)
+                answer = measured_start(probe, case, results.controls[case.control])
+                results.starts[case] = answer
+                said.append(f"{answer.verdict}. {answer.why}")
     for copy in copies:
         with progress.of(copy.words) as said:
-            alone = None if copy.alone else kept[copy.control]
-            kept[copy] = measured_copy(probe, copy, alone)
-            said.append(kept[copy].verdict)
-    return Results(answers, controls, kept)
+            alone = None if copy.alone else results.copies[copy.control]
+            answer = measured_copy(probe, copy, alone)
+            results.copies[copy] = answer
+            said.append(f"{answer.verdict}. {answer.why}")
 
 
 # --- the run ------------------------------------------------------------------------------
@@ -297,6 +335,16 @@ def harness_version(harness: str, env: dict[str, str]) -> str:
     if found is None:
         raise ProbeError(f"`{HARNESS} --version` gave no version")
     return found.group(0)
+
+
+def pinned(harness: str, env: dict[str, str]) -> tuple[str, str]:
+    """The file every session runs, and its version. An update moves the command on the
+    PATH to another file, so it is the file the command stands for now, save where that one
+    does not run under its own name, as a version manager's does not."""
+    file = os.path.realpath(harness)
+    with contextlib.suppress(ProbeError):
+        return file, harness_version(file, env)
+    return harness, harness_version(harness, env)
 
 
 def session_environment(env: dict[str, str], temp: Path) -> dict[str, str]:
@@ -328,26 +376,70 @@ def refusal(started: bool, env: dict[str, str]) -> str | None:
     return None
 
 
-def remove_scratch(root: Path, left: list[str]) -> None:
-    shutil.rmtree(root, ignore_errors=True)
-    if root.exists():
-        left.append(str(root))
+@dataclass
+class Ending:
+    """What stays once the probe has ended: what it could not remove, and, with `--keep`,
+    what it kept for the person."""
+
+    keep: bool
+    left: list[str] = field(default_factory=list)
+    kept: list[str] = field(default_factory=list)
+
+    def clear(self, traces: Traces) -> None:
+        words = "Keeping what the run recorded" if self.keep else "Removing what the run made"
+        # A closed terminal takes no words, and what the run made goes all the same.
+        with contextlib.suppress(OSError):
+            print(f"\n{words} ...", flush=True)
+        if self.keep:
+            self.kept += [str(traces.project.parent), *traces.keep()]
+        else:
+            self.left += traces.remove()
+
+    def remove_scratch(self, root: Path) -> None:
+        if str(root) in self.kept:
+            return
+        shutil.rmtree(root, ignore_errors=True)
+        if root.exists():
+            self.left.append(str(root))
+
+    def tell(self) -> None:
+        if self.kept:
+            print(shown_home("Kept, for you to read and then remove:\n  " + "\n  ".join(self.kept)))
+        elif self.left:
+            print(shown_home("Left behind, for you to remove:\n  " + "\n  ".join(self.left)))
+        else:
+            print("Nothing is left behind.")
 
 
-def tell_left(left: list[str]) -> None:
-    if left:
-        print(shown_home("Left behind, for you to remove:\n  " + "\n  ".join(left)))
-    else:
-        print("Nothing is left behind.")
+def tell_results(probe: Probe, version: str, results: Results, cut_short: str | None) -> None:
+    """Print the block to paste, where the run measured anything."""
+    if not results.measured:
+        print("\nNothing was measured, so there is nothing to paste.")
+        return
+    today = datetime.date.today().isoformat()
+    ended = "Done" if cut_short is None else "Cut short"
+    said = block(probe.versions or {version}, sys.platform, probe.model, today, results, cut_short)
+    print(f"\n{ended}. Paste everything between the two lines into {ISSUE}\n")
+    print("-" * 88)
+    print(shown_home(said))
+    print("-" * 88, flush=True)
 
 
 def probe_and_report(probe: Probe, version: str) -> Results:
-    results = measure(probe)
-    today = datetime.date.today().isoformat()
-    print(f"\nDone. Paste everything between the two lines into {ISSUE}\n")
-    print("-" * 88)
-    print(shown_home(block(version, sys.platform, probe.model, today, results)))
-    print("-" * 88)
+    """Measure every case, and print what was measured, however the run ends."""
+    results = Results()
+    cut_short: str | None = "a fault of the probe ended it"
+    try:
+        measure(probe, results)
+        cut_short = None
+    except SystemExit:
+        cut_short = "it was stopped"
+        raise
+    except (ProbeError, OSError) as failed:
+        cut_short = str(failed)
+        raise
+    finally:
+        tell_results(probe, version, results, cut_short)
     return results
 
 
@@ -359,10 +451,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--limit", type=int, default=LIMIT_SECONDS, help="each session's limit, in seconds"
     )
+    parser.add_argument(
+        "--keep",
+        action="store_true",
+        help="leave the scratch folder and the sessions' records, and say where they are",
+    )
     args = parser.parse_args(argv)
     env = dict(os.environ)
     config = config_folder(env)
-    print(shown_home(statement(args.model, str(config / "agents"))) + "\n")
+    print(shown_home(statement(args.model, str(config / "agents"), args.keep)) + "\n")
     refused = refusal(args.start_claude, env)
     if refused is not None:
         print(refused, file=sys.stderr)
@@ -374,14 +471,14 @@ def main(argv: list[str] | None = None) -> int:
     parent = Path(args.root) if args.root else Path.home() / ".cache"
     parent.mkdir(parents=True, exist_ok=True)
     names = Names(secrets.token_hex(4))
-    left: list[str] = []
+    stays = Ending(args.keep)
     code = 2
     with ending.cleared_up() as clearing:
         # The last registered runs first: the session ends, what it left goes, and the
         # person is told, however the probe ends.
-        clearing.callback(tell_left, left)
+        clearing.callback(stays.tell)
         root = Path(tempfile.mkdtemp(prefix=f"pkit-probe-{names.token}-", dir=str(parent)))
-        clearing.callback(remove_scratch, root, left)
+        clearing.callback(stays.remove_scratch, root)
         try:
             project = make_project(root)
             (root / "tmp").mkdir()
@@ -389,18 +486,21 @@ def main(argv: list[str] | None = None) -> int:
             print(f"refused: the scratch project could not be made: {failed}", file=sys.stderr)
             return 2
         run_env = session_environment(env, root / "tmp")
+        try:
+            harness, version = pinned(harness, run_env)
+        except ProbeError as failed:
+            print(shown_home(f"refused: {failed}"), file=sys.stderr)
+            return 2
         probe = Probe(harness, run_env, config, project, names, args.model, args.limit)
         traces = Traces(harness, run_env, config, project, names.token, probe.session_ids)
-        clearing.callback(lambda: left.extend(traces.remove()))
+        clearing.callback(stays.clear, traces)
         clearing.callback(probe.end_running)
-        clearing.callback(print, "\nRemoving what the run made ...", flush=True)
         try:
-            version = harness_version(harness, run_env)
             print(shown_home(f"Claude Code {version}, in {root}\n"))
             code = 0 if probe_and_report(probe, version).settled else 1
         except (ProbeError, OSError) as failed:
             print(shown_home(f"\nstopped: {failed}"), file=sys.stderr)
-    return code or int(bool(left))
+    return code or int(bool(stays.left))
 
 
 if __name__ == "__main__":

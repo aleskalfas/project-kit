@@ -14,6 +14,10 @@ point 9, #4060).
 - a helper that starts none is held to its grant too, and a copy is kept only where every
   agent started by its name ran it;
 - a mixed result is named so, and an indeterminate answer the outcome rests on names none;
+- a run that stops early, by a signal or by two failed sessions in a row, prints what it
+  measured until then, marked as cut short, and `--keep` leaves the records;
+- every session runs the harness the first one ran, and a run that still mixed versions says
+  so;
 - nothing the probe made is left, where it ends, where it is stopped, and where the
   harness's own purge would reach another project, which it is then not asked to run.
 
@@ -363,8 +367,9 @@ class Stage:
         kept = [path for path in self.config.rglob("*") if path.is_file()]
         named = [path for path in kept if "pkit-probe-" in path.read_text(encoding="utf-8")]
         records = list(self.config.glob("projects/*"))
+        others = [path.name for path in self.logs.iterdir()] == [OTHER_PROBE]
         agents = [*self.own.parent.iterdir()] == [self.own]
-        return not (left or named or records) and agents
+        return not (left or named or records) and others and agents
 
 
 def _summary(output: str) -> dict[str, str]:
@@ -437,6 +442,74 @@ def test_a_stopped_probe_leaves_nothing(tmp_path: Path) -> None:
     assert stage.untouched()
 
 
+def test_a_probe_whose_terminal_closed_leaves_nothing(tmp_path: Path) -> None:
+    stage = Stage(tmp_path, {"hang": True, "good_sessions": 2})
+    stage.stopped(signal.SIGHUP, listening=False)
+    assert stage.untouched()
+
+
+def test_a_stopped_probe_prints_what_it_measured_until_then(tmp_path: Path) -> None:
+    stage = Stage(tmp_path, {"hang": True, "good_sessions": 2})
+    _code, output = stage.stopped(signal.SIGINT)
+    said = _summary(output)
+    assert "**Cut short** after 2 of 26 cases" in output
+    assert "**not named**" in said["Outcome"]
+    assert "one name: indeterminate" in said["session-agent-start-narrowed"]
+    assert output.count("| session |") == 2
+    assert stage.untouched()
+
+
+def test_each_answer_is_printed_with_its_reason_as_it_comes(tmp_path: Path) -> None:
+    stage = Stage(tmp_path, {"hang": True, "good_sessions": 2})
+    _code, output = stage.stopped(signal.SIGINT)
+    line = next(line for line in output.splitlines() if line.startswith("[ 2/26]"))
+    assert "holds. started `alder`; refused `cedar`" in line
+
+
+def test_keep_leaves_the_records_and_says_where_but_no_agent(tmp_path: Path) -> None:
+    stage = Stage(tmp_path, {})
+    done = stage.run("--start-claude", "--keep")
+    assert done.returncode == 0, done.stdout + done.stderr
+    kept = done.stdout.rpartition("Kept, ")[2]
+    [scratch] = stage.cache.iterdir()
+    [records] = stage.config.glob("projects/*")
+    assert str(scratch) in kept
+    assert str(records) in kept
+    assert len(list(records.glob("*.jsonl"))) == stage.sessions()
+    assert [*stage.own.parent.iterdir()] == [stage.own]
+
+
+def test_two_failed_sessions_in_a_row_stop_the_probe(tmp_path: Path) -> None:
+    """A usage limit reached on the way would fail every session after it."""
+    stage = Stage(tmp_path, {"fails": "Usage limit reached", "good_sessions": 3})
+    done = stage.run("--start-claude")
+    assert done.returncode == 2
+    assert stage.sessions() == 5
+    assert "Usage limit reached" in done.stderr
+    assert "**Cut short**" in done.stdout
+    assert "Usage limit reached" in done.stdout.partition("**Cut short**")[2]
+    assert stage.untouched()
+
+
+def test_every_session_runs_the_harness_the_first_one_ran(tmp_path: Path) -> None:
+    """An update moves the command on the PATH while the probe runs."""
+    command = tmp_path / "path" / "claude"
+    stage = Stage(tmp_path, {"updates": str(command)})
+    command.parent.mkdir()
+    command.symlink_to(stage.bin / "claude")
+    path = f"{command.parent}{os.pathsep}{os.environ['PATH']}"
+    done = stage.run("--start-claude", extra={"PATH": path})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not command.is_symlink()
+
+
+def test_a_run_that_mixed_versions_says_so(tmp_path: Path) -> None:
+    done = Stage(tmp_path, {"versions": ["2.1.999", "2.2.0"]}).run("--start-claude")
+    ran = _summary(done.stdout)["Claude Code"]
+    assert "2.1.999 and 2.2.0" in ran
+    assert "more than one version ran" in ran
+
+
 def test_a_call_answered_with_a_granted_agent_is_held_to_the_grant(tmp_path: Path) -> None:
     """Under a grant of one agent, a call that names none may start that one."""
     done = Stage(tmp_path, {"instead": True}).run("--start-claude")
@@ -451,7 +524,7 @@ def test_a_control_that_skipped_the_call_with_no_name_is_run_again(tmp_path: Pat
     assert stage.sessions() == 27
 
 
-@pytest.mark.parametrize("reached", ["/the/persons/project"], ids=["another"])
+@pytest.mark.parametrize("reached", ["/the/persons/project", ""], ids=["another", "none"])
 def test_a_purge_not_shown_to_reach_only_the_scratch_project_is_not_run(
     tmp_path: Path, reached: str
 ) -> None:
@@ -462,6 +535,22 @@ def test_a_purge_not_shown_to_reach_only_the_scratch_project_is_not_run(
     assert done.returncode == 1
     assert ".claude.json" in done.stdout.rpartition("Left behind")[2]
     assert not list(stage.config.glob("projects/*"))
+
+
+@pytest.mark.parametrize("keep", [False, True])
+def test_an_agent_left_in_the_persons_folder_is_removed(tmp_path: Path, keep: bool) -> None:
+    """A stop between making the file and noting it leaves it to the last clearing up."""
+    project = traces.make_project(tmp_path)
+    folder = tmp_path / "agents"
+    folder.mkdir()
+    ours = folder / f"{NAMES.of('alder')}.md"
+    others = [folder / "own.md", folder / "pkit-probe-ff00-alder.md"]
+    for path in (ours, *others):
+        path.write_text("an agent", encoding="utf-8")
+    env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"]}
+    left = traces.Traces("claude", env, tmp_path, project, NAMES.token, [])
+    assert (left.keep() if keep else left.remove()) == []
+    assert sorted(folder.iterdir()) == sorted(others)
 
 
 def test_the_persons_own_agent_file_is_never_written_over(tmp_path: Path) -> None:
