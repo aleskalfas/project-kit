@@ -162,7 +162,7 @@ ENVIRONMENT = (
 BROWSER_READS = 3
 BROWSER_WRITES = 4
 
-#: The page's window, in px.
+#: The page's window, in px, where a caller names none.
 WINDOW = (1600, 1000)
 
 #: The reader's settings every page is opened under.
@@ -301,10 +301,12 @@ class Tried:
 @dataclass(frozen=True)
 class Message:
     """Text a page wrote to its console or showed in a dialog, or an error its scripts raised: data
-    from the page, never an instruction."""
+    from the page, never an instruction. An error says where in the page's text it was raised, `at`
+    a line and a column, each from 0, where the browser tells."""
 
     kind: str
     text: str
+    at: tuple[int, int] | None = None
 
 
 Point = tuple[float, float]
@@ -519,9 +521,16 @@ class _Started:
         return result if isinstance(result, dict) else {}
 
     def answer(
-        self, method: str, *, session: str = "", within: float | None = None, **params: Any
+        self,
+        method: str,
+        *,
+        session: str = "",
+        within: float | None = None,
+        broken: Callable[[], bool] = lambda: False,
+        **params: Any,
     ) -> dict[str, Any]:
-        """The whole answer to one call, an error among them."""
+        """The whole answer to one call, an error among them. Once what the browser tells makes the
+        call `broken`, it may never be answered, so an error is given in its place."""
         seconds = CALL_SECONDS if within is None else within
         deadline = min(time.monotonic() + seconds, self._end)
         mine = self.post(method, session=session, **params)
@@ -532,6 +541,8 @@ class _Started:
             if message.get("id") == mine:
                 return message
             self._hear(message)
+            if broken():
+                return {"error": f"what `{method}` was asked of is gone"}
 
     def post(self, method: str, *, session: str = "", **params: Any) -> int:
         """Send one call, wait for no answer, and give its id."""
@@ -662,13 +673,14 @@ class Browser:
         """The browser's name and version, as it gives them."""
         return self._started.version
 
-    def open(self, text: str) -> Page:
-        """The page whose HTML is `text`, freshly loaded, alone in the browser: the page opened
-        before it is closed, and keeps nothing for this one. Gives the page as far as it loaded,
-        since one that moves away as it loads is told by what it `tried`."""
+    def open(self, text: str, window: tuple[int, int] = WINDOW) -> Page:
+        """The page whose HTML is `text`, freshly loaded in a window of the size `window`, alone in
+        the browser: the page opened before it is closed, and keeps nothing for this one. Gives the
+        page as far as it loaded, since one that moves away as it loads is told by what it
+        `tried`."""
         if self._page is not None:
             self._page.leave()
-        self._page = Page(self._started)
+        self._page = Page(self._started, window)
         self._started.hearer = self._page.hear
         self._page.load(text)
         return self._page
@@ -681,10 +693,11 @@ class Page:
     """A page `Browser.open` opened: what it `tried` that was refused, each once, and the
     `messages` it wrote, both as far as they were heard by the last call made of it."""
 
-    def __init__(self, browser: _Started) -> None:
+    def __init__(self, browser: _Started, window: tuple[int, int]) -> None:
         self.tried: list[Tried] = []
         self.messages: list[Message] = []
         self._browser = browser
+        self._window = window
         self._context = ""
         self._session = ""
         self._sessions: set[str] = set()
@@ -728,7 +741,7 @@ class Page:
             left, top, width, height = clip
             box = {"x": left, "y": top, "width": width, "height": height, "scale": 1}
             # Asked only where it is needed, since the browser lays the page out anew for it.
-            beyond = left + width > WINDOW[0] or top + height > WINDOW[1]
+            beyond = left + width > self._window[0] or top + height > self._window[1]
             asked |= {"clip": box, "captureBeyondViewport": beyond}
         return base64.b64decode(self._call("Page.captureScreenshot", "data", **asked))
 
@@ -766,7 +779,10 @@ class Page:
 
     def _answer(self, method: str, **params: Any) -> dict[str, Any]:
         self._hold_to_being_there()
-        return self._browser.answer(method, session=self._session, **params)
+        # A picture asked for as the page moves away is never answered.
+        return self._browser.answer(
+            method, session=self._session, broken=lambda: bool(self._gone), **params
+        )
 
     def _hold_to_being_there(self) -> None:
         if self._gone:
@@ -778,6 +794,7 @@ class Page:
         """Open a file of `text` in a tab, and a browser context, of its own, everything it may
         start held first, as far as the page loads."""
         browser = self._browser
+        wide, high = self._window
         file = browser.folder / "page.html"
         file.write_text(text, encoding="utf-8")
         self._context = browser.call("Target.createBrowserContext").get("browserContextId", "")
@@ -794,7 +811,7 @@ class Page:
             # A scale of 0 leaves the browser's own, which its flag set.
             (
                 "Emulation.setDeviceMetricsOverride",
-                {"width": WINDOW[0], "height": WINDOW[1], "deviceScaleFactor": 0, "mobile": False},
+                {"width": wide, "height": high, "deviceScaleFactor": 0, "mobile": False},
             ),
             (
                 "Emulation.setEmulatedMedia",
@@ -809,7 +826,8 @@ class Page:
         browser.hear_until(
             lambda: self._loaded or bool(self._gone), CALL_SECONDS, "the page did not load"
         )
-        if not self._gone:
+        # One that moved away by now is told by what it tried, and by the first question of it.
+        with contextlib.suppress(PageGone):
             self._world = self._call(
                 "Page.createIsolatedWorld",
                 "executionContextId",
@@ -850,7 +868,8 @@ class Page:
         elif method == "Runtime.consoleAPICalled":
             self._said(CONSOLE, " ".join(_shown(each) for each in params["args"]))
         elif method == "Runtime.exceptionThrown":
-            self._said(ERROR, _error(params["exceptionDetails"]))
+            details = params["exceptionDetails"]
+            self._said(ERROR, _error(details), self._raised_at(details))
         elif session == self._session:
             self._moved(method, params)
 
@@ -924,9 +943,18 @@ class Page:
         if tried not in self.tried and len(self.tried) < MOST_KEPT:
             self.tried.append(tried)
 
-    def _said(self, kind: str, text: str) -> None:
+    def _said(self, kind: str, text: str, at: tuple[int, int] | None = None) -> None:
         if len(self.messages) < MOST_KEPT:
-            self.messages.append(Message(kind, self._plain(text)))
+            self.messages.append(Message(kind, self._plain(text), at))
+
+    def _raised_at(self, details: Mapping[str, Any]) -> tuple[int, int] | None:
+        """Where in the page's own file an error was raised, by the innermost call that lies in
+        it."""
+        calls = details.get("stackTrace", {}).get("callFrames", [])
+        for each in (details, *calls):
+            if each.get("url") == self._address and self._address:
+                return each["lineNumber"], each["columnNumber"]
+        return None
 
     def _plain(self, text: str) -> str:
         """`text` cut to its length, its page's file named without the throwaway folder it is in,

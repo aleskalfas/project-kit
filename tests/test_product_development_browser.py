@@ -19,6 +19,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -518,6 +519,16 @@ def test_a_box_that_cannot_be_measured_is_never_taken_for_one_not_laid_out(
         started.open(PAGE).corners("() => document.querySelectorAll('p')")
 
 
+def test_a_page_that_moves_as_it_is_pictured_is_gone_and_no_hang(listed: Any, root: Path) -> None:
+    """A browser never answers for a picture asked for as the page moves away."""
+    listed({"fault": {"method": "Page.captureScreenshot", "kind": "move"}})
+    with browser.working(root, passes) as started:
+        page = started.open(PAGE)
+        with pytest.raises(browser.PageGone):
+            page.picture()
+        assert page.tried == [browser.Tried(browser.MOVE, "about:blank")]
+
+
 # --- in a real browser ------------------------------------------------------------------------
 
 
@@ -530,8 +541,9 @@ def no_real_browser(why: str) -> None:
 
 
 @contextlib.contextmanager
-def real_browser_in(root: Path) -> Iterator[Any]:
-    """A real browser that works here, for as long as the block. Skips where none does."""
+def real_browser_in(root: Path, browser: ModuleType = browser) -> Iterator[Any]:
+    """A real browser that works here, for as long as the block, started by the module `browser`.
+    Skips where none does."""
     if not browser.found(root):
         no_real_browser("no browser built on Chrome's engine on this machine")
     try:
@@ -854,6 +866,22 @@ def test_what_a_page_writes_and_shows_is_kept_as_text(real: Any) -> None:
     ]
 
 
+def test_an_error_says_where_in_the_page_it_was_raised(real: Any) -> None:
+    text = """<!doctype html>
+<svg><script><![CDATA[(() => {
+  setTimeout(() => { missing.later }, 10);
+})();]]></script></svg>
+<button onclick="missing.click">x</button>
+<script>document.querySelector('button').click(); [1].map(() => { throw 'a word' })</script>"""
+    page = real.open(text)
+    let_run(page, lambda: len(page.messages) == 3)
+    lines = text.splitlines()
+    raised = [each.at for each in page.messages]
+    # An attribute's script is told at the end of its tag.
+    begins = {lines[line][column:].split()[0] for line, column in raised}
+    assert begins == {"missing.later", "x</button>", "throw"}
+
+
 def test_a_page_that_tries_and_writes_without_end_is_kept_to_a_length(real: Any) -> None:
     page = real.open(
         "<script>let n = 0; setInterval(() => { for (let i = 0; i < 50; i++) {"
@@ -900,6 +928,13 @@ def test_a_picture_is_of_the_window_or_of_a_part_of_the_page(real: Any) -> None:
     page.ask("() => { document.getElementById('mark').style.visibility = 'hidden' }")
     assert page.picture(below) != shown
     assert page.ask(settings) == [*browser.WINDOW, 1, True, True]
+
+
+def test_a_page_is_opened_in_a_window_of_the_size_asked_for(real: Any) -> None:
+    page = real.open(PAGE, (1600, 2400))
+    assert page.ask("() => [innerWidth, innerHeight]") == [1600, 2400]
+    assert size_of(page.picture()) == (1600, 2400)
+    assert real.open(PAGE).ask("() => innerHeight") == browser.WINDOW[1]
 
 
 def test_a_real_browser_leaves_nothing_behind(real: Any, root: Path) -> None:

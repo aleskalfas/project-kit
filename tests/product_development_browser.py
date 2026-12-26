@@ -11,7 +11,8 @@ it then ends with; `events` are told once
 a page has loaded, each a method, its params and whether it is the page's own or the browser's;
 `answers` holds what it answers a method with, by its name, in place of its own;
 `ignores_close` keeps it running when it is asked to close. A `fault` names a method and what
-happens at it: `hang`, `die`, `garbage`, `refuse`, `empty` or `flood`, with `says` where it dies.
+happens at it: `hang`, `die`, `garbage`, `refuse`, `empty` or `flood`, with `says` where it dies, or
+`move`, where the page moves away and the call is never answered.
 
 **What it leaves.** Each line of its log is a JSON message: its process, its group, its flags and
 the names of its environment first, then each call it was sent, and the helper it starts where it
@@ -160,6 +161,8 @@ class _Browser:
             self.send({"id": message["id"], "error": {"code": 1, "message": "not today"}})
         elif kind == "empty":
             self.reply(message, {})
+        elif kind == "move":
+            self.tell("Page.frameNavigated", {"frame": {"id": TAB, "url": "about:blank"}})
         elif kind == "flood":
             until = time.monotonic() + HANG_SECONDS
             said = {"args": [{"type": "string", "value": "again"}]}
