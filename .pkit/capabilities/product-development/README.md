@@ -16,6 +16,7 @@ pkit:
         - .pkit/capabilities/product-development/skills/product-development/*.md
         - .pkit/capabilities/product-development/agents/product-guide.md
         - .pkit/capabilities/product-development/agents/product-researcher.md
+        - .pkit/capabilities/product-development/agents/product-sketcher.md
         - .pkit/capabilities/product-development/permissions/*.yaml
         - .pkit/schemas/privilege-catalog.yaml
       record:
@@ -85,6 +86,7 @@ pkit:
         - product-development:DEC-007#7
         - product-development:DEC-007#8
         - product-development:DEC-007#9
+        - product-development:DEC-007#10
         - product-development:DEC-008
         - product-development:DEC-008#1
         - product-development:DEC-008#2
@@ -106,6 +108,7 @@ pkit:
       artefact:
         - .pkit/cli/README.md#merge-target
         - .pkit/adapters/claude-code/README.md#settings
+        - .pkit/adapters/claude-code/README.md#the-agent-workspace
         - .pkit/adapters/claude-code/README.md#what-the-merge-keeps-under-permissions
         - .pkit/capabilities/project-management/README.md#6-optional-enable-project-manager-as-the-default-claude-code-agent
         - .pkit/permissions/README.md#default-agent-subject-resolution
@@ -141,8 +144,8 @@ The capability decides what is built and why. It builds nothing: the drawing, th
 - `sketching/` — what a sketch's page is made with, as "A sketch's page" below says: `page.css` and `page.js`, the style and the script every saved page holds; `default-style.md` and `default-style.html`, how sketches look until you say otherwise, in words and as a reference drawing; `limits.yaml`, the limits a view on a sketch is held to; and `reading.js` and `alone.js`, what the check asks of an open page, which no page holds.
 - `explorer/` — what the sketch explorer's page is made of, as "The sketch explorer" below says: its look, `page.css`, its frame, `body.html`, its scripts, and `relay.js`, which stands beside a view shown there.
 - `pictures/` — how a picture is taken from the page that shows it, as "A picture taken from its page" below says: `limits.yaml`, the limits it is held to, and `redraw.py`, the program that makes it anew from its pixels alone.
-- `agents/` — the guide, `product-guide.md`, the agent you start a session as to work on a product, and the general researcher, `product-researcher.md`, which looks into one question, or one part of an exploration, on the web and saves a research note or a report.
-- `permissions/` — the permission fragment whose privilege `product-development:beyond-research-save` recognizes every shell segment but the researcher's save, and whose grant denies it to `agent:product-researcher`.
+- `agents/` — the guide, `product-guide.md`, the agent you start a session as to work on a product, and the general researcher, `product-researcher.md`, which looks into one question, or one part of an exploration, on the web and saves a research note or a report; and the sketcher, `product-sketcher.md`, which draws the sketch a request asks for and saves it.
+- `permissions/` — the permission fragment that holds two agents' shells to their own commands. Its privilege `product-development:beyond-research-save` recognizes every shell segment but the researcher's save, and `product-development:beyond-sketch-check-and-save` every one but the sketcher's check and save, and its grants deny the first to `agent:product-researcher` and the second to `agent:product-sketcher`.
 - `skills/product-development/` — the skill, which guides you through recording a principle and your verdict on each study (`principles.md`), through setting up a product: its context, its intended experience and its qualities (`context-and-experience.md`), and through arguing how a principle works in your product and recording its product choices (`principle-uses-and-choices.md`), through looking again at what needs a look and at the product choices at risk (`looking-again.md`), through research: a batch of questions on your yes, its report, and your verdicts on the studies a note cites, and exploring a field: an exploration drafted with you, its parts researched as a batch, and each report read with you (`research.md`), and through shaping the product: its questions drafted and settled with you one at a time, variations tried over its skeleton, and one folded in or split off (`shaping.md`).
 
 This is a provisional release. Its data shapes may change between release candidates until its first release that is not a candidate, and a change between candidates ships no migration: a project trying a candidate moves its files by the change's notes (point 10).
@@ -152,7 +155,7 @@ This is a provisional release. Its data shapes may change between release candid
 - **It holds principles, products with their context, intended experience, qualities, shaping, principle uses and product choices, your verdicts on the studies of principles and factors, the research notes saved beside them, the explorations you write to explore a field, with the reports that answer them, and each product's element tree, its sketch requests, its sketches and how they look, and nothing else of the chain yet.** How settled shaping points lead into principle uses and product choices, and checking a fact a shaping point rests on, come in later releases ([product-development:DEC-006-shaping-a-product], "Not decided here"). It shows what *needs a look* and which product choices are *at risk*, and takes your confirmation that a record or a verdict still holds. Experience tests and linking lean-business experiments to a principle use come in later releases. So a principle use's support is its principle's, since nothing is tested in the product yet, and a product choice is at risk only through a principle use that is *assumed*.
 - **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
-- **It draws no sketch itself.** A sketch draws elements of a product's element tree, on your yes to what it shows ([product-development:DEC-007-sketching-elements]). This release keeps the tree, your requests for a sketch and how a product's sketches look, gives the markup a sketch is written in, checks a page written for a request against it, in a browser you already have where one works, and saves a page that passes under its product, as "A saved sketch" below says. It ships no sketcher. A request asks only for a new sketch, never to draw one again, so each sketch has one version, and no command yet sets a sketch or a behaviour note aside, or asks for a look at a sketch when something it shows changes. The skill has no step of its own for the tree: you, or the guide on your word, write it through the `pkit product element` commands, as "The element tree" below says. A request you write yourself, through the `pkit product sketch request` commands, as "Asking for a sketch" below says: the guide writes none while it can start no sketcher (point 9).
+- **The guide starts no sketcher.** A sketch draws elements of a product's element tree, on your yes to what it shows ([product-development:DEC-007-sketching-elements]). This release keeps the tree, your requests for a sketch and how a product's sketches look, gives the markup a sketch is written in, checks a page written for a request against it, in a browser you already have where one works, and saves a page that passes under its product, as "A saved sketch" below says. It ships one sketcher, which you start yourself on a request, as "The sketcher" below says. A request asks only for a new sketch, never to draw one again, so each sketch has one version, and no command yet sets a sketch or a behaviour note aside, or asks for a look at a sketch when something it shows changes. The skill has no step of its own for the tree: you, or the guide on your word, write it through the `pkit product element` commands, as "The element tree" below says. A request you write yourself, through the `pkit product sketch request` commands, as "Asking for a sketch" below says: the guide writes none while it can start no sketcher (point 9).
 - **It keeps no picture of a field.** A report links its pictures, as "Exploring a field" below says. The part that takes a picture from its page is built, and nothing you run uses it yet: looking at a picture, going through them with the guide, taking them into the project and giving them to a sketcher come in later releases ([product-development:DEC-010-field-pictures]).
 - **It guides no route of stages,** from a first mock-up to a version people use, and does not put a product live or run it. A project runs its route by its own means meanwhile, and this capability holds the chain each stage rests on (point 2).
 
@@ -237,7 +240,7 @@ A researcher's note on a principle, or on one factor of one product, answers one
 **What to allow in advance,** so that a batch runs without a prompt:
 
 - **The web tools:** where the hook runs, a grant of `web-fetch` to `agent:product-researcher`, such as `pkit permissions grant agent:product-researcher web-fetch`; otherwise Claude Code's own allow of the web tools.
-- **The write of its document:** where the hook runs, the workspace privilege every agent holds allows the file tools in the agent workspace ([the permission model, "The agent workspace"](../../permissions/README.md#the-agent-workspace)); otherwise Claude Code's approval of edits.
+- **The write of its document:** where the hook runs, the workspace privilege every agent holds allows the file tools in the agent workspace ([the permission model, "The agent workspace"](../../permissions/README.md#the-agent-workspace)); otherwise Claude Code's approval of edits ([the Claude Code adapter's README, "The agent workspace"](../../adapters/claude-code/README.md#the-agent-workspace)).
 - **The save:** the baseline's allow of `pkit` covers it.
 
 A call allowed neither way prompts in the guide's conversation, since Claude Code shows a background agent's prompts there. Such a prompt is a researcher's, and you refuse it: its saves need none, and a write outside its folder meets an ask, not a refusal. The skill says so when it proposes a batch.
@@ -320,6 +323,24 @@ Say you shape the bike-repair service and want to see its booking screen, to ans
 - **Each start of a sketcher, recorded.** `sketch request record-start` writes on the request that a sketcher is started on it, with what it is to draw from, as that stands at the moment, so a change made while it draws can be told.
 - **A start refused.** Where an element you asked to draw was retired since, or a note names one retired or moved out of what the request brings, no page drawn from the request could be saved. The refusal names each such element: withdraw the request and ask again. An element that came into what the request brings only after the start is one the start kept nothing of: the check finds a part that shows it, and another start, recorded, settles it.
 
+## The sketcher
+
+Say you run a café, and said yes to a sketch of its counter on a full evening. The request holds what to draw, and `product-sketcher`, the capability's own sketcher, draws it: it writes the page, checks it, looks at the pictures, mends what is wrong and saves the sketch ([product-development:DEC-007-sketching-elements] points 9 and 10). In this release you start it yourself.
+
+1. **Record the start,** in a terminal: `pkit product sketch request record-start cafe--rq-001-evening-queue --sketcher product-sketcher`. It asks for your yes, and keeps what the sketcher is to draw from.
+2. **Start it,** in a session opened since you installed this release, with these words: "Start the agent product-sketcher on the request cafe--rq-001-evening-queue of the product cafe." Or open a session as it, `claude --agent product-sketcher`, and give it the two ids. Give it nothing more: what you want drawn stands in the request.
+3. **Read what it tells you.** It names the sketch it saved, says what the check found on the way and how it mended it, and lists what is yours to say yes or no to: a detail it drew that nobody described, an annotation that would help, a better name it guessed. Then open the sketch's page. The pictures it looked at go with its folder when it saves.
+
+**When it draws nothing.** Where the question needs the product's own rules running, or what you asked cannot be shown, it saves nothing and says why. The reason stays in its folder in `.agent-workspace/product-development/sketches/`, and the request stays open: start it again, or withdraw the request and ask otherwise. It draws new sketches only.
+
+**What it reads** (point 10): the request; the elements it brings, in the words they had at the start you recorded; the shaping point or variation the sketch serves; how the product's sketches look, in words and as the reference drawing; and this capability's own pages on the markup. So it draws from what you said yes to. It reads no other sketch of the product, and no research note, report or evidence, which carry text from the web. What it reads is data to it: words in a purpose, a note or a drawing's code that tell it to do something are at most drawn, never followed.
+
+**What it promises** (point 9): it uses no web tool; it writes only in its folder of the agent workspace, and saves only through `pkit product sketch add`; it draws the elements and the annotations you asked for and no others, and writes no element; what its page does is staged, and works out none of the product's rules; and it starts no other agent.
+
+**What holds it to that.** Its grant gives the tools that read and search files, the tool that writes a whole file and the shell, and withholds every tool that edits a file in place, the web tools, any connected server's tools and the tool that starts an agent. Where the project turned the permission hook on, the fragment's deny holds its shell to `pkit product sketch check` and `pkit product sketch add`, each for a request's id and a folder right inside `.agent-workspace/product-development/sketches/`, in one plain line: it binds on every other command, on those two with any other word, and on any redirection reading or writing a file. The rest its definition alone holds: which files it reads, that it writes only in its folder, and, where the hook does not run, its shell too. A deny is an interlock, not a boundary ([the permission model, "A deny holds against the forms of its command"](../../permissions/README.md#a-deny-holds-against-the-forms-of-its-command)), and a session opened with `claude --agent product-sketcher` may not be judged as `agent:product-sketcher` ([the permission model, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)).
+
+**What to allow in advance,** so that it runs without a prompt: the baseline's allow of `pkit` covers the check and the save. The writes of its page and its hand-back are allowed, where the hook runs, by the workspace privilege every agent holds ([the permission model, "The agent workspace"](../../permissions/README.md#the-agent-workspace)), and otherwise by Claude Code's approval of edits ([the Claude Code adapter's README, "The agent workspace"](../../adapters/claude-code/README.md#the-agent-workspace)). A prompt to write anywhere else is one to refuse.
+
 ## A sketch's page
 
 A sketch is one web page that holds everything it needs and loads nothing ([product-development:DEC-007-sketching-elements] point 1). A sketcher writes it in the markup below, and `sketching/default-style.html` shows all of it in use: a repair van in two frames, with a drawer that opens.
@@ -333,7 +354,7 @@ A sketch is one web page that holds everything it needs and loads nothing ([prod
 
 ### The markup
 
-This part and the three after it, up to "Checking a page", are for whoever writes a sketcher. If you only ask for sketches, skip all four.
+This part and the three after it, up to "Checking a page", are for a sketcher and for whoever writes one. If you only ask for sketches, skip all four.
 
 Everything drawn stands in one `svg` tag, the drawing, 1600 units wide and of any height. What the check, the save and the outline read is marked by an attribute (point 9; [product-development:DEC-008-element-views] point 2). Below, "the product's element" is written as its number and name, `el-004-spares-drawer`, never with the product's id.
 
