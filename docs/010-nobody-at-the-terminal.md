@@ -144,6 +144,7 @@ $ pkit harness report --json | jq -r '.adapters[].requirements[] | .result + "  
 indeterminate  A delegated helper's full result reaches the agent that delegated to it
 indeterminate  A process can start an agent unattended, confined for that one run
 indeterminate  A process can start an agent unattended that edits and builds in a folder the process names
+indeterminate  A process can start an agent unattended that can do nothing but open the files in one folder
 indeterminate  Every session holds every layer's loaded rules from its start to its end
 indeterminate  A session's agent withheld named tools has none of them and keeps the rest
 indeterminate  A helper withheld named tools has none of them

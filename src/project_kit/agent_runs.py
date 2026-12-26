@@ -39,7 +39,7 @@ starts the harness (ADR-066 point 1). This module is that command's work:
   run's runner's environment, and the runner keeps it in the harness's. So no
   call of the means in the run starts a command that reads over the network.
 
-What crosses the boundary is ADR-066 point 2's, in two forms:
+What crosses the boundary is ADR-066 point 2's, in three forms:
 
 - **Unconfined:** the agent, the brief, the folder the run runs in, a
   wall-clock limit, and an effort level where one is set. The review
@@ -63,10 +63,15 @@ What crosses the boundary is ADR-066 point 2's, in two forms:
   instructions end with (`carried_rules`, ADR-123), starts the runner the
   clone's adapter registers, checks the clone after the run, and copies the
   run's files (`agent_confinement`, ADR-066 points 6 and 7).
+- **Looking** (ADR-126): the same without the folder, and in its place the files the
+  agent may open, each with its name in the run's folder. The backbone makes the
+  folder, copies the files in and removes it after the run (`looking_runs`). It hands
+  the agent's message on only where the runner says that it is not withheld.
 
 The document the command writes for its caller (`AgentRun.as_json`) is the
 contract. A caller decides on its `ending`, never on the exit code. For a
-confined run, it reads the check's verdict before it trusts the run's files.
+confined run, it reads the check's verdict before it trusts the run's files. For a
+looking run, it reads `withheld` before it takes the output, a stranger's words.
 A refused run names, as `refusal_cause`, `agent_confinement.RUN_FOLDER` where
 the backbone could not make or write its folder for the run, as from inside a
 sandbox on Linux, so the caller can name a run started outside one.
@@ -88,11 +93,13 @@ from project_kit import (
     agent_policy,
     carried_rules,
     command_runner,
+    looking_runs,
     review_clones,
     validators,
 )
 from project_kit.agent_confinement import CHECK_NOT_RUN, Check, Confinement
 from project_kit.command_runner import END_GRACE_SECONDS, Ending, registered_commands
+from project_kit.looking_runs import Handed
 from project_kit.manifest import read_backbone_manifest
 from project_kit.review_clones import ReviewerClone
 
@@ -169,7 +176,8 @@ class Request:
     A run in a reviewer's clone names none of these, and names instead the
     clone (`review`, ADR-102). A confined run names neither, and names instead
     the `commit`, the command whose run rules hold it (`rules_of`, as
-    `<capability>:<command>`) and the folder its files go to (`files_to`)."""
+    `<capability>:<command>`) and the folder its files go to (`files_to`). A looking
+    run names none of these, and names instead the files it `looks` at (ADR-126)."""
 
     agent: str
     brief: str
@@ -181,12 +189,13 @@ class Request:
     files_to: Path | None = None
     local_settings_from: Path | None = None
     review: ReviewerClone | None = None
+    looks: tuple[Handed, ...] = ()
 
     @property
     def confined(self) -> bool:
         """Whether the run is confined: it names no folder to run in, nor a
-        reviewer's clone."""
-        return self.folder is None and self.review is None
+        reviewer's clone, nor files to look at."""
+        return self.folder is None and self.review is None and not self.looks
 
     def problem(self, target_root: Path | None = None) -> str | None:
         """Why the request cannot be run as it stands, or None. The CLI checks the
@@ -205,6 +214,14 @@ class Request:
             return f"the limit must be from 1 to {MAX_LIMIT_SECONDS} seconds"
         if self.effort is not None and self.effort not in EFFORT_LEVELS:
             return f"effort {self.effort!r} is not one of {', '.join(EFFORT_LEVELS)}"
+        if self.looks:
+            named = (self.folder, self.commit, self.rules_of, self.files_to, self.review)
+            if any(value is not None for value in (*named, self.local_settings_from)):
+                return (
+                    "a looking run names the files it may open, and no folder, commit, rules, "
+                    "folder for its files, reviewer's clone or local settings"
+                )
+            return looking_runs.problem(self.looks)
         if self.review is not None:
             named = (self.folder, self.commit, self.rules_of, self.files_to)
             if named != (None, None, None, None) or self.local_settings_from is not None:
@@ -256,6 +273,7 @@ class Request:
         confined: Mapping[str, Any] | None = None,
         carried: str | None = None,
         seat_permissions: Mapping[str, str] | None = None,
+        looking: Path | None = None,
     ) -> dict[str, Any]:
         """The request as the runner reads it on standard input: with the folder,
         and the checkout the local settings come from where one is named, or,
@@ -265,13 +283,18 @@ class Request:
         settings carries no key for them, so a runner that predates the key
         still runs it. A run in a reviewer's clone adds `seat_permissions`: the
         seat's clone whose settings give the run's rules, and the folder the
-        runner writes them in (ADR-102 point 3)."""
+        runner writes them in (ADR-102 point 3). A looking run has no folder key, and
+        adds `looking`: the folder the backbone made for it, *looking*, and the names of
+        the files in it."""
         document: dict[str, Any] = {
             "schema_version": REQUEST_VERSION,
             "agent": self.agent,
             "brief": self.brief,
         }
-        if confined is None:
+        if looking is not None:
+            names = [file.name for file in self.looks]
+            document["looking"] = {"folder": str(looking), "files": names}
+        elif confined is None:
             document["folder"] = str(self.folder)
             if self.local_settings_from is not None:
                 document["local_settings_from"] = str(self.local_settings_from)
@@ -300,7 +323,10 @@ class AgentRun:
 
     A refused run carries its `refusal_cause` where the backbone names one:
     `agent_confinement.RUN_FOLDER` where its folder for the run cannot be made
-    or written."""
+    or written.
+
+    A finished looking run carries why its answer is `withheld`, its output then
+    empty, or None where the run did nothing but open its files (ADR-126 point 3)."""
 
     agent: str
     ending: str
@@ -316,11 +342,12 @@ class AgentRun:
     files: Path | None = None
     excluded: tuple[tuple[str, ...], ...] = ()
     refusal_cause: str | None = None
+    withheld: str | None = None
 
     @property
     def succeeded(self) -> bool:
-        """The harness ran and exited 0."""
-        return self.ending == FINISHED and self.exit_code == 0
+        """The harness ran and exited 0, and the run's answer is not withheld."""
+        return self.ending == FINISHED and self.exit_code == 0 and self.withheld is None
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -339,13 +366,15 @@ class AgentRun:
             "files": None if self.files is None else str(self.files),
             "excluded": [list(command) for command in self.excluded],
             "refusal_cause": self.refusal_cause,
+            "withheld": self.withheld,
         }
 
     @property
     def described(self) -> str:
         """How the run ended, as a line names it after the agent's name."""
         if self.ending == FINISHED:
-            return f"finished, exit {self.exit_code}"
+            withheld = f", its answer withheld: {self.withheld}" if self.withheld else ""
+            return f"finished, exit {self.exit_code}{withheld}"
         return f"{self.ending}: {self.reason}"
 
 
@@ -410,7 +439,8 @@ def run_agent(target_root: Path, request: Request) -> AgentRun:
     could end the harness, which leads a session of its own and would run on.
 
     A confined request runs in a clone at its commit (`_run_confined`), and one
-    in a reviewer's clone in a clone made for it (`_run_in_review_clone`). An
+    in a reviewer's clone in a clone made for it (`_run_in_review_clone`). A looking
+    one runs in a folder made for it (`_run_looking`). An
     unconfined one takes the runner of the project whose root its folder is,
     else the project's (`_unconfined_root`)."""
     marked = inside_a_run(request.agent, confined=request.confined, commit=request.commit)
@@ -427,6 +457,8 @@ def run_agent(target_root: Path, request: Request) -> AgentRun:
         return _refused(request, problem)
     if request.review is not None:
         return _run_in_review_clone(target_root, request, request.review)
+    if request.looks:
+        return _run_looking(target_root, request)
     if request.confined:
         return _run_confined(target_root, request)
     root = _unconfined_root(target_root, cast("Path", request.folder))
@@ -560,6 +592,45 @@ def _run_in_review_clone(target_root: Path, request: Request, review: ReviewerCl
             return _read(request.agent, found.adapter, run)
     except agent_confinement.Refused as refused:
         return _refused(request, refused.reason, cause=refused.cause)
+
+
+def _run_looking(target_root: Path, request: Request) -> AgentRun:
+    """Run a looking request (ADR-126) in a folder made for it, which holds copies of its
+    files and is removed on every exit (`looking_runs.folder`). The runner, and through
+    it the agent's definition, is the project's the command runs in, as a review's is.
+
+    A finished run whose runner gives no word on the answer is a run with no answer, so
+    nothing of it is handed on (ADR-126 point 3)."""
+    found = _runner_of(target_root, request)
+    if isinstance(found, AgentRun):
+        return found
+    try:
+        with looking_runs.folder(target_root, request.looks) as folder:
+            run = command_runner.run_command(
+                found.script,
+                [],
+                cwd=target_root,
+                bound_seconds=request.limit_seconds + RUNNER_MARGIN_SECONDS,
+                stdin=json.dumps(request.as_json(looking=folder)).encode("utf-8"),
+                grace_seconds=END_GRACE_SECONDS,
+            )
+    except agent_confinement.Refused as refused:
+        return _refused(request, refused.reason, runner=found.adapter, cause=refused.cause)
+    answered = _read(request.agent, found.adapter, run)
+    if answered.ending != FINISHED:
+        return dataclasses.replace(answered, output="")
+    word = looking_runs.word(run.document)
+    if word is None:
+        return AgentRun(
+            request.agent,
+            NO_ANSWER,
+            runner=found.adapter,
+            diagnostics=answered.diagnostics,
+            reason=f"the runner `{found.adapter}` did not say whether the answer is withheld",
+        )
+    if word.withheld is None:
+        return answered
+    return dataclasses.replace(answered, output="", withheld=word.withheld)
 
 
 def _run_in(made: Confinement, request: Request) -> AgentRun:

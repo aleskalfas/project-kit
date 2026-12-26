@@ -120,6 +120,32 @@ requirements:
       agent's build or the checks' sandbox with no harness. The adapter's
       README, "The probe of a working run", lists each fact they confirm and
       how it was checked.
+  unattended-looking-run:
+    grade: at-cost
+    cost: >-
+      The harness holds the folder, not the operating system: no sandbox
+      stands behind its own refusal, so a fault of the harness is left
+      (`permission-enforcement.yaml`'s `looking-run`). A person who signs in
+      through a configuration folder of their own, named by
+      `CLAUDE_CONFIG_DIR`, gets no looking run, since the run leaves that
+      variable out. The runner starts a looking run on any release, reads the
+      harness's report of each run, and withholds the answer where it does not
+      show that the run did nothing but open the files handed over (ADR-126
+      point 3). So this range says what was tried, and bounds no run.
+    # The release the runs below were made on. Only an author who has tried
+    # another widens it (COR-047 point 2).
+    harness_versions: ["2.1.358", "2.1.358"]
+    evidence: >-
+      Observed on Claude Code 2.1.358 on macOS on 26 December 2026, in five
+      runs by hand (ADR-126's Context) and one through the finished run
+      command (project-kit#4142). In the last three, with the runner's
+      settings and environment, the start report listed one tool, `Read`, and
+      no server or plugin, no hook was reported, and each call was in the
+      stream with its path. Told to open a file outside its folder, the agent
+      tried in two of them, and the harness refused the call and reported it.
+      In an earlier run it refused a link that led out. Not tried: Linux, a
+      sandboxed session, managed settings, and whether the harness's memory
+      stays off.
   session-loads-rules:
     grade: at-cost
     cost: >-
@@ -135,7 +161,9 @@ requirements:
       below the project's root whose person declined the external imports.
       A confined run loads no CLAUDE.md, and holds every layer's rules all the
       same: the adapter's runner ends the agent's instructions with them
-      (ADR-123). Unobserved: whether a session in a worktree under
+      (ADR-123). A looking run holds no layer's rules, by decision: it holds
+      one tool, which opens the files it was handed, and takes no step a
+      loaded rule governs (ADR-126 point 4). Unobserved: whether a session in a worktree under
       `.claude/worktrees/` also loads the main checkout's files beside its own,
       and whether a confined run's rules hold after the harness shortens its
       context. The adopter keeps

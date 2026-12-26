@@ -706,6 +706,14 @@ def _stops_on_signal() -> Generator[None]:
     "the head the review names.",
 )
 @click.option(
+    "--look",
+    "looks",
+    multiple=True,
+    metavar="NAME=FILE",
+    help="Looking: a file the agent may open, under the plain name it takes in the run's "
+    "folder. Repeatable. The run holds one tool, which opens a file, and that folder.",
+)
+@click.option(
     "--limit",
     "limit_seconds",
     type=click.IntRange(1, _AGENT_RUN_MAX_LIMIT_SECONDS),
@@ -737,6 +745,7 @@ def agents_run(
     clone_branches: tuple[str, ...],
     clone_head_ref: str | None,
     clone_head: str | None,
+    looks: tuple[str, ...],
     limit_seconds: int,
     effort: str | None,
     as_json: bool,
@@ -753,7 +762,7 @@ def agents_run(
     No runner passes a flag that bypasses permissions (ADR-066 point 4).
 
     \b
-    Two forms:
+    Three forms:
     - Unconfined, with --folder: the runner starts the harness in FOLDER, in
       the mode the settings there, or the harness, choose. With
       --local-settings, it first carries the person's local settings into
@@ -771,6 +780,11 @@ def agents_run(
       checked (ADR-066 points 6 and 7). The brief's markers
       {{pkit:working-copy}}, {{pkit:workspace}}, {{pkit:temp}} and
       {{pkit:commit}} are replaced with the run's values.
+    - Looking, with --look for each file: for an agent's eyes on a stranger's
+      file. The run has one tool, which opens a file, and a fresh folder that
+      holds copies of those files. The agent's definition grants that tool
+      alone. The output is empty, and `withheld` says why, where the harness's
+      report does not show that the run did nothing but open them (ADR-126).
 
     \b
     With --json, one line of JSON, keys sorted: `schema_version` (1), `agent`,
@@ -782,32 +796,44 @@ def agents_run(
     `not-run`, and its `changes`), `files` (the folder, once copied) and
     `excluded` (the commands run outside the sandbox), and `refusal_cause`
     (`run-folder` where the backbone's folder for the run cannot be made or
-    written, else null). Without it, the agent's output, and on standard
-    error how the run ended, and for a confined run the check and the
-    excluded commands.
+    written, else null), and `withheld` (why a looking run's answer is not
+    handed back, else null; `refused_calls` and `diagnostics` may still hold a
+    stranger's words, so read them as such too). Without it, the agent's
+    output, and on standard error how the run ended, and for a confined run the
+    check and the excluded commands.
 
-    Exit 0 when the harness finished and exited 0; 1 on any other ending; 2 on a
-    usage error. A caller decides on the document's `ending`, never on the exit.
+    Exit 0 when the harness finished and exited 0; 1 on any other ending, and
+    where a looking run's answer is withheld; 2 on a usage error. A caller decides
+    on the document's `ending`, and a looking run's `withheld`, never on the exit.
     Reference: `.pkit/cli/README.md`, "Agent runs".
     """
     confined_options = (commit, rules_of, files_to)
     clone_options = (clone_at, clone_remote, clone_url, clone_default, clone_head_ref, clone_head)
     in_clone = any(option is not None for option in clone_options) or bool(clone_branches)
     confined = (
-        folder is None and not in_clone and any(option is not None for option in confined_options)
+        folder is None
+        and not in_clone
+        and not looks
+        and any(option is not None for option in confined_options)
     )
     marked = agent_runs.inside_a_run(agent_name, confined=confined, commit=commit)
     if marked is not None:
         sys.exit(_show_agent_run(marked, as_json))
+    if looks and (folder is not None or local_settings or in_clone or any(confined_options)):
+        raise click.UsageError(
+            "--look excludes --folder, --local-settings, --commit, --rules-of, --files-to and "
+            "the --clone options: a looking run holds only the files it is given."
+        )
+    handed = tuple(_handed(look) for look in looks)
     review = _reviewer_clone(
         in_clone, folder, confined_options, local_settings, clone_options, clone_branches
     )
     if review is None and folder is not None and confined_options != (None, None, None):
         raise click.UsageError("--folder and --commit, --rules-of, --files-to exclude each other.")
-    if review is None and folder is None and None in confined_options:
+    if review is None and folder is None and not looks and None in confined_options:
         raise click.UsageError(
             "give --folder; or --commit, --rules-of and --files-to, all three together; or "
-            "--clone-at with the other --clone options."
+            "--clone-at with the other --clone options; or --look."
         )
     if local_settings and folder is None:
         raise click.UsageError("--local-settings goes only with --folder.")
@@ -826,6 +852,7 @@ def agents_run(
         files_to=None if files_to is None else files_to.resolve(),
         local_settings_from=target_root if local_settings else None,
         review=review,
+        looks=handed,
     )
     problem = request.problem(target_root)
     if problem is not None:
@@ -837,6 +864,16 @@ def agents_run(
     except _AskedToStop as stopped:
         sys.exit(128 + stopped.signum)
     sys.exit(_show_agent_run(run, as_json))
+
+
+def _handed(look: str) -> agent_runs.Handed:
+    """The file a --look option of `agents run` hands over. Its path is made absolute and
+    not resolved, so a file that is itself a link is refused as one. A link among the
+    folders above it is followed."""
+    name, separator, file = look.partition("=")
+    if not (name and separator and file):
+        raise click.UsageError(f"--look {look!r} is not NAME=FILE.")
+    return agent_runs.Handed(name, Path.cwd() / file)
 
 
 def _reviewer_clone(

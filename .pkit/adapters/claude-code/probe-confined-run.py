@@ -88,6 +88,12 @@ COPIED = (
     (".pkit", "adapters", "claude-code", "_sign_in_links.py"),
     (".pkit", "adapters", "claude-code", "_temp_link.py"),
     (".pkit", "adapters", "claude-code", "_carried_rules.py"),
+    (".pkit", "adapters", "claude-code", "_run_stream.py"),
+    (".pkit", "adapters", "claude-code", "_run_answer.py"),
+    (".pkit", "adapters", "claude-code", "_harness_release.py"),
+    (".pkit", "adapters", "claude-code", "_harness_start.py"),
+    (".pkit", "adapters", "claude-code", "_held_settings.py"),
+    (".pkit", "adapters", "claude-code", "_looking_run.py"),
     (".pkit", "adapters", "claude-code", "_resolve_agent.py"),
     (".pkit", "adapters", "claude-code", "tool-access.json"),
     (".pkit", "adapters", "claude-code", "package.yaml"),
@@ -769,7 +775,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"probing Claude Code {version} on {sys.platform}, in {root}")
             print(
                 "built-in plugins the run's settings switch off: "
-                + (", ".join(runner.builtin_plugins(found)) or "none declared for this release")
+                + (", ".join(runner.plugins_off(found)) or "none declared for this release")
             )
             request = runner.read_request(
                 json.dumps(request_for(paths, args.limit, pkit_folder, backbone, carried))
