@@ -97,14 +97,14 @@ answers:
       - 20261211T082131Z-9bb9860f.yaml
       - 20261226T190538Z-18bad1cc.yaml
     revalidated:
-      at: 2026-12-26T21:32:06Z
+      at: 2026-12-26T21:58:10Z
       outcome: unchanged
-      unchanged-because: "What DEC-060 gains, a choice being replaced counting as open and one design brief for the main choices, is not in the planning procedure yet: the open Task project-kit#4154 builds it. Until then a foundation is planned as the entry says, a Feature whose Tasks hold the record of the open choice and then build one thin slice."
+      unchanged-because: "What DEC-060 gains, a choice being replaced counting as open and one design brief for the main choices, is not in the planning procedure yet: the open Task project-kit#4154 builds it, and brings the entry up to date, its distinction on a settled choice included. Until then a foundation is planned as the entry says, a Feature whose Tasks hold the record of the open choice and then build one thin slice."
       deferred:
         - anchor:
             kind: record
             value: project-management:DEC-060
-          reason: "software-engineering DEC-016 has a library approved by the chooser, the agent a person may name to choose the project's libraries, settled by a line of the project's table of libraries and named in the design, with no record of its own. None of it is built yet, so a library still starts with its record, as this text says. The entry's distinction names only an accepted record or a pattern in merged code as what settles a choice. The open Task project-kit#4139, which has the analysis pages say where a chooser decides a library, brings it up to date. software-engineering DEC-020 refines DEC-060 too: a choice the work sets out to replace counts as open where its Tasks would share the new one, whatever settled the old one, and one design brief holds the main choices. Planning follows neither yet, and the entry's distinction on a settled choice names no such case. The open Task project-kit#4154, which builds the design brief into planning, brings that up to date."
+          reason: software-engineering DEC-016 has a library approved by the chooser, the agent a person may name to choose the project's libraries, settled by a line of the project's table of libraries and named in the design, with no record of its own. None of it is built yet, so a library still starts with its record, as this text says. The entry's distinction names only an accepted record or a pattern in merged code as what settles a choice. The open Task project-kit#4139, which has the analysis pages say where a chooser decides a library, brings it up to date.
   - artefact: tech-docs/analysis/project-management/glossary.md#TERM-issue-lifecycle
     read:
       - 20261026T145234Z-564794a2.yaml
@@ -267,18 +267,14 @@ answers:
       - 20261211T082131Z-9bb9860f.yaml
       - 20261226T190538Z-18bad1cc.yaml
     revalidated:
-      at: 2026-12-26T21:33:48Z
+      at: 2026-12-26T21:58:10Z
       outcome: unchanged
-      unchanged-because: "Neither the plan's line on a design brief (DEC-029) nor the one brief for the main choices (DEC-060) is built: the open Task project-kit#4154 builds both. Until then a plan holds what the view lists, and a foundation's first Task holds a record of each architectural choice. A choice the work replaces is one nothing settles yet, as the view words it."
+      unchanged-because: "Neither the plan's line on a design brief (DEC-029) nor the one brief for the main choices (DEC-060) is built: the open Task project-kit#4154 builds both, and brings the view up to date. Until then a plan holds what the view lists, and a foundation's first Task holds a record of each architectural choice. A choice the work replaces is one nothing settles yet, as the view words it."
       deferred:
         - anchor:
             kind: record
-            value: project-management:DEC-029
-          reason: software-engineering DEC-020 has every plan carry a line on whether the work takes a design brief, where software-engineering is installed (DEC-029 step 5). No plan carries it yet, so the view's list of what a batch plan holds is whole today. The open Task project-kit#4154, which adds the line to the plan, brings the view up to date.
-        - anchor:
-            kind: record
             value: project-management:DEC-060
-          reason: software-engineering DEC-016 has a library approved by the chooser, the agent a person may name to choose the project's libraries, settled by a line of the project's table of libraries and named in the design, with no record of its own. None of it is built yet, so a library still starts with its record, as this text says. The view has a foundation's first Task hold a record of each architectural choice. The open Task project-kit#4139, which has the analysis pages say where a chooser decides a library, brings it up to date. software-engineering DEC-020 also has one design brief hold the main choices, a point for each, where software-engineering is installed. Planning does not follow it yet. The open Task project-kit#4154, which makes the brief the foundation's first Task, brings that up to date.
+          reason: software-engineering DEC-016 has a library approved by the chooser, the agent a person may name to choose the project's libraries, settled by a line of the project's table of libraries and named in the design, with no record of its own. None of it is built yet, so a library still starts with its record, as this text says. The view has a foundation's first Task hold a record of each architectural choice. The open Task project-kit#4139, which has the analysis pages say where a chooser decides a library, brings it up to date.
   - artefact: tech-docs/analysis/project-management/glossary.md#TERM-wont-do-close
     read:
       - 20261113T222453Z-06dececb.yaml
@@ -772,14 +768,9 @@ answers:
       - 20261221T010032Z-ce86d96e.yaml
       - 20261226T190538Z-18bad1cc.yaml
     revalidated:
-      at: 2026-12-26T21:35:38Z
+      at: 2026-12-26T21:58:10Z
       outcome: unchanged
-      unchanged-because: Of DEC-006 the use case takes the scheduling of a filed issue, and the sentence the record gains is on an EPIC's close. Of DEC-060 step 4 takes that a choice nothing settles yet has a first plan file the foundation, and a choice the work replaces is one nothing settles yet. The line DEC-029 has a plan carry waits for project-kit#4154.
-      deferred:
-        - anchor:
-            kind: record
-            value: project-management:DEC-029
-          reason: "software-engineering DEC-020 has every plan put to the person carry the line \"Design brief: yes\" or \"Design brief: no, because …\", where software-engineering is installed (DEC-029 step 5). No plan carries it yet, so step 6 lists all the plan shows today. The open Task project-kit#4154 adds the line to the plan, and names this use case among the documents it changes."
+      unchanged-because: Of DEC-006 the use case takes the scheduling of a filed issue, and the sentence the record gains is on an EPIC's close. Of DEC-060 step 4 takes that a choice nothing settles yet has a first plan file the foundation, and a choice the work replaces is one nothing settles yet. No plan carries the line DEC-029 gives it yet, so step 6 lists all that a plan shows today. The open Task project-kit#4154 adds the line to the plan, and to step 6.
   - artefact: tech-docs/analysis/project-management/use-case-model/use-cases/040-work-in-parallel/UC-083-plan-across-scopes.md
     read:
       - 20261101T152616Z-c96602dc.yaml
@@ -1785,14 +1776,14 @@ answers:
       - 20261226T130103Z-ff6515ac.yaml
       - 20261226T190538Z-18bad1cc.yaml
     revalidated:
-      at: 2026-12-26T21:36:42Z
+      at: 2026-12-26T21:58:10Z
       outcome: unchanged
-      unchanged-because: DEC-006, DEC-029 and DEC-060 gain what a design brief asks of planning and of closing an EPIC, and nothing of it is built. A plan still shows what the README lists, a foundation is still a Task for the records of the shared choices and then a walking skeleton, and an EPIC closes as the README says, with no summary posted first. The open Task project-kit#4154 changes these words with the procedure.
+      unchanged-because: "DEC-006, DEC-029 and DEC-060 gain what a design brief asks of planning and of closing an EPIC, and nothing of it is built. A plan still shows what the README lists, a foundation is still a Task for the records of the shared choices and then a walking skeleton, and an EPIC closes as the README says, with no summary posted first. The open Task project-kit#4154 changes these words with the procedure. Nor does planning yet leave a library to an agent chooser, as DEC-016 has DEC-060 do: the open Task project-kit#4140 changes the procedure, and the README's words on the foundation with it."
       deferred:
         - anchor:
             kind: path
             value: .pkit/capabilities/project-management/decisions/**
-          reason: "DEC-103 and ADR-054 overturn the schema template as the audit comment's source and have one comment composer build every comment's text, and DEC-014 has a bypass go through the command that makes the change. The README's audit passages, the transition audit's 'one schema template', the per-reviewer override's 'Canonical audit format' and how an ownership event reads, still describe today's template and builder, which the code keeps until the composer and the bypass commands are built under the open Feature project-kit#3889 and the open EPIC project-kit#756, whose changes rewrite them. DEC-060 also has a line of the project's table settle a library an agent chooser approves, which the open Task project-kit#4140 brings into planning. software-engineering DEC-020 refines DEC-006, DEC-029 and DEC-060: a plan says whether the work takes a design brief, one brief holds a foundation's main choices, a choice the work replaces counts as open, and a summary is posted before the close of such work's EPIC. The README's passages on planning a foundation and on closing an EPIC describe today's procedure, which does none of these. The open Task project-kit#4154 builds them, and names both passages among the documents it changes."
+          reason: DEC-103 and ADR-054 overturn the schema template as the audit comment's source and have one comment composer build every comment's text, and DEC-014 has a bypass go through the command that makes the change. The README's audit passages, the transition audit's 'one schema template', the per-reviewer override's 'Canonical audit format' and how an ownership event reads, still describe today's template and builder, which the code keeps until the composer and the bypass commands are built under the open Feature project-kit#3889 and the open EPIC project-kit#756, whose changes rewrite them.
         - anchor:
             kind: record
             value: ADR-066
@@ -2237,13 +2228,13 @@ answers:
       - 20261226T132814Z-b2b5a959.yaml
       - 20261226T190538Z-18bad1cc.yaml
     revalidated:
-      at: 2026-12-26T21:37:32Z
+      at: 2026-12-26T21:58:10Z
       outcome: updated
       deferred:
         - anchor:
             kind: path
             value: .pkit/capabilities/software-engineering/decisions/**
-          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. DEC-014 bounds that design's rounds, three by default, and sends a piece to the person at once where a round mends none of the blocks before it. DEC-011 has the code-reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of the three is built yet. The README lists the three among the capability's decisions, and otherwise says nothing of the design step or its rounds, and does not name the comment line among those a judged block may rest on. To bring it up to date, the Task DEC-010 names for software-engineering's README and user guide, under the open Feature project-kit#3629, adds the design step and its rounds, and the open Task project-kit#3792, under the open Feature project-kit#3628, adds the comment line. software-engineering DEC-020 has work whose pieces would share an open main choice start with a design brief, an architecture record that holds the main choices and that the person alone accepts. Nothing of it is built yet. The README lists the decision, and otherwise says nothing of the brief. The open Task project-kit#4153, which builds its template and its check, documents it here.
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. DEC-014 bounds that design's rounds, three by default, and sends a piece to the person at once where a round mends none of the blocks before it. DEC-011 has the code-reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of the three is built yet. The README lists the three among the capability's decisions, and otherwise says nothing of the design step or its rounds, and does not name the comment line among those a judged block may rest on. To bring it up to date, the Task DEC-010 names for software-engineering's README and user guide, under the open Feature project-kit#3629, adds the design step and its rounds, and the open Task project-kit#3792, under the open Feature project-kit#3628, adds the comment line.
         - anchor:
             kind: record
             value: COR-024
@@ -2251,11 +2242,11 @@ answers:
         - anchor:
             kind: record
             value: project-management:DEC-060
-          reason: "project-management DEC-097, which overturns DEC-060 in part, has a Task step back where its change can meet its review only once its base holds another change, such as what a change to the foundation writes: once the person decides it, the Task gives up its change, waits on the other, and is rebuilt once that lands. The README's account of how a foundation fills the corpus says nothing of the step back. The open Feature project-kit#3628 brings it up to date: its open Task project-kit#3972 has the software-engineer offer the step back, and documents it in the README and the user guide. software-engineering DEC-020 has work whose pieces would share an open main choice start with a design brief, an architecture record that holds the main choices and that the person alone accepts. Nothing of it is built yet. The README's account of a foundation has it hold accepted records of the architectural choices, and names no brief. The open Task project-kit#4153, which documents the design brief in the README, brings that up to date."
+          reason: "project-management DEC-097, which overturns DEC-060 in part, has a Task step back where its change can meet its review only once its base holds another change, such as what a change to the foundation writes: once the person decides it, the Task gives up its change, waits on the other, and is rebuilt once that lands. The README's account of how a foundation fills the corpus says nothing of the step back. The open Feature project-kit#3628 brings it up to date: its open Task project-kit#3972 has the software-engineer offer the step back, and documents it in the README and the user guide."
         - anchor:
             kind: record
             value: software-engineering:DEC-003
-          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. DEC-014 bounds that design's rounds, three by default, and sends a piece to the person at once where a round mends none of the blocks before it. Neither is built yet. The README describes the capability's process, agents and panel, and says nothing of that step or its rounds. To bring it up to date, the Task DEC-010 names for software-engineering's README and user guide, under the open Feature project-kit#3629, adds the design step and its rounds. software-engineering DEC-020 has work whose pieces would share an open main choice start with a design brief, an architecture record that holds the main choices and that the person alone accepts. Nothing of it is built yet. DEC-003 lists it among the capability's parts, and the README does not describe it. The open Task project-kit#4153, which builds its template and its check, documents it here.
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. DEC-014 bounds that design's rounds, three by default, and sends a piece to the person at once where a round mends none of the blocks before it. Neither is built yet. The README describes the capability's process, agents and panel, and says nothing of that step or its rounds. To bring it up to date, the Task DEC-010 names for software-engineering's README and user guide, under the open Feature project-kit#3629, adds the design step and its rounds.
         - anchor:
             kind: record
             value: software-engineering:DEC-005
@@ -2412,9 +2403,9 @@ answers:
       - 20261226T130103Z-ff6515ac.yaml
       - 20261226T190538Z-18bad1cc.yaml
     revalidated:
-      at: 2026-12-26T21:37:46Z
+      at: 2026-12-26T21:58:10Z
       outcome: unchanged
-      unchanged-because: Nothing of the design brief DEC-020 adds to DEC-003, DEC-006 and DEC-060 is built, so building and reviewing a change go as the guide walks them. Its walking skeleton is still planned where the Tasks of new work would share a choice nothing settles yet, and is built once the foundation's records are accepted. The open Task project-kit#4153 adds the brief to the guide.
+      unchanged-because: Nothing of the design brief DEC-020 adds to DEC-003, DEC-006 and DEC-060 is built, so building and reviewing a change go as the guide walks them. Its walking skeleton is still planned where the Tasks of new work would share a choice nothing settles yet, and is built once the foundation's records are accepted. The open Task project-kit#4153 adds the brief to the guide, and the open Task project-kit#4139 the chooser of libraries, the table and the check that DEC-016 decides, which are not built either.
       deferred:
         - anchor:
             kind: record
@@ -2427,7 +2418,7 @@ answers:
         - anchor:
             kind: record
             value: software-engineering:DEC-003
-          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. DEC-014 bounds that design's rounds, three by default, and sends a piece to the person at once where a round mends none of the blocks before it. DEC-011 has the code-reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of the three is built yet. The user guide walks building and reviewing a piece of work, and says nothing of the design step or its rounds, nor names the comment line among those a judged block may rest on. To bring it up to date, the Task DEC-010 names for software-engineering's README and user guide, under the open Feature project-kit#3629, adds the design step and its rounds, and the open Task project-kit#3792, under the open Feature project-kit#3628, adds the comment line. software-engineering DEC-020 has work whose pieces would share an open main choice start with a design brief, an architecture record that holds the main choices and that the person alone accepts. Nothing of it is built yet. The user guide does not name it. The open Task project-kit#4153, which builds its template and its check, documents it in the user guide.
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. DEC-014 bounds that design's rounds, three by default, and sends a piece to the person at once where a round mends none of the blocks before it. DEC-011 has the code-reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of the three is built yet. The user guide walks building and reviewing a piece of work, and says nothing of the design step or its rounds, nor names the comment line among those a judged block may rest on. To bring it up to date, the Task DEC-010 names for software-engineering's README and user guide, under the open Feature project-kit#3629, adds the design step and its rounds, and the open Task project-kit#3792, under the open Feature project-kit#3628, adds the comment line.
         - anchor:
             kind: record
             value: software-engineering:DEC-005
