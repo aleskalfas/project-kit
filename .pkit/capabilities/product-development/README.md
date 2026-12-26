@@ -517,10 +517,10 @@ Say you wonder where the slot picker of the bike-repair product stands in all yo
   | On the page | What it shows |
   |---|---|
   | An element | What it is for and how it works, what contains it and what it contains, its views, every sketch that shows it, the behaviour notes, the shaping points and the product choices that name it, and its history. |
-  | A sketch, and each earlier version | The saved page itself, moving and answering as its file does, the version before beside it, each part with the element it shows, its notes and the request it was drawn for. |
+  | A sketch, and each earlier version | The saved page itself, moving and answering as its file does, the version before beside it, each part with the element it shows, its notes and the request it was drawn for. A sketch or a note you set aside is marked so, with why. |
   | A view | The drawing alone, playing, with a button for each state it declares, and each place it stands in. |
-  | A request | What it asks for, and what was drawn for it. |
-  | "History" | What happened to the elements, the requests and the sketches, the earliest first, each with who and when, and why where its file says: a word changed stands with the words before it. |
+  | A request | What it asks for, and what was drawn for it. One that draws a sketch again also shows the version it starts from, what changes, and your answer to each reason the sketch needed a look. |
+  | "History" | What happened to the elements, the requests and the sketches, your setting aside, taking up and confirming among it, the earliest first, each with who and when, and why where its file says: a word changed stands with the words before it. |
   | "Needs a look" | What `pkit product status` lists so, in its order and with its reasons. The mark stands beside the thing wherever it is named. |
 
 - **It only shows.** Nothing is changed from the page: that stays with you, the guide and the commands. It holds the files as they stood when it was built, so run the command again to see them as they now stand.

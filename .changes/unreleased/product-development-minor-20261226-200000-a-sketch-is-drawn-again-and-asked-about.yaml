@@ -20,7 +20,8 @@ body: >
   what it serves changes its question or is set aside. `status`, `show`
   and `pkit validate` say so, and `confirm` takes your word that it still
   holds. `sketch set-aside`, `sketch take-up` and `sketch note set-aside`
-  set a sketch or a note aside, and take a sketch up again. A sketch now
+  set a sketch or a note aside, and take a sketch up again. `explore`
+  shows each of these, with who, when and why. A sketch now
   keeps what a view shows that nobody described, and `show` gives it. An
   earlier version is held to the start it was drawn from. A save cut
   short is finished though the sketcher's folder is gone.
