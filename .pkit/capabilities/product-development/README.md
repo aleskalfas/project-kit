@@ -526,7 +526,7 @@ Say you like how the repair van came out in a sketch of a street. You keep that 
 
 - **What you give.** The sketch, whose latest version is meant, and for each view its code, a short name for its file and words for what it shows, the sketcher's where you give none. `show` on the sketch lists the codes. The question tells you what the drawing holds that nobody described, since you keep that too, and whether it needs a look at once.
 - **What it makes.** A page of its own in the product's folder, `bike-repair--el-004-repair-van--vw-002-a-by-day.html`, and a data file beside it. The drawing is copied exactly as it stands in the sketch. The page holds nothing else, under the policy every sketch has, so it is as safe to open.
-- **With what is in it.** A panel that holds a drawing of its dial is kept only together with that one, so name both.
+- **With what is in it.** A panel that holds a drawing of its dial is kept only together with that one, so name both, unless that one is kept already.
 - **An element's collection** is its views kept and not retired. All of them hold at once: the van by day and the van at night are one van. `show` on the element lists them, with what shows each.
 - **Never changed.** A mended drawing is a new view, and the check finds a kept one that was changed. Its words and its short name you may correct, with `view correct`.
 
