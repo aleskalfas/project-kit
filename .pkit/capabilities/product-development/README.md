@@ -11,6 +11,7 @@ pkit:
         - .pkit/capabilities/product-development/schemas/*.schema.json
         - .pkit/capabilities/product-development/schemas/*.yaml
         - .pkit/capabilities/product-development/sketching/*
+        - .pkit/capabilities/product-development/explorer/*
         - .pkit/capabilities/product-development/skills/product-development/*.md
         - .pkit/capabilities/product-development/agents/product-guide.md
         - .pkit/capabilities/product-development/agents/product-researcher.md
@@ -134,6 +135,7 @@ The capability decides what is built and why. It builds nothing: the drawing, th
 - `schemas/` — the shape of each data file it writes: a principle, a product's intended experience, a quality, a factor, the research file of a principle, a factor or an exploration, a research note or a report, an exploration, a shaping point, a variation, where a product split off from a variation came from, an element, a sketch request, a sketch, a principle use's argument and its findings file, a product choice, the ids given and its configuration, with the shapes they share; and what a sketcher hands back with a page.
 - `scripts/` — the `pkit product` commands, and the library they share.
 - `sketching/` — what a sketch's page is made with, as "A sketch's page" below says: `page.css` and `page.js`, the style and the script every saved page holds; `default-style.md` and `default-style.html`, how sketches look until you say otherwise, in words and as a reference drawing; `limits.yaml`, the limits a view on a sketch is held to; and `reading.js` and `alone.js`, what the check asks of an open page, which no page holds.
+- `explorer/` — what the sketch explorer's page is made of, as "The sketch explorer" below says: its look, `page.css`, its frame, `body.html`, its scripts, and `relay.js`, which stands beside a view shown there.
 - `agents/` — the guide, `product-guide.md`, the agent you start a session as to work on a product, and the general researcher, `product-researcher.md`, which looks into one question, or one part of an exploration, on the web and saves a research note or a report.
 - `permissions/` — the permission fragment whose privilege `product-development:beyond-research-save` recognizes every shell segment but the researcher's save, and whose grant denies it to `agent:product-researcher`.
 - `skills/product-development/` — the skill, which guides you through recording a principle and your verdict on each study (`principles.md`), through setting up a product: its context, its intended experience and its qualities (`context-and-experience.md`), and through arguing how a principle works in your product and recording its product choices (`principle-uses-and-choices.md`), through looking again at what needs a look and at the product choices at risk (`looking-again.md`), through research: a batch of questions on your yes, its report, and your verdicts on the studies a note cites, and exploring a field: an exploration drafted with you, its parts researched as a batch, and each report read with you (`research.md`), and through shaping the product: its questions drafted and settled with you one at a time, variations tried over its skeleton, and one folded in or split off (`shaping.md`).
@@ -447,6 +449,28 @@ Each product has one style file, `<product>--sketch-style.md`, which says in wor
 - **What a change reaches.** Sketches asked for later follow it, and earlier ones stay as drawn. The reference drawing stays too, and where the two differ, the words hold.
 - **Told apart.** Each start of a sketcher keeps the style's fingerprint, described under "Fingerprints" below, so a sketch in an earlier style can be told ([product-development:DEC-008-element-views] point 4).
 
+## The sketch explorer
+
+Say you wonder where the slot picker of the bike-repair product stands in all you have drawn. One command builds a page of everything the product's sketches are made of, and opens it in your browser:
+
+`pkit product explore bike-repair`
+
+- **What it holds.** Each thing has a place of its own on the page, and every name leads to it, both ways:
+
+  | On the page | What it shows |
+  |---|---|
+  | An element | What it is for and how it works, what contains it and what it contains, its views, every sketch that shows it, the behaviour notes, the shaping points and the product choices that name it, and its history. |
+  | A sketch, and each earlier version | The saved page itself, moving and answering as its file does, the version before beside it, each part with the element it shows, its notes and the request it was drawn for. |
+  | A view | The drawing alone, playing, with a button for each state it declares, and each place it stands in. |
+  | A request | What it asks for, and what was drawn for it. |
+  | "History" | What happened to the elements, the requests and the sketches, the earliest first, each with who and when, and why where its file says: a word changed stands with the words before it. |
+  | "Needs a look" | What `pkit product status` lists so, in its order and with its reasons. The mark stands beside the thing wherever it is named. |
+
+- **It only shows.** Nothing is changed from the page: that stays with you, the guide and the commands. It holds the files as they stood when it was built, so run the command again to see them as they now stand.
+- **Where it lies.** The page is one file, `.agent-workspace/product-development/explorer/<product>.html`, apart from the product's own, and building it again takes the earlier one's place. Where no browser opens, or with `--no-open`, the command says where to find it. Without a product, it takes the only one there is.
+- **It loads nothing,** and is held to the policy every sketch's page is ([product-development:DEC-007-sketching-elements] point 1). Each sketch and each view runs in a closed frame of its own, so no script of a sketch's reaches the page around it. A view there is played by the style and the script the save puts into every sketch.
+- **In a sketch or alone.** A view on the page is taken from the latest saved page that places it. Marks that only one scene gives its element, such as the van's shadow, stay in the sketch.
+
 ## The location's files
 
 A command writes each record in one fixed layout, so it changes a record's file only where its content changes, and names in `pkit_schema` the schema the record is bound to ([product-development:DEC-002-product-data-model] points 2 and 12):
@@ -597,6 +621,7 @@ Each answers to `pkit product <command>`; `--help` gives its flags and what it r
 | `element move <id>` | Moves it into `--container`, or to the top of the tree with `--no-container`, with `--why`. Refuses itself and any element it contains, at any depth. Your word, asked as above. |
 | `element mark <id> product` or `scene` | Moves its mark, with `--why`, and, to `scene`, optionally `--stands-for` or `--stands-for-people`. A move to `product` clears what it stood for. Lists the sketches that show the element, which stay as they are. Refuses the mark it has. Your word, asked as above. |
 | `element retire <id>` | Retires it, with `--why`. Refuses one retired already. Your word, asked as above. |
+| `explore [<product>]` | Builds the page that shows a product's elements, sketches, views and requests, each linked to the others, with their history and what needs a look, and opens it in your browser, as "The sketch explorer" above says. With `--no-open`, only says where the page lies. Changes nothing of the product. |
 | `sketch request new <product>` | Writes a request for a new sketch with `--slug`, `--kind`, `sketch` or `storyboard`, `--serves` with the id of a shaping point, a variation or the product itself, `--question`, and `--elements` with the elements to draw, one at least; and optionally `--annotation`, once for each, `--note` with a behaviour note's words and then the ids of the elements it names, once for each, and `--sketch-slug` where the sketch's slug is not the request's. Its question lists every element the request brings. May also write the style file, as "How a product's sketches look" above says. Prints its id. Refuses a slug of another form, an id the location does not hold, a record of another product, a note naming no element, and an element "Asking for a sketch" above says it may not name. Your word, asked as above. |
 | `sketch request withdraw <id>` | Withdraws it, with `--why`. Refuses one withdrawn or fulfilled already. Your word, asked as above. |
 | `sketch request record-start <id>` | Records that the agent `--sketcher` names is started on it. Writes the style file first where the product has none. Starts no agent. Refuses a request withdrawn or fulfilled, or one that can no longer be drawn, as "Asking for a sketch" above says. Your word, asked as above. |
