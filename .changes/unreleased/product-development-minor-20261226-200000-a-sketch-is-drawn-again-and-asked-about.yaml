@@ -13,7 +13,9 @@ body: >
   later. `sketch check` finds a view of the version redrawn that was
   changed, left out or drawn anew though nobody asked. `sketch add` saves
   the next version and keeps the page before it unchanged, as
-  `<id>--v<number>.html`. A sketch needs a look once an element it shows
+  `<id>--v<number>.html`. The capability's own sketcher draws one too: it
+  carries each view nobody asked to change word for word, and starts a changed
+  one from the view you named. A sketch needs a look once an element it shows
   changes its words, is retired or moves to another container, or once
   what it serves changes its question or is set aside. `status`, `show`
   and `pkit validate` say so, and `confirm` takes your word that it still
