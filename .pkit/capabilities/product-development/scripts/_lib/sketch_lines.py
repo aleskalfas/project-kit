@@ -107,11 +107,7 @@ def _parts(held: Holdings, sketch_id: str, version: Mapping[str, Any]) -> list[s
     the element it shows as that now stands."""
     named = ids.named(sketch_id)
     product = named.product if named is not None and named.product else ""
-    tree = {
-        numbered.number: record
-        for element_id, record in elements.of_product(held, product).items()
-        if (numbered := ids.read_numbered(element_id)) is not None
-    }
+    tree = elements.by_number(held, product)
     lines = ["  parts, each with the element it shows:"]
     for part in sketches.parts(version):
         element = tree.get(part.element or 0)

@@ -64,6 +64,15 @@ def of_product(held: Holdings, product: str) -> dict[str, Record]:
     return held.of_product(product, ids.ELEMENT_NAMESPACE)
 
 
+def by_number(held: Holdings, product: str) -> dict[int, Record]:
+    """The elements of `product`, by their numbers, which alone say which is meant."""
+    return {
+        numbered.number: record
+        for element_id, record in of_product(held, product).items()
+        if (numbered := ids.read_numbered(element_id)) is not None
+    }
+
+
 def alike(name: str) -> str:
     """The element's name `name` as two names are compared: hyphens read as spaces, case ignored."""
     return name.replace("-", " ").casefold()
