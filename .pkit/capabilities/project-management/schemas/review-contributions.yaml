@@ -78,6 +78,14 @@ schema_version: 1
 # UNION of each issue's matched rules (∪ the floor-matched rules) — pm's
 # collector owns that union.
 #
+# A rule may also carry `readings`, a whole number of 1 or more: how many
+# times its reviewer reads each change
+# ([project-management:DEC-106-readings-of-one-reviewer]), 1 where left
+# out. The readings run side by side, each without the others' findings,
+# and make the reviewer's one verdict. Where several rules require one
+# reviewer of a change, the highest number counts. The project's own
+# number, `review.agents.readings` in its pm `project/config.yaml`, wins.
+#
 # Activation is install-driven (DEC-032 D5): the mere presence of this
 # file under a manifest-registered capability activates its rules. An
 # empty list — `contributions: []` — is VALID and contributes nothing
@@ -124,8 +132,10 @@ contributions:
   # gate-escape — a code-touching PR filed against a `type:docs` issue (or
   # an unclassified sub-task) still pulls in the reviewer. A rule may carry
   # a `floor`, a `match`, or both.
+  # Its two readings of each change make one verdict.
   - floor: touches-code
     reviewer: code-reviewer
+    readings: 2
 
   # Diff-property FLOOR on ruled artefacts: require `rule-set-reviewer`
   # whenever the change alters a document an accepted rule binds on, or

@@ -23,7 +23,7 @@ The design space was explored in the scratchpad note `2026-08-12-code-review-dis
 ### 1. The panel
 
 Three reviewer agents, each emitting the standard [project-management:DEC-028] verdict grammar (`APPROVED`/`CHANGES_REQUESTED` + the `<!-- pkit-verdict -->` marker — the block token is `CHANGES_REQUESTED`; DEC-028 deliberately declined `REJECTED` as too terminal), registered through the reviewer-contribution declaration (the pm-owned schema):
-- **`code-reviewer`** — the generalist headline: correctness/logic at its core, plus general code quality, which includes reading a change's tests against its criteria and short design (refinement per [software-engineering:DEC-006-development-process] point 8), and reading the diff against the structure approved before its code and against the triggers of the design step (refinement per [software-engineering:DEC-010-design-before-code] point 7), and trying the change on input its tests do not hold (refinement per [software-engineering:DEC-018-what-the-task-leaves-unsaid] point 1); the "review this PR" an operator reaches for.
+- **`code-reviewer`** — the generalist headline: correctness/logic at its core, plus general code quality, which includes reading a change's tests against its criteria and short design (refinement per [software-engineering:DEC-006-development-process] point 8), and reading the diff against the structure approved before its code and against the triggers of the design step (refinement per [software-engineering:DEC-010-design-before-code] point 7), and trying the change on input its tests do not hold (refinement per [software-engineering:DEC-018-what-the-task-leaves-unsaid] point 1); the "review this PR" an operator reaches for. It reads each change twice, in two runs that don't see each other (refinement per [software-engineering:DEC-019-code-reviewer-reads-twice]).
 - **`security-reviewer`** — illustratively: auth, secrets-in-argv, `shell=True`/injection, crypto, dependency hygiene (its contract lives in the agent body, not this record).
 - **`docs-reviewer`** — documentation completeness, understandability, docs-match-behaviour (leaning on [project-management:DEC-015]'s doc obligations), and the answers a change wrote (below).
 
@@ -64,7 +64,7 @@ Each agent body carries only **universal** review knowledge; project-specific ru
 
 ### 6. Aggregation is unchanged
 
-Verdicts fold through DEC-028/DEC-032 binary all-must-approve. This DEC introduces **no** new aggregation.
+Verdicts fold through DEC-028/DEC-032 binary all-must-approve. This DEC introduces **no** new aggregation. Before that, a reviewer's own readings join into its one verdict (refinement per [project-management:DEC-106-readings-of-one-reviewer] point 3).
 
 ### 7. Increment 1 is human-triggered
 

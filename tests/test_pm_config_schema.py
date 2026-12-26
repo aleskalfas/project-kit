@@ -356,6 +356,17 @@ def test_the_checks_that_start_the_reviewers_are_a_list_of_names(
         assert _errors(validator, named(wrong)), wrong
 
 
+def test_the_readings_map_a_reviewer_to_a_whole_number(
+    validator: Draft202012Validator,
+) -> None:
+    def named(value: object) -> dict[str, Any]:
+        return _minimal() | {"review": {"agents": {"readings": value}}}
+
+    assert not _errors(validator, named({"code-reviewer": 1, "pm-reviewer": 3}))
+    for wrong in ([], 2, {"code-reviewer": 0}, {"code-reviewer": "2"}, {"code-reviewer": None}):
+        assert _errors(validator, named(wrong)), wrong
+
+
 @pytest.mark.parametrize(
     "floors",
     [

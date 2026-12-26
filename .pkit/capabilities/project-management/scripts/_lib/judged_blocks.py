@@ -132,9 +132,10 @@ class Said:
 
 def judged_blocks(reviewer: str, head: str, body: str) -> tuple[JudgedBlock, ...]:
     """Each judged block of the verdict `body` that `reviewer` gave at `head`, in
-    the order written."""
+    the order written. One that two readings of the reviewer word alike is one block
+    ([project-management:DEC-106-readings-of-one-reviewer] point 3)."""
     found = (JudgedBlock.of(reviewer, head, finding) for finding in findings(body))
-    return tuple(block for block in found if block is not None)
+    return tuple(dict.fromkeys(block for block in found if block is not None))
 
 
 def render(kind: str, block: JudgedBlock, reason: str, ruling: str = "") -> tuple[str, str]:

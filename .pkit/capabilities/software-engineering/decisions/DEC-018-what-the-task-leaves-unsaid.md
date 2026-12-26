@@ -45,7 +45,7 @@ The general page marks this `[block]`: for a case its task leaves out that a rea
 ### 4. Later rounds end
 
 - **A later review is bounded.** Where the `code-reviewer` has reviewed the change before, it searches only what the author changed since, and blocks on this line only for a case those commits changed, or one it blocked on before that still fails. Another case it comes upon is advice.
-- **How it knows.** It finds its own latest verdict on the pull request, which names the head it reviewed. A verdict that could not review does not count, and a head that is unnamed or gone makes this the first review. A clean merge of the base branch is no change of the author's.
+- **How it knows.** It finds its own latest verdict on the pull request, which names the head it reviewed. A verdict that could not review does not count, nor does one a missing reading left incomplete (refinement per [software-engineering:DEC-019-code-reviewer-reads-twice]), and a head that is unnamed or gone makes this the first review. A clean merge of the base branch is no change of the author's.
 - **A case ruled for the builder** is not raised again (DEC-091 point 4).
 
 ## Rationale
