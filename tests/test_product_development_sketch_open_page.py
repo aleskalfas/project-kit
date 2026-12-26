@@ -558,6 +558,17 @@ def test_a_view_that_draws_nothing_by_itself_is_found(opens: Any) -> None:
     assert found(opens(drawing, new=[opening.NewView(CODE)])) == []
 
 
+def test_a_view_blank_until_its_part_names_a_state_is_found(opens: Any) -> None:
+    def shown_while(condition: str) -> list[tuple[str, str]]:
+        does = f"root.style.visibility = {condition} ? 'visible' : 'hidden';"
+        drawing = page(part(view(BOX + FOLLOWS.format(does=does), 'data-states="cold hot"')))
+        return found(opens(drawing, new=[opening.NewView(CODE)]))
+
+    [message] = [said for label, said in shown_while("state") if label == "state"]
+    assert "opened by itself, draws nothing at its start" in message
+    assert shown_while("true") == []
+
+
 def test_an_error_only_a_view_by_itself_raises_is_found(opens: Any) -> None:
     leans = "<script>document.querySelector('.lamp').getBBox();</script>"
     lamp = '<g class="lamp" data-ground><path d="M0 390H1600"/></g>'
