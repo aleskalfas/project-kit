@@ -3,7 +3,8 @@
 bundle of the floor of checks ([software-engineering-python:DEC-001-python-floor];
 [software-engineering-python:DEC-002-duplicate-code-check];
 [software-engineering:DEC-005-floor-of-checks] points 4 to 8, 9 and 10;
-[software-engineering:DEC-012-copy-findings-by-origin] point 3).
+[software-engineering:DEC-012-copy-findings-by-origin] point 3;
+[software-engineering:DEC-016-technology-choices] point 3).
 
 The command the bundle's entry names in `pkit::code-checks:bundles`. The floor's check runs
 it through the backbone's means, one call for one side of the comparison, with the input
@@ -20,6 +21,8 @@ the request it makes, and joins the parts of the full answer that each tool's mo
 - **`ask: "formatted"`:** the files asked, as ruff's formatter writes them
   (`_lib.formatting`).
 - **`ask: "copies"`:** the finder alone, and its copy findings (`_lib.finder_run`).
+- **`ask: "dependencies"`:** the packages the project's files name and lock, and the plugins
+  its check tools would load (`_lib.dependencies`), which the check of libraries asks.
 
 It installs nothing, never runs a tool through `uv run`, reaches no network and writes no
 cache. Standard library only, on Python 3.9; it reaches `_lib` from its own folder, which
@@ -42,6 +45,7 @@ from typing import Any, Callable
 from _lib import (
     answer,
     counter_run,
+    dependencies,
     finder_run,
     formatting,
     limits,
@@ -129,6 +133,7 @@ ANSWERS: dict[str | None, Callable[[Mapping[str, Any], tools.Located], dict[str,
     None: check,
     "formatted": formatting.answer,
     "copies": finder_run.answer,
+    "dependencies": dependencies.answer,
 }
 
 

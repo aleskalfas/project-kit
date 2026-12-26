@@ -387,13 +387,15 @@ PROJECTS_SIDE = (
             "forms",
             "alike",
             "stretches",
+            "installed",
+            "toml_texts",
         )
     ),
 )
 
 
 def test_the_modules_the_projects_interpreter_runs_import_nothing_of_the_commands_side() -> None:
-    shared = {"answer", "pyright_rules", "syntax", "comments", "forms", "alike", "stretches"}
+    shared = {Path(module).stem for module in PROJECTS_SIDE if module.startswith("_lib/")}
     for module in PROJECTS_SIDE:
         tree = ast.parse((SCRIPTS / module).read_text(encoding="utf-8"))
         imported: set[str] = set()
