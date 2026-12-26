@@ -12,7 +12,8 @@ and nowhere in a capability.
 `folder` (the unconfined form, the review command's runs and a drift command's
 run a person watches, ADR-066 point 10) or `confined` (the confined form, which
 every fixer's run takes where the harness holds it) with `carried_rules`, the
-text the agent's instructions end with (ADR-123). With `folder`, the request
+text the agent's instructions end with (ADR-123), or `looking` (the looking
+form, for eyes on a stranger's file, ADR-126). With `folder`, the request
 may carry `local_settings_from`, the person's checkout, and, for a run in a
 reviewer's clone, `seat_permissions` (ADR-102 point 3). A request that carries
 any other key is refused, never run without it.
@@ -74,7 +75,12 @@ harness's stream: a start report that does not match the run's settings, any
 plugin it lists among them, or a hook, ends the run at once. The adapter's
 README, "The agent runner", states each part.
 
-**Both forms.** The brief goes on standard input, so no word of it is read as
+**The looking form** (ADR-126). The run holds one tool, which opens a file, and
+starts in a folder that holds only the files the request names. The runner hands
+the agent's message back only where the harness's stream shows that the run did
+nothing but open them. `_looking_run.py` holds the form.
+
+**Each form.** The brief goes on standard input, so no word of it is read as
 a flag. The harness starts in a session of its own. At the limit the runner
 ends the harness and every process still descended from it (`end_harness`).
 Asked to stop (`SIGTERM`, `SIGHUP`, `SIGINT`), it ends the harness the same
@@ -86,7 +92,8 @@ way, then exits with no answer.
 `diagnostics` (the harness's standard error), `reason`. For the unconfined form
 `output` is the harness's standard output. For a confined request the answer
 also carries `refused_calls` and `start_report`, and `output` is the agent's
-final message, never a tool's result.
+final message, never a tool's result. So does a looking one that started, with
+`withheld` where the harness finished.
 
 Runs under the system `python3`, standard library only, as the permission hook
 does: no `uv`, nothing to provision.
@@ -117,18 +124,54 @@ from typing import Any
 sys.dont_write_bytecode = True
 
 import _carried_rules as carried_rules  # noqa: E402  # imported by name from the runner's own folder, once its bytecode is kept out of the clone
+import _looking_run as looking_run  # noqa: E402  # likewise
+import _run_stream as run_stream  # noqa: E402  # likewise
 import _sign_in as sign_in  # noqa: E402  # likewise
 import _temp_link as temp_link  # noqa: E402  # likewise
+from _harness_release import (  # noqa: E402  # likewise
+    HARNESS,
+    VERSION_SECONDS,
+    find_harness,
+    harness_version,
+    plugins_off,
+    version_of,
+)
+from _harness_start import (  # noqa: E402  # likewise
+    CONFINED_FLAGS,
+    CONFINED_VALUES,
+    MARKER,
+    RUN_AGENT_PREFIX,
+    SYSTEM_PATH,
+    check_flags,
+    held_command,
+    persons_variables,
+)
+from _held_settings import (  # noqa: E402  # likewise
+    LOCAL_SETTINGS,
+    RULE_FAMILY,
+    RUN_SETTINGS_FIXED,
+    SETTINGS_SCHEMA,
+    held_by_tools,
+    left_out_settings,
+    placed,
+    schema_problems,
+    settings_denies,
+)
+from _run_answer import (  # noqa: E402  # likewise
+    FINISHED,
+    NOT_STARTED,
+    REFUSED,
+    TIMED_OUT,
+    Refused,
+    answer,
+)
 
 REQUEST_VERSION = 1
-ANSWER_VERSION = 1
 
-#: The harness's command line.
-HARNESS = "claude"
+#: A confined run's tools, and the reader of its stream, as their module has them.
+RUN_TOOLS = run_stream.RUN_TOOLS
+Stream = run_stream.Stream
 
-#: The marker of a run (ADR-066 point 8). The runner refuses when it is in its
-#: own environment, and sets it in the harness's. Nothing else sets or unsets it.
-MARKER = "PKIT_AGENT_RUN"
 
 #: The part of the offline marker a command reads. The backbone's run command
 #: sets it for a confined run, and the runner keeps it in the harness's
@@ -158,6 +201,10 @@ UNCONFINED_KEYS = frozenset({"folder", "local_settings_from", "seat_permissions"
 #: `UNCONFINED_KEYS`, with `confined` and the carried rules (ADR-123 point 2).
 CONFINED_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {"confined", carried_rules.KEY}
 
+#: The keys of a looking request: the unconfined form's, without `UNCONFINED_KEYS`,
+#: with `looking`. It carries no operational rules (ADR-126 point 4).
+LOOKING_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {looking_run.KEY}
+
 #: The keys of a request's `seat_permissions`: the seat's clone whose settings
 #: file gives the run's rules, and the folder the runner writes them in.
 SEAT_PERMISSIONS_KEYS = frozenset({"seat_clone", "settings_folder"})
@@ -176,11 +223,6 @@ SEAT_RULES = ("allow", "ask", "deny")
 SEAT_SETTINGS_FILE = "settings.json"
 SEAT_SETTINGS_LIMIT = 1024 * 1024
 
-#: Where Claude Code keeps the person's settings for one checkout, out of git
-#: (ADR-029 point 1): the file an unconfined run carries from the person's
-#: checkout into its folder where the request asks (ADR-066 point 10), and whose
-#: denies a confined run carries (ADR-066 point 3).
-LOCAL_SETTINGS = (".claude", "settings.local.json")
 
 #: How the runner writes the copy of the local settings: a new file, never
 #: through a link.
@@ -214,45 +256,6 @@ FLAGS = {"-p": False, "--agents": True, "--agent": True, "--effort": True}
 #: writes, which carries nothing else (ADR-102 point 3).
 REVIEWER_FLAGS = {**FLAGS, "--settings": True}
 
-#: A confined run's tools (ADR-066 point 4): reading, searching, writing new
-#: files and the shell.
-RUN_TOOLS = ("Read", "Glob", "Grep", "Write", "Bash")
-
-#: The one mode a confined run starts in: it refuses every call that would ask.
-RUN_MODE = "dontAsk"
-
-#: The closed set of flags of the confined form (ADR-066 point 4), each with
-#: whether it takes a value. None of them approves a call, or loads
-#: configuration other than the run's own. `--setting-sources ""` leaves out
-#: every settings file; `--restricted` would also confine the file tools to the
-#: workspace, and with no `--add-dir` the run could not read the clone. Which
-#: of the two holds is a probe fact (ADR-066 point 3).
-CONFINED_FLAGS = {
-    "-p": False,
-    "--setting-sources": True,
-    "--settings": True,
-    "--agents": True,
-    "--agent": True,
-    "--permission-mode": True,
-    "--permission-prompts": True,
-    "--tools": True,
-    "--strict-mcp-config": False,
-    "--disable-slash-commands": False,
-    "--no-session-persistence": False,
-    "--output-format": True,
-    "--verbose": False,
-    "--include-hook-events": False,
-    "--effort": True,
-}
-
-#: The value each of those flags always takes in a confined run.
-CONFINED_VALUES = {
-    "--setting-sources": "",
-    "--permission-mode": RUN_MODE,
-    "--permission-prompts": "none",
-    "--tools": ",".join(RUN_TOOLS),
-    "--output-format": "stream-json",
-}
 
 #: The harness's effort levels, the methodology's vocabulary.
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
@@ -275,16 +278,13 @@ PS_CANDIDATES = ("/bin/ps", "/usr/bin/ps")
 #: stopped yet. A stopped process starts nothing, so a few walks find them all.
 END_ROUNDS = 10
 
-FINISHED = "finished"
-NOT_STARTED = "not-started"
-TIMED_OUT = "timed-out"
-REFUSED = "refused"
 
 # --- the confined form's facts about the harness -----------------------------------
 #
-# Each value below rests on Claude Code's documentation and its 2.1.302 release,
-# and the lists that lift the read block on its 2.1.337 settings schema (ADR-118),
-# until the probe (`probe-confined-run.py`, ADR-066 point 12) confirms it.
+# Each value below, and in the modules a confined run's settings and command line come
+# from, rests on Claude Code's documentation and its 2.1.302 release, and the lists that
+# lift the read block on its 2.1.337 settings schema (ADR-118), until the probe
+# (`probe-confined-run.py`, ADR-066 point 12) confirms it.
 
 #: The harness versions the confined form was tested on: the lowest and the
 #: highest, both included (ADR-066 points 2 and 12). Empty until the adapter's
@@ -292,41 +292,6 @@ REFUSED = "refused"
 #: (COR-047 point 2).
 TESTED_RANGE: tuple[str, ...] = ()
 
-#: How the harness prints its version: the first `X.Y.Z` of `claude --version`.
-VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
-
-#: The plugins built into Claude Code 2.1.337, on which later releases build.
-_BUILTIN_PLUGINS_2_1_337 = (
-    "cc-plugin-agents-md",
-    "cc-plugin-diff",
-    "cc-plugin-easel",
-    "cc-plugin-plugin-authoring",
-    "cc-plugin-privacy",
-    "cc-plugin-telemetry",
-    "cc-plugin-verbs",
-    "cc-plugin-you-should-know",
-)
-
-#: The plugins built into the harness, by the release they are declared from: a
-#: confined run's settings switch off those of the latest release at or below
-#: the harness's, and none below the first. A release that adds one still ends
-#: every run at its start report until it is declared here (ADR-066 point 9).
-#: A built-in plugin may load only in some sessions, as `cc-plugin-easel` does
-#: only under a claude.ai subscription sign-in, so one `claude plugin list`
-#: omits it. So the list holds those the harness's documentation names as
-#: switchable too, beside the ones a session lists, `cc-plugin-you-should-know`
-#: off by its own default among them. Each release's list is whole, since the
-#: latest one alone is switched off.
-BUILTIN_PLUGINS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("2.1.337", _BUILTIN_PLUGINS_2_1_337),
-    ("2.1.353", (*_BUILTIN_PLUGINS_2_1_337, "cc-plugin-flag", "cc-plugin-flag-gate")),
-)
-
-#: The marketplace a built-in plugin's id names: `<name>@builtin`.
-BUILTIN_MARKETPLACE = "builtin"
-
-#: A plugin's id, as `enabledPlugins` keys it: `<name>@<marketplace>`.
-PLUGIN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9._-]*")
 
 #: What the harness's sandbox needs (ADR-066 point 6). On macOS it is the
 #: system's own `sandbox-exec`. On Linux it is bubblewrap and socat, found on
@@ -337,25 +302,6 @@ LINUX_SANDBOX = ("bwrap", "socat")
 #: The harness's sign-in variables, as the sign-in module lists them.
 SIGN_IN_VARIABLES = sign_in.SIGN_IN_VARIABLES
 
-#: The person's variables a confined run keeps, besides the sign-in ones and
-#: the locale's `LC_*`: who the person is, and how the harness reaches its
-#: model through a proxy or a gateway. No variable that changes the harness's
-#: permissions, its sandbox or its configuration folder is among them, and no
-#: `UV_*` (ADR-066 point 4).
-KEPT_VARIABLES = (
-    "HOME",
-    "USER",
-    "LOGNAME",
-    "SHELL",
-    "LANG",
-    "HTTPS_PROXY",
-    "https_proxy",
-    "HTTP_PROXY",
-    "http_proxy",
-    "NO_PROXY",
-    "no_proxy",
-    "ANTHROPIC_BASE_URL",
-)
 
 #: The variables that place the temp folders in the run's temp folder, each by
 #: a short link to it (`_temp_link.py`): the system's, which on Linux also
@@ -364,8 +310,6 @@ KEPT_VARIABLES = (
 #: points 6 and 12).
 TEMP_VARIABLES = ("TMPDIR", "CLAUDE_CODE_TMPDIR")
 
-#: The system's own folders, last on a confined run's PATH.
-SYSTEM_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 
 #: Where the backbone runs this runner from: the working copy's adapter folder
 #: (ADR-066 point 3). The deploy's resolver lies beside it, and so does the
@@ -395,9 +339,8 @@ READER_FUNCTIONS = (
     "BadDeclaration",
 )
 
-#: The longest the runner waits for the harness's version, and for the
-#: deploy's resolution of the agent. Both count against the run's limit.
-VERSION_SECONDS = 30
+#: The longest the runner waits for the deploy's resolution of the agent. It counts
+#: against the run's limit.
 RESOLVE_SECONDS = 120
 
 #: How long the runner waits for the stream's last lines once the harness has
@@ -405,59 +348,6 @@ RESOLVE_SECONDS = 120
 STREAM_GRACE_SECONDS = 2
 POLL_SECONDS = 0.5
 
-#: The part of the harness's settings schema the runner writes, as data
-#: (ADR-066 point 3). A nested dict is an object with only those keys, `bool` a
-#: boolean, `RULES` a list of permission rules, `STRINGS` a list of strings,
-#: `PLUGINS_OFF` an object of plugin ids each set to `false`, and a tuple the
-#: values the schema accepts. The credential setting's part is the sign-in
-#: module's. The names and types are Claude Code 2.1.302's,
-#: `enabledPlugins`, `blockReadsExemptPaths` and `sandbox.filesystem.allowRead`
-#: 2.1.337's, and `sandbox.credentials` 2.1.347's (ADR-120's Context), a probe
-#: fact: a `-p` run skips a value it rejects, so the runner checks first. The
-#: harness's `enabledPlugins` also takes `true`, and its credential setting the
-#: mode `mask`, which a confined run never writes.
-RULES = "permission rules"
-STRINGS = "strings"
-PLUGINS_OFF = "plugins switched off"
-SETTINGS_SCHEMA: dict[str, Any] = {
-    "permissions": {
-        "allow": RULES,
-        "deny": RULES,
-        "defaultMode": ("acceptEdits", "auto", "bypassPermissions", "default", "dontAsk", "plan"),
-        "disableBypassPermissionsMode": ("disable",),
-        "blockReadsOutsideWorkingDirectories": bool,
-        "blockReadsExemptPaths": STRINGS,
-    },
-    "sandbox": {
-        "enabled": bool,
-        "failIfUnavailable": bool,
-        "autoAllowBashIfSandboxed": bool,
-        "allowUnsandboxedCommands": bool,
-        "excludedCommands": STRINGS,
-        "network": {"allowedDomains": STRINGS},
-        "filesystem": {"allowRead": STRINGS},
-        "credentials": sign_in.CREDENTIALS_SCHEMA,
-    },
-    "autoMemoryEnabled": bool,
-    "enabledPlugins": PLUGINS_OFF,
-}
-
-#: What a confined run's settings always hold (ADR-066 points 3, 4 and 6): the
-#: mode that refuses rather than asks, no bypass mode, the harness's block on
-#: reads outside the working folder, which only the runner's two lists lift
-#: (`read_lists`, ADR-118), the sandbox on and failing closed, no auto-approval,
-#: no retry outside it, no allowed host, and the harness's memory off.
-RUN_SETTINGS_FIXED: dict[tuple[str, ...], Any] = {
-    ("permissions", "defaultMode"): RUN_MODE,
-    ("permissions", "disableBypassPermissionsMode"): "disable",
-    ("permissions", "blockReadsOutsideWorkingDirectories"): True,
-    ("sandbox", "enabled"): True,
-    ("sandbox", "failIfUnavailable"): True,
-    ("sandbox", "autoAllowBashIfSandboxed"): False,
-    ("sandbox", "allowUnsandboxedCommands"): False,
-    ("sandbox", "network", "allowedDomains"): [],
-    ("autoMemoryEnabled",): False,
-}
 
 #: The harness's two lists that lift its block on reads outside the working
 #: folder (ADR-118): the paths the block lets the file tools read, which the
@@ -469,29 +359,6 @@ SHELL_READS = ("sandbox", "filesystem", "allowRead")
 #: Where the run's settings carry the credential setting (ADR-120 point 2).
 CREDENTIALS = ("sandbox", "credentials")
 
-#: A permission rule as the harness's schema takes it: `Tool` or
-#: `Tool(content)`. A file tool takes no `:*` prefix form, and an MCP tool no
-#: content. A probe fact, as the schema above is.
-PERMISSION_RULE = re.compile(r"([A-Za-z][A-Za-z0-9_-]*)(?:\((.+)\))?", re.DOTALL)
-FILE_TOOLS = frozenset({"Read", "Edit", "Write", "Glob", "Grep", "NotebookEdit", "MultiEdit"})
-CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-
-#: The rule family of each file tool: the harness matches a path only against
-#: `Read(...)` rules for the tools that read, and only against `Edit(...)` rules
-#: for the tools that write. So a folder rule is written in its family's name,
-#: and any other tool is a family of its own. A probe fact.
-RULE_FAMILY = {
-    "Read": "Read",
-    "Grep": "Read",
-    "Glob": "Read",
-    "Write": "Edit",
-    "Edit": "Edit",
-    "MultiEdit": "Edit",
-    "NotebookEdit": "Edit",
-}
-
-#: The rule families a run's tools fall in.
-RUN_FAMILIES = frozenset(RULE_FAMILY.get(tool, tool) for tool in RUN_TOOLS)
 
 #: A tool's name in a rule.
 TOOL_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
@@ -526,9 +393,6 @@ DEFINITION_FIELDS = frozenset(
     }
 )
 
-#: The prefix of a run's agent name: the definition is passed under a name
-#: unique to the run, so no other agent answers to it.
-RUN_AGENT_PREFIX = "pkit-run-"
 
 #: The front matter and the body of a resolved definition, as the resolver
 #: splits them.
@@ -579,35 +443,6 @@ PASSING_WARNINGS = (OPTIONAL_READ, OVERLAY_VALUE)
 _harness: list[subprocess.Popen[bytes]] = []
 
 
-class Refused(Exception):
-    """The run is refused before it starts; the message is the reason."""
-
-
-def answer(
-    ending: str,
-    *,
-    exit_code: int | None = None,
-    output: str = "",
-    diagnostics: str = "",
-    reason: str = "",
-    confined: bool = False,
-    refused_calls: list[dict[str, str]] | None = None,
-    start_report: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    result: dict[str, Any] = {
-        "schema_version": ANSWER_VERSION,
-        "ending": ending,
-        "exit_code": exit_code,
-        "output": output,
-        "diagnostics": diagnostics,
-        "reason": reason,
-    }
-    if confined:
-        result["refused_calls"] = refused_calls or []
-        result["start_report"] = start_report
-    return result
-
-
 def check_marker(env: dict[str, str]) -> None:
     """Refuse when the marker of a run is set at all, empty included."""
     if MARKER in env:
@@ -637,8 +472,13 @@ def read_request(text: str) -> dict[str, Any]:
         raise Refused(f"the request is not a JSON document: {exc}") from None
     if not isinstance(request, dict):
         raise Refused("the request is not a JSON object")
-    confined = "confined" in request
-    unknown = sorted(set(request) - (CONFINED_REQUEST_KEYS if confined else REQUEST_KEYS))
+    confined, looking = "confined" in request, looking_run.KEY in request
+    keys = REQUEST_KEYS
+    if confined:
+        keys = CONFINED_REQUEST_KEYS
+    elif looking:
+        keys = LOOKING_REQUEST_KEYS
+    unknown = sorted(set(request) - keys)
     if unknown:
         raise Refused(
             "the request carries keys this runner does not run: "
@@ -657,6 +497,10 @@ def read_request(text: str) -> dict[str, Any]:
     if confined:
         request["confined"] = read_confined(request["confined"])
         problem = carried_rules.request_problem(request)
+        if problem is not None:
+            raise Refused(problem)
+    elif looking:
+        problem = looking_run.request_problem(request[looking_run.KEY])
         if problem is not None:
             raise Refused(problem)
     else:
@@ -909,65 +753,6 @@ def held_denies(rules: dict[str, Any]) -> list[str]:
     return held
 
 
-def held_by_tools(rule: str) -> bool:
-    """Whether a deny copied from a settings file names only what the run's
-    tool list already takes away: a tool outside it, with no content the
-    harness matches a run's tool against. `Edit` alone is one; `Edit(path)` is
-    not, since the harness matches `Write` against it. A rule the harness's
-    schema would reject is kept, so the settings' check refuses it."""
-    match = PERMISSION_RULE.fullmatch(rule)
-    if match is None or rule_problem(rule) is not None:
-        return False
-    tool, content = match.groups()
-    if tool in RUN_TOOLS:
-        return False
-    return content is None or RULE_FAMILY.get(tool, tool) not in RUN_FAMILIES
-
-
-def left_out_settings(env: dict[str, str], working_copy: Path, project_root: Path) -> list[Path]:
-    """The settings files a confined run leaves out, whose deny rules it
-    carries (ADR-066 point 3): the person's user settings, the working copy's
-    project settings, and the person's checkout's project and local
-    settings."""
-    config = env.get("CLAUDE_CONFIG_DIR") or os.path.join(
-        env.get("HOME") or str(Path.home()), ".claude"
-    )
-    return [
-        Path(config) / "settings.json",
-        working_copy / ".claude" / "settings.json",
-        project_root / ".claude" / "settings.json",
-        project_root.joinpath(*LOCAL_SETTINGS),
-    ]
-
-
-def settings_denies(paths: list[Path]) -> list[str]:
-    """The deny rules of each settings file, copied as written. A file that
-    is absent has none; one that cannot be read refuses the run, since its
-    denies might be lost."""
-    denies: list[str] = []
-    for path in paths:
-        if not os.path.lexists(path):
-            continue
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            raise Refused(f"the deny rules of {path} cannot be read: {exc}") from None
-        if not isinstance(data, dict):
-            raise Refused(f"the deny rules of {path} cannot be read: it is not a JSON object")
-        permissions = data.get("permissions")
-        if permissions is None:
-            continue
-        if not isinstance(permissions, dict):
-            raise Refused(f"the deny rules of {path} cannot be read: its permissions are no object")
-        deny = permissions.get("deny")
-        if deny is None:
-            continue
-        if not isinstance(deny, list) or not all(isinstance(rule, str) for rule in deny):
-            raise Refused(f"the deny rules of {path} are not a list of rules")
-        denies.extend(deny)
-    return denies
-
-
 def git_folders(git: str | None) -> list[str]:
     """The folder git lies in, as the runner found it to put it on the run's
     path, and its real folder (ADR-118 point 2); none where it found no git."""
@@ -1047,12 +832,7 @@ def run_settings(
     (`read_lists`, with *git* where the runner found it), each plugin built
     into the harness's *version* switched off, and the *means* that hide the
     harness's sign-in (ADR-120 point 2)."""
-    settings: dict[str, Any] = {}
-    for path, value in {**RUN_SETTINGS_FIXED, **read_lists(confined, git)}.items():
-        place = settings
-        for key in path[:-1]:
-            place = place.setdefault(key, {})
-        place[path[-1]] = list(value) if isinstance(value, list) else value
+    settings = placed({**RUN_SETTINGS_FIXED, **read_lists(confined, git)})
     rules = confined["rules"]
     copied = settings_denies(
         left_out_settings(env, Path(confined["working_copy"]), Path(confined["project_root"]))
@@ -1066,83 +846,12 @@ def run_settings(
     settings["sandbox"]["excludedCommands"] = [
         render_command(prefix) for prefix in confined["excluded"]
     ]
-    settings["enabledPlugins"] = {
-        f"{name}@{BUILTIN_MARKETPLACE}": False for name in builtin_plugins(version)
-    }
+    settings["enabledPlugins"] = plugins_off(version)
     if means.credentials is not None:
         settings["sandbox"]["credentials"] = {
             key: [dict(entry) for entry in entries] for key, entries in means.credentials.items()
         }
     return settings
-
-
-def rule_problem(rule: Any) -> str | None:
-    """What makes `rule` one the harness's schema would reject, or None."""
-    if not isinstance(rule, str) or not rule.strip():
-        return "is empty"
-    if CONTROL.search(rule):
-        return "holds a control character"
-    match = PERMISSION_RULE.fullmatch(rule)
-    if match is None:
-        return "is not of the form Tool or Tool(content)"
-    tool, content = match.groups()
-    if "_" not in tool and not tool[0].isupper():
-        return "names a tool that does not start with a capital"
-    if tool.startswith("mcp__") and content is not None:
-        return "gives an MCP tool a pattern"
-    if content is not None and tool in FILE_TOOLS and ":*" in content:
-        return "uses the :* prefix form on a file tool"
-    if content == ":*":
-        return "has no prefix before :*"
-    return None
-
-
-def _schema_problems(value: Any, schema: Any, where: str) -> list[str]:
-    if isinstance(schema, dict):
-        if not isinstance(value, dict):
-            return [f"{where or 'the settings'} is not an object"]
-        inner = [(key, f"{where}.{key}" if where else key) for key in value]
-        problems = [
-            f"{name} is not a key the runner writes" for key, name in inner if key not in schema
-        ]
-        for key, name in inner:
-            if key in schema:
-                problems += _schema_problems(value[key], schema[key], name)
-        return problems
-    if schema is bool:
-        return [] if isinstance(value, bool) else [f"{where} is not a boolean"]
-    if isinstance(schema, tuple):
-        return [] if value in schema else [f"{where} {value!r} is not one of {', '.join(schema)}"]
-    if schema == PLUGINS_OFF:
-        return _plugins_off_problems(value, where)
-    if schema in sign_in.DENIED_KEYS:
-        return sign_in.denied_problems(value, where, sign_in.DENIED_KEYS[schema])
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        return [f"{where} is not a list of strings"]
-    if schema == RULES:
-        return [
-            f"{where} rule {rule!r} {problem}"
-            for rule in value
-            for problem in [rule_problem(rule)]
-            if problem
-        ]
-    return []
-
-
-def _plugins_off_problems(value: Any, where: str) -> list[str]:
-    """What makes *value* other than an object of plugin ids each set to
-    `false`: a confined run's settings switch plugins off, and turn none on."""
-    if not isinstance(value, dict):
-        return [f"{where} is not an object"]
-    problems = [
-        f"{where} key {key!r} is not a plugin's id" for key in value if not PLUGIN_ID.fullmatch(key)
-    ]
-    problems += [
-        f"{where} sets {key!r} to {json.dumps(setting)}; a confined run only switches a plugin off"
-        for key, setting in value.items()
-        if setting is not False
-    ]
-    return problems
 
 
 def check_settings(
@@ -1153,7 +862,7 @@ def check_settings(
     that lift the read block are other than *lists*, the folders `read_lists`
     names in their spellings (ADR-118), or that carry other than *means*: its
     credential setting exactly, and each of its denies (ADR-120 point 2)."""
-    problems = _schema_problems(settings, SETTINGS_SCHEMA, "")
+    problems = schema_problems(settings, SETTINGS_SCHEMA, "")
     expected = {**RUN_SETTINGS_FIXED, **lists, CREDENTIALS: means.credentials}
     for path, value in expected.items():
         place: Any = settings
@@ -1175,49 +884,9 @@ def check_settings(
 # --- the harness, its version and its platform -------------------------------------------
 
 
-def find_harness(env: dict[str, str]) -> str:
-    """The harness on the runner's PATH, made absolute. A relative PATH entry
-    gives a relative path, found from the runner's folder: keep that one, not
-    one the run's folder holds."""
-    harness = shutil.which(HARNESS, path=env.get("PATH"))
-    if harness is None:
-        raise Refused(f"the `{HARNESS}` command line is not on PATH")
-    return os.path.abspath(harness)
-
-
-def harness_version(
-    harness: str, env: dict[str, str], cwd: str, timeout: float = VERSION_SECONDS
-) -> tuple[int, int, int]:
-    """The harness's version, as `claude --version` prints it."""
-    try:
-        done = subprocess.run(
-            [harness, "--version"],
-            cwd=cwd,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            timeout=max(timeout, 1),
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise Refused(f"`{HARNESS} --version` could not be read: {exc}") from None
-    version = _version_of(done.stdout.decode("utf-8", errors="replace"))
-    if done.returncode != 0 or version is None:
-        raise Refused(f"`{HARNESS} --version` printed no version (exit {done.returncode})")
-    return version
-
-
-def _version_of(text: str) -> tuple[int, int, int] | None:
-    match = VERSION.search(text)
-    if match is None:
-        return None
-    major, minor, patch = (int(part) for part in match.groups())
-    return (major, minor, patch)
-
-
 def check_tested_range() -> None:
     """Refuse every confined run while no harness version is tested."""
-    if len(TESTED_RANGE) != 2 or None in (_version_of(bound) for bound in TESTED_RANGE):
+    if len(TESTED_RANGE) != 2 or None in (version_of(bound) for bound in TESTED_RANGE):
         raise Refused(
             "no harness version lies in the range the confined form was tested on: the range "
             "is empty until the adapter's author runs the probe (probe-confined-run.py) on a "
@@ -1229,7 +898,7 @@ def check_version(version: tuple[int, int, int]) -> None:
     """Refuse a harness whose version lies outside `TESTED_RANGE`."""
     check_tested_range()
     shown = ".".join(str(part) for part in version)
-    low, high = (_version_of(bound) for bound in TESTED_RANGE)
+    low, high = (version_of(bound) for bound in TESTED_RANGE)
     assert low is not None and high is not None
     if not low <= version <= high:
         raise Refused(
@@ -1237,19 +906,6 @@ def check_version(version: tuple[int, int, int]) -> None:
             f"tested on, {TESTED_RANGE[0]} to {TESTED_RANGE[1]}. Only the adapter's author "
             "widens it, after the probe passes on a newer harness (ADR-066 points 2 and 12)"
         )
-
-
-def builtin_plugins(version: tuple[int, int, int]) -> tuple[str, ...]:
-    """The plugins built into the harness at *version*, as `BUILTIN_PLUGINS`
-    declares them: those of the latest release at or below it, and none below
-    the first."""
-    reached = [
-        (start, names)
-        for release, names in BUILTIN_PLUGINS
-        for start in [_version_of(release)]
-        if start is not None and start <= version
-    ]
-    return max(reached)[1] if reached else ()
 
 
 def sandbox_gap(platform: str, path: str) -> str | None:
@@ -1304,16 +960,10 @@ def confined_environment(
     if git is not None:
         folders.append(os.path.dirname(git))
     folders.extend(SYSTEM_PATH)
-    kept = {
-        key: value
-        for key, value in env.items()
-        if key in KEPT_VARIABLES
-        or key in SIGN_IN_VARIABLES
-        or key.startswith("LC_")
-        or key == OFFLINE
-    }
+    offline = {OFFLINE: env[OFFLINE]} if OFFLINE in env else {}
     return {
-        **kept,
+        **persons_variables(env),
+        **offline,
         "PATH": os.pathsep.join(dict.fromkeys(folders)),
         **dict.fromkeys(TEMP_VARIABLES, confined["temp"]),
         MARKER: "1",
@@ -1745,72 +1395,11 @@ def confined_command(
     settings: dict[str, Any],
     effort: str | None,
 ) -> list[str]:
-    """The confined form's command line: the closed set's flags, each with
-    the value it always takes, and nothing else. Refuses a definition too long for one
-    argument (ADR-123 point 5)."""
-    agents = carried_rules.argument({run_name: definition})
-    problem = carried_rules.argument_problem(agents)
-    if problem is not None:
-        raise Refused(problem)
-    argv = [
-        harness,
-        "-p",
-        "--setting-sources",
-        CONFINED_VALUES["--setting-sources"],
-        "--settings",
-        json.dumps(settings),
-        "--agents",
-        agents,
-        "--agent",
-        run_name,
-        "--permission-mode",
-        RUN_MODE,
-        "--permission-prompts",
-        CONFINED_VALUES["--permission-prompts"],
-        "--tools",
-        CONFINED_VALUES["--tools"],
-        "--strict-mcp-config",
-        "--disable-slash-commands",
-        "--no-session-persistence",
-        "--output-format",
-        CONFINED_VALUES["--output-format"],
-        "--verbose",
-        "--include-hook-events",
-    ]
-    if effort is not None:
-        argv += ["--effort", effort]
-    check_flags(argv, CONFINED_FLAGS, CONFINED_VALUES)
-    return argv
-
-
-def check_flags(
-    argv: list[str],
-    flags: dict[str, bool] | None = None,
-    values: dict[str, str] | None = None,
-) -> None:
-    """Raise `Refused` when the command line passes a flag outside the closed
-    set, a flag twice, a flag's value that reads as a flag, or a value other
-    than the one the form always passes."""
-    flags = FLAGS if flags is None else flags
-    seen: set[str] = set()
-    index = 1
-    while index < len(argv):
-        token = argv[index]
-        if token not in flags:
-            raise Refused(f"the command line passes {token!r}, which is not in the closed set")
-        if token in seen:
-            raise Refused(f"the command line passes {token!r} twice")
-        seen.add(token)
-        if flags[token]:
-            index += 1
-            if index >= len(argv) or argv[index].startswith("-"):
-                raise Refused(f"the command line passes {token!r} with no value")
-            if values is not None and token in values and argv[index] != values[token]:
-                raise Refused(
-                    f"the command line passes {token} {argv[index]!r}; the form passes only "
-                    f"{values[token]!r}"
-                )
-        index += 1
+    """The confined form's command line. Refuses a definition too long for one argument
+    (ADR-123 point 5)."""
+    return held_command(
+        harness, run_name, definition, settings, effort, CONFINED_FLAGS, CONFINED_VALUES
+    )
 
 
 def harness_environment(env: dict[str, str]) -> dict[str, str]:
@@ -2135,91 +1724,7 @@ def run_unconfined(request: dict[str, Any], env: dict[str, str]) -> dict[str, An
     )
 
 
-# --- the confined form ---------------------------------------------------------------------
-
-
-def start_report_mismatch(report: dict[str, Any]) -> str | None:
-    """Where the harness's start report does not match the run's settings
-    (ADR-066 point 9): its mode, a tool outside the run's, any MCP server or
-    plugin. None when it matches."""
-    mode = report.get("permissionMode")
-    if mode != RUN_MODE:
-        return f"the harness started in the mode {mode!r}, not {RUN_MODE}"
-    tools = report.get("tools")
-    if not isinstance(tools, list):
-        return "the start report names no tools"
-    extra = sorted(str(tool) for tool in tools if tool not in RUN_TOOLS)
-    if extra:
-        return "the harness offers tools outside the run's: " + ", ".join(extra)
-    for key, what in (
-        ("mcp_servers", "MCP servers"),
-        ("mcp_server_errors", "MCP servers"),
-        ("plugins", "plugins"),
-        ("plugin_errors", "plugins"),
-    ):
-        listed = report.get(key, [] if key.endswith("errors") else None)
-        if not isinstance(listed, list):
-            return f"the start report does not list the harness's {what}"
-        if listed:
-            return f"the harness loaded {what}: {json.dumps(listed)}"
-    return None
-
-
-class Stream:
-    """What the runner reads of a confined run's stream (ADR-066 point 9): the
-    start report, the result, and what ends the run at once."""
-
-    def __init__(self) -> None:
-        self.report: dict[str, Any] | None = None
-        self.result: dict[str, Any] | None = None
-
-    def take(self, line: bytes) -> str | None:
-        """Read one line; the mismatch that ends the run, or None."""
-        try:
-            event = json.loads(line.decode("utf-8", errors="replace"))
-        except ValueError:
-            return None
-        if not isinstance(event, dict):
-            return None
-        kind, subtype = event.get("type"), event.get("subtype")
-        if kind == "system" and isinstance(subtype, str) and subtype.startswith("hook_"):
-            return (
-                f"the harness ran a hook ({event.get('hook_event')!r}, "
-                f"{event.get('hook_name')!r}), and a confined run loads none"
-            )
-        if self.report is None:
-            if kind == "system" and subtype == "init":
-                self.report = event
-                return start_report_mismatch(event)
-            if kind != "system":
-                return f"the harness reported {kind!r} before its start report"
-            return None
-        if kind == "result":
-            self.result = event
-        return None
-
-    def output(self) -> str:
-        """The agent's final message: the result's text, never a tool's."""
-        text = (self.result or {}).get("result")
-        return text if isinstance(text, str) else ""
-
-    def refused_calls(self) -> list[dict[str, str]]:
-        """The calls the harness refused, as it reports them."""
-        denials = (self.result or {}).get("permission_denials")
-        if not isinstance(denials, list):
-            return []
-        calls = []
-        for denial in denials:
-            if not isinstance(denial, dict):
-                continue
-            given = denial.get("tool_input")
-            calls.append(
-                {
-                    "tool": str(denial.get("tool_name", "")),
-                    "input": given if isinstance(given, str) else json.dumps(given),
-                }
-            )
-        return calls
+# --- the forms whose stream the runner reads --------------------------------------------------
 
 
 def _feed(stream: Any, data: bytes) -> None:
@@ -2243,9 +1748,17 @@ def _collect(stream: Any, chunks: list[bytes]) -> None:
 
 
 def watch(
-    argv: list[str], cwd: str, env: dict[str, str], brief: str, deadline: float, limit: int
+    argv: list[str],
+    cwd: str,
+    env: dict[str, str],
+    brief: str,
+    deadline: float,
+    limit: int,
+    stream: run_stream.Stream | None = None,
 ) -> dict[str, Any]:
-    """Start the harness, read its stream, and answer how the run ended."""
+    """Start the harness, read its stream, a confined run's unless *stream* reads it, and
+    answer how the run ended."""
+    stream = Stream() if stream is None else stream
     try:
         process = subprocess.Popen(
             argv,
@@ -2271,7 +1784,6 @@ def watch(
     ]
     for thread in threads:
         thread.start()
-    stream = Stream()
     mismatch: str | None = None
     timed_out = False
     while mismatch is None:
@@ -2333,7 +1845,7 @@ def watch(
         return answer(
             REFUSED,
             reason=(
-                "the harness gave no start report, so nothing shows the run was confined "
+                "the harness gave no start report, so nothing shows how the run was held "
                 f"(ADR-066 point 9); it exited with {process.returncode}"
             ),
             diagnostics=diagnostics,
@@ -2426,8 +1938,28 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
         temp_link.remove_all()
 
 
+def run_looking(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
+    """Run a looking request (`looking_run.run`). The agent's definition is the one of the
+    project's tree this runner lies in, unmerged changes included, as a review's is."""
+    tree = ADAPTER_FOLDER.parents[2]
+
+    def definition(left: float) -> dict[str, Any]:
+        return checked_definition(
+            tree,
+            request["agent"],
+            request.get("effort"),
+            ADAPTER_FOLDER / RESOLVER,
+            env,
+            min(RESOLVE_SECONDS, left),
+        )
+
+    return looking_run.run(request, env, tree, definition, watch)
+
+
 def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     """Run the request in its form, and answer how it ended."""
+    if looking_run.KEY in request:
+        return run_looking(request, env)
     if "confined" in request:
         return run_confined(request, env)
     return run_unconfined(request, env)

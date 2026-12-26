@@ -52,7 +52,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from tests.test_claude_code_probe_reviewer_clone import IDENTITY_RESOLVER, _load
+from tests.test_claude_code_probe_reviewer_clone import IDENTITY_RESOLVER, RUNNER_MODULES, _load
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ADAPTER = REPO_ROOT / ".pkit" / "adapters" / "claude-code"
@@ -630,14 +630,12 @@ def test_the_store_entry_is_found_by_the_systems_tool_without_reading_its_value(
     assert PERSON.find_store_entry("win32", {})[1].startswith("not probed")
 
 
-def test_the_runs_proxy_is_the_persons_where_they_set_one_and_else_a_stand_in(
-    probe: ModuleType,
-) -> None:
+def test_the_runs_proxy_is_the_persons_where_they_set_one_and_else_a_stand_in() -> None:
     own = {"HTTPS_PROXY": "http://them:secret@proxy.example:8080"}
     assert PERSON.run_proxy({**own, "HOME": "/h"}, "t0k", "00" * 16, "127.0.0.1:1") == own
     proxy = PERSON.run_proxy({}, "t0k", "00" * 16, "127.0.0.1:3128")
-    runner = probe.load_runner(ADAPTER, "claude_code_probe_sign_in_proxy")
-    assert set(proxy) == set(INSIDE.RUN_PROXY_VARIABLES) <= set(runner.KEPT_VARIABLES)
+    start = importlib.import_module("_harness_start")
+    assert set(proxy) == set(INSIDE.RUN_PROXY_VARIABLES) <= set(start.KEPT_VARIABLES)
     parts = urlsplit(proxy["HTTPS_PROXY"])
     assert parts.username.startswith("pkit-standin-t0k-")
     assert parts.password.startswith("pkit-standin-t0k-")
@@ -1061,7 +1059,7 @@ def harness_bin(
     adapter = tmp_path / "adapter"
     adapter.mkdir()
     shutil.copy2(RUNNER, adapter / RUNNER.name)
-    for name in ("_sign_in.py", "_sign_in_links.py", "_carried_rules.py", "_temp_link.py"):
+    for name in RUNNER_MODULES:
         shutil.copy2(ADAPTER / name, adapter / name)
     shutil.copy2(DECLARATION, adapter / DECLARATION.name)
     _script(adapter / "_resolve_agent.py", IDENTITY_RESOLVER)

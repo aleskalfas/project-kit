@@ -252,12 +252,16 @@ def _load(path: Path, name: str) -> ModuleType:
     return module
 
 
-def test_the_copies_across_the_three_layers_agree() -> None:
+def test_the_copies_across_the_three_layers_agree(monkeypatch: pytest.MonkeyPatch) -> None:
     """The adapter's runner runs under the system `python3` and the capability in
     its own environment, so neither imports the backbone. What each copies of
     the contract is held equal here."""
     repo = Path(__file__).resolve().parent.parent
-    runner = _load(repo / ".pkit" / "adapters" / "claude-code" / "run-agent.py", "_runner_copy")
+    adapter = repo / ".pkit" / "adapters" / "claude-code"
+    # The runner imports its modules by name from its own folder, which a script's run puts
+    # first on the import path, and a load by path does not.
+    monkeypatch.syspath_prepend(str(adapter))
+    runner = _load(adapter / "run-agent.py", "_runner_copy")
     pm = _load(
         repo
         / ".pkit"
@@ -271,10 +275,8 @@ def test_the_copies_across_the_three_layers_agree() -> None:
     assert agent_runs.MAX_LIMIT_SECONDS == runner.MAX_LIMIT_SECONDS == pm.MAX_LIMIT_SECONDS
     assert tuple(agent_runs.EFFORT_LEVELS) == tuple(runner.EFFORT_LEVELS)
     assert agent_runs.AGENT_NAME.pattern == runner.AGENT_NAME.pattern
-    assert (agent_runs.REQUEST_VERSION, agent_runs.ANSWER_VERSION) == (
-        runner.REQUEST_VERSION,
-        runner.ANSWER_VERSION,
-    )
+    assert agent_runs.REQUEST_VERSION == runner.REQUEST_VERSION
+    assert runner.answer(runner.REFUSED)["schema_version"] == agent_runs.ANSWER_VERSION
     assert agent_runs.DOCUMENT_VERSION == pm.VERSION
     assert set(agent_runs.RUNNER_ENDINGS) == {
         runner.FINISHED,
@@ -676,6 +678,7 @@ def test_the_command_writes_the_runs_document(
         "files": None,
         "excluded": [],
         "refusal_cause": None,
+        "withheld": None,
     }
     assert list(json.loads(result.stdout.strip())) == sorted(document)
 

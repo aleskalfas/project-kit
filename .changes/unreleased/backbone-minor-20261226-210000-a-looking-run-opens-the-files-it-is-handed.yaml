@@ -1,0 +1,18 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit agents run` takes a looking run, for an agent's eyes on a file that
+  came from a stranger (ADR-126). `--look <name>=<file>`, repeatable, names
+  each file the agent may open. The command copies them into a fresh folder,
+  has the adapter's runner start an agent that holds one tool, which opens a
+  file, and removes the folder once the run ends. It hands back the agent's
+  message only where the harness's report shows that the run did nothing but
+  open those files. The run's `--json` document gains `withheld`, why a
+  looking run's answer is not handed back, else null. The run is refused where
+  its folder cannot be made, a file is not a regular file, or the agent's
+  definition grants anything but the one tool. A looking run starts on any
+  release of the harness and carries no operational rules. The core declares
+  the harness requirement `unattended-looking-run`. An adapter's runner that
+  does not know the form refuses the request.

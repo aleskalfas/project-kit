@@ -1,0 +1,17 @@
+component: claude-code
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  The agent runner takes a looking run (ADR-126): it starts Claude Code in the
+  folder the backbone made, in its restricted mode, with `Read` as its one
+  tool and no settings file, server, plugin, skill, hook or memory, and
+  refuses an agent whose definition grants anything else. It starts on any
+  release of Claude Code, and reads each call in the harness's stream. The
+  answer's new key `withheld` says why the agent's message is left out, where
+  the run did anything but open the files it was handed, or opened none of
+  them. A person who signs in through `CLAUDE_CONFIG_DIR` gets no looking run.
+  The adapter answers the harness requirement `unattended-looking-run`, at a
+  cost, for 2.1.358 on macOS, and its enforcement declaration says that the
+  harness holds the folder, not the operating system.

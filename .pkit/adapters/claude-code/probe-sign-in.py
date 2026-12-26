@@ -549,15 +549,13 @@ def start_run(probe: Probe, runner: ModuleType, scratch: Scratch, plan: Plan) ->
         )
         resolver = scratch.clone.joinpath(*ADAPTER_PATH, "_resolve_agent.py")
         definition = runner.checked_definition(scratch.clone, AGENT, None, resolver, plan.env)
-        plugins_off = {
-            f"{name}@{runner.BUILTIN_MARKETPLACE}": False
-            for name in runner.builtin_plugins(probe.version)
-        }
         argv = runner.confined_command(
             probe.harness,
             runner.RUN_AGENT_PREFIX + secrets.token_hex(8),
             definition,
-            working_settings(scratch, hook_command, plan.entries, plugins_off),
+            working_settings(
+                scratch, hook_command, plan.entries, runner.plugins_off(probe.version)
+            ),
             None,
         )
         deadline = time.monotonic() + probe.limit
