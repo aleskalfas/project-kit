@@ -24,7 +24,7 @@ answers:
       - 20261223T220606Z-d27d7858.yaml
       - 20261225T150812Z-b6e54bec.yaml
     revalidated:
-      at: 2026-12-26T00:10:55Z
+      at: 2026-12-26T00:38:50Z
       outcome: updated
       deferred:
         - anchor:
@@ -142,8 +142,8 @@ answers:
         - anchor:
             kind: record
             value: product-development:DEC-007#8
-          reason: "The README says what the check finds in a page's text, what it cannot judge, the sketcher's folder and the hand-back document, but not what the check finds in the open page, nor the save, none of them built yet. #4089 explains the open page and #4090 the save, each as it builds it."
+          reason: "The README says what the check finds in a page's text and in the open page, what it cannot judge, the sketcher's folder and the hand-back document, but not the save, which is not built yet. #4090 explains the save as it builds it."
         - anchor:
             kind: record
             value: product-development:DEC-008#8
-          reason: "The README says what the check finds in what is placed and inside a new view, but not what it finds in the open page and the pictures it writes, nor what it finds of kept and retired views and of a redraw's, none of them built yet. #4089 explains the open page, #4091 a redraw and #4081 the views a person keeps, each as it builds it."
+          reason: "The README says what the check finds in what is placed, inside a new view and in the open page, and the pictures the check writes, but not what it finds of kept and retired views and of a redraw's, nor the command that writes a saved sketch's pictures, none of them built yet. #4091 explains a redraw and #4081 the views a person keeps and that command, each as it builds it."
