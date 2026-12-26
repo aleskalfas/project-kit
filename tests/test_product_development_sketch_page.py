@@ -585,3 +585,8 @@ def test_what_no_save_put_in_does_not_pass_for_it(old: str, new: str) -> None:
     assert altered != saved
     with pytest.raises(page.Unfit):
         page.apart(altered)
+
+
+def test_the_style_and_script_shipped_today_read_as_those_a_save_puts_in() -> None:
+    page = pd.LIB["sketch_page"]
+    assert page.digest(page.shipped()) in page.SHIPPED

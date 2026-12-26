@@ -140,8 +140,8 @@ def _finish(
     source: Path,
 ) -> None:
     """Finish a save that was cut short once `sketch` stood: mark `request` fulfilled by `version`,
-    and remove the sketcher's folder `source` where it holds the page that was saved."""
-    folder = sketch_folder.read(ctx.root, source)
+    then remove the sketcher's folder `source` where it is still there and holds the page that was
+    saved."""
     number, at = int(version[requests.NUMBER]), str(version[shaping.AT])
     sketch_id = str(sketch.data["id"])
     sketch_saving.fulfil(files, request, sketch_id, number, at)
@@ -151,6 +151,13 @@ def _finish(
         f"The sketch `{sketch_id}` was saved already for the sketch request `{request.id}`, by a "
         f"save cut short: marked the request fulfilled, and saved nothing twice.",
     )
+    if not source.exists():
+        return
+    try:
+        folder = sketch_folder.read(ctx.root, source)
+    except Refused as exc:
+        ctx.say(f"Left `{source}` as it is: {exc}")
+        return
     page = ctx.root / layout.sketch_page_path(sketch.rel)
     if page.is_file() and sketch_page.drawn_alike(folder.page, page.read_text(encoding="utf-8")):
         _remove(ctx, folder)

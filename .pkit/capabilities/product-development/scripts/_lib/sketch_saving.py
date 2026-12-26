@@ -27,7 +27,7 @@ from _lib.reading import as_list, as_mapping
 from _lib.sketch_handed import Handed, Request
 from _lib.sketch_opening import Opened
 from _lib.sketches import Part
-from _lib.writes import Files
+from _lib.writes import Files, Refused
 
 #: The number of a sketch's first version.
 FIRST = 1
@@ -98,8 +98,11 @@ def fulfil(files: Files, request: Request, sketch_id: str, version: int, at: str
 
 
 def _element_id(handed: Handed, part: Part) -> str:
-    """The id, by its present name, of the element `part` shows, which the check found held."""
-    element = handed.asked.held[part.element or 0]
+    """The id, by its present name, of the element `part` shows. Raises Refused for a part that
+    names none the product holds, which the check finds before."""
+    element = handed.asked.held.get(part.element) if part.element is not None else None
+    if element is None:
+        raise Refused(f"the part `{part.cited}` shows no element the product holds")
     return ids.element_id(handed.request.product, element.number, element.name)
 
 

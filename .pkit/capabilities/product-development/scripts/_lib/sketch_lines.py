@@ -52,7 +52,10 @@ def unopened_lines(held: Holdings, product: str, indent: str) -> list[str]:
 
 def showing_lines(held: Holdings, element_id: str, indent: str) -> list[str]:
     """The lines that list each sketch whose latest version shows the element `element_id`, with
-    each part that does, as it is cited."""
+    each part that does, as it is cited; none in a product with no sketch."""
+    named = ids.named(element_id)
+    if named is None or named.product is None or not sketches.of_product(held, named.product):
+        return []
     found = sketches.showing(held, element_id)
     lines = [f"{indent}shown by:" if found else f"{indent}shown by: no sketch"]
     for sketch_id, parts in found.items():
@@ -138,9 +141,9 @@ def _version(sketch_id: str, version: Mapping[str, Any]) -> list[str]:
         if version.get(sketches.OPENED)
         else f"not opened by the check: {_why_not(version)}"
     )
+    sketcher = version.get(requests.SKETCHER) or "a sketcher its file does not name"
     return [
-        f"    {cited}  drawn by {version.get(requests.SKETCHER, '')} for {fulfilled}, saved "
-        f"{version.get(shaping.AT, '')}",
+        f"    {cited}  drawn by {sketcher} for {fulfilled}, saved {version.get(shaping.AT, '')}",
         f"      {opened}",
     ]
 

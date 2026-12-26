@@ -392,6 +392,14 @@ def test_a_save_is_refused_with_nothing_written(here: World, case: str) -> None:
     assert named in done.err + done.out
 
 
+def test_a_sketch_rests_on_no_element_that_no_part_of_it_shows(here: World) -> None:
+    ok(here, "element_move", f"{PRODUCT}--el-004-van", "--container", SCREEN, *WHY, DECIDED)
+    ok(here, "sketch_request_record_start", REQUEST, "--sketcher", "product-sketcher", DECIDED)
+    assert len(kept(here, REQUEST_FILE)["starts"][-1]["brought"]) == 4
+    assert adds(here).code == 0
+    assert [each["number"] for each in kept(here, DATA)["rests-on"]["elements"]] == [1, 2, 3]
+
+
 def test_a_start_recorded_again_lets_what_it_brings_be_saved(here: World) -> None:
     brought_since_the_start(here)
     ok(here, "sketch_request_record_start", REQUEST, "--sketcher", "product-sketcher", DECIDED)
@@ -463,8 +471,9 @@ class Killed(BaseException):
     """The command's end by a signal, which nothing in it catches."""
 
 
+@pytest.mark.parametrize("folder", ["left", "gone"])
 def test_a_save_cut_short_once_the_sketch_stands_is_finished_by_the_same_command(
-    here: World, stops_at: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+    here: World, stops_at: Callable[..., None], monkeypatch: pytest.MonkeyPatch, folder: str
 ) -> None:
     stops_at(f"{REQUEST}.yaml", Killed())
     with pytest.raises(Killed):
@@ -476,6 +485,8 @@ def test_a_save_cut_short_once_the_sketch_stands_is_finished_by_the_same_command
     assert kept(here, REQUEST_FILE)["states"][-1]["state"] == "open"
     assert errors(here) == []
     page = page_of(here)
+    if folder == "gone":
+        shutil.rmtree(here.root / FOLDER)
 
     done = adds(here)
 
@@ -556,6 +567,19 @@ def test_show_gathers_what_a_sketch_was_asked_and_what_it_draws(saved: World) ->
     listed = ok(saved, "show", PRODUCT)
     assert SKETCH in listed and "open sketch requests" not in listed
     assert "shown by: no sketch" in ok(saved, "show", f"{PRODUCT}--el-004-van")
+
+
+def test_a_product_with_no_sketch_says_nothing_of_what_shows_an_element(here: World) -> None:
+    assert "shown by" not in ok(here, "show", RIDER)
+    assert "shown by" not in ok(here, "element_mark", RIDER, "scene", *WHY, DECIDED)
+
+
+def test_a_version_whose_file_names_no_sketcher_is_shown_as_that(saved: World) -> None:
+    data = kept(saved, DATA)
+    data["versions"][0]["sketcher"] = None
+    pd.write(saved.root, DATA, data)
+    shown = ok(saved, "show", SKETCH)
+    assert "None" not in shown and "does not name" in shown
 
 
 def test_a_move_of_the_mark_lists_the_sketches_that_show_the_element(saved: World) -> None:
