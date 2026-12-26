@@ -53,7 +53,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from project_kit import agent_confinement, default_branch
-from project_kit import recorded_processes as rp
 from project_kit.agent_confinement import Refused
 
 #: The folder, beside the clone in the run's folder, that holds the run's rules.
@@ -296,16 +295,10 @@ def _check_head(wanted: ReviewerClone, clone: Path) -> None:
 def reviewer_clone(project_root: Path, wanted: ReviewerClone) -> Generator[Made]:
     """The folders of one reviewer's run, for the length of the block.
 
-    Makes the run root and removes the folders of runs whose process the backbone
-    reads as ended, then makes the run's folder, the clone, its workspace and the
-    folder for the run's rules. Raises `Refused` when any of these cannot be made.
+    Makes the run's folder (`agent_confinement.run_folder`), the clone, its workspace
+    and the folder for the run's rules. Raises `Refused` when any of these cannot be made.
     The run's folder, the clone with it, is removed on every exit."""
-    root = agent_confinement.run_root(project_root)
-    system = rp.this_system()
-    asking = agent_confinement.reader(project_root, system)
-    agent_confinement.remove_stale(root, asking, system)
-    folder = agent_confinement.make_run_folder(root, asking, system)
-    try:
+    with agent_confinement.run_folder(project_root) as folder:
         clone = folder / agent_confinement.CLONE
         make_clone(wanted, clone)
         workspace = agent_confinement.make_agent_workspace(clone)
@@ -318,5 +311,3 @@ def reviewer_clone(project_root: Path, wanted: ReviewerClone) -> Generator[Made]
                 cause=agent_confinement.RUN_FOLDER,
             ) from exc
         yield Made(folder=folder, clone=clone, workspace=workspace, rules=rules)
-    finally:
-        agent_confinement.remove_tree(folder)

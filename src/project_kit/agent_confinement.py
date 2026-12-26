@@ -623,25 +623,38 @@ def write_pkit(folder: Path, clone: Path) -> Path:
 
 
 @contextlib.contextmanager
-def confinement(project_root: Path, commit: str) -> Generator[Confinement]:
-    """The folders of one confined run at `commit`, for the length of the block.
+def run_folder(project_root: Path) -> Generator[Path]:
+    """A fresh folder for one run of an agent, for the length of the block, and
+    removed on every exit with all it holds.
 
-    Judges the backbone's folders first (`backbone_folders`, ADR-118 point 2), then
-    makes the run root and removes the folders of runs whose process the backbone
-    reads as ended, then makes the run's folder, the clone, its provisioning, its
-    workspace and the run's `pkit`. Raises `Refused` when the backbone's folders
-    would open the person's files, or when any of these cannot be made. The run's
-    folder, the clone with it, is removed on every exit."""
-    backbone = backbone_folders.named()
-    problem = backbone_folders.problem(backbone, project_root)
-    if problem is not None:
-        raise Refused(problem)
+    Makes the run root and first removes the folders of runs whose process the
+    backbone reads as ended. Raises `Refused` when the root or the folder cannot be
+    made."""
     root = run_root(project_root)
     system = rp.this_system()
     asking = reader(project_root, system)
     remove_stale(root, asking, system)
     folder = make_run_folder(root, asking, system)
     try:
+        yield folder
+    finally:
+        remove_tree(folder)
+
+
+@contextlib.contextmanager
+def confinement(project_root: Path, commit: str) -> Generator[Confinement]:
+    """The folders of one confined run at `commit`, for the length of the block.
+
+    Judges the backbone's folders first (`backbone_folders`, ADR-118 point 2), then
+    makes the run's folder (`run_folder`), the clone, its provisioning, its workspace
+    and the run's `pkit`. Raises `Refused` when the backbone's folders
+    would open the person's files, or when any of these cannot be made. The run's
+    folder, the clone with it, is removed on every exit."""
+    backbone = backbone_folders.named()
+    problem = backbone_folders.problem(backbone, project_root)
+    if problem is not None:
+        raise Refused(problem)
+    with run_folder(project_root) as folder:
         clone = folder / CLONE
         make_clone(project_root, commit, clone)
         warnings = _provision(clone)
@@ -658,8 +671,6 @@ def confinement(project_root: Path, commit: str) -> Generator[Confinement]:
             backbone_folders=backbone,
             warnings=warnings,
         )
-    finally:
-        remove_tree(folder)
 
 
 # --- the run's rules, its exclusions and its request ------------------------------------
