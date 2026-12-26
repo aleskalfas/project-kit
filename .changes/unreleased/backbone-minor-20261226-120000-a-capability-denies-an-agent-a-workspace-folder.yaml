@@ -1,0 +1,17 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  A capability can deny one of its agents the file tools inside a folder of
+  the agent workspace. A privilege whose `recognize.path` names the folder,
+  denied to the agent in the capability's grants, refuses the listed file
+  tools there for that agent, whatever allows them, and changes nothing
+  elsewhere or for another agent. On doubt the deny counts the target as
+  inside, where an allow recognizes nothing: under a name that differs only in
+  letter case or in how an accent is written, for a file with more than one
+  link, below a nested `.git` entry and through a symlink (ADR-060 point 11).
+  A project that already denies `workspace` to an agent gets the same stricter
+  reading. The deny binds only where the permission hook runs, and recognizes
+  no shell command, so an agent it is meant to hold is given no shell. What an
+  allow recognizes is unchanged.

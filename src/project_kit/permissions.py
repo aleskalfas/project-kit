@@ -2826,9 +2826,16 @@ _PROBES: list[dict[str, Any]] = [
         "privileges": ["docker"],
     },
     {"desc": "web fetch (tool)", "tool": "WebFetch", "privileges": ["web-fetch"]},
-    {"desc": "repository read (tool)", "tool": "Read", "privileges": ["repo-read"]},
+    # A file tool names its target, as each live call does: a path-scoped deny
+    # refuses a call that names none (ADR-060 point 11).
+    {
+        "desc": "repository read (tool) — `Read README.md`",
+        "tool": "Read",
+        "path": "README.md",
+        "privileges": ["repo-read"],
+    },
     # The agent workspace (#1043): a path-scoped allow, recognized only for a
-    # file tool whose target lies in the folder — so the probe names the path.
+    # file tool whose target lies in the folder.
     {
         "desc": "a file in the agent workspace (tool) — `Write .agent-workspace/notes.md`",
         "tool": "Write",
