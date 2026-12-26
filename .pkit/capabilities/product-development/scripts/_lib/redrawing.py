@@ -46,6 +46,9 @@ _READY = b"ready\n"
 #: How long a process that was stopped has to be gone, in seconds.
 _GONE = 5.0
 
+#: How long the library's installing may take, in seconds.
+_INSTALLED = 300.0
+
 #: How the file of each kind that is kept begins.
 _BEGINS = {"jpeg": b"\xff\xd8\xff", "png": b"\x89PNG\r\n\x1a\n"}
 
@@ -59,6 +62,19 @@ TOO_SLOW = "too-slow"
 
 class NoLibrary(Exception):
     """The imaging library does not start on this computer, and why."""
+
+
+def install() -> None:
+    """Put the pinned library on this computer. Raises NoLibrary where that fails."""
+    try:
+        done = subprocess.run(
+            INSTALL, capture_output=True, text=True, check=False, timeout=_INSTALLED
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise NoLibrary(f"the imaging library could not be installed: {exc}") from exc
+    if done.returncode != 0:
+        last = "".join(f": {each}" for each in done.stderr.strip().splitlines()[-1:])
+        raise NoLibrary(f"the imaging library could not be installed{last}")
 
 
 class NotRedrawn(Exception):

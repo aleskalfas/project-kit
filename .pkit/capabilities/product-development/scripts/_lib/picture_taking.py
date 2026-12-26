@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from _lib import fetching, page_pictures, picture_limits, redrawing, web_address
-from _lib.fetching import NotFetched
+from _lib.fetching import NotFetched, Turn
 from _lib.in_time import within
 from _lib.page_pictures import NoPage, PagePictures, Shown
 from _lib.picture_limits import Limits
@@ -70,12 +70,14 @@ class Taken:
     redrawn: Redrawn
 
 
-def shown(page: str, by: float, limits: Limits | None = None) -> PagePictures:
-    """The pictures the page at the address `page` shows, by the moment `by` of the monotonic clock.
-    Raises NotTaken."""
+def shown(
+    page: str, by: float, limits: Limits | None = None, turn: Turn = fetching.at_once
+) -> PagePictures:
+    """The pictures the page at the address `page` shows, by the moment `by` of the monotonic clock,
+    its site asked in its `turn`. Raises NotTaken."""
     limits = limits or picture_limits.read()
     try:
-        came = fetching.fetch(page, _bounds(limits, limits.page_bytes, by))
+        came = fetching.fetch(page, _bounds(limits, limits.page_bytes, by, turn))
         reading = max(0.0, min(limits.reading, by - time.monotonic()))
         return within(reading, lambda: page_pictures.read(came.body, came.media_type, came.address))
     except NotFetched as exc:
@@ -86,23 +88,29 @@ def shown(page: str, by: float, limits: Limits | None = None) -> PagePictures:
         raise NotTaken(NO_PAGE, "its markup takes too long to read") from exc
 
 
-def take(asked: Sequence[Asked], by: float, limits: Limits | None = None) -> list[Taken | NotTaken]:
+def take(
+    asked: Sequence[Asked],
+    by: float,
+    limits: Limits | None = None,
+    turn: Turn = fetching.at_once,
+) -> list[Taken | NotTaken]:
     """What became of each picture of `asked`, in their order, by the moment `by` of the monotonic
-    clock. Raises `redrawing.NoLibrary`, with nothing fetched, where the imaging library does not
-    start."""
+    clock, each site asked in its `turn`. Raises `redrawing.NoLibrary`, with nothing fetched, where
+    the imaging library does not start."""
     limits = limits or picture_limits.read()
     with Redrawing(limits, by) as redraws:
-        call = _Call(limits, by, redraws)
+        call = _Call(limits, by, redraws, turn)
         return [call.ended(each) for each in asked]
 
 
 class _Call:
     """The pictures of one call, taken one after another, and the pages fetched for them."""
 
-    def __init__(self, limits: Limits, by: float, redraws: Redrawing) -> None:
+    def __init__(self, limits: Limits, by: float, redraws: Redrawing, turn: Turn) -> None:
         self._limits = limits
         self._by = by
         self._redraws = redraws
+        self._turn = turn
         self._pages: dict[str, PagePictures | NotTaken] = {}
 
     def ended(self, asked: Asked) -> Taken | NotTaken:
@@ -117,7 +125,7 @@ class _Call:
     def _page(self, address: str) -> PagePictures:
         if address not in self._pages:
             try:
-                self._pages[address] = shown(address, self._by, self._limits)
+                self._pages[address] = shown(address, self._by, self._limits, self._turn)
             except NotTaken as exc:
                 self._pages[address] = exc
         page = self._pages[address]
@@ -127,7 +135,7 @@ class _Call:
 
     def _largest(self, picture: Shown) -> tuple[str, Redrawn]:
         """The largest size of `picture` that can be had, and where it came from."""
-        bounds = _bounds(self._limits, self._limits.picture_bytes, self._by)
+        bounds = _bounds(self._limits, self._limits.picture_bytes, self._by, self._turn)
         failure: NotFetched | NotRedrawn | None = None
         for address in picture.addresses[: self._limits.sizes_tried]:
             try:
@@ -170,5 +178,5 @@ def _chosen(page: PagePictures, asked: Asked) -> Shown:
     return fitting[0]
 
 
-def _bounds(limits: Limits, most_bytes: int, by: float) -> fetching.Bounds:
-    return fetching.Bounds(most_bytes, limits.redirects, limits.silent, by)
+def _bounds(limits: Limits, most_bytes: int, by: float, turn: Turn) -> fetching.Bounds:
+    return fetching.Bounds(most_bytes, limits.redirects, limits.silent, by, turn)
