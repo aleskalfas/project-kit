@@ -372,7 +372,7 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 - **Running it.** `pkit project-management review-pr <N>` runs each reviewer that the pull request closing issue `<N>` requires, and posts each verdict. `land-work` runs the same review as one of its steps ([project-management's README](../project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)).
 - **How often each reads.** `code-reviewer` reads each change twice. The two readings run side by side and don't see each other ([software-engineering:DEC-019-code-reviewer-reads-twice]). A fault either one blocks on blocks the change, and both make its one verdict. `security-reviewer` and `docs-reviewer` read once.
   - **What it costs.** One more reading at each review of a change, at about the price of the first: about $1.30 in the test the record gives. Where both can run at once, the wait stays about the same.
-  - **What it gives.** In that test, one reading blocked 6 real faults on average, and the two together 9. Two readings still miss faults.
+  - **What it gives.** In that test, one reading blocked 6 real faults on average, and the two together blocked 9. Two readings still miss faults.
   - **Setting the number.** Name your own in project-management's `review.agents.readings:`, such as `code-reviewer: 1` ([project-management's README](../project-management/README.md#how-often-a-reviewer-reads-a-change--reviewagentsreadings-per-project-managementdec-106-readings-of-one-reviewer)).
 
 **A diff too large for `gh pr diff`.** This rule is owned here, and each reviewer's definition carries it and points here:
