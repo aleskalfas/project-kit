@@ -56,14 +56,14 @@ def argument_problem(text: str) -> str | None:
         size = len(os.fsencode(text))
     except UnicodeEncodeError as exc:
         return (
-            "the agent's definition, with the project's operational rules in it, holds a "
+            "the agent's definition, with any operational rules it carries, holds a "
             f"character the command line cannot carry: {exc.reason} "
             "(ADR-123 point 5)"
         )
     if size < ARGUMENT_LIMIT:
         return None
     return (
-        "the agent's definition, with the project's operational rules in it, is "
+        "the agent's definition, with any operational rules it carries, is "
         f"{size} bytes on the command line, and one argument stays under {ARGUMENT_LIMIT}. "
         "Shorten the agent's instructions or the rules files (ADR-123 point 5)"
     )

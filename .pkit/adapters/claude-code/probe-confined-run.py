@@ -89,6 +89,7 @@ COPIED = (
     (".pkit", "adapters", "claude-code", "_temp_link.py"),
     (".pkit", "adapters", "claude-code", "_carried_rules.py"),
     (".pkit", "adapters", "claude-code", "_run_stream.py"),
+    (".pkit", "adapters", "claude-code", "_looking_run.py"),
     (".pkit", "adapters", "claude-code", "_resolve_agent.py"),
     (".pkit", "adapters", "claude-code", "tool-access.json"),
     (".pkit", "adapters", "claude-code", "package.yaml"),

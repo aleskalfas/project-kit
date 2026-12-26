@@ -161,6 +161,56 @@ confined-run:
       layer: out-of-harness
       enforcement: none
 
+# A looking run (ADR-126): a run a command starts for an agent's eyes on a file that
+# came from a stranger, with one tool, which opens a file, and one folder, which holds
+# the files handed over (the README, "The looking form"). The harness holds the folder,
+# not the operating system, and the runner reads each call of the run in the harness's
+# report, and withholds the answer where one departs. Like the confined run's block, a
+# session's report does not read this one.
+looking-run:
+  dimensions:
+    # The one tool, from the checked definition and `--tools`. The start report is read
+    # back, and a mismatch ends the run at once.
+    tool-gating:
+      layer: frontmatter
+      enforcement: native
+      granularity: per-run
+    # The folder the run starts in: the harness's restricted mode and its block on reads
+    # outside the working folder, which nothing lifts, a link followed first.
+    directory-scope:
+      layer: settings
+      enforcement: native
+      granularity: per-run
+    # The denies of each settings file the run leaves out, of the harness's sign-in files
+    # and of the folder the platform shows its processes in. `dontAsk` refuses what would
+    # ask, and `--permission-prompts none` lets nobody answer.
+    command-deny:
+      layer: settings
+      enforcement: native
+      granularity: per-run
+      fail_closed: true
+    # Only the run's settings and a checked definition load: no hook, no MCP server, no
+    # plugin, no skill and no memory of the person's or the project's.
+    run-configuration:
+      layer: settings
+      enforcement: native
+      granularity: per-run
+    # What stays open. No sandbox stands behind the harness's refusal: a file it opened
+    # outside the folder and did not report would go unseen (ADR-126 point 5).
+    filesystem-confinement:
+      layer: out-of-harness
+      enforcement: none
+    # The harness's own connection to its model carries what the run opens.
+    network-egress:
+      layer: out-of-harness
+      enforcement: none
+    # An organisation's managed settings reach every run, and nothing drops them. What
+    # they add ends the run at its start report, or withholds its answer, where the
+    # harness reports it.
+    managed-configuration:
+      layer: out-of-harness
+      enforcement: none
+
 # A reviewer's run in a clone of its own (ADR-102): a run the review command
 # starts in a seat's clone, unconfined, in a clone the backbone makes from the
 # code host at the default branch's head. The runner passes the run, with

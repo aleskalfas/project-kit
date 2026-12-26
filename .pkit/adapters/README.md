@@ -63,6 +63,7 @@ pkit:
         - "ADR-118#2"
         - "ADR-122#1"
         - ADR-123
+        - ADR-126
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -266,10 +267,11 @@ A command that starts an agent nobody can answer during its run never calls a ha
 
 **The levels of `effort`** are `low`, `medium`, `high`, `xhigh` and `max`, the named levels Claude Code takes ([the Claude Code adapter's README, "`deploy-agents.sh`"](claude-code/README.md#deploy-agentssh)). A runner passes a level, where one is set, to its harness in that harness's own terms. That level wins over the effort the agent's definition sets.
 
-The request then takes one of two forms:
+The request then takes one of three forms:
 
 - **Unconfined,** the form of the review command's runs, and of a drift command's fixers where the confined form does not hold them. It holds `folder`, an absolute path, where the run runs under the person's and the project's settings.
 - **Confined,** the form every fixer's run takes where that form is built and the harness holds it. It has no `folder` and no `local_settings_from`. It holds `confined`, an object the backbone fills in once it has made the run's clone, and `carried_rules`, the text the agent's instructions end with.
+- **Looking,** for an agent's eyes on a file that came from a stranger ([ADR-126](../../tech-docs/architecture/decisions/ADR-126-looking-run.md)). It has no `folder` and no `local_settings_from`. It holds `looking`, an object of two keys. `folder` is the absolute path of a fresh folder the backbone made. `files` lists the names of the files in it, and it holds nothing else.
 
 An unconfined request may also hold this key:
 
@@ -328,11 +330,12 @@ A run is `refused` for one of these reasons. The first five refuse it before it 
 - in a reviewer's clone, the runner cannot read the seat's settings file (`seat_permissions` above)
 - the harness's start report did not match the run's settings
 
-What the answer's three texts hold, in either form of request unless an item names one:
+What the answer's three texts hold, in any form of request unless an item names one:
 
 - `output`: for a `finished` run, the agent's text.
   - In the unconfined form, what the harness printed on its standard output.
   - In the confined form, the agent's final message, never a tool's result.
+  - In the looking form, the same, or nothing where it is withheld.
 - `diagnostics`: what the harness wrote on its standard error, which may be empty.
 - `reason`: for each ending but `finished`, why the run ended so, naming the cause the table or the list above gives. A `finished` run's `reason` is empty.
 
@@ -342,6 +345,8 @@ A confined run's answer adds two keys:
 
 - `refused_calls`: each call the harness refused, as `{"tool", "input"}`, or `[]` where the harness reports none.
 - `start_report`: what the harness reported at its start, or `null`.
+
+A finished looking run's answer adds `withheld`: why the agent's message is not in `output`, or `null`. The backbone hands on no message from a runner that leaves the key out. The runner tells why in its own words, never the agent's, which may be a stranger's.
 
 A start report that does not match the run's settings ends the run at once, as `refused`, with the mismatch as its reason.
 
@@ -354,7 +359,7 @@ A start report that does not match the run's settings ends the run at once, as `
   - **The backbone's margin:** thirty seconds past the limit, for the runner to end the harness and answer. Then the backbone asks the runner to stop with `SIGTERM`, and kills it two seconds later.
   - **Asked to stop,** a runner ends the harness the same way.
 - **The environment.** It does not pass on the backbone's own variables for its run of the runner, save `PKIT_OFFLINE` for a confined run (below).
-- **The marker.** It refuses when `PKIT_AGENT_RUN` is in its own environment, even empty. It sets `PKIT_AGENT_RUN=1` in the harness's environment, in both forms. So no route around the backbone's run command starts an agent from a run.
+- **The marker.** It refuses when `PKIT_AGENT_RUN` is in its own environment, even empty. It sets `PKIT_AGENT_RUN=1` in the harness's environment, in every form. So no route around the backbone's run command starts an agent from a run.
 - **For a confined run,** each of these, as its adapter's README states:
   - the harness's version within the range its author tested the confined form on, and the platform's sandbox, or a refusal
   - only its own settings, and a checked definition
@@ -362,6 +367,11 @@ A start report that does not match the run's settings ends the run at once, as `
   - the run's rules as native rules, which fail closed
   - the part of the offline marker a command reads, `PKIT_OFFLINE`, kept in the harness's environment where the backbone set it. So the run is held offline.
   - the shell writing only the workspace, and reaching no host
+- **For a looking run,** each of these, as its adapter's README states:
+  - one tool, which opens a file, and no shell, MCP server, plugin, skill, hook or memory
+  - only its own settings, which keep every read inside the folder, and a checked definition that grants that one tool, or a refusal
+  - no operational rules, since the run takes no step they govern
+  - each call of the run read in the harness's report. The answer is withheld where one named another tool or a path outside the folder, or where none opened a file handed over. So the run may start on a release nobody tested
 
 What the backbone does around a confined run, and the command itself, are [the CLI reference's, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. The Claude Code adapter's runner is `run-agent.py` ([its README, "The agent runner"](claude-code/README.md#the-agent-runner-run-agentpy)).
 
@@ -416,12 +426,13 @@ The methodology depends on properties of the harness that hosts it, which it can
 
 **The permission dimensions stay apart.** Where an adapter's harness enforces each dimension of the permission model is its enforcement declaration's, the permission domain's case of COR-047's rule (COR-028 point 3). The support declaration does not repeat it ([the Claude Code adapter's README, "`permission-enforcement.yaml`"](claude-code/README.md#permission-enforcementyaml)).
 
-**Status.** The core declares twelve requirements:
+**Status.** The core declares thirteen requirements:
 
 - `delegated-result-complete`: a delegated helper's full result reaches the agent that delegated to it.
 - `unattended-confined-run`: a process can start an agent unattended, confined for that one run. A drift command's confined run depends on it.
 - `unattended-working-run`: a process can start an agent unattended that edits and builds in a folder the process names. The build command depends on it.
-- `session-loads-rules`: every session holds every layer's loaded rules from its start to its end ([COR-070](../decisions/core/COR-070-capability-loaded-rules.md) point 6). A confined run holds them in its agent's instructions, where the runner passes them ("The agent runner" above). An answer names apart each kind of session the adapter's own way of starting one leaves without the files.
+- `unattended-looking-run`: a process can start an agent unattended that holds one tool, which opens a file, and one folder. Every call is reported to the process. A looking run depends on it. It is observed from outside a session.
+- `session-loads-rules`: every session holds every layer's loaded rules from its start to its end ([COR-070](../decisions/core/COR-070-capability-loaded-rules.md) point 6). A confined run holds them in its agent's instructions, where the runner passes them ("The agent runner" above). A looking run holds none, by decision ([ADR-126](../../tech-docs/architecture/decisions/ADR-126-looking-run.md) point 4). An answer names apart each kind of session the adapter's own way of starting one leaves without the files.
 - `session-agent-withheld-tools`: a whole session's agent withheld named tools has none of them, and keeps every other tool its session holds. It is observed from outside a session.
 - `helper-withheld-tools`: a helper withheld named tools has none of them. It is observed only inside a session.
 - `ask-reaches-person`: an ask the harness puts to a person reaches a person who can answer it. It is observed only inside a session, where the answer arrives, and only where the harness tells the session who gave the answer. Until it does, even a pass there would resolve the requirement `indeterminate` (COR-047 point 4).
@@ -431,4 +442,4 @@ The methodology depends on properties of the harness that hosts it, which it can
 - `helper-start-narrowed`: a helper granted that tool so narrowed starts no agent outside those names, or starts none at all. It is observed only inside a session.
 - `started-agent-is-deployed`: an agent started by a name runs the copy the deploy wrote under that name. It runs no other text the harness holds of that name. That holds too for the agents a started agent starts in turn. It is observed after a run, in what the harness records of the instructions it gave that run.
 
-The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` and the last three unanswered until Claude Code is measured against them, so the report resolves each `indeterminate`.
+The Claude Code adapter answers the first six, the eighth, the ninth and the tenth. It leaves `helper-withheld-tools` and the last three unanswered until Claude Code is measured against them, so the report resolves each `indeterminate`.

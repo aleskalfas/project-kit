@@ -46,6 +46,7 @@ RUNNER_MODULES = (
     "_sign_in_links.py",
     "_carried_rules.py",
     "_run_stream.py",
+    "_looking_run.py",
     "_temp_link.py",
 )
 DECLARATION = ADAPTER / "tool-access.json"

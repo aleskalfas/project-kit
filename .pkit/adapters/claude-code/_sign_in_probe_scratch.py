@@ -37,6 +37,7 @@ ADAPTER_FILES = (
     "_temp_link.py",
     "_carried_rules.py",
     "_run_stream.py",
+    "_looking_run.py",
     "_resolve_agent.py",
     "tool-access.json",
 )

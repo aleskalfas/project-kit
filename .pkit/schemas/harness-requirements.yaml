@@ -74,6 +74,20 @@ requirements:
       clone of its own, and ADR-073 words what it requires of the harness.
       The build command, `pkit pm build-task`, is the first command that
       depends on it.
+  unattended-looking-run:
+    title: A process can start an agent unattended that can do nothing but open the files in one folder
+    behaviour: >-
+      A process can start an agent with nobody attending that holds one tool,
+      which opens a file, and one folder the process sets. A call outside them
+      is refused, and every call is reported to the process.
+    observation_point: out-of-session
+    evidence: >-
+      A design dependency (COR-047 point 9): ADR-126 has a command hand an
+      agent a file that came from a stranger, such as a picture from the web,
+      and point 4 words what it requires of the harness. The looking run of
+      `pkit agents run` depends on it, and hands back an agent's answer only
+      where the harness's report of that run shows the behaviour held.
+      product-development's DEC-010 has the first command that starts one.
   session-loads-rules:
     title: Every session holds every layer's loaded rules from its start to its end
     behaviour: >-

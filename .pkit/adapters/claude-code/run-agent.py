@@ -12,7 +12,8 @@ and nowhere in a capability.
 `folder` (the unconfined form, the review command's runs and a drift command's
 run a person watches, ADR-066 point 10) or `confined` (the confined form, which
 every fixer's run takes where the harness holds it) with `carried_rules`, the
-text the agent's instructions end with (ADR-123). With `folder`, the request
+text the agent's instructions end with (ADR-123), or `looking` (the looking
+form, for eyes on a stranger's file, ADR-126). With `folder`, the request
 may carry `local_settings_from`, the person's checkout, and, for a run in a
 reviewer's clone, `seat_permissions` (ADR-102 point 3). A request that carries
 any other key is refused, never run without it.
@@ -74,7 +75,17 @@ harness's stream: a start report that does not match the run's settings, any
 plugin it lists among them, or a hook, ends the run at once. The adapter's
 README, "The agent runner", states each part.
 
-**Both forms.** The brief goes on standard input, so no word of it is read as
+**The looking form** (ADR-126). The run holds one tool, which opens a file, and
+starts in a folder that holds only the files the request names. It takes the
+confined form's settings without what serves its shell, its environment without
+what serves its programs, and its flags with the harness's restricted mode. The
+runner refuses a definition that grants anything but the one tool. It starts on
+any release of the harness, and the answer says, as `withheld`, why the agent's
+message is not in it, or null: the runner reads each call of the run in the
+harness's stream (`_looking_run.py`), and hands the message back only where the
+run did nothing but open its files.
+
+**Each form.** The brief goes on standard input, so no word of it is read as
 a flag. The harness starts in a session of its own. At the limit the runner
 ends the harness and every process still descended from it (`end_harness`).
 Asked to stop (`SIGTERM`, `SIGHUP`, `SIGINT`), it ends the harness the same
@@ -86,7 +97,8 @@ way, then exits with no answer.
 `diagnostics` (the harness's standard error), `reason`. For the unconfined form
 `output` is the harness's standard output. For a confined request the answer
 also carries `refused_calls` and `start_report`, and `output` is the agent's
-final message, never a tool's result.
+final message, never a tool's result. So does a looking one that started, with
+`withheld` where the harness finished.
 
 Runs under the system `python3`, standard library only, as the permission hook
 does: no `uv`, nothing to provision.
@@ -117,6 +129,7 @@ from typing import Any
 sys.dont_write_bytecode = True
 
 import _carried_rules as carried_rules  # noqa: E402  # imported by name from the runner's own folder, once its bytecode is kept out of the clone
+import _looking_run as looking_run  # noqa: E402  # likewise
 import _run_stream as run_stream  # noqa: E402  # likewise
 import _sign_in as sign_in  # noqa: E402  # likewise
 import _temp_link as temp_link  # noqa: E402  # likewise
@@ -163,6 +176,10 @@ UNCONFINED_KEYS = frozenset({"folder", "local_settings_from", "seat_permissions"
 #: The keys of a confined request: the unconfined form's, without
 #: `UNCONFINED_KEYS`, with `confined` and the carried rules (ADR-123 point 2).
 CONFINED_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {"confined", carried_rules.KEY}
+
+#: The keys of a looking request: the unconfined form's, without `UNCONFINED_KEYS`,
+#: with `looking`. It carries no operational rules (ADR-126 point 4).
+LOOKING_REQUEST_KEYS = (REQUEST_KEYS - UNCONFINED_KEYS) | {looking_run.KEY}
 
 #: The keys of a request's `seat_permissions`: the seat's clone whose settings
 #: file gives the run's rules, and the folder the runner writes them in.
@@ -252,6 +269,12 @@ CONFINED_VALUES = {
     "--tools": ",".join(RUN_TOOLS),
     "--output-format": "stream-json",
 }
+
+#: The looking form's closed set and values (ADR-126 point 2): the confined form's,
+#: with the one tool, and the harness's restricted mode, which holds its file tools to
+#: the folder it starts in.
+LOOKING_FLAGS = {**CONFINED_FLAGS, "--restricted": False}
+LOOKING_VALUES = {**CONFINED_VALUES, "--tools": looking_run.TOOL}
 
 #: The harness's effort levels, the methodology's vocabulary.
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
@@ -458,6 +481,12 @@ RUN_SETTINGS_FIXED: dict[tuple[str, ...], Any] = {
     ("autoMemoryEnabled",): False,
 }
 
+#: What a looking run's settings always hold: the same, without the sandbox, which bounds
+#: a shell it does not have. No list lifts the read block (ADR-126 point 2).
+LOOKING_SETTINGS_FIXED = {
+    path: value for path, value in RUN_SETTINGS_FIXED.items() if path[0] != "sandbox"
+}
+
 #: The harness's two lists that lift its block on reads outside the working
 #: folder (ADR-118): the paths the block lets the file tools read, which the
 #: harness reads only from `--settings`, and the paths the sandbox lets the
@@ -636,8 +665,13 @@ def read_request(text: str) -> dict[str, Any]:
         raise Refused(f"the request is not a JSON document: {exc}") from None
     if not isinstance(request, dict):
         raise Refused("the request is not a JSON object")
-    confined = "confined" in request
-    unknown = sorted(set(request) - (CONFINED_REQUEST_KEYS if confined else REQUEST_KEYS))
+    confined, looking = "confined" in request, looking_run.KEY in request
+    keys = REQUEST_KEYS
+    if confined:
+        keys = CONFINED_REQUEST_KEYS
+    elif looking:
+        keys = LOOKING_REQUEST_KEYS
+    unknown = sorted(set(request) - keys)
     if unknown:
         raise Refused(
             "the request carries keys this runner does not run: "
@@ -656,6 +690,10 @@ def read_request(text: str) -> dict[str, Any]:
     if confined:
         request["confined"] = read_confined(request["confined"])
         problem = carried_rules.request_problem(request)
+        if problem is not None:
+            raise Refused(problem)
+    elif looking:
+        problem = looking_run.request_problem(request[looking_run.KEY])
         if problem is not None:
             raise Refused(problem)
     else:
@@ -1033,6 +1071,22 @@ def check_program_folders(confined: dict[str, Any], git: str | None, env: dict[s
             )
 
 
+def placed(values: dict[tuple[str, ...], Any]) -> dict[str, Any]:
+    """A settings object that holds each of *values* at the place its keys name."""
+    settings: dict[str, Any] = {}
+    for path, value in values.items():
+        place = settings
+        for key in path[:-1]:
+            place = place.setdefault(key, {})
+        place[path[-1]] = list(value) if isinstance(value, list) else value
+    return settings
+
+
+def plugins_off(version: tuple[int, int, int]) -> dict[str, bool]:
+    """Each plugin built into the harness's *version*, by its id, switched off."""
+    return {f"{name}@{BUILTIN_MARKETPLACE}": False for name in builtin_plugins(version)}
+
+
 def run_settings(
     confined: dict[str, Any],
     env: dict[str, str],
@@ -1046,12 +1100,7 @@ def run_settings(
     (`read_lists`, with *git* where the runner found it), each plugin built
     into the harness's *version* switched off, and the *means* that hide the
     harness's sign-in (ADR-120 point 2)."""
-    settings: dict[str, Any] = {}
-    for path, value in {**RUN_SETTINGS_FIXED, **read_lists(confined, git)}.items():
-        place = settings
-        for key in path[:-1]:
-            place = place.setdefault(key, {})
-        place[path[-1]] = list(value) if isinstance(value, list) else value
+    settings = placed({**RUN_SETTINGS_FIXED, **read_lists(confined, git)})
     rules = confined["rules"]
     copied = settings_denies(
         left_out_settings(env, Path(confined["working_copy"]), Path(confined["project_root"]))
@@ -1065,13 +1114,33 @@ def run_settings(
     settings["sandbox"]["excludedCommands"] = [
         render_command(prefix) for prefix in confined["excluded"]
     ]
-    settings["enabledPlugins"] = {
-        f"{name}@{BUILTIN_MARKETPLACE}": False for name in builtin_plugins(version)
-    }
+    settings["enabledPlugins"] = plugins_off(version)
     if means.credentials is not None:
         settings["sandbox"]["credentials"] = {
             key: [dict(entry) for entry in entries] for key, entries in means.credentials.items()
         }
+    return settings
+
+
+def looking_settings(
+    env: dict[str, str], tree: Path, version: tuple[int, int, int]
+) -> dict[str, Any]:
+    """A looking run's settings (ADR-126 point 2): the fixed values, the denies of each
+    settings file it leaves out, the project's in *tree* among them, those of the
+    harness's sign-in files and of the folder the platform shows its processes in, and
+    each plugin built into the harness's *version* switched off. Refused where they fail
+    the harness's schema, as a copied deny may."""
+    settings = placed(LOOKING_SETTINGS_FIXED)
+    copied = settings_denies(left_out_settings(env, tree, tree))
+    denies = [rule for rule in copied if not held_by_tools(rule)]
+    denies += sign_in_means(env).denies
+    settings["permissions"]["deny"] = list(dict.fromkeys(denies))
+    settings["enabledPlugins"] = plugins_off(version)
+    problems = _schema_problems(settings, SETTINGS_SCHEMA, "")
+    if problems:
+        raise Refused(
+            "the run's settings fail the harness's settings schema: " + "; ".join(problems)
+        )
     return settings
 
 
@@ -1303,20 +1372,33 @@ def confined_environment(
     if git is not None:
         folders.append(os.path.dirname(git))
     folders.extend(SYSTEM_PATH)
-    kept = {
-        key: value
-        for key, value in env.items()
-        if key in KEPT_VARIABLES
-        or key in SIGN_IN_VARIABLES
-        or key.startswith("LC_")
-        or key == OFFLINE
-    }
+    offline = {OFFLINE: env[OFFLINE]} if OFFLINE in env else {}
     return {
-        **kept,
+        **persons_variables(env),
+        **offline,
         "PATH": os.pathsep.join(dict.fromkeys(folders)),
         **dict.fromkeys(TEMP_VARIABLES, confined["temp"]),
         MARKER: "1",
     }
+
+
+def persons_variables(env: dict[str, str]) -> dict[str, str]:
+    """The person's variables a held run keeps: `KEPT_VARIABLES`, the sign-in ones and
+    the locale's."""
+    return {
+        key: value
+        for key, value in env.items()
+        if key in KEPT_VARIABLES or key in SIGN_IN_VARIABLES or key.startswith("LC_")
+    }
+
+
+def looking_environment(env: dict[str, str], harness: str) -> dict[str, str]:
+    """The harness's environment in a looking run (ADR-126 point 2): the person's
+    variables a confined run keeps, the harness's folder and the system's on PATH, and
+    the marker. The run starts no process, so it takes no `pkit`, git, temp folder or
+    offline marker."""
+    folders = dict.fromkeys((os.path.dirname(harness), *SYSTEM_PATH))
+    return {**persons_variables(env), "PATH": os.pathsep.join(folders), MARKER: "1"}
 
 
 # --- the agent's definition ------------------------------------------------------------
@@ -1744,9 +1826,25 @@ def confined_command(
     settings: dict[str, Any],
     effort: str | None,
 ) -> list[str]:
-    """The confined form's command line: the closed set's flags, each with
-    the value it always takes, and nothing else. Refuses a definition too long for one
-    argument (ADR-123 point 5)."""
+    """The confined form's command line. Refuses a definition too long for one argument
+    (ADR-123 point 5)."""
+    return held_command(
+        harness, run_name, definition, settings, effort, CONFINED_FLAGS, CONFINED_VALUES
+    )
+
+
+def held_command(
+    harness: str,
+    run_name: str,
+    definition: dict[str, Any],
+    settings: dict[str, Any],
+    effort: str | None,
+    flags: dict[str, bool],
+    values: dict[str, str],
+) -> list[str]:
+    """The command line of a run held by its own settings: its form's closed set of
+    *flags*, each with the value it always takes, *values*, and nothing else. Refuses a
+    definition too long for one argument."""
     agents = carried_rules.argument({run_name: definition})
     problem = carried_rules.argument_problem(agents)
     if problem is not None:
@@ -1754,8 +1852,9 @@ def confined_command(
     argv = [
         harness,
         "-p",
+        *(["--restricted"] if "--restricted" in flags else []),
         "--setting-sources",
-        CONFINED_VALUES["--setting-sources"],
+        values["--setting-sources"],
         "--settings",
         json.dumps(settings),
         "--agents",
@@ -1765,20 +1864,20 @@ def confined_command(
         "--permission-mode",
         RUN_MODE,
         "--permission-prompts",
-        CONFINED_VALUES["--permission-prompts"],
+        values["--permission-prompts"],
         "--tools",
-        CONFINED_VALUES["--tools"],
+        values["--tools"],
         "--strict-mcp-config",
         "--disable-slash-commands",
         "--no-session-persistence",
         "--output-format",
-        CONFINED_VALUES["--output-format"],
+        values["--output-format"],
         "--verbose",
         "--include-hook-events",
     ]
     if effort is not None:
         argv += ["--effort", effort]
-    check_flags(argv, CONFINED_FLAGS, CONFINED_VALUES)
+    check_flags(argv, flags, values)
     return argv
 
 
@@ -2134,7 +2233,7 @@ def run_unconfined(request: dict[str, Any], env: dict[str, str]) -> dict[str, An
     )
 
 
-# --- the confined form ---------------------------------------------------------------------
+# --- the forms whose stream the runner reads --------------------------------------------------
 
 
 def _feed(stream: Any, data: bytes) -> None:
@@ -2158,9 +2257,17 @@ def _collect(stream: Any, chunks: list[bytes]) -> None:
 
 
 def watch(
-    argv: list[str], cwd: str, env: dict[str, str], brief: str, deadline: float, limit: int
+    argv: list[str],
+    cwd: str,
+    env: dict[str, str],
+    brief: str,
+    deadline: float,
+    limit: int,
+    stream: run_stream.Stream | None = None,
 ) -> dict[str, Any]:
-    """Start the harness, read its stream, and answer how the run ended."""
+    """Start the harness, read its stream, a confined run's unless *stream* reads it, and
+    answer how the run ended."""
+    stream = Stream() if stream is None else stream
     try:
         process = subprocess.Popen(
             argv,
@@ -2186,7 +2293,6 @@ def watch(
     ]
     for thread in threads:
         thread.start()
-    stream = Stream()
     mismatch: str | None = None
     timed_out = False
     while mismatch is None:
@@ -2248,7 +2354,7 @@ def watch(
         return answer(
             REFUSED,
             reason=(
-                "the harness gave no start report, so nothing shows the run was confined "
+                "the harness gave no start report, so nothing shows how the run was held "
                 f"(ADR-066 point 9); it exited with {process.returncode}"
             ),
             diagnostics=diagnostics,
@@ -2341,8 +2447,54 @@ def run_confined(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]
         temp_link.remove_all()
 
 
+def run_looking(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
+    """Run a looking request (ADR-126), and answer how it ended, with why the agent's
+    message is withheld, or null, where the harness finished. The definition is the one
+    of the project's tree this runner lies in, unmerged changes included, as a review's
+    is. The limit counts from here."""
+    deadline = time.monotonic() + request["limit_seconds"]
+    looking = request[looking_run.KEY]
+    folder = looking["folder"]
+    harness = find_harness(env)
+    run_env = looking_environment(env, harness)
+    version = harness_version(
+        harness, run_env, folder, min(VERSION_SECONDS, deadline - time.monotonic())
+    )
+    tree = ADAPTER_FOLDER.parents[2]
+    effort = request.get("effort")
+    definition = checked_definition(
+        tree,
+        request["agent"],
+        effort,
+        ADAPTER_FOLDER / RESOLVER,
+        env,
+        min(RESOLVE_SECONDS, deadline - time.monotonic()),
+    )
+    problem = looking_run.definition_problem(definition)
+    if problem is not None:
+        raise Refused(problem)
+    argv = held_command(
+        harness,
+        RUN_AGENT_PREFIX + secrets.token_hex(8),
+        definition,
+        looking_settings(env, tree, version),
+        effort,
+        LOOKING_FLAGS,
+        LOOKING_VALUES,
+    )
+    stream = looking_run.Look(folder, looking["files"])
+    ended = watch(
+        argv, folder, run_env, request["brief"], deadline, request["limit_seconds"], stream
+    )
+    if ended["ending"] == FINISHED:
+        ended["withheld"] = stream.withheld()
+    return ended
+
+
 def run(request: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
     """Run the request in its form, and answer how it ended."""
+    if looking_run.KEY in request:
+        return run_looking(request, env)
     if "confined" in request:
         return run_confined(request, env)
     return run_unconfined(request, env)

@@ -86,6 +86,7 @@ A session reaches each layer's rules through the project's `CLAUDE.md`, which in
 - **The includes:** `CLAUDE.md` holds `@.pkit/rules/core.md`, `@.pkit/rules/capabilities.md` and `@.pkit/rules/project.md`, in that order. The adapter's merge keeps the first two present, and inserts the third only together with the first. `pkit validate` fails a `CLAUDE.md` that lacks the first, as it fails one that lacks the second ("The capabilities' rules index" below). An include written only in code counts as lacking (the CLI reference, `validate`).
 - **Sessions that load none of them:** some kinds of session load no rules file, such as Claude Code's built-in Explore and Plan agents. So hand the methodology's work to an agent whose definition does not set `omitClaudeMd` ([the Claude Code adapter's README, "Harness support"](../adapters/claude-code/README.md#harness-support-harness-supportyaml)).
 - **A confined run,** which nobody can answer, loads no `CLAUDE.md`. Its agent's instructions end with every layer's loaded files instead, as the commit the run is pinned to holds them. Where one of them cannot be carried whole, the run is refused ([the adapters README, "The agent runner"](../adapters/README.md#the-agent-runner)).
+- **A looking run** holds no layer's rules. Its agent only opens the files a command handed it, so it takes no step a loaded rule governs (the same section).
 
 ## How the layers stand
 

@@ -775,22 +775,32 @@ def _imported(path: Path) -> set[str]:
 
 
 #: The modules the runner imports from its own folder, and the one its sign-in module imports.
-MODULES = ("_sign_in", "_sign_in_links", "_carried_rules", "_run_stream", "_temp_link")
+MODULES = (
+    "_sign_in",
+    "_sign_in_links",
+    "_carried_rules",
+    "_run_stream",
+    "_looking_run",
+    "_temp_link",
+)
 
 
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
     """The runner imports the standard library and its own modules beside it. Of
-    those the sign-in module imports its search for links too, and nothing else does more
-    than the standard library (ADR-120, ADR-123)."""
+    those the sign-in module imports its search for links too, and the looking form's the
+    reader of a run's stream, and nothing else does more than the standard library
+    (ADR-120, ADR-123, ADR-126)."""
     library = set(sys.stdlib_module_names)
     assert _imported(RUNNER) <= {
         *library,
         "_sign_in",
         "_carried_rules",
         "_run_stream",
+        "_looking_run",
         "_temp_link",
     }
     assert _imported(RUNNER.parent / "_sign_in.py") <= {*library, "_sign_in_links"}
+    assert _imported(RUNNER.parent / "_looking_run.py") <= {*library, "_run_stream"}
     for module in ("_sign_in_links", "_carried_rules", "_run_stream", "_temp_link"):
         assert _imported(RUNNER.parent / f"{module}.py") <= library
     assert RUNNER.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
