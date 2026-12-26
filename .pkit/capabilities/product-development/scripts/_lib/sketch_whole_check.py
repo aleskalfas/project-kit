@@ -15,6 +15,7 @@ from _lib.reading import as_list, as_mapping
 from _lib.sketch_asked import Asked
 from _lib.sketch_folder import CHANGED_FROM, FOLLOWS, VIEWS, Folder
 from _lib.sketch_handed import Handed
+from _lib.sketch_marks import Marks
 from _lib.sketch_opening import NewView, Opened
 
 
@@ -29,17 +30,15 @@ class Checked:
 def check(root: Path, handed: Handed) -> Checked:
     """Check what the sketcher `handed` over: the page and the hand-back in its folder, against its
     request, the latest start of a sketcher on it and the version it redraws, if any."""
-    folder, asked, start, before = handed.folder, handed.asked, handed.start, handed.before
-    in_text = sketch_checks.findings(root, folder, handed.request.id, asked, start, before)
+    in_text = sketch_checks.findings(root, handed)
     opened = _opened(root, handed, [each.message for each in in_text])
-    in_the_open = [
-        Finding(ERROR, folder.page_rel, fault.message, fault.label) for fault in opened.faults
-    ]
+    page = handed.folder.page_rel
+    in_the_open = [Finding(ERROR, page, each.message, each.label) for each in opened.faults]
     return Checked((*in_text, *in_the_open), opened)
 
 
 def _opened(root: Path, handed: Handed, said: Sequence[str]) -> Opened:
-    folder, asked, before = handed.folder, handed.asked, handed.before
+    folder, asked = handed.folder, handed.asked
     page = markup.read(folder.page)
     drawings = sketch_marks.drawings(page)
     if not drawings:
@@ -55,8 +54,17 @@ def _opened(root: Path, handed: Handed, said: Sequence[str]) -> Opened:
         annotations=asked.annotations,
         new=new,
         said=said,
-        before=before.marked if before is not None else None,
+        elsewhere=_elsewhere(handed, new),
     )
+
+
+def _elsewhere(handed: Handed, new: Sequence[NewView]) -> list[Marks]:
+    """What marks the views those of `new` were drawn from and the page may not place: the page of
+    the version redrawn, and that of each kept one."""
+    before = [handed.before.marked] if handed.before is not None else []
+    codes = dict.fromkeys(code for view in new for code in view.followed)
+    kept = (handed.kept.marked(code) for code in codes)
+    return [*before, *(each for each in kept if each is not None)]
 
 
 def _new(marked: sketch_marks.Marks, folder: Folder, asked: Asked) -> list[NewView]:

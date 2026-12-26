@@ -7,7 +7,7 @@ asked to show stays with its requests (`sketch_requests`, `sketch_versions`)."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -27,6 +27,7 @@ NAME = "name"
 WITHIN = "within"
 FRAME = "frame"
 VIEW = "view"
+MARKS_BESIDE = "marks-beside"
 VIEWS = "views"
 ELEMENTS = "elements"
 
@@ -36,6 +37,12 @@ NOTE = "note"
 CONFIRMATIONS = "confirmations"
 BECAUSE = "because"
 TAKEN_UP = "taken-up"
+
+#: The keys a sketch and a kept view keep under: the person's marks of a break a change made, each
+#: with its number; and, in what it rests on, the kept views and the numbers of the marks answered.
+BROKEN = "broken"
+ANSWERED = "marks-answered"
+FINGERPRINT = "fingerprint"
 
 #: The request a version fulfilled, and the element a part shows.
 FULFILS = Refs(
@@ -50,14 +57,16 @@ _APART = "--"
 @dataclass(frozen=True)
 class Part:
     """A part of a sketch: its `name`; the `element` it shows, by its number; the names of the parts
-    whose views hold it, the outermost first, `within`; its storyboard's `frame`; and the code of
-    the `view` it holds, each None or empty where there is none."""
+    whose views hold it, the outermost first, `within`; its storyboard's `frame`; the code of the
+    `view` it holds, each None or empty where there is none; and whether it holds marks of its
+    element `beside` that view (DEC-008 point 2)."""
 
     name: str
     element: int | None
     within: tuple[str, ...] = ()
     frame: int | None = None
     view: str | None = None
+    beside: bool = False
 
     @property
     def cited(self) -> str:
@@ -73,6 +82,7 @@ class Part:
             **({WITHIN: _APART.join(self.within)} if self.within else {}),
             **({FRAME: self.frame} if self.frame is not None else {}),
             **({VIEW: self.view} if self.view is not None else {}),
+            **({MARKS_BESIDE: True} if self.beside else {}),
         }
 
 
@@ -97,6 +107,11 @@ def is_set_aside(data: Mapping[str, Any]) -> bool:
     return state is not None and state.name == shaping.SET_ASIDE
 
 
+def marks_of_a_break(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Each mark the person made on the sketch or the kept view `data`, that a change broke it."""
+    return [as_mapping(each) for each in as_list(data.get(BROKEN))]
+
+
 def request_of(held: Holdings, version: Mapping[str, Any]) -> Record | None:
     """The request `version` fulfilled, or None where the location does not hold it."""
     named = next(iter(FULFILS.ids(version)), None)
@@ -104,7 +119,7 @@ def request_of(held: Holdings, version: Mapping[str, Any]) -> Record | None:
 
 
 def parts(version: Mapping[str, Any]) -> list[Part]:
-    """The parts of `version`, in its page's order."""
+    """The parts of `version`, or of a kept view, in its page's order."""
     return [_part(as_mapping(each)) for each in as_list(version.get(PARTS))]
 
 
@@ -118,36 +133,58 @@ def _part(entry: Mapping[str, Any]) -> Part:
         within=tuple(within.split(_APART)) if within else (),
         frame=frame if isinstance(frame, int) else None,
         view=as_text(entry.get(VIEW)),
+        beside=entry.get(MARKS_BESIDE) is True,
     )
 
 
-def showing_views(version: Mapping[str, Any], number: int) -> list[str]:
-    """The codes of the views of `version` that show the element numbered `number`: its own, and
-    each it stands inside, at any depth."""
-    drawn = parts(version)
+def views_around(drawn: Sequence[Part]) -> list[tuple[str, ...]]:
+    """For each of the parts `drawn`, in their order, the codes of the views it stands in, the one
+    right around it first."""
     holding = {(part.frame, *part.within, part.name): part.view for part in drawn}
-    found: list[str | None] = []
-    for part in drawn:
-        if part.element == number:
-            found.append(part.view)
-            found += [
-                holding.get((part.frame, *part.within[:deep]))
-                for deep in range(len(part.within), 0, -1)
-            ]
+    around = (
+        [holding.get((part.frame, *part.within[:deep])) for deep in range(len(part.within), 0, -1)]
+        for part in drawn
+    )
+    return [tuple(code for code in codes if code is not None) for codes in around]
+
+
+def showing_views(drawn: Sequence[Part], number: int) -> list[str]:
+    """The codes of the views that show the element numbered `number` among the parts `drawn`: its
+    own, and each it stands inside, at any depth."""
+    found = [
+        code
+        for part, around in zip(drawn, views_around(drawn), strict=True)
+        if part.element == number
+        for code in (part.view, *around)
+    ]
     return list(dict.fromkeys(code for code in found if code is not None))
 
 
-def holders(version: Mapping[str, Any], number: int) -> set[int]:
-    """The numbers of the elements in whose views the parts of `version` that show the element
+def held_in(drawn: Sequence[Part], view: str) -> list[tuple[int | None, Part]]:
+    """Each of the parts `drawn` that stands in the view whose code is `view`, at any depth, after
+    the number of the element whose view stands right around it."""
+    return [
+        (_element_of(around[0]), part)
+        for part, around in zip(drawn, views_around(drawn), strict=True)
+        if view in around
+    ]
+
+
+def holders(drawn: Sequence[Part], number: int) -> set[int]:
+    """The numbers of the elements in whose views those of the parts `drawn` that show the element
     numbered `number` stand, each the one right around the part."""
-    drawn = parts(version)
-    shown = {(part.frame, *part.within, part.name): part.element for part in drawn}
-    around = (
-        shown.get((part.frame, *part.within))
-        for part in drawn
-        if part.element == number and part.within
+    found = (
+        _element_of(around[0])
+        for part, around in zip(drawn, views_around(drawn), strict=True)
+        if part.element == number and around
     )
-    return {each for each in around if each is not None}
+    return {each for each in found if each is not None}
+
+
+def _element_of(view: str) -> int | None:
+    """The number of the element the view whose code is `view` draws (DEC-008 point 1)."""
+    code = ids.read_view_code(view)
+    return code.element if code is not None else None
 
 
 def annotations(version: Mapping[str, Any]) -> list[int]:

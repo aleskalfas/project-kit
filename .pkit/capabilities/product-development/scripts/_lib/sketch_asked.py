@@ -1,37 +1,34 @@
 """What a sketch request asks a sketcher to draw, as plain values the check of a page reads: the
 request's number and kind, the elements it names and those they bring, as the element tree now
-stands or as it stood when a page was saved, and its annotations and behaviour notes by their
-numbers; and, where it draws a sketch again, what it takes from the version it redraws: that
-version's views, the names its parts keep, and the sketch's notes (DEC-007 points 2 and 5; DEC-008
-point 4). An element is told by its number throughout (point 3)."""
+stands or as it stood when a page was saved, those to be changed or drawn afresh, and its
+annotations and behaviour notes by their numbers; the views a page may carry unchanged, the kept
+ones and those of a version it redraws, each with why it may not where so; and, where it draws a
+sketch again, the names its parts keep and the sketch's notes (DEC-007 points 2 and 5; DEC-008
+points 4 and 7). An element is told by its number throughout (point 3)."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
-from _lib import elements, ids, kinds, sketch_versions, sketches
+from _lib import (
+    drawn_on,
+    element_values,
+    elements,
+    ids,
+    kinds,
+    may_stand,
+    sketch_versions,
+    sketches,
+)
 from _lib import sketch_requests as requests
+from _lib.drawn_on import Known
+from _lib.element_values import Element
 from _lib.model import Holdings
 from _lib.reading import as_text
-
-
-@dataclass(frozen=True)
-class Element:
-    """An element of the product: its number and present name, whether it is retired, the numbers of
-    itself and of all it contains, at any depth, and the names it had before."""
-
-    number: int
-    name: str
-    retired: bool
-    branch: frozenset[int]
-    former: frozenset[str] = frozenset()
-
-    def __str__(self) -> str:
-        """The element as a sketch's page names it."""
-        return ids.drawn_id(self.number, self.name)
+from _lib.sketches import Part
 
 
 @dataclass(frozen=True)
@@ -46,13 +43,11 @@ class Note:
 @dataclass(frozen=True)
 class Redraw:
     """What a request that draws a sketch again asks of the `version` it redraws: the codes of the
-    `views` that version places, the numbers of the elements to be drawn `anew`, changed or afresh,
-    whether the drawing is in the new style, and the name each element's parts were first drawn
-    under in the sketch, by its number."""
+    `views` that version places, whether the drawing is in the new style, and the name each
+    element's parts were first drawn under in the sketch, by its number."""
 
     version: int
     views: frozenset[str]
-    anew: frozenset[int]
     new_style: bool
     names: Mapping[int, str]
 
@@ -61,8 +56,11 @@ class Redraw:
 class Asked:
     """What a request asks: its number, whether for a storyboard, the numbers of the elements it
     names and of all those bring, the numbers of its annotations, the notes to draw, every element
-    the product holds, by its number, what it asks of the version it redraws, None for a new sketch,
-    and the numbers of the sketch's notes that are set aside."""
+    the product holds, by its number, the numbers of those to be drawn `anew`, changed or afresh,
+    what it asks of the version it redraws, None for a new sketch, the numbers of the sketch's notes
+    that are set aside, and each view a page may carry, by its code, those of the version redrawn
+    and those kept, retired ones among them, with why this one may not carry it, None where it
+    may."""
 
     number: int
     storyboard: bool
@@ -71,12 +69,18 @@ class Asked:
     annotations: tuple[int, ...]
     notes: tuple[Note, ...]
     held: Mapping[int, Element]
+    anew: frozenset[int] = frozenset()
     redraw: Redraw | None = None
     aside: frozenset[int] = frozenset()
+    views: Mapping[str, str | None] = field(default_factory=dict)
 
     def carries(self, code: str | None) -> bool:
-        """Whether the view whose code is `code` stands in the version redrawn, and so is carried
-        from it."""
+        """Whether the view whose code is `code` is a kept one or stands in the version redrawn, and
+        so is carried as it was drawn there."""
+        return code in self.views
+
+    def redraws(self, code: str | None) -> bool:
+        """Whether the view whose code is `code` stands in the version redrawn."""
         return self.redraw is not None and code in self.redraw.views
 
     def part_name(self, element: Element) -> str:
@@ -104,10 +108,12 @@ def _asked(
     """What the request `data` of `product` asks, where its sketch has the versions `earlier`, and
     the notes whose numbers are `gone` are set aside."""
     noted = [note for _, note in sketch_versions.notes(held, earlier)] + requests.notes(data)
-    tree = _tree(held, product)
+    tree = element_values.of_product(held, product)
     named = _numbers(kinds.DRAWS.ids(data))
+    number = element_values.number(str(data["id"]))
+    anew = frozenset(_numbers(requests.drawn_anew(data)))
     return Asked(
-        number=_number(str(data["id"])),
+        number=number,
         storyboard=sketch_versions.purpose(held, data).get(requests.KIND) == requests.STORYBOARD,
         named=named,
         brought=frozenset().union(*(tree[each].branch for each in named if each in tree)),
@@ -122,9 +128,39 @@ def _asked(
             if _given(note) not in gone
         ),
         held=tree,
+        anew=anew,
         redraw=_redraw(data, earlier),
         aside=gone,
+        views=carried(drawn_on.known(held, product), tree, anew, number, earlier),
     )
+
+
+def carried(
+    views: Known,
+    tree: Mapping[int, Element],
+    anew: Collection[int],
+    request: int,
+    earlier: Sequence[Mapping[str, Any]],
+) -> dict[str, str | None]:
+    """Each view a page drawn for the request numbered `request` may carry, by its code, those the
+    last of the versions `earlier` places and those kept, with why it may not where that is so: one
+    that shows an element to be drawn `anew`, or that may stand in no new version. One drawn for
+    this very request, and kept since, is none it carried."""
+    last = sketches.parts(earlier[-1]) if earlier else []
+    placed = {part.view: last for part in last if part.view is not None}
+    for code, view in views.kept.items():
+        drawn_for = ids.read_view_code(code)
+        if drawn_for is not None and drawn_for.request != request:
+            placed.setdefault(code, sketches.parts(view.data))
+
+    def why_not(code: str, drawn: Sequence[Part]) -> str | None:
+        for number in sorted(anew):
+            if code in sketches.showing_views(drawn, number):
+                named = tree.get(number) or ids.drawn_number(number)
+                return f"it shows `{named}`, which the request asks to be drawn anew"
+        return may_stand.why_not(code, drawn, tree, views)
+
+    return {code: why_not(code, drawn) for code, drawn in placed.items()}
 
 
 def _redraw(data: Mapping[str, Any], earlier: Sequence[Mapping[str, Any]]) -> Redraw | None:
@@ -137,7 +173,6 @@ def _redraw(data: Mapping[str, Any], earlier: Sequence[Mapping[str, Any]]) -> Re
     return Redraw(
         version=number if isinstance(number, int) else len(earlier),
         views=frozenset(part.view for part in sketches.parts(last) if part.view is not None),
-        anew=frozenset(_numbers(requests.drawn_anew(data))),
         new_style=data.get(requests.NEW_STYLE) is True,
         names=sketch_versions.first_names(earlier),
     )
@@ -157,7 +192,7 @@ def when_saved(
     set aside only where they were by then. So a rename, a retirement, a move, a note set aside or a
     later version changes nothing a saved page is held to (DEC-002 point 11)."""
     then = {
-        _number(element_id): (
+        element_values.number(element_id): (
             elements.name_at(record.data, at),
             elements.retired_before(record.data, at),
         )
@@ -180,25 +215,6 @@ def when_saved(
     )
 
 
-def _tree(held: Holdings, product: str) -> dict[int, Element]:
-    """The elements of `product`, by their numbers."""
-    records = elements.of_product(held, product)
-    branches = {element_id: {_number(element_id)} for element_id in records}
-    for element_id in records:
-        for container in elements.containers(held, element_id):
-            branches[container].add(_number(element_id))
-    return {
-        _number(element_id): Element(
-            _number(element_id),
-            elements.name_of(record.data),
-            elements.is_retired(record.data),
-            frozenset(branches[element_id]),
-            frozenset(elements.former_names(record.data)),
-        )
-        for element_id, record in records.items()
-    }
-
-
 def _given(entry: Mapping[str, Any]) -> int:
     """The number the annotation or the note `entry` keeps, none being 0, which no page gives."""
     number = entry.get(requests.NUMBER)
@@ -206,12 +222,4 @@ def _given(entry: Mapping[str, Any]) -> int:
 
 
 def _numbers(element_ids: list[str]) -> tuple[int, ...]:
-    return tuple(_number(each) for each in element_ids)
-
-
-def _number(record_id: str) -> int:
-    """The number of the record whose id is `record_id`, which the location's files hold to its
-    form."""
-    numbered = ids.read_numbered(record_id)
-    assert numbered is not None, record_id
-    return numbered.number
+    return tuple(element_values.number(each) for each in element_ids)

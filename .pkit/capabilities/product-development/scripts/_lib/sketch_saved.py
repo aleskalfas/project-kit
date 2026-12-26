@@ -12,7 +12,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import layout, markup, sketch_marks, sketch_outside_checks, sketch_page, sketches
+from _lib import (
+    layout,
+    markup,
+    sketch_marks,
+    sketch_outside_checks,
+    sketch_page,
+    sketch_part_checks,
+    sketches,
+)
 from _lib import sketch_requests as requests
 from _lib.markup import Tag
 from _lib.model import Record
@@ -73,6 +81,7 @@ def _part(part: Tag) -> Part:
         within=tuple(within),
         frame=sketch_marks.number(frame.get(sketch_marks.FRAME)) if frame is not None else None,
         view=view.get(sketch_marks.VIEW) if view is not None else None,
+        beside=sketch_part_checks.marks_beside(part),
     )
 
 

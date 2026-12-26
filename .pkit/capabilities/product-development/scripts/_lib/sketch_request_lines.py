@@ -15,7 +15,7 @@ from _lib import element_lines, ids, kinds, layout, shaping, sketch_versions, sk
 from _lib import sketch_requests as requests
 from _lib.copies import line as _line
 from _lib.model import Holdings, Record
-from _lib.reading import as_list, as_text
+from _lib.reading import as_list, as_mapping, as_text
 from _lib.record_lines import count as _count
 
 
@@ -53,6 +53,7 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
         f"{request_id}  a request for a {purpose.get(requests.KIND, '')}, "
         f"{shaping.called(requests.state(data))}",
         *(_again(held, data) if requests.redraws(data) else _named(data)),
+        *_drawn_anew(data),
         *purpose_lines(held, purpose),
         "  elements to draw:",
     ]
@@ -79,9 +80,21 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
         kept = _count(len(as_list(start.get(requests.BROUGHT))), "element", "elements")
         lines.append(
             f"    {start.get(requests.SKETCHER, '')}{element_lines.because(start)}, with the words "
-            f"of {kept} as they stood"
+            f"of {kept} as they stood{_offered(start)}"
         )
     return lines
+
+
+def _offered(start: Mapping[str, Any]) -> str:
+    """The kept views the sketcher of `start` was offered, by their use."""
+    said = {requests.TO_PLACE: "to place", requests.TO_DRAW_FROM: "only to draw from"}
+    offered = [as_mapping(each) for each in as_list(start.get(requests.OFFERED))]
+    listed = [
+        f"{', '.join(codes)} {how}"
+        for use, how in said.items()
+        if (codes := [str(e.get("view")) for e in offered if e.get(requests.USE) == use])
+    ]
+    return f", and the kept views {'; '.join(listed)}" if listed else ""
 
 
 def _named(data: Mapping[str, Any]) -> list[str]:
@@ -99,19 +112,24 @@ def _again(held: Holdings, data: Mapping[str, Any]) -> list[str]:
         page = layout.sketch_page_path(sketch.rel, version if version != latest else None)
         lines.append(f"  that version's page: {page}")
     lines.append(f"  asks to change: {_asks(data)}")
-    for one in requests.changed(data):
-        words = _line(as_text(one.get(requests.WORDS)) or "")
-        views = ", ".join(map(str, as_list(one.get(requests.FROM))))
-        lines.append(f"  changed: {requests.CHANGES_ONE.said(one)}: {words}  (from {views})")
-    lines += [f"  drawn afresh: {each}" for each in kinds.AFRESH.ids(data)]
-    lines.append("  every other view of that version stays unchanged")
     for each in requests.looks(data):
-        name = requests.reason_name(str(each.get(requests.OF)), each.get(requests.NUMBER))
+        name = requests.reason_name(str(each.get(requests.OF)), requests.about(each))
         holds = each.get(requests.ANSWER) == requests.HOLDS
         said = "the drawing still holds for" if holds else "the drawing changes for"
         lines.append(f"  {said}: {name}")
     new = "the product's as it now stands" if data.get(requests.NEW_STYLE) else "that version's"
-    return [*lines, f"  style: {new}"]
+    return [*lines, "  every other view of that version stays unchanged", f"  style: {new}"]
+
+
+def _drawn_anew(data: Mapping[str, Any]) -> list[str]:
+    """The lines that say which elements the request `data` asks to be changed, and from which
+    views, and which to be drawn afresh."""
+    lines = []
+    for one in requests.changed(data):
+        words = _line(as_text(one.get(requests.WORDS)) or "")
+        views = ", ".join(map(str, as_list(one.get(requests.FROM))))
+        lines.append(f"  changed: {requests.CHANGES_ONE.said(one)}: {words}  (from {views})")
+    return [*lines, *(f"  drawn afresh: {each}" for each in kinds.AFRESH.ids(data))]
 
 
 def _brought(held: Holdings, data: Mapping[str, Any]) -> list[Mapping[str, Any]]:

@@ -19,9 +19,9 @@ element with its mark and what it is for, its open sketch requests, each with it
 serves and the latest start of a sketcher on it, its sketches, those set aside marked, and apart
 those saved unopened, each with why, its shaping, how many skeleton points and variations it holds
 and the open shaping points of the skeleton and of each variation tried, and each of its records
-that needs a look, a shaping point and a sketch among them, with why (DEC-001 point 5; DEC-002
-points 7 to 11; DEC-003 point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points 3, 5 and 6);
-read-only."""
+that needs a look, with why, its kept views and then its sketches last, in the order to draw them
+again (DEC-001 point 5; DEC-002 points 7 to 11; DEC-003 point 3; DEC-005 point 3; DEC-006 point 7;
+DEC-007 points 3, 5 and 6; DEC-008 point 7); read-only."""
 
 from __future__ import annotations
 

@@ -1,8 +1,10 @@
 """The pictures the check writes for a sketcher to look at (DEC-007 point 8; DEC-008 point 8), PNGs
 in `pictures/` of the sketcher's own folder, in place of those of an earlier run: one of each state,
 numbered in the order they were shown, and one of each new view beside those it followed, numbered
-in the page's order. Their names are made here, from what the page calls its states and its views.
-Two of those may read alike in a file's name, so the number is what keeps the names apart."""
+in the page's order. The pictures of a saved sketch or a kept view are written the same way, into a
+folder of their own (`pictures`). Their names are made here, from what the page calls its states and
+its views. Two of those may read alike in a file's name, so the number is what keeps the names
+apart."""
 
 from __future__ import annotations
 
@@ -58,11 +60,15 @@ def place(folder: Path) -> Path:
 def write(folder: Path, pictures: Sequence[Picture]) -> None:
     """Write `pictures` in their place in the sketcher's `folder`, once those of an earlier run are
     removed from it. Raises Refused as `place` does."""
-    into = place(folder)
+    write_into(place(folder), pictures)
+
+
+def write_into(into: Path, pictures: Sequence[Picture]) -> None:
+    """Write `pictures` into the folder `into`, once those of an earlier run are removed from it."""
     for earlier in into.glob("*.png"):
         earlier.unlink()
     if pictures:
-        into.mkdir(exist_ok=True)
+        into.mkdir(parents=True, exist_ok=True)
     for each in pictures:
         with (into / each.name).open("xb") as out:
             out.write(each.png)

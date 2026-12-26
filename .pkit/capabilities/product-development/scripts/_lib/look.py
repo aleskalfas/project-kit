@@ -19,11 +19,14 @@ UNREADABLE = fingerprint.UNREADABLE
 
 #: Why one asks for a look at a sketch: an element's words changed, it was retired, or moved to
 #: another container, or the question or the idea of what the sketch serves changed, or whether that
-#: is set aside (DEC-007 point 6).
+#: is set aside (DEC-007 point 6). Why one asks for a look at a sketch or a kept view alike: beside
+#: the first three, a kept view it rests on was retired, said as an element is, and the person
+#: marked it as broken by a change (DEC-008 point 7).
 WORDS_CHANGED = "words-changed"
 RETIRED = "retired"
 MOVED = "moved"
 SERVED_CHANGED = "served-changed"
+BROKEN = "broken"
 
 _SINCE_DRAWN = "since this was drawn or confirmed"
 
@@ -38,18 +41,22 @@ _SAID = {
     RETIRED: f"`{{}}` was retired {_SINCE_DRAWN}",
     MOVED: f"`{{}}` moved to another place in the element tree {_SINCE_DRAWN}",
     SERVED_CHANGED: f"what `{{}}` asks, or whether it is set aside, changed {_SINCE_DRAWN}",
+    BROKEN: "you marked `{}` as broken by a change",
 }
 
 
 @dataclass(frozen=True)
 class Look:
     """One record a judgement rests on that asks for a look at it, by its id, why, and where the
-    record that needs the look keeps, or would keep, its fingerprint, as a JSON Pointer."""
+    record that needs the look keeps, or would keep, its fingerprint, as a JSON Pointer; and, where
+    the person gave them, their words for it, `because`."""
 
     ground: str
     why: str
     place: str
+    because: str = ""
 
     def said(self) -> str:
         """The reason in words."""
-        return _SAID[self.why].format(self.ground)
+        because = f", because {self.because}" if self.because else ""
+        return f"{_SAID[self.why].format(self.ground)}{because}"
