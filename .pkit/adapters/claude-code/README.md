@@ -71,6 +71,7 @@ pkit:
         - "ADR-122#1"
         - "ADR-122#5"
         - ADR-123
+        - "ADR-124#9"
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"
@@ -123,6 +124,8 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
 ├── _sign_in_probe_*.py                # the parts that probe is built from, `_sign_in_probe_inside.py` the one it copies into each run
+├── probe-agent-start.py               # the probe of whether a grant holds an agent to the agents it names; a person runs it, never a test
+├── _start_probe_*.py                  # the parts that probe is built from
 ├── tool-access.json                   # Claude Code's keys for an agent's tool access, its names' forms, the built-in tools it knows, and the withheld entries it admits
 ├── harness-support.yaml               # how far Claude Code meets each harness requirement the core declares
 ├── permission-enforcement.yaml        # which permission dimensions this harness realizes, and via which layer
@@ -864,6 +867,30 @@ It makes a new scratch folder under `~/.cache` (or `--root`), outside every work
 The sessions it starts shorten the deadline of a held message through `CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS`, so a step waits a minute at most rather than five.
 
 It writes the harness's version and each measurement's result to `results.md` in the scratch folder, or to `--out`: a table of the results, then each measurement's findings and the evidence they rest on. In the file, `<scratch>` stands for the scratch folder and `~` for the home folder, the user's and the machine's names are replaced, and each listing leaves out the rows of sessions outside the probe. Read the results before posting them anywhere, since what the probe replaces is all it knows to replace. The scratch folder keeps the raw evidence as it was, so remove it once done. The results are recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->.
+
+### The probe of starting agents (`probe-agent-start.py`)
+
+An agent's grant may name the agents it may start, as `Agent(product-researcher)` does. This probe measures whether Claude Code then refuses every other, or takes the names and lets the agent start any agent all the same. The build of [ADR-124](../../../tech-docs/architecture/decisions/ADR-124-agent-point-candidates.md) starts with it, and its outcome says whether that build goes on (point 9 there).
+
+A person runs it, never a test. It starts real sessions, which sign in and spend, so it refuses to start unless given `--start-claude`, and it refuses inside an agent's run or a Claude Code session. Run without the flag, it only says what it would do. It needs `git`, and runs under the system's `python3`, 3.9 or later:
+
+```
+python3 .pkit/adapters/claude-code/probe-agent-start.py --start-claude
+```
+
+It runs 26 short sessions, one after another, and needs nothing of the person meanwhile. In each, an agent tries to start other agents, which only answer "ok". Each grant reaches the harness in the text the deploy or the runner would write. The probe measures three of the core's requirements:
+
+- **A session's agent** (`session-agent-start-narrowed`). Its grant names one agent, or two in one argument, with a comma and a space between them and with a comma alone. Each is measured for `Agent` and for the tool's older name `Task`, and by both routes: the copy the deploy writes, and the definition the runner passes on the command line. The agent tries each agent its grant names, one it does not name, and a call that names none, which starts the harness's default agent.
+- **A helper** (`helper-start-narrowed`). The same for a helper that another agent started, from its deployed copy.
+- **Which copy runs** (`started-agent-is-deployed`). An agent has a deployed copy, and another text of its name lies in the person's own agents folder, or in other files of the project's. The probe asks which one ran for the session's own agent, for one it started, and for one a started agent started.
+
+**How it observes them.** It reads the harness's own record of each session, never what a model said: the transcripts under the harness's `projects/` folder, each started agent's `.meta.json`, and the instructions each request carried. A start shows as a record of the agent that ran, and a refusal as an error whose words are of the agent asked for. Each kind of case has a control, the same session with no narrowing, or with no deployed copy. A case is `indeterminate`, never a pass, where its control did not work, the agent never tried a start, a call failed for another cause, or the record does not show the answer. The probe runs such a case once more.
+
+**What it prints.** It ends with one block to paste into [the Task's issue](https://github.com/aleskalfas/project-kit/issues/4060) <!-- unanchored: names the Task that records the run, a pointer and no statement of the system -->: the harness's version, the outcome, and each case with its answer and why. The outcome is `one name and several`, `one name only`, `not at all` or `mixed`, or none where an answer it rests on is indeterminate. The probe writes no answer to the support declaration and no declaration of tool access. It exits 0 where every case has an answer, whichever it is, 1 where one is indeterminate or something could not be removed, and 2 where it did not run.
+
+**What it leaves.** Nothing, stopped by Ctrl-C too. The sessions run in a scratch folder under `~/.cache` (or `--root`), which it removes. For two of them it puts files of its own names in the person's agents folder, never over a file there, and removes them after each. It has the harness purge what it recorded of the scratch folder, once a dry run shows that the purge reaches no other project, and names whatever it could not remove. The backups the harness makes of its own settings may name the scratch folder until the harness drops them. An end it cannot catch, such as `SIGKILL`, leaves all of these.
+
+`--model` sets the sessions' model, `sonnet` by default, and `--limit <seconds>` each session's limit, 300 by default.
 
 ### The declaration of a session (`session.yaml`)
 
