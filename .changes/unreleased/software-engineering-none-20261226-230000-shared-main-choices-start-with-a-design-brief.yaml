@@ -1,0 +1,11 @@
+component: software-engineering
+kind: none
+body: >
+  Design-ahead. DEC-020 decides that work whose pieces would share an open
+  main choice, or that changes a main choice of a standing brief, starts
+  with a design brief: an architecture record of one to three pages, with
+  pictures where they help, that holds the main choices, each with its
+  reason. The architect writes it, and the person alone accepts it, before
+  the work is sliced. DEC-003 and DEC-006 are refined to match. The
+  template, the example pictures, the check and the documents come in a
+  change of their own, with its changeset. Nothing you run changes yet.
