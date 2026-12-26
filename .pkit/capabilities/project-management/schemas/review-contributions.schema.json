@@ -63,6 +63,11 @@
             "description": "Required reviewer-agent name. Must correspond to a deployed agent file at `.claude/agents/<name>.md` (or wherever the harness deploys agents). Local-path only at v1 (per DEC-032 D2).",
             "type": "string",
             "minLength": 1
+          },
+          "readings": {
+            "description": "How many times the reviewer reads each change (DEC-106 point 1), 1 where left out. Its readings run side by side, each without the others' findings, and make its one verdict, which approves only where every reading approved. Where several rules require one reviewer of a change, the highest among them counts. A project's own number, `review.agents.readings` in its pm config, wins over it.",
+            "type": "integer",
+            "minimum": 1
           }
         }
       }

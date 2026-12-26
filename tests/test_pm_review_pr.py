@@ -624,6 +624,7 @@ def _wire_main(
         clone=None,
         issue=None,
         base_read=None,
+        own_folder="",
     ):
         invoked.append(name)
         if briefed is not None:

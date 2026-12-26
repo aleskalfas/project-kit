@@ -22,6 +22,7 @@ pkit:
         - "software-engineering:DEC-008"
         - "software-engineering:DEC-009"
         - "software-engineering:DEC-018"
+        - "software-engineering:DEC-019"
         - "software-engineering-python:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
@@ -31,6 +32,7 @@ pkit:
         - "project-management:DEC-060"
         - "project-management:DEC-065"
         - "project-management:DEC-091"
+        - "project-management:DEC-106"
         - COR-024
         - COR-050
         - COR-064
@@ -194,7 +196,7 @@ Without software-engineering, an agent you choose writes the code and people rev
 | Code reviewed for correctness and security | ✅ Where a person reviews each pull request | ✅ The same answer on each run, for what they cover, such as a token a secret scanner finds | ❌ Nothing reviews the code | ✅ Two reviewers, required on each pull request that changes code |
 | Answers checked by someone other than their writer | ✅ Where a person reads each reason | ❌ No tool reads them | ❌ Only their writer checks them | ✅ The `docs-reviewer` checks each one |
 | Setup | ✅ None | ❌ A tool for each check | ✅ One capability | ❌ A second capability, and where your conventions live |
-| Cost of each pull request | ✅ Nothing more | ✅ Seconds of CI | ✅ Its own reviewers alone | ❌ Up to three more reviewer runs each round, each of several minutes |
+| Cost of each pull request | ✅ Nothing more | ✅ Seconds of CI | ✅ Its own reviewers alone | ❌ Up to four more reviewer runs each round, each of several minutes |
 
 ### When you do not need it
 
@@ -236,7 +238,7 @@ flowchart TD
   - The reviewers of its change judge its design, and the `architect` agent judges it too where the change touches the big picture.
 - **The development process.** The software grows one piece of work at a time, one behaviour or several related ones, each working end to end when it lands. Each promised behaviour gets a test that runs it as a user or a caller would. The test fails, on what it checks, against the code as it stood before the piece. The piece is done once its tests pass on the code that lands and the change is reviewed ([the reference, "The development process"](../../../.pkit/capabilities/software-engineering/README.md#the-development-process)).
 - **The code-review panel.** Three reviewer agents, each with a remit of its own ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)):
-  - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces
+  - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces. It reads each change twice, in two runs that don't see each other, since one run misses faults the other finds. Both make its one verdict, and a fault either one blocks on blocks the change. A project that finds the second run too dear sets the number to one ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)).
   - `security-reviewer`: authentication, secrets on a command line or in a log, shell injection, cryptography, insecure defaults, cross-site attacks and dependencies
   - `docs-reviewer`: whether the documentation keeps up with the code, and the answers the change wrote
 - **When each is required.** In agent review mode, project-management's gate requires all three on a pull request whose diff changes code. It also requires `docs-reviewer` on each pull request whose closing issue has a `type`. The reference says which files count as code ([the reference, "When each reviewer is required"](../../../.pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required)). In human review mode, their verdicts only advise (project-management DEC-032).

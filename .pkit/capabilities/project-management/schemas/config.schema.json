@@ -276,6 +276,18 @@
               "enum": ["low", "medium", "high", "xhigh", "max"],
               "description": "Effort level every locally-registered reviewer reasons at (issue #1046): one uniform value, passed to the harness as `--effort`. Overridden by `PKIT_REVIEW_AGENT_EFFORT` and by `review-pr --effort`. Absent: the harness default applies."
             },
+            "readings": {
+              "type": "object",
+              "description": "How many times a local reviewer reads each change, by the reviewer's name (DEC-106): the project's own number, for a contributed reviewer or a registered one, which wins over the one its capability asks for, higher or lower. The readings run side by side, each without the others' findings, and make the reviewer's one verdict. A value that is no whole number of 1 or more fails the review. pre-check reports a reviewer nothing registers. Absent: the number the contributing capability asks for, else 1.",
+              "propertyNames": {
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
             "start_after_checks": {
               "type": "array",
               "description": "The checks that start the review, such as every check but the project's test suite, by the names the host reports them under (#2638). `land-work` starts the reviewers once each has passed and no check has failed, waits for the rest once the review has ended, and merges only with every check passed. A run with `--yes` or `--no-wait` starts them only once every check has passed. A check that was skipped did not pass, and neither did a name no check bears. Absent or empty: the reviewers start once every check has passed.",

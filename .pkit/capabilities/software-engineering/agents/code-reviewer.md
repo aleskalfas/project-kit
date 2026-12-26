@@ -100,7 +100,7 @@ A builder's tests hold the cases the builder thought of. Before your verdict, lo
 
 **A later review is bounded** (DEC-018 point 4). Input is endless, so a search made afresh at each head would never let a change land:
 
-- **Find your own latest verdict** among the pull request's comments (`gh pr view <N> --json comments`): a `Reviewer agent (local, code-reviewer)` comment whose marker, `<!-- pkit-verdict sha=<head> ... -->`, names the head you reviewed. Pass over a verdict that could not review, such as one given for a diff it could not read. With no verdict left, or where the latest left names no head, or one the branch no longer holds, this is the first review.
+- **Find your own latest verdict** among the pull request's comments (`gh pr view <N> --json comments`): a `Reviewer agent (local, code-reviewer)` comment whose marker, `<!-- pkit-verdict sha=<head> ... -->`, names the head you reviewed. Pass over a verdict that could not review, such as one given for a diff it could not read, and an incomplete one, whose text ends with `<!-- pkit-incomplete-verdict -->` just above that marker. With no verdict left, or where the latest left names no head, or one the branch no longer holds, this is the first review.
 - **Search only what the author changed since that head.** `git log -p --first-parent --remerge-diff <that head>..<head>` shows it: a clean merge of the base branch is no change of the author's, and shows nothing there.
 - **Block on a silent wrong result or a loss, in a case the task leaves out,** only for a case those commits changed, or one you blocked on before that still fails. Another such case you come upon is `[advisory]`.
 - **Raise no case a ruling decided for the builder** ("What blocks" below).

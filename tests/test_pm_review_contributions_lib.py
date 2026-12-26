@@ -369,6 +369,23 @@ def test_the_schema_reads_a_floor_as_the_parser_does(rc, floor, accepted) -> Non
     assert (errors == ()) is accepted
 
 
+@pytest.mark.parametrize(
+    ("readings", "accepted"), [(1, True), (3, True), (0, False), ("2", False), (None, False)]
+)
+def test_the_schema_reads_the_readings_as_the_parser_does(rc, readings, accepted) -> None:
+    import json
+
+    from jsonschema import Draft202012Validator
+
+    schema_path = SCRIPTS_DIR.parent / "schemas" / "review-contributions.schema.json"
+    validator = Draft202012Validator(json.loads(schema_path.read_text(encoding="utf-8")))
+    rule = {"floor": "touches-code", "reviewer": "r", "readings": readings}
+    data = {"schema_version": 1, "contributions": [rule]}
+    assert validator.is_valid(data) is accepted
+    _rules, errors = rc.parse_contributions(data, "cap")
+    assert (errors == ()) is accepted
+
+
 def test_parse_mixed_good_and_bad_rules(rc) -> None:
     data = {
         "contributions": [
