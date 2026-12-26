@@ -511,10 +511,10 @@ def test_a_number_of_readings_that_cannot_be_read_fails(pc, rc, monkeypatch, tmp
     _stub_collection(pc, rc, monkeypatch, _empty_collection(rc))
     repo = _repo_with_agents(tmp_path, "reviewer")
     results = pc._check_review_block(_with_readings({"reviewer": "two"}), _cap_root(repo))
-    (result,) = _about_readings(results)
-    assert result.status == "fail"
-    assert "`reviewer`" in result.detail
-    assert "project/config.yaml" in result.detail
+    found = _about_readings(results)
+    assert [result.status for result in found] == ["fail"]
+    assert "`reviewer`" in found[0].detail
+    assert "project/config.yaml" in found[0].detail
 
 
 def test_a_number_for_a_reviewer_nothing_registers_is_reported(
@@ -527,9 +527,9 @@ def test_a_number_for_a_reviewer_nothing_registers_is_reported(
     repo = _repo_with_agents(tmp_path, "reviewer", "design-reviewer")
     named = {"reviewer": 2, "design-reviewer": 1, "desing-reviewer": 3}
     results = pc._check_review_block(_with_readings(named), _cap_root(repo))
-    (result,) = _about_readings(results)
-    assert result.status == "warn"
-    assert "`desing-reviewer`" in result.detail
+    found = _about_readings(results)
+    assert [result.status for result in found] == ["warn"]
+    assert "`desing-reviewer`" in found[0].detail
 
 
 def test_numbers_for_registered_reviewers_pass(pc, rc, monkeypatch, tmp_path) -> None:

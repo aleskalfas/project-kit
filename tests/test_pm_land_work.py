@@ -6787,6 +6787,7 @@ def test_a_judged_block_two_readings_word_alike_is_contested_and_ruled_once(
     for verb in judged_verbs.values():
         monkeypatch.setattr(sys.modules[verb.run.__module__], "gh_run", run.github.gh)
     assert reading.review().exit_code == 0
+    assert [verdict.count(_JUDGED_FIRST) for verdict in reading.verdicts()] == [2]
     world = _Judged(run, judged_verbs)
     world.contest()
     world.rule("--for-builder")
