@@ -68,6 +68,7 @@ COMMANDS = (
     "element_new_scene",
     "element_rename",
     "element_retire",
+    "explore",
     "judge_study",
     "new_exploration",
     "new_choice",

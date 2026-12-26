@@ -1,0 +1,245 @@
+"""Everything the sketch explorer shows of a product, as one document of plain values
+(product-development DEC-007 points 3 to 6; DEC-008 point 1): its elements as a tree, its sketch
+requests, its sketches with each version, the views those place, each other record one of them
+names, what happened and what needs a look. It is gathered through the modules `show` and `status`
+read the product by, so the page never says otherwise than they do, and it is never stored.
+
+What the page shows, it finds here by its id, a view by its code. `elements`, `requests`, `sketches`
+and `views` hold their own by it, `others` the shaping points, product choices and other records
+named, and `roots` the elements nothing contains. `events` holds what happened, in order, and
+`looks` what needs a look, in the order `status` gives. `frames` holds the page each version and
+each view is shown by, in pieces, between which `shipped` stands: every page holds that same style
+and script, so the document holds them once."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+from typing import Any
+
+from _lib import (
+    elements,
+    explorer_history,
+    explorer_sketches,
+    ids,
+    kinds,
+    looks,
+    shaping,
+    sketch_page,
+)
+from _lib import sketch_requests as requests
+from _lib.explorer_sketches import Shown
+from _lib.model import Holdings, Record
+from _lib.reading import as_mapping, as_text
+
+#: Where a record of another kind keeps the words the page names it by, the first it has.
+_NAMED_BY = (shaping.QUESTION, "title", shaping.IDEA, "intended", "mechanism")
+
+#: What each element, by its id, is named or shown by.
+ByElement = Mapping[str, list[Any]]
+
+
+def of(root: Path, held: Holdings, product: str) -> dict[str, Any]:
+    """The document of `product`, one of those `held` in the project at `root`."""
+    shown = explorer_sketches.of_product(root, held, product)
+    tree = _elements(held, product, shown)
+    asked = {
+        request_id: _request(held, product, record)
+        for request_id, record in requests.of_product(held, product).items()
+    }
+    needing = looks_of(held, product)
+    shipped = sketch_page.shipped()
+    return {
+        "product": product,
+        "roots": [each for each, element in tree.items() if element["container"] is None],
+        "elements": tree,
+        "requests": asked,
+        "sketches": shown.sketches,
+        "views": shown.views,
+        "others": _others(held, tree, asked, needing),
+        "events": explorer_history.of_product(held, product),
+        "looks": needing,
+        "frames": {each: page.split(shipped) for each, page in shown.frames.items()},
+        "shipped": shipped,
+    }
+
+
+def looks_of(held: Holdings, product: str) -> list[dict[str, Any]]:
+    """What needs a look in `product`, in the order and the words `status` gives it. The page reads
+    it here alone, so whatever kind of record comes to need one shows once `looks` lists it."""
+    return [
+        {
+            "id": record_id,
+            "kind": ids.spoken(needs.kind),
+            "reasons": [look.said() for look in needs.looks],
+            "grounds": [look.ground for look in needs.looks],
+        }
+        for record_id, needs in looks.of_product(held, product).items()
+    ]
+
+
+def _present(held: Holdings, named: Iterable[str]) -> list[str]:
+    """The elements `named`, by whatever name, each once by its present id; one the location does
+    not hold by the id given."""
+    found = ((each, held.element(each)) for each in named)
+    present = (str(record.data["id"]) if record is not None else each for each, record in found)
+    return list(dict.fromkeys(present))
+
+
+# --- the elements -----------------------------------------------------------------------------
+
+
+def _elements(held: Holdings, product: str, shown: Shown) -> dict[str, dict[str, Any]]:
+    """The elements of `product`, each with what it contains and everything that names or shows it,
+    gathered in one pass over what does rather than one for each element."""
+    found = elements.of_product(held, product)
+    containers = {each: elements.container_of(held, record.data) for each, record in found.items()}
+    contains: dict[str, list[str]] = defaultdict(list)
+    for element_id, container in containers.items():
+        contains[container or ""].append(element_id)
+    views: dict[str, list[str]] = defaultdict(list)
+    for code, view in shown.views.items():
+        views[view["element"] or ""].append(code)
+    naming, asked_in = _naming(held, product), _asked_in(held, product)
+    notes, showing = _notes(held, product), _showing(shown)
+    return {
+        element_id: {
+            **_words(record.data),
+            "container": containers[element_id],
+            "contains": contains[element_id],
+            "views": views[element_id],
+            "shown_in": showing[element_id],
+            "notes": notes[element_id],
+            "asked_in": asked_in[element_id],
+            "named_by": naming[element_id],
+        }
+        for element_id, record in found.items()
+    }
+
+
+def _words(data: Mapping[str, Any]) -> dict[str, Any]:
+    """What the file of the element `data` says of it alone."""
+    stood = as_mapping(data.get(elements.STANDS_FOR))
+    return {
+        "name": elements.name_of(data),
+        "former_names": elements.former_names(data),
+        "mark": data.get(elements.MARK),
+        "retired": elements.is_retired(data),
+        "stands_for": elements.stood_said(stood) if stood else None,
+        "stands_for_id": next(iter(kinds.STANDS_FOR.ids(stood)), None),
+        "purpose": as_text(data.get(elements.PURPOSE)),
+        "how_it_works": as_text(data.get(elements.HOW_IT_WORKS)),
+    }
+
+
+def _naming(held: Holdings, product: str) -> ByElement:
+    """The shaping points, first, and the product choices that name each element."""
+    found: dict[str, list[Any]] = defaultdict(list)
+    for kind in (ids.SHAPING_POINT_NAMESPACE, ids.CHOICE_NAMESPACE):
+        for record_id, record in held.of_product(product, kind).items():
+            for element_id in _present(held, kinds.CONCERNS.ids(record.data)):
+                found[element_id].append(record_id)
+    return found
+
+
+def _asked_in(held: Holdings, product: str) -> ByElement:
+    """The requests that name each element to draw it."""
+    found: dict[str, list[Any]] = defaultdict(list)
+    for request_id, record in requests.of_product(held, product).items():
+        for element_id in _present(held, kinds.DRAWS.ids(record.data)):
+            found[element_id].append(request_id)
+    return found
+
+
+def _notes(held: Holdings, product: str) -> ByElement:
+    """The behaviour notes that name each element, each by its request and its place there."""
+    found: dict[str, list[Any]] = defaultdict(list)
+    for request_id, record in requests.of_product(held, product).items():
+        for at, note in enumerate(requests.notes(record.data)):
+            for element_id in _present(held, kinds.INVOLVES.ids(note)):
+                found[element_id].append({"request": request_id, "at": at})
+    return found
+
+
+def _showing(shown: Shown) -> ByElement:
+    """The versions that show each element, each sketch's latest first, with the parts that do, as
+    each is cited."""
+    found: dict[str, list[Any]] = defaultdict(list)
+    for sketch in shown.sketches.values():
+        for version in reversed(sketch["versions"]):
+            parts: dict[str, list[str]] = defaultdict(list)
+            for part in version["parts"]:
+                parts[part["element"] or ""].append(part["cited"])
+            latest = version is sketch["versions"][-1]
+            for element_id, cited in parts.items():
+                place = {"version": version["id"], "latest": latest, "parts": cited}
+                found[element_id].append(place)
+    return found
+
+
+# --- the requests, and whatever else is named --------------------------------------------------
+
+
+def _request(held: Holdings, product: str, record: Record) -> dict[str, Any]:
+    data = record.data
+    asked = _present(held, kinds.DRAWS.ids(data))
+    brought = requests.brought(held, product, data)
+    return {
+        "slug": as_text(data.get(requests.SKETCH_SLUG)),
+        "kind": data.get(requests.KIND),
+        "question": as_text(data.get(requests.QUESTION)),
+        "serves": requests.served(data),
+        "state": requests.state(data),
+        "elements": asked,
+        "brings": [each for each in brought if each not in asked],
+        "annotations": [_numbered(each) for each in requests.annotations(data)],
+        "notes": [
+            {**_numbered(each), "elements": _present(held, kinds.INVOLVES.ids(each))}
+            for each in requests.notes(data)
+        ],
+        "made": [
+            ids.version_cited(sketch, state.entry.get(requests.VERSION, ""))
+            for state in shaping.states(data)
+            for sketch in requests.MADE_IN.ids(state.entry)
+        ],
+    }
+
+
+def _numbered(entry: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "number": entry.get(requests.NUMBER),
+        "words": as_text(entry.get(requests.WORDS)),
+    }
+
+
+def _others(
+    held: Holdings,
+    tree: Mapping[str, Mapping[str, Any]],
+    asked: Mapping[str, Mapping[str, Any]],
+    needing: Iterable[Mapping[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """Each record that is no element, request or sketch and that one of them, or what needs a look,
+    names: its kind, the words the page names it by, its state, and the elements it concerns."""
+    named = [
+        *(each for element in tree.values() for each in element["named_by"]),
+        *(element["stands_for_id"] for element in tree.values()),
+        *(request["serves"] for request in asked.values()),
+        *(each for look in needing for each in (look["id"], *look["grounds"])),
+    ]
+    shown = (ids.ELEMENT_NAMESPACE, ids.SKETCH_REQUEST_NAMESPACE, ids.SKETCH_NAMESPACE)
+    found: dict[str, dict[str, Any]] = {}
+    for record_id in dict.fromkeys(each for each in named if each):
+        hit = held.find(record_id)
+        if hit is None or hit.kind in shown:
+            continue
+        data = hit.record.data
+        state = shaping.latest(data)
+        words = (as_text(data.get(key)) for key in _NAMED_BY)
+        found[record_id] = {
+            "kind": ids.spoken(hit.kind),
+            "words": next((each for each in words if each), None),
+            "state": shaping.called(state.name) if state is not None else None,
+            "concerns": _present(held, kinds.CONCERNS.ids(data)),
+        }
+    return found
