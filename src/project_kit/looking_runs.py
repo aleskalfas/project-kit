@@ -96,15 +96,18 @@ def _copy(file: Handed, target: Path) -> None:
         if file.source.is_symlink():
             raise Refused(f"{shown} is a symbolic link, not a regular file") from exc
         raise Refused(f"{shown} cannot be read: {exc.strerror or exc}") from exc
-    if not stat.S_ISREG(os.fstat(handle).st_mode):
+    try:
+        if not stat.S_ISREG(os.fstat(handle).st_mode):
+            raise Refused(f"{shown} is not a regular file")
+        with (
+            os.fdopen(handle, "rb", closefd=False) as reader,
+            os.fdopen(os.open(target, _WRITE_FLAGS, 0o600), "wb") as writer,
+        ):
+            shutil.copyfileobj(reader, writer)
+    except OSError as exc:
+        raise Refused(f"{shown} cannot be copied: {exc.strerror or exc}") from exc
+    finally:
         os.close(handle)
-        raise Refused(f"{shown} is not a regular file")
-    with os.fdopen(handle, "rb") as reader:
-        try:
-            with os.fdopen(os.open(target, _WRITE_FLAGS, 0o600), "wb") as writer:
-                shutil.copyfileobj(reader, writer)
-        except OSError as exc:
-            raise Refused(f"{shown} cannot be copied: {exc.strerror or exc}") from exc
 
 
 @dataclass(frozen=True)

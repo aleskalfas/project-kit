@@ -797,9 +797,10 @@ def agents_run(
     `excluded` (the commands run outside the sandbox), and `refusal_cause`
     (`run-folder` where the backbone's folder for the run cannot be made or
     written, else null), and `withheld` (why a looking run's answer is not
-    handed back, else null). Without it, the agent's output, and on standard
-    error how the run ended, and for a confined run the check and the
-    excluded commands.
+    handed back, else null; `refused_calls` and `diagnostics` may still hold a
+    stranger's words, so read them as such too). Without it, the agent's
+    output, and on standard error how the run ended, and for a confined run the
+    check and the excluded commands.
 
     Exit 0 when the harness finished and exited 0; 1 on any other ending, and
     where a looking run's answer is withheld; 2 on a usage error. A caller decides
@@ -867,7 +868,8 @@ def agents_run(
 
 def _handed(look: str) -> agent_runs.Handed:
     """The file a --look option of `agents run` hands over. Its path is made absolute and
-    no link in it is followed, so a link is refused as one."""
+    not resolved, so a file that is itself a link is refused as one. A link among the
+    folders above it is followed."""
     name, separator, file = look.partition("=")
     if not (name and separator and file):
         raise click.UsageError(f"--look {look!r} is not NAME=FILE.")
