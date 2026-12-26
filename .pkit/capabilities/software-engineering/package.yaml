@@ -21,6 +21,10 @@ commands:
     script: scripts/check-settings.py
     help: "The software-engineering:settings validator (DEC-005 point 9): a warning for each tool of an installed bundle that takes a line where no configuration file the repository tracks under the tool's names names the bundle's settings file, with the line to add and where, and for each entry of the floor's project file that gives no reason. Reads the text only; never runs a bundle. --json prints the findings document `pkit validate` reads. A query: read-only, offline; `pkit sync` provisions its dependencies."
     query-contract: true
+  check-briefs:
+    script: scripts/check-briefs.py
+    help: "The software-engineering:briefs validator (DEC-020 point 2): an error for each way a design brief, a decision record whose front matter carries `design-brief: true`, breaks its form. It is over three pages, counted as 1,450 words from its opening to the end of its Rationale, each picture counting as 200, or its opening holds more than 250; it lacks a section, the main picture or the line that keeps its acceptance for the person; or a picture of its is a shipped example unchanged. Reads the project's own records in the working tree, committed or not, and skips a superseded brief. Prints each brief it read with its size, so a brief it does not name lacks the field. Exits 1 where a brief breaks its form; --json prints the findings document `pkit validate` reads, and exits 0. A query: read-only, offline; `pkit sync` provisions its dependencies, so it needs uv on PATH."
+    query-contract: true
   read-floor:
     script: scripts/read-floor.py
     help: "Read the floor's project file (DEC-005 point 8) from its text on standard input, and answer it as JSON: {\"floor\": <its content>}, or {\"problem\": <why it cannot be read>} where the text is not YAML or holds a value JSON does not hold. The floor's check, which runs under the bare python3 to keep the active environment, reads the file through it. --json prints that answer; without it, one line. A query: read-only, offline; `pkit sync` provisions its dependencies, so it needs uv on PATH."
@@ -34,12 +38,17 @@ commands:
     help: "The floor's check at project-management's landing (DEC-005 point 2; project-management DEC-089 point 2): the command this capability's entry of pkit::work-tracking:landing-checks names, which the backbone's means runs from the root of the tree the landing command runs in. Reads {\"base\", \"head\"}, two full commit ids, on standard input; runs the floor's check on the head as a commit against the base's tip, with the bundles and tools installed in that tree; prints {\"findings\": [...]}, the floor's findings in the point's form, each bundle as the finding's part. Exits 0 whenever it ran the check, whatever it found; 2 on input it cannot read. Writes only its own folder in the agent workspace, as the floor's check does, and removes it when it ends."
     query-contract: true
 
-# The `software-engineering:settings` member of `pkit validate` (COR-055 point 3):
+# The members of `pkit validate` this capability registers (COR-055 point 3).
+# `software-engineering:settings`:
 # where the project's configuration does not extend a bundle's settings
 # (DEC-005 point 9), at a severity that never fails.
+# `software-engineering:briefs`: how a design brief breaks its form, which fails (DEC-020
+# point 2).
 validators:
   settings:
     command: check-settings
+  briefs:
+    command: check-briefs
 
 # Connection points (COR-053): the roles this capability provides, the floor's slot
 # it defines under the first (DEC-005 point 4), and the point of pages and the

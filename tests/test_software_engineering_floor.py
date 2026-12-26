@@ -118,7 +118,7 @@ def test_software_engineering_provides_the_role_and_defines_the_floors_slot() ->
     assert package["commands"]["check"]["script"] == "scripts/check.py"
     assert "query-contract" not in package["commands"]["check"]
     assert package["commands"]["check-settings"]["query-contract"] is True
-    assert package["validators"] == {"settings": {"command": "check-settings"}}
+    assert package["validators"]["settings"] == {"command": "check-settings"}
 
 
 def test_the_backbone_reads_the_marks_of_a_command_an_entry_names() -> None:
