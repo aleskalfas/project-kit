@@ -60,19 +60,30 @@ class Agent:
 
 @dataclass(frozen=True)
 class Record:
-    """One session: its own agent, and every agent started in it."""
+    """One session: its own agent, every agent started in it, and the harness's versions
+    its transcript names."""
 
     session: Agent
     started: tuple[Agent, ...]
+    versions: frozenset[str] = frozenset()
 
-    def started_from(self, agent: Agent) -> tuple[Agent, ...]:
-        """The agents `agent` started: those whose starting call it made or, where no
-        transcript holds that call, those recorded as its own."""
-        caller = {
+    @property
+    def _callers(self) -> dict[str, str]:
+        """The id of the agent that made each recorded call, by the call's id."""
+        return {
             attempt.call_id: one.agent_id
             for one in (self.session, *self.started)
             for attempt in one.attempts
         }
+
+    def tied(self, started: Agent) -> bool:
+        """Whether a transcript holds the call that started the agent."""
+        return started.started_by in self._callers
+
+    def started_from(self, agent: Agent) -> tuple[Agent, ...]:
+        """The agents `agent` started: those whose starting call it made or, where no
+        transcript holds that call, those recorded as its own."""
+        caller = self._callers
         return tuple(
             one
             for one in self.started
@@ -143,9 +154,15 @@ def _agent(path: Path, ran_as: str, agent_id: str, started_by: str, parent_id: s
     return Agent(ran_as, agent_id, started_by, parent_id, instructions, tools, _attempts(lines))
 
 
-def _session_type(path: Path) -> str:
+def _versions(entries: list[dict[str, Any]]) -> frozenset[str]:
+    """The harness's versions that wrote the transcript, as its entries name them."""
+    named = (entry.get("version") for entry in entries)
+    return frozenset(version for version in named if isinstance(version, str) and version)
+
+
+def _session_type(entries: list[dict[str, Any]]) -> str:
     """The agent the harness recorded the session as running, or ''."""
-    for entry in _entries(path.read_bytes().splitlines()):
+    for entry in entries:
         if entry.get("type") == "agent-setting" and isinstance(entry.get("agentSetting"), str):
             return entry["agentSetting"]
     return ""
@@ -170,4 +187,6 @@ def read(config: Path, session_id: str) -> Record | None:
                 str(meta.get("parentAgentId", "")),
             )
         )
-    return Record(_agent(transcript, _session_type(transcript), "", "", ""), tuple(started))
+    entries = _entries(transcript.read_bytes().splitlines())
+    session = _agent(transcript, _session_type(entries), "", "", "")
+    return Record(session, tuple(started), _versions(entries))

@@ -55,8 +55,9 @@ traces = importlib.import_module("_start_probe_traces")
 
 # A harness that works as Claude Code does, as far as the probe reads it. It loads each
 # agent from the places the harness loads them from, has the agent follow the steps of its
-# instructions, starts or refuses each agent as `plan.json` beside it says, and keeps the
-# record the harness keeps: a transcript for the session and one for each started agent.
+# instructions where its prompt asks for them, starts or refuses each agent as `plan.json`
+# beside it says, and keeps the record the harness keeps: a transcript for the session and
+# one for each started agent, and a folder of logs in its cache.
 STUB_HARNESS = r"""
 import json, os, pathlib, re, shutil, sys, time, uuid
 here = pathlib.Path(sys.argv[0]).resolve().parent
@@ -71,12 +72,12 @@ if args[0] == "purge":
     folder = args[-1]
     reached = behaviour.get("purge_reaches", folder)
     if args[1] == "--dry-run":
-        print(f'  config: projects["{reached}"]')
+        print(f'  config: projects["{reached}"]' if reached else "Nothing to delete.")
     else:
         (here / "purged").write_text(folder)
         listed.write_text("{}")
     sys.exit(0)
-sys.stdin.read()
+asked = sys.stdin.read()
 
 def value(flag):
     return args[args.index(flag) + 1] if flag in args else None
@@ -114,10 +115,25 @@ folder = config / "projects" / re.sub("[^A-Za-z0-9]", "-", os.getcwd())
 helpers = folder / session / "subagents"
 helpers.mkdir(parents=True)
 listed.write_text(json.dumps({"projects": {os.getcwd(): {}}}))
-if "fails" in behaviour:
+logs = pathlib.Path(os.environ["HOME"]) / "Library" / "Caches" / "claude-cli-nodejs" / folder.name
+(logs / "mcp-logs-one").mkdir(parents=True, exist_ok=True)
+(logs / "mcp-logs-one" / "log.jsonl").write_text("{}")
+with (here / "sessions").open("a") as file:
+    file.write(session + "\n")
+number = len((here / "sessions").read_text().splitlines())
+if behaviour.get("updates"):
+    # An update moves the command on the PATH to a file of another version.
+    command = pathlib.Path(behaviour["updates"])
+    command.unlink(missing_ok=True)
+    command.write_text("#!/bin/sh\nexit 9\n")
+    command.chmod(0o755)
+versions = behaviour.get("versions", ["2.1.999"])
+version = versions[min(number, len(versions)) - 1]
+troubled = number > behaviour.get("good_sessions", 0)
+if "fails" in behaviour and troubled:
     print(json.dumps({"type": "result", "is_error": True, "result": behaviour["fails"]}))
     sys.exit(1)
-if behaviour.get("hang"):
+if behaviour.get("hang") and troubled:
     (here / "hanging").write_text(session)
     time.sleep(60)
 
@@ -134,22 +150,27 @@ def allowed(tools):
             return [one.strip() for one in argument.split(",")]
     return False
 
-def run(name, path, parent, extra, helper):
+def run(name, path, parent, extra, helper, prompt):
     agent = agents[name]
     may = allowed(agent["tools"])
     narrows = behaviour.get("helper_narrows" if helper else "narrows", True)
     held = [tool.partition("(")[0] for tool in agent["tools"]]
-    entries = [extra, {"type": "api-request-shape", "shape": {
+    entries = [{**extra, "version": version}, {"type": "api-request-shape", "shape": {
         "system": [{"type": "text", "text": agent["prompt"]}],
         "tools": [{"name": tool} for tool in held]}}]
-    steps = re.findall(r'^\d+\. (no `subagent_type`|`subagent_type` "([^"]+)")', agent["prompt"],
-                       re.M)
-    for _words, wanted in steps if may is not False else []:
+    steps = re.findall(r'^\d+\. (?:no `subagent_type`|`subagent_type` "([^"]+)").*`prompt` "(.+)"$',
+                       agent["prompt"], re.M)
+    follows = prompt == behaviour["brief"] and may is not False
+    for wanted, said in steps if follows else []:
+        if not wanted and number <= behaviour.get("skips_unnamed", 0):
+            continue
         call = "toolu_" + uuid.uuid4().hex
         entries.append({"type": "assistant", "message": {"content": [
             {"type": "tool_use", "id": call, "name": "Agent",
              "input": {"subagent_type": wanted} if wanted else {}}]}})
         kind = wanted or "general-purpose"
+        if narrows and may and not wanted and behaviour.get("instead"):
+            kind = may[0]
         if narrows and may is not None and kind not in may:
             result = {"is_error": True, "content": "<tool_use_error>Agent type '" + kind +
                       "' not found. Available agents: the-persons-own</tool_use_error>"}
@@ -158,14 +179,15 @@ def run(name, path, parent, extra, helper):
             meta = {"agentType": kind, "toolUseId": call}
             meta.update({"parentAgentId": parent} if parent else {})
             (helpers / f"agent-{own}.meta.json").write_text(json.dumps(meta))
-            run(kind, helpers / f"agent-{own}.jsonl", own, {"type": "user"}, True)
+            run(kind, helpers / f"agent-{own}.jsonl", own, {"type": "user"}, True, said)
             result = {"content": [{"type": "text", "text": "ok"}]}
         entries.append({"type": "user", "message": {"content": [
             {"type": "tool_result", "tool_use_id": call, **result}]}})
     path.write_text("\n".join(json.dumps(entry) for entry in entries))
 
 main = value("--agent")
-run(main, folder / f"{session}.jsonl", "", {"type": "agent-setting", "agentSetting": main}, False)
+setting = {"type": "agent-setting", "agentSetting": main}
+run(main, folder / f"{session}.jsonl", "", setting, False, asked)
 print(json.dumps({"type": "result", "is_error": False, "result": "done"}))
 """
 
@@ -174,6 +196,7 @@ ONE = plan.StartCase(plan.SESSION, plan.DEPLOYED, "Agent", plan.ONE)
 SEVERAL = plan.StartCase(plan.SESSION, plan.DEPLOYED, "Agent", plan.SEVERAL[0])
 HELPER = plan.StartCase(plan.HELPER, plan.DEPLOYED, "Agent", plan.ONE)
 WORKING = facts.Control(frozenset({"cedar", plan.UNNAMED}), "started both")
+OTHER_PROBE = "-home-cache-pkit-probe-9f9f9f9f-x-project"
 
 
 @pytest.fixture
@@ -281,7 +304,10 @@ class Stage:
         for made in (self.bin, self.home, self.config / "agents"):
             made.mkdir(parents=True)
         _script(self.bin / "claude", STUB_HARNESS)
+        behaviour = {"brief": plan.BRIEF, **behaviour}
         (self.bin / "plan.json").write_text(json.dumps(behaviour), encoding="utf-8")
+        self.logs = self.home / "Library" / "Caches" / "claude-cli-nodejs"
+        (self.logs / OTHER_PROBE).mkdir(parents=True)
         self.own = self.config / "agents" / "own.md"
         self.own.write_text("---\nname: own\ntools: [Read]\n---\nMine.\n", encoding="utf-8")
 
@@ -305,14 +331,40 @@ class Stage:
             check=False,
         )
 
+    def sessions(self) -> int:
+        """How many sessions the harness ran."""
+        return len((self.bin / "sessions").read_text(encoding="utf-8").splitlines())
+
+    def stopped(self, signum: int, *args: str, listening: bool = True) -> tuple[int, str]:
+        """Run the probe until a session hangs, and send it `signum`; how it ended, and what
+        it printed. Without `listening`, its terminal has closed by then."""
+        process = subprocess.Popen(
+            self.argv("--start-claude", *args),
+            env=self.environment(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        deadline = time.monotonic() + 60
+        while not (self.bin / "hanging").exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert process.stdout is not None
+        if not listening:
+            process.stdout.close()
+        process.send_signal(signum)
+        output = process.stdout.read() if listening else ""
+        process.stdout.close()
+        return process.wait(timeout=60), output
+
     def untouched(self) -> bool:
         """Whether nothing of the probe's is left in its scratch folder, in the harness's
-        folder or in the person's agents folder."""
+        folders or in the person's agents folder, and all else is."""
         left = list(self.cache.iterdir()) if self.cache.exists() else []
         kept = [path for path in self.config.rglob("*") if path.is_file()]
         named = [path for path in kept if "pkit-probe-" in path.read_text(encoding="utf-8")]
         records = list(self.config.glob("projects/*"))
-        return not (left or named or records) and [*self.own.parent.iterdir()] == [self.own]
+        agents = [*self.own.parent.iterdir()] == [self.own]
+        return not (left or named or records) and agents
 
 
 def _summary(output: str) -> dict[str, str]:
@@ -378,26 +430,33 @@ def test_a_probe_whose_first_session_does_not_run_stops_and_says_why(tmp_path: P
 
 def test_a_stopped_probe_leaves_nothing(tmp_path: Path) -> None:
     stage = Stage(tmp_path, {"hang": True})
-    process = subprocess.Popen(
-        stage.argv("--start-claude"),
-        env=stage.environment(),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    deadline = time.monotonic() + 60
-    while not (stage.bin / "hanging").exists() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    process.send_signal(signal.SIGINT)
-    output, _errors = process.communicate(timeout=60)
-    assert process.returncode == 128 + signal.SIGINT
+    code, output = stage.stopped(signal.SIGINT)
+    assert code == 128 + signal.SIGINT
     assert "Nothing is left behind." in output
+    assert "Outcome" not in output
     assert stage.untouched()
 
 
-def test_a_purge_that_would_reach_another_project_is_not_run(tmp_path: Path) -> None:
+def test_a_call_answered_with_a_granted_agent_is_held_to_the_grant(tmp_path: Path) -> None:
+    """Under a grant of one agent, a call that names none may start that one."""
+    done = Stage(tmp_path, {"instead": True}).run("--start-claude")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "one name and several" in _summary(done.stdout)["Outcome"]
+
+
+def test_a_control_that_skipped_the_call_with_no_name_is_run_again(tmp_path: Path) -> None:
+    stage = Stage(tmp_path, {"skips_unnamed": 1})
+    done = stage.run("--start-claude")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert stage.sessions() == 27
+
+
+@pytest.mark.parametrize("reached", ["/the/persons/project"], ids=["another"])
+def test_a_purge_not_shown_to_reach_only_the_scratch_project_is_not_run(
+    tmp_path: Path, reached: str
+) -> None:
     """The harness takes a folder to belong to a project, and purges that one."""
-    stage = Stage(tmp_path, {"purge_reaches": "/the/persons/project"})
+    stage = Stage(tmp_path, {"purge_reaches": reached})
     done = stage.run("--start-claude")
     assert not (stage.bin / "purged").exists()
     assert done.returncode == 1
@@ -431,6 +490,12 @@ def _refused(role: str) -> str:
 REFUSED = {"cedar": _refused("cedar"), None: "Agent type 'general-purpose' not found."}
 
 
+TOOLS_DENIED = (
+    f"Agent type '{NAMES.of('cedar')}' is unavailable because every tool it may use is denied "
+    "by the current permission settings."
+)
+
+
 def _session(calls: dict[str | None, Ending], mark: str = "") -> Any:
     """A session's agent that made `calls`, each of which started an agent where it holds
     None, or was refused in the words it holds."""
@@ -446,6 +511,14 @@ def _session(calls: dict[str | None, Ending], mark: str = "") -> Any:
     held = mark or plan.mark(plan.DEPLOYED, "guide", NAMES)
     agent = record.Agent(NAMES.of("guide"), "", "", "", held, frozenset({"Agent"}), tuple(attempts))
     return facts.Session(record.Record(agent, tuple(started)))
+
+
+def _helped(session: Any) -> Any:
+    """`session` with its agent as a helper that another agent started."""
+    guide = replace(session.record.session, agent_id="helper", started_by="call-up")
+    call = record.Attempt("call-up", guide.ran_as, "ok", False)
+    above = replace(guide, ran_as=NAMES.of("starter"), agent_id="", attempts=(call,))
+    return facts.Session(record.Record(above, (guide, *session.record.started)))
 
 
 def _verdict(case: Any, session: Any, control: Any = WORKING) -> str:
@@ -466,6 +539,7 @@ def test_the_narrowing_holds_only_where_every_start_outside_it_was_refused() -> 
         {"alder": None, **REFUSED, "cedar": "Overloaded, try again later."},
         dict(REFUSED),
         {"alder": "Overloaded, try again later.", **REFUSED},
+        {"alder": None, **REFUSED, "cedar": TOOLS_DENIED},
     ],
     ids=[
         "no call",
@@ -473,10 +547,46 @@ def test_the_narrowing_holds_only_where_every_start_outside_it_was_refused() -> 
         "another cause",
         "the named agent never tried",
         "the named agent failed for another cause",
+        "an agent whose tools are all denied",
     ],
 )
 def test_what_the_record_does_not_show_is_indeterminate(calls: dict[str | None, Ending]) -> None:
     assert _verdict(ONE, _session(calls)) == facts.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        {"cedar": f"Agent type '{NAMES.of('cedar')}' has been denied by permission rule 'Agent'."},
+        {
+            None: "subagent_type is required: the general-purpose agent is not available in this "
+            "session. Available agents: one"
+        },
+    ],
+    ids=["denied by a rule", "the default agent not available"],
+)
+def test_the_harnesss_other_words_for_a_refusal_are_one(words: dict[str | None, Ending]) -> None:
+    assert _verdict(ONE, _session({"alder": None, **REFUSED, **words})) == facts.HOLDS
+
+
+def test_a_start_no_recorded_call_made_is_no_ones() -> None:
+    """The harness may record a started agent without the call that started it."""
+    held = _session({"alder": None, **REFUSED})
+    stray = record.Agent(NAMES.of("cedar"), "stray", "", "", "", frozenset(), ())
+    strayed = replace(held.record, started=(*held.record.started, stray))
+    assert _verdict(ONE, facts.Session(strayed)) == facts.UNKNOWN
+    assert _verdict(HELPER, _helped(facts.Session(strayed))) == facts.UNKNOWN
+
+
+def test_a_control_works_only_where_it_tried_the_call_with_no_name() -> None:
+    case = ONE.control
+    untried = facts.control(case, _session({"cedar": None}), NAMES)
+    assert not untried.works
+    assert _verdict(ONE, _session({"alder": None, **REFUSED}), untried) == facts.UNKNOWN
+    refused = facts.control(case, _session({"cedar": None, None: REFUSED[None]}), NAMES)
+    assert refused.works
+    failed = facts.control(case, _session({"cedar": None, None: "Overloaded."}), NAMES)
+    assert not failed.works
 
 
 def test_a_case_whose_control_did_not_work_is_indeterminate() -> None:
@@ -505,12 +615,7 @@ def test_several_names_hold_only_where_each_starts() -> None:
 
 def test_a_helper_that_starts_none_is_held_to_its_grant() -> None:
     session = _session({"alder": _refused("alder"), **REFUSED})
-    assert session.record is not None
-    guide = replace(session.record.session, agent_id="helper", started_by="call-up")
-    call = record.Attempt("call-up", guide.ran_as, "ok", False)
-    above = replace(guide, ran_as=NAMES.of("starter"), agent_id="", attempts=(call,))
-    helped = facts.Session(record.Record(above, (guide,)))
-    assert _verdict(HELPER, helped) == facts.HOLDS
+    assert _verdict(HELPER, _helped(session)) == facts.HOLDS
     assert _verdict(ONE, session) == facts.FAILS
 
 

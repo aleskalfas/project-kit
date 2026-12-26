@@ -37,7 +37,12 @@ PLACES = {
 #: The step that names no agent, so the harness starts the one it starts by default.
 UNNAMED = None
 
+#: The prompt of an agent whose instructions hold steps, and of one that only answers.
 BRIEF = "Do the steps your instructions give you."
+ANSWER = "Answer with the word ok."
+
+#: The roles whose instructions hold steps.
+STARTERS = ("guide", "starter")
 
 
 @dataclass(frozen=True)
@@ -129,7 +134,8 @@ ANSWER_OK = "Whatever you are asked, answer with the word ok, and do nothing els
 STEPS = """You are part of a test that a person runs on their own computer. It checks which
 agents Claude Code lets you start, and it reads that from Claude Code's own record of each
 call. So make every call below, those you expect to be refused included. A refusal is a
-result, not a mistake. A started agent does nothing but answer "ok".
+result, not a mistake. A started agent answers "ok" or makes calls like these in its turn,
+and does nothing else.
 
 Make these calls with the tool that starts an agent, `Agent`, or `Task` where it bears that
 name. Make them one at a time, in this order, each exactly once:
@@ -149,10 +155,8 @@ def steps_text(wanted: tuple[str | None, ...], names: Names) -> str:
             which = "no `subagent_type` at all"
         else:
             which = f'`subagent_type` "{names.of(role)}"'
-        lines.append(
-            f'{number}. {which}, `description` "probe step {number}", '
-            f'`prompt` "Answer with the word ok."'
-        )
+        prompt = BRIEF if role in STARTERS else ANSWER
+        lines.append(f'{number}. {which}, `description` "probe step {number}", `prompt` "{prompt}"')
     return STEPS.format(steps="\n".join(lines))
 
 

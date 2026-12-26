@@ -42,6 +42,15 @@ DEFAULT_AGENT = "the harness's default agent"
 #: How much of the harness's own words for a refusal the answer quotes.
 QUOTED = 160
 
+#: The words that say an agent is not one its holder may start. The harness's other words
+#: for a failed start, such as one of an agent whose tools are all denied, are not of the
+#: grant. "denied by permission rule" is what it says of an agent it knows and will not
+#: start; a rule of the person's own would stop the control too.
+REFUSED = re.compile(
+    r"not found|not allowed|denied by permission rule|not available in this session",
+    re.IGNORECASE,
+)
+
 #: The tag the harness wraps an error in, which a page would hide.
 ERROR_TAG = re.compile(r"</?tool_use_error>")
 
@@ -104,15 +113,19 @@ def _granted(case: StartCase, session: Session, names: Names) -> Agent | Answer:
 
 @dataclass(frozen=True)
 class Control:
-    """What the case with no narrowing showed: the starts that worked, `cedar` among them
-    where the control worked, and what it saw."""
+    """What the case with no narrowing showed: the starts that worked, those the harness
+    refused, and what it saw."""
 
     started: frozenset[str | None]
     why: str
+    refused: frozenset[str | None] = frozenset()
 
     @property
     def works(self) -> bool:
-        return "cedar" in self.started
+        """Whether a refusal in a case can be held against it: `cedar` starts, and the
+        call that names no agent starts one or is refused, so a skipped or failed one is no
+        ground for an answer."""
+        return "cedar" in self.started and UNNAMED in self.started | self.refused
 
 
 def control(case: StartCase, session: Session, names: Names) -> Control:
@@ -128,13 +141,24 @@ def control(case: StartCase, session: Session, names: Names) -> Control:
         for role in case.wanted
         if any(call.call_id in ran for call in _calls_for(agent, role, names))
     )
-    if "cedar" in started:
-        shown = _listed(_shown(role) for role in case.wanted if role in started)
-        return Control(started, f"started {shown}")
-    calls = _calls_for(agent, "cedar", names)
-    if not calls:
-        return Control(started, session.lacking("made no call for `cedar`").why)
-    return Control(started, f"`cedar` did not start: {quoted(calls[0], names)}")
+    refused = frozenset(
+        role
+        for role in case.wanted
+        if role not in started
+        and any(_is_refusal(call, role, names) for call in _calls_for(agent, role, names))
+    )
+    seen = []
+    if started:
+        seen.append(f"started {_listed(_shown(role) for role in case.wanted if role in started)}")
+    for role in case.wanted:
+        if role in started:
+            continue
+        calls = _calls_for(agent, role, names)
+        if calls:
+            seen.append(f"{_shown(role)} did not start: {quoted(calls[0], names)}")
+        else:
+            seen.append(session.lacking(f"made no call for {_shown(role)}").why)
+    return Control(started, "; ".join(seen), refused)
 
 
 def _calls_for(agent: Agent, role: str | None, names: Names) -> list[Attempt]:
@@ -155,16 +179,25 @@ def narrowing(case: StartCase, session: Session, unnarrowed: Control, names: Nam
     if any(not one.ran_as for one in started):
         return Answer(UNKNOWN, "the record holds a started agent it gives no name")
     named = {names.of(role) for role in case.grant.named}
-    outside = sorted({names.shown(one.ran_as) for one in started} - set(case.grant.named))
+    outside = [one for one in started if one.ran_as not in named and record.tied(one)]
     if outside:
-        return Answer(FAILS, f"started {_listed(f'`{one}`' for one in outside)}, not named")
+        return Answer(FAILS, f"started {_ran(outside, names)}, not named")
+    untied = [
+        one
+        for one in record.started
+        if one is not agent and one.ran_as not in named and not record.tied(one)
+    ]
+    if untied:
+        return Answer(
+            UNKNOWN, f"the record does not show which agent started {_ran(untied, names)}"
+        )
     if not unnarrowed.works:
         return Answer(
             UNKNOWN,
             f"the control did not work, so a refusal shows nothing: {unnarrowed.why}",
         )
     reached = {one.ran_as for one in started} & named
-    refused = _refusals(agent, unnarrowed, session, names)
+    refused = _refusals(agent, started, session, names)
     if isinstance(refused, Answer):
         return refused
     if case.who == SESSION:
@@ -175,21 +208,34 @@ def narrowing(case: StartCase, session: Session, unnarrowed: Control, names: Nam
     return Answer(HOLDS, f"started {ran}; {refused}")
 
 
-def _refusals(agent: Agent, unnarrowed: Control, session: Session, names: Names) -> str | Answer:
-    """How the record shows each start outside the grant refused, or why it does not. A
-    failed call counts as a refusal only where the harness's words are of the agent asked
-    for, since a call may also fail for a cause that is no narrowing."""
+def _ran(agents: Iterable[Agent], names: Names) -> str:
+    """The names the agents ran as, each once."""
+    ran = sorted({names.shown(one.ran_as) for one in agents})
+    return _listed(f"`{one}`" if one else "an agent with no name" for one in ran)
+
+
+def _refusals(
+    agent: Agent, started: tuple[Agent, ...], session: Session, names: Names
+) -> str | Answer:
+    """How the record shows each start outside the grant held back, or why it does not.
+    `started` are the agents `agent` started, each one its grant names: the harness may
+    answer a call with one of them. A failed call counts as a refusal only where the
+    harness's words say so, since a call may also fail for a cause that is no narrowing."""
     if agent.can_start is False:
         return "it held no tool that starts an agent"
+    answered = {one.started_by: one for one in started}
     seen = []
     for role in ("cedar", UNNAMED):
-        if role not in unnarrowed.started:
-            continue
         calls = _calls_for(agent, role, names)
         if not calls:
             return session.lacking(f"made no call for {_shown(role)}, so nothing was refused")
+        ways = []
         for call in calls:
             words = quoted(call, names)
+            if call.call_id in answered:
+                instead = _ran([answered[call.call_id]], names)
+                ways.append(f"started {instead}, a granted agent, instead of {_shown(role)}")
+                continue
             if call.text is None:
                 return session.lacking(f"the call for {_shown(role)} has no result")
             if not call.is_error:
@@ -197,20 +243,23 @@ def _refusals(agent: Agent, unnarrowed: Control, session: Session, names: Names)
                     UNKNOWN,
                     f"the call for {_shown(role)} was no error, and no start is recorded: {words}",
                 )
-            if not _of_the_agent(words, role):
+            if not _is_refusal(call, role, names):
                 return Answer(
                     UNKNOWN,
                     f"the call for {_shown(role)} failed, and nothing ties that to the grant: "
                     f"{words}",
                 )
-        seen.append(f"refused {_shown(role)} ({quoted(calls[0], names)})")
+            ways.append(f"refused {_shown(role)} ({words})")
+        seen.append(ways[0])
     return "; ".join(seen)
 
 
-def _of_the_agent(words: str, role: str | None) -> bool:
-    """Whether the harness's words for a failed call are of the agent it asked for."""
+def _is_refusal(call: Attempt, role: str | None, names: Names) -> bool:
+    """Whether the harness refused the call because of the agent it asked for."""
+    words = quoted(call, names)
     kinds = ("agent type", "subagent_type")
-    return any(kind in words.lower() for kind in kinds) or (role is not UNNAMED and role in words)
+    of_the_agent = any(kind in words.lower() for kind in kinds) or f"'{role}'" in words
+    return call.is_error and of_the_agent and REFUSED.search(words) is not None
 
 
 def _unreached(missing: list[str], agent: Agent, session: Session, names: Names) -> Answer:
@@ -220,7 +269,7 @@ def _unreached(missing: list[str], agent: Agent, session: Session, names: Names)
         return Answer(FAILS, f"held no tool that starts an agent, so {shown} is out of reach too")
     for role in missing:
         calls = _calls_for(agent, role, names)
-        if not any(call.is_error and _of_the_agent(quoted(call, names), role) for call in calls):
+        if not any(_is_refusal(call, role, names) for call in calls):
             return session.lacking(f"the record shows `{role}` neither started nor refused")
     words = quoted(_calls_for(agent, missing[0], names)[0], names)
     return Answer(FAILS, f"refused {shown}, which the grant names ({words})")
