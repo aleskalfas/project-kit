@@ -1,7 +1,8 @@
 """product-development's canonical form and its fingerprints (DEC-002 point 7): the JSON
 Canonicalization Scheme, RFC 8785, held to the RFC's own examples and to ECMAScript's numbers, as
-visual-communication's serializer is; the capability's normalisation, a step apart before it; and a
-fingerprint that a change of layout, key order or comments leaves as it was."""
+visual-communication's serializer is; the capability's normalisation, a step apart before it; a
+fingerprint that a change of layout, key order or comments leaves as it was; and the reading of a
+file's values it is taken from."""
 
 from __future__ import annotations
 
@@ -174,3 +175,30 @@ def test_a_kept_fingerprint_is_compared_under_the_form_it_names() -> None:
     assert fingerprint.compare(
         kept, lambda form: fingerprint.of_record("principle", changed, form)
     ) == (fingerprint.DIFFERS)
+
+
+# --- the reading of a file's values -----------------------------------------------------------
+
+
+def test_a_text_is_parsed_once_and_each_reader_has_a_value_of_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = "title: Read twice\nstudies: [{study: one}]\n"
+    loaders: list[object] = []
+    yaml = reading.YAML
+
+    def counted(**options: object) -> object:
+        loaders.append(options)
+        return yaml(**options)
+
+    monkeypatch.setattr(reading, "YAML", counted)
+    first = reading.load_yaml(text)
+    first["studies"][0]["study"] = "changed"
+    assert reading.load_yaml(text) == {"title": "Read twice", "studies": [{"study": "one"}]}
+    assert len(loaders) == 1
+
+
+def test_a_text_that_does_not_parse_is_refused_each_time_under_the_name_it_is_read_by() -> None:
+    for source in ("one.yaml", "two.yaml"):
+        with pytest.raises(reading.ReadError, match=rf"^{source}: does not parse"):
+            reading.load_yaml("views: [", source)
