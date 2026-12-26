@@ -1,16 +1,17 @@
 """The lines a product's sketch requests take in the read-only commands, `show` and `status`
 (product-development DEC-007 point 5; DEC-002 point 11): the open requests of a product, each with
 what it asks for and whether a sketcher was started on it; and one request, with what it serves, its
-question, the elements it names and those they bring, its annotations and behaviour notes, its
-states and each start of a sketcher. Each is worked out from the files and never stored, and
-returned as lines for the command to print."""
+question, the version it redraws and what changes of it, the elements it names and those they bring,
+its annotations and behaviour notes, those a sketch drawn again brings among them, its states and
+each start of a sketcher. Each is worked out from the files and never stored, and returned as lines
+for the command to print."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
 
-from _lib import element_lines, ids, kinds, shaping
+from _lib import element_lines, ids, kinds, layout, shaping, sketch_versions, sketches
 from _lib import sketch_requests as requests
 from _lib.copies import line as _line
 from _lib.model import Holdings, Record
@@ -32,9 +33,11 @@ def open_lines(held: Holdings, product: str, indent: str) -> list[str]:
             if begun
             else "no sketcher started yet"
         )
+        purpose = sketch_versions.purpose(held, data)
+        again = f"{_redraws(data)}, asking {_asks(data)}; " if requests.redraws(data) else ""
         lines.append(
-            f"{indent}  {request_id}  a {data.get(requests.KIND, '')}: {_question(data)}  "
-            f"(serves {requests.served(data)}; {last})"
+            f"{indent}  {request_id}  a {purpose.get(requests.KIND, '')}: {_question(purpose)}  "
+            f"({again}serves {requests.served(purpose)}; {last})"
         )
     return lines
 
@@ -45,11 +48,12 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
     data = record.data
     named = ids.named(request_id)
     product = named.product if named is not None and named.product else ""
+    purpose = sketch_versions.purpose(held, data)
     lines = [
-        f"{request_id}  a request for a {data.get(requests.KIND, '')}, "
+        f"{request_id}  a request for a {purpose.get(requests.KIND, '')}, "
         f"{shaping.called(requests.state(data))}",
-        f"  the sketch's slug: {data.get(requests.SKETCH_SLUG, '')}",
-        *purpose_lines(held, data),
+        *(_again(held, data) if requests.redraws(data) else _named(data)),
+        *purpose_lines(held, purpose),
         "  elements to draw:",
     ]
     asked = kinds.DRAWS.ids(data)
@@ -62,7 +66,7 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
     annotations = requests.annotations(data)
     lines.append("  annotations:" if annotations else "  annotations: none asked for")
     lines += [f"    {_numbered(each)}" for each in annotations]
-    notes = requests.notes(data)
+    notes = [*_brought(held, data), *requests.notes(data)]
     lines.append("  behaviour notes:" if notes else "  behaviour notes: none")
     for note in notes:
         lines.append(f"    {_numbered(note)}")
@@ -80,8 +84,56 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
     return lines
 
 
+def _named(data: Mapping[str, Any]) -> list[str]:
+    return [f"  the sketch's slug: {data.get(requests.SKETCH_SLUG, '')}"]
+
+
+def _again(held: Holdings, data: Mapping[str, Any]) -> list[str]:
+    """The lines that say what the request `data` asks of the version it redraws, whose page it
+    names."""
+    lines = [f"  {_redraws(data)}"]
+    sketch = sketch_versions.redrawn(held, data)
+    if sketch is not None:
+        latest = sketches.latest(sketch.data).get(requests.NUMBER)
+        version = data.get(requests.VERSION)
+        page = layout.sketch_page_path(sketch.rel, version if version != latest else None)
+        lines.append(f"  that version's page: {page}")
+    lines.append(f"  asks to change: {_asks(data)}")
+    for one in requests.changed(data):
+        words = _line(as_text(one.get(requests.WORDS)) or "")
+        views = ", ".join(map(str, as_list(one.get(requests.FROM))))
+        lines.append(f"  changed: {requests.CHANGES_ONE.said(one)}: {words}  (from {views})")
+    lines += [f"  drawn afresh: {each}" for each in kinds.AFRESH.ids(data)]
+    lines.append("  every other view of that version stays unchanged")
+    for each in requests.looks(data):
+        name = requests.reason_name(str(each.get(requests.OF)), each.get(requests.NUMBER))
+        holds = each.get(requests.ANSWER) == requests.HOLDS
+        said = "the drawing still holds for" if holds else "the drawing changes for"
+        lines.append(f"  {said}: {name}")
+    new = "the product's as it now stands" if data.get(requests.NEW_STYLE) else "that version's"
+    return [*lines, f"  style: {new}"]
+
+
+def _brought(held: Holdings, data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The behaviour notes an open request `data` brings from the sketch it draws again."""
+    sketch = sketch_versions.redrawn(held, data)
+    if sketch is None or requests.state(data) != requests.OPEN:
+        return []
+    return sketch_versions.standing_notes(held, sketch.data)
+
+
+def _redraws(data: Mapping[str, Any]) -> str:
+    cited = ids.version_cited(requests.redraws(data) or "", data.get(requests.VERSION, ""))
+    return f"redraws {cited}"
+
+
+def _asks(data: Mapping[str, Any]) -> str:
+    return _line(as_text(data.get(requests.ASKS)) or "")
+
+
 def purpose_lines(held: Holdings, data: Mapping[str, Any]) -> list[str]:
-    """The lines that say what the request `data`, and so its sketch, serves, and its question."""
+    """The lines that say what the sketch whose first request is `data` serves, and its
+    question."""
     return [f"  serves: {_serves(held, data)}", f"  question: {_question(data)}"]
 
 

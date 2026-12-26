@@ -293,7 +293,8 @@ def commit(
 
 def _move_in(root: Path, folder: str, held: Mapping[str, str], undo: Undo) -> None:
     """Put the new folder `folder` together, with the files `held` names, in a hidden one beside its
-    place, which no command reads, then move it in."""
+    place, which no command reads, then move it in. Only the folder's own path is looked at for a
+    link: it is made here, and what `held` names stands right in it."""
     path = _writable(root, folder)
     _make_folders(root, path.parent, undo)
     staged = path.with_name(f".{path.name}.{secrets.token_hex(4)}")

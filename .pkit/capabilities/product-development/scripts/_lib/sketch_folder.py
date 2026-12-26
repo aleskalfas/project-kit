@@ -37,8 +37,9 @@ GUESSED = "guessed-names"
 
 @dataclass(frozen=True)
 class Folder:
-    """A sketcher's folder: where it lies, relative to the project root, its page's text, and its
-    hand-back document, None where the folder holds none that can be read."""
+    """A sketcher's folder: where it lies, relative to the project root, its page's text, each
+    line's end read alike, and its hand-back document, None where the folder holds none that can be
+    read."""
 
     rel: str
     page: str
@@ -76,7 +77,7 @@ def read(root: Path, given: Path) -> Folder:
         said = f", and its hand-back says why it drew nothing: {why.strip()}" if why else ""
         raise Refused(f"`{rel}/` holds no page, `{PAGE}`{said}")
     try:
-        text = page.read_bytes().decode("utf-8")
+        text = page.read_bytes().decode("utf-8").replace("\r\n", "\n")
     except (OSError, UnicodeDecodeError) as exc:
         raise Refused(f"`{rel}/{PAGE}` cannot be read: {exc}") from exc
     return Folder(rel, text, hand_back)

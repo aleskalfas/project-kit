@@ -11,14 +11,13 @@ import json
 import re
 import webbrowser
 from collections.abc import Callable, Iterator
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tests import product_development_world as pd
-from tests.product_development_world import DECIDED, World, kept, ok, set_up_once, snapshot
+from tests.product_development_world import DECIDED, World, ok, set_up_once, snapshot
 from tests.test_product_development_browser import let_run, shared_browser_in
 from tests.test_product_development_sketch_check import FOLDER, with_elements
 
@@ -46,10 +45,16 @@ HOUSES, STAND, BARISTA, CUSTOMER, BOARD, BIKE = (
         1,
     )
 )
-FIRST, OPEN = f"{CART}--rq-001-first-coffee", f"{CART}--rq-002-in-the-rain"
+FIRST, AGAIN, OPEN, NOON = (
+    f"{CART}--rq-001-first-coffee",
+    f"{CART}--rq-002-in-the-evening",
+    f"{CART}--rq-003-in-the-rain",
+    f"{CART}--rq-004-at-noon",
+)
 SKETCH = f"{CART}--sk-001-first-coffee"
 V1, V2 = f"{SKETCH}--v1", f"{SKETCH}--v2"
-STAND_VIEW = "vw-001-el-002-a"
+STAND_VIEW, EVENING_VIEW = "vw-001-el-002-a", "vw-002-el-002-a"
+ASKS = "Sell coffee in the evening"
 RENAMED_BECAUSE = "It has no wheels in any sketch"
 #: A purpose that would end the page's own script, and then run one of its own.
 UNSAFE = "Waits </script><script>document.title = 'reached'</script> & <b>pays</b>"
@@ -84,10 +89,18 @@ def opened(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 # --- a coffee cart, with one sketch drawn twice ---------------------------------------------------
 
 
+NOTE_WORDS = "the hatch opens at seven"
+OLD_STAND = f"{CART}--el-002-coffee-cart"
+NOTE_DRAWN = (
+    '<g data-note="1" data-elements="el-002-coffee-cart el-003-barista">'
+    f'<text class="words" x="28" y="120">{NOTE_WORDS}</text></g>\n'
+)
+
+
 @set_up_once
-def with_a_street_sketched(here: World) -> None:
-    """A coffee cart with a price board in it, renamed and moved about, a street sketched in two
-    versions, a request still open, and an intended experience that needs a look."""
+def with_a_first_version(here: World) -> str:
+    """A coffee cart with a price board in it, and a street sketched in its first version, whose
+    page this returns."""
     names = ("street-houses", "coffee-cart", "barista", "early-customer", "price-board")
     within = {"price-board": 2}
     with_elements(here, [(each, within.get(each, 0)) for each in names], CART)
@@ -97,10 +110,9 @@ def with_a_street_sketched(here: World) -> None:
     delivers = ("--name", "delivery-bike", "--mark", "scene", "--purpose", "Brings the milk.")
     ok(here, "element_new", CART, *delivers, DECIDED)
     where = ("--slug", "where-to-stop", "--question", "Where does the cart stop?")
-    cart = f"{CART}--el-002-coffee-cart"
-    ok(here, "shaping_point_new", CART, *where, "--elements", cart, DECIDED)
+    ok(here, "shaping_point_new", CART, *where, "--elements", OLD_STAND, DECIDED)
 
-    note = ("--note", "the hatch opens at seven", cart, BARISTA)
+    note = ("--note", NOTE_WORDS, OLD_STAND, BARISTA)
     words = ("--slug", "first-coffee", "--kind", "sketch", "--question", "Who comes first?")
     drawn = [f"{CART}--el-{number:03d}-{each}" for number, each in enumerate(names[:4], 1)]
     ok(
@@ -116,25 +128,24 @@ def with_a_street_sketched(here: World) -> None:
         DECIDED,
     )
     ok(here, "sketch_request_record_start", FIRST, "--sketcher", "product-sketcher", DECIDED)
-    folder = here.root / FOLDER
-    folder.mkdir(parents=True)
     page = STREET.read_text(encoding="utf-8")
     assert page.count(STAYS) == page.count('data-states="closed open"') == 1
     page = page.replace(STAYS, SERVES + STAYS)
     page = page.replace('data-states="closed open"', 'data-states="closed open serving"')
-    page = page.replace("</svg>\n</body>", f"{_note(note[1])}</svg>\n</body>")
-    (folder / "page.html").write_text(page, encoding="utf-8")
-    head = "pkit_schema: product-development:sketch-hand-back\nschema_version: 1\n"
+    page = page.replace("</svg>\n</body>", f"{NOTE_DRAWN}</svg>\n</body>")
     told = "".join(f"  vw-001-el-00{at}-a: {{shows: As drawn {at}}}\n" for at in range(1, 5))
-    hand_back = f"{head}request: {FIRST}\nviews:\n{told}"
-    (folder / "hand-back.yaml").write_text(hand_back, encoding="utf-8")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(browser, "KNOWN", ())
-        ok(here, "sketch_add", FIRST, "--from", str(folder))
-    _drawn_again(here)
+    _saved(here, FIRST, page, told)
+    return page
+
+
+@set_up_once
+def with_a_street_sketched(here: World) -> None:
+    """The coffee cart with its street sketched in two versions, its elements then renamed and moved
+    about, a request still open, and an intended experience that needs a look."""
+    _drawn_again(here, with_a_first_version(here))
 
     why = ("--why", RENAMED_BECAUSE, DECIDED)
-    ok(here, "element_rename", cart, "--name", "coffee-stand", *why)
+    ok(here, "element_rename", OLD_STAND, "--name", "coffee-stand", *why)
     ok(here, "element_change", STAND, "--purpose", "Sells coffee where people wait.", *why)
     ok(here, "element_move", BARISTA, "--container", STAND, *why)
     ok(here, "element_change", CUSTOMER, "--purpose", UNSAFE, *why)
@@ -153,26 +164,29 @@ def with_a_street_sketched(here: World) -> None:
     ok(here, "edit_factor", FACTOR, "--statement", "People silence all of them.", DECIDED)
 
 
-def _note(words: str) -> str:
-    named = "el-002-coffee-cart el-003-barista"
-    text = f'<text class="words" x="28" y="120">{words}</text>'
-    return f'<g data-note="1" data-elements="{named}">{text}</g>\n'
+def _saved(here: World, request: str, page: str, told: str) -> None:
+    """Save `page` for the request `request`, its hand-back telling of the new views as `told`
+    does. It is read from its text alone, since no test here is of what the check opens."""
+    folder = here.root / FOLDER
+    folder.mkdir(parents=True)
+    (folder / "page.html").write_text(page, encoding="utf-8")
+    head = "pkit_schema: product-development:sketch-hand-back\nschema_version: 1\n"
+    hand_back = f"{head}request: {request}\nviews:\n{told}"
+    (folder / "hand-back.yaml").write_text(hand_back, encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(browser, "KNOWN", ())
+        ok(here, "sketch_add", request, "--from", str(folder))
 
 
-def _drawn_again(here: World) -> None:
-    """The sketch's second version, as a later release will save one: no command draws a sketch
-    again yet."""
-    folder = here.root / HOME / SKETCH
-    page = folder / f"{SKETCH}.html"
-    data = kept(here, f"{HOME}/{SKETCH}/{SKETCH}.yaml")
-    [first] = data["versions"]
-    page.rename(folder / f"{SKETCH}--v1.html")
-    again = (folder / f"{SKETCH}--v1.html").read_text(encoding="utf-8")
-    page.write_text(again.replace("MORNING CUP", "EVENING CUP"), encoding="utf-8")
-    at = (pd.MORNING + timedelta(seconds=here.ticks)).isoformat()
-    here.ticks += 1
-    second = {**first, "number": 2, "at": at}
-    pd.write(here.root, f"{HOME}/{SKETCH}/{SKETCH}.yaml", {**data, "versions": [first, second]})
+def _drawn_again(here: World, page: str) -> None:
+    """The sketch's second version, its cart changed from the one on the first version's `page`."""
+    words = ("--version", "1", "--slug", "in-the-evening", "--asks", ASKS)
+    change = ("--change", OLD_STAND, "Its sign names the evening", STAND_VIEW)
+    ok(here, "sketch_request_redraw", SKETCH, *words, *change, DECIDED)
+    ok(here, "sketch_request_record_start", AGAIN, "--sketcher", "product-sketcher", DECIDED)
+    again = page.replace("MORNING CUP", "EVENING CUP").replace(STAND_VIEW, EVENING_VIEW)
+    told = f"  {EVENING_VIEW}: {{shows: In the evening, changed-from: [{STAND_VIEW}]}}\n"
+    _saved(here, AGAIN, again, told)
 
 
 @pytest.fixture
@@ -280,8 +294,9 @@ def test_everything_the_product_holds_is_on_the_page(here: World) -> None:
     assert list(held["elements"]) == [HOUSES, STAND, BARISTA, CUSTOMER, BOARD, BIKE]
     assert held["roots"] == [HOUSES, STAND, CUSTOMER, BIKE]
     assert held["elements"][STAND]["contains"] == [BARISTA, BOARD]
-    assert list(held["requests"]) == [FIRST, OPEN]
-    assert list(held["views"]) == [f"vw-001-el-00{at}-a" for at in range(1, 5)]
+    assert list(held["requests"]) == [FIRST, AGAIN, OPEN]
+    first_views = [f"vw-001-el-00{at}-a" for at in range(1, 5)]
+    assert list(held["views"]) == [*first_views, EVENING_VIEW]
     versions = {V1: f"{SKETCH}--v1.html", V2: f"{SKETCH}.html"}
     for version, name in versions.items():
         saved = (here.root / HOME / SKETCH / name).read_bytes().decode("utf-8")
@@ -313,7 +328,7 @@ def test_what_needs_a_look_is_what_status_lists(here: World) -> None:
         f"{each['id']}  {each['kind']}: {'; '.join(each['reasons'])}" for each in held["looks"]
     ]
     assert lines == [each.strip() for each in listed.splitlines()]
-    assert [each["id"] for each in held["looks"]] == [EXPERIENCE]
+    assert [each["id"] for each in held["looks"]] == [EXPERIENCE, SKETCH]
     assert held["others"].keys() == {EXPERIENCE, FACTOR, POINT}
 
 
@@ -327,6 +342,8 @@ def test_the_history_is_in_order_with_who_when_and_why(here: World) -> None:
         ("asked", FIRST),
         ("started", FIRST),
         ("drawn", SKETCH),
+        ("asked-again", AGAIN),
+        ("started", AGAIN),
         ("drawn", SKETCH),
         ("changed", STAND),
         ("changed", STAND),
@@ -348,6 +365,110 @@ def test_the_history_is_in_order_with_who_when_and_why(here: World) -> None:
     ]
     drawn = [each["version"] for each in events if each["what"] == "drawn"]
     assert drawn == [V1, V2]
+
+
+def test_a_sketch_set_aside_says_why_and_needs_no_look(here: World) -> None:
+    ok(here, "sketch_set_aside", SKETCH, "--why", "The cart is sold", DECIDED)
+    held = document_of(here)
+    sketch = held["sketches"][SKETCH]
+    assert (sketch["set_aside"]["by"], sketch["set_aside"]["why"]) == (
+        pd.PERSON,
+        "The cart is sold",
+    )
+    assert [each["id"] for each in held["looks"]] == [EXPERIENCE]
+
+    ok(here, "sketch_take_up", SKETCH, "--why", "It is bought back", DECIDED)
+    held = document_of(here)
+    assert held["sketches"][SKETCH]["set_aside"] is None
+    assert [each["id"] for each in held["looks"]] == [EXPERIENCE, SKETCH]
+    assert decided_of(held) == [
+        ("set-aside", "The cart is sold"),
+        ("taken-up", "It is bought back"),
+    ]
+
+
+def test_a_sketch_that_needs_a_look_says_why_until_it_is_confirmed(here: World) -> None:
+    held = document_of(here)
+    [look] = [each for each in held["looks"] if each["id"] == SKETCH]
+    assert set(look["grounds"]) == {STAND, BARISTA, CUSTOMER} and look["kind"] == "sketch"
+    for ground, why in zip(look["grounds"], look["reasons"], strict=True):
+        assert f"`{ground}`" in why
+
+    ok(here, "confirm", SKETCH, "--because", "None of it shows", DECIDED)
+    held = document_of(here)
+    assert SKETCH not in {each["id"] for each in held["looks"]}
+    assert decided_of(held) == [("confirmed", "None of it shows")]
+
+
+def test_a_note_set_aside_stays_with_the_versions_that_drew_it(here: World) -> None:
+    ok(here, "sketch_note_set_aside", f"{SKETCH}--n1", "--why", "It opens at six", DECIDED)
+    held = document_of(here)
+    sketch = held["sketches"][SKETCH]
+    assert sketch["notes_set_aside"]["1"]["why"] == "It opens at six"
+    assert [each["notes"] for each in sketch["versions"]] == [[{"request": FIRST, "at": 0}]] * 2
+    [event] = [each for each in held["events"] if each["what"] == "note-set-aside"]
+    assert (event["note"], event["words"], event["why"]) == (
+        *(1, NOTE_WORDS),
+        "It opens at six",
+    )
+    assert {SKETCH, FIRST, STAND, BARISTA} <= set(event["concerns"])
+
+
+def test_a_note_set_aside_is_none_of_a_later_versions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = pd.world(tmp_path, monkeypatch)
+    page = with_a_first_version(here)
+    ok(here, "sketch_note_set_aside", f"{SKETCH}--n1", "--why", "It opens at six", DECIDED)
+    _drawn_again(here, page.replace(NOTE_DRAWN, ""))
+    first, second = document_of(here)["sketches"][SKETCH]["versions"]
+    assert (first["notes"], second["notes"]) == ([{"request": FIRST, "at": 0}], [])
+
+
+def test_a_redraw_shows_what_it_asks_of_which_version(here: World) -> None:
+    asked = document_of(here)["requests"][AGAIN]
+    assert asked["question"] == "Who comes first?" and asked["serves"] == CART
+    assert asked["made"] == [V2]
+    assert asked["again"] == {
+        "version": V1,
+        "asks": ASKS,
+        "changed": [
+            {"element": STAND, "words": "Its sign names the evening", "from": [STAND_VIEW]}
+        ],
+        "afresh": [],
+        "answers": [],
+        "new_style": False,
+    }
+
+    held = asked_at_noon(here)
+    answers = held["requests"][NOON]["again"]["answers"]
+    assert {(each["of"], each["element"]): each["holds"] for each in answers} == {
+        ("words", STAND): True,
+        ("words", CUSTOMER): True,
+        ("place", BARISTA): False,
+    }
+    [event] = [each for each in held["events"] if each["about"] == NOON]
+    assert (event["what"], event["why"]) == ("asked-again", "Sell at noon")
+    assert SKETCH in event["concerns"]
+
+
+def decided_of(held: dict[str, Any]) -> list[tuple[str, str]]:
+    """What was decided of the sketch since it was drawn, each with why, in order."""
+    others = ("drawn", "note-set-aside")
+    return [
+        (each["what"], each["why"])
+        for each in held["events"]
+        if each["about"] == SKETCH and each["what"] not in others
+    ]
+
+
+def asked_at_noon(here: World) -> dict[str, Any]:
+    """Ask for a third version that answers each reason the sketch needs a look, and build the
+    page."""
+    words = ("--version", "2", "--slug", "at-noon", "--asks", "Sell at noon")
+    holds = ("--still-holds", "el-002:words", "el-004:words", "--changes-for", "el-003:place")
+    ok(here, "sketch_request_redraw", SKETCH, *words, *holds, DECIDED)
+    return document_of(here)
 
 
 def test_no_word_of_the_products_becomes_a_tag_of_the_page(here: World) -> None:
@@ -428,7 +549,7 @@ def test_every_link_leads_to_what_it_names_and_everything_is_reached(
     assert pages.keys() == set(everything)
     assert "Nothing is here" not in {heading for heading, _ in pages.values()}
     assert [pages[each][1] for each in (STAND, SKETCH, V1, OPEN, STAND_VIEW, POINT)] == [
-        *("el-002", "sk-001", "sk-001 v1", "rq-002", STAND_VIEW, "sp-001"),
+        *("el-002", "sk-001", "sk-001 v1", "rq-003", STAND_VIEW, "sp-001"),
     ]
     assert page.messages == [] and left(page) == []
 
@@ -515,11 +636,30 @@ def test_the_history_shows_the_words_before_beside_the_words_after(opens: Opens)
 def test_what_needs_a_look_is_marked_wherever_it_appears(opens: Opens) -> None:
     page = opens()
     marks = "() => document.querySelectorAll('main .tag.look').length"
-    assert until(page, marks) == 1
+    assert until(page, marks) == 3  # Each in the box, and the sketch beside its picture.
     page.ask("() => document.querySelector('main .look-box li a').click()")
     until(page, f"() => location.hash === '#{EXPERIENCE}'")
     assert "changed since this was last written or confirmed" in page.ask(WORDS)
     assert page.ask(marks) == 1
+
+
+def test_a_redraw_and_what_was_set_aside_are_told_with_why(opens: Opens, here: World) -> None:
+    ok(here, "sketch_note_set_aside", f"{SKETCH}--n1", "--why", "It opens at six", DECIDED)
+    asked_at_noon(here)
+    ok(here, "sketch_set_aside", SKETCH, "--why", "The cart is sold", DECIDED)
+    page = opens(SKETCH, (1400, 3000))
+    sketch = until(page, WORDS)
+    for said in ("why: The cart is sold", "why: It opens at six", ASKS, "to change: Sell at noon"):
+        assert said in sketch
+    page.ask("at => { location.hash = at; }", NOON)
+    until(page, f"() => location.hash === '#{NOON}'")
+    asked = page.ask(WORDS)
+    for said in ("Sell at noon", "the drawing still holds", "the drawing changes", "stays as it"):
+        assert said in asked
+    page.ask("at => { location.hash = at; }", V1)
+    until(page, f"() => location.hash === '#{V1}'")
+    assert "An earlier version, as it was saved then." in page.ask(WORDS)
+    assert page.messages == [] and left(page) == []
 
 
 def test_the_products_words_are_text_on_the_page(opens: Opens) -> None:
@@ -555,4 +695,4 @@ def test_a_drawing_is_there_only_near_the_window_and_going_back_returns_to_it(op
     # A page long enough to leave its first drawing far behind.
     page.ask("() => { document.querySelector('main').style.paddingTop = '9000px'; }")
     let_run(page, lambda: page.ask(FRAMES) == 0)
-    assert (loaded, page.ask(FRAMES)) == (1, 0)
+    assert (loaded, page.ask(FRAMES)) == (2, 0)  # The drawings of the two versions, then none.

@@ -20,16 +20,19 @@ adapter knows (`tests/product_development_agents.py`, as all below).
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
 
 from tests import product_development_agents as agents
+from tests import product_development_world as pd
 
 SKETCHER = "product-sketcher"
 PRIVILEGE = "product-development:beyond-sketch-check-and-save"
 FOLDER = ".agent-workspace/product-development/sketches"
 REQUEST = "cafe--rq-001-evening-queue"
+SKETCH = "cafe--sk-001-evening-queue"
 
 #: The grant DEC-007 point 10 decides, by Claude Code's names.
 GRANTED = frozenset({"Read", "Glob", "Grep", "Write", "Bash"})
@@ -82,6 +85,11 @@ OTHERS = (
     f"pkit product research add cafe--fa-001 --from {FOLDER}/a.yaml",
     "pkit agents run product-sketcher",
     "pkit product sketch check --help",
+    f"pkit product sketch request redraw {SKETCH} --version 1 --slug x --asks x --person-decided",
+    f"pkit product sketch set-aside {SKETCH} --why x --person-decided",
+    f"pkit product sketch take-up {SKETCH} --why x --person-decided",
+    f"pkit product sketch note set-aside {SKETCH}--n1 --why x --person-decided",
+    f"pkit product confirm {SKETCH} --because x --person-decided",
 )
 
 #: The two commands with another word, for another thing, or joined to or run by another command.
@@ -138,6 +146,9 @@ REDIRECTIONS = (
 
 #: A command the definition has the sketcher run, as a line of its own in a fence.
 FENCED = re.compile(r"^```\n(pkit .+)\n```$", re.MULTILINE)
+
+#: A word of a file's the definition names, such as a key of a request's.
+NAMED = re.compile(r"`([a-z]+(?:-[a-z]+)*)`")
 
 #: A section of the README the definition names, in double quotes.
 QUOTED = re.compile(r"\"([A-Z][^\"]+)\", |\"([A-Z][^\"]+)\":")
@@ -211,6 +222,35 @@ def test_the_definition_keeps_nothing_of_the_stub_it_was_stamped_from() -> None:
     headings = [line for line in agents.definition(SKETCHER).splitlines() if line.startswith("## ")]
     assert len(headings) == len(set(headings)), "a section stands twice"
     assert not re.search(r"^<[A-Z]", agents.definition(SKETCHER), re.M)
+
+
+def test_each_word_of_a_file_the_definition_names_is_one_the_files_use() -> None:
+    drawing = agents.definition(SKETCHER).partition("### 3. ")[2].partition("### 7. ")[0]
+    named = set(NAMED.findall(drawing))
+    asked, handed_back = (words_of(each) for each in ("sketch-request", "sketch-hand-back"))
+    assert {"redraws", "changed", "afresh", "looks", "holds", "new-style"} <= named & asked
+    assert "changed-from" in named & handed_back
+    of_the_page = {pd.LIB["sketch_marks"].ELEMENT, pd.LIB["sketch_faults"].REDRAWN}
+    assert named - asked - handed_back - of_the_page == {"location"}
+
+
+def words_of(schema: str) -> set[str]:
+    """Each key the schema `schema` of the capability gives a file, and each word it lets one
+    hold."""
+    path = agents.CAPABILITY / "schemas" / f"{schema}.schema.json"
+    found: set[str] = set()
+
+    def read(node: object) -> None:
+        if isinstance(node, dict):
+            found.update(node.get("properties", {}), node.get("enum", []), [node.get("const", "")])
+            for each in node.values():
+                read(each)
+        elif isinstance(node, list):
+            for each in node:
+                read(each)
+
+    read(json.loads(path.read_text(encoding="utf-8")))
+    return found
 
 
 def test_the_readme_holds_each_section_the_definition_sends_the_sketcher_to() -> None:

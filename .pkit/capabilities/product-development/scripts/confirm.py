@@ -17,16 +17,31 @@ beside the verdict. One that needs no look is left as it is, and a principle or 
 rests on nothing, is refused without `--study`. The person's judgement: asked at a terminal, needed
 off one. A shaping point that needs a look is confirmed as any record is, its fingerprints taken
 again where its latest state and its replacement keep them, and its product's shaping copy written
-again (DEC-006 points 7 and 8)."""
+again (DEC-006 points 7 and 8). A sketch that needs a look is confirmed so too, each confirmation
+kept after those before it with the moment, and refused where what it was drawn from is gone
+(DEC-007 point 6)."""
 
 from __future__ import annotations
 
 import argparse
 import sys
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
-from _lib import acting, fingerprint, ids, looks, model, recording, resting, support, writes
+from _lib import (
+    acting,
+    fingerprint,
+    ids,
+    looks,
+    model,
+    numbering,
+    recording,
+    resting,
+    sketch_decided,
+    sketches,
+    support,
+    writes,
+)
 from _lib.acting import Context
 from _lib.confirmation import KEY, Confirmation
 from _lib.reading import as_list, as_mapping
@@ -42,8 +57,8 @@ def parser() -> argparse.ArgumentParser:
     )
     made.add_argument(
         "id",
-        help="The record's id, such as `habit-app--pu-001`, or, with --study, the principle's or "
-        "the factor's.",
+        help="The record's id, such as `habit-app--pu-001`, a sketch's among them, or, with "
+        "--study, the principle's or the factor's.",
     )
     made.add_argument(
         "--because", required=True, help="Why it still holds, in a short sentence of your own."
@@ -61,12 +76,13 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     because = str(args.because).strip()
     if not because:
         raise Refused("`--because` is given with no words: say why it still holds")
-    files = writes.Files(ctx.root, writes.for_writing(ctx.root))
-    held = recording.held(files)
-    if args.study is not None:
-        _verdict(ctx, args, files, held, because)
-    else:
-        _record(ctx, args, files, held, because)
+    with numbering.locked(ctx.root):
+        files = writes.Files(ctx.root, writes.for_writing(ctx.root))
+        held = recording.held(files)
+        if args.study is not None:
+            _verdict(ctx, args, files, held, because)
+        else:
+            _record(ctx, args, files, held, because)
 
 
 def _record(
@@ -75,23 +91,22 @@ def _record(
     """Confirm that the record `args.id`, which needs a look, still holds."""
     hit = recording.found(held, args.id, model.KINDS.values())
     said = ids.spoken(hit.kind)
-    if hit.kind == ids.SKETCH_NAMESPACE:
-        raise Refused(f"no command asks for a look at a sketch yet, `{args.id}` among them")
-    if hit.kind not in resting.RETAKE:
+    if hit.kind not in (*resting.RETAKE, ids.SKETCH_NAMESPACE):
         raise Refused(
             f"the {said} `{args.id}` rests on no other record, so it never needs a look: to "
             f"confirm a verdict given on an earlier version of it, give `--study <slug>`"
         )
     found = looks.of(held, hit.kind, hit.record.data)
+    if not found and hit.kind == ids.SKETCH_NAMESPACE and sketches.is_set_aside(hit.record.data):
+        ctx.say(f"The sketch `{args.id}` is set aside, so it needs no look. Nothing recorded.")
+        return
     if not found:
         ctx.say(
             f"The {said} `{args.id}` needs no look: each record it rests on stands as it was last "
             f"written or confirmed. Nothing recorded."
         )
         return
-    confirmed = Confirmation(because, ctx.who, ctx.on.isoformat())
-    retaken = resting.RETAKE[hit.kind](held, hit.record.data)
-    record = model.Record(hit.record.rel, {**retaken, KEY: confirmed.as_data()})
+    record = model.Record(hit.record.rel, _confirmed(ctx, held, hit, because))
     files.put(record.rel, record.data)
     recording.put_copies(files, held.with_record(hit.kind, record), record)
     title = hit.record.data.get("title") or hit.record.data.get("question")
@@ -105,6 +120,18 @@ def _record(
         f'because "{because}"?',
         decided=args.person_decided,
     )
+
+
+def _confirmed(
+    ctx: Context, held: model.Holdings, hit: model.Found, because: str
+) -> dict[str, Any]:
+    """The record `hit` with the person's word that it still holds, `because`, and its fingerprints
+    taken again."""
+    data = hit.record.data
+    if hit.kind == ids.SKETCH_NAMESPACE:
+        return sketch_decided.confirmed(ctx, held, str(data["id"]), data, because)
+    confirmed = Confirmation(because, ctx.who, ctx.on.isoformat())
+    return {**resting.RETAKE[hit.kind](held, data), KEY: confirmed.as_data()}
 
 
 def _verdict(
@@ -152,7 +179,7 @@ def _verdict(
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

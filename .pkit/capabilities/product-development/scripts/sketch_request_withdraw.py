@@ -18,7 +18,16 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import acting, ids, kinds, recording, shaping, shaping_writes, sketch_request_writes
+from _lib import (
+    acting,
+    ids,
+    kinds,
+    recording,
+    shaping,
+    shaping_writes,
+    sketch_drawable,
+    sketch_request_asking,
+)
 from _lib import sketch_requests as requests
 from _lib.acting import Context
 from _lib.shaping_writes import quoted
@@ -42,7 +51,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     why = kinds.WHY.given(args)["why"]
     with recording.acting_on(ctx.root, args.id, ids.SKETCH_REQUEST_NAMESPACE) as acted:
         data = acted.record.data
-        sketch_request_writes.still_open(acted.id, data)
+        sketch_drawable.still_open(acted.id, data)
         entry = shaping_writes.stamped(ctx, {shaping.STATE: requests.WITHDRAWN, shaping.WHY: why})
         acted.files.put(acted.record.rel, shaping_writes.with_state(acted.held, data, entry))
         acting.act(
@@ -50,7 +59,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             acted.files,
             f"Withdrew the sketch request `{acted.id}`: `{acted.record.rel}`.",
             question=f"Withdraw the sketch request `{acted.id}`, "
-            f"{quoted(data.get(requests.QUESTION, ''))}, because {quoted(why)}?",
+            f"{sketch_request_asking.about(data)}, because {quoted(why)}?",
             decided=args.person_decided,
         )
 

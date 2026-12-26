@@ -10,10 +10,14 @@ const happened = {
     return [capital(joined(event.changes.map(each => fields[each.field] || plain(each.field)), ' and ').join('')), ' changed: ', link(event.about)];
   },
   asked: event => ['Sketch asked for: ', link(event.about)],
+  'asked-again': event => ['Sketch asked to be drawn again: ', link(event.about)],
   started: event => [`${event.sketcher || 'A sketcher'} started on the request `, link(event.about)],
   withdrawn: event => ['Request withdrawn: ', link(event.about)],
   retired: event => ['Element retired: ', link(event.about)],
   drawn: event => [`${kindOf(event.about)} drawn${isAgain(event) ? ' again' : ''}: `, link(event.version)],
+  confirmed: event => ['Sketch said to hold still: ', link(event.about)],
+  'taken-up': event => ['Sketch taken up again: ', link(event.about)],
+  'note-set-aside': event => [`Behaviour note ${event.note} set aside, “${event.words || ''}”: `, link(event.about)],
 };
 const sayingOf = event => (happened[event.what] || (each => [`${kindOf(each.about)} now ${plain(each.what)}: `, link(each.about)]))(event);
 
@@ -22,8 +26,9 @@ function changed({ field, was, now }) {
   return field === 'name' ? compared(plain(was), plain(now)) : compared(was || '', now || '');
 }
 const shownOf = event => [event.changes?.map(changed), event.what === 'drawn' && isAgain(event) && h('details', {}, h('summary', {}, 'The version before, beside this one'), beside(event.version))];
-/* a sketch is asked for and drawn to answer its question, and all else is done for the reason given */
-const whyOf = event => event.why && `${event.what === 'asked' || event.what === 'drawn' ? 'to answer' : 'why'}: ${event.why}`;
+/* a sketch is asked for and drawn to answer its question, or again to change something, and all else is done for the reason given */
+const purposes = { asked: 'to answer', drawn: 'to answer', 'asked-again': 'to change' };
+const whyOf = event => event.why && `${purposes[event.what] || 'why'}: ${event.why}`;
 const entry = (event, words, shown) => h('li', {}, h('p', {}, words), h('p', { class: 'who' }, [event.at?.slice(11, 16), event.by && `by ${event.by}`, whyOf(event)].filter(Boolean).join(' · ')), shown);
 
 /* elements written one after another in a day, by one hand, are told as one entry */

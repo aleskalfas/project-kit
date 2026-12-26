@@ -11,8 +11,7 @@ body: >
   later release. It draws each element as a view of its own, in the product's
   style, checks the page with `pkit product sketch check`, looks at the
   pictures, mends what is wrong and saves it with `pkit product sketch add`.
-  Where it cannot draw what was asked, it saves nothing and says why. It draws
-  new sketches only. Its grant gives the tools that read and search files, the
+  Where it cannot draw what was asked, it saves nothing and says why. Its grant gives the tools that read and search files, the
   tool that writes a whole file and the shell. A new privilege of the
   permission fragment, `product-development:beyond-sketch-check-and-save`,
   recognizes every shell segment but those two commands, and is denied to

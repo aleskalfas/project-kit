@@ -27,11 +27,12 @@ from _lib import (
     looks,
     shaping,
     sketch_page,
+    sketch_versions,
 )
 from _lib import sketch_requests as requests
 from _lib.explorer_sketches import Shown
 from _lib.model import Holdings, Record
-from _lib.reading import as_mapping, as_text
+from _lib.reading import as_list, as_mapping, as_text
 
 #: Where a record of another kind keeps the words the page names it by, the first it has.
 _NAMED_BY = (shaping.QUESTION, "title", shaping.IDEA, "intended", "mechanism")
@@ -144,10 +145,11 @@ def _naming(held: Holdings, product: str) -> ByElement:
 
 
 def _asked_in(held: Holdings, product: str) -> ByElement:
-    """The requests that name each element to draw it."""
+    """The requests that name each element to draw it, to change it or to draw it afresh."""
     found: dict[str, list[Any]] = defaultdict(list)
     for request_id, record in requests.of_product(held, product).items():
-        for element_id in _present(held, kinds.DRAWS.ids(record.data)):
+        named = [*kinds.DRAWS.ids(record.data), *requests.drawn_anew(record.data)]
+        for element_id in _present(held, named):
             found[element_id].append(request_id)
     return found
 
@@ -185,11 +187,13 @@ def _request(held: Holdings, product: str, record: Record) -> dict[str, Any]:
     data = record.data
     asked = _present(held, kinds.DRAWS.ids(data))
     brought = requests.brought(held, product, data)
+    purpose = sketch_versions.purpose(held, data)
     return {
-        "slug": as_text(data.get(requests.SKETCH_SLUG)),
-        "kind": data.get(requests.KIND),
-        "question": as_text(data.get(requests.QUESTION)),
-        "serves": requests.served(data),
+        "slug": as_text(data.get(requests.SKETCH_SLUG)) or ids.slug_of(str(data["id"])),
+        "kind": purpose.get(requests.KIND, requests.SKETCH),
+        "question": as_text(purpose.get(requests.QUESTION)),
+        "serves": requests.served(purpose),
+        "again": _again(held, product, data),
         "state": requests.state(data),
         "elements": asked,
         "brings": [each for each in brought if each not in asked],
@@ -203,6 +207,40 @@ def _request(held: Holdings, product: str, record: Record) -> dict[str, Any]:
             for state in shaping.states(data)
             for sketch in requests.MADE_IN.ids(state.entry)
         ],
+    }
+
+
+def _again(held: Holdings, product: str, data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What the request `data` asks of the version it draws again, None where it is for a new
+    sketch: the person's words for it, each element to be changed or drawn afresh, and their answer
+    to each reason the sketch needed a look."""
+    sketch = requests.redraws(data)
+    if sketch is None:
+        return None
+    of_number = elements.by_number(held, product)
+    return {
+        "version": ids.version_cited(sketch, data.get(requests.VERSION, "")),
+        "asks": as_text(data.get(requests.ASKS)),
+        "changed": [
+            {
+                "element": next(iter(_present(held, requests.CHANGES_ONE.ids(one))), None),
+                "words": as_text(one.get(requests.WORDS)),
+                "from": as_list(one.get(requests.FROM)),
+            }
+            for one in requests.changed(data)
+        ],
+        "afresh": _present(held, kinds.AFRESH.ids(data)),
+        "answers": [
+            {
+                "of": each.get(requests.OF),
+                "element": str(record.data["id"])
+                if (record := of_number.get(each.get(requests.NUMBER, 0))) is not None
+                else None,
+                "holds": each.get(requests.ANSWER) == requests.HOLDS,
+            }
+            for each in requests.looks(data)
+        ],
+        "new_style": data.get(requests.NEW_STYLE) is True,
     }
 
 

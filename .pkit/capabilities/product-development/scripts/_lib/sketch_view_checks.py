@@ -2,8 +2,9 @@
 and 8): a view that is not right inside its part, or not of its part's element; a code that is not
 made of the request's number and its own element's; one code on two drawings; what is the page's and
 stands in a view; a part in it that shows an element neither its own nor contained by it; and a view
-that is not flat inside one that says it is. How a view names its classes and animations is
-`sketch_view_names`'."""
+that is not flat inside one that says it is. A view carried from the version redrawn keeps its code,
+and `sketch_redraw_checks` holds it to its drawing there. How a view names its classes and
+animations is `sketch_view_names`'."""
 
 from __future__ import annotations
 
@@ -25,10 +26,6 @@ _NOT_IN_A_VIEW = {
     marks.FRAME_EDGE: "a frame's edge",
     marks.CAPTION: "a frame's caption",
 }
-
-#: What of a view's own tag says how large it stands, which its placing is held to, and is none of
-#: its drawing.
-_SIZES = frozenset(("width", "height"))
 
 
 def faults(marked: Marks, asked: Asked) -> Iterator[Fault]:
@@ -67,10 +64,11 @@ def _code(view: Tag, asked: Asked) -> Iterator[Fault]:
             VIEW,
         )
         return
-    if code.request != asked.number:
+    if code.request != asked.number and not asked.carries(given):
         right = ids.ViewCode(asked.number, code.element, code.letter)
-        why = f"the view in `{name}` has the code `{given}`, of another request: name it `{right}`"
-        yield Fault(view, why, VIEW)
+        nor = f" and not in version {asked.redraw.version}" if asked.redraw is not None else ""
+        why = f"the view in `{name}` has the code `{given}`, of another request{nor}"
+        yield Fault(view, f"{why}: name it `{right}`", VIEW)
     holder = view.holder
     shows = marks.shown(holder) if holder is not None and holder.has(marks.PART) else None
     if shows is not None and shows != code.element:
@@ -113,7 +111,7 @@ def _one_drawing_a_code(marked: Marks) -> Iterator[Fault]:
     for view in marked.views:
         code = view.get(marks.VIEW) or ""
         earlier = first.setdefault(code, view)
-        if _drawing(marked, view) != _drawing(marked, earlier):
+        if marks.drawing_of(marked.page, view) != marks.drawing_of(marked.page, earlier):
             why = (
                 f"the views in `{view_called(earlier)}` and `{view_called(view)}` have one code, "
                 f"`{code}`, and differ: a drawing of its own takes a letter of its own"
@@ -121,17 +119,11 @@ def _one_drawing_a_code(marked: Marks) -> Iterator[Fault]:
             yield Fault(view, why, VIEW)
 
 
-def _drawing(marked: Marks, view: Tag) -> tuple[dict[str, str], str]:
-    """What `view` draws, whatever size it stands at."""
-    own = {name: value for name, value in view.attributes.items() if name not in _SIZES}
-    return own, marked.page.text[view.opened : view.end]
-
-
 def _contained(part: Tag, asked: Asked) -> Iterator[Fault]:
     """Where `part` stands in a view and shows an element neither the view's own nor contained by
     it."""
     view = part.around(marks.VIEW)
-    if view is None:
+    if view is None or asked.carries(view.get(marks.VIEW)):
         return
     own, shows = marks.element_of(view), marks.shown(part)
     holder, element = asked.held.get(own or 0), asked.held.get(shows or 0)

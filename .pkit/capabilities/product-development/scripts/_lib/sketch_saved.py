@@ -7,10 +7,15 @@ data are read one way. It opens no page."""
 from __future__ import annotations
 
 import functools
+from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
-from _lib import markup, sketch_marks, sketch_outside_checks, sketch_page
+from _lib import layout, markup, sketch_marks, sketch_outside_checks, sketch_page, sketches
+from _lib import sketch_requests as requests
 from _lib.markup import Tag
+from _lib.model import Record
 from _lib.sketch_faults import Fault
 from _lib.sketch_marks import Marks
 from _lib.sketches import Part
@@ -23,6 +28,21 @@ class Saved:
 
     marked: Marks
     faults: tuple[Fault, ...]
+
+
+def page_of(root: Path, record: Record, version: Mapping[str, Any]) -> str:
+    """Where the page of `version`, one of the sketch `record`, lies: under the version's own number
+    where a later one was saved since, or was being saved when that was cut short, and else as the
+    sketch's latest."""
+    own = layout.sketch_page_path(record.rel, version.get(requests.NUMBER))
+    latest = sketches.latest(record.data)
+    earlier = version.get(requests.NUMBER) != latest.get(requests.NUMBER)
+    return own if earlier or (root / own).is_file() else layout.sketch_page_path(record.rel)
+
+
+def text(root: Path, rel: str) -> str:
+    """The text of the page `rel`, each line's end read alike."""
+    return (root / rel).read_bytes().decode("utf-8").replace("\r\n", "\n")
 
 
 @functools.lru_cache(maxsize=1024)

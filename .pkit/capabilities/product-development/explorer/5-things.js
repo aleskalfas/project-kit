@@ -3,7 +3,14 @@ const cited = names => h('span', { class: 'path' }, plain(names.replace(/--/g, '
 const heading = (id, title) => h('div', { class: 'heading' }, h('p', { class: 'kind' }, kindOf(id)), h('h1', {}, capital(title || label(id)), ' ', code(id), ...tags(id)));
 const look = id => lookOf.has(id) && h('div', { class: 'box look-box' }, h('h2', {}, 'Needs a look'), reasons(id));
 const note = (given, ...more) => h('blockquote', {}, h('p', {}, given.words), h('footer', {}, joined(more.filter(Boolean), ' · ')));
-const notesOf = (request, absent) => (request?.notes.length ? request.notes.map(given => note(given, `note ${given.number}`, ['names ', links(given.elements)])) : none(absent));
+const aside = id => sketches[id].set_aside && h('div', { class: 'box' }, h('h2', {}, 'Set aside'), h('p', {}, decided(sketches[id].set_aside)));
+/* a behaviour note, by its request and its place there, with why it was set aside, where it was */
+function noteAt({ request, at }, ...more) {
+  const given = requests[request].notes[at], made = versions.get(requests[request].made[0]), gone = made && sketches[made.sketch].notes_set_aside[given.number];
+  return note(given, ...more, gone && [tag('set aside'), ' ', decided(gone)]);
+}
+const notesOf = (notes, absent) => (notes.length ? notes.map(each => { const given = requests[each.request].notes[each.at]; return noteAt(each, `note ${given.number}`, ['names ', links(given.elements)]); }) : none(absent));
+const drawing = ({ request, at }) => [...versions.values()].filter(version => version.notes.some(each => each.request === request && each.at === at)).map(version => version.id);
 const annotations = given => list(given.map(each => `${each.number}. ${each.words}`));
 
 /* parts as they nest, each under the part whose view holds it, a storyboard's by its frames */
@@ -40,9 +47,9 @@ function elementPage(id) {
     section('Its views', it.views.length ? h('div', { class: 'cards' }, it.views.map(viewCard))
       : none(drawnIn ? 'No view draws it alone. The sketches below show it inside the view of another element.' : 'No sketch has drawn it yet.')),
     section('Shown by', drawnIn ? list(it.shown_in.map(place)) : none('No sketch shows it.')),
-    section('Behaviour notes that name it', it.notes.length ? it.notes.map(({ request, at }) => {
-      const given = requests[request].notes[at], also = given.elements.filter(each => each !== id), made = requests[request].made;
-      return note(given, ['asked in ', link(request)], made.length > 0 && ['drawn in ', links(made)], also.length > 0 && ['also names ', links(also)]);
+    section('Behaviour notes that name it', it.notes.length ? it.notes.map(each => {
+      const also = requests[each.request].notes[each.at].elements.filter(named => named !== id), drawn = drawing(each);
+      return noteAt(each, ['asked in ', link(each.request)], drawn.length > 0 && ['drawn in ', links(drawn)], also.length > 0 && ['also names ', links(also)]);
     }) : none('No note names it.')),
     it.asked_in.length > 0 && section('Asked for in', list(it.asked_in.map(each => link(each)))),
     it.named_by.length > 0 && section('Shaping points and product choices that name it', list(it.named_by.map(each => [link(each), ` ${kindOf(each).toLowerCase()}`]))),
@@ -56,9 +63,9 @@ function sketchPage(id, at) {
   if (!version) return [heading(id), none('It holds no version.'), history(id)];
   const request = requests[version.request];
   return [
-    heading(latest ? id : version.id), latest && look(id),
+    heading(latest ? id : version.id), latest && look(id), latest && aside(id),
     !latest && h('p', { class: 'note' }, 'An earlier version, as it was saved then. ', link(id, 'The sketch now')),
-    facts([['Question', request ? request.question : it.question], ['Serves', serving(it.serves)],
+    facts([['Question', it.question], ['Asked to change', request?.again?.asks], ['Serves', serving(it.serves)],
       ['Drawn for', version.request && link(version.request)], ['Drawn by', [version.sketcher, when(version.at)].filter(Boolean).join(', ')],
       ['Not opened by the check', !version.opened && version.not_opened_because], ['Its page', h('code', {}, version.file)]]),
     sketchFrame(version.id),
@@ -66,7 +73,7 @@ function sketchPage(id, at) {
     h('div', { class: 'two' },
       section('What it shows', version.parts.length ? partTree(version.parts)[0] : none('It marks no part.')),
       h('div', {},
-        section('Behaviour notes', notesOf(request, 'It has no notes.')),
+        section('Behaviour notes', notesOf(version.notes, 'It has no notes.')),
         version.annotations.length > 0 && section('Annotations', annotations(version.annotations.map(number => request?.annotations.find(each => each.number === number) || { number, words: '' }))),
         section('Versions', list([...it.versions].reverse().map(each => [link(each.id, `Version ${each.number}`), ` ${when(each.at)}`, each.request && [', for the request ', link(each.request)]]))))),
     history(id),
@@ -78,21 +85,28 @@ function viewPage(id) {
   const it = views[id];
   return [
     heading(id), viewFrame(id),
-    facts([['A view of', link(it.element)], ['What it shows', it.shows], ['Drawn for', it.request && link(it.request)], ['Drawn following', links(it.follows)], ['Changed from', links(it.changed_from)]]),
+    facts([['A view of', link(it.element)], ['What it shows', it.shows], ['What nobody described', it.undescribed.join(', ')], ['Drawn for', it.request && link(it.request)], ['Drawn following', links(it.follows)], ['Changed from', links(it.changed_from)]]),
     section('Where it stands', list(it.places.map(({ version, part }) => [link(version), h('span', { class: 'aside' }, ' as ', cited(part))]))),
   ];
 }
 
 /* ---- a request ---- */
+const answered = ({ of, element, holds }) => [of === 'served' ? 'What the sketch serves' : [of === 'words' ? 'The words of ' : 'The place of ', link(element)], holds ? ': the drawing still holds' : ': the drawing changes'];
+const again = ({ version, changed, afresh, answers, new_style }) => section('What changes', list([
+  ...changed.map(each => [link(each.element), `: ${each.words} `, h('span', { class: 'aside' }, 'from ', joined(each.from.map(view => link(view))))]),
+  ...afresh.map(each => [link(each), ', drawn afresh']),
+  ['Every other view of ', link(version), new_style ? ' may be drawn anew, in the product’s style as it was then' : ' stays as it is'],
+]), answers.length > 0 && [h('h3', {}, 'What had changed since the sketch was drawn'), list(answers.map(answered))]);
 function requestPage(id) {
   const it = requests[id];
   return [
     heading(id),
     it.state === 'open' && h('div', { class: 'box' }, 'Nothing has been drawn for it yet.'),
-    facts([['Asks for', `a ${it.kind}`], ['Question', it.question], ['Serves', serving(it.serves)], ['What was drawn', links(it.made)]]),
+    facts([['Asks for', `a ${it.kind}`], ['Draws again', it.again && link(it.again.version)], ['Asked to change', it.again?.asks], ['Question', it.question], ['Serves', serving(it.serves)], ['What was drawn', links(it.made)]]),
+    it.again && again(it.again),
     section('What to draw', list(it.elements.map(each => link(each))), it.brings.length > 0 && [h('h3', {}, 'Which brings with it'), list(it.brings.map(each => link(each)))]),
     it.annotations.length > 0 && section('Annotations asked for', annotations(it.annotations)),
-    section('Behaviour notes', notesOf(it, 'No note was given with it.')),
+    section('Behaviour notes', notesOf(it.notes.map((given, at) => ({ request: id, at })), it.again ? 'It adds none to those the sketch has.' : 'No note was given with it.')),
     it.made.length > 0 && section('What came of it', it.made.map(sketchFrame)),
     history(id),
   ];

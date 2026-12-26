@@ -303,6 +303,16 @@ def sketch_note_cited(sketch: str, number: object) -> str:
     return f"{sketch}--n{number}"
 
 
+def read_sketch_note(text: str) -> tuple[str, int] | None:
+    """The sketch's id and the number of the behaviour note `text` cites, or None where it cites
+    none."""
+    sketch, _, number = text.rpartition("--n")
+    found = named(sketch)
+    if found is None or found.kind != SKETCH_NAMESPACE or not number.isdecimal():
+        return None
+    return (sketch, int(number)) if sketch_note_cited(sketch, int(number)) == text else None
+
+
 def split_from_id(product: str) -> str:
     """The id of the record of where `product` was split from."""
     return f"{product}--{SPLIT_FROM_NAMESPACE}"

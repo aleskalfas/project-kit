@@ -227,8 +227,9 @@ SETTLING = Words(
 
 #: Why a state is set, or an element is changed: setting aside a shaping point or a variation,
 #: opening a shaping point again, or trying a variation again, folding it in or splitting it off
-#: (DEC-006 points 2 to 6); each change to an element, and its retirement (DEC-007 point 3); and
-#: withdrawing a sketch request (DEC-007 point 5).
+#: (DEC-006 points 2 to 6); each change to an element, and its retirement (DEC-007 point 3);
+#: withdrawing a sketch request (DEC-007 point 5); and setting a sketch or one of its behaviour
+#: notes aside, or taking a sketch up again (DEC-007 points 1 and 4).
 WHY = Words(layout.SHAPING_POINT, {"why": Field("why", "Why, in your words.")})
 
 #: A variation's words: its idea, one way of carrying the product's idea out (DEC-006 point 4).
@@ -315,6 +316,17 @@ SKETCH_REQUEST = Words(
     },
 )
 
+#: What a request that draws a sketch again says in words of its own (DEC-007 point 5).
+REDRAW = Words(
+    layout.SKETCH_REQUEST,
+    {
+        "asks": Field(
+            "asks",
+            "What you ask to change, in your words, such as showing the soonest slot first.",
+        ),
+    },
+)
+
 #: The shaping point or the variation a sketch request serves; one that serves neither serves the
 #: product as a whole (DEC-007 point 1).
 SERVES = Refs(
@@ -332,6 +344,15 @@ DRAWS = Refs(
     "The elements of the product to draw, by their ids, one at least. Each brings every element "
     "it contains, at any depth.",
     reads="drawing",
+)
+
+#: The elements a request that draws a sketch again asks to be drawn without looking at their views
+#: (DEC-008 point 4).
+AFRESH = Refs(
+    "afresh",
+    {"afresh": ids.ELEMENT_NAMESPACE},
+    "The elements to draw afresh, by their ids, without looking at how they were drawn.",
+    reads="drawing afresh",
 )
 
 #: The elements a behaviour note of a sketch request names (DEC-007 point 4).

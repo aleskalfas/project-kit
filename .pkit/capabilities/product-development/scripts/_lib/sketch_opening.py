@@ -77,11 +77,13 @@ def opened(
     annotations: Collection[int] = (),
     new: Sequence[NewView] = (),
     said: Collection[str] = (),
+    before: sketch_marks.Marks | None = None,
 ) -> Opened:
     """Open the page `text`, as the save writes it, in the project at `root`: held to the numbers of
     the `annotations` asked for, each view of `new` opened by itself, and nothing the check of its
-    text `said` already found again."""
-    run = _Run(text, annotations, new, said)
+    text `said` already found again. A new view that followed one the page does not place is
+    pictured beside it as `before`, what the version redrawn marks, places it."""
+    run = _Run(text, annotations, new, said, before)
     try:
         with browser.working(root, sketch_planted.misread) as started:
             return run.through(started)
@@ -123,6 +125,7 @@ class _Run:
     annotations: Collection[int]
     new: Sequence[NewView]
     already_said: Collection[str]
+    before: sketch_marks.Marks | None = None
     faults: list[OpenFault] = field(default_factory=list)
     pictures: list[Picture] = field(default_factory=list)
     unpictured: list[str] = field(default_factory=list)
@@ -197,8 +200,10 @@ class _Run:
                 self.pictures.append(sketch_pictures.of_view(number, view.code, png))
 
     def _placed(self, code: str) -> Alone | None:
-        """The view `code` where the page places it, though it is not new."""
-        found = sketch_alone.views(self.marked, [code]) if self.marked is not None else []
+        """The view `code` where the page, or else the version redrawn, places it, though it is not
+        new."""
+        pages = [each for each in (self.marked, self.before) if each is not None]
+        found = [view for page in pages for view in sketch_alone.views(page, [code])]
         return found[0] if found else None
 
     def _left(self) -> str:
