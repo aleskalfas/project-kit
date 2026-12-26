@@ -35,7 +35,7 @@ from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
 
 #: Where a record of another kind keeps the words the page names it by, the first it has.
-_NAMED_BY = (shaping.QUESTION, "title", shaping.IDEA, "intended", "mechanism")
+_NAMED_BY = (shaping.QUESTION, "title", shaping.IDEA, "intended", "mechanism", "shows")
 
 #: What each element, by its id, is named or shown by.
 ByElement = Mapping[str, list[Any]]
@@ -236,6 +236,7 @@ def _again(held: Holdings, product: str, data: Mapping[str, Any]) -> dict[str, A
                 "element": str(record.data["id"])
                 if (record := of_number.get(each.get(requests.NUMBER, 0))) is not None
                 else None,
+                "view": each.get(requests.VIEW),
                 "holds": each.get(requests.ANSWER) == requests.HOLDS,
             }
             for each in requests.looks(data)

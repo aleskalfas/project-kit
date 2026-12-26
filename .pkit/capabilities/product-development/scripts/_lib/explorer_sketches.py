@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,9 @@ from _lib import (
 from _lib import sketch_requests as requests
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
+
+#: Where a version stands whose file gives no moment that can be read: before all that do.
+_UNDATED = datetime.min.replace(tzinfo=timezone.utc)
 
 
 @dataclass
@@ -48,8 +52,10 @@ def of_product(root: Path, held: Holdings, product: str) -> Shown:
         for request_id in requests.of_product(held, product)
         if (numbered := ids.read_numbered(request_id)) is not None
     }
+    every: list[_Version] = []
     for sketch_id, record in sketches.of_product(held, product).items():
         versions = _versions(sketch_id, record)
+        every += versions
         for version in versions:
             text = explorer_frames.saved_page(root, record, version.earlier)
             if text is not None:
@@ -57,6 +63,8 @@ def of_product(root: Path, held: Holdings, product: str) -> Shown:
         shown.sketches[sketch_id] = _sketch(held, sketch_id, record, versions, of_number)
         for version in reversed(versions):
             _take_views(shown, version, of_number, drawn_for)
+    for version in sorted(every, key=_when_saved, reverse=True):
+        _draw(shown, version)
     shown.views = dict(sorted(shown.views.items()))
     return shown
 
@@ -158,10 +166,9 @@ def _part(part: sketches.Part, of_number: Mapping[int, str]) -> dict[str, Any]:
 def _take_views(
     shown: Shown, version: _Version, of_number: Mapping[int, str], drawn_for: Mapping[int, str]
 ) -> None:
-    """Take in the views `version` places: where each stands there, what its sketcher told of it,
-    and, for one with no drawing yet, its drawing from the version's page."""
+    """Take in the views `version` places: where each stands there, and what its sketcher told of
+    it."""
     told = as_mapping(version.data.get(sketches.VIEWS))
-    undrawn = False
     for part in sketches.parts(version.data):
         if part.view is None:
             continue
@@ -171,10 +178,6 @@ def _take_views(
         view["places"].append({"version": version.cited, "part": part.cited})
         for key, value in _told(as_mapping(told.get(part.view))).items():
             view[key] = view[key] or value
-        undrawn = undrawn or part.view not in shown.frames
-    text = shown.frames.get(version.cited)
-    if undrawn and text is not None:
-        _draw(shown, text)
 
 
 def _view(
@@ -205,8 +208,18 @@ def _told(words: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _draw(shown: Shown, saved: str) -> None:
-    """Give each view that has no drawing yet its own from the saved page `saved`."""
+def _when_saved(version: _Version) -> datetime:
+    """When `version` was saved, before all others where its file gives no moment to read."""
+    return shaping.moment(version.data.get(shaping.AT)) or _UNDATED
+
+
+def _draw(shown: Shown, version: _Version) -> None:
+    """Give each view `version` places that has no drawing yet its own from the version's page, so
+    that taken from the latest first, whichever sketch each is of, a view has its latest."""
+    placed = {part.view for part in sketches.parts(version.data) if part.view is not None}
+    saved = shown.frames.get(version.cited)
+    if saved is None or placed <= shown.frames.keys():
+        return
     for each in explorer_frames.views(saved):
         if each.code in shown.views and each.code not in shown.frames:
             shown.views[each.code] |= {

@@ -91,7 +91,14 @@ function viewPage(id) {
 }
 
 /* ---- a request ---- */
-const answered = ({ of, element, holds }) => [of === 'served' ? 'What the sketch serves' : [of === 'words' ? 'The words of ' : 'The place of ', link(element)], holds ? ': the drawing still holds' : ': the drawing changes'];
+const answeredOf = {
+  served: () => 'What the sketch serves',
+  words: ({ element }) => ['The words of ', link(element)],
+  place: ({ element }) => ['The place of ', link(element)],
+  retired: ({ view }) => ['The view ', link(view), ', retired'],
+  broken: () => 'Your mark that a change broke it',
+};
+const answered = each => [answeredOf[each.of](each), each.holds ? ': the drawing still holds' : ': the drawing changes'];
 const again = ({ version, changed, afresh, answers, new_style }) => section('What changes', list([
   ...changed.map(each => [link(each.element), `: ${each.words} `, h('span', { class: 'aside' }, 'from ', joined(each.from.map(view => link(view))))]),
   ...afresh.map(each => [link(each), ', drawn afresh']),
