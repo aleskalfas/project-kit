@@ -1,0 +1,13 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit validate` and `pkit refs validate` no longer take every dotted word in
+  an agent's or a skill's body, such as `type.body` or `push.default`, for an
+  undeclared hook. A dotted word is read as a hook only where an agent, a skill
+  or a package of the project declares a hook of the same topic, the word before
+  the first dot. A hook of a known topic that the front matter does not declare
+  is still reported, one with a mistyped operation too. A mention whose topic
+  is mistyped, or whose topic nothing declares, is no longer reported. The
+  agents and the skills README say so.
