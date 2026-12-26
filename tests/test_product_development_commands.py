@@ -1,5 +1,5 @@
-"""product-development's commands as `package.yaml` names them: the backbone starts each one's script
-as a program of its own, so each must be one."""
+"""product-development's commands as `package.yaml` names them: the backbone starts each one's
+script as a program of its own, so each must be one."""
 
 from __future__ import annotations
 
