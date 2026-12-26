@@ -125,7 +125,7 @@
               "type": "object",
               "additionalProperties": false,
               "required": ["folders", "tools"],
-              "description": "A path-scoped allow: the privilege is recognized only for a file tool listed in `tools` whose target lies inside one of `folders` — never for the tool alone, and never for a shell command, which is judged like any other — so a grant of it neither reaches nor denies anything elsewhere. It reduces prompts; it confines nothing. Enforced by the hook, which sees the target; never realized as a session-wide rule. The agent workspace (#1043) is the shipped instance.",
+              "description": "A path-scoped privilege: it is recognized only for a file tool listed in `tools` whose target lies inside one of `folders` — never for the tool alone, and never for a shell command, which is judged like any other — so a grant of it neither reaches nor denies anything elsewhere. An allow reduces prompts, and confines nothing. In a deny for a named agent, the listed tools are refused inside the folders, over any allow, and a target counts as inside on doubt, where an allow recognizes nothing on doubt (ADR-060 point 11). Enforced by the hook, which sees the target; never realized as a session-wide rule. The agent workspace (#1043) is the shipped instance.",
               "properties": {
                 "folders": {
                   "type": "array",
@@ -136,7 +136,7 @@
                   },
                   "minItems": 1,
                   "uniqueItems": true,
-                  "description": "Folders relative to the root of a checkout of the project — the project root, or another working tree of its repository, each with its own copy of the folder. No leading `/` or `~`, no `..`; a folder reached through a symlink is never recognized."
+                  "description": "Folders relative to the root of a checkout of the project — the project root, or another working tree of its repository, each with its own copy of the folder. No leading `/` or `~`, no `..`; an allow never recognizes a folder reached through a symlink, and a deny does."
                 },
                 "tools": {
                   "type": "array",

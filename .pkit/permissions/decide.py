@@ -22,6 +22,7 @@ import os
 import re
 import shlex
 import stat
+import unicodedata
 from typing import Any
 
 # The formatter leaves the `decide()` verdict path alone: these regexes, and
@@ -1313,15 +1314,26 @@ def _checkouts(path: str, root: str) -> list[str]:
     return found
 
 
-def _folder_top(checkout: str, folder: Any) -> str | None:
-    """`folder`'s path in `checkout` (a resolved directory), or None when the
-    folder cannot be trusted there: not a relative name, climbing out with
-    `..`, or reached through a symlink."""
+def _folder_name(folder: Any) -> str | None:
+    """A catalog's folder entry as a plain name relative to a checkout's root,
+    or None for an entry that names no folder inside one: not a relative name,
+    or climbing out with `..`. No reading recognizes such an entry (ADR-060
+    point 2)."""
     if not isinstance(folder, str) or not folder or os.path.isabs(folder) or folder.startswith("~"):
         return None
     if ".." in folder.split("/"):
         return None
-    top = os.path.join(checkout, os.path.normpath(folder))
+    return os.path.normpath(folder)
+
+
+def _folder_top(checkout: str, folder: Any) -> str | None:
+    """`folder`'s path in `checkout` (a resolved directory), or None when the
+    folder cannot be trusted there: no plain name inside it (`_folder_name`),
+    or reached through a symlink."""
+    name = _folder_name(folder)
+    if name is None:
+        return None
+    top = os.path.join(checkout, name)
     return top if os.path.realpath(top) == top else None
 
 
@@ -1382,6 +1394,141 @@ def _path_scoped_privileges(privileges: dict[str, Any], request: dict[str, Any])
         if _inside(path, root, scoped.get("folders") or []):
             hits.add(name)
     return hits
+
+
+# ---- the same privilege in a deny (ADR-060 point 11) -------------------------
+#
+# A deny reads the path the other way: on doubt an allow recognizes nothing,
+# above, and a deny counts the target as inside. So a deny leaves out every test
+# above that takes a target out of the folder (a symlink, a second link to the
+# file, a nested `.git` entry), and reads the target and the folder each as
+# written and as resolved. `hook_decide` gives its verdict before `decide()` and
+# apart from it, so nothing here changes what an allow answers, and a fault in
+# the allow's reading does not drop the deny.
+
+
+def _folded_parts(path: str) -> tuple[str, ...]:
+    """The names along `path`, without regard to the case of their letters or
+    to how an accented letter is written: a disk may take two such names for
+    one. (Unicode's canonical caseless matching.)"""
+    folded = unicodedata.normalize("NFD", unicodedata.normalize("NFD", path).casefold())
+    return tuple(part for part in folded.split(os.sep) if part)
+
+
+def _target_readings(target: str, base: str) -> set[str]:
+    """The absolute paths a file tool may act on for `target`: as written and as
+    resolved, `..` read before a symlink and after it. Each is read too with the
+    spaces around it dropped and a leading `~` as the home directory, since a
+    tool may do both to the path it is given."""
+    readings: set[str] = set()
+    for name in (target, os.path.expanduser(target.strip())):
+        written = os.path.join(base, name)
+        plain = os.path.abspath(written)
+        readings |= {plain, os.path.realpath(plain), os.path.realpath(written)}
+    return readings
+
+
+def _shared_git_dir(checkout: str) -> str | None:
+    """`_common_git_dir`, or None too where the `.git` entry cannot be read as a
+    path: one that is no text, or whose pointer holds a null character."""
+    try:
+        return _common_git_dir(checkout)
+    except ValueError:
+        return None
+
+
+def _possible_checkouts(path: str, root: str) -> list[str]:
+    """The checkouts whose folders a deny looks for `path` in: the project root,
+    and each directory above `path` that holds a `.git` entry and may be a
+    working tree of the same repository. One counts unless its git directory is
+    known to be another repository's."""
+    project = os.path.realpath(root)
+    found = [project]
+    if not os.path.lexists(os.path.join(project, ".git")):
+        return found
+    common = _shared_git_dir(project)
+    holder = _enclosing_checkout(os.path.dirname(path))
+    while holder is not None:
+        if holder != project and (common is None or _shared_git_dir(holder) in (None, common)):
+            found.append(holder)
+        above = os.path.dirname(holder)
+        holder = _enclosing_checkout(above) if above != holder else None
+    return found
+
+
+def _same_directory(one: str, other: str) -> bool:
+    """Are the two the same directory, by name or on the disk? The disk's answer
+    finds a second name no symlink explains, as macOS's `/System/Volumes/Data`
+    gives every directory of the person's."""
+    if _folded_parts(one) == _folded_parts(other):
+        return True
+    try:
+        return os.path.samefile(one, other)
+    except OSError:
+        return False
+
+
+def _lies_below(path: str, holder: str, names: tuple[str, ...]) -> bool:
+    """Does `path` lie strictly below the folder that the folded `names` lead to
+    from the directory `holder`? With no names, below `holder` itself."""
+    current = path
+    while (parent := os.path.dirname(current)) != current:
+        current = parent
+        rest = _folded_parts(path[len(current) :])
+        if len(rest) > len(names) and rest[: len(names)] == names:
+            if _same_directory(current, holder):
+                return True
+    return False
+
+
+def _may_lie_inside(request: dict[str, Any], folders: list[Any]) -> bool:
+    """Does a file tool's target lie in one of `folders`, or may it? A target
+    that is not named, that no folder can be placed against, or whose path
+    cannot be read counts as inside."""
+    names = [name for name in map(_folder_name, folders) if name and name != os.curdir]
+    if not names:
+        return False
+    target, root = request.get("path"), request.get("root")
+    if not isinstance(target, str) or not target or not root:
+        return True
+    try:
+        return any(
+            _lies_below(path, checkout, _folded_parts(name))
+            or _lies_below(path, os.path.realpath(os.path.join(checkout, name)), ())
+            for path in _target_readings(target, request.get("cwd") or root)
+            for checkout in _possible_checkouts(path, root)
+            for name in names
+        )
+    except Exception:
+        return True
+
+
+def _denied_privileges(model: dict[str, Any], subject: str) -> set[str]:
+    """Every privilege a deny keeps from `subject`."""
+    denied: set[str] = set()
+    for grant in _effective_grants(model, subject):
+        if grant.get("effect", "allow") == "deny":
+            denied |= _privilege_ids(grant.get("privilege"))
+    return denied
+
+
+def _path_scoped_denies(
+    model: dict[str, Any], catalog: dict[str, Any], request: dict[str, Any]
+) -> list[str]:
+    """The path-scoped privileges a deny keeps from the request's subject that
+    refuse this request: those listing its tool, in whose folders its target
+    lies or may lie. None for a shell command (ADR-060 point 4)."""
+    if request.get("type") != "tool":
+        return []
+    privileges = catalog.get("privileges", {})
+    refusing: list[str] = []
+    for name in sorted(_denied_privileges(model, request["subject"]) & privileges.keys()):
+        scoped = privileges[name].get("recognize", {}).get("path")
+        if not isinstance(scoped, dict) or request.get("tool") not in (scoped.get("tools") or []):
+            continue
+        if _may_lie_inside(request, scoped.get("folders") or []):
+            refusing.append(name)
+    return refusing
 
 
 # ---- subjects, scope, decision ---------------------------------------------
@@ -1775,11 +1922,19 @@ def hook_decide(
     Pass ``project_root`` (the adopter tree root) from the hook entry-point so
     main-session calls resolve to the configured agent, and so a file tool's
     target can be placed in the agent workspace (a path-scoped privilege);
-    without a root no path-scoped privilege is recognized. The CLI's probe
-    passes the root too, with ``as_subject`` naming the subject it probes.
+    without a root no path-scoped privilege is allowed, and a denied one is
+    refused. The CLI's probe passes the root too, with ``as_subject`` naming the
+    subject it probes.
+
+    A path-scoped privilege in a deny is judged first and apart, since a deny
+    reads the target the other way than an allow (ADR-060 point 11).
     """
     try:
-        return decide(model, catalog, _hook_request(payload, project_root, as_subject))
+        request = _hook_request(payload, project_root, as_subject)
+        refusing = _path_scoped_denies(model, catalog, request)
+        if refusing:
+            return "deny", f"deny grant for {request['subject']} on {refusing}"
+        return decide(model, catalog, request)
     except Exception as exc:  # fail-open
         return "abstain", f"hook fault → fail-open: {exc!r}"
 
@@ -1850,10 +2005,7 @@ def hidden_guardrails(
         return {}
     _, unseen = _deny_forms(catalog, request)
     privileges = catalog.get("privileges", {})
-    denied: set[str] = set()
-    for grant in _effective_grants(model, request["subject"]):
-        if grant.get("effect", "allow") == "deny":
-            denied |= _privilege_ids(grant.get("privilege"))
+    denied = _denied_privileges(model, request["subject"])
     return {
         name: sorted(_UNSEEN_KIND[kind] for kind in kinds)
         for name, kinds in sorted(unseen.items())

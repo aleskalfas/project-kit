@@ -22,7 +22,7 @@ As project-kit's own architecture record, harness specifics are in scope. It was
 
 ## Decision
 
-**The catalog gains a path-scoped allow: a privilege recognised only for a listed file tool whose resolved target lies inside one of its folders at a checkout root. The agent workspace is its shipped instance, granted to every agent by every shipped profile, realised by the hook and never as a settings rule. Shell commands are out of it entirely: ADR-025 stands unchanged. Agents' files leave the folder through a backbone command that tests each path after the shell has expanded it, and the cleanup removes old entries through the same tests, after each landing on the operator's standing consent or for the items the operator names at the time (refinement per ADR-121).**
+**The catalog gains a path-scoped allow: a privilege recognised only for a listed file tool whose resolved target lies inside one of its folders at a checkout root. The agent workspace is its shipped instance, granted to every agent by every shipped profile, realised by the hook and never as a settings rule. Shell commands are out of it entirely: ADR-025 stands unchanged. Agents' files leave the folder through a backbone command that tests each path after the shell has expanded it, and the cleanup removes old entries through the same tests, after each landing on the operator's standing consent or for the items the operator names at the time (refinement per ADR-121). A capability may also deny one of its agents the file tools inside a folder there (point 11).**
 
 ### 1. Recognition from the target path, for the file tools only
 
@@ -63,7 +63,7 @@ ADR-025 stands unchanged. A shell write into the workspace fails closed like any
 
 ### 6. Realised by the hook, never as a settings rule
 
-The projection reports a path-scoped grant as `runtime`: a session-wide `Write` or `Edit` rule would reach far beyond the folder. The Claude Code adapter emits no rule, because inside its working directory the harness already approves reads, accepted edits and sandboxed commands; an adapter whose harness does not would emit the narrowest path-scoped rule its harness offers. In a confined agent run, where the harness approves no write by itself, the Claude Code adapter emits such a rule for the run's workspace (refinement per [ADR-066](ADR-066-unattended-agent-runner.md)). The adapter's enforcement declaration names the dimension `path-scoped-allow` (hook, runtime) — explicitly **not** a confinement boundary: it only removes prompts. Shell reach is `filesystem-confinement`, the sandbox's ([ADR-004](ADR-004-autonomy-intent-confinement.md)); the file tools run outside the sandbox, so inside the folder the recogniser's precision (points 1–3) is what separates an allow from the rest of the disk.
+The projection reports a path-scoped grant as `runtime`: a session-wide `Write` or `Edit` rule would reach far beyond the folder. The Claude Code adapter emits no rule, because inside its working directory the harness already approves reads, accepted edits and sandboxed commands; an adapter whose harness does not would emit the narrowest path-scoped rule its harness offers. In a confined agent run, where the harness approves no write by itself, the Claude Code adapter emits such a rule for the run's workspace (refinement per [ADR-066](ADR-066-unattended-agent-runner.md)). The adapter's enforcement declaration names the dimension `path-scoped-allow` (hook, runtime) — explicitly **not** a confinement boundary: an allow only removes prompts, and a deny (point 11) holds only where the hook runs. Shell reach is `filesystem-confinement`, the sandbox's ([ADR-004](ADR-004-autonomy-intent-confinement.md)); the file tools run outside the sandbox, so inside the folder the recogniser's precision (points 1–3) is what separates an allow from the rest of the disk.
 
 ### 7. A prompt there is a defect
 
@@ -76,6 +76,16 @@ The recogniser lives in the shared decision core, `.pkit/permissions/decide.py` 
 ### 9. Excluded per clone; the committed ignore line is recommended, never written
 
 `pkit init` and `pkit sync` exclude the folder in the common git directory's `info/exclude` — one entry for every worktree of the clone — and refuse a symlink in the folder's place. The project's committed `.gitignore` is the adopter's file, which the backbone never writes ([ADR-009](ADR-009-git-footprint-visibility.md)), so `init` recommends the line that covers every clone. Until a clone runs `init` or `sync`, or the project commits that line, the committed hook already grants a folder git does not yet ignore — the `git add -A` exposure ADR-009 closed for `.pkit/`; `pkit status` reports it. This is the fresh decision ADR-009's rule 7 requires for a runtime-local artifact outside `.pkit/`.
+
+### 11. The same privilege may be denied, and a deny reads the path the other way
+
+A path-scoped privilege may stand in a deny for a named agent, such as one a capability's fragment ships ([ADR-021](ADR-021-capability-contributed-privilege-definitions.md)). The listed file tools are then refused inside its folders for that agent, over any allow, and outside them it has no opinion. No shell command is recognised by it (point 4), so an agent it is meant to hold is given no shell.
+
+On doubt, an allow recognises nothing, and a deny counts the target as inside. So for a deny:
+- names are compared without regard to the case of their letters or to how an accented letter is written, since a disk may take two such names for one;
+- an existing file with more than one link, a target below a nested `.git` entry, and a folder reached through a symlink all count as inside, where the path as written or as resolved lies there.
+
+It holds an agent that was misled, not one that sets out to pass it ([ADR-021](ADR-021-capability-contributed-privilege-definitions.md) point 7), and only where the hook runs. One table of paths tests both readings.
 
 ## Rationale
 

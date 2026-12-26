@@ -1,0 +1,6 @@
+component: claude-code
+kind: none
+body: >
+  The comment on `path-scoped-allow` in the adapter's enforcement file says
+  that a path-scoped privilege may also stand in a deny, which holds only where
+  the hook runs (ADR-060 point 11). Nothing the adapter ships runs otherwise.

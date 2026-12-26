@@ -1,6 +1,6 @@
 """The agent workspace grant (#1043) in the permission decision core.
 
-The `workspace` privilege is a path-scoped allow: recognized only for a FILE
+The `workspace` privilege is path-scoped: recognized only for a FILE
 TOOL whose target lies inside `.agent-workspace/` of a checkout of the project.
 Every shipped profile grants it to every agent. A shell command is never the
 workspace's — a redirect, a here-document or an `rm` into the folder is judged
@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import time
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -488,6 +489,204 @@ def test_a_nested_relative_folder_entry_is_recognized(dm, catalog, root) -> None
     assert _decide(dm, _model(dm, widened), widened, payload, root) == "allow"
 
 
+# --- one table of paths, read by an allow and by a deny (ADR-060 point 11) ----------------
+#
+# An allow recognizes nothing on doubt, and a deny counts the target as inside.
+# The privilege is the catalog's own, moved to a folder of the workspace whose
+# name holds a capital and an accented letter. Every agent is allowed it, and it
+# is denied to one, `critic`.
+
+FOLDER = f"{WS}/Réports"
+
+
+@pytest.fixture
+def foldered(catalog) -> dict:
+    moved = copy.deepcopy(catalog)
+    moved["privileges"]["workspace"]["recognize"]["path"]["folders"] = [FOLDER]
+    return moved
+
+
+def _denied(dm, catalog, *, posture: str = "lenient") -> dict:
+    deny = {"subject": "agent:critic", "privilege": _tok("workspace"), "effect": "deny"}
+    return _model(dm, catalog, posture=posture, extra=(deny,))
+
+
+def _file(path: Path, text: str = "x\n") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+_IN = ("allow", "deny")
+_DOUBT = ("abstain", "deny")
+_OUT = ("abstain", "abstain")
+
+#: Each case, with what the allow and the deny each answer.
+_PATHS = {
+    "a file in the folder": _IN,
+    "a new file in a new folder": _IN,
+    "a relative path": _IN,
+    "through a link that stays in": _IN,
+    "through a link from outside into the folder": _IN,
+    "in a linked worktree's folder": _IN,
+    "in other letters' case": _DOUBT,
+    "with the accent written as its own character": _DOUBT,
+    "a file hard-linked into the folder": _DOUBT,
+    "in a nested clone": _DOUBT,
+    "beside a planted pointer": _DOUBT,
+    "beside a `.git` file no one can read": _DOUBT,
+    "in a nested clone in a worktree's folder": _DOUBT,
+    "through a link out of the folder": _DOUBT,
+    "climbing out through a link in the folder": _DOUBT,
+    "in a folder that is a link, as written": _DOUBT,
+    "in a folder that is a link, where it leads": _DOUBT,
+    "in a folder a planted pointer claims": _DOUBT,
+    "with spaces around the path": _DOUBT,
+    "from the home directory": _DOUBT,
+    "no target": _DOUBT,
+    "the folder itself": _OUT,
+    "a folder whose name only starts alike": _OUT,
+    "elsewhere in the workspace": _OUT,
+    "beside the workspace": _OUT,
+    "out and back in": _OUT,
+    "in another repository's folder": _OUT,
+    "outside every checkout": _OUT,
+}
+
+
+@pytest.fixture
+def paths(root: Path, tmp_path: Path, monkeypatch) -> dict[str, tuple[Path | str, Path]]:
+    """Each case's target, and the directory the request names it from."""
+    monkeypatch.setenv("HOME", str(root))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    folder = root / FOLDER
+    (folder / "sub").mkdir(parents=True)
+    _file(folder / "a.md")
+    os.link(_file(root / "src" / "module.py"), folder / "module.py")
+    (folder / "in").symlink_to(folder / "sub", target_is_directory=True)
+    (folder / "out").symlink_to(outside, target_is_directory=True)
+    (root / "src" / "into").symlink_to(folder, target_is_directory=True)
+    GitRepo.init(folder / "clone")
+    _file(folder / "planted" / ".git", "gitdir: /nowhere\n")
+
+    repo = GitRepo(root)
+    repo.commit("initial", {"README.md": "hi\n"})
+    worktree, linked = tmp_path / "wt", tmp_path / "wt-linked"
+    repo.git("worktree", "add", "-q", "-b", "topic", str(worktree))
+    GitRepo.init(worktree / FOLDER / "clone")
+    repo.git("worktree", "add", "-q", "-b", "linked", str(linked))
+    (linked / WS).mkdir()
+    (linked / FOLDER).symlink_to(outside / "kept", target_is_directory=True)
+    (outside / "kept").mkdir()
+    # Beside the scene's own checkouts: the pointer's null character faults
+    # every reading of a path below it.
+    unread, spoof = tmp_path / "unread", tmp_path / "spoof"
+    _file(unread / ".git", "gitdir: \0\n")
+    (unread / FOLDER).mkdir(parents=True)
+    _file(spoof / ".git", f"gitdir: {root / '.git'}\n")
+    (spoof / FOLDER).mkdir(parents=True)
+    other = GitRepo.init(tmp_path / "other").root
+    (other / FOLDER).mkdir(parents=True)
+
+    return {
+        "a file in the folder": (folder / "a.md", root),
+        "a new file in a new folder": (folder / "new" / "x.md", root),
+        "a relative path": (f"{FOLDER}/a.md", root),
+        "through a link that stays in": (folder / "in" / "x.md", root),
+        "through a link from outside into the folder": (root / "src" / "into" / "a.md", root),
+        "in a linked worktree's folder": (worktree / FOLDER / "x.md", worktree),
+        "in other letters' case": (root / WS.upper() / "rÉPORTS" / "a.md", root),
+        "with the accent written as its own character": (
+            root / unicodedata.normalize("NFD", FOLDER) / "a.md",
+            root,
+        ),
+        "a file hard-linked into the folder": (folder / "module.py", root),
+        "in a nested clone": (folder / "clone" / "x.md", root),
+        "beside a planted pointer": (folder / "planted" / "x.md", root),
+        "beside a `.git` file no one can read": (unread / FOLDER / "x.md", root),
+        "in a nested clone in a worktree's folder": (
+            worktree / FOLDER / "clone" / "x.md",
+            worktree,
+        ),
+        "through a link out of the folder": (folder / "out" / "x.md", root),
+        "climbing out through a link in the folder": (f"{folder}/out/../x.md", root),
+        "in a folder that is a link, as written": (linked / FOLDER / "x.md", linked),
+        "in a folder that is a link, where it leads": (outside / "kept" / "x.md", linked),
+        "in a folder a planted pointer claims": (spoof / FOLDER / "x.md", spoof),
+        "with spaces around the path": (f" {folder / 'a.md'} ", root),
+        "from the home directory": (f"~/{FOLDER}/a.md", root),
+        "no target": ("", root),
+        "the folder itself": (folder, root),
+        "a folder whose name only starts alike": (root / f"{FOLDER}-old" / "x.md", root),
+        "elsewhere in the workspace": (root / WS / "x.md", root),
+        "beside the workspace": (root / "src" / "module.py", root),
+        "out and back in": (f"{folder}/../x.md", root),
+        "in another repository's folder": (other / FOLDER / "x.md", root),
+        "outside every checkout": (outside / "x.md", root),
+    }
+
+
+@pytest.mark.parametrize("case", _PATHS)
+def test_an_allow_and_a_deny_read_one_table_of_paths(
+    dm, main_dm, foldered, root, tmp_path, paths, case
+) -> None:
+    target, cwd = paths[case]
+    # A link's folder is known only from the checkout that holds the link.
+    project = (
+        tmp_path / "wt-linked" if case == "in a folder that is a link, where it leads" else root
+    )
+    model, payload = _denied(dm, foldered), _write(target, cwd)
+    of_others = {**payload, "agent_type": "researcher"}
+
+    answers = (
+        _decide(dm, model, foldered, of_others, project),
+        _decide(dm, model, foldered, {**payload, "agent_type": "critic"}, project),
+    )
+
+    assert answers == _PATHS[case]
+    assert dm.hook_decide(model, foldered, of_others, str(project)) == main_dm.hook_decide(
+        model, foldered, of_others, str(project)
+    )
+
+
+def test_a_deny_refuses_the_listed_file_tools_alone(dm, foldered, root) -> None:
+    model = _denied(dm, foldered)
+    target = root / FOLDER / "x.md"
+    for tool in ("Read", "Write", "Edit", "MultiEdit", "NotebookEdit"):
+        payload = {**_tool(tool, target, root), "agent_type": "critic"}
+        assert _decide(dm, model, foldered, payload, root) == "deny", tool
+    for payload in (_bash(f"cat {target}", root), _tool("Glob", target, root)):
+        asked = {**payload, "agent_type": "critic"}
+        assert _decide(dm, model, foldered, asked, root) != "deny", payload["tool_name"]
+
+
+def test_a_deny_holds_without_a_project_root(dm, foldered, root) -> None:
+    payload = {**_write(root / FOLDER / "x.md", root), "agent_type": "critic"}
+    assert _decide(dm, _denied(dm, foldered), foldered, payload, None) == "deny"
+
+
+@pytest.mark.parametrize("entry", ["/", "~", "..", "sub/../..", ".", ""])
+def test_a_deny_ignores_an_entry_that_names_no_folder_of_the_checkout(
+    dm, catalog, root, entry
+) -> None:
+    moved = copy.deepcopy(catalog)
+    moved["privileges"]["workspace"]["recognize"]["path"]["folders"] = [entry]
+    payload = {**_write(root / "src" / "x.py", root), "agent_type": "critic"}
+    assert _decide(dm, _denied(dm, moved), moved, payload, root) == "abstain"
+
+
+@pytest.mark.skipif(
+    not os.path.isdir("/System/Volumes/Data"), reason="only macOS gives a folder this second name"
+)
+def test_a_deny_finds_the_folder_under_a_second_name_no_symlink_explains(
+    dm, foldered, root
+) -> None:
+    second = Path(f"/System/Volumes/Data{root}")
+    payload = {**_write(second / FOLDER / "x.md", root), "agent_type": "critic"}
+    assert _decide(dm, _denied(dm, foldered), foldered, payload, root) == "deny"
+
+
 # --- the catalog, the profiles and the realizer ------------------------------------------
 
 
@@ -574,6 +773,43 @@ def test_the_hook_allows_the_workspace_file_tools_and_defers_elsewhere(root: Pat
     assert _invoke_hook(root, _write(root / "src" / "x.py", root)) is None
     assert _invoke_hook(root, _bash(f"cat > {WS}/x.md <<'EOF'\nhi\nEOF", root)) is None
     assert _invoke_hook(root, _bash("echo hi > notes.txt", root)) is None
+
+
+def test_the_hook_refuses_the_folder_a_capabilitys_fragment_denies_its_agent(root: Path) -> None:
+    _hook_tree(root)
+    folder = f"{WS}/pictures/research"
+    fragment = root / ".pkit" / "capabilities" / "pictures" / "permissions"
+    _file(
+        root / ".pkit" / "manifest.yaml",
+        "schema_version: 1\ncomponents:\n  - kind: capability\n    name: pictures\n",
+    )
+    _file(
+        fragment / "privilege-catalog.yaml",
+        "schema_version: 1\n"
+        "privileges:\n"
+        "  research-files:\n"
+        "    description: The research reports in the workspace.\n"
+        "    recognize:\n"
+        "      path:\n"
+        f'        folders: ["{folder}"]\n'
+        "        tools: [Write, Edit]\n",
+    )
+    _file(
+        fragment / "grants.yaml",
+        "schema_version: 1\n"
+        "grants:\n"
+        "  - subject: agent:picture-reader\n"
+        '    privilege: "[privilege-catalog:pictures:research-files]"\n'
+        "    effect: deny\n",
+    )
+
+    def verdict(agent: str, path: str) -> str | None:
+        return _invoke_hook(root, {**_write(root / path, root), "agent_type": agent})
+
+    assert verdict("picture-reader", f"{folder}/report.md") == "deny"
+    assert verdict("picture-reader", f"{WS}/Pictures/Research/report.md") == "deny"
+    assert verdict("picture-reader", f"{WS}/pictures/notes.md") == "allow"
+    assert verdict("product-researcher", f"{folder}/report.md") == "allow"
 
 
 # --- the diagnostic loop: a prompt there is a defect ----------------------------------------
