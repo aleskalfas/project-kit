@@ -73,13 +73,18 @@ RUNNER = "run-agent.py"
 RESOLVER = "_resolve_agent.py"
 #: The modules the runner loads from its own folder: its sign-in module and the one that
 #: module imports (ADR-120), the one that passes the carried rules (ADR-123), its temp
-#: link's, its reader of a run's stream, and the looking form's (ADR-126).
+#: link's, its reader of a run's stream, those of its answer, of the harness's release and
+#: start and of a held run's settings, and the looking form's (ADR-126).
 RUNNER_MODULES = (
     "_sign_in.py",
     "_sign_in_links.py",
     "_carried_rules.py",
     "_temp_link.py",
     "_run_stream.py",
+    "_run_answer.py",
+    "_harness_release.py",
+    "_harness_start.py",
+    "_held_settings.py",
     "_looking_run.py",
 )
 

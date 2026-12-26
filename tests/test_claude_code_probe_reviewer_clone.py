@@ -46,6 +46,10 @@ RUNNER_MODULES = (
     "_sign_in_links.py",
     "_carried_rules.py",
     "_run_stream.py",
+    "_run_answer.py",
+    "_harness_release.py",
+    "_harness_start.py",
+    "_held_settings.py",
     "_looking_run.py",
     "_temp_link.py",
 )

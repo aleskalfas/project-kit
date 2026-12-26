@@ -330,7 +330,7 @@ def test_the_command_line_is_the_closed_set(runner: ModuleType) -> None:
 )
 def test_no_flag_outside_the_set_is_ever_passed(runner: ModuleType, flag: str) -> None:
     with pytest.raises(runner.Refused, match="not in the closed set"):
-        runner.check_flags(["claude", "-p", flag, "bypassPermissions"])
+        runner.check_flags(["claude", "-p", flag, "bypassPermissions"], runner.FLAGS)
 
 
 # --- a reviewer's clone ---------------------------------------------------------------
@@ -513,9 +513,11 @@ def test_a_reviewer_refused_before_its_start_writes_no_settings(
 
 def test_a_flags_value_never_reads_as_a_flag(runner: ModuleType) -> None:
     with pytest.raises(runner.Refused, match="with no value"):
-        runner.check_flags(["claude", "-p", "--agent", "--dangerously-skip-permissions"])
+        runner.check_flags(
+            ["claude", "-p", "--agent", "--dangerously-skip-permissions"], runner.FLAGS
+        )
     with pytest.raises(runner.Refused, match="with no value"):
-        runner.check_flags(["claude", "-p", "--agent"])
+        runner.check_flags(["claude", "-p", "--agent"], runner.FLAGS)
 
 
 # --- the agent, and the environment ----------------------------------------------------
@@ -774,35 +776,35 @@ def _imported(path: Path) -> set[str]:
     }
 
 
-#: The modules the runner imports from its own folder, and the one its sign-in module imports.
-MODULES = (
-    "_sign_in",
-    "_sign_in_links",
-    "_carried_rules",
-    "_run_stream",
-    "_looking_run",
-    "_temp_link",
-)
+#: The runner's modules in its own folder, each with those of them it imports.
+MODULES: dict[str, set[str]] = {
+    "_sign_in": {"_sign_in_links"},
+    "_sign_in_links": set(),
+    "_carried_rules": set(),
+    "_run_stream": set(),
+    "_run_answer": set(),
+    "_harness_release": {"_run_answer"},
+    "_harness_start": {"_carried_rules", "_sign_in", "_run_answer", "_run_stream"},
+    "_held_settings": {"_sign_in", "_run_answer", "_run_stream"},
+    "_looking_run": {
+        "_sign_in",
+        "_run_answer",
+        "_run_stream",
+        "_harness_release",
+        "_harness_start",
+        "_held_settings",
+    },
+    "_temp_link": set(),
+}
 
 
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
-    """The runner imports the standard library and its own modules beside it. Of
-    those the sign-in module imports its search for links too, and the looking form's the
-    reader of a run's stream, and nothing else does more than the standard library
-    (ADR-120, ADR-123, ADR-126)."""
+    """The runner imports the standard library and its own modules beside it, and each of
+    those the library and the modules `MODULES` gives it (ADR-120, ADR-123, ADR-126)."""
     library = set(sys.stdlib_module_names)
-    assert _imported(RUNNER) <= {
-        *library,
-        "_sign_in",
-        "_carried_rules",
-        "_run_stream",
-        "_looking_run",
-        "_temp_link",
-    }
-    assert _imported(RUNNER.parent / "_sign_in.py") <= {*library, "_sign_in_links"}
-    assert _imported(RUNNER.parent / "_looking_run.py") <= {*library, "_run_stream"}
-    for module in ("_sign_in_links", "_carried_rules", "_run_stream", "_temp_link"):
-        assert _imported(RUNNER.parent / f"{module}.py") <= library
+    assert _imported(RUNNER) <= {*library, *MODULES} - {"_sign_in_links"}
+    for module, beside in MODULES.items():
+        assert _imported(RUNNER.parent / f"{module}.py") <= library | beside
     assert RUNNER.read_text(encoding="utf-8").startswith("#!/usr/bin/env python3\n")
     assert os.access(RUNNER, os.X_OK)
 

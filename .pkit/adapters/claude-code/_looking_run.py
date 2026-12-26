@@ -1,13 +1,17 @@
-"""What the runner (`run-agent.py`) holds a looking run to, and how it reads one (ADR-126).
+"""The looking form of the runner (`run-agent.py`), whole (ADR-126).
 
 A looking run opens the files a command handed over, and nothing else. It starts on any
 release of the harness, so what the harness reported of that one run decides whether its
-answer is handed back (point 3). The runner asks this module:
+answer is handed back (point 3). The runner asks this module for:
 
 - **what the request names** (`request_problem`): one folder, and the files in it;
-- **what the definition grants** (`definition_problem`): exactly the one tool;
-- **what the run did** (`Look`): the reader of its stream, which ends the run on a start
-  report that departs from point 3, and withholds the answer where a call does.
+- **the run** (`run`), from the harness's start to the answer:
+  - its definition grants exactly the one tool (`definition_problem`);
+  - it takes the confined form's settings without what serves its shell (`settings`), its
+    environment without what serves its programs (`environment`), and its flags with the
+    harness's restricted mode (`FLAGS`);
+  - the reader of its stream (`Look`) ends it on a start report that departs from point 3,
+    and withholds the answer where a call does.
 
 **Why an answer is withheld is told in this module's words alone,** never the agent's, whose
 words may be a stranger's. A call's own words are in the calls the harness refused.
@@ -19,9 +23,34 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
+import sys
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import _sign_in as sign_in
+from _harness_release import VERSION_SECONDS, find_harness, harness_version, plugins_off
+from _harness_start import (
+    CONFINED_FLAGS,
+    CONFINED_VALUES,
+    MARKER,
+    RUN_AGENT_PREFIX,
+    SYSTEM_PATH,
+    held_command,
+    persons_variables,
+)
+from _held_settings import (
+    RUN_SETTINGS_FIXED,
+    SETTINGS_SCHEMA,
+    held_by_tools,
+    left_out_settings,
+    placed,
+    schema_problems,
+    settings_denies,
+)
+from _run_answer import FINISHED, Refused
 from _run_stream import Stream, event_of, start_report_mismatch
 
 #: The request's key that asks for this form, and the keys of its object.
@@ -31,6 +60,16 @@ KEYS = frozenset({"folder", "files"})
 #: The one tool, which opens a file, and the key of its input that names the file.
 TOOL = "Read"
 PATH_KEY = "file_path"
+
+#: The form's closed set of flags and their values (point 2): the confined form's, with
+#: the one tool, and the harness's restricted mode, which holds its file tools to the
+#: folder it starts in.
+FLAGS = {**CONFINED_FLAGS, "--restricted": False}
+VALUES = {**CONFINED_VALUES, "--tools": TOOL}
+
+#: What the run's settings always hold: the confined form's, without the sandbox, which
+#: bounds a shell it does not have. No list lifts the read block (point 2).
+SETTINGS_FIXED = {path: value for path, value in RUN_SETTINGS_FIXED.items() if path[0] != "sandbox"}
 
 #: A file's name in the run's folder, as the backbone admits it: no path, no hidden name.
 FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
@@ -75,6 +114,78 @@ def definition_problem(definition: dict[str, Any]) -> str | None:
         f"the agent's definition does not grant exactly one tool, {TOOL}, which is all a "
         "looking run holds (ADR-126 point 2)"
     )
+
+
+def settings(env: dict[str, str], tree: Path, version: tuple[int, int, int]) -> dict[str, Any]:
+    """A looking run's settings (ADR-126 point 2): the fixed values, the denies of each
+    settings file it leaves out, the project's in *tree* among them, those of the
+    harness's sign-in files and of the folder the platform shows its processes in, and
+    each plugin built into the harness's *version* switched off. Refused where they fail
+    the harness's schema, as a copied deny may."""
+    held = placed(SETTINGS_FIXED)
+    copied = settings_denies(left_out_settings(env, tree, tree))
+    denies = [rule for rule in copied if not held_by_tools(rule)]
+    denies += sign_in.means(env, sys.platform).denies
+    held["permissions"]["deny"] = list(dict.fromkeys(denies))
+    held["enabledPlugins"] = plugins_off(version)
+    problems = schema_problems(held, SETTINGS_SCHEMA, "")
+    if problems:
+        raise Refused(
+            "the run's settings fail the harness's settings schema: " + "; ".join(problems)
+        )
+    return held
+
+
+def environment(env: dict[str, str], harness: str) -> dict[str, str]:
+    """The harness's environment in a looking run (ADR-126 point 2): the person's
+    variables a confined run keeps, the harness's folder and the system's on PATH, and
+    the marker. The run starts no process, so it takes no `pkit`, git, temp folder or
+    offline marker."""
+    folders = dict.fromkeys((os.path.dirname(harness), *SYSTEM_PATH))
+    return {**persons_variables(env), "PATH": os.pathsep.join(folders), MARKER: "1"}
+
+
+def run(
+    request: dict[str, Any],
+    env: dict[str, str],
+    tree: Path,
+    definition_within: Callable[[float], dict[str, Any]],
+    watch: Callable[..., dict[str, Any]],
+) -> dict[str, Any]:
+    """Run a looking request for the project in *tree*, and answer how it ended, with why
+    the agent's message is withheld, or null, where the harness finished. The limit counts
+    from here.
+
+    Two steps are the runner's own, which no module can import: *definition_within* gives
+    the agent's checked definition within the seconds left, and *watch* starts the harness
+    and reads its stream."""
+    deadline = time.monotonic() + request["limit_seconds"]
+    folder, files = request[KEY]["folder"], request[KEY]["files"]
+    harness = find_harness(env)
+    run_env = environment(env, harness)
+    version = harness_version(
+        harness, run_env, folder, min(VERSION_SECONDS, deadline - time.monotonic())
+    )
+    definition = definition_within(deadline - time.monotonic())
+    problem = definition_problem(definition)
+    if problem is not None:
+        raise Refused(problem)
+    argv = held_command(
+        harness,
+        RUN_AGENT_PREFIX + secrets.token_hex(8),
+        definition,
+        settings(env, tree, version),
+        request.get("effort"),
+        FLAGS,
+        VALUES,
+    )
+    stream = Look(folder, files)
+    ended = watch(
+        argv, folder, run_env, request["brief"], deadline, request["limit_seconds"], stream
+    )
+    if ended["ending"] == FINISHED:
+        ended["withheld"] = stream.withheld()
+    return ended
 
 
 class Look(Stream):
