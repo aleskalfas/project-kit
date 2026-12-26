@@ -41,6 +41,7 @@ pkit:
         - tests/fixtures/visual-communication/drawings/cover.yaml
         - tests/visual_engine.py
         - tests/test_visual_communication_scene.py
+        - tests/test_visual_communication_components_index.py
         - .pkit/capabilities/visual-communication/scripts/_lib/catalogue.py
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue.yaml
         - .pkit/capabilities/visual-communication/libraries/foundations/components/catalogue-entry.yaml
@@ -213,6 +214,7 @@ A *component* is data that says how a piece's content is arranged and drawn: the
 The examples come from the foundations' `figure`, which ships, and from `tests`, a component library the capability's own tests draw with, except where an example says it is written for this page. No project locks `tests`.
 
 <!-- pkit:contents -->
+- [What to read to write a component](#what-to-read-to-write-a-component)
 - [Patterns, blocks and top components](#patterns-blocks-and-top-components)
 - [A component's file](#a-components-file)
 - [Formulas](#formulas)
@@ -220,6 +222,19 @@ The examples come from the foundations' `figure`, which ships, and from `tests`,
 - [How the engine computes a scene](#how-the-engine-computes-a-scene)
 - [Text](#text)
 <!-- /pkit:contents -->
+
+## What to read to write a component
+
+Read the sections your component needs, each short enough for an agent to read at once. To read one alone, find its heading, then read from that line to the next heading of its level or a higher one.
+
+| Part | What it answers | Read |
+|---|---|---|
+| A component's file | What does the file hold? | [The file and its keys](#the-file-and-its-keys), then each key you write: [Fields](#fields), [Options](#options), [Values, states and colour](#values-states-and-colour), [Tokens](#tokens), [Parts](#parts), [Switches](#switches), [Lists](#lists), [Exposes](#exposes), [Layouts](#layouts) |
+| Formulas | How is a place or a size computed? | [Formulas](#formulas) |
+| Primitives | What can a part draw? | [Primitives](#primitives) |
+| Other components | How does a part place one, or draw one for each item of a list? | [Placing a component](#placing-a-component-use-and-slot), [Repeating over a list](#repeating-over-a-list-row-and-column), [What an element asks for, and what it gets](#what-an-element-asks-for-and-what-it-gets) |
+| Ties and connectors | How does a line join two items? | [Ties and connectors](#ties-and-connectors) |
+| Text | How is a text measured and broken into lines? | [Text](#text) |
 
 ## Patterns, blocks and top components
 
@@ -244,7 +259,11 @@ This holds for a piece's `top`, `brand` and `notations` and for each `use` its c
 
 ## A component's file
 
-A component is a YAML file bound to the schema `visual-communication:component`. This is `tests/steps`, a pattern, its `about` left out:
+A component is a YAML file bound to the schema `visual-communication:component`.
+
+### The file and its keys
+
+This is `tests/steps`, a pattern, its `about` left out:
 
 ```yaml
 pkit_schema: visual-communication:component
