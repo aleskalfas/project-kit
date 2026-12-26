@@ -25,6 +25,7 @@ pkit:
         - "software-engineering:DEC-009"
         - "software-engineering:DEC-012"
         - "software-engineering:DEC-013"
+        - "software-engineering:DEC-016#3"
         - "software-engineering:DEC-018"
         - "software-engineering:DEC-019"
         - ADR-113
@@ -49,6 +50,8 @@ pkit:
         - "COR-064#2"
         - "COR-064#4"
         - COR-075
+        - "COR-077#1"
+        - "COR-077#2"
         - ADR-013
         - ADR-052
         - "project-management:DEC-015"
@@ -109,6 +112,7 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 - [The development process](#the-development-process)
 - [The code-review panel](#the-code-review-panel)
 - [The floor of checks](#the-floor-of-checks)
+- [What the check of libraries reads](#what-the-check-of-libraries-reads)
 - [Its operational rules](#its-operational-rules)
 - [Citing this capability's decisions](#citing-this-capabilitys-decisions)
 - [Dependencies](#dependencies)
@@ -528,7 +532,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
   - `checkouts`: the repository's checkouts.
   - `files`: the files to check, relative to the tree. At the base, the files the head's files were, and the touched files the change removed or changed.
   - `environment`: the environment the run has active, or `null`.
-  - `ask`: `formatted`, for the base's touched files as the bundle's formatter writes them, or `copies`, for its copy findings alone. The check asks only a capability's bundle that names a formatter, where its answer at the head holds a copy finding ("Copy findings", below).
+  - `ask`: `formatted`, for the base's touched files as the bundle's formatter writes them, or `copies`, for its copy findings alone. The check asks only a capability's bundle that names a formatter, where its answer at the head holds a copy finding ("Copy findings", below). A third value, `dependencies`, is not the floor's to ask ([The packages a project's files name](#the-packages-a-projects-files-name), below).
 - **Left out:** each touched file the core or an installed capability owns, counted in one reported finding.
 - **Its findings,** each with a `standing`: `new` fails the check, `held` is one the base already had, and `reported` never fails. The check's own rules:
   - reported: `uncovered`, `out-of-reach`, `removed`, `shared-tool`, `exclusion`, `excluded`, `exception`, `loosening` and `bound`.
@@ -635,6 +639,45 @@ project-management's landing command, `land-work`, warns at the merge with the f
 - **A longer bound.** The entry's bound holds the check and each bundle's runs inside it. A project that installs more languages, or lengthens a bundle's bound, lengthens the entry's under `landing_checks.bounds.software-engineering.floor` in project-management's project configuration.
 - **Where the project's gate runs the floor,** the landing would run it a second time. The project removes the entry, with its reason, in its filler file for the point ([project-management:DEC-089-landing-checks-slot], Costs).
 - **What it warns of.** A finding the base already had is `held`, so the warning shows only what the change added ([The comparison with the base](#the-comparison-with-the-base), above).
+
+## What the check of libraries reads
+
+The *check of libraries* is to read every package a change moves, where a project names an agent to choose its libraries ([software-engineering:DEC-016-technology-choices] point 3). The check is not built yet, and nothing asks for what follows. A capability for a language already answers both things the check needs: which packages the project's files name, and what the registries hold about each.
+
+### The packages a project's files name
+
+A bundle of the floor's slot may answer one more request, `ask: dependencies`, with no network. The floor's check never makes it. The answer's form is `dependencies-answer` in `schemas/code-checks-bundles.schema.json`. The keys of its one object, `dependencies`:
+
+- `direct[]`: each package a file declares, with its `purpose`, `code`, `checks`, `build` or `script`. `direct[].lock` is the lock file that pins it, or `null`. A package kept in the project's own repository is none.
+- `locked[]`: each package a lock file pins, with its version, its source and its files' digests. `locked[].checks` says whether the project's check tools or tests run it.
+- `plugins[]`: each plugin an installed package declares into a check tool, and that package. `plugins[].named` says whether the tool's settings name it.
+- `files[]`: each file the answer was read from.
+- `unread[]` and `plugins_unknown[]`: what the answer does not hold, with why. Say a project adds a `requirements.txt` that its bundle does not read. `unread[]` names the file, so nobody takes the lists for whole.
+
+**The request is optional.** The check is to ask only a bundle whose id is also an entry's in the slot below. A bundle that does not answer it works as before.
+
+### What the registries hold about a package
+
+The slot `<methodology>::code-checks:registries` holds one reader for each language, whose command reads over the network ([pkit:COR-077]). An entry's id is the id of the bundle that names the packages. The entry names the registry, the source of the download counts and the list of known vulnerabilities. So a person sees what is read before it runs.
+
+`schemas/code-checks-registries.schema.json` gives the entry's form, the command's input and its answer:
+
+- **A package at a version:** whether the registry holds the package. For the version, when its last file was added, its files' digests, its licences and its known vulnerabilities.
+- **A package with no version:** the versions the registry holds.
+- **The download counts,** where the input asks for them: the last month's, by package.
+
+What the reader cannot have, it says, and neither form is ever a pass:
+
+- **A fact a source does not hold** is `{"unavailable": <why>}`.
+- **A source that cannot be reached** ends the command with no answer. So does a call held offline, such as one inside a confined agent run, where the backbone does not start the command.
+
+**The slot refuses an entry that names a project's own file,** since its answer stands in for a person's decision ([pkit:COR-077] point 1). A project may still remove an entry, with its reason. Nothing then reads that language's registry.
+
+Where software-engineering-python is installed, this asks PyPI about one version:
+
+```sh
+echo '{"packages": [{"name": "pendulum", "version": "3.0.0"}], "downloads": false}' | pkit connections run pkit::code-checks:registries python
+```
 
 ## Its operational rules
 

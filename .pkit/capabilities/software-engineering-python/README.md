@@ -22,9 +22,11 @@ pkit:
         - "software-engineering:DEC-005"
         - "software-engineering:DEC-007#1"
         - "software-engineering:DEC-007#5"
+        - "software-engineering:DEC-016#3"
         - "ADR-116#4"
       artefact:
         - .pkit/capabilities/software-engineering/README.md#the-point-of-pages
+        - .pkit/capabilities/software-engineering/README.md#what-the-check-of-libraries-reads
 ---
 
 # software-engineering-python capability
@@ -147,7 +149,7 @@ The check reads a `noqa` as ruff reads it: in any case, such as `# NOQA: F401`, 
 
 ## What a project needs
 
-- **ruff and pyright in its own environment.** List them, pyright with its `nodejs` extra, among the project's development packages, and fix their versions in the lock, such as with `uv add --dev ruff`. The counter and the finder run on the environment's own interpreter, its `bin/python`. The capability installs nothing, and its checks reach no network.
+- **ruff and pyright in its own environment.** List them, pyright with its `nodejs` extra, among the project's development packages, and fix their versions in the lock, such as with `uv add --dev ruff`. The counter and the finder run on the environment's own interpreter, its `bin/python`. The capability installs nothing, and its checks reach no network. Only `read-registry`, which the floor never runs, does ([What PyPI holds](#what-pypi-holds)).
 - **One line in ruff's configuration and one in pyright's,** each extending the capability's settings file for that tool. The floor's check prints each line where it is missing, and the `software-engineer` agent adds each missing line in the change it builds, with a `pyproject.toml` and the lock where the project has none. ruff's line, in the `[tool.ruff]` table of `pyproject.toml` or at the top of `ruff.toml`:
 
   ```toml
@@ -186,6 +188,36 @@ A change to one of these files changes the environment, so the check runs the bu
 - `.python-version`, at any depth
 - the locks: `uv.lock`, `poetry.lock` and `pdm.lock`, at any depth
 - the capability's own settings, under `settings/`
+
+## What it answers about a project's packages
+
+software-engineering's check of libraries asks which packages a project's files name and what PyPI holds about them ([software-engineering:DEC-016-technology-choices] point 3; [software-engineering's README, "What the check of libraries reads"](../software-engineering/README.md#what-the-check-of-libraries-reads)). The check is not built yet; this capability already answers both.
+
+### The packages the files name
+
+Asked for `dependencies`, the bundle's command reads the tree under check with no network:
+
+- **Declared packages,** from each `pyproject.toml`: `[project]` and its extras, `[dependency-groups]`, `[build-system]`, and the tables of uv, Poetry and PDM. From each script, the packages its own `# /// script` block names. It reads the whole tree, scripts that the core or a capability owns among it, and gives each package's file.
+- **Locked packages,** from `uv.lock` (version 1), `poetry.lock` (versions 1 and 2) and `pdm.lock` (version 4). No lock pins what a build or a script installs. PDM's lock names no index, so where the project names one of its own the source is `unknown`.
+- **What the check tools and tests run:** every package of a dependency group, of an extra named for development, such as `test` or `dev`, and each common check tool by its name, such as `mypy`, wherever it is declared; and every package one of these brings in. A group for documentation counts too, since a group's name cannot be trusted to say what it is for.
+- **Plugins,** from the records of the project's environment, importing nothing: what pytest, flake8, tox and hypothesis load unasked, and, under the tool `python`, a `.pth` file that runs code at every start. Only pytest's settings are read for what they name: `-p` in `addopts`, and `required_plugins`.
+- **What it does not read it names** as `unread`: requirements files, `Pipfile`, `pylock.toml`, a script's own lock, packages named in `setup.py`, `setup.cfg`, `tox.ini`, a conda environment or Hatch's environments, and dependencies marked dynamic. It does not see packages named in code, such as in a `noxfile.py`.
+- **Reading TOML needs Python 3.11 or newer,** as `python3` or in the project's environment. Without either, there is no answer.
+
+### What PyPI holds
+
+`read-registry` fills the slot `pkit::code-checks:registries` for PyPI. It reads three sources, each over HTTPS, and follows no redirect to another host:
+
+| Source | Address | What it gives |
+|---|---|---|
+| PyPI's JSON API | `pypi.org` | the versions, when each was last added to, the files' digests, the licence |
+| OSV | `api.osv.dev` | the known vulnerabilities, and reports of malicious packages |
+| top-pypi-packages | `hugovk.dev` | the download counts |
+
+- **The source of download counts is [top-pypi-packages](https://github.com/hugovk/top-pypi-packages),** a dataset made on the first of each month from PyPI's public download records, of the 15,000 packages most downloaded in the month before. A package outside it has no count. Every package more used than one in it is in it too, so a more used neighbour is never missed.
+- **A licence is given only where its words are read:** the version's SPDX expression, else its classifiers and its short text together. `BSD License` gives both the two-clause and the three-clause licence, since it may mean either. Words it does not know, or that do not agree, give `unavailable`.
+- **A version is as old as its newest file,** since a file may be added to an old version.
+- **A failed read** is repeated twice, and then the command ends with exit code 1 and no answer.
 
 ## Its page of good practice
 

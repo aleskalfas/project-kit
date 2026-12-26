@@ -1283,8 +1283,10 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
     # its actors to the readers point (#1001) and its settled use cases to the
     # use-case point (#889); software-engineering provides `pkit::code-checks` and
     # defines the floor's slot, which software-engineering-python fills with its
-    # bundle, a static value (#3631), and provides `pkit::good-practice` and defines
-    # the point of pages, its own page the default (#3737), to which
+    # bundle, a static value (#3631), and the slot of readers of registries, which it fills
+    # with its reader of PyPI, a static value too (#4137), and provides
+    # `pkit::good-practice` and defines the point of pages, its own page the default
+    # (#3737), to which
     # software-engineering-python adds its page, a static value (#3738).
     # project-management defines the point for checks at the landing, which
     # software-engineering fills with the floor's entry, a static value whose entry
@@ -1299,6 +1301,7 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
     assert [p.point.address for p in wiring.points] == [
         "pkit::analysis:revalidation-evidence",
         "pkit::code-checks:bundles",
+        "pkit::code-checks:registries",
         "pkit::documentation:readers",
         "pkit::documentation:reading-evidence",
         "pkit::good-practice:kinds",
@@ -1321,6 +1324,7 @@ def test_shipped_capabilities_wire_clean(make_adopter_repo: MakeAdopterRepo) -> 
         ("software-analysis", "fill-readers", cx.BindingStatus.BOUND),
         ("software-analysis", "fill-use-cases", cx.BindingStatus.BOUND),
         ("software-engineering", None, cx.BindingStatus.BOUND),
+        ("software-engineering-python", None, cx.BindingStatus.BOUND),
         ("software-engineering-python", None, cx.BindingStatus.BOUND),
         ("software-engineering-python", None, cx.BindingStatus.BOUND),
     ]
