@@ -1,0 +1,20 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The capability ships its own sketcher, `product-sketcher`, which draws a
+  sketch or a storyboard you said yes to (#4064, DEC-007 points 9 and 10,
+  DEC-008 points 1, 4, 6 and 8). Record a start of it on an open sketch
+  request with `pkit product sketch request record-start`, then start it in a
+  session with the ids of the product and the request; the guide starts it in a
+  later release. It draws each element as a view of its own, in the product's
+  style, checks the page with `pkit product sketch check`, looks at the
+  pictures, mends what is wrong and saves it with `pkit product sketch add`.
+  Where it cannot draw what was asked, it saves nothing and says why. It draws
+  new sketches only. Its grant gives the tools that read and search files, the
+  tool that writes a whole file and the shell. A new privilege of the
+  permission fragment, `product-development:beyond-sketch-check-and-save`,
+  recognizes every shell segment but those two commands, and is denied to
+  `agent:product-sketcher` wherever the permission hook runs. The next
+  `pkit sync` deploys the agent, and a session opened after it can start it.
