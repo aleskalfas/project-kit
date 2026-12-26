@@ -1,0 +1,30 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A person keeps the drawings of a product's elements worth keeping, and
+  later sketches show the same thing (#4081, DEC-008). `pkit product view
+  keep <sketch>` keeps views of its latest version, each copied as it
+  stands into a page and a data file of its own, and `view retire`, `view
+  take-up` and `view correct` see to them from then on. A request for a
+  new sketch may say, as one for a redraw could, that an element is
+  changed, starting from the views named, or drawn afresh. `sketch request
+  record-start` offers the sketcher the kept views that show what it
+  draws, and the capability's own sketcher places one word for word where
+  it fits and draws a new view following it where none does. `sketch
+  check` finds a kept view that was changed, or that may stand in no new
+  sketch. A sketch and a kept view need a look once a kept view they rest
+  on is retired, and a change to an element's words is asked about only
+  where the element is drawn. `mark-broken` marks a drawing that a change
+  broke and nothing lists. `confirm` takes several ids for one reason.
+  `status` lists what needs a look in the order to draw it again, and
+  `show` on an element lists its views and what shows each. `pictures`
+  writes pictures of saved sketches and kept views, which the skill has
+  the guide look at before it asks what still holds. Renaming an element
+  renames its views' files. A variation split off takes the kept views,
+  and each element keeps its number. The sketch explorer takes a view's
+  drawing from the latest sketch that places it. Files written by an
+  earlier candidate: a part that holds marks beside its view now says so,
+  `marks-beside: true`, in its sketch's data file, and the check names
+  each that lacks it.
