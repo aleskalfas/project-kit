@@ -676,6 +676,7 @@ def test_the_command_writes_the_runs_document(
         "files": None,
         "excluded": [],
         "refusal_cause": None,
+        "withheld": None,
     }
     assert list(json.loads(result.stdout.strip())) == sorted(document)
 

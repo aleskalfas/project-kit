@@ -632,6 +632,7 @@ AGENTS_RUN = Contract(
                 "excluded[]": "list",
                 "excluded[][]": "str",
                 "refusal_cause": "str|null",
+                "withheld": "str|null",
             }
         )
     },
