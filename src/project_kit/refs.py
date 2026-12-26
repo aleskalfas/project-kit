@@ -546,7 +546,8 @@ def outcome(target_root: Path) -> Outcome:
     reference the body never cites, a body citation the front matter does not
     declare — is a **warning**: the artifact deploys and resolves regardless,
     and the body parser is a heuristic (a dotted configuration key reads as a
-    hook). Every other finding — a path owned twice or by nobody, a hook no
+    hook where its first word is a known hook's topic). Every other finding — a
+    path owned twice or by nobody, a hook no
     provider answers, two providers at a hook's winning tier, an agent's tool access
     the reader or an adapter that deploys agents refuses, such an adapter with no
     readable declaration of tool access or one admitting a withheld entry it was not

@@ -10,4 +10,4 @@ body: >
   the first dot. A hook of a known topic that the front matter does not declare
   is still reported, one with a mistyped operation too. A mention whose topic
   is mistyped, or whose topic nothing declares, is no longer reported. The
-  agents and the skills README say so.
+  agents README, the skills README and the `agent-author` skill say so.
