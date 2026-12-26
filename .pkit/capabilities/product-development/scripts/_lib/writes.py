@@ -57,6 +57,22 @@ def for_writing(root: Path) -> Target:
     return Target(locations.DEFAULT, record=True)
 
 
+def recorded_alone(root: Path, saves: str) -> Target:
+    """The location a command recorded, for `saves`, such as a researcher's save, which nobody is
+    present at to consent to recording one. Raises Refused where none is recorded."""
+    try:
+        recorded = locations.recorded(root)
+    except config.ConfigRefused as exc:
+        raise Refused(str(exc)) from exc
+    if recorded is None:
+        raise Refused(
+            f"no command recorded where the principles and products live yet, and {saves} records "
+            f"none: a person's first write records it, such as `pkit product new-principle`, or "
+            f"`pkit product set-location <path>`"
+        )
+    return Target(recorded, record=False)
+
+
 def _another_kind(root: Path, folder: str) -> str | None:
     """Why `folder` cannot take the capability's files unasked: it holds a file that names no schema
     of the capability's and is no folder's evidence file, nor one of the files that are no
