@@ -23,6 +23,10 @@ READER = Path(__file__).resolve().parents[2] / "sketching" / "reading.js"
 #: never ends.
 MOST_HOLDS = 20
 
+#: How often the drawing is read anew where a script took an element out of the page between the
+#: reading of its lettering and that of its corners, before the lettering counts as unmeasured.
+MOST_READS = 3
+
 #: How a finding names what a mark holds, by its kind and the words or the number the mark gives.
 _CALLED = {
     "annotation": "annotation {}",
@@ -132,11 +136,14 @@ def hold(page: Page) -> bool:
 def read(page: Page) -> Reading | None:
     """What the page's drawing shows now, or None where it shows no drawing."""
     with _in_form():
-        given = page.ask("() => sketch.read()")
-        if given is None:
-            return None
+        for _ in range(MOST_READS):
+            given = page.ask("() => sketch.read()")
+            if given is None:
+                return None
+            boxes = page.corners("() => sketch.boxes()")
+            if all(boxes):
+                break
         units = Matrix(*given["units"])
-        boxes = page.corners("() => sketch.boxes()")
         return Reading(
             parts=tuple((_part(each["part"]), each["seen"]) for each in given["parts"]),
             annotations=tuple((each["number"], each["seen"]) for each in given["annotations"]),

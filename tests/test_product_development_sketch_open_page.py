@@ -32,6 +32,7 @@ from tests.test_product_development_sketch_check import (
 browser = pd.LIB["browser"]
 opening = pd.LIB["sketch_opening"]
 planted = pd.LIB["sketch_planted"]
+reading = pd.LIB["sketch_reading"]
 states = pd.LIB["sketch_states"]
 
 PAGES = Path(__file__).parent / "fixtures" / "product-development"
@@ -321,6 +322,24 @@ def test_what_the_check_of_the_text_said_is_not_said_again(opens: Any) -> None:
     assert [label for label, _ in found(came)] == ["reaches", "placed"]
     said = [message.removesuffix(", as the page loads") for _, message in found(came)]
     assert found(opens(shrunk, said=[said[1], "a script names `van.png`, outside the page"])) == []
+
+
+def test_lettering_replaced_while_it_is_read_is_measured_where_it_now_stands(
+    shared: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corners, replaced = browser.Page.corners, []
+
+    def after_a_replacement(page: Any, function: str, *arguments: Any) -> Any:
+        if not replaced:
+            replaced.append(page.ask("() => document.querySelector('p').outerHTML += ''"))
+        return corners(page, function, *arguments)
+
+    monkeypatch.setattr(browser.Page, "corners", after_a_replacement)
+    words = "<p style='font-size:9px;width:100px'>Two cups</p>"
+    opened = shared.open(page(part(view(html(words)))))
+    reading.begin(opened)
+    [lettering] = reading.read(opened).lettering
+    assert replaced and lettering.size == pytest.approx(9)
 
 
 # --- state by state -------------------------------------------------------------------------------
