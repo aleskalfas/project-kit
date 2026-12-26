@@ -73,5 +73,5 @@ A reviewer that posts its own verdict through the remote path reads as often as 
   - **DEC-082 points 2 and 4,** refined alike: *each reading of a reviewer that reads a change more than once counts as a reviewer here (DEC-106 point 2).*
   - **DEC-091 point 2,** refined: *a judged block two readings of one reviewer word alike is one block for its contest and its ruling (DEC-106 point 3).*
   - **[pkit:ADR-102] point 2,** refined: *each reading of a reviewer counts as a reviewer here ([project-management:DEC-106]).*
-- **Built in the change that lands this record,** with [software-engineering:DEC-019-code-reviewer-reads-twice]: the contribution's field and its check, the project's setting and `pre-check`'s report of it, the readings in `review-pr`, which `review-work` and `land-work` run, the slots they take, the contest of a block worded alike, and the README.
+- **Built in the change that lands this record,** with [software-engineering:DEC-019-code-reviewer-reads-twice]: the contribution's field and its check, the project's setting and `pre-check`'s report of it, the readings in `review-pr`, which `land-work` runs, the slots they take, the contest of a block worded alike, and the README.
 - **No migration.** Both the field and the setting are optional, and without them each reviewer reads once.
