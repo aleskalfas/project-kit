@@ -924,7 +924,7 @@ An agent building a change may give the answers its own change owes — the reva
 
 Each finding in a reviewer's verdict is a top-level list item that begins with a tag saying what it does to the merge:
 
-- **`[block]`** — a failure the change owns: an objective one, or a judged block (below). A reviewer requests changes exactly when it has one, and a fix round carries it.
+- **`[block]`** — a failure the change owns: an objective one, or a judged block (below). A reviewer requests changes exactly when it has one, and a fix round carries it. One such line is no reviewer's: `review-pr` writes it for a reading that gave no review, and only the next review clears it ("How often a reviewer reads a change" below).
 - **`[person]`** — a finding for the person who authorises the merge. It cites by id an accepted rule that binds on what the change alters, where judging the change needs a reading the rule does not settle. It withholds no approval and is not a blocking finding.
 - **`[advisory]`** — any other finding, a pre-existing defect written `[advisory] (pre-existing: <reason>)`. A finding with no tag counts as one.
 
@@ -1875,6 +1875,8 @@ review:
       - github_login: claude-bot
     local_registered:                     # local Claude Code agents the developer invokes
       - name: pm-reviewer                 # kit-shipped default (this capability's `agents/pm-reviewer.md`)
+    readings:                             # optional: how many times a reviewer reads each change
+      code-reviewer: 1                    # see "How often a reviewer reads a change" below
     start_after_checks:                   # optional: the checks that start the review, such as all but your test suite
       - lint                              # see "Landing a pull request in one command", the `ci` step
 ```
@@ -1906,7 +1908,7 @@ For the local-agent path, run `pkit project-management review-pr <N>` after `rev
 
 **A contributed reviewer needs no local reviewer of your own** (#1934). `review-pr` works out the required set before it runs anyone, so it runs a contributed reviewer where `local_registered:` names none, as in a project that registers only a remote reviewer. Where the PR requires no local reviewer at all, it says so, runs nothing and exits 0.
 
-`review-pr` skips a required reviewer whose latest verdict is **fresh** (see "When a verdict stays fresh" below). It decides this the same way `done-work`'s gate reads verdicts, so a skipped reviewer is one the gate counts as it stands: a fresh `APPROVED` satisfies it, and a fresh `CHANGES_REQUESTED` blocks it until you push a change. For each skipped reviewer it prints `[<name>] fresh verdict <APPROVED|CHANGES_REQUESTED> — not re-run`. After a push, the next run invokes exactly the reviewers whose verdicts the push made stale, and says why for each: `[<name>] stale verdict <APPROVED|CHANGES_REQUESTED> (<reason>) — re-run`. Pass `--force` to re-run fresh reviewers too — to have a reviewer re-review a PR it rejected without a further push, or after changing a reviewer agent; `done-work`'s refusal names `review-pr <N> --force` when a fresh `CHANGES_REQUESTED` is what blocks. If the PR's verdicts cannot be read, `review-pr` runs every required reviewer and says so.
+`review-pr` skips a required reviewer whose latest verdict is **fresh** (see "When a verdict stays fresh" below). It decides this the same way `done-work`'s gate reads verdicts, so a skipped reviewer is one the gate counts as it stands: a fresh `APPROVED` satisfies it, and a fresh `CHANGES_REQUESTED` blocks it until you push a change. For each skipped reviewer it prints `[<name>] fresh verdict <APPROVED|CHANGES_REQUESTED> — not re-run`. After a push, the next run invokes exactly the reviewers whose verdicts the push made stale, and says why for each: `[<name>] stale verdict <APPROVED|CHANGES_REQUESTED> (<reason>) — re-run`. Pass `--force` to re-run fresh reviewers too — to have a reviewer re-review a PR it rejected without a further push, or after changing a reviewer agent; `done-work`'s refusal names `review-pr <N> --force` when a fresh `CHANGES_REQUESTED` is what blocks. If the PR's verdicts cannot be read, `review-pr` runs every required reviewer and says so. A verdict that lacks one of its reviewer's readings is run again too, though the gate still counts its `CHANGES_REQUESTED` ("How often a reviewer reads a change" below).
 
 
 **How a reviewer runs** ([ADR-066](../../../tech-docs/architecture/decisions/ADR-066-unattended-agent-runner.md) point 10). `review-pr` calls no harness. For each reviewer it asks the backbone's run command, `pkit agents run`, through `scripts/_lib/agent_runs.py`. The backbone starts the runner the project's adapter registers, and the runner starts the harness: for Claude Code, `claude -p --agent <name>`, with `--effort` where one is set ([the Claude Code adapter's README, "The agent runner"](../../adapters/claude-code/README.md#the-agent-runner-run-agentpy)). A reviewer runs as it ran before: in your checkout, under your settings and the project's, in the mode they or the harness choose. It starts in the project's root, whichever folder of the project you run `review-pr` in (#2255). In a seat's clone, it works in a clone of its own instead ("Where reviewers work in a seat's clone" below). What changes around it:
@@ -1935,7 +1937,7 @@ For the local-agent path, run `pkit project-management review-pr <N>` after `rev
 - **The verdicts.** Once the reviews end, it reads the head again. It posts each verdict against the head its reviewer saw, in the order of the required set.
 - **The output.** It prints `reviewing <head>: <names>` as the reviewers start. Each reviewer's lines print together once the reviews end, in the order of the required set.
 - **A failure.** A reviewer that fails or times out does not stop the others. Their verdicts are posted, and the run exits 3, as it does for any failed reviewer.
-- **The cap.** A setting limits how many reviewers run at once: the `--parallel <n>` flag > the `PKIT_REVIEW_PARALLEL` env var > the default, the whole set at once. `1` runs them in turn, in the order of the required set. A non-integer, zero or negative value is a usage error, and an empty variable counts as unset.
+- **The cap.** A setting limits how many reviewers run at once: the `--parallel <n>` flag > the `PKIT_REVIEW_PARALLEL` env var > the default, the whole set at once. `1` runs them in turn, in the order of the required set. Each reading of a reviewer that reads a change more than once counts as a reviewer. A non-integer, zero or negative value is a usage error, and an empty variable counts as unset.
 
 Each reviewer's run is capped by a wall-clock **timeout** (seconds). It is a single uniform knob applied to every reviewer — deliberately not a per-agent map (COR-007). Resolution precedence: the `--timeout <seconds>` flag > the `PKIT_REVIEW_AGENT_TIMEOUT` env var > the default **1200**. The default is a *generous ceiling*, not a typical wait: reviewer agent runs are slow and variable (observed 300s to >600s on the same reviewer), so 1200s is meant to be hit only by a genuinely hung agent. (It was raised twice as the ceiling kept getting hit: 300s originally killed heavier reviewers out of the box — e.g. `code-reviewer` needs ~323s — and 600s still timed `code-reviewer` out on a real panel review.) A non-integer, zero, or negative value, or one above 604800 seconds (a week), is a usage error (fail fast) rather than a silent fall-back (an empty or unset `PKIT_REVIEW_AGENT_TIMEOUT` is treated as absent and falls through to the default). When a timeout fires, the runner ends the reviewer's run (what it ends is in [the adapters README, "The agent runner"](../../adapters/README.md#the-agent-runner)), no verdict is posted, and `review-pr` exits 3 — so the DEC-028 approval gate stays unsatisfied for that reviewer until a re-run. Raise it further for an unusually slow reviewer with `pkit project-management review-pr <N> --timeout 1800`, or set `PKIT_REVIEW_AGENT_TIMEOUT` once in your environment.
 
@@ -1959,6 +1961,28 @@ A reviewer's verdict stays valid until you change something that reviewer checks
 - **The merge is pinned.** `done-work` merges only the head its gate checked (`gh pr merge --match-head-commit`); a push between the gate and the merge fails the merge, and you re-run `done-work`.
 - **Where you see it.** `done-work`'s refusal names each stale verdict with the head it reviewed and what changed since (`(stale APPROVED — reviewed 1a2b3c4; changed since: README.md)`); `show-pr --field review` marks it the same way; `review-pr` re-runs only the stale ones and names the reason for each. All three apply one rule: they resolve the PR's required reviewers and build the rule through one shared function (`scripts/_lib/pr_review.py`).
 - **What it does not catch.** A clean merge of the base keeps every verdict, so a semantic conflict the base introduces — changes that merge cleanly but no longer work together — is not re-reviewed. CI on the merged result is the backstop.
+
+#### How often a reviewer reads a change — `review.agents.readings` (per [project-management:DEC-106-readings-of-one-reviewer])
+
+One run of a reviewer misses faults another run of the same reviewer finds. So a capability that contributes a reviewer may ask for two or more **readings** of each change, by `readings:` in its rule. `software-engineering` asks for two by its `code-reviewer`. Every other reviewer reads once. Your own number wins, for a contributed reviewer or one you register, whether it is higher or lower:
+
+```yaml
+review:
+  agents:
+    readings:
+      code-reviewer: 1      # one reading of each change, for half the price
+      pm-reviewer: 2
+```
+
+- **Side by side.** The readings start at once, each a run of its own, which counts as a reviewer for `--parallel` and in a seat's clone. Each has the same brief and head as a single review, with a folder of its own in the agent workspace for its files. None is told of another, or shown its findings.
+- **One verdict.** `review-pr` posts one comment for them, which approves only where every reading approved. It holds each reading's verdict and its findings word for word. So a `[block]` binds whichever reading made it.
+- **A missing reading.** A reading that gave no verdict, or that asked for changes with no `[block]` finding, which says it could not review, never lets the change pass. The run exits 3 and names it (`land-work` stops), and the next run takes every reading again:
+  - where a finished reading asks for changes, the verdict is posted, with a `[block]` line `review-pr` writes for the missing one. No fix answers that line, and nobody may contest it. The comment ends with `<!-- pkit-incomplete-verdict -->`, just above the verdict's marker.
+  - where every finished reading approved, nothing is posted, and the run prints what they found.
+- **A block two readings word alike,** with the same judged line and the same first line, is contested once and ruled on once. One they word differently is contested in each.
+- **A number that cannot be read,** in your config or a capability's declaration, stops the review with exit 2, naming the file and the reviewer. It is never read as 1. `pre-check` fails on it, and warns of a number for a reviewer nothing registers.
+- **A changed number** counts from the reviewer's next run. A verdict that stands goes on counting.
+- **The remote path** has no number: a reviewer that posts its own verdict reads as often as whatever starts it decides.
 
 #### Opting out of a contributed reviewer (per [project-management:DEC-032-conditional-reviewer-requirements])
 

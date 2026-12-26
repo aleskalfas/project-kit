@@ -26,6 +26,7 @@ pkit:
         - "software-engineering:DEC-012"
         - "software-engineering:DEC-013"
         - "software-engineering:DEC-018"
+        - "software-engineering:DEC-019"
         - ADR-113
         - ADR-116
         - "COR-052#2"
@@ -60,6 +61,7 @@ pkit:
         - "project-management:DEC-065"
         - "project-management:DEC-089"
         - "project-management:DEC-091"
+        - "project-management:DEC-106"
       artefact:
         - RS-SWE-001
         - RS-SWE-002
@@ -367,6 +369,10 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 - **The verdict.** Its first line is `Reviewer agent (local, <name>): APPROVED` or `Reviewer agent (local, <name>): CHANGES_REQUESTED`. The verdict marker follows the findings, as `<!-- pkit-verdict sha=<head> base=<base> -->` once posted, naming the head and base reviewed.
 - **Read-only.** A reviewer never changes the pull request or the repository. It keeps the working files a review needs, such as a dumped diff or a reproduction, in the agent workspace ([the agents README, "Reviewers"](../../agents/README.md#body-conventions)).
 - **Running it.** `pkit project-management review-pr <N>` runs each reviewer that the pull request closing issue `<N>` requires, and posts each verdict. `land-work` runs the same review as one of its steps ([project-management's README](../project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)).
+- **How often each reads.** `code-reviewer` reads each change twice, in two runs side by side that don't see each other ([software-engineering:DEC-019-code-reviewer-reads-twice]). A fault either one blocks on blocks the change, and both make its one verdict. `security-reviewer` and `docs-reviewer` read once.
+  - **What it costs.** One more run at each review of a change, at about the price of the first: about $1.30 in the test the record gives. Where both can run at once, the wait stays about the same.
+  - **What it gives.** In that test, one run blocked 6 real faults on average, and the two together 9. Two readings still miss faults.
+  - **Setting the number.** Name your own in project-management's `review.agents.readings:`, such as `code-reviewer: 1` ([project-management's README](../project-management/README.md#how-often-a-reviewer-reads-a-change--reviewagentsreadings-per-project-managementdec-106-readings-of-one-reviewer)).
 
 **A diff too large for `gh pr diff`.** This rule is owned here, and each reviewer's definition carries it and points here:
 
@@ -640,7 +646,7 @@ Wherever software-engineering is installed, every session loads the capability's
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]`, `[software-engineering:DEC-012-copy-findings-by-origin]`, `[software-engineering:DEC-013-pages-by-kind-of-software]`, `[software-engineering:DEC-014-design-round-limit]` and `[software-engineering:DEC-018-what-the-task-leaves-unsaid]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]`, `[software-engineering:DEC-012-copy-findings-by-origin]`, `[software-engineering:DEC-013-pages-by-kind-of-software]`, `[software-engineering:DEC-014-design-round-limit]`, `[software-engineering:DEC-018-what-the-task-leaves-unsaid]` and `[software-engineering:DEC-019-code-reviewer-reads-twice]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
 
 ## Dependencies
 

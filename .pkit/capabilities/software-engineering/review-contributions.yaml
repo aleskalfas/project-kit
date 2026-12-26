@@ -38,9 +38,12 @@
 schema_version: 1
 
 contributions:
-  # Correctness/logic generalist — required on any code-carrying diff.
+  # Correctness/logic generalist — required on any code-carrying diff. It reads
+  # each change twice, since each reading finds faults the other misses
+  # ([software-engineering:DEC-019-code-reviewer-reads-twice]).
   - floor: touches-code
     reviewer: code-reviewer
+    readings: 2
 
   # Security specialist — required on any code-carrying diff (the #715 harm:
   # secrets-in-argv, shell=True/injection; a correctness generalist misses these).

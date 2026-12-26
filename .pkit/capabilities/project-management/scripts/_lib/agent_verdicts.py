@@ -97,6 +97,21 @@ _VERDICT_MARKER_RE = re.compile(
 )
 
 
+# What `review-pr` ends the text of an incomplete verdict with, just above the verdict
+# marker: one that lacks a reading of a reviewer that reads a change more than once
+# ([project-management:DEC-106-readings-of-one-reviewer] point 3). The gate reads such
+# a verdict as any other; the next review runs its reviewer again.
+INCOMPLETE_MARKER = "<!-- pkit-incomplete-verdict -->"
+
+
+def is_incomplete(body: str) -> bool:
+    """Whether the verdict comment `body` lacks a reading of its reviewer. Only the
+    marker in its own place counts, so a finding that quotes it makes nothing
+    incomplete."""
+    lines = _VERDICT_MARKER_RE.sub("", body).rstrip().splitlines()
+    return bool(lines) and lines[-1].strip() == INCOMPLETE_MARKER
+
+
 def _object_name(oid: str) -> bool:
     return bool(oid) and _OBJECT_NAME_RE.fullmatch(oid) is not None
 
@@ -161,6 +176,19 @@ _LOCAL_VERDICT_RE = re.compile(
     r"^Reviewer agent \(local, (?P<name>[^)]+)\): "
     rf"(?P<verdict>{APPROVED}|{CHANGES_REQUESTED})$"
 )
+
+
+# The heading over each reading in a joined verdict (DEC-106 point 3), naming the
+# reading's own verdict, which `findings` reads that reading's findings under.
+_NO_VERDICT = "no verdict"
+_READING_HEADING_RE = re.compile(
+    rf"### Reading \d+ of \d+: (?P<verdict>{APPROVED}|{CHANGES_REQUESTED}|{_NO_VERDICT})"
+)
+
+
+def reading_heading(number: int, of: int, token: str | None) -> str:
+    """The heading over reading `number` of `of`, whose verdict is `token`."""
+    return f"### Reading {number} of {of}: {token or _NO_VERDICT}"
 
 
 @dataclass(frozen=True)
@@ -635,6 +663,17 @@ def _columns(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 
 
+@dataclass(frozen=True)
+class _Item:
+    """A list item as `_items` reads it: its first line's text, the lines under it, the
+    column its text starts at, and the verdict it stands under."""
+
+    first: str
+    rest: list[str]
+    column: int
+    token: str | None
+
+
 def findings(body: str) -> list[Finding]:
     """The findings of a verdict comment's `body`, in the order written.
 
@@ -647,16 +686,43 @@ def findings(body: str) -> list[Finding]:
     A line indented to an item's text continues the item, as does an
     unindented line straight after it; a blank line followed by an unindented
     one ends it.
+    In a joined verdict each finding is read under its own reading's verdict
+    (`reading_heading`), as the reading read alone gives it.
     """
+    found: list[Finding] = []
+    for item in _items(body)[0]:
+        while item.rest and not item.rest[-1]:
+            item.rest.pop()
+        under = [line[min(item.column, _columns(line)) :] for line in item.rest]
+        tag = _tag_of(item.first, item.token)
+        found.append(
+            Finding(
+                tag=tag or TAG_ADVISORY,
+                text="\n".join([item.first, *under]),
+                tagged=tag is not None,
+                judged=_judged_of(item.first) if tag == TAG_BLOCK else "",
+            )
+        )
+    return found
+
+
+def fence_left_open(text: str) -> str:
+    """The line that closes the fenced block `text` leaves open, as `findings` reads
+    fences, or "". A fence an item leaves open ends with the item, so it needs none."""
+    return _items(text)[1]
+
+
+def _items(body: str) -> tuple[list[_Item], str]:
+    """The top-level list items of `body`, as `findings` describes them, and the line
+    that closes a fenced block left open outside every item, or ""."""
     lines = body.expandtabs(4).splitlines()
     token = parse_verdict_line(lines[0].strip())[0] if lines else None
     if token is not None:
         lines = lines[1:]
-    items: list[tuple[str, list[str], int]] = []
+    items: list[_Item] = []
     current: list[str] | None = None
-    first = ""
     content = 0
-    fence = ""
+    fence = closing_line = ""
     in_item = False
     blank = False
     for line in lines:
@@ -664,7 +730,7 @@ def findings(body: str) -> list[Finding]:
             # A line indented less than the item's text ends the item, and a
             # fence the item left open with it, as CommonMark reads it: a
             # finding after an unclosed fence is never swallowed.
-            fence, in_item = "", False
+            fence, in_item, current = "", False, None
         if fence:
             if in_item and current is not None:
                 current.append(line)
@@ -696,35 +762,24 @@ def findings(body: str) -> list[Finding]:
         item = _ITEM_RE.match(line)
         if item is not None:
             current = []
-            first = item["text"].strip()
             content = len(item["indent"]) + len(item["marker"]) + max(len(item["gap"]), 1)
-            items.append((first, current, content))
+            items.append(_Item(item["text"].strip(), current, content, token))
             blank = False
             continue
         if opening is not None:
             current, fence, in_item = None, opening["fence"], False
+            closing_line = opening["indent"] + fence
             blank = False
             continue
         if current is not None and not blank:
             current.append(line)
             continue
+        heading = _READING_HEADING_RE.fullmatch(line.rstrip())
+        if heading is not None:
+            token = None if heading["verdict"] == _NO_VERDICT else heading["verdict"]
         current = None
         blank = False
-    found: list[Finding] = []
-    for first, rest, column in items:
-        while rest and not rest[-1]:
-            rest.pop()
-        under = [line[min(column, _columns(line)) :] for line in rest]
-        tag = _tag_of(first, token)
-        found.append(
-            Finding(
-                tag=tag or TAG_ADVISORY,
-                text="\n".join([first, *under]),
-                tagged=tag is not None,
-                judged=_judged_of(first) if tag == TAG_BLOCK else "",
-            )
-        )
-    return found
+    return items, closing_line if fence and not in_item else ""
 
 
 def tagged(body: str, tag: str) -> list[Finding]:

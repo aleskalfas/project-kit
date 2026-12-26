@@ -112,7 +112,9 @@ def sorted_by_ruling(
         elif any(one.state == judged_blocks.CONTESTED for one in states):
             waiting.append(name)
         else:
-            ruled.append(Ruled(name, tuple(one.said for one in states if one.said is not None)))
+            # A block two readings word alike has one ruling (DEC-106 point 3).
+            rulings = dict.fromkeys(one.said for one in states if one.said is not None)
+            ruled.append(Ruled(name, tuple(rulings)))
     return to_fix, waiting, tuple(ruled)
 
 

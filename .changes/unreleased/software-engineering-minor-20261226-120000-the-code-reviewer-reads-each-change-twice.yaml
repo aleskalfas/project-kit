@@ -1,0 +1,13 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+requires_capabilities:
+  project-management: release
+body: >
+  The `code-reviewer` reads each change twice, in two runs side by side that
+  don't see each other, and a fault either one blocks on blocks the change
+  (DEC-019). Each review costs one more run, at about the price of the first. A
+  project that wants one reading sets `code-reviewer: 1` under
+  `review.agents.readings` in project-management's configuration. The
+  `security-reviewer` and the `docs-reviewer` read once, as before.
