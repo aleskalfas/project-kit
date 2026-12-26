@@ -558,7 +558,7 @@ A top component declares `layouts`, by name. Each layout has a *drawing*, the pa
 
 **One layout for the whole top.** The layout holds its `slots`, each a field of the top that the content fills, and the top's `parts` are its drawing. A slot marked `pages: true` holds pages: each item of its list, or the component placed in it, is a page.
 
-- **A top component with no slot of pages** is a page alone, and part of the page that holds it (DEC-005 point 5). The figure declares `layouts: {frame: {slots: {body: {}, caption: {}}}}`, with no slot of pages. As a piece's top it is one page. Placed in a slide's slot, it is part of that slide.
+- **A top component with no slot of pages** is a page alone, and part of the page that holds it (DEC-005 point 5). The figure declares `layouts: {frame: {slots: {body: {}, caption: {}, source: {}}}}`, with no slot of pages. As a piece's top it is one page. Placed in a slide's slot, it is part of that slide.
 
 **Layouts that are its pages' forms** (DEC-010 point 5). The top marks one list field of its own `x-pkit-pages: true`: the field that holds its pages, which lies in no layout. Each layout then takes these keys:
 
