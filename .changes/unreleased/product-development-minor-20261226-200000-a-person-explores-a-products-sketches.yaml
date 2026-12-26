@@ -11,6 +11,6 @@ body: >
   every sketch, request, behaviour note, shaping point and product choice
   that shows or names it. It shows each sketch with every version, the one
   before beside it, the history of an element and of the product, with
-  who, when and why, and what needs a look, as `status` lists it. Every
+  who and when, and why where it was kept, and what needs a look, as `status` lists it. Every
   name is a link. The page is one file in the agent workspace, loads
   nothing, and changes nothing of the product.

@@ -463,7 +463,7 @@ Say you wonder where the slot picker of the bike-repair product stands in all yo
   | A sketch, and each earlier version | The saved page itself, moving and answering as its file does, the version before beside it, each part with the element it shows, its notes and the request it was drawn for. |
   | A view | The drawing alone, playing, with a button for each state it declares, and each place it stands in. |
   | A request | What it asks for, and what was drawn for it. |
-  | "History" | What happened to the elements, the requests and the sketches, the earliest first, each with who, when and why: a word changed stands with the words before it. |
+  | "History" | What happened to the elements, the requests and the sketches, the earliest first, each with who and when, and why where its file says: a word changed stands with the words before it. |
   | "Needs a look" | What `pkit product status` lists so, in its order and with its reasons. The mark stands beside the thing wherever it is named. |
 
 - **It only shows.** Nothing is changed from the page: that stays with you, the guide and the commands. It holds the files as they stood when it was built, so run the command again to see them as they now stand.
