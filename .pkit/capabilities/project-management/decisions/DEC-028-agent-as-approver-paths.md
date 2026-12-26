@@ -75,7 +75,7 @@ A consumer that extracts a verdict from an agent's *raw output* — as opposed t
 The scan resolves the two edge cases deterministically:
 
 - **Multiple matching lines** — the first match, top-to-bottom, wins. A later, possibly-contradictory verdict line in the same output is ignored; the agent's verdict is taken to be the first one it commits to.
-- **No matching line anywhere** — the consumer **fails closed**: it posts no verdict (so the gate stays unsatisfied) and surfaces the agent's *full* output, not a truncated fragment, so the operator can debug the non-conforming run. A missing or unparseable verdict never silently satisfies the gate and never silently disappears.
+- **No matching line anywhere** — the consumer **fails closed**: it posts no verdict (so the gate stays unsatisfied) and surfaces the agent's *full* output, not a truncated fragment, so the operator can debug the non-conforming run. A missing or unparseable verdict never silently satisfies the gate and never silently disappears. For a reviewer that reads a change more than once, a reading with no verdict line makes the joined verdict incomplete (refinement per [project-management:DEC-106-readings-of-one-reviewer] point 3).
 
 This contract is the bridge between the freeform output a reasoning agent produces and the exact-grammar signal the gate-checker consumes (per the gate-checker algorithm below). It also pins the verdict to a single agent: a consumer invoking a named local agent accepts only that agent's grammar form (`<name>` bound), so one agent's output cannot post another's verdict.
 
@@ -93,7 +93,7 @@ A verdict says whether the reviewer approves. Each finding under it says what it
 
 **The grammar.** A tag is the first thing in a top-level item of a bulleted or numbered list, in square brackets and lower case, as `[person]`. The finding is that item, with its sub-items. A consumer reading tags is lenient about their form, as the scan above is lenient about the verdict line's position: bold, backticks, a trailing colon or another case still mark a tag. Text in a fenced block carries no tag.
 
-**What decides the gate.** The verdict line alone decides the gate. A reviewer with a `[block]` finding requests changes, and one with none approves. A reviewer that could not review the change requests changes and says why. A finding with no tag counts as `[advisory]`. So a finding a person must judge reaches that person, and holds a merge, only when its reviewer tags it `[person]`.
+**What decides the gate.** The verdict line alone decides the gate. A reviewer with a `[block]` finding requests changes, and one with none approves. A reviewer that could not review the change requests changes and says why. The review command writes a `[block]` line for a reading that gave no review. No fix answers it, nobody may contest it, and the next review clears it (refinement per [project-management:DEC-106-readings-of-one-reviewer] point 3). A finding with no tag counts as `[advisory]`. So a finding a person must judge reaches that person, and holds a merge, only when its reviewer tags it `[person]`.
 
 ### Two paths, two registration lists
 
@@ -202,6 +202,8 @@ At v1 (singleton), all-must-approve trivially reduces to the single agent's verd
 `CHANGES_REQUESTED` verdicts are observed and surfaced in operational diagnostics (e.g., `done-work`'s refusal message names them) but do not block in a separate way — the gate fires on **absence of fresh APPROVED**, not on presence of `CHANGES_REQUESTED`. An author who pushes a fix doesn't need to mark the prior verdict resolved; the agent's fresh re-review (manual via `review-pr` or automatic via remote path) produces a new verdict line.
 
 The gate-checker takes **each agent's latest verdict by timestamp**, then requires it to be fresh. If an agent has posted several verdicts (e.g., the developer re-ran `review-pr` and the agent's second invocation disagreed with its first — possible for non-deterministic LLM calls), the most recent verdict wins, and a verdict it superseded never counts again, however fresh. A `CHANGES_REQUESTED` after an `APPROVED` means the agent's current opinion is "needs work"; the gate doesn't satisfy until a newer fresh `APPROVED` exists — also once that `CHANGES_REQUESTED` has gone stale, since a stale latest verdict leaves the agent with no verdict that counts.
+
+A reviewer that reads a change more than once posts one verdict for all its readings, which approves only where every reading approved. The latest verdict still wins over an earlier one (refinement per [project-management:DEC-106-readings-of-one-reviewer] point 3).
 
 ### Gate-checker algorithm
 
