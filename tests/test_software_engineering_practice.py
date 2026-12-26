@@ -18,6 +18,7 @@ and the document's contract `test_software_engineering_practice_documents.py`'s.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -535,7 +536,8 @@ def _state(repo: AdopterRepo) -> tuple[str, str, bytes]:
 
 def test_the_query_changes_nothing_and_leaves_no_copy(adopter: AdopterRepo) -> None:
     """The working tree, the index and HEAD stay as they were, and a copy a killed run left
-    goes with the next run."""
+    goes with the next run. No empty folder stays either: `pkit workspace clean` keeps a
+    worktree for a folder named after a capability."""
     _declare(adopter)
     runs = adopter.root / ".agent-workspace" / "software-engineering" / "pages-runs"
     stale = runs / "999999999"
@@ -544,8 +546,37 @@ def test_the_query_changes_nothing_and_leaves_no_copy(adopter: AdopterRepo) -> N
     before = _state(adopter)
     stale.mkdir(parents=True)
     answer(adopter, "--commit", "HEAD", "src/uncommitted.py")
-    assert list(runs.iterdir()) == []
+    assert not runs.parent.exists()
+    assert runs.parent.parent.is_dir()
     assert _state(adopter) == before
+
+
+def test_the_query_leaves_what_others_keep_beside_its_folder(adopter: AdopterRepo) -> None:
+    beside = ".agent-workspace/software-engineering/kept.txt"
+    adopter.write({beside: "another's\n"})
+    answer(adopter, "--commit", "HEAD")
+    folder = (adopter.root / beside).parent
+    assert [path.name for path in folder.iterdir()] == ["kept.txt"]
+
+
+def test_a_run_that_ends_as_another_starts_does_not_stop_it(
+    adopter: AdopterRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run that ends removes the shared folders just before the other makes its own."""
+    runs = adopter.root / ".agent-workspace" / "software-engineering" / "pages-runs"
+    make = os.mkdir
+    removed: list[Path] = []
+
+    def mkdir(path: Any, *args: Any, **kwargs: Any) -> None:
+        if not removed and Path(path).parent == runs and runs.is_dir():
+            runs.rmdir()
+            runs.parent.rmdir()
+            removed.append(runs)
+        make(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "mkdir", mkdir)
+    assert answer(adopter, "--commit", "HEAD")["outcome"] == "resolved"
+    assert removed == [runs]
 
 
 @pytest.mark.parametrize(

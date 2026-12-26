@@ -1,0 +1,11 @@
+component: software-engineering
+kind: patch
+custom:
+  category: Fixed
+body: >
+  `pkit software-engineering pages` and `check` leave no empty folder in the
+  agent workspace. Each left `.agent-workspace/software-engineering/` behind,
+  which `pkit workspace clean` takes for the capability's lasting state, so a
+  worktree where either ran was kept after its work merged.
+  A worktree that already holds the folder is still kept, until someone removes
+  the empty folder by hand or sets the keep aside for it.
