@@ -104,6 +104,7 @@ pkit:
       artefact:
         - .pkit/cli/README.md#merge-target
         - .pkit/adapters/claude-code/README.md#settings
+        - .pkit/adapters/claude-code/README.md#the-agent-workspace
         - .pkit/adapters/claude-code/README.md#what-the-merge-keeps-under-permissions
         - .pkit/capabilities/project-management/README.md#6-optional-enable-project-manager-as-the-default-claude-code-agent
         - .pkit/permissions/README.md#default-agent-subject-resolution
@@ -231,7 +232,7 @@ A researcher's note on a principle, or on one factor of one product, answers one
 **What to allow in advance,** so that a batch runs without a prompt:
 
 - **The web tools:** where the hook runs, a grant of `web-fetch` to `agent:product-researcher`, such as `pkit permissions grant agent:product-researcher web-fetch`; otherwise Claude Code's own allow of the web tools.
-- **The write of its document:** where the hook runs, the workspace privilege every agent holds allows the file tools in the agent workspace ([the permission model, "The agent workspace"](../../permissions/README.md#the-agent-workspace)); otherwise Claude Code's approval of edits.
+- **The write of its document:** where the hook runs, the workspace privilege every agent holds allows the file tools in the agent workspace ([the permission model, "The agent workspace"](../../permissions/README.md#the-agent-workspace)); otherwise Claude Code's approval of edits ([the Claude Code adapter's README, "The agent workspace"](../../adapters/claude-code/README.md#the-agent-workspace)).
 - **The save:** the baseline's allow of `pkit` covers it.
 
 A call allowed neither way prompts in the guide's conversation, since Claude Code shows a background agent's prompts there. Such a prompt is a researcher's, and you refuse it: its saves need none, and a write outside its folder meets an ask, not a refusal. The skill says so when it proposes a batch.
@@ -318,7 +319,7 @@ Say you run a café, and said yes to a sketch of its counter on a full evening. 
 
 **What holds it to that.** Its grant gives the tools that read and search files, the tool that writes a whole file and the shell, and withholds every tool that edits a file in place, the web tools, any connected server's tools and the tool that starts an agent. Where the project turned the permission hook on, the fragment's deny holds its shell to `pkit product sketch check` and `pkit product sketch add`, each for a request's id and a folder right inside `.agent-workspace/product-development/sketches/`, in one plain line: it binds on every other command, on those two with any other word, and on any redirection reading or writing a file. The rest its definition alone holds: which files it reads, that it writes only in its folder, and, where the hook does not run, its shell too. A deny is an interlock, not a boundary ([the permission model, "A deny holds against the forms of its command"](../../permissions/README.md#a-deny-holds-against-the-forms-of-its-command)), and a session opened with `claude --agent product-sketcher` may not be judged as `agent:product-sketcher` ([the permission model, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)).
 
-**What to allow in advance,** so that it runs without a prompt: the baseline's allow of `pkit` covers the check and the save. The writes of its page and its hand-back are allowed, where the hook runs, by the workspace privilege every agent holds ([the permission model, "The agent workspace"](../../permissions/README.md#the-agent-workspace)), and otherwise by Claude Code's approval of edits. A prompt to write anywhere else is one to refuse.
+**What to allow in advance,** so that it runs without a prompt: the baseline's allow of `pkit` covers the check and the save. The writes of its page and its hand-back are allowed, where the hook runs, by the workspace privilege every agent holds ([the permission model, "The agent workspace"](../../permissions/README.md#the-agent-workspace)), and otherwise by Claude Code's approval of edits ([the Claude Code adapter's README, "The agent workspace"](../../adapters/claude-code/README.md#the-agent-workspace)). A prompt to write anywhere else is one to refuse.
 
 ## A sketch's page
 
