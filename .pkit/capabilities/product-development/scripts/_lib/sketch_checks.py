@@ -1,7 +1,8 @@
 """The check of a sketch's page against its request, from the page's text (DEC-007 point 8, "Always,
 from the page's text"; DEC-008 point 8, "in what is placed" and "inside a new view"): everything it
 finds, each with the line of the page it stands on and the part it concerns; and what is wrong in
-the sketcher's hand-back document. It opens no page and writes nothing. The save runs it too."""
+the sketcher's hand-back document. It opens no page, which `sketch_whole_check` does, and writes
+nothing."""
 
 from __future__ import annotations
 

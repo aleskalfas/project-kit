@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The sketch check opens the page (#4089, DEC-009). After reading its text,
+  `pkit product sketch check` puts the page together as the save would write
+  it and opens it in a browser you already have: Google Chrome, Chromium,
+  Microsoft Edge, Brave or Vivaldi, on macOS or Linux. It reads the page as
+  it loads and in each state the page and its views declare. It finds an
+  error a script raises, a part or a requested annotation that no state
+  shows, lettering too small to read, HTML and squeezed letters included, a
+  size or a tilt a style or a script sets outside the limits, a state that
+  draws nothing, and whatever the page tries to reach. Each new view is also
+  opened by itself, to find one that fails there or changes anything outside
+  itself. Each finding names the part and the state. The command now writes
+  pictures of each state, and of each new view beside those it followed,
+  into `pictures/` of the sketcher's folder, in place of those of an earlier
+  run. Where no browser works, it checks the text alone, as before, and says
+  that the page was not opened and why. A page that stops the browser, or
+  has more states than 90 seconds allow, is a finding. One view placed twice
+  at two sizes on its own tag no longer counts as two drawings under one
+  code.

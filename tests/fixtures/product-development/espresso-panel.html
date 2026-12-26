@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How a barista reads the pressure</title>
+<style>
+.paper{margin:0;background:#fafafa}
+.words{font:24px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#1f2937}
+.line{fill:none;stroke:#3b3b3b;stroke-width:1.4}
+</style>
+</head>
+<body class="paper">
+<svg data-drawing viewBox="0 0 1600 800">
+<g data-title><text class="words" x="28" y="64">How a barista reads the pressure</text></g>
+<g data-part="control-panel" data-element="el-001-control-panel" data-state="idle" transform="translate(350 180)">
+<svg class="vw-001-el-001-a" data-view="vw-001-el-001-a" data-states="idle brewing" width="900" height="420" viewBox="0 0 900 420">
+<style>.vw-001-el-001-a{fill:#fafafa;stroke:#3b3b3b;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;font:20px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;cursor:default}.vw-001-el-001-a-words{fill:#1f2937;stroke:none}.vw-001-el-001-a-lamp{fill:#fafafa}.vw-001-el-001-a-on .vw-001-el-001-a-lamp{fill:#3b3b3b}</style>
+<rect x="4" y="4" width="892" height="412" rx="18"/>
+<g data-part="brew-button" data-element="el-003-brew-button"><rect x="60" y="250" width="200" height="90" rx="45"/><text class="vw-001-el-001-a-words" x="160" y="303">Brew</text></g>
+<g data-part="steam-tap" data-element="el-004-steam-tap"><circle cx="760" cy="210" r="70"/><path d="M700 210H820M760 150V270"/><text class="vw-001-el-001-a-words" x="760" y="330">Steam</text></g>
+<circle class="vw-001-el-001-a-lamp" cx="160" cy="130" r="18"/><text class="vw-001-el-001-a-words" x="160" y="190">Ready</text>
+<g data-part="pressure-dial" data-element="el-002-pressure-dial" data-state="at-rest" transform="translate(365 90)">
+<svg class="vw-001-el-002-a" data-view="vw-001-el-002-a" data-states="at-rest under-pressure" width="170" height="170" viewBox="0 0 170 170">
+<style>.vw-001-el-002-a{fill:#fafafa;stroke:#3b3b3b;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;font:20px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;cursor:default}.vw-001-el-002-a-words{fill:#1f2937;stroke:none}.vw-001-el-002-a-words{font-size:20px}.vw-001-el-002-a-hand{fill:none;stroke-width:3;transform-origin:85.0px 85.0px;transform:rotate(-135deg);transition:transform 2s ease-out}.vw-001-el-002-a-high .vw-001-el-002-a-hand{transform:rotate(27deg)}</style>
+<circle cx="85.0" cy="85.0" r="79.0"/><path d="M32.0 138.0L39.0 131.0"/><text class="vw-001-el-002-a-words" x="52.5" y="124.7">0</text><path d="M32.0 32.0L39.0 39.0"/><text class="vw-001-el-002-a-words" x="52.5" y="59.7">4</text><path d="M138.0 32.0L131.0 39.0"/><text class="vw-001-el-002-a-words" x="117.5" y="59.7">8</text><path d="M138.0 138.0L131.0 131.0"/><text class="vw-001-el-002-a-words" x="117.5" y="124.7">12</text><path class="vw-001-el-002-a-hand" d="M85.0 85.0V59"/><circle cx="85.0" cy="85.0" r="6"/>
+<script><![CDATA[(() => {
+const root = document.currentScript.parentNode, part = root.parentNode;
+const first = root.dataset.states.split(' ')[0];
+const take = () => root.classList.toggle('vw-001-el-002-a-high', (part.dataset.state || first) === 'under-pressure');
+new MutationObserver(take).observe(part, { attributes: true, attributeFilter: ['data-state'] });
+take();
+})();]]></script></svg>
+</g>
+<script><![CDATA[(() => {
+const root = document.currentScript.parentNode, part = root.parentNode;
+const first = root.dataset.states.split(' ')[0];
+const take = () => {
+  const brewing = (part.dataset.state || first) === 'brewing';
+  root.classList.toggle('vw-001-el-001-a-on', brewing);
+  root.querySelector('[data-part="pressure-dial"]').dataset.state = brewing ? 'under-pressure' : 'at-rest';
+};
+new MutationObserver(take).observe(part, { attributes: true, attributeFilter: ['data-state'] });
+take();
+})();]]></script></svg>
+</g>
+</svg>
+</body>
+</html>

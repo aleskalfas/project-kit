@@ -1,0 +1,71 @@
+"""The whole check of a sketch (DEC-007 point 8; DEC-008 point 8): what its page's text shows, then
+what the page shows once it is opened as the save would write it, where a browser works here. The
+check and the save run it. What the text showed is not said again of the open page. It writes
+nothing, and hands back the pictures for whoever runs it to write."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from _lib import ids, markup, sketch_checks, sketch_marks, sketch_opening, sketch_page
+from _lib.findings import ERROR, Finding
+from _lib.reading import as_list, as_mapping
+from _lib.sketch_asked import Asked
+from _lib.sketch_folder import CHANGED_FROM, FOLLOWS, VIEWS, Folder
+from _lib.sketch_opening import NewView, Opened
+
+
+@dataclass(frozen=True)
+class Checked:
+    """What the check found, everything at once, and what came of opening the page."""
+
+    findings: tuple[Finding, ...]
+    opened: Opened
+
+
+def check(
+    root: Path, folder: Folder, request_id: str, asked: Asked, start: Mapping[str, Any]
+) -> Checked:
+    """Check what the sketcher left in `folder` against the request `request_id`, which asks
+    `asked`, and `start`, the latest start of a sketcher on it."""
+    in_text = sketch_checks.findings(root, folder, request_id, asked, start)
+    opened = _opened(root, folder, asked, start, [each.message for each in in_text])
+    in_the_open = [
+        Finding(ERROR, folder.page_rel, fault.message, fault.label) for fault in opened.faults
+    ]
+    return Checked((*in_text, *in_the_open), opened)
+
+
+def _opened(
+    root: Path, folder: Folder, asked: Asked, start: Mapping[str, Any], said: Sequence[str]
+) -> Opened:
+    page = markup.read(folder.page)
+    drawings = sketch_marks.drawings(page)
+    if not drawings:
+        return Opened(why_not="it has no drawing")
+    try:
+        whole = sketch_page.put_together(folder.page, sketch_page.outline_words(start))
+    except sketch_page.Unfit:
+        return Opened(why_not="it cannot take what the save puts in")
+    new = _new(sketch_marks.read(page, drawings[0]), folder, asked)
+    return sketch_opening.opened(root, whole, annotations=asked.annotations, new=new, said=said)
+
+
+def _new(marked: sketch_marks.Marks, folder: Folder, asked: Asked) -> list[NewView]:
+    """Each view of the page drawn for this request, with those its hand-back says it followed or
+    was changed from. One whose code is wrong is the sketcher's too, unless it is another
+    request's."""
+    told = as_mapping((folder.hand_back or {}).get(VIEWS))
+    codes = dict.fromkeys(view.get(sketch_marks.VIEW) or "" for view in marked.views)
+    found = []
+    for given in codes:
+        code = ids.read_view_code(given)
+        if not given or (code is not None and code.request != asked.number):
+            continue
+        its = as_mapping(told.get(given))
+        followed = [each for key in (FOLLOWS, CHANGED_FROM) for each in as_list(its.get(key))]
+        found.append(NewView(given, tuple(dict.fromkeys(map(str, followed)))))
+    return found

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How a barista reads the pressure</title>
+<style>
+.paper{margin:0;background:#fafafa}
+.words{font:24px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:#1f2937}
+.line{fill:none;stroke:#3b3b3b;stroke-width:1.4}
+</style>
+</head>
+<body class="paper">
+<svg data-drawing viewBox="0 0 1600 800">
+<g data-title><text class="words" x="28" y="64">How a barista reads the pressure</text></g>
+<g data-part="control-panel" data-element="el-001-control-panel" data-state="idle" transform="translate(350 180)">
+<svg class="vw-001-el-001-a" data-view="vw-001-el-001-a" data-states="idle brewing" width="900" height="420" viewBox="0 0 900 420">
+<style>.vw-001-el-001-a{fill:#fafafa;stroke:#3b3b3b;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;font:20px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;cursor:default}.vw-001-el-001-a-words{fill:#1f2937;stroke:none}.vw-001-el-001-a-lamp{fill:#fafafa}.vw-001-el-001-a-on .vw-001-el-001-a-lamp{fill:#3b3b3b}</style>
+<rect x="4" y="4" width="892" height="412" rx="18"/>
+<g data-part="brew-button" data-element="el-003-brew-button"><rect x="60" y="250" width="200" height="90" rx="45"/><text class="vw-001-el-001-a-words" x="160" y="303">Brew</text></g>
+<g data-part="steam-tap" data-element="el-004-steam-tap"><circle cx="760" cy="210" r="70"/><path d="M700 210H820M760 150V270"/><text class="vw-001-el-001-a-words" x="760" y="330">Steam</text></g>
+<circle class="vw-001-el-001-a-lamp" cx="160" cy="130" r="18"/><text class="vw-001-el-001-a-words" x="160" y="190">Ready</text>
+<g data-part="pressure-dial" data-element="el-002-pressure-dial" data-state="at-rest" transform="translate(370 90) scale(.44)">
+<svg class="vw-001-el-002-a" data-view="vw-001-el-002-a" data-states="at-rest under-pressure" width="360" height="360" viewBox="0 0 360 360">
+<style>.vw-001-el-002-a{fill:#fafafa;stroke:#3b3b3b;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;font:20px -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle;cursor:default}.vw-001-el-002-a-words{fill:#1f2937;stroke:none}.vw-001-el-002-a-words{font-size:16px}.vw-001-el-002-a-hand{fill:none;stroke-width:3;transform-origin:180.0px 180.0px;transform:rotate(-135deg);transition:transform 2s ease-out}.vw-001-el-002-a-high .vw-001-el-002-a-hand{transform:rotate(27deg)}</style>
+<circle cx="180.0" cy="180.0" r="174.0"/><path d="M59.8 300.2L66.9 293.1"/><text class="vw-001-el-002-a-words" x="88.1" y="277.7">0</text><path d="M22.9 245.1L32.2 241.2"/><text class="vw-001-el-002-a-words" x="59.9" y="235.5">1</text><path d="M10.0 180.0L20.0 180.0"/><text class="vw-001-el-002-a-words" x="50.0" y="185.8">2</text><path d="M22.9 114.9L32.2 118.8"/><text class="vw-001-el-002-a-words" x="59.9" y="136.0">3</text><path d="M59.8 59.8L66.9 66.9"/><text class="vw-001-el-002-a-words" x="88.1" y="93.8">4</text><path d="M114.9 22.9L118.8 32.2"/><text class="vw-001-el-002-a-words" x="130.3" y="65.7">5</text><path d="M180.0 10.0L180.0 20.0"/><text class="vw-001-el-002-a-words" x="180.0" y="55.8">6</text><path d="M245.1 22.9L241.2 32.2"/><text class="vw-001-el-002-a-words" x="229.7" y="65.7">7</text><path d="M300.2 59.8L293.1 66.9"/><text class="vw-001-el-002-a-words" x="271.9" y="93.8">8</text><path d="M337.1 114.9L327.8 118.8"/><text class="vw-001-el-002-a-words" x="300.1" y="136.0">9</text><path d="M350.0 180.0L340.0 180.0"/><text class="vw-001-el-002-a-words" x="310.0" y="185.8">10</text><path d="M337.1 245.1L327.8 241.2"/><text class="vw-001-el-002-a-words" x="300.1" y="235.5">11</text><path d="M300.2 300.2L293.1 293.1"/><text class="vw-001-el-002-a-words" x="271.9" y="277.7">12</text><path class="vw-001-el-002-a-hand" d="M180.0 180.0V66"/><circle cx="180.0" cy="180.0" r="6"/>
+<script><![CDATA[(() => {
+const root = document.currentScript.parentNode, part = root.parentNode;
+const first = root.dataset.states.split(' ')[0];
+const take = () => root.classList.toggle('vw-001-el-002-a-high', (part.dataset.state || first) === 'under-pressure');
+new MutationObserver(take).observe(part, { attributes: true, attributeFilter: ['data-state'] });
+take();
+})();]]></script></svg>
+</g>
+<script><![CDATA[(() => {
+const root = document.currentScript.parentNode, part = root.parentNode;
+const first = root.dataset.states.split(' ')[0];
+const take = () => {
+  const brewing = (part.dataset.state || first) === 'brewing';
+  root.classList.toggle('vw-001-el-001-a-on', brewing);
+  root.querySelector('[data-part="pressure-dial"]').dataset.state = brewing ? 'under-pressure' : 'at-rest';
+};
+new MutationObserver(take).observe(part, { attributes: true, attributeFilter: ['data-state'] });
+take();
+})();]]></script></svg>
+</g>
+</svg>
+</body>
+</html>

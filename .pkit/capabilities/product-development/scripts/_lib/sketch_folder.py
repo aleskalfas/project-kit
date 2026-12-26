@@ -27,6 +27,8 @@ SCHEMA = f"{CAPABILITY}:sketch-hand-back"
 REQUEST = "request"
 NOT_DRAWN = "not-drawn"
 VIEWS = "views"
+FOLLOWS = "follows"
+CHANGED_FROM = "changed-from"
 
 
 @dataclass(frozen=True)

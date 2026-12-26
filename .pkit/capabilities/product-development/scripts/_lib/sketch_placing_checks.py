@@ -15,6 +15,7 @@ from _lib.markup import Tag
 from _lib.sketch_faults import PAGE, PLACED, Fault
 from _lib.sketch_limits import Limits
 from _lib.sketch_marks import Marks, view_called
+from _lib.sketch_placing import Placed, wrong
 from _lib.transforms import Matrix
 
 #: A size as a tag gives it: a number of the units around it, or a share of the room it stands in.
@@ -57,45 +58,17 @@ def _within(
             scale, inner_room = _shown_at(each, room)
             here = here @ scale
         if each.has(marks.VIEW):
-            yield from _placed(each, here, holder, limits)
+            placed = Placed(
+                view_called(each),
+                here,
+                holder,
+                flat=each.has(marks.FLAT),
+                far=_far(each),
+                lettered=_carries_lettering(each),
+            )
+            yield from (Fault(each, why, PLACED) for why in wrong(placed, limits))
             around = here
         yield from _within(each, here, inner_room, around, limits)
-
-
-def _placed(view: Tag, stands: Matrix, holder: Matrix | None, limits: Limits) -> Iterator[Fault]:
-    """What is wrong with how `view` is placed, standing as `stands` says inside one that stands as
-    `holder` says. A tilt and a mirroring are the outermost view's that has them."""
-    smaller, larger = stands.factors
-    size, name = limits.view_size, view_called(view)
-    if size.too_small(larger) and not _far(view):
-        yield Fault(
-            view,
-            f"the view in `{name}` stands at {larger:.3g} of the size it was drawn at, and at "
-            f"least {size.at_least:g} is asked: place it larger, draw a view for that size, or "
-            f"mark its part `{marks.FAR}` where it stands far off",
-            PLACED,
-        )
-    if size.too_large(larger):
-        yield Fault(
-            view,
-            f"the view in `{name}` stands at {larger:.3g} of the size it was drawn at, and at most "
-            f"{size.at_most:g} is asked: place it smaller, or draw a view for that size",
-            PLACED,
-        )
-    held_tilted = holder is not None and limits.tilted(*holder.factors)
-    if limits.tilted(smaller, larger) and not held_tilted and not view.has(marks.FLAT):
-        yield Fault(
-            view,
-            f"the view in `{name}` is tilted, {smaller:.3g} of its size one way and {larger:.3g} "
-            f"another, and does not say that it is flat, `{marks.FLAT}`: scale it evenly, or draw "
-            f"a view for that angle",
-            PLACED,
-        )
-    held_mirrored = holder is not None and holder.mirrors
-    if stands.mirrors and not held_mirrored and _carries_lettering(view):
-        yield Fault(
-            view, f"the view in `{name}` is mirrored, and carries lettering: draw a view", PLACED
-        )
 
 
 def _far(view: Tag) -> bool:

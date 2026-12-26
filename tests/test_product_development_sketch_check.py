@@ -1,8 +1,9 @@
 """The check of a sketch's page against its request, from the page's text (product-development
 DEC-007 point 8; DEC-008 point 8): each thing it finds, on a page that has it and on one that comes
-near and does not, through `pkit product sketch check`; that it lists everything at once, writes
-nothing and says that the page was not opened; the sketcher's folder and hand-back document it
-reads; and the limits, with the allowance beside each (DEC-009 point 1)."""
+near and does not, through `pkit product sketch check`, where no browser is found; that it lists
+everything at once, writes nothing and says that the page was not opened, and why; the sketcher's
+folder and hand-back document it reads; and the limits, with the allowance beside each (DEC-009
+point 1)."""
 
 from __future__ import annotations
 
@@ -24,6 +25,13 @@ FOLDER = f"{SKETCHES}/booking"
 REQUEST = f"{PRODUCT}--rq-001-booking"
 NOTE = "choosing a slot books it"
 WHY = ("--why", "It changed.")
+
+
+@pytest.fixture(autouse=True)
+def no_browser(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests read the page's text alone, as where no browser is found."""
+    monkeypatch.setattr(pd.LIB["browser"], "KNOWN", ())
+
 
 #: A view's own first rule, which every view of the page has.
 BASE = ".{code}{{fill:none;stroke:none;font:19px sans-serif}}"
@@ -105,26 +113,30 @@ views:
 # --- a request, and a page drawn for it -----------------------------------------------------------
 
 
-def product(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, elements: Sequence[Any]) -> World:
-    """A product `bike-repair` with `elements`, each a name and the number of what contains it, if
-    any, numbered in their order."""
+def product(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, elements: Sequence[Any], name: str = PRODUCT
+) -> World:
+    """A product `name` with `elements`, each a name and the number of what contains it, if any,
+    numbered in their order."""
     here = pd.world(tmp_path, monkeypatch)
-    pd.started(here, PRODUCT)
-    ids = [f"{PRODUCT}--el-{number:03d}-{name}" for number, (name, _) in enumerate(elements, 1)]
-    for name, container in elements:
+    pd.started(here, name)
+    ids = [f"{name}--el-{number:03d}-{each}" for number, (each, _) in enumerate(elements, 1)]
+    for each, container in elements:
         within = ("--container", ids[container - 1]) if container else ()
-        words = ("--name", name, "--mark", "product", "--purpose", f"Is the {name}.")
-        ok(here, "element_new", PRODUCT, *words, *within, DECIDED)
+        words = ("--name", each, "--mark", "product", "--purpose", f"Is the {each}.")
+        ok(here, "element_new", name, *words, *within, DECIDED)
     return here
 
 
-def asked(here: World, kind: str, named: Sequence[str], *more: str, slug: str = "booking") -> None:
-    """Write a request for the elements `named`, and record a sketcher's start on it."""
-    words = ("--slug", slug, "--kind", kind, "--serves", PRODUCT, "--question", "How?")
-    drawn = [f"{PRODUCT}--{each}" for each in named]
-    done = ok(here, "sketch_request_new", PRODUCT, *words, "--elements", *drawn, *more, DECIDED)
-    request = re.findall(rf"{PRODUCT}--rq-\d+-{slug}", done)[0]
+def asked(here: World, kind: str, named: Sequence[str], *more: str, product: str = PRODUCT) -> str:
+    """Write a request of `product` for the elements `named`, record a sketcher's start on it, and
+    give its id."""
+    words = ("--slug", "booking", "--kind", kind, "--serves", product, "--question", "How?")
+    drawn = [f"{product}--{each}" for each in named]
+    done = ok(here, "sketch_request_new", product, *words, "--elements", *drawn, *more, DECIDED)
+    request = str(re.findall(rf"{product}--rq-\d+-booking", done)[0])
     ok(here, "sketch_request_record_start", request, "--sketcher", "product-sketcher", DECIDED)
+    return request
 
 
 @pytest.fixture
@@ -189,7 +201,7 @@ def with_change(old: str, new: str, page: str = PAGE) -> str:
 def test_a_page_that_draws_what_is_asked_has_nothing_to_mend(here: World) -> None:
     done = checked(here)
     assert done.code == 0, done.out
-    assert "not opened" in done.out
+    assert "not opened: no browser" in done.out
     assert "error" not in done.out
 
 
