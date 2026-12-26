@@ -79,7 +79,7 @@ A means is relied on only where *the probe of the means*, which a person runs by
   - the harness's own process, which signs in with it;
   - a working run's hook, whose code and model the runner reads from the default branch, outside the clone (ADR-073 point 2);
   - a confined run's excluded commands on macOS, which run only the pinned commit's code (ADR-066 point 6).
-- **Which runs.** A confined run and a working run. Not decided here: an unconfined run, whose environment and settings ADR-105 point 1 leaves as they stand. Nor credentials other than the harness's sign-in, such as the code host's token in its own tool's file, which ADR-073 point 10 states.
+- **Which runs.** A confined run and a working run. A looking run starts no program. Its one route is the tool that opens a file, which is held to the run's folder, with the sign-in files and the folder the platform shows its processes in denied, and whose every call is checked. So it starts with no confirmation of point 3's declaration (refinement per [ADR-126](ADR-126-looking-run.md)). Not decided here: an unconfined run, whose environment and settings ADR-105 point 1 leaves as they stand. Nor credentials other than the harness's sign-in, such as the code host's token in its own tool's file, which ADR-073 point 10 states.
 
 ### 2. Each route has its means
 
