@@ -1,0 +1,7 @@
+component: backbone
+kind: none
+body: >
+  `pkit data validate`, and the `data` member of `pkit validate`, read and
+  check each schema once in a run, and parse each file's text once, where they
+  did so again for every file and every pass. A run over many files takes less
+  time. What it finds and what it prints do not change.
