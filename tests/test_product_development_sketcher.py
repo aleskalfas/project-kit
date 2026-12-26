@@ -207,6 +207,12 @@ def test_each_command_the_definition_gives_is_one_the_deny_lets_run() -> None:
     assert all(agents.answered(SKETCHER, each)[0] != "deny" for each in own)
 
 
+def test_the_definition_keeps_nothing_of_the_stub_it_was_stamped_from() -> None:
+    headings = [line for line in agents.definition(SKETCHER).splitlines() if line.startswith("## ")]
+    assert len(headings) == len(set(headings)), "a section stands twice"
+    assert not re.search(r"^<[A-Z]", agents.definition(SKETCHER), re.M)
+
+
 def test_the_readme_holds_each_section_the_definition_sends_the_sketcher_to() -> None:
     readme = (agents.CAPABILITY / "README.md").read_text(encoding="utf-8")
     headings = set(re.findall(r"^#+ (.+)$", readme, re.MULTILINE))

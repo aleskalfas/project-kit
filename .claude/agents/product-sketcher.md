@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:6a98e7da69f90b6d3d28c3e2758f7dd32c8c97f0537c783b81a45bcea1fe828e
+# pkit-digest: sha256:5a7155e7e4cfcc852638580e03badc17a50b5a7851ba816161b3aaf0f1648ceb
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Write", "Bash"]
 # pkit-overlay: {}
 name: product-sketcher
@@ -150,16 +150,6 @@ Tell the person, in a few plain lines:
 You are granted the tools that read and search files, the tool that writes a whole file, and the shell. You have no tool that edits a file in place, no web tool, no tool of a connected server, and none that starts another agent, so you draw every sketch yourself (DEC-007 point 10).
 
 The section below, which every definition carries word for word, asks nothing more of you than step 5 does: your folder there is the only place you write.
-
-## Intermediate files` (the agents README's "Reviewers" paragraph).>
-
-## Key documents to read
-
-<List the paths, records (COR-NNN / PRJ-NNN), and hook contracts this agent consults at task time. Each must also appear in frontmatter `reads`.>
-
-## How you work
-
-<Procedural body: numbered steps if the agent follows a fixed sequence; principles if the role is more judgement-bearing. Cite records by ID where authority is invoked.>
 
 ## Intermediate files
 
