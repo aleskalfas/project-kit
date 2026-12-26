@@ -30,6 +30,7 @@ pkit:
         - "software-engineering:DEC-019"
         - ADR-113
         - ADR-116
+        - "ADR-122#1"
         - "COR-052#2"
         - "COR-052#3"
         - "COR-052#5"
@@ -658,11 +659,15 @@ A bundle of the floor's slot may answer one more request, `ask: dependencies`, w
 
 ### What the registries hold about a package
 
-The slot `<methodology>::code-checks:registries` holds one reader for each language, whose command reads over the network ([pkit:COR-077]). An entry's id is the id of the bundle that names the packages. The entry names the registry, the source of the download counts and the list of known vulnerabilities. So a person sees what is read before it runs.
+The slot `<methodology>::code-checks:registries` holds one reader for each language, whose command reads over the network ([pkit:COR-077]). An entry's id is the id of the bundle that names the packages. The entry names the registry, the source of the download counts and the list of known vulnerabilities. So a person sees what the command reads before the command runs.
 
 `schemas/code-checks-registries.schema.json` gives the entry's form, the command's input and its answer:
 
-- **A package at a version:** whether the registry holds the package. For the version, when its last file was added, its files' digests, its licences and its known vulnerabilities.
+- **A package at a version:** whether the registry holds the package. For the version:
+  - when its last file was added
+  - its files' digests
+  - its licences
+  - its known vulnerabilities
 - **A package with no version:** the versions the registry holds.
 - **The download counts,** where the input asks for them: the last month's, by package.
 
@@ -671,13 +676,7 @@ What the reader cannot have, it says, and neither form is ever a pass:
 - **A fact a source does not hold** is `{"unavailable": <why>}`.
 - **A source that cannot be reached** ends the command with no answer. So does a call held offline, such as one inside a confined agent run, where the backbone does not start the command.
 
-**The slot refuses an entry that names a project's own file,** since its answer stands in for a person's decision ([pkit:COR-077] point 1). A project may still remove an entry, with its reason. Nothing then reads that language's registry.
-
-Where software-engineering-python is installed, this asks PyPI about one version:
-
-```sh
-echo '{"packages": [{"name": "pendulum", "version": "3.0.0"}], "downloads": false}' | pkit connections run pkit::code-checks:registries python
-```
+**The slot refuses an entry that names a project's own file,** since the slot's answer stands in for a person's decision ([pkit:COR-077] point 1). A project may still remove an entry, with its reason. Nothing then reads that language's registry.
 
 ## Its operational rules
 

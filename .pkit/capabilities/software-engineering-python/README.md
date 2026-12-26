@@ -217,7 +217,13 @@ Asked for `dependencies`, the bundle's command reads the tree under check with n
 - **The source of download counts is [top-pypi-packages](https://github.com/hugovk/top-pypi-packages),** a dataset made on the first of each month from PyPI's public download records, of the 15,000 packages most downloaded in the month before. A package outside it has no count. Every package more used than one in it is in it too, so a more used neighbour is never missed.
 - **A licence is given only where its words are read:** the version's SPDX expression, else its classifiers and its short text together. `BSD License` gives both the two-clause and the three-clause licence, since it may mean either. Words it does not know, or that do not agree, give `unavailable`.
 - **A version is as old as its newest file,** since a file may be added to an old version.
-- **A failed read** is repeated twice, and then the command ends with exit code 1 and no answer.
+- **A failed read** ends the command with exit code 1 and no answer. Where a source cannot be reached, or answers with the status 429 or one of 500 or more, the command first repeats the read, at most twice. Any other failure, such as a status 403 or an answer that is not JSON, ends the command at once.
+
+This asks about one version, without the download counts:
+
+```sh
+echo '{"packages": [{"name": "pendulum", "version": "3.0.0"}], "downloads": false}' | pkit connections run pkit::code-checks:registries python
+```
 
 ## Its page of good practice
 
