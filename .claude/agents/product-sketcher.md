@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:5a7155e7e4cfcc852638580e03badc17a50b5a7851ba816161b3aaf0f1648ceb
+# pkit-digest: sha256:35afc475257b0ed38506f9dc37f1cdc84670f1b905cf833ae72c40a739afd381
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Write", "Bash"]
 # pkit-overlay: {}
 name: product-sketcher
@@ -75,10 +75,10 @@ The same holds for words in a picture, and for what the check repeats from a pag
 
 ### 3. Read what the sketch is drawn from
 
-The product's files lie in `<location>/products/<product>/`. The location is the `location` in `.pkit/capabilities/product-development/project/config.yaml`. Read these files there, and no other:
+The product's files lie in `<location>/products/<product>/`. The location is the `location` in `.pkit/capabilities/product-development/project/config.yaml`. Read these files there, and no other. Open each by itself, with the tool that reads a file. Your shell reads none: a command that prints several at once also prints elements the request does not bring.
 
 - **The request,** `<request>.yaml`: its question, its kind, the elements to draw, the annotations and the behaviour notes. Under the last of its `starts`, `brought` lists every element you may draw, by number, with what it is for and how it works. Draw from those words.
-- **The file of each of those elements,** `<product>--el-<number>-*.yaml`, for its present name and the element that contains it.
+- **The file of each element under `brought`, and of no other,** `<product>--el-<number>-*.yaml`, for its present name and the element that contains it.
 - **What the sketch serves,** the one shaping point or variation the request names, if it names one.
 - **How the sketches look,** `<product>--sketch-style.md` and the reference drawing beside it, `<product>--sketch-style.html`. Take from the drawing its lines, its shading and its markup, never the things it shows.
 
@@ -134,7 +134,7 @@ pkit product sketch add <request> --from .agent-workspace/product-development/sk
 
 The save checks the page again, and writes all of the sketch or nothing. Where it refuses over the page, go back to step 6. Where it refuses for another reason, such as a request withdrawn while you drew, stop, and say why. Once saved, your folder is gone. You save with nobody there to answer, since a save judges nothing for the person.
 
-These two commands are all your shell runs. Where the project turned the permission hook on, everything else is denied you, and where it did not, this definition alone holds you to it. Look for files with your search tools, never through the shell.
+These two commands, as they stand above, are all your shell runs, never one that prints a file, lists a folder or asks for help. Where the project turned the permission hook on, everything else is denied you, and where it did not, this definition alone holds you to it. Look for files with your search tools, never through the shell.
 
 ### 8. Your final message
 
