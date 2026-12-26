@@ -1,10 +1,12 @@
 """What the check finds broken in a saved sketch, as errors, whether a command or a hand edit wrote
 it (product-development DEC-002 point 11): in each version's page, what the check of its text finds
 again (DEC-007 point 8), held to what its request asked as that stood when it was saved, what the
-save put in left out; a data file whose parts or annotations differ from its page's; and a version
-whose page is missing. Each page is read once, and none is opened. An element renamed, moved or
-retired since, and a note set aside since, is no error: whether the sketch then needs a look is
-another question. Each finding's label is listed in the README's "The check"."""
+save put in left out; a data file whose parts or annotations differ from its page's; a part name
+that shows two elements across versions; and a version whose page is missing, or a page a save cut
+short left in the latest one's place. Each page is read once, and none is opened. An element
+renamed, moved or retired since, and a note set aside since, is no error: whether the sketch then
+needs a look is another question (`sketch_looks`). Each finding's label is listed in the README's
+"The check"."""
 
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ from _lib import (
 )
 from _lib import sketch_requests as requests
 from _lib.findings import ERROR, Finding
-from _lib.model import Holdings
+from _lib.model import Holdings, Record
 from _lib.sketch_asked import Asked
 from _lib.sketch_saved import Saved
 from _lib.sketches import Part
@@ -42,12 +44,13 @@ def findings(root: Path, held: Holdings) -> Iterator[Finding]:
     """Every finding of the location's saved sketches."""
     for sketch_id, record in held.of_kind(ids.SKETCH_NAMESPACE).items():
         found = sketches.versions(record.data)
+        yield from _names(record, found)
+        yield from _left_by_a_save(root, sketch_id, record)
         for index, version in enumerate(found):
-            earlier = version.get(requests.NUMBER) if index < len(found) - 1 else None
-            rel = layout.sketch_page_path(record.rel, earlier)
+            rel = sketch_saved.page_of(root, record, version)
             cited = ids.version_cited(sketch_id, version.get(requests.NUMBER) or index + 1)
             try:
-                saved = sketch_saved.read(_text(root, rel))
+                saved = sketch_saved.read(sketch_saved.text(root, rel))
             except (OSError, UnicodeDecodeError) as exc:
                 why = (
                     "is missing" if isinstance(exc, FileNotFoundError) else f"cannot be read: {exc}"
@@ -60,26 +63,52 @@ def findings(root: Path, held: Holdings) -> Iterator[Finding]:
                 )
                 continue
             place = f"{record.rel}#/{sketches.VERSIONS}/{index}"
-            yield from _page(rel, saved, _asked(held, version))
+            yield from _page(rel, saved, _asked(held, record.data, index))
             yield from _data(place, rel, version, saved)
 
 
-def _text(root: Path, rel: str) -> str:
-    """The text of the page `rel`, each line's end read alike."""
-    return (root / rel).read_bytes().decode("utf-8").replace("\r\n", "\n")
+def _names(record: Record, found: Sequence[Mapping[str, Any]]) -> Iterator[Finding]:
+    """Each part name of the sketch `record` that shows two elements across the versions `found`
+    (DEC-007 point 2)."""
+    shows: dict[str, int] = {}
+    for index, version in enumerate(found):
+        for place, part in enumerate(sketches.parts(version)):
+            if part.element is None or shows.setdefault(part.name, part.element) == part.element:
+                continue
+            first, now = map(ids.drawn_number, (shows[part.name], part.element))
+            why = f"the part name `{part.name}` shows `{now}` here, and `{first}` before"
+            at = f"{record.rel}#/{sketches.VERSIONS}/{index}/{sketches.PARTS}/{place}"
+            yield Finding(ERROR, at, why, PARTS)
 
 
-def _asked(held: Holdings, version: Mapping[str, Any]) -> Asked | None:
-    """What `version` was asked to show, as that stood when it was saved, or None where its request
-    or the moment cannot be read, which the core's data validation finds."""
+def _left_by_a_save(root: Path, sketch_id: str, record: Record) -> Iterator[Finding]:
+    """Where a save of the next version was cut short once it wrote that one's page, which then
+    stands as the latest though no version holds it."""
+    latest = sketches.latest(record.data)
+    own = sketch_saved.page_of(root, record, latest)
+    rel = layout.sketch_page_path(record.rel)
+    if own == rel or not (root / rel).is_file() or not (root / own).is_file():
+        return
+    if (root / rel).read_bytes() != (root / own).read_bytes():
+        cited = ids.version_cited(sketch_id, latest.get(requests.NUMBER, ""))
+        why = (
+            f"a save cut short left this page, which is not that of `{cited}`, the latest version: "
+            f"run the save again, or copy `{own}` over it"
+        )
+        yield Finding(ERROR, rel, why, PAGE)
+
+
+def _asked(held: Holdings, sketch: Mapping[str, Any], index: int) -> Asked | None:
+    """What the version of `sketch` at `index` was asked to show, as that stood when it was saved,
+    or None where its request or the moment cannot be read, which the core's data validation
+    finds."""
+    version = sketches.versions(sketch)[index]
     request = sketches.request_of(held, version)
     at = shaping.moment(version.get(shaping.AT))
     named = ids.named(request.data.get("id")) if request is not None else None
     if request is None or at is None or named is None or named.product is None:
         return None
-    starts = requests.starts(request.data)
-    start = starts[-1] if starts else {}
-    return sketch_asked.when_saved(held, named.product, request.data, start, at)
+    return sketch_asked.when_saved(held, named.product, request.data, sketch, index, at)
 
 
 def _page(rel: str, saved: Saved, asked: Asked | None) -> Iterator[Finding]:

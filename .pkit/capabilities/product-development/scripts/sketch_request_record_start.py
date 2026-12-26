@@ -8,15 +8,17 @@
 """product-development capability — sketch request record-start, `pkit product sketch request
 record-start <id> --sketcher <name> [--person-decided]`: record on an open sketch request that a
 sketcher is started on it (DEC-007 point 5): which sketcher, who said so and the moment; the
-fingerprints of the shaping point or the variation the request serves and of how the product's
-sketches look, as the sketcher is given it (DEC-008 point 4); and, for each element the request
-brings, held by the element's number, its purpose and how it works as they stand, which the page's
-outline will show, and the fingerprints of its words and of its place (DEC-008 point 7). It starts
-no agent. A product with no style file yet gets one, as `new` gives it. A request may be started on
-again, and each start is kept. Refused for a request the location does not hold, one withdrawn, one
-whose page could no longer be saved, since an element it names was retired or a note names one it no
-longer brings, and a name of another form than an agent's. The person's word: asked at a terminal,
-needed off one."""
+fingerprints of the shaping point or the variation the request serves and of the style the sketcher
+draws in, the product's as it stands or, for a sketch drawn again in the style it had, that of the
+version redrawn (DEC-008 point 4); and, for each element the request brings, held by the element's
+number, its purpose and how it works as they stand, which the page's outline will show, and the
+fingerprints of its words and of its place (DEC-008 point 7). It starts no agent. A product with no
+style file yet gets one, as `new` gives it. A request may be started on again, and each start is
+kept. Refused for a request the location does not hold, one withdrawn or fulfilled, one whose page
+could no longer be saved, since an element it names was retired, a note names one it no longer
+brings, or the sketch it redraws was set aside or has a version since, one whose sketch needs a look
+for a reason that came after it was written (DEC-008 point 4), and a name of another form than an
+agent's. The person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -24,10 +26,17 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import acting, ids, recording, sketch_request_writes, sketch_style
+from _lib import (
+    acting,
+    ids,
+    recording,
+    sketch_drawable,
+    sketch_request_asking,
+    sketch_request_writes,
+    sketch_style,
+)
 from _lib import sketch_requests as requests
 from _lib.acting import Context
-from _lib.shaping_writes import quoted
 from _lib.writes import Refused
 
 
@@ -60,8 +69,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         )
     with recording.acting_on(ctx.root, args.id, ids.SKETCH_REQUEST_NAMESPACE) as acted:
         data = acted.record.data
-        sketch_request_writes.still_open(acted.id, data)
-        sketch_request_writes.still_drawable(acted.held, acted.product, acted.id, data)
+        sketch_drawable.still_open(acted.id, data)
+        sketch_drawable.still_drawable(acted.held, acted.product, acted.id, data)
+        sketch_drawable.all_answered(acted.held, acted.product, acted.id, data)
         style = sketch_style.ensured(ctx, acted.files, acted.product)
         wrote = sketch_style.started(acted.files, acted.product)
         start = sketch_request_writes.started(ctx, acted.held, acted.product, data, sketcher, style)
@@ -73,7 +83,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             f"Recorded the start of `{sketcher}` on the sketch request `{acted.id}`: "
             f"`{acted.record.rel}`." + (f" Wrote {wrote}." if wrote else ""),
             question=f"Record that the sketcher `{sketcher}` is started on the sketch request "
-            f"`{acted.id}`, {quoted(data.get(requests.QUESTION, ''))}"
+            f"`{acted.id}`, {sketch_request_asking.about(data)}"
             + (f", and write {wrote}?" if wrote else "?"),
             decided=args.person_decided,
         )

@@ -1,26 +1,38 @@
 """What the commands that write a product's sketch requests share (product-development DEC-007 point
 5): what a request serves; the elements it draws and those its behaviour notes name, none of them
 retired, and each a note names among those the request brings; its annotations and its notes, each
-with its number; and a start of a sketcher, refused where the page could no longer be saved, which
-keeps the fingerprint of the shaping point or the variation the request serves, that of the style
-the sketcher is given (DEC-008 point 4), and, for each element it brings, its words as they stand
-and the fingerprints of its words and of its place, held by the element's number, so a rename makes
-nothing kept here stale (DEC-008 point 7)."""
+with its number; the request itself, open under its number and slug; and a start of a sketcher,
+which keeps the fingerprint of the shaping point or the variation the request serves, that of the
+style the sketcher draws in (DEC-008 point 4), and, for each element it brings, its words as they
+stand and the fingerprints of its words and of its place, held by the element's number, so a rename
+makes nothing kept here stale (DEC-008 point 7)."""
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 
-from _lib import elements, fingerprint, ids, kinds, recording, shaping, shaping_writes
+from _lib import (
+    elements,
+    fingerprint,
+    ids,
+    kinds,
+    layout,
+    numbering,
+    recording,
+    shaping,
+    shaping_writes,
+    sketch_versions,
+    sketches,
+)
 from _lib import sketch_requests as requests
 from _lib.acting import Context
-from _lib.model import Holdings
+from _lib.model import Holdings, Record
 from _lib.reading import as_mapping
 from _lib.references import Refs
 from _lib.shaping_writes import quoted
 from _lib.sketch_style import Style
-from _lib.writes import Refused
+from _lib.writes import Files, Refused
 
 
 def serving(held: Holdings, product: str, given: str) -> dict[str, Any]:
@@ -35,34 +47,38 @@ def serving(held: Holdings, product: str, given: str) -> dict[str, Any]:
 def drawing(held: Holdings, product: str, given: Iterable[str]) -> dict[str, Any]:
     """The elements `given` names, of `product`, as a request keeps those it draws. Raises Refused
     for one the product does not hold, or one retired."""
-    return _in_tree(held, product, kinds.DRAWS, given)
+    return in_tree(held, product, kinds.DRAWS, given)
 
 
-def annotations(given: Sequence[str]) -> list[dict[str, Any]]:
-    """The annotations `given` in words, each with its number, from 1. Raises Refused for one with
-    no words."""
+def annotations(given: Sequence[str], first: int = 1) -> list[dict[str, Any]]:
+    """The annotations `given` in words, each with its number, from `first`. Raises Refused for one
+    with no words."""
     return [
-        {requests.NUMBER: number, requests.WORDS: _words("--annotation", each)}
-        for number, each in enumerate(given, 1)
+        {requests.NUMBER: number, requests.WORDS: words_of("--annotation", each)}
+        for number, each in enumerate(given, first)
     ]
 
 
 def notes(
-    held: Holdings, product: str, given: Sequence[Sequence[str]], brought: Collection[str]
+    held: Holdings,
+    product: str,
+    given: Sequence[Sequence[str]],
+    brought: Collection[str],
+    first: int = 1,
 ) -> list[dict[str, Any]]:
     """The behaviour notes `given`, each its words and then the ids of the elements it names, with
-    its number, from 1. Raises Refused for one with no words or naming no element, and for an
+    its number, from `first`. Raises Refused for one with no words or naming no element, and for an
     element the product does not hold, one retired, or one not among `brought`, those the request
     brings."""
     found: list[dict[str, Any]] = []
-    for number, (said, *element_ids) in enumerate(given, 1):
-        words = _words(f"--{kinds.INVOLVES.flag}", said)
+    for number, (said, *element_ids) in enumerate(given, first):
+        words = words_of(f"--{kinds.INVOLVES.flag}", said)
         if not element_ids:
             raise Refused(
                 f"the note {quoted(words)} names no element: give, after its words, the id of each "
                 f"element it involves"
             )
-        named = _in_tree(held, product, kinds.INVOLVES, element_ids)
+        named = in_tree(held, product, kinds.INVOLVES, element_ids)
         for element_id in kinds.INVOLVES.ids(named):
             if element_id not in brought:
                 raise Refused(
@@ -73,7 +89,26 @@ def notes(
     return found
 
 
-def _in_tree(held: Holdings, product: str, refs: Refs, given: Iterable[str]) -> dict[str, Any]:
+def put_open(
+    ctx: Context, files: Files, held: Holdings, product: str, slug: str, content: Mapping[str, Any]
+) -> Record:
+    """Put into `files` a new request of `product`, open on the person's yes: the next number never
+    given, `slug` after it, and its `content`."""
+    number = numbering.give(files, held, ids.numbering_of(product, ids.SKETCH_REQUEST_KIND))
+    request_id = ids.slugged_id(product, ids.SKETCH_REQUEST_KIND, number, slug)
+    data = {
+        "pkit_schema": layout.SKETCH_REQUEST,
+        "schema_version": 1,
+        "id": request_id,
+        **content,
+        shaping.STATES: [shaping_writes.stamped(ctx, {shaping.STATE: requests.OPEN})],
+    }
+    rel = layout.product_record_path(files.location, product, request_id)
+    files.put_new(rel, data)
+    return Record(rel, data)
+
+
+def in_tree(held: Holdings, product: str, refs: Refs, given: Iterable[str]) -> dict[str, Any]:
     """The elements `given` names, as `refs` has a request keep them. Raises Refused for one
     retired, or one `recording.referenced` refuses."""
     named = recording.referenced(held, product, refs, given)
@@ -84,56 +119,13 @@ def _in_tree(held: Holdings, product: str, refs: Refs, given: Iterable[str]) -> 
     return named
 
 
-def _words(flag: str, given: str) -> str:
+def words_of(flag: str, given: str) -> str:
+    """The words `given` through `flag`, cleaned of the space around them. Raises Refused for
+    none."""
     words = given.strip()
     if not words:
         raise Refused(f"`{flag}` is given with no words: write some, or leave the flag out")
     return words
-
-
-def still_open(request_id: str, data: Mapping[str, Any]) -> None:
-    """Refuse a request, `data`, that is no longer open."""
-    state = requests.state(data)
-    if state != requests.OPEN:
-        raise Refused(
-            f"the sketch request `{request_id}` is {shaping.called(state)}: write a new one, "
-            f"`pkit product sketch request new`"
-        )
-
-
-def still_drawable(held: Holdings, product: str, request_id: str, data: Mapping[str, Any]) -> None:
-    """Refuse a request, `data`, whose page could no longer be saved, as the element tree of
-    `product` now stands: one that asks to draw an element since retired, or whose note names one
-    retired or no longer among those the request brings. Names each. A retired element that only a
-    branch brings refuses nothing, since the sketcher does not draw it."""
-    lost = [
-        f"`{element_id}` {gone}"
-        for element_id in kinds.DRAWS.ids(data)
-        if (gone := _gone(held, element_id))
-    ]
-    brought = requests.brought(held, product, data)
-    for note in requests.notes(data):
-        for element_id in kinds.INVOLVES.ids(note):
-            gone = _gone(held, element_id)
-            if gone is None and element_id not in brought:
-                gone = "is no longer among the elements the request brings"
-            if gone is not None:
-                number = note.get(requests.NUMBER)
-                lost.append(f"`{element_id}`, which behaviour note {number} names, {gone}")
-    if lost:
-        raise Refused(
-            f"nothing drawn from the sketch request `{request_id}` could be saved any more: "
-            f"{'; '.join(lost)}. Withdraw it, `pkit product sketch request withdraw {request_id}`, "
-            f"and ask again, `pkit product sketch request new {product}`"
-        )
-
-
-def _gone(held: Holdings, element_id: str) -> str | None:
-    """Why the element `element_id` can be drawn no more, or None where it can."""
-    record = held.element(element_id)
-    if record is None:
-        return "is held no longer"
-    return "is retired" if elements.is_retired(record.data) else None
 
 
 def started(
@@ -146,23 +138,33 @@ def started(
 ) -> dict[str, Any]:
     """The start of `sketcher` on the request `data` of `product`, as the request keeps it: who
     recorded it and the moment, the fingerprint of the shaping point or the variation it serves,
-    none for the product as a whole, that of `style`, which the sketcher is given, and each element
-    it brings as it now stands. Raises Refused
-    where the location no longer holds what it serves."""
+    none for the product as a whole, that of the style it draws in, `style`, or, for a sketch drawn
+    again in the style it had, that of the version redrawn, and each element it brings as it now
+    stands. Raises Refused where the location no longer holds what it serves."""
     brought = requests.brought(held, product, data)
     return shaping_writes.stamped(
         ctx,
         {
             requests.SKETCHER: sketcher,
             **_served_as_it_stands(held, data),
-            requests.STYLE: style.fingerprint(),
+            requests.STYLE: _style(held, data) or style.fingerprint(),
             requests.BROUGHT: [_as_it_stands(record.data) for record in brought.values()],
         },
     )
 
 
+def _style(held: Holdings, data: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The fingerprint of the style the request `data` keeps the sketch it draws again in, or None
+    where it draws in the product's as that stands."""
+    sketch = sketch_versions.redrawn(held, data)
+    if sketch is None or data.get(requests.NEW_STYLE):
+        return None
+    return as_mapping(sketches.latest(sketch.data).get(requests.STYLE))
+
+
 def _served_as_it_stands(held: Holdings, data: Mapping[str, Any]) -> dict[str, Any]:
-    named = kinds.SERVES.ids(as_mapping(data.get(requests.SERVES)))
+    purpose = sketch_versions.purpose(held, data)
+    named = kinds.SERVES.ids(as_mapping(purpose.get(requests.SERVES)))
     if not named:
         return {}
     hit = recording.found(held, named[0], kinds.SERVES.kinds)

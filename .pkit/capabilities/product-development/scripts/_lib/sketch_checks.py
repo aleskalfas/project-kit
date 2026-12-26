@@ -1,8 +1,8 @@
 """The check of a sketch's page against its request, from the page's text (DEC-007 point 8, "Always,
-from the page's text"; DEC-008 point 8, "in what is placed" and "inside a new view"): everything it
-finds, each with the line of the page it stands on and the part it concerns; and what is wrong in
-the sketcher's hand-back document. It opens no page, which `sketch_whole_check` does, and writes
-nothing."""
+from the page's text"; DEC-008 point 8, "in what is placed" and "inside a new view"), and, where it
+draws a sketch again, against the version it redraws: everything it finds, each with the line of the
+page it stands on and the part it concerns; and what is wrong in the sketcher's hand-back document.
+It opens no page, which `sketch_whole_check` does, and writes nothing."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from _lib import (
     sketch_page,
     sketch_part_checks,
     sketch_placing_checks,
+    sketch_redraw_checks,
     sketch_view_checks,
     sketch_view_names,
 )
@@ -27,17 +28,24 @@ from _lib import sketch_requests as requests
 from _lib.findings import ERROR, Finding
 from _lib.markup import Tag
 from _lib.sketch_asked import Asked
+from _lib.sketch_before import Before
 from _lib.sketch_faults import PAGE, Fault
 from _lib.sketch_folder import Folder
 from _lib.sketch_marks import Marks
 
 
 def findings(
-    root: Path, folder: Folder, request_id: str, asked: Asked, start: Mapping[str, Any]
+    root: Path,
+    folder: Folder,
+    request_id: str,
+    asked: Asked,
+    start: Mapping[str, Any],
+    before: Before | None = None,
 ) -> list[Finding]:
     """Everything wrong with the page and the hand-back of `folder`, held to the request
-    `request_id`, which asks `asked`, and to `start`, the latest start of a sketcher on it: the
-    page's in the order it reads, then the hand-back's."""
+    `request_id`, which asks `asked`, to `start`, the latest start of a sketcher on it, and to
+    `before`, the version it redraws, None for a new sketch: the page's in the order it reads, then
+    the hand-back's."""
     page = markup.read(folder.page)
     drawings = sketch_marks.drawings(page)
     marked = sketch_marks.read(page, drawings[0]) if drawings else None
@@ -46,10 +54,12 @@ def findings(
         faults += _drawing(marked, asked)
         brought = requests.numbers_brought(start)
         faults += sketch_part_checks.not_yet_brought(marked, asked, brought)
+        if before is not None:
+            faults += sketch_redraw_checks.faults(marked, asked, before)
     faults.sort(key=lambda fault: fault.at.start)
     return [
         *dict.fromkeys(_finding(folder, fault) for fault in faults),
-        *sketch_hand_back_checks.findings(root, folder, request_id, marked),
+        *sketch_hand_back_checks.findings(root, folder, request_id, marked, asked),
     ]
 
 

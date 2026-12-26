@@ -31,7 +31,7 @@ const has = id => [elements, sketches, requests, views, others].some(kind => hel
 
 const code = id => h('small', { class: 'id' }, shortOf(id));
 const tag = (text, cls = '') => h('span', { class: `tag ${cls}` }, text);
-const tags = id => [held(elements, id) && elements[id].retired && tag('retired'), held(requests, id) && requests[id].state !== 'fulfilled' && tag(plain(requests[id].state)), lookOf.has(id) && tag('needs a look', 'look')].filter(Boolean).flatMap(each => [' ', each]);
+const tags = id => [held(elements, id) && elements[id].retired && tag('retired'), held(requests, id) && requests[id].state !== 'fulfilled' && tag(plain(requests[id].state)), held(sketches, id) && sketches[id].set_aside && tag('set aside'), lookOf.has(id) && tag('needs a look', 'look')].filter(Boolean).flatMap(each => [' ', each]);
 
 /* a link to a thing, with its number and what to know of it; or, plainly, that the files lack it */
 function link(id, text) {
@@ -45,6 +45,9 @@ const serving = id => id && (id === product ? 'the product as a whole' : [link(i
 /* a moment as its file writes it, to the minute, in the place it was written */
 const day = at => (at || '').slice(0, 10);
 const when = at => [day(at), (at || '').slice(11, 16)].filter(Boolean).join(' ');
+
+/* who decided a thing, when and why */
+const decided = ({ by, at, why }) => [when(at), by && `by ${by}`, why && `why: ${why}`].filter(Boolean).join(' · ');
 
 /* words a command says, each id between backticks a link where the page holds it */
 const said = words => words.split('`').map((each, at) => (at % 2 ? (has(each) ? link(each) : h('code', {}, each)) : each));

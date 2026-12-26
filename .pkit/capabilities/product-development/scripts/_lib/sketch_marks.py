@@ -28,6 +28,10 @@ ANNOTATION = "data-annotation"
 NOTE = "data-note"
 NOTE_ELEMENTS = "data-elements"
 
+#: What of a view's own tag says how large it stands, which its placing is held to, and is none of
+#: its drawing.
+_SIZES = frozenset(("width", "height"))
+
 
 @dataclass(frozen=True, eq=False)
 class Marks:
@@ -88,6 +92,13 @@ def shown(part: Tag) -> int | None:
 def view_in(part: Tag) -> Tag | None:
     """The view `part` holds, or None where it holds none."""
     return next((each for each in part.tags if each.has(VIEW)), None)
+
+
+def drawing_of(page: markup.Page, view: Tag) -> tuple[dict[str, str], str]:
+    """What `view`, a view on `page`, draws, whatever size it stands at: two that are equal are one
+    drawing."""
+    own = {name: value for name, value in view.attributes.items() if name not in _SIZES}
+    return own, page.text[view.opened : view.end]
 
 
 def drawn_by(view: Tag) -> list[Tag]:

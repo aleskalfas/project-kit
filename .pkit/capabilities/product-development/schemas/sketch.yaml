@@ -4,16 +4,17 @@
 #
 # - `id` — the product's id, `sk`, or `sb` for a storyboard, its number within the product and the
 #   slug its request holds, `<product>--sk-<number>-<slug>`. It names the sketch's folder,
-#   `<location>/products/<product>/<id>/`, this file in it, `<id>.yaml`, and its latest page,
-#   `<id>.html`.
+#   `<location>/products/<product>/<id>/`, this file in it, `<id>.yaml`, its latest page,
+#   `<id>.html`, and each earlier version's, `<id>--v<number>.html`.
 # - `versions` — each version, the latest last: its `number`; the `request` it fulfilled,
 #   `[sketch-request:<id>]`; the moment it was saved, `at`; the `sketcher` that drew it; whether the
 #   check `opened` its page in a browser and, where it did not, `not-opened-because`; under `style`,
-#   the fingerprint of how the product's sketches looked, which it was drawn in; the `annotations`
-#   it draws, each by its request's `number`; and its `parts`, each with its `name`, the `element` it
-#   shows, `[element:<id>]`, the part or parts it lies `within`, inside a view, its storyboard's
-#   `frame` and the code of the `view` it holds. Under `views`, by its code, what each view nobody
-#   kept `shows`, in the sketcher's words, and the views it `follows` or was `changed-from`.
+#   the fingerprint of the style it was drawn in; the `annotations` it draws, each by its request's
+#   `number`; and its `parts`, each with its `name`, the `element` it shows, `[element:<id>]`, the
+#   part or parts it lies `within`, inside a view, its storyboard's `frame` and the code of the
+#   `view` it holds. Under `views`, by its code, what each view nobody kept `shows`, in the
+#   sketcher's words, the views it `follows` or was `changed-from`, and what it shows that is
+#   `undescribed`, a view carried from the version before keeping the words it had.
 # - `rests-on` — the fingerprints of what the latest version rests on, taken when the sketcher was
 #   started: under `served`, that of the shaping point or the variation it serves, none for the
 #   product as a whole; under `elements`, those of each element it shows, by its `number`.
@@ -23,8 +24,9 @@
 # - `confirmations` — each time the person said that it still holds, `because` what, `by` and `at`.
 #
 # `pkit product sketch add` writes it, reading the parts and the annotations from the page, and
-# records no one as having judged. No command writes the last three yet. The body below is the
-# reference instance: valid, the schema's self-test.
+# records no one as having judged. `sketch note set-aside`, `sketch set-aside`, `sketch take-up` and
+# `confirm` write the last three, on the person's word. The body below is the reference instance:
+# valid, the schema's self-test.
 
 pkit_schema: product-development:sketch
 schema_version: 1
@@ -58,6 +60,8 @@ versions:
         shows: Walking on, from behind
         follows:
           - vw-001-el-005-a
+        undescribed:
+          - A rucksack
 rests-on:
   served:
     form: 1

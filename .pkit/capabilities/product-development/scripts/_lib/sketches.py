@@ -1,8 +1,9 @@
 """A product's saved sketches, read from their data files each time (product-development DEC-007
 point 6): a sketch's versions, the latest last, each with the request it fulfilled, its annotations,
 and its parts, told by the numbers of the elements they show and by how each is cited (point 2;
-DEC-008 point 8); the sketch a request made; the sketches that show an element; and each reference a
-data file keeps. What a sketch was asked to show stays with its requests (`sketch_requests`)."""
+DEC-008 point 8); whether it is set aside; the sketch a request made; the sketches that show an
+element, and the views of a version that do; and each reference a data file keeps. What a sketch was
+asked to show stays with its requests (`sketch_requests`, `sketch_versions`)."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from _lib import ids, sketch_marks
+from _lib import ids, shaping, sketch_marks
 from _lib import sketch_requests as requests
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
@@ -28,6 +29,13 @@ FRAME = "frame"
 VIEW = "view"
 VIEWS = "views"
 ELEMENTS = "elements"
+
+#: The keys it keeps what the person decided of it under, and the state that ends a setting aside.
+ASIDE = "notes-set-aside"
+NOTE = "note"
+CONFIRMATIONS = "confirmations"
+BECAUSE = "because"
+TAKEN_UP = "taken-up"
 
 #: The request a version fulfilled, and the element a part shows.
 FULFILS = Refs(
@@ -83,6 +91,12 @@ def latest(data: Mapping[str, Any]) -> Mapping[str, Any]:
     return next(reversed(versions(data)), {})
 
 
+def is_set_aside(data: Mapping[str, Any]) -> bool:
+    """Whether the person set the sketch `data` aside and did not take it up since."""
+    state = shaping.latest(data)
+    return state is not None and state.name == shaping.SET_ASIDE
+
+
 def request_of(held: Holdings, version: Mapping[str, Any]) -> Record | None:
     """The request `version` fulfilled, or None where the location does not hold it."""
     named = next(iter(FULFILS.ids(version)), None)
@@ -105,6 +119,35 @@ def _part(entry: Mapping[str, Any]) -> Part:
         frame=frame if isinstance(frame, int) else None,
         view=as_text(entry.get(VIEW)),
     )
+
+
+def showing_views(version: Mapping[str, Any], number: int) -> list[str]:
+    """The codes of the views of `version` that show the element numbered `number`: its own, and
+    each it stands inside, at any depth."""
+    drawn = parts(version)
+    holding = {(part.frame, *part.within, part.name): part.view for part in drawn}
+    found: list[str | None] = []
+    for part in drawn:
+        if part.element == number:
+            found.append(part.view)
+            found += [
+                holding.get((part.frame, *part.within[:deep]))
+                for deep in range(len(part.within), 0, -1)
+            ]
+    return list(dict.fromkeys(code for code in found if code is not None))
+
+
+def holders(version: Mapping[str, Any], number: int) -> set[int]:
+    """The numbers of the elements in whose views the parts of `version` that show the element
+    numbered `number` stand, each the one right around the part."""
+    drawn = parts(version)
+    shown = {(part.frame, *part.within, part.name): part.element for part in drawn}
+    around = (
+        shown.get((part.frame, *part.within))
+        for part in drawn
+        if part.element == number and part.within
+    )
+    return {each for each in around if each is not None}
 
 
 def annotations(version: Mapping[str, Any]) -> list[int]:

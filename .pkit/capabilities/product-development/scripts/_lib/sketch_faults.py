@@ -33,6 +33,10 @@ VIEW = "view"
 PLACED = "placed"
 #: What a view holds that it must not.
 INSIDE = "inside"
+#: What a page that draws a sketch again does with the views of the version it redraws: one changed,
+#: left out or drawn anew though nobody asked, one that may stand in no new version, and an element
+#: asked to be drawn anew that is not.
+REDRAWN = "redrawn"
 #: A class, an animation or a style rule of a view's that is not its own.
 OWN_NAMES = "own-names"
 #: The sketcher's hand-back document.

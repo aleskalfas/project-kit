@@ -1,8 +1,8 @@
 """A product's sketches as the sketch explorer shows them, as plain values (product-development
-DEC-007 point 6; DEC-008 points 1 and 8): each sketch with every version and its parts, read from
-its data file; each view a version places, by its code, with every place it stands in; and the page
-of the frame each version and each view is shown in, by the version's citation or the view's
-code."""
+DEC-007 point 6; DEC-008 points 1 and 8): each sketch with every version, its parts and the
+behaviour notes it draws, and with what the person set aside; each view a version places, by its
+code, with every place it stands in; and the page of the frame each version and each view is shown
+in, by the version's citation or the view's code."""
 
 from __future__ import annotations
 
@@ -11,7 +11,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from _lib import elements, explorer_frames, ids, layout, shaping, sketch_folder, sketches
+from _lib import (
+    elements,
+    explorer_frames,
+    ids,
+    layout,
+    shaping,
+    sketch_folder,
+    sketch_versions,
+    sketches,
+)
 from _lib import sketch_requests as requests
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
@@ -82,13 +91,18 @@ def _sketch(
     versions: list[_Version],
     of_number: Mapping[int, str],
 ) -> dict[str, Any]:
-    request = sketches.request_of(held, sketches.latest(record.data))
-    asked = request.data if request is not None else {}
+    asked = sketch_versions.purpose_of(held, record.data)
+    state = shaping.latest(record.data)
+    aside = sketch_versions.aside(record.data)
     return {
         "slug": ids.slug_of(sketch_id),
         "kind": asked.get(requests.KIND, requests.SKETCH),
         "question": as_text(asked.get(requests.QUESTION)),
         "serves": requests.served(asked),
+        "set_aside": _decided(state.entry)
+        if state is not None and sketches.is_set_aside(record.data)
+        else None,
+        "notes_set_aside": {str(number): _decided(entry) for number, entry in aside.items()},
         "versions": [
             {
                 "id": each.cited,
@@ -100,11 +114,31 @@ def _sketch(
                 "not_opened_because": as_text(each.data.get(sketches.NOT_OPENED)),
                 "file": layout.sketch_page_path(record.rel, each.earlier),
                 "annotations": sketches.annotations(each.data),
+                "notes": _notes(held, record.data, at),
                 "parts": [_part(part, of_number) for part in sketches.parts(each.data)],
             }
-            for each in versions
+            for at, each in enumerate(versions, 1)
         ],
     }
+
+
+def _decided(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """Who decided what `entry` keeps, when and why."""
+    return {key: as_text(entry.get(key)) for key in ("by", shaping.AT, shaping.WHY)}
+
+
+def _notes(held: Holdings, data: Mapping[str, Any], upto: int) -> list[dict[str, Any]]:
+    """The behaviour notes that the version of the sketch `data` numbered `upto` draws, each by its
+    request and its place there: those of the requests fulfilled up to it, but the ones set aside
+    before it was saved."""
+    drawn = sketches.versions(data)[:upto]
+    saved = shaping.moment(drawn[-1].get(shaping.AT))
+    gone = sketch_versions.aside(data, before=saved)
+    return [
+        {"request": str(request.data["id"]), "at": requests.notes(request.data).index(note)}
+        for request, note in sketch_versions.notes(held, drawn)
+        if note.get(requests.NUMBER) not in gone
+    ]
 
 
 def _part(part: sketches.Part, of_number: Mapping[int, str]) -> dict[str, Any]:
@@ -161,9 +195,11 @@ def _view(
 
 
 def _told(words: Mapping[str, Any]) -> dict[str, Any]:
-    """What a sketcher told of a view: what it shows, and the views it was drawn from."""
+    """What a sketcher told of a view: what it shows, what of that nobody described, and the views
+    it was drawn from."""
     return {
         "shows": as_text(words.get(sketch_folder.SHOWS)),
+        "undescribed": as_list(words.get(sketch_folder.UNDESCRIBED)),
         "follows": as_list(words.get(sketch_folder.FOLLOWS)),
         "changed_from": as_list(words.get(sketch_folder.CHANGED_FROM)),
     }
