@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from tests import product_development_world as pd
-from tests.product_development_world import DECIDED, World, ok, snapshot
+from tests.product_development_world import DECIDED, World, ok, set_up_once, snapshot
 
 PRODUCT = "bike-repair"
 SHIPPED = pd.CAPABILITY / "sketching"
@@ -119,15 +119,21 @@ def product(
     """A product `name` with `elements`, each a name and the number of what contains it, if any,
     numbered in their order."""
     here = pd.world(tmp_path, monkeypatch)
+    with_elements(here, elements, name)
+    return here
+
+
+@set_up_once
+def with_elements(here: World, elements: Sequence[Any], name: str = PRODUCT) -> None:
     pd.started(here, name)
     ids = [f"{name}--el-{number:03d}-{each}" for number, (each, _) in enumerate(elements, 1)]
     for each, container in elements:
         within = ("--container", ids[container - 1]) if container else ()
         words = ("--name", each, "--mark", "product", "--purpose", f"Is the {each}.")
         ok(here, "element_new", name, *words, *within, DECIDED)
-    return here
 
 
+@set_up_once
 def asked(here: World, kind: str, named: Sequence[str], *more: str, product: str = PRODUCT) -> str:
     """Write a request of `product` for the elements `named`, record a sketcher's start on it, and
     give its id."""
@@ -143,6 +149,14 @@ def asked(here: World, kind: str, named: Sequence[str], *more: str, product: str
 def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     """A request that asks for a rider and a booking screen, which contains a slot picker and a
     retired map; a street it does not bring; and the page drawn for it."""
+    world = pd.world(tmp_path, monkeypatch)
+    with_a_booking_asked_for(world)
+    drawn(world)
+    return world
+
+
+@set_up_once
+def with_a_booking_asked_for(world: World) -> None:
     elements = [
         ("stranded-rider", 0),
         ("booking-screen", 0),
@@ -150,13 +164,11 @@ def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
         ("area-map", 2),
         ("breakdown-street", 0),
     ]
-    world = product(tmp_path, monkeypatch, elements)
+    with_elements(world, elements)
     ok(world, "element_retire", f"{PRODUCT}--el-004-area-map", *WHY, DECIDED)
     note = ("--note", NOTE, *(f"{PRODUCT}--{each}" for each in ("el-002-booking-screen", PICKED)))
     names = ("el-001-stranded-rider", "el-002-booking-screen")
     asked(world, "sketch", names, "--annotation", "A tap here hand", *note)
-    drawn(world)
-    return world
 
 
 PICKED = "el-003-slot-picker"

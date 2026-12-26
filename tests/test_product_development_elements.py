@@ -26,6 +26,7 @@ from tests.product_development_world import (
     check_findings,
     kept,
     ok,
+    set_up_once,
     snapshot,
     write,
 )
@@ -49,12 +50,17 @@ def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
 def tree(here: World) -> World:
     """A van holding a drawer, and a rider holding a phone that stands for a factor and holds the
     booking screen, a product element inside a scene element."""
+    with_a_tree(here)
+    return here
+
+
+@set_up_once
+def with_a_tree(here: World) -> None:
     element(here, "repair-van", "product", "Brings the mechanic")
     element(here, "spares-drawer", "product", "Holds the parts", "--container", VAN)
     element(here, "stranded-rider", "scene", "Needs a repair")
     element(here, "rider-phone", "scene", "Shows it", "--container", RIDER, "--stands-for", FACTOR)
     element(here, "booking-screen", "product", "Books a mechanic", "--container", PHONE)
-    return here
 
 
 def element(
@@ -249,6 +255,12 @@ def test_a_change_that_says_what_stands_writes_nothing(tree: World) -> None:
 def referred(tree: World) -> World:
     """The tree, with a shaping point, one that dropped the phone, and a product choice naming the
     phone, and an element that lay within it before."""
+    with_the_phone_referred_to(tree)
+    return tree
+
+
+@set_up_once
+def with_the_phone_referred_to(tree: World) -> None:
     ok(tree, "new_principle", *pd.WORDS, "--origin", "habits-lab")
     ok(tree, "state_experience", PRODUCT, *pd.EXPERIENCE_WORDS, DECIDED)
     ok(tree, "new_quality", PRODUCT, *pd.QUALITY_WORDS)
@@ -259,7 +271,6 @@ def referred(tree: World) -> World:
     ok(tree, "new_choice", PRODUCT, *choice, DECIDED)
     ok(tree, "element_move", SCREEN, "--container", VAN, *WHY, DECIDED)
     ok(tree, "element_move", DRAWER, "--container", PHONE, *WHY, DECIDED)
-    return tree
 
 
 def test_a_rename_changes_the_file_its_name_and_every_reference(referred: World) -> None:

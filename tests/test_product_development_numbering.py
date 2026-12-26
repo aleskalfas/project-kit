@@ -16,6 +16,7 @@ from tests.product_development_world import (
     PRINCIPLES,
     WORDS,
     World,
+    set_up_once,
     world,
     write,
 )
@@ -28,6 +29,7 @@ def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     return world(tmp_path, monkeypatch)
 
 
+@set_up_once
 def started(here: World, count: int) -> None:
     here.first_principle(ORIGIN)
     for _ in range(count - 1):

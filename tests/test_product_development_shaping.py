@@ -29,6 +29,7 @@ from tests.product_development_world import (
     check_findings,
     kept,
     ok,
+    set_up_once,
     snapshot,
     write,
 )
@@ -39,9 +40,14 @@ COPY = f"{FOLDER}/{PRODUCT}--shaping.md"
 @pytest.fixture
 def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     world = pd.world(tmp_path, monkeypatch)
+    with_a_quality(world)
+    return world
+
+
+@set_up_once
+def with_a_quality(world: World) -> None:
     pd.with_experience(world)
     ok(world, "new_quality", PRODUCT, *pd.QUALITY_WORDS)
-    return world
 
 
 def _written(out: str) -> str:
@@ -419,6 +425,7 @@ def test_a_fold_in_makes_the_variation_the_skeleton(here: World) -> None:
 # --- splitting off ---------------------------------------------------------------------------
 
 
+@set_up_once
 def _shaped_for_a_split(here: World) -> dict[str, str]:
     """A product with a principle use, a product choice, a verdict on a factor's study and an
     exploration, a skeleton point settled answering its quality, one set aside, and a variation

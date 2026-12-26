@@ -3,22 +3,30 @@ evidence capability's schemas are installed, the commands run through their pars
 test names, with a person at a terminal or not, and every `pkit` call of the capability's answered
 by the in-process `pkit`, so each write is held to the backbone's data validation as a real run
 holds it; and a product as the tests set one up, with its factor, intended experience and quality,
-its principle use and its product choice, each as a person gives it."""
+its principle use and its product choice, each as a person gives it. What the tests set up alike is
+set up once in a process, by the commands themselves, and laid from what they left for each test
+after (`set_up_once`)."""
 
 from __future__ import annotations
 
+import contextlib
+import copy
+import functools
+import hashlib
 import io
+import json
 import shutil
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, Concatenate, ParamSpec, TypeVar
 
 import pytest
 from ruamel.yaml import YAML
 
+from tests import adopter_repo
 from tests.in_process import CAPABILITIES, load, route_pkit
 
 CAPABILITY = CAPABILITIES / "product-development"
@@ -219,15 +227,94 @@ class World:
 
     def first_principle(self, origin: str = "habits-lab") -> str:
         """Start the first principle, and return its id."""
-        done = self.run("new_principle", *WORDS, "--origin", origin)
-        assert done.code == 0, done.err
-        return f"{origin}--pri-001"
+        return _first_principle(self, origin)
 
 
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     """A fresh project, with no location recorded and no file of the capability's yet."""
     root = project(tmp_path / "repo")
     return World(root, route_pkit(monkeypatch, LIB["backbone"]))
+
+
+# --- what the tests set up alike, set up once ------------------------------------------------
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    """Every file of the project but the installed capabilities', with its bytes."""
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes()
+        for path in sorted(root.rglob("*"))
+        if path.is_file() and "schemas" not in path.parts
+    }
+
+
+@dataclass(frozen=True)
+class _SetUp:
+    """What setting a world up left: its files, the seconds its commands took it on, and what the
+    setting-up gave."""
+
+    files: dict[str, bytes]
+    ticks: int
+    gave: Any
+
+
+#: What each setting-up left, by its name, what it was given and the world it started from.
+_SET_UP: dict[str, _SetUp] = {}
+
+
+P = ParamSpec("P")
+T = TypeVar("T")
+
+
+def set_up_once(
+    build: Callable[Concatenate[World, P], T],
+) -> Callable[Concatenate[World, P], T]:
+    """`build`, a module-level function that sets a world up through the commands, run for real the
+    first time in this process that a world of the same files and moment is given to it with the
+    same words. Each world after takes the files that run left, so a test pays for the commands it
+    is about and not for those before them. A test that patches the code does so after it."""
+    name = f"{build.__module__}.{build.__qualname__}"
+    if "<" in name:
+        raise ValueError(f"{name} is no module-level function, and shares its name with others")
+
+    @functools.wraps(build)
+    def set_up(here: World, *args: P.args, **kwargs: P.kwargs) -> T:
+        before = snapshot(here.root)
+        start = {rel: hashlib.sha256(data).hexdigest() for rel, data in before.items()}
+        words = json.dumps([name, args, kwargs, here.ticks, start], sort_keys=True)
+        key = hashlib.sha256(words.encode("utf-8")).hexdigest()
+        watch = adopter_repo.template_watch
+        if watch is not None:
+            watch.used(key)
+        left = _SET_UP.get(key)
+        if left is None:
+            with watch.building(key) if watch is not None else contextlib.nullcontext():
+                gave = build(here, *args, **kwargs)
+            _SET_UP[key] = _SetUp(snapshot(here.root), here.ticks, copy.deepcopy(gave))
+            return gave
+        for rel in before.keys() - left.files.keys():
+            (here.root / rel).unlink()
+        for rel, data in left.files.items():
+            if before.get(rel) != data:
+                (here.root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (here.root / rel).write_bytes(data)
+        here.ticks = left.ticks
+        return copy.deepcopy(left.gave)
+
+    return set_up
+
+
+def ok(here: World, command: str, *argv: str) -> str:
+    """Run a command that must succeed, and return what it printed."""
+    done = here.run(command, *argv)
+    assert done.code == 0, done.err
+    return done.out
+
+
+@set_up_once
+def _first_principle(here: World, origin: str) -> str:
+    ok(here, "new_principle", *WORDS, "--origin", origin)
+    return f"{origin}--pri-001"
 
 
 # --- a product, as the tests set one up ------------------------------------------------------
@@ -273,42 +360,30 @@ EXPERIENCE_WORDS = (
 QUALITY_WORDS = ("--title", "forgiving", "--statement", "A missed day costs nothing built.")
 
 
-def snapshot(root: Path) -> dict[str, bytes]:
-    """Every file of the project but the installed capabilities', with its bytes."""
-    return {
-        path.relative_to(root).as_posix(): path.read_bytes()
-        for path in sorted(root.rglob("*"))
-        if path.is_file() and "schemas" not in path.parts
-    }
-
-
-def ok(here: World, command: str, *argv: str) -> str:
-    """Run a command that must succeed, and return what it printed."""
-    done = here.run(command, *argv)
-    assert done.code == 0, done.err
-    return done.out
-
-
 def kept(here: World, rel: str) -> Any:
     """The file `rel`'s YAML, which the commands must have written."""
     assert (here.root / rel).is_file(), f"`{rel}` was not written"
     return read(here.root, rel)
 
 
+@set_up_once
 def started(here: World, product: str = PRODUCT) -> None:
     ok(here, "new_product", product)
 
 
+@set_up_once
 def with_factor(here: World) -> None:
     started(here)
     ok(here, "new_factor", PRODUCT, *FACTOR_WORDS, DECIDED)
 
 
+@set_up_once
 def with_experience(here: World) -> None:
     started(here)
     with_experience_on(here)
 
 
+@set_up_once
 def with_experience_on(here: World) -> None:
     """Add a factor and a principle to the product already started, and state its experience."""
     ok(here, "new_factor", PRODUCT, *FACTOR_WORDS, DECIDED)
@@ -374,12 +449,14 @@ CHOICE_WORDS = (
 )
 
 
+@set_up_once
 def argued(here: World) -> None:
     """A product with its factor, a principle, its intended experience and a principle use."""
     with_experience(here)
     ok(here, "new_principle_use", PRODUCT, *USE_WORDS, DECIDED)
 
 
+@set_up_once
 def chosen(here: World) -> None:
     """`argued`, with a quality and a product choice resting on the principle use and quality."""
     argued(here)

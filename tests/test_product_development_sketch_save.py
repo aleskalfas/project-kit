@@ -22,7 +22,7 @@ import pytest
 from tests import product_development_world as pd
 from tests.in_process import route_pkit
 from tests.product_development_browser import stand_in
-from tests.product_development_world import DECIDED, World, kept, ok, snapshot
+from tests.product_development_world import DECIDED, World, kept, ok, set_up_once, snapshot
 from tests.test_product_development_browser import SANDBOX_WORDS, real_browser_in
 from tests.test_product_development_sketch_check import (
     FOLDER,
@@ -58,54 +58,38 @@ def no_browser(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(browser, "KNOWN", ())
 
 
-# Each test starts from a copy of one of two projects the module builds once.
-
-
-def built(tmp: pytest.TempPathFactory, *, saves: bool) -> World:
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(browser, "KNOWN", ())
-        world = product(tmp.mktemp("built"), patch, CONTAINED)
-        point = ("--slug", "how-to-book", "--question", "How does a rider book?")
-        ok(world, "shaping_point_new", PRODUCT, *point, DECIDED)
-        names = ("--elements", RIDER, SCREEN, "--annotation", "A tap here hand")
-        words = ("--slug", "booking", "--kind", "sketch", "--question", "How does a rider book?")
-        serves = ("--serves", f"{PRODUCT}--sp-001-how-to-book", "--note", NOTE, SCREEN, PICKER)
-        ok(world, "sketch_request_new", PRODUCT, *words, *names, *serves, DECIDED)
-        ok(world, "sketch_request_record_start", REQUEST, "--sketcher", "earlier-one", DECIDED)
-        ok(world, "sketch_request_record_start", REQUEST, "--sketcher", "product-sketcher", DECIDED)
-        drawn(world)
-        if saves:
-            ok(world, "sketch_add", REQUEST, "--from", str(world.root / FOLDER))
-        return world
-
-
-@pytest.fixture(scope="module")
-def built_to_save(tmp_path_factory: pytest.TempPathFactory) -> World:
-    return built(tmp_path_factory, saves=False)
-
-
-@pytest.fixture(scope="module")
-def built_saved(tmp_path_factory: pytest.TempPathFactory) -> World:
-    return built(tmp_path_factory, saves=True)
-
-
-def copied(world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
-    root = tmp_path / "repo"
-    shutil.copytree(world.root, root)
-    return World(root, route_pkit(monkeypatch, pd.LIB["backbone"]), world.ticks)
-
-
 @pytest.fixture
-def here(built_to_save: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     """A request for a rider and a booking screen, which contains a slot picker, serving a shaping
     point, two sketchers started on it, and the page drawn for it with nothing to mend."""
-    return copied(built_to_save, tmp_path, monkeypatch)
+    world = product(tmp_path, monkeypatch, CONTAINED)
+    with_a_page_to_save(world)
+    return world
+
+
+@set_up_once
+def with_a_page_to_save(world: World) -> None:
+    point = ("--slug", "how-to-book", "--question", "How does a rider book?")
+    ok(world, "shaping_point_new", PRODUCT, *point, DECIDED)
+    names = ("--elements", RIDER, SCREEN, "--annotation", "A tap here hand")
+    words = ("--slug", "booking", "--kind", "sketch", "--question", "How does a rider book?")
+    serves = ("--serves", f"{PRODUCT}--sp-001-how-to-book", "--note", NOTE, SCREEN, PICKER)
+    ok(world, "sketch_request_new", PRODUCT, *words, *names, *serves, DECIDED)
+    ok(world, "sketch_request_record_start", REQUEST, "--sketcher", "earlier-one", DECIDED)
+    ok(world, "sketch_request_record_start", REQUEST, "--sketcher", "product-sketcher", DECIDED)
+    drawn(world)
 
 
 @pytest.fixture
-def saved(built_saved: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+def saved(here: World) -> World:
     """The same, its page saved."""
-    return copied(built_saved, tmp_path, monkeypatch)
+    with_its_page_saved(here)
+    return here
+
+
+@set_up_once
+def with_its_page_saved(world: World) -> None:
+    ok(world, "sketch_add", REQUEST, "--from", str(world.root / FOLDER))
 
 
 def adds(here: World, request: str = REQUEST, folder: str | Path = FOLDER) -> pd.Run:

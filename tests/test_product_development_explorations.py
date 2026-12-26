@@ -110,6 +110,7 @@ def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     return World(root, route_pkit(monkeypatch, pd.LIB["backbone"], EvidencePkit()))
 
 
+@pd.set_up_once
 def explored(here: World, *more: str) -> str:
     """Start the product and write its first exploration, on the person's word; its id."""
     started(here)
