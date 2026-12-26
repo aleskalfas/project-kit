@@ -206,11 +206,13 @@ class Bench:
             yield _leaks(changed, "as it loads")
 
     def _in_its_states(self, opened: Page, view: Alone) -> Iterator[OpenFault]:
-        by_state = _go_through(opened, view, view.states)
-        for state, seen in by_state.items():
-            if seen.nothing:
-                where = f" in its state `{state}`" if state else ""
-                yield OpenFault(f"draws nothing{where}", STATE)
+        by_state = _go_through(opened, view, ("", *view.states))
+        blank = [state for state in view.states if by_state[state].nothing]
+        for state in blank:
+            yield OpenFault(f"draws nothing in its state `{state}`", STATE)
+        if by_state[""].nothing and not blank:
+            when = " at its start, where its part names no state" if view.states else ""
+            yield OpenFault(f"draws nothing{when}", STATE)
         if any(seen.changes or seen.restyled for seen in by_state.values()):
             yield from self._not_by_itself(view, by_state)
 
@@ -242,12 +244,12 @@ class _Seen:
 def _go_through(
     opened: Page, view: Alone, states: Sequence[str], *, named: bool = True
 ) -> dict[str, _Seen]:
-    """What each of `states` shows, one that the view declares none of being its only look; watched
+    """What each of `states` shows, "" being the view's start, where its part names none; watched
     for as long where the states are not `named`."""
     seen: dict[str, _Seen] = {}
     looks = opened.ask("() => alone.looks()")
     opened.ask("() => { alone.changed() }")
-    for state in states or ("",):
+    for state in states:
         if named and state:
             opened.ask("(state) => alone.name(state)", state)
         sketch_reading.painted(opened)

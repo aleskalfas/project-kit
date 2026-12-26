@@ -17,7 +17,9 @@
 # - `behaviour-notes` — how something in the sketch should work, each with its `number`, its
 #   `words` and the `elements` it involves. Who gave them and when are the first state's.
 # - `states` — `open`, as it was written, then `withdrawn`, with `why`, where it was. Each keeps who
-#   set it and the moment, under `by` and `at`.
+#   set it and the moment, under `by` and `at`. Or then `fulfilled`, once a save made a sketch from
+#   it: the `sketch`, `[sketch:<id>]`, its `version` and the moment, `at`, and no one, since a save
+#   judges nothing.
 # - `starts` — each start of a sketcher on it: the `sketcher`, `by`, `at`; under `served`, the
 #   fingerprint of the shaping point or the variation the request serves, none for the product as a
 #   whole; under `style`, the fingerprint of how the product's sketches look, which the sketcher is
@@ -26,8 +28,8 @@
 #   `place` (DEC-008 point 7).
 #
 # `pkit product sketch request new` writes it, `withdraw` withdraws it and `record-start` adds a
-# start, each on the person's yes. Nothing draws from it yet. The body below is the reference
-# instance: valid, the schema's self-test.
+# start, each on the person's yes, and `pkit product sketch add` fulfils it. The body below is the
+# reference instance: valid, the schema's self-test.
 
 pkit_schema: product-development:sketch-request
 schema_version: 1

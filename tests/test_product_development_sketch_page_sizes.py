@@ -9,12 +9,11 @@ skips its own."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
 
-from tests.test_product_development_browser import real_browser_in
+from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_sketch_page import REFERENCE, SKETCH, put_together
 
 #: The least a finger needs to hit a thing, in px.
@@ -129,10 +128,10 @@ class Shown:
 Shows = Callable[[str, Window], Shown]
 
 
-@pytest.fixture
-def shows(tmp_path: Path) -> Iterator[Shows]:
+@pytest.fixture(scope="module")
+def shows(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Shows]:
     """Shows a page, as the save would write it, in a window."""
-    with real_browser_in(tmp_path) as browser:
+    with shared_browser_in(tmp_path_factory.mktemp("project")) as browser:
         yield lambda page, window: Shown(browser.open(put_together(page, {}, "")), window)
 
 

@@ -553,3 +553,35 @@ def test_every_view_of_the_reference_is_placed_within_the_limits() -> None:
         assert large >= least or "data-far" in part, part["data-part"]
     [drawing] = [held for _, held, _ in TAGS if "data-drawing" in held]
     assert drawing["viewbox"].split()[2] == str(allowed["drawing-width"])
+
+
+# --- what a save put in, taken out again ----------------------------------------------------------
+
+
+def test_a_saved_page_taken_apart_is_what_was_drawn_each_line_where_it_stood() -> None:
+    page = pd.LIB["sketch_page"]
+    drawn = REFERENCE
+    saved = page.put_together(drawn, {"el-001": {"purpose": "Mends </script> bikes"}})
+    apart = page.apart(saved)
+    head = drawn.index("<head>") + len("<head>")
+    assert apart == f"{drawn[:head]}\n{drawn[head:]}"
+    assert saved.startswith(apart[: head + 1])
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("default-src 'none'", "default-src *"),
+        ('<meta http-equiv="Content-Security-Policy"', "<p>First</p>\\g<0>"),
+        ("</style>\n<script>\n", "\\g<0>fetch('https://example.org/');\n"),
+        (" data-outline-words>", " data-words>"),
+        ("</script>\n</body>", "</script>\n<script>more();</script>\n</body>"),
+    ],
+)
+def test_what_no_save_put_in_does_not_pass_for_it(old: str, new: str) -> None:
+    page = pd.LIB["sketch_page"]
+    saved = page.put_together(REFERENCE, {})
+    altered = re.sub(re.escape(old), new, saved, count=1)
+    assert altered != saved
+    with pytest.raises(page.Unfit):
+        page.apart(altered)

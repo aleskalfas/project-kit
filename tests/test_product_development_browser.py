@@ -555,9 +555,26 @@ def real_browser_in(root: Path, browser: ModuleType = browser) -> Iterator[Any]:
         no_real_browser(f"a sandbox stopped the browser: {none}")
 
 
+@contextlib.contextmanager
+def shared_browser_in(root: Path, browser: ModuleType = browser) -> Iterator[Any]:
+    """A real browser that works here, for the tests of a module to share, since its start is slow
+    and each page is opened apart from the others: given longer than one command has."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(browser, "WHOLE_SECONDS", 1800.0)
+        with real_browser_in(root, browser) as started:
+            yield started
+
+
+@pytest.fixture(scope="module")
+def real(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
+    """A real browser that works here, which no test may stop."""
+    with shared_browser_in(tmp_path_factory.mktemp("project")) as started:
+        yield started
+
+
 @pytest.fixture
-def real(root: Path) -> Iterator[Any]:
-    """A real browser that works here."""
+def real_alone(root: Path) -> Iterator[Any]:
+    """A real browser of the test's own, at `root`."""
     with real_browser_in(root) as started:
         yield started
 
@@ -894,10 +911,10 @@ def test_a_page_that_tries_and_writes_without_end_is_kept_to_a_length(real: Any)
 
 
 def test_a_page_that_hangs_is_told_apart_whatever_it_wrote(
-    monkeypatch: pytest.MonkeyPatch, real: Any
+    monkeypatch: pytest.MonkeyPatch, real_alone: Any
 ) -> None:
     """Its own words are no words of the browser's, so it cannot pass for one a sandbox stopped."""
-    page = real.open("<script>console.error('No usable sandbox!')</script>")
+    page = real_alone.open("<script>console.error('No usable sandbox!')</script>")
     assert page.messages
     monkeypatch.setattr(browser, "CALL_SECONDS", 3.0)
     with pytest.raises(browser.Stopped) as stop:
@@ -937,7 +954,8 @@ def test_a_page_is_opened_in_a_window_of_the_size_asked_for(real: Any) -> None:
     assert real.open(PAGE).ask("() => innerHeight") == browser.WINDOW[1]
 
 
-def test_a_real_browser_leaves_nothing_behind(real: Any, root: Path) -> None:
+@pytest.mark.usefixtures("real_alone")
+def test_a_real_browser_leaves_nothing_behind(root: Path) -> None:
     with browser.working(root, passes) as started:
         process = started._started._process
         started.open(PAGE)

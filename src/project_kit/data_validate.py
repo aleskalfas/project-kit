@@ -25,10 +25,12 @@ which validates capability schema pairs.
 
 from __future__ import annotations
 
+import copy
 import fnmatch
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
@@ -53,6 +55,19 @@ from project_kit.schemas_validate import (
 from project_kit.working_tree import working_tree
 
 _yaml = YAML(typ="safe")
+
+
+@lru_cache(maxsize=128)
+def _parsed(text: str) -> Any:
+    """`text`'s value, kept while the run's passes come back to it: one data file is read for its
+    binding, its shape and its references, and one schema for its globs and its version."""
+    return _yaml.load(text)
+
+
+def _load_yaml(text: str) -> Any:
+    """The value of the YAML document `text`, the caller's own to change."""
+    return copy.deepcopy(_parsed(text))
+
 
 # The top-level field by which an adopter data file declares its schema.
 # Per COR-023, the value is the bare two-part form `<capability>:<schema>`,
@@ -205,7 +220,7 @@ def resolve_binding(
     """
     # 1. Parse the YAML enough to inspect `pkit_schema`.
     try:
-        data = _yaml.load(data_path.read_text(encoding="utf-8"))
+        data = _load_yaml(data_path.read_text(encoding="utf-8"))
     except (YAMLError, OSError, UnicodeDecodeError) as exc:
         # A file that cannot be read carries no `pkit_schema:` field to claim
         # it, so only a `binds_to:` glob can: unclaimed, it is not adopter data
@@ -380,7 +395,7 @@ def _collect_binds_to_for_capability(target_root: Path, capability: str) -> list
 def _read_binds_to(schema_yaml: Path) -> list[str]:
     """Read `binds_to:` from a schema YAML. Returns a list of glob strings (empty if absent)."""
     try:
-        raw = _yaml.load(schema_yaml.read_text(encoding="utf-8"))
+        raw = _load_yaml(schema_yaml.read_text(encoding="utf-8"))
     except (YAMLError, OSError):
         return []
     if not isinstance(raw, dict):
@@ -422,12 +437,68 @@ def _match_bindings(
 # --- validation ---------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class _ShapeSchema:
+    """A capability's schema as the shape pass holds each file bound to it: its version, its
+    validator, and a finding for each sibling companion that could not be loaded, which every
+    file bound to the schema repeats."""
+
+    version: int | None
+    validator: Draft202012Validator
+    issues: tuple[DataValidationIssue, ...]
+
+
+#: The schemas a run has read, by companion: many files bind to one schema, and reading and
+#: checking it costs more than judging a file by it. A companion that is no schema keeps its
+#: finding.
+_ShapeSchemas = dict[Path, _ShapeSchema | DataValidationIssue]
+
+
+def _shape_schema(
+    binding: ResolvedBinding, target_root: Path
+) -> _ShapeSchema | DataValidationIssue:
+    """The schema `binding` names, read and checked; or the finding, where its companion is no
+    JSON Schema."""
+    try:
+        companion_schema = json.loads(binding.companion.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        return DataValidationIssue(
+            location=_rel(binding.companion, target_root),
+            message=f"companion is not valid JSON: {exc.msg} at line {exc.lineno} col {exc.colno}.",
+        )
+    try:
+        Draft202012Validator.check_schema(companion_schema)
+    except SchemaError as exc:
+        return DataValidationIssue(
+            location=_rel(binding.companion, target_root),
+            message=f"companion is not a valid Draft 2020-12 JSON Schema: {exc.message}",
+        )
+    # A Registry covering sibling companions in the capability's schemas/ dir (so $refs to
+    # namespace-owner narrowed patterns resolve) + the kit-wide _defs library.
+    registry_paths = sorted(binding.companion.parent.glob("*.schema.json"))
+    defs_dir = target_root / ".pkit" / "schemas" / "_defs"
+    if defs_dir.is_dir():
+        registry_paths.extend(sorted(defs_dir.glob("*.schema.json")))
+    registry, registry_issues = _build_registry_for_paths(
+        registry_paths, target_root, already_reported=set()
+    )
+    return _ShapeSchema(
+        version=_read_schema_version(binding.schema_yaml),
+        validator=Draft202012Validator(companion_schema, registry=registry),
+        issues=tuple(
+            DataValidationIssue(location=issue.location, message=issue.message)
+            for issue in registry_issues
+        ),
+    )
+
+
 def validate_data_file(
     data_path: Path,
     target_root: Path,
     *,
     capability_bindings: list[CapabilityBindings] | None = None,
     binding: ResolvedBinding | BindingError | None = None,
+    schemas: _ShapeSchemas | None = None,
 ) -> list[DataValidationIssue]:
     """Resolve binding + run shape validation for one adopter data file.
 
@@ -440,8 +511,9 @@ def validate_data_file(
       schema pairs.
 
     `binding`, when given, is the file's already-resolved binding (the
-    caller resolved it to decide whether to validate at all). Returns the
-    findings (empty = clean).
+    caller resolved it to decide whether to validate at all). `schemas`, when
+    given, holds the schemas the caller's run has read so far, and takes this
+    file's. Returns the findings (empty = clean).
     """
     if binding is None:
         binding = resolve_binding(data_path, target_root, capability_bindings=capability_bindings)
@@ -452,59 +524,29 @@ def validate_data_file(
     # Parse the data file again — same content the binding step parsed,
     # but resolve_binding returned only the binding, not the data.
     try:
-        data = _yaml.load(data_path.read_text(encoding="utf-8"))
+        data = _load_yaml(data_path.read_text(encoding="utf-8"))
     except YAMLError as exc:
         return [DataValidationIssue(location=rel, message=f"YAML parse error: {exc}")]
     data = _stringify_dates(data)
 
-    # Load companion + run schema-version cross-check.
-    try:
-        companion_schema = json.loads(binding.companion.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        return [
-            DataValidationIssue(
-                location=_rel(binding.companion, target_root),
-                message=(
-                    f"companion is not valid JSON: {exc.msg} at line {exc.lineno} col {exc.colno}."
-                ),
-            )
-        ]
-    try:
-        Draft202012Validator.check_schema(companion_schema)
-    except SchemaError as exc:
-        return [
-            DataValidationIssue(
-                location=_rel(binding.companion, target_root),
-                message=f"companion is not a valid Draft 2020-12 JSON Schema: {exc.message}",
-            )
-        ]
+    if schemas is None:
+        schemas = {}
+    schema = schemas.get(binding.companion)
+    if schema is None:
+        schema = schemas[binding.companion] = _shape_schema(binding, target_root)
+    if isinstance(schema, DataValidationIssue):
+        return [schema]
 
-    issues: list[DataValidationIssue] = []
-    version_mismatch = _check_schema_version(binding, data, target_root, rel)
+    version_mismatch = _check_schema_version(binding, data, schema.version, rel)
     if version_mismatch is not None:
-        issues.append(version_mismatch)
         # Don't run shape validation against a mismatched schema — the
         # error semantics would be confusing. Refuse and surface the
         # migration hint as the only finding.
-        return issues
+        return [version_mismatch]
 
-    # Shape validation. Build a Registry covering sibling companions in
-    # the capability's schemas/ dir (so $refs to namespace-owner
-    # narrowed patterns resolve) + the kit-wide _defs library.
-    schemas_dir = binding.companion.parent
-    registry_paths = sorted(schemas_dir.glob("*.schema.json"))
-    defs_dir = target_root / ".pkit" / "schemas" / "_defs"
-    if defs_dir.is_dir():
-        registry_paths.extend(sorted(defs_dir.glob("*.schema.json")))
-    registry, registry_issues = _build_registry_for_paths(
-        registry_paths, target_root, already_reported=set()
-    )
-    for ri in registry_issues:
-        issues.append(DataValidationIssue(location=ri.location, message=ri.message))
-
-    validator = Draft202012Validator(companion_schema, registry=registry)
+    issues = list(schema.issues)
     try:
-        shape_errors = list(validator.iter_errors(data))
+        shape_errors = list(schema.validator.iter_errors(data))
     except Unresolvable as exc:
         issues.append(
             DataValidationIssue(
@@ -525,12 +567,11 @@ def validate_data_file(
 def _check_schema_version(
     binding: ResolvedBinding,
     data: Any,
-    target_root: Path,
+    schema_version: int | None,
     data_rel: str,
 ) -> DataValidationIssue | None:
     """Compare data file's schema_version against the schema's. Refuse on mismatch."""
     data_version = data.get("schema_version") if isinstance(data, dict) else None
-    schema_version = _read_schema_version(binding.schema_yaml)
     if data_version is None or schema_version is None:
         # If either is missing, defer to the shape pass to surface the
         # missing-required-field error.
@@ -553,7 +594,7 @@ def _check_schema_version(
 def _read_schema_version(schema_yaml: Path) -> int | None:
     """Read `schema_version` from the capability schema's YAML. Returns None if unreadable."""
     try:
-        raw = _yaml.load(schema_yaml.read_text(encoding="utf-8"))
+        raw = _load_yaml(schema_yaml.read_text(encoding="utf-8"))
     except (YAMLError, OSError):
         return None
     if not isinstance(raw, dict):
@@ -1017,6 +1058,7 @@ def validate_files(
     cap_bindings = load_all_capability_bindings(target_root)
     all_issues: list[DataValidationIssue] = []
     instances: list[tuple[ResolvedBinding, Any]] = []
+    schemas: _ShapeSchemas = {}
     checked = 0
     for data_path in files:
         claimed = _answer_file_issues(data_path, target_root)
@@ -1030,12 +1072,16 @@ def validate_files(
         checked += 1
         all_issues.extend(
             validate_data_file(
-                data_path, target_root, capability_bindings=cap_bindings, binding=binding
+                data_path,
+                target_root,
+                capability_bindings=cap_bindings,
+                binding=binding,
+                schemas=schemas,
             )
         )
         if resolve_references and isinstance(binding, ResolvedBinding):
             try:
-                data = _yaml.load(data_path.read_text(encoding="utf-8"))
+                data = _load_yaml(data_path.read_text(encoding="utf-8"))
             except (YAMLError, OSError):
                 data = None
             if data is not None:

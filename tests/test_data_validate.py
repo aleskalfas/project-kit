@@ -340,6 +340,51 @@ def test_validate_path_walks_directory(kit_target: Path) -> None:
     assert report.is_clean
 
 
+def _three_trips(kit_target: Path) -> Path:
+    """Three trips' data files bound to one schema, the second with no title."""
+    trips = kit_target / "trips"
+    for name, title in (("a", "title: A\n"), ("b", ""), ("c", "title: C\n")):
+        (trips / name).mkdir(parents=True)
+        (trips / name / "trip.yaml").write_text(
+            f"pkit_schema: trip-planning:trip\nschema_version: 1\n{title}", encoding="utf-8"
+        )
+    return trips
+
+
+def test_a_run_checks_a_schema_once_however_many_files_bind_to_it(
+    kit_target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    title = {"title": {"type": "string"}}
+    _stage_capability_schema(
+        kit_target, "trip-planning", "trip", properties=title, required=["title"]
+    )
+    trips = _three_trips(kit_target)
+    checked: list[object] = []
+    check_schema = dv.Draft202012Validator.check_schema
+
+    def counted(schema: object) -> None:
+        checked.append(schema)
+        check_schema(schema)  # pyright: ignore[reportArgumentType] the schema as the run read it
+
+    monkeypatch.setattr(dv.Draft202012Validator, "check_schema", counted)
+    report = dv.validate_path(trips, kit_target)
+
+    assert len(checked) == 1
+    assert report.files_checked == 3
+    [issue] = report.issues
+    assert issue.location == "trips/b/trip.yaml" and "title" in issue.message
+
+
+def test_each_file_bound_to_a_companion_that_is_no_schema_carries_the_finding(
+    kit_target: Path,
+) -> None:
+    _, companion = _stage_capability_schema(kit_target, "trip-planning", "trip")
+    companion.write_text('{"type": 1}', encoding="utf-8")
+    report = dv.validate_path(_three_trips(kit_target), kit_target, resolve_references=False)
+    assert report.files_checked == 3
+    assert ["not a valid Draft" in issue.message for issue in report.issues] == [True] * 3
+
+
 def test_validate_path_excludes_pkit_subtree(kit_target: Path) -> None:
     """Files under `.pkit/` are kit-managed, not adopter data — skip them."""
     _stage_capability_schema(

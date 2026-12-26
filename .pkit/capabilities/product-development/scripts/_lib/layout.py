@@ -11,14 +11,17 @@ read (DEC-005 points 1 to 3); each shaping point and variation in its product's 
 `<id>.yaml`, the record of where a product split off from a variation came from as
 `<product>--split-from.yaml`, and the Markdown copy of the product's shaping beside them,
 `<product>--shaping.md` (DEC-006 points 2, 4, 6 and 8); each element in its product's folder as
-`<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5); how
-the product's sketches look, in words, `<product>--sketch-style.md`, with a reference drawing beside
-it, `<product>--sketch-style.html`, neither of them a record (DEC-007 point 6); and the ids given,
-`numbering.yaml`, at the location's top. A file is known by the schema it names, and a record by the
-id written in it, never by its path."""
+`<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5); each
+sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, its latest page,
+`<id>.html`, and each earlier version's, `<id>--v<number>.html`, none of the pages a record (DEC-007
+point 6); how the product's sketches look, in words, `<product>--sketch-style.md`, with a reference
+drawing beside it, `<product>--sketch-style.html`, neither of them a record (DEC-007 point 6); and
+the ids given, `numbering.yaml`, at the location's top. A file is known by the schema it names, and
+a record by the id written in it, never by its path."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 
@@ -45,6 +48,9 @@ SUFFIX = ".yaml"
 
 #: The suffix of a Markdown copy, written beside the record it is generated from (DEC-005 point 2).
 COPY_SUFFIX = ".md"
+
+#: The suffix of a sketch's page.
+PAGE_SUFFIX = ".html"
 RESEARCH_SUFFIX = ".research.yaml"
 FINDINGS_SUFFIX = ".findings.yaml"
 
@@ -65,6 +71,7 @@ VARIATION = f"{CAPABILITY}:variation"
 SPLIT_FROM = f"{CAPABILITY}:split-from"
 ELEMENT = f"{CAPABILITY}:element"
 SKETCH_REQUEST = f"{CAPABILITY}:sketch-request"
+SKETCH = f"{CAPABILITY}:sketch"
 
 #: The schemas of a product's own records, each in the product's folder.
 PRODUCT_SCHEMAS = (
@@ -79,6 +86,7 @@ PRODUCT_SCHEMAS = (
     SPLIT_FROM,
     ELEMENT,
     SKETCH_REQUEST,
+    SKETCH,
 )
 
 #: The name of a product's shaping copy, after the product's id (DEC-006 point 8).
@@ -162,9 +170,34 @@ def style_drawing_path(location: str, product: str) -> str:
     return f"{product_folder(location, product)}/{product}{STYLE_DRAWING}"
 
 
+def sketch_path(location: str, product: str, sketch_id: str) -> str:
+    """Where the data file of the sketch `sketch_id` of `product` goes: in a folder of the sketch's
+    own, both named by its id."""
+    return f"{product_folder(location, product)}/{sketch_id}/{sketch_id}{SUFFIX}"
+
+
+def sketch_page_path(data_rel: str, earlier: int | None = None) -> str:
+    """Where the latest page of the sketch whose data file is `data_rel` lies, or that of its
+    version `earlier`: beside it, sharing its name."""
+    version = f"--v{earlier}" if earlier is not None else ""
+    return f"{data_rel.removesuffix(SUFFIX)}{version}{PAGE_SUFFIX}"
+
+
+def is_sketch_page(rel: str) -> bool:
+    """Whether `rel` lies where a sketch's folder keeps a page of it."""
+    path = PurePosixPath(rel)
+    folder = path.parent
+    named = re.fullmatch(
+        rf"{re.escape(folder.name)}(?:--v[0-9]+)?{re.escape(PAGE_SUFFIX)}", path.name
+    )
+    return named is not None and folder.parent.parent.name == PRODUCTS
+
+
 def is_no_record(rel: str) -> bool:
     """Whether `rel` lies where a product's folder keeps a file that is no record: the Markdown copy
-    of its shaping, how its sketches look, or the reference drawing beside that."""
+    of its shaping, how its sketches look, the reference drawing beside that, or a sketch's page."""
+    if is_sketch_page(rel):
+        return True
     path = PurePosixPath(rel)
     names = {f"{path.parent.name}{suffix}" for suffix in (SHAPING_COPY, STYLE, STYLE_DRAWING)}
     return path.name in names and path.parent.parent.name == PRODUCTS

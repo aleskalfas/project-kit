@@ -23,6 +23,7 @@ from tests.product_development_world import (
     World,
     kept,
     ok,
+    set_up_once,
     snapshot,
     write,
 )
@@ -45,6 +46,12 @@ def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     """A product with a rider holding a phone, which holds a booking screen, which holds a slot
     picker, an arrival notice beside them, a shaping point and a variation."""
     world = pd.world(tmp_path, monkeypatch)
+    with_what_a_request_names(world)
+    return world
+
+
+@set_up_once
+def with_what_a_request_names(world: World) -> None:
     pd.started(world)
     element(world, "stranded-rider", "Needs a repair")
     element(world, "rider-phone", "Shows it", "--container", RIDER)
@@ -56,7 +63,6 @@ def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     ok(world, "shaping_point_new", PRODUCT, *question, DECIDED)
     idea = ("--slug", "cargo-bike", "--idea", "A mechanic on a cargo bike")
     ok(world, "shaping_variation_new", PRODUCT, *idea, DECIDED)
-    return world
 
 
 def element(here: World, name: str, purpose: str, *more: str, product: str = PRODUCT) -> None:
@@ -72,12 +78,14 @@ def asking(
     return (PRODUCT, *words, "--elements", *(elements or (SCREEN,)))
 
 
+@set_up_once
 def requested(here: World, *more: str, serves: str = POINT) -> Any:
     """Write the request for the booking screen on the person's word; its file."""
     ok(here, "sketch_request_new", *asking(serves=serves), *more, DECIDED)
     return data_of(here, REQUEST)
 
 
+@set_up_once
 def started(here: World) -> Any:
     """Record a start on the request for the booking screen on the person's word; the start."""
     ok(here, "sketch_request_record_start", REQUEST, *SKETCHER, DECIDED)

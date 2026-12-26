@@ -16,10 +16,12 @@ act through it and the studies found to go against its principle, each product c
 rests on and, where it is at risk, the principle uses that put it there, each exploration with
 how many reports answer it and, under it, each report that waits on the person, its element tree,
 each element with its mark and what it is for, its open sketch requests, each with its question,
-what it serves and the latest start of a sketcher on it, its shaping, how many skeleton points and
+what it serves and the latest start of a sketcher on it, its sketches, and apart those saved
+unopened, each with why, its shaping, how many skeleton points and
 variations it holds and the open shaping points of the skeleton and of each variation tried, and
 each of its records that needs a look, a shaping point among them, with why (DEC-001 point 5;
-DEC-002 points 7 to 11; DEC-003 point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points 3 and 5);
+DEC-002 points 7 to 11; DEC-003 point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points 3, 5
+and 6);
 read-only."""
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from _lib import (
     looks,
     record_lines,
     shaping_lines,
+    sketch_lines,
     sketch_request_lines,
 )
 from _lib.acting import Context
@@ -46,7 +49,8 @@ def parser() -> argparse.ArgumentParser:
         prog="pkit product status",
         description="List the principles and the products, with their support, the research "
         "notes and reports waiting on you, the product choices at risk, the open shaping points, "
-        "the element trees, the open sketch requests and what needs a look. Read-only.",
+        "the element trees, the open sketch requests, the sketches, those saved unopened among "
+        "them, and what needs a look. Read-only.",
     )
 
 
@@ -77,8 +81,8 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     """A product's lines: what it holds, then each factor with its support and its waiting notes,
     each principle use with its support, each product choice with what it rests on and whether it
     is at risk, each exploration with how many reports answer it and, under it, each waiting
-    report, its element tree, its open sketch requests, its shaping, and each record that needs a
-    look."""
+    report, its element tree, its open sketch requests, its sketches, those saved unopened again
+    apart, its shaping, and each record that needs a look."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
@@ -109,6 +113,10 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for line in element_lines.status_lines(held, product, "    "):
         ctx.say(line)
     for line in sketch_request_lines.open_lines(held, product, "    "):
+        ctx.say(line)
+    for line in sketch_lines.product_lines(held, product, "    "):
+        ctx.say(line)
+    for line in sketch_lines.unopened_lines(held, product, "    "):
         ctx.say(line)
     for line in shaping_lines.status_lines(held, product, "    "):
         ctx.say(line)

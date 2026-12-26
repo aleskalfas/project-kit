@@ -31,6 +31,7 @@ from tests.product_development_world import (
     kept,
     ok,
     principle_study,
+    set_up_once,
     snapshot,
     world,
 )
@@ -49,6 +50,7 @@ def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     return world(tmp_path, monkeypatch)
 
 
+@set_up_once
 def two_principles(here: World) -> None:
     """`chosen`, with a second principle, a principle use of it and a product choice resting on that
     principle use alone."""

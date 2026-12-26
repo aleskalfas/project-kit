@@ -1,0 +1,73 @@
+# A sketch's data file (product-development DEC-007 point 6): what a product keeps of a sketch
+# beside its pages. What the sketch serves, its question, its kind and its notes' words are its
+# requests', and are never repeated here.
+#
+# - `id` — the product's id, `sk`, or `sb` for a storyboard, its number within the product and the
+#   slug its request holds, `<product>--sk-<number>-<slug>`. It names the sketch's folder,
+#   `<location>/products/<product>/<id>/`, this file in it, `<id>.yaml`, and its latest page,
+#   `<id>.html`.
+# - `versions` — each version, the latest last: its `number`; the `request` it fulfilled,
+#   `[sketch-request:<id>]`; the moment it was saved, `at`; the `sketcher` that drew it; whether the
+#   check `opened` its page in a browser and, where it did not, `not-opened-because`; under `style`,
+#   the fingerprint of how the product's sketches looked, which it was drawn in; the `annotations`
+#   it draws, each by its request's `number`; and its `parts`, each with its `name`, the `element` it
+#   shows, `[element:<id>]`, the part or parts it lies `within`, inside a view, its storyboard's
+#   `frame` and the code of the `view` it holds. Under `views`, by its code, what each view nobody
+#   kept `shows`, in the sketcher's words, and the views it `follows` or was `changed-from`.
+# - `rests-on` — the fingerprints of what the latest version rests on, taken when the sketcher was
+#   started: under `served`, that of the shaping point or the variation it serves, none for the
+#   product as a whole; under `elements`, those of each element it shows, by its `number`.
+# - `notes-set-aside` — each behaviour note the person set aside, with `why`, `by` and `at`.
+# - `states` — `set-aside` and `taken-up`, each with `why`, `by` and `at`. None where it was never
+#   set aside.
+# - `confirmations` — each time the person said that it still holds, `because` what, `by` and `at`.
+#
+# `pkit product sketch add` writes it, reading the parts and the annotations from the page, and
+# records no one as having judged. No command writes the last three yet. The body below is the
+# reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:sketch
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: bike-repair--sk-001-waiting-rider
+versions:
+  - number: 1
+    request: "[sketch-request:bike-repair--rq-001-waiting-rider]"
+    annotations:
+      - number: 1
+    sketcher: product-sketcher
+    at: "2026-12-23T10:00:00+01:00"
+    opened: false
+    not-opened-because: no browser built on Chrome's engine was found
+    style:
+      form: 1
+      sha256: 9d3c5b0e7f7a4c0f1b2a6e58d1c4f3a29b8e7d6c5f4a3b2c1d0e9f8a7b6c5d4e
+    parts:
+      - element: "[element:bike-repair--el-005-stranded-rider]"
+        name: stranded-rider
+        view: vw-001-el-005-a
+      - element: "[element:bike-repair--el-005-stranded-rider]"
+        name: stranded-rider-2
+        view: vw-001-el-005-b
+    views:
+      vw-001-el-005-a:
+        shows: Beside the bike, a phone in one hand
+      vw-001-el-005-b:
+        shows: Walking on, from behind
+        follows:
+          - vw-001-el-005-a
+rests-on:
+  served:
+    form: 1
+    sha256: 4643e12e69eccb94208a00539bef6f412cb96eb0dd8851139ec5e3d515040b09
+  elements:
+    - number: 5
+      fingerprints:
+        words:
+          form: 1
+          sha256: ba478c431b7677470dead98bf14a96d72aac4658ae1d69e4b533407a94bfa2c5
+        place:
+          form: 1
+          sha256: fbd09bb0eed362a0a95dec39b8fc635e3162008f8ade2e4afdca65c7d6d42ca6

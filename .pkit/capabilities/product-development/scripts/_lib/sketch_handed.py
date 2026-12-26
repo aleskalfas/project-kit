@@ -1,0 +1,70 @@
+"""What a sketcher hands a command for a request (product-development DEC-007 point 8), read alike
+by the check and the save: the request, which must be open and one a page can still be saved for;
+the latest start of a sketcher on it; what it asks, as the element tree now stands; and the
+sketcher's folder. The request is the person's word, and the folder is data."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from _lib import ids, recording, sketch_asked, sketch_folder, sketch_request_writes
+from _lib import sketch_requests as requests
+from _lib.model import Holdings, Record
+from _lib.sketch_asked import Asked
+from _lib.sketch_folder import Folder
+from _lib.writes import Refused
+
+
+@dataclass(frozen=True)
+class Request:
+    """An open request a sketcher drew for: its id, its product and its record."""
+
+    id: str
+    product: str
+    record: Record
+
+    @property
+    def data(self) -> Mapping[str, Any]:
+        return self.record.data
+
+
+@dataclass(frozen=True)
+class Handed:
+    """A sketcher's `folder`, drawn for `request`, which `asked` for it, from what the latest
+    `start` on the request kept."""
+
+    request: Request
+    start: Mapping[str, Any]
+    asked: Asked
+    folder: Folder
+
+
+def request(held: Holdings, given: str) -> Request:
+    """The request whose id is `given`. Raises Refused where the location holds none, or it is no
+    longer open."""
+    record = recording.found(held, given, [ids.SKETCH_REQUEST_NAMESPACE]).record
+    request_id = str(record.data["id"])
+    named = ids.named(request_id)
+    assert named is not None and named.product is not None
+    sketch_request_writes.still_open(request_id, record.data)
+    return Request(request_id, named.product, record)
+
+
+def read(root: Path, held: Holdings, drawn_for: Request, source: Path) -> Handed:
+    """What the sketcher left in `source` for the request `drawn_for`. Raises Refused where its page
+    could no longer be saved, where no sketcher was started on it, and for a folder that is none of
+    a sketcher's or holds no page."""
+    data = drawn_for.data
+    sketch_request_writes.still_drawable(held, drawn_for.product, drawn_for.id, data)
+    starts = requests.starts(data)
+    if not starts:
+        raise Refused(
+            f"no start of a sketcher is recorded on `{drawn_for.id}`, and the page shows its "
+            f"elements' words as they stood then: `pkit product sketch request record-start`"
+        )
+    folder = sketch_folder.read(root, source)
+    asked = sketch_asked.read(held, drawn_for.product, data)
+    return Handed(drawn_for, starts[-1], asked, folder)

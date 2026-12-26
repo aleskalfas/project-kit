@@ -4,7 +4,9 @@ and a day read as the text it is written as, so `2026-12-11` and `"2026-12-11"` 
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Mapping
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -24,12 +26,20 @@ class _DaysAsText(SafeConstructor):
 _DaysAsText.add_constructor("tag:yaml.org,2002:timestamp", SafeConstructor.construct_yaml_str)
 
 
-def load_yaml(text: str, source: str = "") -> Any:
-    """The value of the YAML document `text`; `source` names it in a refusal."""
+@lru_cache(maxsize=2048)
+def _parsed(text: str) -> Any:
+    """The value of the YAML document `text`, kept, since one write reads each file of the location
+    several times over, as it stands and as the write would leave it."""
     loader = YAML(typ="safe", pure=True)
     loader.Constructor = _DaysAsText
+    return loader.load(text)
+
+
+def load_yaml(text: str, source: str = "") -> Any:
+    """The value of the YAML document `text`, the caller's own to change; `source` names it in a
+    refusal."""
     try:
-        return loader.load(text)
+        return copy.deepcopy(_parsed(text))
     except (YAMLError, ValueError) as exc:
         said = str(exc).strip().splitlines()
         where = f"{source}: " if source else ""

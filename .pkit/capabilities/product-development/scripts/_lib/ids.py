@@ -16,11 +16,14 @@ as `<product>--split-from` (DEC-006 points 2, 4 and 6). An element is numbered w
 and its id adds its name, `<product>--el-<number>-<name>`: the name changes with the element, so its
 number alone says which element is meant (DEC-007 point 3). A sketch request is numbered within its
 product and named by a slug, as an exploration is, `<product>--rq-<number>-<slug>` (DEC-007 point
-5). A sketch's page names an element without its product, `el-<number>-<name>`, and a view by its
-code, `vw-<request>-el-<element>-<letter>` (DEC-007 point 9; DEC-008 point 1). Each number of a
-record has three digits or more, a part's two or more, and the part of an id before its number names
-its numbering. The kinds' names are also the namespaces a reference names. The schemas' shared
-shapes hold the same patterns, and a test holds the two equal."""
+5). A sketch is numbered and named so too, a storyboard under a kind of its own,
+`<product>--sk-<number>-<slug>` and `<product>--sb-<number>-<slug>`, and what lies in one is cited
+after its id (DEC-007 points 2, 4 and 6). A sketch's page names an element without its product,
+`el-<number>-<name>`, and a view by its code, `vw-<request>-el-<element>-<letter>` (DEC-007 point 9;
+DEC-008 point 1). Each number of a record has three digits or more, a part's two or more, and the
+part of an id before its number names its numbering. The kinds' names are also the namespaces a
+reference names. The schemas' shared shapes hold the same patterns, and a test holds the two
+equal."""
 
 from __future__ import annotations
 
@@ -47,6 +50,7 @@ VARIATION_NAMESPACE = "variation"
 SPLIT_FROM_NAMESPACE = "split-from"
 ELEMENT_NAMESPACE = "element"
 SKETCH_REQUEST_NAMESPACE = "sketch-request"
+SKETCH_NAMESPACE = "sketch"
 
 #: How prose names a kind whose namespace is not its name in the capability's words.
 _SPOKEN = {
@@ -67,17 +71,21 @@ SHAPING_POINT_KIND = "sp"
 VARIATION_KIND = "va"
 ELEMENT_KIND = "el"
 SKETCH_REQUEST_KIND = "rq"
+SKETCH_KIND = "sk"
+STORYBOARD_KIND = "sb"
 
 #: What opens a view's code (DEC-008 point 1).
 VIEW_KIND = "vw"
 
-#: The kinds of a product's records numbered and named by a slug after their number, by the
-#: namespace each is (DEC-005 point 1; DEC-006 points 2 and 4; DEC-007 point 5).
+#: The namespace of each kind of a product's records numbered and named by a slug after their
+#: number (DEC-005 point 1; DEC-006 points 2 and 4; DEC-007 points 5 to 7).
 SLUGGED_KINDS = {
-    EXPLORATION_NAMESPACE: EXPLORATION_KIND,
-    SHAPING_POINT_NAMESPACE: SHAPING_POINT_KIND,
-    VARIATION_NAMESPACE: VARIATION_KIND,
-    SKETCH_REQUEST_NAMESPACE: SKETCH_REQUEST_KIND,
+    EXPLORATION_KIND: EXPLORATION_NAMESPACE,
+    SHAPING_POINT_KIND: SHAPING_POINT_NAMESPACE,
+    VARIATION_KIND: VARIATION_NAMESPACE,
+    SKETCH_REQUEST_KIND: SKETCH_REQUEST_NAMESPACE,
+    SKETCH_KIND: SKETCH_NAMESPACE,
+    STORYBOARD_KIND: SKETCH_NAMESPACE,
 }
 
 #: The numbered kinds of a product's records, by the namespace each is.
@@ -114,7 +122,7 @@ _RECORD = re.compile(
 )
 _NOTE = re.compile(rf"(?P<owner>{SEGMENT})--{NOTE_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z")
 _SLUGGED = re.compile(
-    rf"(?P<product>{SEGMENT})--(?P<kind>{'|'.join(SLUGGED_KINDS.values())})"
+    rf"(?P<product>{SEGMENT})--(?P<kind>{'|'.join(SLUGGED_KINDS)})"
     rf"-(?P<number>[0-9]{{{DIGITS},}})-(?P<slug>{SEGMENT})\Z"
 )
 _REPORT = re.compile(
@@ -210,13 +218,14 @@ def exploration_id(product: str, number: int, slug: str) -> str:
 
 def slugged_id(product: str, kind: str, number: int, slug: str) -> str:
     """The id of `product`'s record of `kind`, numbered `number` and named by `slug`: an
-    exploration's, a shaping point's, a variation's, a sketch request's or an element's."""
+    exploration's, a shaping point's, a variation's, a sketch request's, a sketch's or an
+    element's."""
     return f"{numbered_id(product, kind, number)}-{slug}"
 
 
 def slug_of(text: object) -> str | None:
     """The slug that names the record whose id is `text`, an exploration, a shaping point, a
-    variation or a sketch request, or None where it is none of them."""
+    variation, a sketch request or a sketch, or None where it is none of them."""
     if not isinstance(text, str):
         return None
     found = _SLUGGED.match(text)
@@ -283,6 +292,17 @@ def read_view_code(text: str) -> ViewCode | None:
     return code if str(code) == text else None
 
 
+def version_cited(sketch: str, number: object) -> str:
+    """How the version `number` of the sketch whose id is `sketch` is cited (DEC-007 point 6)."""
+    return f"{sketch}--v{number}"
+
+
+def sketch_note_cited(sketch: str, number: object) -> str:
+    """How the behaviour note `number` of the sketch whose id is `sketch` is cited (DEC-007 point
+    4)."""
+    return f"{sketch}--n{number}"
+
+
 def split_from_id(product: str) -> str:
     """The id of the record of where `product` was split from."""
     return f"{product}--{SPLIT_FROM_NAMESPACE}"
@@ -311,8 +331,9 @@ def experience_id(product: str) -> str:
 
 def read_numbered(text: object) -> Numbered | None:
     """`text` read as the id of a numbered record, a principle, one of a product's numbered records,
-    a research note, an exploration, a shaping point, a variation, a sketch request, an element or a
-    report, or None. A report's numbering is its exploration's id, and its number its part's."""
+    a research note, an exploration, a shaping point, a variation, a sketch request, a sketch, an
+    element or a report, or None. A report's numbering is its exploration's id, and its number its
+    part's."""
     if not isinstance(text, str):
         return None
     found = _PRINCIPLE.match(text)
@@ -351,8 +372,7 @@ def named(text: object) -> Named | None:
         return Named(EXPERIENCE_NAMESPACE, found["product"])
     found = _SLUGGED.match(text)
     if found is not None:
-        kind = next(name for name, short in SLUGGED_KINDS.items() if short == found["kind"])
-        return Named(kind, found["product"])
+        return Named(SLUGGED_KINDS[found["kind"]], found["product"])
     found = _ELEMENT.match(text)
     if found is not None:
         return Named(ELEMENT_NAMESPACE, found["product"])

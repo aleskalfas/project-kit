@@ -1,6 +1,6 @@
 """A product's sketch requests, worked out each time they are read (product-development DEC-007
-point 5): a request's state, open or withdrawn; what it serves; the elements it brings, its
-elements' branches; its annotations and behaviour notes, each by its number; its starts, each a
+point 5): a request's state, open, withdrawn or fulfilled; what it serves; the elements it brings,
+its elements' branches; its annotations and behaviour notes, each by its number; its starts, each a
 sketcher started on it; the requests that name an element, whether to draw it or in a note; and each
 reference a request keeps, wherever it lies in it."""
 
@@ -12,7 +12,7 @@ from typing import Any
 from _lib import elements, ids, kinds, shaping
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping
-from _lib.references import Reference, under
+from _lib.references import Reference, Refs, under
 
 #: The keys a sketch request keeps its parts under.
 KIND = "kind"
@@ -40,6 +40,11 @@ KINDS = (SKETCH, STORYBOARD)
 #: A request's states.
 OPEN = "open"
 WITHDRAWN = "withdrawn"
+FULFILLED = "fulfilled"
+
+#: What the state of a fulfilled request names: the version of a sketch a save made from it.
+MADE_IN = Refs("made-in", {"sketch": ids.SKETCH_NAMESPACE}, "The sketch it made.", single=True)
+VERSION = "version"
 
 
 def of_product(held: Holdings, product: str) -> dict[str, Record]:
@@ -91,6 +96,13 @@ def starts(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return [as_mapping(each) for each in as_list(data.get(STARTS))]
 
 
+def numbers_brought(start: Mapping[str, Any]) -> frozenset[int]:
+    """The numbers of the elements the request brought when `start`, a start on it, was
+    recorded."""
+    given = (as_mapping(each).get(NUMBER) for each in as_list(start.get(BROUGHT)))
+    return frozenset(number for number in given if isinstance(number, int))
+
+
 def naming(held: Holdings, element_id: str) -> dict[str, Record]:
     """Each sketch request that names the element `element_id`, to draw it or in a behaviour note,
     by its id."""
@@ -110,13 +122,15 @@ def notes_naming(data: Mapping[str, Any], element_id: str) -> list[Mapping[str, 
 
 
 def references(data: Mapping[str, Any]) -> list[Reference]:
-    """Each reference the request `data` keeps: what it serves, the elements it names to draw, and
-    those each behaviour note names. What a start recorded is held by an element's number, and is no
-    reference."""
+    """Each reference the request `data` keeps: what it serves, the elements it names to draw, those
+    each behaviour note names, and the sketch a save made from it. What a start recorded is held by
+    an element's number, and is no reference."""
     found = [
         *under(f"/{SERVES}", kinds.SERVES.references(as_mapping(data.get(SERVES)))),
         *kinds.DRAWS.references(data),
     ]
     for index, note in enumerate(notes(data)):
         found += under(f"/{NOTES}/{index}", kinds.INVOLVES.references(note))
+    for index, entry in enumerate(as_list(data.get(shaping.STATES))):
+        found += under(f"/{shaping.STATES}/{index}", MADE_IN.references(as_mapping(entry)))
     return found

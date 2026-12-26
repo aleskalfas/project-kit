@@ -1,14 +1,17 @@
 """Every write of the location's files, alike (DEC-002 points 1, 2 and 12): built (`Files`), each
 file whole in the one layout and only where its content changes; held to the check and the data
 validation (`holding`); then written (`commit`), each file beside its place first and moved into it,
-through no link, a file whose record is renamed taken away once its new one stands, with an undo
-that takes every step back where one fails. Until a location is
+through no link, a new folder put together beside its place and moved in whole, a file whose record
+is renamed taken away once its new one stands, with an undo that takes every step back where one
+fails. Until a location is
 recorded, a write goes to the default and records it, running the command being the consent, unless
 the default holds files of another kind (COR-049 point 5)."""
 
 from __future__ import annotations
 
 import os
+import secrets
+import shutil
 import tempfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -57,6 +60,22 @@ def for_writing(root: Path) -> Target:
     return Target(locations.DEFAULT, record=True)
 
 
+def recorded_alone(root: Path, saves: str) -> Target:
+    """The location a command recorded, for `saves`, such as a researcher's save, which nobody is
+    present at to consent to recording one. Raises Refused where none is recorded."""
+    try:
+        recorded = locations.recorded(root)
+    except config.ConfigRefused as exc:
+        raise Refused(str(exc)) from exc
+    if recorded is None:
+        raise Refused(
+            f"no command recorded where the principles and products live yet, and {saves} records "
+            f"none: a person's first write records it, such as `pkit product new-principle`, or "
+            f"`pkit product set-location <path>`"
+        )
+    return Target(recorded, record=False)
+
+
 def _another_kind(root: Path, folder: str) -> str | None:
     """Why `folder` cannot take the capability's files unasked: it holds a file that names no schema
     of the capability's and is no folder's evidence file, nor one of the files that are no
@@ -94,12 +113,13 @@ def _no_record_of_ours(root: Path, rel: str) -> bool:
 @dataclass
 class Files:
     """What a command writes: each file's text as it would stand, by its path relative to the
-    project root, the files it renames, each new path by the old, and the values it records in the
-    configuration."""
+    project root, the new folders among them that are moved in whole, the files it renames, each new
+    path by the old, and the values it records in the configuration."""
 
     root: Path
     target: Target
     texts: dict[str, str] = field(default_factory=dict)
+    folders: list[str] = field(default_factory=list)
     moved: dict[str, str] = field(default_factory=dict)
     settings: dict[str, str] = field(default_factory=dict)
 
@@ -138,6 +158,17 @@ class Files:
         if (self.root / rel).exists() or rel in self.texts:
             raise Refused(f"`{rel}` exists already, and holds another record: move it")
         self.texts[rel] = emitting.text(data)
+
+    def put_folder(self, held: Mapping[str, str | Mapping[str, Any]]) -> None:
+        """Write a new folder that holds the files `held` names, each its text, or a record's data.
+        It is moved into its place whole, so nothing cut short leaves a part of it. Raises Refused
+        where something lies there already."""
+        [folder] = {PurePosixPath(rel).parent.as_posix() for rel in held}
+        if os.path.lexists(self.root / folder):
+            raise Refused(f"`{folder}/` exists already, and is no place for a new record: move it")
+        for rel, content in held.items():
+            self.texts[rel] = content if isinstance(content, str) else emitting.text(content)
+        self.folders.append(folder)
 
     def move(self, rel: str, to: str, data: Mapping[str, Any]) -> None:
         """Write the record of the file `rel` as `data` in the file `to`, and take `rel` away.
@@ -218,13 +249,30 @@ class Undo:
         return left
 
 
-def commit(root: Path, written: Mapping[str, str], gone: Iterable[str] = ()) -> Undo:
-    """Write each file of `written` whole, in its order, then take away each file `gone` names.
-    Returns how to take the write back. Raises Refused, with every step taken back, where a path is
+def commit(
+    root: Path,
+    written: Mapping[str, str],
+    gone: Iterable[str] = (),
+    folders: Iterable[str] = (),
+) -> Undo:
+    """Write each file of `written` whole, in its order, each new folder of `folders` moved in whole
+    where its first file stands in that order, then take away each file `gone` names. Returns how to
+    take the write back. Raises Refused, with every step taken back, where a path is
     not below `root`, is reached through a link, or a step fails."""
     undo = Undo(root)
+    whole: dict[str, dict[str, str]] = {folder: {} for folder in folders}
+    for rel, text in written.items():
+        folder, _, name = rel.rpartition("/")
+        if folder in whole:
+            whole[folder][name] = text
     try:
         for rel, text in written.items():
+            folder = rel.rpartition("/")[0]
+            if folder in whole:
+                if whole[folder]:
+                    _move_in(root, folder, whole[folder], undo)
+                    whole[folder] = {}
+                continue
             path = _writable(root, rel)
             _make_folders(root, path.parent, undo)
             undo.saved.append((path, path.read_bytes() if path.is_file() else None))
@@ -241,6 +289,24 @@ def commit(root: Path, written: Mapping[str, str], gone: Iterable[str] = ()) -> 
         undo()
         raise
     return undo
+
+
+def _move_in(root: Path, folder: str, held: Mapping[str, str], undo: Undo) -> None:
+    """Put the new folder `folder` together, with the files `held` names, in a hidden one beside its
+    place, which no command reads, then move it in."""
+    path = _writable(root, folder)
+    _make_folders(root, path.parent, undo)
+    staged = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
+    staged.mkdir()
+    try:
+        for name, text in held.items():
+            (staged / name).write_bytes(text.encode("utf-8"))
+        staged.rename(path)
+    except BaseException:
+        shutil.rmtree(staged, ignore_errors=True)
+        raise
+    undo.made.append(path)
+    undo.saved += [(path / name, None) for name in held]
 
 
 def _writable(root: Path, rel: str) -> Path:

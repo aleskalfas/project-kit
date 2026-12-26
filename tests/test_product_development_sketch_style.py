@@ -27,10 +27,15 @@ THICKER = "Main shapes are 2 units thick, and details 1.4."
 def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     """A product with one element, and no sketch asked for yet."""
     world = pd.world(tmp_path, monkeypatch)
+    with_an_element(world)
+    return world
+
+
+@pd.set_up_once
+def with_an_element(world: World) -> None:
     pd.started(world)
     words = ("--name", "booking-screen", "--mark", "product", "--purpose", "Books a mechanic")
     ok(world, "element_new", PRODUCT, *words, DECIDED)
-    return world
 
 
 def asking(slug: str = "booking-screen") -> tuple[str, ...]:

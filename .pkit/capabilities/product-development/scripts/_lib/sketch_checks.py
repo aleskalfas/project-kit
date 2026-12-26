@@ -23,6 +23,7 @@ from _lib import (
     sketch_view_checks,
     sketch_view_names,
 )
+from _lib import sketch_requests as requests
 from _lib.findings import ERROR, Finding
 from _lib.markup import Tag
 from _lib.sketch_asked import Asked
@@ -43,6 +44,8 @@ def findings(
     faults = [*_page(page, drawings, start), *sketch_outside_checks.faults(page)]
     if marked is not None:
         faults += _drawing(marked, asked)
+        brought = requests.numbers_brought(start)
+        faults += sketch_part_checks.not_yet_brought(marked, asked, brought)
     faults.sort(key=lambda fault: fault.at.start)
     return [
         *dict.fromkeys(_finding(folder, fault) for fault in faults),

@@ -3,11 +3,12 @@ and 8; DEC-008 points 2 and 8): a thing drawn outside every part, annotation and
 label that shows no element it may; a part on the page itself that draws its element in no view; a
 part's name that is not its element's; a label that does not read as its element; and an element the
 request names that no part, or no view, shows. An element is told by its number, and its present
-name must go with it."""
+name must go with it. On a saved page, what concerns views is left out, and what the request asked
+is read as it stood then (DEC-002 point 11)."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 
 from _lib import elements, ids
 from _lib import sketch_marks as marks
@@ -44,12 +45,34 @@ _BESIDE_ITS_DRAWING = (
 
 def faults(marked: Marks, asked: Asked) -> Iterator[Fault]:
     """Each fault in how the page draws and names what is asked."""
+    yield from in_a_saved(marked, asked)
+    yield from _without_a_view(marked, asked)
+    yield from _shown_by_no_view(marked, asked)
+
+
+def in_a_saved(marked: Marks, asked: Asked) -> Iterator[Fault]:
+    """Those of `faults` that a saved page is held to again."""
     yield from _unmarked(marked)
     yield from _parts(marked, asked)
-    yield from _without_a_view(marked, asked)
     yield from _names(marked, asked)
     yield from _labels(marked, asked)
     yield from _missing(marked, asked)
+
+
+def not_yet_brought(marked: Marks, asked: Asked, brought: Collection[int]) -> Iterator[Fault]:
+    """Each part that shows an element the request brings now and did not when the sketcher was
+    started, whose numbers are `brought`: the start kept neither its words, which the page's outline
+    shows, nor its fingerprints, which the sketch would rest on (DEC-008 point 7)."""
+    for part in marked.parts:
+        number = marks.shown(part)
+        if number in asked.brought and number not in brought:
+            yield Fault(
+                part,
+                f"the part `{called(part)}` shows `{asked.held[number]}`, which the request brings "
+                f"only since the sketcher was started: record a start again, `pkit product sketch "
+                f"request record-start`, so that what it was drawn from is kept",
+                PART,
+            )
 
 
 # --- drawn outside the parts ------------------------------------------------------------------
@@ -133,7 +156,7 @@ def _shows(tag: Tag, what: str, asked: Asked, label: str) -> Iterator[Fault]:
         yield Fault(tag, f"{what} shows `{given}`, and the product holds no such element", label)
         return
     if name != element.name:
-        yield Fault(tag, f"{what} shows `{given}`, which is now named `{element}`", label)
+        yield Fault(tag, f"{what} shows `{given}`, and that element is named `{element}`", label)
     if element.retired:
         yield Fault(tag, f"{what} shows `{element}`, which is retired", label)
     if number not in asked.brought:
@@ -224,7 +247,7 @@ def _in_a_scene(parts: list[Tag], asked: Asked) -> Iterator[Fault]:
             yield Fault(part, f"two parts are named `{called(part)}`", NAME)
             continue
         taken.add(name)
-        showing = _showing(name, element.name)
+        showing = _which_showing(name, element.name)
         if showing is None:
             yield Fault(
                 part,
@@ -246,7 +269,7 @@ def _in_a_scene(parts: list[Tag], asked: Asked) -> Iterator[Fault]:
                 )
 
 
-def _showing(name: str, element: str) -> int | None:
+def _which_showing(name: str, element: str) -> int | None:
     """Which showing of the element named `element` a part named `name` is, from 1, or None where
     the name is not that element's."""
     if name == element:
@@ -283,16 +306,27 @@ def _labels(marked: Marks, asked: Asked) -> Iterator[Fault]:
 
 
 def _missing(marked: Marks, asked: Asked) -> Iterator[Fault]:
-    """Each element the request names that no part shows, or that is shown only by parts of the page
-    itself that group others. A part that shows it and fails to in any other way is found itself."""
+    """Each element the request names that no part shows."""
     for number in asked.named:
-        shown = [part for part in marked.parts if marks.shown(part) == number]
-        if not shown:
-            why = "no part shows it"
-        elif all(_only_groups(part) and not _in_a_view(part) for part in shown):
+        if not _showing(marked, number):
+            yield _asked_for(marked, asked, number, "no part shows it")
+
+
+def _shown_by_no_view(marked: Marks, asked: Asked) -> Iterator[Fault]:
+    """Each element the request names that is shown only by parts of the page itself that group
+    others. A part that shows it and fails to in any other way is found itself."""
+    for number in asked.named:
+        shown = _showing(marked, number)
+        if shown and all(_only_groups(part) and not _in_a_view(part) for part in shown):
             why = f"no view shows it: the part `{called(shown[0])}` only groups other parts"
-        else:
-            continue
-        yield Fault(
-            marked.drawing, f"the request asks for `{asked.held[number]}`, and {why}", MISSING
-        )
+            yield _asked_for(marked, asked, number, why)
+
+
+def _showing(marked: Marks, number: int) -> list[Tag]:
+    """The parts that show the element numbered `number`."""
+    return [part for part in marked.parts if marks.shown(part) == number]
+
+
+def _asked_for(marked: Marks, asked: Asked, number: int, why: str) -> Fault:
+    named = asked.held.get(number) or ids.drawn_number(number)
+    return Fault(marked.drawing, f"the request asks for `{named}`, and {why}", MISSING)

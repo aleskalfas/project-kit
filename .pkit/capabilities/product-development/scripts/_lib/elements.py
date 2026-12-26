@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from _lib import ids, kinds, shaping
@@ -95,10 +96,28 @@ def former_names(data: Mapping[str, Any]) -> list[str]:
     return list(dict.fromkeys(had))
 
 
+def name_at(data: Mapping[str, Any], at: datetime) -> str:
+    """The name the element `data` had at the moment `at`; a rename in that very second counts as
+    made after it."""
+    for entry in history(data):
+        renamed = shaping.moment(entry.get(shaping.AT))
+        if NAME in as_list(entry.get(CHANGED)) and renamed is not None and renamed >= at:
+            return as_text(as_mapping(entry.get(BEFORE)).get(NAME)) or name_of(data)
+    return name_of(data)
+
+
 def is_retired(data: Mapping[str, Any]) -> bool:
     """Whether the element `data` is retired."""
     state = shaping.latest(data)
     return state is not None and state.name == RETIRED
+
+
+def retired_before(data: Mapping[str, Any], at: datetime) -> bool:
+    """Whether the element `data` was retired before the moment `at`."""
+    return any(
+        each.name == RETIRED and each.at is not None and each.at < at
+        for each in shaping.states(data)
+    )
 
 
 def container_of(held: Holdings, data: Mapping[str, Any]) -> str | None:

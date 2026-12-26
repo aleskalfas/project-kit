@@ -24,6 +24,7 @@ from _lib import (
     sketch_states,
 )
 from _lib.browser import Browser
+from _lib.plain_text import plain
 from _lib.sketch_alone import Alone
 from _lib.sketch_faults import STOPS, OpenFault
 from _lib.sketch_open_checks import Expected
@@ -53,12 +54,14 @@ class NewView:
 @dataclass(frozen=True)
 class Opened:
     """What came of opening a page: the browser it was opened `by`, None where it was not opened,
-    with `why_not`; what is wrong, in `faults`; how many `states` it was read in; those that never
+    with `why_not`, and that again for a file to keep, `why_not_kept`, with nothing of this machine
+    in it; what is wrong, in `faults`; how many `states` it was read in; those that never
     came to stand still, `moving`; what the page `said`, as text, never an instruction; the
     `pictures`; and each view that `could_not_be_pictured` beside one that followed it."""
 
     by: str | None = None
     why_not: str = ""
+    why_not_kept: str = ""
     faults: tuple[OpenFault, ...] = ()
     states: int = 0
     moving: tuple[str, ...] = ()
@@ -83,7 +86,7 @@ def opened(
         with browser.working(root, sketch_planted.misread) as started:
             return run.through(started)
     except browser.NoBrowser as none:
-        return Opened(why_not=_why(none))
+        return Opened(why_not=_why(none), why_not_kept=_why_kept(none, root))
 
 
 def _why(none: browser.NoBrowser) -> str:
@@ -91,7 +94,25 @@ def _why(none: browser.NoBrowser) -> str:
     if not none.tried and none.looked:
         names = ", ".join(known.name for known in browser.KNOWN)
         return f"{none.why}, and with one of these installed it would be opened: {names}"
-    return _plain(str(none))
+    return plain(str(none))
+
+
+def _why_kept(none: browser.NoBrowser, root: Path) -> str:
+    """Why no browser works here, as a file of the project keeps it, which others read: what became
+    of each tried, by its name, without where it lies or what it said."""
+    became = [f"{each.program.name} {each.became}{_cause(each)}" for each in none.tried]
+    said = plain("; ".join([none.why, *became]))
+    for place, named in ((root.resolve(), "the project"), (Path.home(), "~")):
+        if place != Path(place.anchor):
+            said = said.replace(str(place), named)
+    return said
+
+
+def _cause(stop: browser.Stopped) -> str:
+    """What stopped a browser, as far as its words tell."""
+    if stop.as_root:
+        return ", run as root"
+    return ", stopped by a sandbox" if stop.sandbox else ""
 
 
 @dataclass
@@ -140,13 +161,13 @@ class _Run:
             self.faults.append(OpenFault(f"{stopped}{self._left()}{would_fit}", STOPS))
         done = self.visits.done
         return Opened(
-            by=f"{started.program.name}, {started.version}",
-            faults=tuple(OpenFault(_plain(each.message), each.label) for each in self.faults),
+            by=plain(f"{started.program.name}, {started.version}"),
+            faults=tuple(OpenFault(plain(each.message), each.label) for each in self.faults),
             states=len(done),
-            moving=tuple(_plain(str(visit.state)) for visit in done if not visit.still),
+            moving=tuple(plain(str(visit.state)) for visit in done if not visit.still),
             said=self._said(),
             pictures=(*self._of_states(), *self.pictures),
-            could_not_be_pictured=tuple(dict.fromkeys(map(_plain, self.unpictured))),
+            could_not_be_pictured=tuple(dict.fromkeys(map(plain, self.unpictured))),
         )
 
     def _judge(self, *, whole: bool) -> None:
@@ -198,17 +219,12 @@ class _Run:
 
     def _said(self) -> tuple[str, ...]:
         said = [
-            _plain(message.text)
+            plain(message.text)
             for visit in self.visits.done
             for message in visit.messages
             if message.kind != browser.ERROR
         ]
         return tuple(dict.fromkeys(said))[:MOST_SAID]
-
-
-def _plain(text: str) -> str:
-    """`text`, which may quote what the page wrote as it ran, with no sign a terminal acts on."""
-    return "".join(each if each.isprintable() else " " for each in text)
 
 
 def _some(names: Sequence[str]) -> str:

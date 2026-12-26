@@ -19,7 +19,7 @@ import pytest
 
 from tests import product_development_world as pd
 from tests.product_development_world import World
-from tests.test_product_development_browser import real_browser_in, size_of
+from tests.test_product_development_browser import real_browser_in, shared_browser_in, size_of
 from tests.test_product_development_sketch_check import (
     CODES,
     FOLDER,
@@ -32,6 +32,7 @@ from tests.test_product_development_sketch_check import (
 browser = pd.LIB["browser"]
 opening = pd.LIB["sketch_opening"]
 planted = pd.LIB["sketch_planted"]
+reading = pd.LIB["sketch_reading"]
 states = pd.LIB["sketch_states"]
 
 PAGES = Path(__file__).parent / "fixtures" / "product-development"
@@ -40,10 +41,8 @@ PAGES = Path(__file__).parent / "fixtures" / "product-development"
 @pytest.fixture(scope="module")
 def shared(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
     """A real browser that works here, for the whole module."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(browser, "WHOLE_SECONDS", 1800.0)
-        with real_browser_in(tmp_path_factory.mktemp("project"), browser) as started:
-            yield started
+    with shared_browser_in(tmp_path_factory.mktemp("project"), browser) as started:
+        yield started
 
 
 @pytest.fixture(autouse=True)
@@ -323,6 +322,24 @@ def test_what_the_check_of_the_text_said_is_not_said_again(opens: Any) -> None:
     assert found(opens(shrunk, said=[said[1], "a script names `van.png`, outside the page"])) == []
 
 
+def test_lettering_replaced_while_it_is_read_is_measured_where_it_now_stands(
+    shared: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corners, replaced = browser.Page.corners, []
+
+    def after_a_replacement(page: Any, function: str, *arguments: Any) -> Any:
+        if not replaced:
+            replaced.append(page.ask("() => document.querySelector('p').outerHTML += ''"))
+        return corners(page, function, *arguments)
+
+    monkeypatch.setattr(browser.Page, "corners", after_a_replacement)
+    words = "<p style='font-size:9px;width:100px'>Two cups</p>"
+    opened = shared.open(page(part(view(html(words)))))
+    reading.begin(opened)
+    [lettering] = reading.read(opened).lettering
+    assert replaced and lettering.size == pytest.approx(9)
+
+
 # --- state by state -------------------------------------------------------------------------------
 
 #: A panel that shows its dial once brewing, and a dial with two states of its own.
@@ -537,6 +554,17 @@ def test_a_view_that_draws_nothing_by_itself_is_found(opens: Any) -> None:
     assert label == "state" and "opened by itself, draws nothing" in message
     drawing = drawing.replace('class="line"', 'class="line" stroke="#000"')
     assert found(opens(drawing, new=[opening.NewView(CODE)])) == []
+
+
+def test_a_view_blank_until_its_part_names_a_state_is_found(opens: Any) -> None:
+    def shown_while(condition: str) -> list[tuple[str, str]]:
+        does = f"root.style.visibility = {condition} ? 'visible' : 'hidden';"
+        drawing = page(part(view(BOX + FOLLOWS.format(does=does), 'data-states="cold hot"')))
+        return found(opens(drawing, new=[opening.NewView(CODE)]))
+
+    [message] = [said for label, said in shown_while("state") if label == "state"]
+    assert "opened by itself, draws nothing at its start" in message
+    assert shown_while("true") == []
 
 
 def test_an_error_only_a_view_by_itself_raises_is_found(opens: Any) -> None:

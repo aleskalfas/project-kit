@@ -76,7 +76,6 @@ from _lib import (
     recording,
     writes,
 )
-from _lib import location as locations
 from _lib.acting import Context
 from _lib.note_document import Document
 from _lib.writes import Files, Refused
@@ -110,7 +109,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     served_id = str(args.id)
     source = note_document.source(ctx.root, Path(args.source))
     shown = _shown(ctx.root, source)
-    location = _location(ctx.root)
+    target = writes.recorded_alone(ctx.root, "a researcher's save")
     if not evidence.installed(ctx.root):
         raise Refused(
             f"the evidence capability, whose add writes the records a note cites, is not "
@@ -122,7 +121,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         raise Refused(f"`{shown}` cannot be read: {exc}") from exc
     document = note_document.read(text, shown)
     with numbering.locked(ctx.root):
-        files = Files(ctx.root, writes.Target(location, record=False))
+        files = Files(ctx.root, target)
         held = recording.held(files)
         hit = recording.found(held, served_id, model.NOTES_SERVE)
         _fits(hit.kind, document)
@@ -216,22 +215,6 @@ def _put_note(
     files.put_new(note_rel, data)
     said = f"Saved the {what} `{note_id}`, serving `{served_id}`, at `{note_rel}`."
     return said, model.Record(note_rel, data)
-
-
-def _location(root: Path) -> str:
-    """The location a command recorded. Raises Refused where none is, since a save has nobody
-    present to consent to recording one."""
-    try:
-        recorded = locations.recorded(root)
-    except config.ConfigRefused as exc:
-        raise Refused(str(exc)) from exc
-    if recorded is None:
-        raise Refused(
-            "no command recorded where the principles and products live yet, and a researcher's "
-            "save records none: a person's first write records it, such as `pkit product "
-            "new-principle`, or `pkit product set-location <path>`"
-        )
-    return recorded
 
 
 def _uncited(root: Path, evidence_rel: str, document: Document) -> list[str]:

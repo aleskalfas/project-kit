@@ -190,7 +190,7 @@ def judged(ctx: Context, data: Mapping[str, Any]) -> dict[str, Any]:
 def content(ctx: Context, files: Files, done: str) -> None:
     """Write content: held, then written, with no question. `done` says what was written."""
     held = _held(files)
-    writes.commit(ctx.root, files.written(), files.moved)
+    writes.commit(ctx.root, files.written(), files.moved, files.folders)
     report(ctx, files, held, done)
 
 
@@ -199,7 +199,7 @@ def act(ctx: Context, files: Files, done: str, *, question: str, decided: bool) 
     recorded."""
     held = _held(files)
     consent(ctx, question, decided)
-    writes.commit(ctx.root, files.written(), files.moved)
+    writes.commit(ctx.root, files.written(), files.moved, files.folders)
     report(ctx, files, held, done)
 
 

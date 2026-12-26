@@ -1,12 +1,13 @@
 """What a sketch request asks a sketcher to draw, as plain values the check of a page reads: the
 request's number and kind, the elements it names and those they bring, as the element tree now
-stands, and its annotations and behaviour notes by their numbers (DEC-007 point 5). An element is
-told by its number throughout (point 3)."""
+stands or as it stood when a page was saved, and its annotations and behaviour notes by their
+numbers (DEC-007 point 5). An element is told by its number throughout (point 3)."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any
 
 from _lib import elements, ids, kinds
@@ -73,6 +74,31 @@ def read(held: Holdings, product: str, data: Mapping[str, Any]) -> Asked:
             for note in requests.notes(data)
         ),
         held=tree,
+    )
+
+
+def when_saved(
+    held: Holdings, product: str, data: Mapping[str, Any], start: Mapping[str, Any], at: datetime
+) -> Asked:
+    """What the request `data` of `product` asked when a page drawn from its latest start, `start`,
+    was saved at the moment `at`: each element with the name it had then, retired only where it was
+    then, and brought where the start brought it. So a rename, a retirement or a move since changes
+    nothing a saved page is held to (DEC-002 point 11)."""
+    then = {
+        _number(element_id): (
+            elements.name_at(record.data, at),
+            elements.retired_before(record.data, at),
+        )
+        for element_id, record in elements.of_product(held, product).items()
+    }
+    now = read(held, product, data)
+    return replace(
+        now,
+        brought=requests.numbers_brought(start),
+        held={
+            number: replace(element, name=then[number][0], retired=then[number][1])
+            for number, element in now.held.items()
+        },
     )
 
 
