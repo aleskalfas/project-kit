@@ -17,6 +17,7 @@ and the document's contract `test_software_engineering_practice_documents.py`'s.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
@@ -559,24 +560,34 @@ def test_the_query_leaves_what_others_keep_beside_its_folder(adopter: AdopterRep
     assert [path.name for path in folder.iterdir()] == ["kept.txt"]
 
 
+@pytest.mark.parametrize(
+    ("made", "code"),
+    [
+        pytest.param(f"pages-runs/{os.getpid()}", errno.ENOENT, id="the parent is gone"),
+        pytest.param(f"pages-runs/{os.getpid()}", errno.EINVAL, id="the parent is going, on macOS"),
+        pytest.param("pages-runs", errno.EEXIST, id="another run made the parent, now gone"),
+    ],
+)
 def test_a_run_that_ends_as_another_starts_does_not_stop_it(
-    adopter: AdopterRepo, monkeypatch: pytest.MonkeyPatch
+    adopter: AdopterRepo, monkeypatch: pytest.MonkeyPatch, made: str, code: int
 ) -> None:
-    """The run that ends removes the shared folders just before the other makes its own."""
-    runs = adopter.root / ".agent-workspace" / "software-engineering" / "pages-runs"
+    """The run that ends removes the shared folders just as the other makes `made`, which the
+    system then refuses with `code`."""
+    shared = adopter.root / ".agent-workspace" / "software-engineering"
     make = os.mkdir
-    removed: list[Path] = []
+    refused: list[Path] = []
 
     def mkdir(path: Any, *args: Any, **kwargs: Any) -> None:
-        if not removed and Path(path).parent == runs and runs.is_dir():
-            runs.rmdir()
-            runs.parent.rmdir()
-            removed.append(runs)
+        folder = Path(path)
+        if not refused and folder == shared / made and folder.parent.is_dir():
+            shutil.rmtree(shared)
+            refused.append(folder)
+            raise OSError(code, os.strerror(code), str(folder))
         make(path, *args, **kwargs)
 
     monkeypatch.setattr(os, "mkdir", mkdir)
     assert answer(adopter, "--commit", "HEAD")["outcome"] == "resolved"
-    assert removed == [runs]
+    assert refused == [shared / made]
 
 
 @pytest.mark.parametrize(

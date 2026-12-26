@@ -72,7 +72,9 @@ class Workspace:
 
     def _make_folder(self) -> None:
         for _ in range(_ATTEMPTS - 1):
-            with contextlib.suppress(FileNotFoundError):
+            # The clash comes as more than a missing folder: as one that exists, where the
+            # parent went once found, and on macOS as an invalid argument.
+            with contextlib.suppress(OSError):
                 self.folder.mkdir(parents=True)
                 return
         self.folder.mkdir(parents=True)
