@@ -152,7 +152,7 @@ A record is for a choice that later work will build on, such as a library or a c
 - **You want drafts to land now and be accepted later.** Keep your records by hand, as the comparison above credits.
 - **It is work to do,** such as a bug to fix. It belongs in your tracker.
 
-**Not built yet:** you may hand the choice of your libraries to an agent you name. A library that agent approves then needs no record of its own ([COR-081](../../.pkit/decisions/core/COR-081-libraries-handed-to-an-agent.md) points 1 and 2). Nothing reads that choice yet, so record each library as before.
+**Not built yet:** you may hand the choice of your libraries to an agent you name. A library that agent approves then needs no record of its own ([COR-081](../../.pkit/decisions/core/COR-081-libraries-handed-to-an-agent.md) points 1 and 2). Nothing reads that choice yet ([the reference, "Adding a record"](../../.pkit/decisions/README.md#adding-a-record)), so record each library as before.
 
 ## How a record moves
 
