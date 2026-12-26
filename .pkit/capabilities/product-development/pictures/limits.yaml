@@ -50,8 +50,11 @@ look:
   # How long one has, and the least a look is started with.
   seconds: 45
   least-seconds: 20
-  # How long past its time the backbone may take to say how it ended.
+  # How much of the call's time is kept back, past that of a look, for a run to end and answer.
   ending-seconds: 5
+  # How long past the call's time a run that is slow to end is still waited for, before it is asked
+  # to stop. With the time it then has to stop, the whole stays under a harness's two minutes.
+  late-seconds: 10
   # What one cost at most where it was tried, in US cents, from which the highest cost is worked out
   # that the person is told before their yes.
   cents: 8

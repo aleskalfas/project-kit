@@ -42,6 +42,8 @@ DESCRIPTION = "description"
 NOT_LOOKED_AT = "not-looked-at"
 WHY = "why"
 WORDS = "words"
+#: What the program behind a missing look told, kept on this computer alone.
+TOLD = "told"
 IN_PROJECT = "in-project"
 
 #: Where an owner or a licence came from: the fields of the picture's file, or the page's text, as
@@ -80,7 +82,7 @@ def found(
         RIGHTS: rights,
     }
     if isinstance(seen, NotLooked):
-        picture[NOT_LOOKED_AT] = {WHY: seen.why, WORDS: str(seen)}
+        picture[NOT_LOOKED_AT] = {WHY: seen.why, WORDS: str(seen), TOLD: seen.told}
     else:
         picture[DESCRIPTION] = dict(seen)
     return picture
@@ -108,5 +110,9 @@ def file_name(code: str, kind: str) -> str:
 
 
 def recorded(report: str, code: str, picture: Mapping[str, Any]) -> dict[str, Any]:
-    """`picture` as the record of the pictures of `report` holds it, on this computer alone."""
-    return {ID: ids.picture_id(report, code), **picture, IN_PROJECT: False}
+    """`picture` as the record of the pictures of `report` holds it, its file on this computer
+    alone, and nothing in it that names this computer's paths."""
+    held = {ID: ids.picture_id(report, code), **picture, IN_PROJECT: False}
+    if missing := held.get(NOT_LOOKED_AT):
+        held[NOT_LOOKED_AT] = {key: said for key, said in missing.items() if key != TOLD}
+    return held

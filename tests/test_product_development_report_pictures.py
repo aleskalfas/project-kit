@@ -38,7 +38,7 @@ READ = "read from the page's markup by the capability's command"
 PAGE = "https://cafe.example/machines/old.html"
 NOT_FOUND = "a close picture of the steam tap"
 
-UNSEEN = {"why": "no-run", "words": "no run started: no harness is installed"}
+UNSEEN = {"why": "no-run", "words": "no run could start to look at it"}
 
 
 def picture(number: int, page: str = PAGE, **changed: Any) -> dict[str, Any]:
@@ -72,7 +72,7 @@ def looked(here: World) -> None:
     held = {
         "pic-001": picture(1),
         "pic-002": picture(2),
-        "pic-004": {**unseen, "not-looked-at": UNSEEN},
+        "pic-004": {**unseen, "not-looked-at": {**UNSEEN, "told": "no harness in /home/someone"}},
     }
     part.write(pd.LIB["part_pictures"].Ledger(pages=3, looks=4, last=4, pictures=held))
     for code, number in (("pic-001", 1), ("pic-002", 2), ("pic-004", 3), ("pic-003", 9)):

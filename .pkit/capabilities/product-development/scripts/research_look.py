@@ -17,8 +17,12 @@ shape), and removes it once it answered. The document asks for one of two things
 - **Up to three pictures,** each by its page and its caption or address there, with what is looked
   for. It takes each from its page, its pixels alone (`_lib/picture_taking.py`), and has each looked
   at in a run of its own by the capability's picture viewer (`_lib/picture_viewer.py`), all at once.
-  It answers with a code and a description for each, or why there is none, and keeps each picture it
-  took in the part's folder of the agent workspace, until the part's report is saved.
+  It answers with a code for each and, in short, what the picture shows, or why there is none, and
+  keeps each picture it took, with the whole description, in the part's folder of the agent
+  workspace, until the part's report is saved.
+
+It names each site on standard error before it first asks it. All of a call is done, or given up,
+within the time `pictures/limits.yaml` gives it.
 
 It refuses, asking no site for anything: without the person's yes to pictures for that part; past
 the count of pages or of looks that yes allows; once the part's report is saved; for a document
@@ -37,8 +41,10 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sys
 import time
+from collections.abc import Iterator
 from datetime import date, datetime
 from pathlib import Path
 
@@ -105,7 +111,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     part = PartPictures(ctx.root, str(args.id), asked.part)
     _left_out(ctx.root)
     keep, codes = _counted(ctx, part, asked, limits)
-    turn = SiteTurns(ctx.root / part_pictures.WORKSPACE / part_pictures.TURNS).turn
+    turns = SiteTurns(ctx.root / part_pictures.WORKSPACE / part_pictures.TURNS)
+    turn = _naming_each_site(ctx, turns.turn)
     if asked.page is not None:
         said = _listed(asked.page, by, turn, limits)
     else:
@@ -119,6 +126,21 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         f"{keep * limits.pages - ledger.pages} pages. Its report may keep {keep} pictures."
     )
     source.unlink(missing_ok=True)
+
+
+def _naming_each_site(ctx: Context, turn: Turn) -> Turn:
+    """`turn`, with each site named before it is first asked (DEC-010 point 5)."""
+    named: set[str] = set()
+
+    @contextlib.contextmanager
+    def naming(site: str, by: float) -> Iterator[None]:
+        if site not in named:
+            named.add(site)
+            print(f"asks `{site}`", file=ctx.err, flush=True)
+        with turn(site, by):
+            yield
+
+    return naming
 
 
 def _left_out(root: Path) -> None:
@@ -188,8 +210,8 @@ def _looked(
             ledger.looks -= len(codes)
             part.write(ledger)
         raise Refused(
-            f"{exc}. The person installs it with `{' '.join(redrawing.INSTALL)}`; until then, link "
-            f"the pictures by their pages"
+            f"{exc}. The person's yes, given again through `pkit product research "
+            f"allow-pictures`, puts it there; until then, link the pictures by their pages"
         ) from exc
     _keep(ctx, part, dict(zip(codes, ended, strict=True)))
     lines: list[str] = []
@@ -199,7 +221,7 @@ def _looked(
             named = f"{which}, on {wanted.asked.page}"
             lines += field_picture_lines.not_taken(named, each.picture, looking.limits)
         else:
-            lines += field_picture_lines.kept(code, each.picture)
+            lines += field_picture_lines.looked_at(code, each.picture)
     return lines
 
 

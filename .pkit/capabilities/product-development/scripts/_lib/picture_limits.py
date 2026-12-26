@@ -57,9 +57,10 @@ def read() -> Limits:
 class LookLimits:
     """How many looks and pages a part has for each picture it may keep; how many pictures one call
     asks for, how many a listing of a page holds, and with how many characters of each one's words;
-    how long a look has, in seconds, the least it is started with, and how long past that its ending
-    may take to be told; what one costs at most, in US cents; and the most characters of each text
-    of a description, by its key, and the most things it names."""
+    how long a look has, in seconds, the least it is started with, how much of the call's time is
+    kept for its ending, and how long past the call's time it is still waited for; what one costs at
+    most, in US cents; and the most characters of each text of a description, by its key, and the
+    most things it names."""
 
     looks: int
     pages: int
@@ -69,6 +70,7 @@ class LookLimits:
     seconds: int
     least_seconds: int
     ending: int
+    late: int
     cents: float
     texts: Mapping[str, int]
     things: int
@@ -87,6 +89,7 @@ def read_looks() -> LookLimits:
         seconds=int(look["seconds"]),
         least_seconds=int(look["least-seconds"]),
         ending=int(look["ending-seconds"]),
+        late=int(look["late-seconds"]),
         cents=float(look["cents"]),
         texts={key: int(most) for key, most in described.items() if key != "things"},
         things=int(described["things"]),
