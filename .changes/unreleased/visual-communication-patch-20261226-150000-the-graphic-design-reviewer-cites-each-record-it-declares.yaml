@@ -1,0 +1,9 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The `graphic-design-reviewer`'s definition cites, where it describes `island`
+  in the viewing step's report, the two decisions that entry rests on (DEC-045
+  and DEC-054). So `pkit validate` no longer warns that the definition declares
+  DEC-054's file and never cites it.
