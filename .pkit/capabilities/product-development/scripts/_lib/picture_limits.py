@@ -1,8 +1,9 @@
-"""The limits a picture taken from a page is held to, read from `pictures/limits.yaml`, their one
-place (DEC-010 point 3)."""
+"""The limits a picture taken from a page is held to, and those of the look at it, read from
+`pictures/limits.yaml`, their one place (DEC-010 points 3 to 5)."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -49,4 +50,44 @@ def read() -> Limits:
         unpacking=float(unpacked["seconds"]),
         longer_side=int(kept["longer-side"]),
         kept_bytes=round(kept["megabytes"] * _MILLION),
+    )
+
+
+@dataclass(frozen=True)
+class LookLimits:
+    """How many looks and pages a part has for each picture it may keep; how many pictures one call
+    asks for, how many a listing of a page holds, and with how many characters of each one's words;
+    how long a look has, in seconds, the least it is started with, and how long past that its ending
+    may take to be told; what one costs at most, in US cents; and the most characters of each text
+    of a description, by its key, and the most things it names."""
+
+    looks: int
+    pages: int
+    in_a_call: int
+    listed: int
+    words_listed: int
+    seconds: int
+    least_seconds: int
+    ending: int
+    cents: float
+    texts: Mapping[str, int]
+    things: int
+
+
+def read_looks() -> LookLimits:
+    """The limits of a look as the capability ships them."""
+    data = as_mapping(read_yaml(LIMITS))
+    counted, look, described = (as_mapping(data[key]) for key in ("counted", "look", "description"))
+    return LookLimits(
+        looks=int(counted["looks-for-each-kept"]),
+        pages=int(counted["pages-for-each-kept"]),
+        in_a_call=int(counted["pictures-in-a-call"]),
+        listed=int(counted["pictures-listed"]),
+        words_listed=int(counted["words-listed"]),
+        seconds=int(look["seconds"]),
+        least_seconds=int(look["least-seconds"]),
+        ending=int(look["ending-seconds"]),
+        cents=float(look["cents"]),
+        texts={key: int(most) for key, most in described.items() if key != "things"},
+        things=int(described["things"]),
     )

@@ -20,10 +20,11 @@ product and named by a slug, as an exploration is, `<product>--rq-<number>-<slug
 `<product>--sk-<number>-<slug>` and `<product>--sb-<number>-<slug>`, and what lies in one is cited
 after its id (DEC-007 points 2, 4 and 6). A sketch's page names an element without its product,
 `el-<number>-<name>`, and a view by its code, `vw-<request>-el-<element>-<letter>` (DEC-007 point 9;
-DEC-008 point 1). Each number of a record has three digits or more, a part's two or more, and the
-part of an id before its number names its numbering. The kinds' names are also the namespaces a
-reference names. The schemas' shared shapes hold the same patterns, and a test holds the two
-equal."""
+DEC-008 point 1). A field picture's id is its report's and its number there,
+`<report>--pic-<number>` (DEC-010 point 1). Each number of a record has three digits or more, a
+part's two or more, and the part of an id before its number names its numbering. The kinds' names
+are also the namespaces a reference names. The schemas' shared shapes hold the same patterns, and a
+test holds the two equal."""
 
 from __future__ import annotations
 
@@ -105,6 +106,10 @@ PART_DIGITS = 2
 #: A study's slug, the form the evidence capability gives a record's id.
 SLUG = r"[a-z0-9][a-z0-9-]*"
 
+#: A field picture's code: its number within its report (DEC-010 point 1).
+PICTURE_KIND = "pic"
+PICTURE_CODE = rf"{PICTURE_KIND}-[0-9]{{{DIGITS},}}"
+
 #: An element as a sketch's page names it, and a view's code (DEC-007 point 9; DEC-008 point 1).
 DRAWN = rf"{ELEMENT_KIND}-(?P<number>[0-9]{{{DIGITS},}})-(?P<name>{NAME})"
 VIEW = (
@@ -135,6 +140,7 @@ _ELEMENT = re.compile(
 _NAME = re.compile(rf"{NAME}\Z")
 _DRAWN = re.compile(rf"{DRAWN}\Z")
 _VIEW = re.compile(rf"{VIEW}\Z")
+_PICTURE_CODE = re.compile(rf"{PICTURE_CODE}\Z")
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
 _SPLIT_FROM = re.compile(rf"(?P<product>{SEGMENT})--{SPLIT_FROM_NAMESPACE}\Z")
 _REFERENCE = re.compile(rf"\[(?P<namespace>{SEGMENT}):(?P<id>[a-z0-9-]+)\]\Z")
@@ -332,6 +338,21 @@ def read_report(text: object) -> Report | None:
     if found is None:
         return None
     return Report(found["exploration"], int(found["part"]), found["slug"])
+
+
+def picture_code(number: int) -> str:
+    """The code of a report's field picture numbered `number`, such as `pic-003`."""
+    return f"{PICTURE_KIND}-{number:0{DIGITS}d}"
+
+
+def is_picture_code(text: object) -> bool:
+    """Whether `text` is a field picture's code."""
+    return isinstance(text, str) and _PICTURE_CODE.match(text) is not None
+
+
+def picture_id(report: str, code: str) -> str:
+    """The id of the field picture whose code is `code` in `report`."""
+    return f"{report}--{code}"
 
 
 def experience_id(product: str) -> str:

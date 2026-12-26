@@ -19,7 +19,11 @@
 # - `pictures` — a report's pictures, each linked, never copied: `page`, the study of the
 #   page that shows it; `address`, the picture's own, where the page gives one; `caption`,
 #   taken only from the page's text; and `note`, the honest mark that the address and caption
-#   are the fetching tool's.
+#   are the fetching tool's. A picture the look kept (DEC-010 point 2) has its `code` too, the
+#   mark that the capability's command read its address and caption in the page's markup, and
+#   its `description`, what an agent saw in it, or `not-looked-at`, why none looked. Where the
+#   page's text names its `owner` or its `licence`, `rights-note` marks them so.
+# - `not-found` — what a report's researcher looked for in pictures and did not find.
 #
 # `pkit product research add` writes it once, and a later finding is a new note. It holds no
 # judgement, so it records no one who decided it, and it moves no support. It waits on the
@@ -33,11 +37,23 @@ schema_version: 1
 
 # --- reference instance -------------------------------------------------
 
-id: habits-lab--rn-001
-principle: "[principle:habits-lab--pri-007]"
-question: What do studies say about streaks that survive a missed day?
+id: bike-repair--ex-002-battery-failures--01-roadside-repairs
+exploration: "[exploration:bike-repair--ex-002-battery-failures]"
+question: What can be mended at the roadside?
 researcher: product-researcher
-on: 2026-12-12
+on: 2026-12-14
 findings: |
-  People whose streak survived a missed day kept the habit going more often than those whose
-  streak was reset [ev:streak-lapse-study].
+  A loose battery connector is the commonest roadside fix [ev:repair-survey].
+leads:
+  - number: 1
+    question: Do batteries left in the cold fail sooner?
+    why: Two repair guides disagree.
+pictures:
+  - code: pic-003
+    page: connector-guide-3f9a01c2
+    address: https://example.org/img/connector-full.jpg
+    caption: A battery connector with a bent pin
+    description: A round five-pin connector, held in a gloved hand. One pin is bent to the left.
+    note: read from the page's markup by the capability's command
+not-found:
+  - a motor opened at the roadside

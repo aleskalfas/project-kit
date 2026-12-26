@@ -21,6 +21,22 @@ def files(root: Path, folder: str = "") -> list[str]:
     return sorted(rel for rel in found if _plain_file(root, rel))
 
 
+def left_out(root: Path, rel: str) -> bool:
+    """Whether git leaves the path `rel` out of what it would commit, as it does everything where
+    there is no repository. Raises ListingFailed where git does not say."""
+    if not _in_repository(root):
+        return True
+    argv = ["git", "check-ignore", "--quiet", "--", rel]
+    try:
+        done = subprocess.run(argv, cwd=root, capture_output=True, check=False)
+    except OSError as exc:
+        raise ListingFailed(f"git could not be run ({exc})") from exc
+    if done.returncode not in (0, 1):
+        said = done.stderr.decode("utf-8", "replace").strip()
+        raise ListingFailed(said or f"git check-ignore exited {done.returncode}")
+    return done.returncode == 0
+
+
 def hidden(rel: str) -> bool:
     """Whether the path `rel` names a hidden file or lies in a hidden folder."""
     return any(part.startswith(".") for part in PurePosixPath(rel).parts)

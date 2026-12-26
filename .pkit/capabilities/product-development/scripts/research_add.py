@@ -21,7 +21,11 @@ slug of the part it answers, and its id is the exploration's, the part's number,
 given within the exploration, and that slug, `<exploration>--<NN>-<slug>`; its leads are numbered
 in their order, and its pictures carry the honest mark that their address and caption are the
 fetching tool's. Its Markdown copy is written beside it, and its exploration's again, since the
-exploration's list of reports changes.
+exploration's list of reports changes. A picture the look kept it names by its code, and the save
+takes the rest from what the look kept (`_lib/report_pictures.py`): it writes the record of the
+report's pictures beside the report, `<report>.pictures.yaml`, and an evidence record of each page,
+marked as read from the page's markup, and removes the files of the pictures the report does not
+keep (DEC-010 point 2).
 
 It holds the capability's lock, so its id is given once, and within it the scope's lock, the lock
 the evidence capability's add takes on the folder, from its check until the note is written. It
@@ -40,7 +44,9 @@ principle, factor or exploration the location holds; where the evidence capabili
 installed (COR-030); a slug the findings or a picture's page cite that is neither among the
 document's records nor in the folder's `evidence.yaml`; a principle's note while no origin is
 recorded; a report that names no part, and a note on a principle or a factor that holds a part,
-leads or pictures, which only a report holds; and each record the evidence capability's add
+leads, pictures or what was not found, which only a report holds; a picture's code the part's looks
+did not keep, whose file is gone or was changed, and more of them than the person lets the part
+keep; and each record the evidence capability's add
 refuses, as it says.
 
 A note holds no judgement: it asks nothing and records no one as having decided it, so a researcher
@@ -74,10 +80,12 @@ from _lib import (
     notes,
     numbering,
     recording,
+    report_pictures,
     writes,
 )
 from _lib.acting import Context
 from _lib.note_document import Document
+from _lib.report_pictures import Chosen
 from _lib.writes import Files, Refused
 
 
@@ -125,12 +133,20 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         held = recording.held(files)
         hit = recording.found(held, served_id, model.NOTES_SERVE)
         _fits(hit.kind, document)
+        chosen = None
+        if hit.kind == ids.EXPLORATION_NAMESPACE:
+            chosen = report_pictures.chosen(ctx.root, held, served_id, document)
+            document = chosen.document
         folder = PurePosixPath(hit.record.rel).parent.as_posix()
         with evidence.scope_locked(ctx.root / folder):
-            saved = _save(ctx, files, held, hit, folder, document)
+            saved, note_id = _save(ctx, files, held, hit, folder, document, chosen)
+        if chosen is not None:
+            others = chosen.part.saved_with(note_id, chosen.pictures)
+            if others:
+                ctx.say(f"Removed each picture's file it does not keep: {others}.")
     source.unlink(missing_ok=True)
-    if saved is not None:
-        ctx.say(f"The note `{saved}` is saved already, as given: nothing was written twice.")
+    if saved:
+        ctx.say(f"The note `{note_id}` is saved already, as given: nothing was written twice.")
     ctx.say(f"Removed `{shown}`, the document it was saved from.")
 
 
@@ -141,11 +157,12 @@ def _save(
     hit: model.Found,
     folder: str,
     document: Document,
-) -> str | None:
+    chosen: Chosen | None,
+) -> tuple[bool, str]:
     """Save the note under both locks: check it, start the folder's evidence file where it is
-    missing, write its records, then it. Returns the id of the note the folder holds already with
-    the document's words, None where it writes a new one. Raises Refused, with nothing written,
-    where any step refuses."""
+    missing, write its records, then it, with the record of the pictures `chosen` for a report.
+    Returns whether the folder holds a note with the document's words already, which it then leaves,
+    and the note's id. Raises Refused, with nothing written, where any step refuses."""
     served_id = str(hit.record.data.get("id"))
     evidence_rel = f"{folder}/{layout.EVIDENCE}"
     missing = _uncited(ctx.root, evidence_rel, document)
@@ -156,7 +173,9 @@ def _save(
             f"`{evidence_rel}` hold: each claim cites a record that exists"
         )
     already = _held_note(held, served_id, document)
-    put = None if already is not None else _put_note(ctx, files, held, hit, folder, document)
+    put = (
+        None if already is not None else _put_note(ctx, files, held, hit, folder, document, chosen)
+    )
     path = ctx.root / evidence_rel
     before = path.read_bytes() if path.is_file() else None
     try:
@@ -172,7 +191,9 @@ def _save(
     except Refused:
         _put_back(path, before)
         raise
-    return already
+    if put is None:
+        return True, str(already)
+    return False, str(put[1].data["id"])
 
 
 def _fits(kind: str, document: Document) -> None:
@@ -185,8 +206,8 @@ def _fits(kind: str, document: Document) -> None:
         )
     if kind != ids.EXPLORATION_NAMESPACE and document.reports:
         raise Refused(
-            f"a note on a {ids.spoken(kind)} holds no `part`, `leads` or `pictures`: only a report "
-            f"on an exploration holds them"
+            f"a note on a {ids.spoken(kind)} holds no `part`, `leads`, `pictures` or `not-found`: "
+            f"only a report on an exploration holds them"
         )
 
 
@@ -197,8 +218,10 @@ def _put_note(
     hit: model.Found,
     folder: str,
     document: Document,
+    chosen: Chosen | None,
 ) -> tuple[str, model.Record]:
-    """Give the note its id and put it, with the number given, into `files`. Returns what to say
+    """Give the note its id and put it, with the number given and the record of the pictures
+    `chosen`, into `files`. Returns what to say
     once it is written, and the note as it is written."""
     served_id = str(hit.record.data.get("id"))
     if hit.kind == ids.EXPLORATION_NAMESPACE:
@@ -214,6 +237,11 @@ def _put_note(
     data = _note(note_id, hit.kind, served_id, document, ctx.on)
     files.put_new(note_rel, data)
     said = f"Saved the {what} `{note_id}`, serving `{served_id}`, at `{note_rel}`."
+    pictures = chosen.record(note_id) if chosen is not None else None
+    if pictures is not None:
+        pictures_rel = layout.pictures_path(note_rel)
+        files.put_new(pictures_rel, pictures)
+        said += f" Recorded its pictures in `{pictures_rel}`."
     return said, model.Record(note_rel, data)
 
 

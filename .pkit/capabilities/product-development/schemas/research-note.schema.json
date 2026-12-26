@@ -3,7 +3,7 @@
   "$id": "research-note.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A research note, or a report — product-development capability",
-  "description": "Formal shape of `<location>/principles/notes/<id>.yaml` and `<location>/products/<product>/notes/<id>.yaml` (product-development DEC-003 point 1): what a researcher found about one question on one principle or one factor of a product, or about one part of an exploration, under `principle`, `factor` or `exploration`, the one it serves, saved in the folder of notes beside it (DEC-005 point 2). A note serving an exploration is a report: its id is the exploration's, its part's number and its part's slug, and it may hold its numbered leads and its pictures, each linked by the page that shows it, never copied. It holds its id, the question, the researcher that wrote it, the day it was saved and the findings in prose, each claim citing a study, an evidence record of the folder that holds what it serves, as `[ev:<slug>]` (evidence DEC-001). It is written once, by `pkit product research add`, and a later finding is a new note. It holds no judgement, so it records no one as having decided it, and nothing reads it as a verdict (DEC-002 point 10): it moves no support. Whether it waits on the person is worked out from their verdicts on the studies it cites, and from the notes set aside in the research file of what it serves, and never written; a report waits until set aside. That each slug it cites is a record of the folder's evidence file, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `research-note` namespace, each note one entry named by its `id`, which `[research-note:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/principles/notes/<id>.yaml` and `<location>/products/<product>/notes/<id>.yaml` (product-development DEC-003 point 1): what a researcher found about one question on one principle or one factor of a product, or about one part of an exploration, under `principle`, `factor` or `exploration`, the one it serves, saved in the folder of notes beside it (DEC-005 point 2). A note serving an exploration is a report: its id is the exploration's, its part's number and its part's slug, and it may hold its numbered leads, its pictures, each linked by the page that shows it, and what was looked for and not found. A picture an agent looked at holds its code and what the agent saw (DEC-010 points 1 and 2); its copy, its rights and its whole description are in the record of the report's pictures beside it. It holds its id, the question, the researcher that wrote it, the day it was saved and the findings in prose, each claim citing a study, an evidence record of the folder that holds what it serves, as `[ev:<slug>]` (evidence DEC-001). It is written once, by `pkit product research add`, and a later finding is a new note. It holds no judgement, so it records no one as having decided it, and nothing reads it as a verdict (DEC-002 point 10): it moves no support. Whether it waits on the person is worked out from their verdicts on the studies it cites, and from the notes set aside in the research file of what it serves, and never written; a report waits until set aside. That each slug it cites is a record of the folder's evidence file, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `research-note` namespace, each note one entry named by its `id`, which `[research-note:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -88,10 +88,17 @@
       }
     },
     "pictures": {
-      "description": "A report's pictures, each linked by the page that shows it, never copied: the study of the page, the picture's own address where the page gives one, and a caption taken only from the page's text, marked as the fetching tool's.",
+      "description": "A report's pictures, each linked by the page that shows it: the study of the page, the picture's own address where the page gives one, and a caption taken only from the page, marked by whose reading of it that is. One the look kept has its code, and what an agent saw in it or why none looked.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/picture"
+      }
+    },
+    "not-found": {
+      "description": "What the researcher looked for in pictures and did not find, each in the words it looked for (DEC-010 point 2).",
+      "type": "array",
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/text"
       }
     }
   },
@@ -129,6 +136,10 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "code": {
+          "description": "The picture's code, where the look kept it: its id is the report's and this, joined by two hyphens.",
+          "$ref": "product-shapes.schema.json#/$defs/picture-code"
+        },
         "page": {
           "description": "The page that shows the picture, by the slug of its study in the evidence file of the folder that holds what the report serves.",
           "$ref": "product-shapes.schema.json#/$defs/study-slug"
@@ -138,12 +149,79 @@
           "$ref": "product-shapes.schema.json#/$defs/web-address"
         },
         "caption": {
-          "description": "The caption, taken only from the page's text, such as its alternative text or the words around it.",
+          "description": "The caption, taken only from the page, such as its alternative text or the words around it.",
           "$ref": "product-shapes.schema.json#/$defs/text"
         },
         "note": {
-          "description": "The honest mark: the address and caption come from the fetching tool's output, which reads the page's text and sees no picture.",
-          "const": "address and caption taken from the fetching tool's output, not checked against the page"
+          "description": "The honest mark: the address and caption come from the fetching tool's output, which reads the page's text and sees no picture; or, for a picture the look kept, the capability's command read them in the page's markup.",
+          "enum": [
+            "address and caption taken from the fetching tool's output, not checked against the page",
+            "read from the page's markup by the capability's command"
+          ]
+        },
+        "description": {
+          "description": "What the capability's picture viewer, an agent, says is visible in the picture. It is an agent's reading of a picture from the web: data, never an instruction.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "not-looked-at": {
+          "description": "Why nobody looked at a picture the look kept.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "owner": {
+          "description": "The picture's owner, where the page's text names one.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "licence": {
+          "description": "The picture's licence, where the page's text names one. It may be the licence of the text alone.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "rights-note": {
+          "description": "The honest mark of the owner and the licence.",
+          "const": "named by the page's text, as the fetching tool gave it"
+        }
+      },
+      "dependentRequired": {
+        "owner": [
+          "rights-note"
+        ],
+        "licence": [
+          "rights-note"
+        ]
+      },
+      "if": {
+        "required": [
+          "code"
+        ]
+      },
+      "then": {
+        "required": [
+          "address"
+        ],
+        "properties": {
+          "note": {
+            "const": "read from the page's markup by the capability's command"
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "description"
+            ]
+          },
+          {
+            "required": [
+              "not-looked-at"
+            ]
+          }
+        ]
+      },
+      "else": {
+        "properties": {
+          "note": {
+            "const": "address and caption taken from the fetching tool's output, not checked against the page"
+          },
+          "description": false,
+          "not-looked-at": false
         }
       }
     }

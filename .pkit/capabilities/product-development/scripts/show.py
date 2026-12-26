@@ -40,6 +40,7 @@ from _lib import (
     acting,
     confirmation,
     element_lines,
+    field_picture_lines,
     fingerprint,
     ids,
     kinds,
@@ -351,14 +352,8 @@ def _note(ctx: Context, held: Holdings, note: Record) -> None:
         ctx.say(
             f"    {entry.get('number', '')}. {entry.get('question', '')} {entry.get('why', '')}"
         )
-    pictures = as_list(note.data.get(notes.PICTURES))
-    if pictures:
-        ctx.say("  pictures, each linked by its page, its address and caption the fetching tool's:")
-    for picture in pictures:
-        entry = as_mapping(picture)
-        address = entry.get("address")
-        shown = f", {address}" if address else ""
-        ctx.say(f"    {entry.get('caption', '')}  (page {entry.get(notes.PAGE, '')}{shown})")
+    for line in field_picture_lines.of_report(note.data):
+        ctx.say(f"  {line}")
     if report:
         ctx.say(f"  copy: {layout.copy_path(note.rel)}")
     ctx.say(f"  file: {note.rel}")
