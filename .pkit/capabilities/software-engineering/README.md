@@ -74,6 +74,7 @@ pkit:
         - .pkit/capabilities/project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers
         - .pkit/capabilities/project-management/README.md#opting-out-of-a-contributed-reviewer-per-project-managementdec-032-conditional-reviewer-requirements
         - .pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203
+        - .pkit/capabilities/project-management/README.md#how-often-a-reviewer-reads-a-change--reviewagentsreadings-per-project-managementdec-106-readings-of-one-reviewer
         - .pkit/lifecycle/manifest.md#where-a-project-filler-file-lives-the-address-to-path-mapping
         - .pkit/lifecycle/manifest.md#how-a-data-point-resolves
         - .pkit/cli/README.md#capabilities--two-ways-in
@@ -369,9 +370,9 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 - **The verdict.** Its first line is `Reviewer agent (local, <name>): APPROVED` or `Reviewer agent (local, <name>): CHANGES_REQUESTED`. The verdict marker follows the findings, as `<!-- pkit-verdict sha=<head> base=<base> -->` once posted, naming the head and base reviewed.
 - **Read-only.** A reviewer never changes the pull request or the repository. It keeps the working files a review needs, such as a dumped diff or a reproduction, in the agent workspace ([the agents README, "Reviewers"](../../agents/README.md#body-conventions)).
 - **Running it.** `pkit project-management review-pr <N>` runs each reviewer that the pull request closing issue `<N>` requires, and posts each verdict. `land-work` runs the same review as one of its steps ([project-management's README](../project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)).
-- **How often each reads.** `code-reviewer` reads each change twice, in two runs side by side that don't see each other ([software-engineering:DEC-019-code-reviewer-reads-twice]). A fault either one blocks on blocks the change, and both make its one verdict. `security-reviewer` and `docs-reviewer` read once.
-  - **What it costs.** One more run at each review of a change, at about the price of the first: about $1.30 in the test the record gives. Where both can run at once, the wait stays about the same.
-  - **What it gives.** In that test, one run blocked 6 real faults on average, and the two together 9. Two readings still miss faults.
+- **How often each reads.** `code-reviewer` reads each change twice. The two readings run side by side and don't see each other ([software-engineering:DEC-019-code-reviewer-reads-twice]). A fault either one blocks on blocks the change, and both make its one verdict. `security-reviewer` and `docs-reviewer` read once.
+  - **What it costs.** One more reading at each review of a change, at about the price of the first: about $1.30 in the test the record gives. Where both can run at once, the wait stays about the same.
+  - **What it gives.** In that test, one reading blocked 6 real faults on average, and the two together 9. Two readings still miss faults.
   - **Setting the number.** Name your own in project-management's `review.agents.readings:`, such as `code-reviewer: 1` ([project-management's README](../project-management/README.md#how-often-a-reviewer-reads-a-change--reviewagentsreadings-per-project-managementdec-106-readings-of-one-reviewer)).
 
 **A diff too large for `gh pr diff`.** This rule is owned here, and each reviewer's definition carries it and points here:
