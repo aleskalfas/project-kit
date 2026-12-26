@@ -1,0 +1,243 @@
+"""The command's interpreter: the answer to the request for the packages the project's files name
+and lock, those its check tools and tests run, and the plugins those tools would load
+([software-engineering:DEC-016-technology-choices] point 3).
+
+What it cannot read it names, under `unread` or `plugins_unknown`, so the check of libraries
+never takes a list for whole that is not.
+"""
+
+from __future__ import annotations
+
+import posixpath
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from fnmatch import fnmatch
+from pathlib import Path
+from typing import Any
+
+from _lib import declared, locks, plugins, program, toml_texts, tools
+from _lib.declared import Declared
+from _lib.locks import Lock
+from _lib.names import FormError
+
+PROJECT = "pyproject.toml"
+
+#: The bundle's entry that reads TOML on the project's interpreter.
+TOML_ENTRY = "toml"
+
+#: The check tools known by name, so one is found where a project declares it for its code.
+KNOWN_TOOLS = frozenset(
+    [
+        "bandit",
+        "basedpyright",
+        "black",
+        "coverage",
+        "flake8",
+        "hypothesis",
+        "isort",
+        "mypy",
+        "nox",
+        "pre-commit",
+        "pylint",
+        "pyright",
+        "pytest",
+        "ruff",
+        "tox",
+        "ty",
+        "vulture",
+    ]
+)
+
+_SETUP_WORDS = re.compile(r"\b(?:install|setup|tests|extras)_require", re.MULTILINE)
+_TOX_WORDS = re.compile(r"^\s*(?:deps|requires)\s*=", re.MULTILINE)
+_CONDA_WORDS = re.compile(r"^dependencies:", re.MULTILINE)
+
+#: The files that may name packages in a form this command does not read, by the pattern of
+#: their names, and the words that say one does; none where its name alone says it.
+UNREAD: tuple[tuple[str, re.Pattern[str] | None], ...] = (
+    ("*requirements*.txt", None),
+    ("*requirements*.in", None),
+    ("Pipfile", None),
+    ("Pipfile.lock", None),
+    ("pylock.toml", None),
+    ("pylock.*.toml", None),
+    ("*.py.lock", None),
+    ("setup.py", _SETUP_WORDS),
+    ("setup.cfg", _SETUP_WORDS),
+    ("tox.ini", _TOX_WORDS),
+    ("environment.y*ml", _CONDA_WORDS),
+)
+
+
+@dataclass
+class _Read:
+    """What the tree's files hold, as they are read."""
+
+    declared: dict[str, list[Declared]] = field(default_factory=dict)
+    locks: list[Lock] = field(default_factory=list)
+    unread: list[dict[str, str]] = field(default_factory=list)
+    #: Each `pyproject.toml` none of whose packages were read.
+    failed: list[str] = field(default_factory=list)
+
+    def leave(self, file: str, why: str) -> None:
+        self.unread.append({"file": file, "why": why})
+
+    def fail(self, file: str, why: str) -> None:
+        self.leave(file, why)
+        if posixpath.basename(file) == PROJECT:
+            self.failed.append(file)
+
+
+def answer(data: Mapping[str, Any], located: tools.Located) -> dict[str, Any]:
+    """The answer for the tree the input names (module docstring)."""
+    tree = Path(str(data["tree"]))
+    checkouts = [str(c) for c in data.get("checkouts") or []]
+    read = _Read()
+    texts = _texts(tree, checkouts, read)
+    _read_documents(_parsed(texts, located, tree), read)
+    packages = plugins.installed(located, tree)
+    pinned = [p for lock in read.locks for p in lock.pinned]
+    return {
+        "dependencies": {
+            "files": sorted([*read.declared, *(lock.path for lock in read.locks)]),
+            "unread": sorted(read.unread, key=lambda u: (u["file"], u["why"])),
+            "direct": _direct(read),
+            "locked": [entry for lock in read.locks for entry in _locked(lock, read)],
+            "plugins": plugins.declared(packages or [], tree),
+            "plugins_unknown": plugins.unknown(pinned, packages),
+        }
+    }
+
+
+# --- the files ------------------------------------------------------------------------------
+
+
+def _texts(tree: Path, checkouts: list[str], read: _Read) -> dict[str, str]:
+    """The TOML of each file that names or pins packages, a script's its block, and in `read`
+    each that does so in a form this command does not read."""
+    texts: dict[str, str] = {}
+    for file in program.files(tree, checkouts, ("",)):
+        name = posixpath.basename(file)
+        whole = name == PROJECT or name in locks.READERS
+        patterns = [words for pattern, words in UNREAD if fnmatch(name, pattern)]
+        if not (whole or patterns or name.endswith(program.SUFFIX)):
+            continue
+        try:
+            text = (tree / file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            read.fail(file, f"it cannot be read: {exc}")
+            continue
+        if any(words is None or words.search(text) for words in patterns):
+            read.leave(file, "it names packages in a form this command does not read")
+        block = declared.script_block(text) if name.endswith(program.SUFFIX) else None
+        if whole or block is not None:
+            texts[file] = text if whole else str(block)
+    return texts
+
+
+def _parsed(texts: dict[str, str], located: tools.Located, tree: Path) -> dict[str, dict[str, Any]]:
+    """Each text's document, read by this interpreter or else by the project's."""
+    if not texts:
+        return {}
+    if toml_texts.available():
+        return toml_texts.read(texts)
+    if located.python is None:
+        raise tools.NoAnswer(
+            "reading the project's dependency files needs Python 3.11 or newer, as `python3` "
+            "or in the project's environment"
+        )
+    return tools.run_python(located.python, tree, TOML_ENTRY, {"texts": texts})
+
+
+def _read_documents(parsed: dict[str, dict[str, Any]], read: _Read) -> None:
+    for file, found in parsed.items():
+        if "problem" in found:
+            read.fail(file, found["problem"])
+            continue
+        document = found["document"]
+        try:
+            if posixpath.basename(file) in locks.READERS:
+                beside = posixpath.join(posixpath.dirname(file), PROJECT)
+                project = parsed.get(beside, {}).get("document", {})
+                read.locks.append(locks.read(file, document, project))
+            elif posixpath.basename(file) == PROJECT:
+                read.declared[file] = declared.by_project(document)
+                for why in declared.gaps(document):
+                    read.leave(file, why)
+            else:
+                read.declared[file] = declared.by_script(document)
+        except FormError as exc:
+            read.fail(file, f"it holds a form this command does not read: {exc}")
+
+
+# --- the packages ---------------------------------------------------------------------------
+
+
+def _governing(file: str, read: _Read) -> list[Lock]:
+    """The locks that pin what the `pyproject.toml` at `file` declares: those beside it, or
+    those of the workspace it is a member of."""
+    folder = posixpath.dirname(file)
+    beside = [lock for lock in read.locks if lock.folder == folder]
+    member = posixpath.normpath(folder)
+    return beside or [lock for lock in read.locks if member in lock.own.values()]
+
+
+def _direct(read: _Read) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = []
+    for file, found in sorted(read.declared.items()):
+        governing = _governing(file, read)
+        for d in found:
+            if any(d.package in lock.own for lock in governing):
+                continue
+            # A build and a script each install their own packages, whatever the lock pins.
+            pinning = governing if d.purpose in (declared.CODE, declared.CHECKS) else []
+            entries.append(
+                {
+                    "package": d.package,
+                    "name": d.name,
+                    "file": file,
+                    "purpose": d.purpose,
+                    "lock": next((lk.path for lk in pinning if lk.pins(d.package)), None),
+                }
+            )
+    return entries
+
+
+def _locked(lock: Lock, read: _Read) -> list[dict[str, Any]]:
+    of_checks = _of_checks(lock, read)
+    return [
+        {
+            "package": p.package,
+            "version": p.version,
+            "source": {"kind": p.kind, "address": p.address},
+            "digests": None if p.digests is None else list(p.digests),
+            "lock": lock.path,
+            "checks": p.package in of_checks,
+        }
+        for p in lock.pinned
+    ]
+
+
+def _of_checks(lock: Lock, read: _Read) -> set[str]:
+    """The packages the check tools and the tests run: those declared for them, those known as
+    check tools, and each package one of these brings in; every one where the project's own
+    file, which would say, was not read."""
+    beside = posixpath.join(lock.folder, PROJECT)
+    projects = {posixpath.normpath(posixpath.join(f, PROJECT)) for f in lock.own.values()}
+    if beside not in read.declared or projects.intersection(read.failed):
+        return {p.package for p in lock.pinned}
+    waiting = {p.package for p in lock.pinned} & KNOWN_TOOLS
+    for file, found in read.declared.items():
+        if lock in _governing(file, read):
+            waiting |= {d.package for d in found if d.purpose == declared.CHECKS}
+    brings: dict[str, set[str]] = {}
+    for p in lock.pinned:
+        brings.setdefault(p.package, set()).update(p.brings)
+    reached: set[str] = set()
+    while waiting:
+        package = waiting.pop()
+        if package not in reached:
+            reached.add(package)
+            waiting |= brings.get(package, set())
+    return reached
