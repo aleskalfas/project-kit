@@ -72,9 +72,15 @@ ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 RESOLVER = "_resolve_agent.py"
 #: The modules the runner loads from its own folder: its sign-in module and the one that
-#: module imports (ADR-120), the one that passes the carried rules (ADR-123), and its
-#: temp link's.
-RUNNER_MODULES = ("_sign_in.py", "_sign_in_links.py", "_carried_rules.py", "_temp_link.py")
+#: module imports (ADR-120), the one that passes the carried rules (ADR-123), its temp
+#: link's, and its reader of a run's stream.
+RUNNER_MODULES = (
+    "_sign_in.py",
+    "_sign_in_links.py",
+    "_carried_rules.py",
+    "_temp_link.py",
+    "_run_stream.py",
+)
 
 #: The flag without which the probe starts nothing.
 START_FLAG = "--start-claude"

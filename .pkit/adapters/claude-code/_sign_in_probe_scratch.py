@@ -36,6 +36,7 @@ ADAPTER_FILES = (
     "_sign_in_links.py",
     "_temp_link.py",
     "_carried_rules.py",
+    "_run_stream.py",
     "_resolve_agent.py",
     "tool-access.json",
 )

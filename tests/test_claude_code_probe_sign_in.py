@@ -52,7 +52,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from tests.test_claude_code_probe_reviewer_clone import IDENTITY_RESOLVER, _load
+from tests.test_claude_code_probe_reviewer_clone import IDENTITY_RESOLVER, RUNNER_MODULES, _load
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ADAPTER = REPO_ROOT / ".pkit" / "adapters" / "claude-code"
@@ -1061,7 +1061,7 @@ def harness_bin(
     adapter = tmp_path / "adapter"
     adapter.mkdir()
     shutil.copy2(RUNNER, adapter / RUNNER.name)
-    for name in ("_sign_in.py", "_sign_in_links.py", "_carried_rules.py", "_temp_link.py"):
+    for name in RUNNER_MODULES:
         shutil.copy2(ADAPTER / name, adapter / name)
     shutil.copy2(DECLARATION, adapter / DECLARATION.name)
     _script(adapter / "_resolve_agent.py", IDENTITY_RESOLVER)

@@ -40,6 +40,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 ADAPTER = REPO_ROOT / ".pkit" / "adapters" / "claude-code"
 PROBE = ADAPTER / "probe-reviewer-clone.py"
 RUNNER = ADAPTER / "run-agent.py"
+# The modules the runner imports from its own folder.
+RUNNER_MODULES = (
+    "_sign_in.py",
+    "_sign_in_links.py",
+    "_carried_rules.py",
+    "_run_stream.py",
+    "_temp_link.py",
+)
 DECLARATION = ADAPTER / "tool-access.json"
 
 # The runner imports its sign-in module by name from its own folder, which a script's
@@ -536,7 +544,7 @@ def scene(probe: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     here = tmp_path / "adapter"
     here.mkdir()
     shutil.copy2(RUNNER, here / RUNNER.name)
-    for name in ("_sign_in.py", "_sign_in_links.py", "_carried_rules.py", "_temp_link.py"):
+    for name in RUNNER_MODULES:
         shutil.copy2(ADAPTER / name, here / name)
     _script(here / "_resolve_agent.py", IDENTITY_RESOLVER)
     seat = tmp_path / "seat"
