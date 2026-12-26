@@ -271,7 +271,9 @@ The request then takes one of three forms:
 
 - **Unconfined,** the form of the review command's runs, and of a drift command's fixers where the confined form does not hold them. It holds `folder`, an absolute path, where the run runs under the person's and the project's settings.
 - **Confined,** the form every fixer's run takes where that form is built and the harness holds it. It has no `folder` and no `local_settings_from`. It holds `confined`, an object the backbone fills in once it has made the run's clone, and `carried_rules`, the text the agent's instructions end with.
-- **Looking,** for an agent's eyes on a file that came from a stranger ([ADR-126](../../tech-docs/architecture/decisions/ADR-126-looking-run.md)). It has no `folder` and no `local_settings_from`. It holds `looking`, an object of two keys. `folder` is the absolute path of a fresh folder the backbone made. `files` lists the names of the files in it, and it holds nothing else.
+- **Looking,** for an agent's eyes on a file that came from a stranger. It has no `folder` and no `local_settings_from`. It holds `looking`, an object of two keys:
+  - `folder`: the absolute path of a fresh folder the backbone made for the run, which holds the files below and nothing else.
+  - `files[]`: the names of the files in it.
 
 An unconfined request may also hold this key:
 
@@ -321,12 +323,13 @@ What else a runner takes from a confined request:
 | `timed-out` | the harness was ended at the limit, as "The limit" below says | `null` |
 | `refused` | the run was refused, with the reason, as the list below says | `null` |
 
-A run is `refused` for one of these reasons. The first five refuse it before it starts:
+A run is `refused` for one of these reasons. The first six refuse it before it starts:
 
 - the harness or the agent is not found
 - the request is one the runner does not run
 - the marker of a run is set
 - the harness cannot confine a confined run
+- in a confined or a looking run, the agent's definition fails the runner's check, one tool too many included
 - in a reviewer's clone, the runner cannot read the seat's settings file (`seat_permissions` above)
 - the harness's start report did not match the run's settings
 
@@ -432,7 +435,7 @@ The methodology depends on properties of the harness that hosts it, which it can
 - `unattended-confined-run`: a process can start an agent unattended, confined for that one run. A drift command's confined run depends on it.
 - `unattended-working-run`: a process can start an agent unattended that edits and builds in a folder the process names. The build command depends on it.
 - `unattended-looking-run`: a process can start an agent unattended that holds one tool, which opens a file, and one folder. Every call is reported to the process. A looking run depends on it. It is observed from outside a session.
-- `session-loads-rules`: every session holds every layer's loaded rules from its start to its end ([COR-070](../decisions/core/COR-070-capability-loaded-rules.md) point 6). A confined run holds them in its agent's instructions, where the runner passes them ("The agent runner" above). A looking run holds none, by decision ([ADR-126](../../tech-docs/architecture/decisions/ADR-126-looking-run.md) point 4). An answer names apart each kind of session the adapter's own way of starting one leaves without the files.
+- `session-loads-rules`: every session holds every layer's loaded rules from its start to its end ([COR-070](../decisions/core/COR-070-capability-loaded-rules.md) point 6). A confined run holds them in its agent's instructions, where the runner passes them ("The agent runner" above). A looking run holds none, by decision. An answer names apart each kind of session the adapter's own way of starting one leaves without the files.
 - `session-agent-withheld-tools`: a whole session's agent withheld named tools has none of them, and keeps every other tool its session holds. It is observed from outside a session.
 - `helper-withheld-tools`: a helper withheld named tools has none of them. It is observed only inside a session.
 - `ask-reaches-person`: an ask the harness puts to a person reaches a person who can answer it. It is observed only inside a session, where the answer arrives, and only where the harness tells the session who gave the answer. Until it does, even a pass there would resolve the requirement `indeterminate` (COR-047 point 4).
