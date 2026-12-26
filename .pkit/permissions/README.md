@@ -404,10 +404,20 @@ Every checkout of a project has one agent workspace: `.agent-workspace/` at its 
   - its target lies inside `.agent-workspace/` of the project root, or of another working tree of the same repository
 - **Every shipped profile grants the privilege** to `all`, `read-only` included.
 - **Prompts, not confinement:** the privilege reduces prompts on the allow side, keyed on the target path, and confines nothing. Shell reach is the OS sandbox's, and the file tools run outside the sandbox. A grant of the privilege can neither reach nor deny a file anywhere else. Outside the folder the privilege does not apply, and a request is decided exactly as without it.
-- **What lies inside:** a target whose path resolves inside the folder, symlinks resolved. A link out of the folder is outside.
+- **What lies inside, for an allow:** a target whose path resolves inside the folder, symlinks resolved. A link out of the folder is outside.
   - **The folder counts only as the checkout itself holds it.** A symlinked `.agent-workspace` is never the workspace, and a catalog folder entry that is absolute or climbs out with `..` is never recognized. Another working tree counts only when git registered it for the same repository, and another repository's workspace never does.
   - **A repository or worktree nested inside the folder is not the folder.** When any directory from the folder down to the target holds a `.git` entry, the target is another checkout's.
   - **An existing file with more than one link is not inside either.**
+- **An agent can be denied a folder there.** A path-scoped privilege may stand in a deny for a named agent. A capability ships one in its own fragments: a privilege whose `recognize.path` names the folder, and a grant that denies it to the agent. The listed file tools are then refused inside that folder for that agent, whatever allows them. Elsewhere, and for every other agent, nothing changes.
+  - **An example:** an agent looks at pictures from the web, and text painted in one tells it to change a research report. With the reports' folder denied to it, that write is refused.
+  - **A deny reads the path the other way.** On doubt an allow recognizes nothing, and a deny counts the target as inside. So the deny also holds where the path, as written or as resolved, lies in the folder:
+    - under a name that differs only in the case of its letters or in how an accented letter is written
+    - for a file with more than one link
+    - below a nested `.git` entry
+    - through a symlink, whether the folder is one or the path passes through one
+    - where the hook cannot tell, as for a listed tool that names no target
+  - **List only tools that name their target in `file_path` or `notebook_path`,** the two fields the hook reads. A tool that names its path otherwise, such as `Grep`, is refused everywhere once a denied privilege lists it.
+  - **It holds an agent that was misled, not one that sets out to pass it,** and only where the hook runs. It recognizes no shell command, so give such an agent no shell. It covers only the tools the privilege lists.
 - **No shell command is the workspace's.** A redirect, a here-document or an `rm` into the folder is judged like any other shell write, the leading-`cd` strip included ("Compound commands" above). A remainder with a redirect into the folder still abstains. Write intermediate files with the file tools.
 - **Files leave through `pkit workspace remove`, never through `rm`.** The command tests each path after the shell expanded it, and removes nothing unless every path lies inside the folder ([the CLI README, `workspace remove`](../cli/README.md#workspace-remove-path---dry-run)). The permission model decides it as it decides any `pkit` command, so the workspace privilege does not cover it. Agents remove what they wrote through it, and what others wrote only through `pkit workspace clean`.
   - Through `pkit workspace clean`, agents remove only the items the operator names at the time, or what an unattended run on the project's standing consent removes.
