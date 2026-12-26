@@ -1,0 +1,270 @@
+answers:
+  - artefact: .pkit/schemas/backbone-files.md
+    read:
+      - 20261104T121552Z-b67de55f.yaml
+      - 20261104T172329Z-94c162f9.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261105T110104Z-48d747c9.yaml
+      - 20261105T215309Z-ce6c0935.yaml
+      - 20261105T221812Z-ca40c14b.yaml
+      - 20261105T235651Z-829c1f38.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T013502Z-01dc9885.yaml
+      - 20261106T025518Z-7a1d1b0a.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T133905Z-5a681b61.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T204123Z-cdef7772.yaml
+      - 20261108T220354Z-86ba06bd.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T224001Z-9d4b108d.yaml
+      - 20261108T224213Z-b22c8186.yaml
+      - 20261108T231141Z-f080096e.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T103219Z-76953beb.yaml
+      - 20261109T112020Z-9faec713.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T195651Z-606019d5.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T150420Z-3caaee28.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T162755Z-424e83da.yaml
+      - 20261113T140535Z-dad8bdc7.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261115T233327Z-1dd181fa.yaml
+      - 20261115T235027Z-ae2f6a42.yaml
+      - 20261116T072934Z-f7ff88d6.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261119T163622Z-0369b5bf.yaml
+      - 20261124T131644Z-fa85ef3e.yaml
+      - 20261127T203529Z-8b8246cf.yaml
+      - 20261128T032307Z-6d94895d.yaml
+      - 20261128T040704Z-a5f62603.yaml
+      - 20261128T103844Z-690238a3.yaml
+      - 20261128T120414Z-1485e62f.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261128T220026Z-96ee031a.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T224542Z-a34d10a7.yaml
+      - 20261129T233537Z-402d70c0.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T184304Z-75bd22b8.yaml
+      - 20261201T185633Z-b14a865a.yaml
+      - 20261201T190912Z-d9f94372.yaml
+      - 20261201T210906Z-e93d9f63.yaml
+      - 20261201T214557Z-d8c04032.yaml
+      - 20261201T230104Z-9d10541a.yaml
+      - 20261202T000712Z-52858421.yaml
+      - 20261202T003744Z-5581e7d1.yaml
+      - 20261202T003957Z-295acea0.yaml
+      - 20261202T012151Z-5b40f384.yaml
+      - 20261202T085834Z-a5ed3a0e.yaml
+      - 20261202T085900Z-bd8eef70.yaml
+      - 20261202T092410Z-31229803.yaml
+      - 20261202T101238Z-60d29997.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261204T212551Z-da45a84f.yaml
+      - 20261208T105816Z-0cced49e.yaml
+      - 20261208T203721Z-2177ef0d.yaml
+      - 20261211T163153Z-85c75fce.yaml
+      - 20261211T213415Z-7c6a7585.yaml
+      - 20261211T222517Z-5e8cfec6.yaml
+      - 20261212T014827Z-67bdd727.yaml
+      - 20261212T124131Z-a1afda0a.yaml
+      - 20261212T230229Z-20adaeba.yaml
+      - 20261214T225400Z-d4be07a3.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261215T121745Z-9abce081.yaml
+      - 20261215T122138Z-1362822a.yaml
+      - 20261215T151911Z-60d47630.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261221T090548Z-290e5536.yaml
+      - 20261221T183547Z-b4280288.yaml
+      - 20261221T193841Z-5b5e1986.yaml
+      - 20261226T152218Z-adbe1ed0.yaml
+    revalidated:
+      at: 2026-12-26T15:49:37Z
+      outcome: unchanged
+      unchanged-because: Three changes meet here, two of them judged apart before. The page takes from the data validation only that `pkit data validate`, named an answer file, applies the answer files' schema to it before any binding, and that the configuration file and a filler file named to it are refused as having no binding; a run now keeps each schema and each parsed text, in the passes after that claim, and both outcomes are as they were. `rule_sets.py` gained a kind of finding, for an import in a project's plain rules file, and takes the import-token checks from a module of their own; the schema of a rule-set file, the pass that applies it and the shared renderer of unknown keys, which the page describes, stay. The lifecycle reference's section on the ownership predicates gained a caller of the rule for comparing paths; the page takes from that section only that `is_synced_copy` decides which folders arrive as copies of a sync, whose account stays. No two of the three touch the same statement of the page.
+      deferred:
+        - anchor:
+            kind: record
+            value: COR-048
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-050
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-051
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-064#1
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#4
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-069
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+  - artefact: .pkit/capabilities/product-development/README.md
+    read:
+      - 20261211T034050Z-2ba4db5f.yaml
+      - 20261211T065331Z-bf274ee9.yaml
+      - 20261212T003539Z-788e68b9.yaml
+      - 20261212T010636Z-44a5f3ab.yaml
+      - 20261212T015232Z-0c7299b8.yaml
+      - 20261212T022900Z-f467b747.yaml
+      - 20261212T114200Z-867e3831.yaml
+      - 20261214T224635Z-a94a14f0.yaml
+      - 20261214T225851Z-441c4f9b.yaml
+      - 20261215T123943Z-bdf1922a.yaml
+      - 20261221T233329Z-638ee443.yaml
+      - 20261223T014828Z-246f0879.yaml
+      - 20261223T021341Z-8c815a6d.yaml
+      - 20261223T144723Z-8b224547.yaml
+      - 20261223T184517Z-054af75b.yaml
+      - 20261223T190357Z-f83de160.yaml
+      - 20261223T192807Z-77e060f2.yaml
+      - 20261223T194124Z-36d0f8ba.yaml
+      - 20261223T203613Z-384505c6.yaml
+      - 20261223T205544Z-6e5fddb7.yaml
+      - 20261223T220606Z-d27d7858.yaml
+      - 20261225T150812Z-b6e54bec.yaml
+      - 20261226T003850Z-2bd95388.yaml
+      - 20261226T121000Z-bad2052c.yaml
+      - 20261226T121845Z-cfd5c403.yaml
+      - 20261226T153842Z-b91acf2d.yaml
+    revalidated:
+      at: 2026-12-26T15:49:41Z
+      outcome: updated
+      deferred:
+        - anchor:
+            kind: record
+            value: product-development:DEC-001
+          reason: "The README explains elements, sketch requests, a sketch's page with its views and annotations, a storyboard's other meaning and the line between a sketch and a prototype, but not what DEC-007 and DEC-008 add to DEC-001 on a saved sketch, a person's judgements on one, and the views they keep, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-001#1
+          reason: "The README explains elements, sketch requests, a sketch's page with its views and annotations, a storyboard's other meaning and the line between a sketch and a prototype, but not what DEC-007 and DEC-008 add to DEC-001 on a saved sketch, a person's judgements on one, and the views they keep, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-001#2
+          reason: "The README explains elements, sketch requests, a sketch's page with its views and annotations, a storyboard's other meaning and the line between a sketch and a prototype, but not what DEC-007 and DEC-008 add to DEC-001 on a saved sketch, a person's judgements on one, and the views they keep, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-001#3
+          reason: "The README explains elements, sketch requests, a sketch's page with its views and annotations, a storyboard's other meaning and the line between a sketch and a prototype, but not what DEC-007 and DEC-008 add to DEC-001 on a saved sketch, a person's judgements on one, and the views they keep, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-001#4
+          reason: "The README explains elements, sketch requests, a sketch's page with its views and annotations, a storyboard's other meaning and the line between a sketch and a prototype, but not what DEC-007 and DEC-008 add to DEC-001 on a saved sketch, a person's judgements on one, and the views they keep, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002
+          reason: "The README gives a sketch request's file, id, references and checks, and the style file with its reference drawing, but not what DEC-007 and DEC-008 add to DEC-002 on saved sketches and kept views, their pages, ids and looks, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#11
+          reason: "The README gives a sketch request's file, id, references and checks, and the style file with its reference drawing, but not what DEC-007 and DEC-008 add to DEC-002 on saved sketches and kept views, their pages, ids and looks, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#2
+          reason: "The README gives a sketch request's file, id, references and checks, and the style file with its reference drawing, but not what DEC-007 and DEC-008 add to DEC-002 on saved sketches and kept views, their pages, ids and looks, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#3
+          reason: "The README gives a sketch request's file, id, references and checks, and the style file with its reference drawing, but not what DEC-007 and DEC-008 add to DEC-002 on saved sketches and kept views, their pages, ids and looks, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#4
+          reason: "The README gives a sketch request's file, id, references and checks, and the style file with its reference drawing, but not what DEC-007 and DEC-008 add to DEC-002 on saved sketches and kept views, their pages, ids and looks, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#6
+          reason: "The README gives a sketch request's file, id, references and checks, and the style file with its reference drawing, but not what DEC-007 and DEC-008 add to DEC-002 on saved sketches and kept views, their pages, ids and looks, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-002#7
+          reason: "The README gives a sketch request's file, id, references and checks, and the style file with its reference drawing, but not what DEC-007 and DEC-008 add to DEC-002 on saved sketches and kept views, their pages, ids and looks, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-003
+          reason: "DEC-007 refines DEC-003 point 5 so the guide's grant also reaches the sketcher the overlay's category names, not built yet. The README describes the guide reaching the sketcher once it is built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-003#5
+          reason: "DEC-007 refines DEC-003 point 5 so the guide's grant also reaches the sketcher the overlay's category names, not built yet. The README describes the guide reaching the sketcher once it is built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#1
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#10
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#2
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#3
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#4
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#5
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#6
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#7
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#8
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#9
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-006
+          reason: "The README says that a split copies every element and the style file with its reference drawing, and leaves sketch requests behind, but not that it copies the kept views and keeps each element's number, nor that a sketch rests on the shaping point it serves, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-006#6
+          reason: "The README says that a split copies every element and the style file with its reference drawing, and leaves sketch requests behind, but not that it copies the kept views and keeps each element's number, nor that a sketch rests on the shaping point it serves, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-006#7
+          reason: "The README says that a split copies every element and the style file with its reference drawing, and leaves sketch requests behind, but not that it copies the kept views and keeps each element's number, nor that a sketch rests on the shaping point it serves, none of them built yet. The Tasks up to #4064 explain sketches as they build them, and #4081 the views a person keeps."
+        - anchor:
+            kind: record
+            value: product-development:DEC-008#8
+          reason: "The README says what the check finds in what is placed, inside a new view and in the open page, and the pictures the check writes, but not what it finds of kept and retired views and of a redraw's, nor the command that writes a saved sketch's pictures, none of them built yet. #4091 explains a redraw and #4081 the views a person keeps and that command, each as it builds it."
