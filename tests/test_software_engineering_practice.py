@@ -17,7 +17,9 @@ and the document's contract `test_software_engineering_practice_documents.py`'s.
 
 from __future__ import annotations
 
+import errno
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -535,7 +537,8 @@ def _state(repo: AdopterRepo) -> tuple[str, str, bytes]:
 
 def test_the_query_changes_nothing_and_leaves_no_copy(adopter: AdopterRepo) -> None:
     """The working tree, the index and HEAD stay as they were, and a copy a killed run left
-    goes with the next run."""
+    goes with the next run. No empty folder stays either: `pkit workspace clean` keeps a
+    worktree for a folder named after a capability."""
     _declare(adopter)
     runs = adopter.root / ".agent-workspace" / "software-engineering" / "pages-runs"
     stale = runs / "999999999"
@@ -544,8 +547,47 @@ def test_the_query_changes_nothing_and_leaves_no_copy(adopter: AdopterRepo) -> N
     before = _state(adopter)
     stale.mkdir(parents=True)
     answer(adopter, "--commit", "HEAD", "src/uncommitted.py")
-    assert list(runs.iterdir()) == []
+    assert not runs.parent.exists()
+    assert runs.parent.parent.is_dir()
     assert _state(adopter) == before
+
+
+def test_the_query_leaves_what_others_keep_beside_its_folder(adopter: AdopterRepo) -> None:
+    beside = ".agent-workspace/software-engineering/kept.txt"
+    adopter.write({beside: "another's\n"})
+    answer(adopter, "--commit", "HEAD")
+    folder = (adopter.root / beside).parent
+    assert [path.name for path in folder.iterdir()] == ["kept.txt"]
+
+
+@pytest.mark.parametrize(
+    ("made", "code"),
+    [
+        pytest.param(f"pages-runs/{os.getpid()}", errno.ENOENT, id="the parent is gone"),
+        pytest.param(f"pages-runs/{os.getpid()}", errno.EINVAL, id="the parent is going, on macOS"),
+        pytest.param("pages-runs", errno.EEXIST, id="another run made the parent, now gone"),
+    ],
+)
+def test_a_run_that_ends_as_another_starts_does_not_stop_it(
+    adopter: AdopterRepo, monkeypatch: pytest.MonkeyPatch, made: str, code: int
+) -> None:
+    """The run that ends removes the shared folders just as the other makes `made`, which the
+    system then refuses with `code`."""
+    shared = adopter.root / ".agent-workspace" / "software-engineering"
+    make = os.mkdir
+    refused: list[Path] = []
+
+    def mkdir(path: Any, *args: Any, **kwargs: Any) -> None:
+        folder = Path(path)
+        if not refused and folder == shared / made and folder.parent.is_dir():
+            shutil.rmtree(shared)
+            refused.append(folder)
+            raise OSError(code, os.strerror(code), str(folder))
+        make(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "mkdir", mkdir)
+    assert answer(adopter, "--commit", "HEAD")["outcome"] == "resolved"
+    assert refused == [shared / made]
 
 
 @pytest.mark.parametrize(

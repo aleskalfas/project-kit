@@ -3,6 +3,9 @@
 - **The folder** lies under the capability's name (COR-046), in a folder of the command's
   own, and is named for the run's process. It is removed when the run ends, and each run
   first removes the folders that runs no longer running left there (`Workspace`).
+- **The folders above it** go with it once empty, up to the capability's: `pkit workspace
+  clean` takes a folder of a capability's name for its lasting state, and keeps the
+  worktree that holds one.
 - **A copy of a commit** holds every file of its tree (`copy_of`), but those a confined
   session may not write and the command does not read (`_lib.left_out`). It is written
   through an index of its own, so the repository's index, its working tree and its refs
@@ -17,6 +20,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import subprocess
@@ -38,6 +42,9 @@ _COPY_CONFIGURATION = (
     f"core.hooksPath={os.devnull}",
 )
 
+#: How often a run makes its folder again where another run, ending, removed those above it.
+_ATTEMPTS = 10
+
 
 class Workspace:
     """The run's own folder under `kind`, the folder of its command's runs. `read` is the
@@ -53,16 +60,31 @@ class Workspace:
         self._clear_stale()
         if self.folder.exists():
             shutil.rmtree(self.folder)
-        self.folder.mkdir(parents=True)
+        self._make_folder()
         return self
 
     def __exit__(self, *_exc: object) -> None:
         shutil.rmtree(self.folder, ignore_errors=True)
+        # Removing a folder that another run or a person still uses fails, and leaves it.
+        with contextlib.suppress(OSError):
+            self.runs.rmdir()
+            self.runs.parent.rmdir()
+
+    def _make_folder(self) -> None:
+        for _ in range(_ATTEMPTS - 1):
+            # The clash comes as more than a missing folder: as one that exists, where the
+            # parent went once found, and on macOS as an invalid argument.
+            with contextlib.suppress(OSError):
+                self.folder.mkdir(parents=True)
+                return
+        self.folder.mkdir(parents=True)
 
     def _clear_stale(self) -> None:
-        if not self.runs.is_dir():
+        try:
+            folders = list(self.runs.iterdir())
+        except FileNotFoundError:
             return
-        for folder in self.runs.iterdir():
+        for folder in folders:
             if folder.is_dir() and not _running(folder.name):
                 shutil.rmtree(folder, ignore_errors=True)
 
