@@ -404,7 +404,7 @@ def test_a_folder_outside_the_sketchers_place_or_through_a_link_is_refused(
     here: World, tmp_path: Path
 ) -> None:
     elsewhere = tmp_path / "elsewhere"
-    shutil.copytree(here.root / FOLDER, elsewhere)
+    shutil.copytree(here.root / FOLDER, elsewhere, ignore=shutil.ignore_patterns("__pycache__"))
     link = (here.root / FOLDER).with_name("link")
     link.symlink_to(elsewhere)
     for given in (elsewhere, link, Path(FOLDER).parent, Path(FOLDER) / ".." / ".." / ".."):
