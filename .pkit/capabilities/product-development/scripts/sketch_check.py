@@ -90,9 +90,8 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
         )
     folder = sketch_folder.read(ctx.root, Path(args.source))
     asked = sketch_asked.read(seen.held, named.product, data)
-    pictures = sketch_pictures.cleared(ctx.root / folder.rel)
+    sketch_pictures.place(ctx.root / folder.rel)  # Refused before the page is opened, not after.
     checked = sketch_whole_check.check(ctx.root, folder, request_id, asked, starts[-1])
-    sketch_pictures.write(pictures, checked.opened.pictures)
     wrong = checked.findings
     for each in wrong:
         ctx.say(each.text())
@@ -102,6 +101,8 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
         if wrong
         else f"Nothing wrong was found in `{folder.page_rel}`, held to `{request_id}`."
     )
+    # Once the findings are said, so that no failure to write a picture hides them.
+    sketch_pictures.write(ctx.root / folder.rel, checked.opened.pictures)
     for line in _of_the_opening(checked.opened, f"{folder.rel}/{sketch_pictures.FOLDER}"):
         ctx.say(line)
     return acting.REFUSED if wrong else acting.DONE

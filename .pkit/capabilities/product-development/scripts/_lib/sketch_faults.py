@@ -42,13 +42,12 @@ HAND_BACK = "hand-back"
 
 #: An error a script raises.
 RAISES = "raises"
-#: A part, or an annotation the request asks for, that is seen in no state, or a page that shows no
-#: drawing.
+#: A part, or an annotation the request asks for, that is seen in no state.
 UNSEEN = "unseen"
 #: Lettering too small to read.
 LETTERING = "lettering"
 #: A state a view declares and draws nothing in, one a part names and its view does not declare, and
-#: one that cannot be shown.
+#: one that cannot be shown, such as where the page shows no drawing.
 STATE = "state"
 #: What the page tried to reach, or where it tried to go.
 REACHES = "reaches"

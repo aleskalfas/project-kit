@@ -42,7 +42,7 @@ MORNING = datetime(2026, 12, 11, 9, 0, tzinfo=timezone(timedelta(hours=1)))
 LIB_NAMES = (
     *("acting", "backbone", "browser", "checks", "fingerprint", "holding", "ids"),
     *("sketch_alone", "sketch_limits", "sketch_opening", "sketch_page", "sketch_planted"),
-    *("sketch_states", "writes"),
+    *("sketch_states", "sketch_whole_check", "writes"),
 )
 
 #: The commands, by their scripts' names.

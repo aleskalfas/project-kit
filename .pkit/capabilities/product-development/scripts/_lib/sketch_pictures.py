@@ -1,7 +1,8 @@
 """The pictures the check writes for a sketcher to look at (DEC-007 point 8; DEC-008 point 8), PNGs
 in `pictures/` of the sketcher's own folder, in place of those of an earlier run: one of each state,
-numbered in the order they were shown, and one of each new view beside those it followed. Their
-names are made here, from what the page calls its states."""
+numbered in the order they were shown, and one of each new view beside those it followed, numbered
+in the page's order. Their names are made here, from what the page calls its states and its views.
+Two of those may read alike in a file's name, so the number is what keeps the names apart."""
 
 from __future__ import annotations
 
@@ -39,28 +40,31 @@ def of_state(number: int, state: State, png: bytes) -> Picture:
     return Picture(f"{number:02d}-{named[:LONGEST]}.png", png)
 
 
-def of_view(code: str, png: bytes) -> Picture:
-    """The picture of the new view whose code is `code`, such as `view-vw-001-el-004-a.png`."""
-    return Picture(f"view-{_plain(code)[:LONGEST]}.png", png)
+def of_view(number: int, code: str, png: bytes) -> Picture:
+    """The picture of the page's `number`th new view, whose code is `code`, such as
+    `view-02-vw-001-el-004-a.png`."""
+    return Picture(f"view-{number:02d}-{_plain(code)[:LONGEST]}.png", png)
 
 
-def cleared(folder: Path) -> Path:
-    """The folder of the pictures in the sketcher's `folder`, those of an earlier run removed from
-    it. Raises Refused where it is reached through a link, or is no folder."""
+def place(folder: Path) -> Path:
+    """Where the pictures lie in the sketcher's `folder`. Raises Refused where it is reached through
+    a link, or is no folder."""
     pictures = folder / FOLDER
     if pictures.is_symlink() or (pictures.exists() and not pictures.is_dir()):
         raise Refused(f"`{FOLDER}` in the sketcher's folder is no folder of its own: remove it")
-    for each in pictures.glob("*.png"):
-        each.unlink()
     return pictures
 
 
 def write(folder: Path, pictures: Sequence[Picture]) -> None:
-    """Write `pictures` in `folder`, one `cleared` gave, none over what lies there."""
+    """Write `pictures` in their place in the sketcher's `folder`, once those of an earlier run are
+    removed from it. Raises Refused as `place` does."""
+    into = place(folder)
+    for earlier in into.glob("*.png"):
+        earlier.unlink()
     if pictures:
-        folder.mkdir(exist_ok=True)
+        into.mkdir(exist_ok=True)
     for each in pictures:
-        with (folder / each.name).open("xb") as out:
+        with (into / each.name).open("xb") as out:
             out.write(each.png)
 
 

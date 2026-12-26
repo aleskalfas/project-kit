@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import re
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -560,10 +560,10 @@ def test_a_new_view_is_pictured_beside_those_it_followed(opens: Any) -> None:
     came = opens(drawing, new=new)
     assert found(came) == []
     sizes = {each.name: size_of(each.png) for each in came.pictures}
-    assert {f"view-{CODE}.png", f"view-{second}.png"} <= set(sizes)
+    assert {f"view-01-{CODE}.png", f"view-02-{second}.png"} <= set(sizes)
     # Alone with the room around it, and beside the other.
-    assert sizes[f"view-{CODE}.png"] == (280, 180)
-    assert sizes[f"view-{second}.png"][0] > 2 * 200
+    assert sizes[f"view-01-{CODE}.png"] == (280, 180)
+    assert sizes[f"view-02-{second}.png"][0] > 2 * 200
     assert came.could_not_be_pictured == ("vw-009-el-001-a",)
 
 
@@ -616,15 +616,23 @@ STREET = [
 ]
 
 
-def rehearsed(here: World, elements: list[tuple[str, int]], name: str) -> pd.Run:
-    """The check, through the command, of the page `name`, drawn for a request for `elements`."""
+def rehearsed(
+    here: World,
+    elements: list[tuple[str, int]],
+    name: str,
+    recoded: Mapping[str, str] | None = None,
+) -> pd.Run:
+    """The check, through the command, of the page `name`, drawn for a request for `elements`, each
+    view whose code is in `recoded` given the code it holds there."""
     named = [f"el-{at:03d}-{each}" for at, (each, held) in enumerate(elements, 1) if not held]
     request = asked(here, "sketch", named, product=CART)
-    return again(here, request, name)
+    return again(here, request, name, recoded)
 
 
-def again(here: World, request: str, name: str) -> pd.Run:
+def again(here: World, request: str, name: str, recoded: Mapping[str, str] | None = None) -> pd.Run:
     text = (PAGES / name).read_text(encoding="utf-8")
+    for code, other in (recoded or {}).items():
+        text = text.replace(code, other)
     codes = sorted(set(re.findall(r'data-view="([^"]+)"', text)))
     told = "".join(f"  {code}: {{shows: As drawn}}\n" for code in codes)
     head = "pkit_schema: product-development:sketch-hand-back\nschema_version: 1\n"
@@ -664,8 +672,8 @@ def test_the_rehearsals_dial_is_found_too_small_and_the_mended_one_passes(
         "03-control-panel--brewing.png",
         "04-control-panel--pressure-dial--at-rest.png",
         "05-control-panel--pressure-dial--under-pressure.png",
-        "view-vw-001-el-001-a.png",
-        "view-vw-001-el-002-a.png",
+        "view-01-vw-001-el-001-a.png",
+        "view-02-vw-001-el-002-a.png",
     ]
     assert all(size_of((pictures / each).read_bytes()) for each in names)
 
@@ -678,6 +686,70 @@ def test_the_rehearsals_street_scene_passes(
     done = rehearsed(here, STREET, "coffee-cart-street.html")
     assert done.code == 0, done.out
     assert "opened in" in done.out and "3 states" in done.out
+
+
+@pytest.mark.usefixtures("needs_a_browser")
+def test_views_whose_wrong_codes_read_alike_are_each_pictured_and_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = product(tmp_path, monkeypatch, STREET, CART)
+    recoded = {
+        "vw-001-el-001-a": "дома",
+        "vw-001-el-002-a": "тележка",
+        "vw-001-el-003-a": "view_a",
+        "vw-001-el-004-a": "view-a",
+    }
+
+    done = rehearsed(here, STREET, "coffee-cart-street.html", recoded)
+
+    assert done.code == 1 and "opened in" in done.out
+    assert all(f"`{code}`" in done.out for code in recoded.values()), done.out
+    pictures = here.root / FOLDER / "pictures"
+    assert sorted(each.name for each in pictures.glob("view-*")) == [
+        "view-01-unnamed.png",
+        "view-02-unnamed.png",
+        "view-03-view-a.png",
+        "view-04-view-a.png",
+    ]
+
+
+def test_a_check_that_is_interrupted_leaves_the_earlier_pictures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = product(tmp_path, monkeypatch, STREET, CART)
+    earlier = here.root / FOLDER / "pictures" / "01-as-it-loads.png"
+    earlier.parent.mkdir(parents=True)
+    earlier.write_bytes(b"earlier")
+
+    def interrupted(*_: Any) -> Any:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pd.LIB["sketch_whole_check"], "check", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        rehearsed(here, STREET, "coffee-cart-street.html")
+    assert earlier.read_bytes() == b"earlier"
+
+
+def test_what_was_found_is_said_though_the_pictures_cannot_be_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pictures' folder becomes a link while the page is checked, which is refused again."""
+    monkeypatch.setattr(browser, "KNOWN", ())
+    here = product(tmp_path, monkeypatch, STREET, CART)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "kept.png").write_bytes(b"kept")
+    check = pd.LIB["sketch_whole_check"].check
+
+    def linked_meanwhile(*given: Any) -> Any:
+        (here.root / FOLDER / "pictures").symlink_to(elsewhere)
+        return check(*given)
+
+    monkeypatch.setattr(pd.LIB["sketch_whole_check"], "check", linked_meanwhile)
+    recoded = {"vw-001-el-003-a": "view_a"}
+    done = rehearsed(here, STREET, "coffee-cart-street.html", recoded)
+    assert done.code == 1 and "`view_a`" in done.out and "to mend" in done.out
+    assert "pictures" in done.err and (elsewhere / "kept.png").exists()
 
 
 def test_pictures_are_written_through_no_link(

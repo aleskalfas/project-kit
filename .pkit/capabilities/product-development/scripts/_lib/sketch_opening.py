@@ -161,7 +161,7 @@ class _Run:
             return
         bench = sketch_alone.Bench(started, [each.message for each in self.faults])
         placed = {view.code: view for view in self.views}
-        for view in reversed(self.views):
+        for number, view in reversed(list(enumerate(self.views, 1))):
             came = bench.open(view)
             self.alone.append(view.code)
             self.faults += came.faults
@@ -173,7 +173,7 @@ class _Run:
             others = [each for each in beside if each is not None]
             png = sketch_beside.picture(started, [view, *others]) if others else came.picture
             if png is not None:
-                self.pictures.append(sketch_pictures.of_view(view.code, png))
+                self.pictures.append(sketch_pictures.of_view(number, view.code, png))
 
     def _placed(self, code: str) -> Alone | None:
         """The view `code` where the page places it, though it is not new."""
