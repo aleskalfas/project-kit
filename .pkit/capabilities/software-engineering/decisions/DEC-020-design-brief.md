@@ -6,7 +6,7 @@ date: 2026-12-23
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** where the pieces of new work would share a main choice of the system that is open, or the work replaces one, the architect first writes a *design brief*: one to three pages, with simple pictures where they help, saying what is built, how, on which technology and why. The first page is enough to decide from; the rest holds the details. The brief is an architecture record, so its choices bind the pieces. The person always accepts it themselves, and only then is the work sliced. They are not asked to approve each piece's design, and get a short summary at the end. They still approve plans, merges and closes ("The cost").
+**In plain terms:** where the pieces of new work would share a main choice of the system that is open, or the work changes one an earlier brief made, the architect first writes a *design brief*: one to three pages, with one main picture and others where they help, saying what is built, how, on which technology and why. The first page is enough to decide from; the rest holds the details. The brief is an architecture record, so its choices bind the pieces. The person always accepts it themselves, and only then is the work sliced. They are not asked to approve each piece's design, and get a short summary at the end. They still approve plans, merges and closes ("The cost").
 
 Say one repository is to publish results that another reads. One point chooses pinned releases of plain tables over a shared database, because a reviewer can read every changed row. The person accepts. Halfway through, the releases prove too slow. The architect writes a new brief that replaces the first, and the person accepts it.
 
@@ -16,7 +16,7 @@ The person wants to steer the design of new work without approving each piece. A
 
 ## Decision
 
-**Where a work's pieces would share an open main choice, or a work changes a main choice of a standing brief, it starts with one design brief: an architecture record of one to three A4 pages up to its Implications, whose first page stands on its own, with as many pictures as the problem needs, that holds the main choices, each with its reason. The architect writes it, and the person alone accepts it, before the work is sliced or anything is built on it.**
+**Where a work's pieces would share an open main choice, or a work changes a main choice of a standing brief, it starts with one design brief: an architecture record of one to three A4 pages up to its Implications, whose first page stands on its own, with a main picture and any others the problem needs, that holds the main choices, each with its reason. The architect writes it, and the person alone accepts it, before the work is sliced or anything is built on it.**
 
 *The work* is what DEC-060 plans together, a *piece* is a piece of work ([software-engineering:DEC-006-development-process] point 1), and *the person* is whoever approves the plan.
 
@@ -47,7 +47,7 @@ The foundation's other architectural choices are points too. A main choice alway
 
 ### 3. The pictures
 
-- **As many as the problem needs.** The main picture shows the system, its main parts and what they talk to. Another is added only where it shows something the words explain poorly, such as how data moves, what happens in what order, or a layout before and after. None uses a formal notation.
+- **One, and as many more as the problem needs.** The main picture shows the system, its main parts and what they talk to. Another is added only where it shows something the words explain poorly, such as how data moves, what happens in what order, or a layout before and after. None uses a formal notation.
 - **Drawn by hand, by default.** The architect writes the shapes as SVG, by a short guide software-engineering ships with two examples.
 - **Started from copies.** The architect can create no file, so whoever dispatches it, the *dispatcher*, stamps the record, fills it from the brief's template, and copies an example beside it for each picture the architect asks for, where the architect may edit ([pkit:COR-024]).
 - **Looked at before the person does.** The architect cannot see how a picture looks. So the dispatcher opens each, and sends them back at most once, only for a fault that needs no taste to see: cut or overlapping text, a missing label, an arrow to nothing. It tells the person of any fault left, or that it could not look.
@@ -111,6 +111,7 @@ Today only the merges can go, at COR-072's level *land* and above, once the comp
   - **Step 5 of [project-management:DEC-029-project-manager-agent-shape]:** *Where software-engineering is installed, the plan carries the line "Design brief: yes" or "Design brief: no, because …".* DEC-029 step 3 and [project-management:DEC-059-topology-of-seats] point 7 restate DEC-060's trigger, and follow it as edited.
   - **[project-management:DEC-006-state-machine-and-cascade],** "Closure cascade": *Where software-engineering is installed and the work has a design brief, the agent posts the work's summary before it prompts for the close of its EPIC.*
   - **software-engineering's own DEC-006, point 9:** *A choice the work sets out to replace counts as open where its pieces would share the new one (DEC-060 point 1), and one design brief holds the main choices, a point for each.*
+  - **[software-engineering:DEC-016-technology-choices] point 2,** "The gate": *A library that is a main choice of a design brief is decided by the brief, which only the person accepts, so the chooser approves none such.*
   - **[software-engineering:DEC-003-purpose],** its list of how each part works: *Work that settles or changes a shared main choice starts with a design brief, an architecture record the person alone accepts ([software-engineering:DEC-020]).*
 - **Accepting this record** is the person's, since it settles who accepts a record (COR-072 point 7).
 - **Work, each Task citing this record:**
