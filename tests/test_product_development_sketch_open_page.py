@@ -19,7 +19,7 @@ import pytest
 
 from tests import product_development_world as pd
 from tests.product_development_world import World
-from tests.test_product_development_browser import real_browser_in, size_of
+from tests.test_product_development_browser import real_browser_in, shared_browser_in, size_of
 from tests.test_product_development_sketch_check import (
     CODES,
     FOLDER,
@@ -41,10 +41,8 @@ PAGES = Path(__file__).parent / "fixtures" / "product-development"
 @pytest.fixture(scope="module")
 def shared(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
     """A real browser that works here, for the whole module."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(browser, "WHOLE_SECONDS", 1800.0)
-        with real_browser_in(tmp_path_factory.mktemp("project"), browser) as started:
-            yield started
+    with shared_browser_in(tmp_path_factory.mktemp("project"), browser) as started:
+        yield started
 
 
 @pytest.fixture(autouse=True)
