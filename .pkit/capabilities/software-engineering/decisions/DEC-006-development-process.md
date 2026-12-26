@@ -95,7 +95,7 @@ A change that touches no code, such as one to documents alone, gives no reason.
 
 ### 9. A new project or component starts from a foundation
 
-A new project or component, or work whose pieces would share a choice nothing settles, starts from a foundation ([project-management:DEC-060-foundation-before-slices]): accepted records of the shared architectural choices, then a walking skeleton, which is a piece of work like any other, with the first tests. A person accepts the records, and the conventions the skeleton writes into the corpus, as DEC-004 decides. This process adds no second foundation.
+A new project or component, or work whose pieces would share a choice nothing settles, starts from a foundation ([project-management:DEC-060-foundation-before-slices]): accepted records of the shared architectural choices, then a walking skeleton, which is a piece of work like any other, with the first tests. A choice the work sets out to replace counts as open where its pieces would share the new one ([project-management:DEC-060] point 1), and one design brief holds the main choices, a point for each (refinement per [software-engineering:DEC-020-design-brief]). A person accepts the records, and the conventions the skeleton writes into the corpus, as DEC-004 decides. This process adds no second foundation.
 
 ### 10. How the process reaches the builder and the reviewers
 
