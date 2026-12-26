@@ -1,8 +1,8 @@
 """The product researcher ([product-development:DEC-003-product-research] point 4): its tool
 access, and the permission fragment that holds its shell to its one save.
 
-**Its tool access.** The researcher is granted its tools, read through the agents area's
-reader, `.pkit/agents/tool_access.py`, as the deploy and the runner read it:
+**Its tool access.** The researcher is granted its tools
+(`tests/product_development_agents.py`, as all below):
 
 - the grant is the web tools, the shell and the tool that writes a whole file, each
   whole;
@@ -12,8 +12,7 @@ reader, `.pkit/agents/tool_access.py`, as the deploy and the runner read it:
 
 **The deny.** The capability's privilege-catalog fragment defines
 `product-development:beyond-research-save`, and its grants fragment denies it to
-`agent:product-researcher`. Through the decision core the hook and the CLI share, with the
-project's model and catalog as `load_model` and `load_catalog` compose them:
+`agent:product-researcher`:
 
 - the deny binds on every other command, on the save with any other word, and on the
   save with a redirection reading or writing a file;
@@ -25,20 +24,11 @@ project's model and catalog as `load_model` and `load_catalog` compose them:
 
 from __future__ import annotations
 
-import importlib.util
-from pathlib import Path
-from types import ModuleType
-from typing import Any
-
 import pytest
 
-REPO = Path(__file__).resolve().parents[1]
-READER = REPO / ".pkit" / "agents" / "tool_access.py"
-DECIDE = REPO / ".pkit" / "permissions" / "decide.py"
-CLAUDE_CODE = REPO / ".pkit" / "adapters" / "claude-code"
-CAPABILITY = REPO / ".pkit" / "capabilities" / "product-development"
-RESEARCHER = CAPABILITY / "agents" / "product-researcher.md"
-SUBJECT = "agent:product-researcher"
+from tests import product_development_agents as agents
+
+RESEARCHER = "product-researcher"
 PRIVILEGE = "product-development:beyond-research-save"
 FOLDER = ".agent-workspace/product-development/research"
 
@@ -121,95 +111,33 @@ REDIRECTIONS = (
 )
 
 
-def _load(path: Path, name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 # --- its tool access ------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="module")
-def reader() -> ModuleType:
-    return _load(READER, "tool_access_of_the_product_researcher")
-
-
-@pytest.fixture(scope="module")
-def access(reader: ModuleType) -> Any:
-    return reader.tool_access(RESEARCHER.read_text(encoding="utf-8"))
-
-
-def test_the_researcher_is_granted_its_tools(reader: ModuleType, access: Any) -> None:
-    assert access.form == reader.GRANT
-
-
-def test_the_grant_is_the_one_its_record_decides(access: Any) -> None:
-    assert {entry.tool for entry in access.entries} == GRANTED
-    assert all(entry.argument is None for entry in access.entries)
+def test_the_grant_is_the_one_its_record_decides() -> None:
+    assert agents.granted_whole(RESEARCHER) == GRANTED
 
 
 @pytest.mark.parametrize("tool", [tool for tools in WITHHELD.values() for tool in tools])
-def test_the_researcher_lacks_each_tool_it_is_withheld(
-    reader: ModuleType, access: Any, tool: str
-) -> None:
-    assert reader.lacks(access, tool)
+def test_the_researcher_lacks_each_tool_it_is_withheld(tool: str) -> None:
+    assert agents.lacks(RESEARCHER, tool)
 
 
-def test_the_researcher_lacks_every_tool_of_a_connected_server(access: Any) -> None:
-    assert not [entry for entry in access.entries if entry.tool.startswith("mcp__")]
-
-
-def test_the_researcher_lacks_every_other_tool_the_adapter_knows(
-    reader: ModuleType, access: Any
-) -> None:
-    declaration = reader.read_declaration(CLAUDE_CODE)
-    assert declaration is not None
-    known = declaration.known_tools
+def test_the_researcher_lacks_every_other_tool_the_adapter_knows() -> None:
+    known = agents.known_tools()
     assert sorted(GRANTED - known) == []
-    assert sorted(t for t in known - GRANTED if not reader.lacks(access, t)) == []
+    assert sorted(t for t in known - GRANTED if not agents.lacks(RESEARCHER, t)) == []
     assert sorted(t for tools in WITHHELD.values() for t in tools if t not in known) == []
 
 
 # --- the deny -------------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="module")
-def decide_mod() -> ModuleType:
-    return _load(DECIDE, "product_development_decide_under_test")
-
-
-@pytest.fixture(scope="module")
-def catalog(decide_mod: ModuleType) -> dict[str, Any]:
-    return decide_mod.load_catalog(str(REPO))
-
-
-@pytest.fixture(scope="module")
-def model(decide_mod: ModuleType, catalog: dict[str, Any]) -> dict[str, Any]:
-    return decide_mod.load_model(str(REPO), catalog)
-
-
-def _decided(
-    decide_mod: ModuleType,
-    model: dict[str, Any],
-    catalog: dict[str, Any],
-    command: str,
-    subject: str = SUBJECT,
-) -> tuple[str, str]:
-    request = {"type": "bash", "command": command, "cwd": str(REPO), "subject": subject}
-    return decide_mod.decide(model, catalog, request)
-
-
-def test_the_fragment_defines_the_privilege_and_denies_it_to_the_researcher(
-    decide_mod: ModuleType, catalog: dict[str, Any]
-) -> None:
-    assert PRIVILEGE in catalog["privileges"]
-    grants = decide_mod.load_yaml(str(CAPABILITY / "permissions" / "grants.yaml"))["grants"]
-    assert grants == [
+def test_the_fragment_defines_the_privilege_and_denies_it_to_the_researcher() -> None:
+    assert PRIVILEGE in agents.defined_privileges()
+    assert agents.grants_of(RESEARCHER) == [
         {
-            "subject": SUBJECT,
+            "subject": "agent:product-researcher",
             "privilege": f"[privilege-catalog:{PRIVILEGE}]",
             "effect": "deny",
         }
@@ -217,27 +145,21 @@ def test_the_fragment_defines_the_privilege_and_denies_it_to_the_researcher(
 
 
 @pytest.mark.parametrize("command", [*OTHERS, *REDIRECTIONS])
-def test_the_deny_binds_on_every_other_command_and_redirection(
-    decide_mod: ModuleType, model: dict[str, Any], catalog: dict[str, Any], command: str
-) -> None:
-    decision, reason = _decided(decide_mod, model, catalog, command)
+def test_the_deny_binds_on_every_other_command_and_redirection(command: str) -> None:
+    decision, reason = agents.answered(RESEARCHER, command)
     assert decision == "deny", reason
     assert PRIVILEGE in reason
 
 
 @pytest.mark.parametrize("command", SAVES)
-def test_the_deny_binds_on_none_of_the_researcher_s_saves(
-    decide_mod: ModuleType, model: dict[str, Any], catalog: dict[str, Any], command: str
-) -> None:
-    decision, reason = _decided(decide_mod, model, catalog, command)
+def test_the_deny_binds_on_none_of_the_researcher_s_saves(command: str) -> None:
+    decision, reason = agents.answered(RESEARCHER, command)
     assert decision != "deny", reason
 
 
 @pytest.mark.parametrize("command", [OTHERS[0], OTHERS[4], REDIRECTIONS[0]])
-def test_the_deny_binds_on_no_other_subject(
-    decide_mod: ModuleType, model: dict[str, Any], catalog: dict[str, Any], command: str
-) -> None:
-    decision, reason = _decided(decide_mod, model, catalog, command, "agent:product-guide")
+def test_the_deny_binds_on_no_other_subject(command: str) -> None:
+    decision, reason = agents.answered("product-guide", command)
     # An allow's reason lists every privilege the command matches, this one
     # included, so only a deny that names it would show it binding here.
     assert not (decision == "deny" and PRIVILEGE in reason), (decision, reason)

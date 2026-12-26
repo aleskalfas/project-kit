@@ -1,25 +1,34 @@
 schema_version: 1
 
-# product-development's privilege-catalog fragment (ADR-021): the privilege that recognizes
-# every shell segment but the product researcher's one save, merged as
-# `product-development:beyond-research-save` (product-development DEC-003 point 4; DEC-005
-# point 4).
+# product-development's privilege-catalog fragment (ADR-021): for each agent whose shell the
+# capability holds to its own commands, the privilege that recognizes every other shell
+# segment. A redirection's words are the segment's own, so one reading or writing a file
+# is recognized; one that writes no file, such as `2>&1`, is removed before a segment is
+# read, so it is no segment's word. The capability answers to `pkit product` and to
+# `pkit product-development` alike. The grants fragment denies each privilege to its one
+# agent, so the deny binds wherever the project turned the permission hook on. Neither is
+# a guardrail (the loader refuses one in a fragment), and neither means anything to any
+# other subject, since only the grant denies it.
+#
+# `beyond-research-save` (product-development DEC-003 point 4; DEC-005 point 4).
 #
 # The researcher runs through its shell only
 # `pkit product research add <id> --from .agent-workspace/product-development/research/<file>`,
 # one plain line, where the id names a principle, such as `habits-lab--pri-007`, a
 # factor of a product, such as `bike-repair--fa-003`, or an exploration of a
 # product, such as `bike-repair--ex-002-battery-failures`: lower-case words joined by
-# single hyphens, its parts by two. The capability answers to `pkit product` and to
-# `pkit product-development` alike. The privilege recognizes each segment that is anything
-# else: another command, that command with other words, and that command with a
-# redirection reading or writing a file, since a redirection's words are the segment's own.
-# The capability's grants fragment denies it to `agent:product-researcher`, so the deny
-# binds wherever the project turned the permission hook on. A redirection that writes no
-# file, such as `2>&1`, is removed before a segment is read, so it is no segment's word.
+# single hyphens, its parts by two. The privilege recognizes each segment that is anything
+# else.
 #
-# It is no guardrail (the loader refuses one in a fragment), and it means nothing to any
-# other subject, since only the grant denies it.
+# `beyond-sketch-check-and-save` (product-development DEC-007 point 10).
+#
+# The sketcher runs through its shell only
+# `pkit product sketch check <request> --from .agent-workspace/product-development/sketches/<folder>`
+# and `pkit product sketch add` with the same words, each one plain line, where the id is a
+# sketch request's, such as `cafe--rq-001-evening-queue`, and the folder is one right inside
+# the folder kept for sketches, its name of letters, digits, dots, underscores and hyphens,
+# beginning with a letter or a digit, with or without a slash at its end. The privilege
+# recognizes each segment that is anything else.
 privileges:
   beyond-research-save:
     description: >-
@@ -32,3 +41,14 @@ privileges:
     recognize:
       bash:
         - pattern: '^(?!pkit (?:product|product-development) research add [a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:(?:pri|fa)-[0-9]{3,}|ex-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*) --from (?:\./)?\.agent-workspace/product-development/research/[A-Za-z0-9][A-Za-z0-9._-]*$)'
+  beyond-sketch-check-and-save:
+    description: >-
+      Any shell segment but the product sketcher's check of its page and its save,
+      `pkit product sketch check <request> --from .agent-workspace/product-development/sketches/<folder>`
+      and `pkit product sketch add` with the same words, for the id of a sketch request,
+      each written as one plain line with no other word and no redirection: every other
+      command, and those two with any other word, such as a redirection reading or writing
+      a file (product-development DEC-007 point 10).
+    recognize:
+      bash:
+        - pattern: '^(?!pkit (?:product|product-development) sketch (?:check|add) [a-z][a-z0-9]*(?:-[a-z0-9]+)*--rq-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)* --from (?:\./)?\.agent-workspace/product-development/sketches/[A-Za-z0-9][A-Za-z0-9._-]*/?$)'
