@@ -1,0 +1,34 @@
+# The limits a picture taken from a page is held to (product-development DEC-010 point 3), in the
+# one place that states them: the commands and the README read them here. They change here alone.
+# A megabyte is a million bytes.
+
+# How long one call has, everything it does included. A harness gives a command nobody watches two
+# minutes. A picture not reached by then is named.
+call-seconds: 100
+
+received:
+  # The most a picture's file, and a page's markup, may weigh, counted as the bytes arrive.
+  picture-megabytes: 20
+  page-megabytes: 5
+  # How many redirects are followed.
+  redirects: 3
+  # How long a site may say nothing before it is given up, so that one dead site does not use up the
+  # whole call.
+  silent-seconds: 15
+  # How many of the sizes a page gives of one picture are tried, the largest first, where what came
+  # is too heavy, holds too many pixels, or is no picture.
+  sizes-tried: 3
+  # How long the reading of a page's markup may take, once it came.
+  reading-seconds: 10
+
+# The most pixels a picture may hold, read from its file before it is unpacked, and how long it may
+# take to unpack one and write it anew.
+unpacked:
+  megapixels: 50
+  seconds: 20
+
+# What is kept: the longer side in pixels, to which a larger picture is made smaller and a smaller
+# one never larger, and the weight of its file.
+kept:
+  longer-side: 2000
+  megabytes: 1
