@@ -22,11 +22,13 @@ its former names, its mark and what it stands for, its purpose, how it works, it
 it contains, its history, the shaping points and product choices that name it, and the sketch
 requests that do, each with its behaviour notes naming it, found by its number whatever name the id
 gives, and each sketch and part that shows it (DEC-007 points 3 and 4), a product showing its
-element tree; a sketch request, with what it asks for, its states and each start of a sketcher on it
-(DEC-007 point 5), a product showing its open ones; or a sketch, with what it serves, its question,
-its behaviour notes, its parts and its versions (DEC-007 point 6), a product listing its own; with
-who judged a record and when, where it is a judgement, whether it needs a look, and the person's
-confirmation that it still holds, or that a verdict does, where they gave one; read-only."""
+element tree; a sketch request, with what it asks for, the version it redraws among it, its states
+and each start of a sketcher on it (DEC-007 point 5), a product showing its open ones; or a sketch,
+with what it serves, its question, its behaviour notes, those set aside among them, its parts, what
+its views show and its versions, each reason it needs a look by the name a request that redraws it
+answers it by (DEC-007 point 6), a product listing its own; with who judged a record and when, where
+it is a judgement, whether it needs a look, and the person's confirmation that it still holds, or
+that a verdict does, where they gave one; read-only."""
 
 from __future__ import annotations
 

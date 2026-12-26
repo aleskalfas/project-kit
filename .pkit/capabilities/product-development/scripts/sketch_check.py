@@ -76,7 +76,7 @@ def run(args: argparse.Namespace, ctx: Context) -> int:
     handed = sketch_handed.read(ctx.root, seen.held, request, Path(args.source))
     folder = handed.folder
     sketch_pictures.place(ctx.root / folder.rel)  # Refused before the page is opened, not after.
-    checked = sketch_whole_check.check(ctx.root, folder, request.id, handed.asked, handed.start)
+    checked = sketch_whole_check.check(ctx.root, handed)
     wrong = checked.findings
     for each in wrong:
         ctx.say(each.text())
@@ -106,7 +106,8 @@ def _of_the_pictures(opened: Opened, pictures: str) -> Iterator[str]:
     if opened.could_not_be_pictured:
         codes = ", ".join(f"`{each}`" for each in opened.could_not_be_pictured)
         yield (
-            f"Not pictured beside a view that followed it, since the page does not hold it: "
+            f"Not pictured beside a view that followed it, since the page does not hold it, nor "
+            f"the version it redraws, if any: "
             f"{codes}."
         )
 

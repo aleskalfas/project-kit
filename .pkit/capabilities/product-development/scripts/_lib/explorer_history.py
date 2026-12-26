@@ -9,17 +9,21 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime, timezone
 from typing import Any
 
-from _lib import elements, ids, kinds, shaping, sketches
+from _lib import elements, ids, kinds, shaping, sketch_versions, sketches
 from _lib import sketch_requests as requests
 from _lib.model import Holdings
 from _lib.reading import as_list, as_mapping, as_text
 
-#: What can happen, beside a state an element or a request was put in, which is told by its name.
+#: What can happen, beside a state an element, a request or a sketch was put in, which is told by
+#: its name.
 WRITTEN = "written"
 CHANGED = "changed"
 ASKED = "asked"
+ASKED_AGAIN = "asked-again"
 STARTED = "started"
 DRAWN = "drawn"
+CONFIRMED = "confirmed"
+NOTE_SET_ASIDE = "note-set-aside"
 
 #: Where a thing stands whose file gives no moment that can be read: after all that do.
 _UNDATED = datetime.max.replace(tzinfo=timezone.utc)
@@ -107,11 +111,13 @@ def _requests(held: Holdings, product: str) -> Iterator[Event]:
         data = record.data
         states = shaping.states(data)
         made = [each for state in states for each in requests.MADE_IN.ids(state.entry)]
-        concerns = [*_named_by(held, data), *made]
+        concerns = [*_named_by(held, data), *requests.REDRAWS.ids(data), *made]
+        again = requests.redraws(data) is not None
+        asked_for = data.get(requests.ASKS if again else requests.QUESTION)
         for state in states:
             if state.name == requests.OPEN:
-                asked = {**state.entry, shaping.WHY: data.get(requests.QUESTION)}
-                yield _event(ASKED, request_id, asked, *concerns)
+                asked = {**state.entry, shaping.WHY: asked_for}
+                yield _event(ASKED_AGAIN if again else ASKED, request_id, asked, *concerns)
             elif state.name != requests.FULFILLED:  # What fulfilled it is told as the drawing.
                 yield _event(state.name, request_id, state.entry, *concerns)
         for start in requests.starts(data):
@@ -120,10 +126,16 @@ def _requests(held: Holdings, product: str) -> Iterator[Event]:
 
 
 def _named_by(held: Holdings, data: Mapping[str, Any]) -> list[str]:
-    """The elements the request `data` names, to draw or in a note, by their present ids."""
-    named = [*kinds.DRAWS.ids(data)]
+    """The elements the request `data` names, to draw, to change or in a note, by their present
+    ids."""
+    named = [*kinds.DRAWS.ids(data), *requests.drawn_anew(data)]
     for note in requests.notes(data):
         named += kinds.INVOLVES.ids(note)
+    return _held_of(held, named)
+
+
+def _held_of(held: Holdings, named: list[str]) -> list[str]:
+    """The present ids of the elements `named` that the location holds."""
     records = (held.element(each) for each in named)
     return [str(record.data["id"]) for record in records if record is not None]
 
@@ -131,14 +143,14 @@ def _named_by(held: Holdings, data: Mapping[str, Any]) -> list[str]:
 def _sketches(held: Holdings, product: str) -> Iterator[Event]:
     of_number = elements.by_number(held, product)
     for sketch_id, record in sketches.of_product(held, product).items():
+        yield from _decided(held, sketch_id, record.data)
+        purpose = sketch_versions.purpose_of(held, record.data)
         for version in sketches.versions(record.data):
-            request = sketches.request_of(held, version)
-            asked = request.data if request is not None else {}
             shown = (of_number.get(part.element or 0) for part in sketches.parts(version))
             entry = {
                 "by": version.get(requests.SKETCHER),
                 shaping.AT: version.get(shaping.AT),
-                shaping.WHY: asked.get(requests.QUESTION),
+                shaping.WHY: purpose.get(requests.QUESTION),
             }
             yield _event(
                 DRAWN,
@@ -148,3 +160,27 @@ def _sketches(held: Holdings, product: str) -> Iterator[Event]:
                 *(str(each.data["id"]) for each in shown if each is not None),
                 version=ids.version_cited(sketch_id, version.get(requests.NUMBER, "")),
             )
+
+
+def _decided(held: Holdings, sketch_id: str, data: Mapping[str, Any]) -> Iterator[Event]:
+    """What the person decided of the sketch `data` since it was drawn: that it is set aside or
+    taken up again, that it still holds, and that one of its behaviour notes is set aside."""
+    for state in shaping.states(data):
+        yield _event(state.name, sketch_id, state.entry)
+    for entry in map(as_mapping, as_list(data.get(sketches.CONFIRMATIONS))):
+        yield _event(CONFIRMED, sketch_id, {**entry, shaping.WHY: entry.get(sketches.BECAUSE)})
+    notes = {
+        note.get(requests.NUMBER): (str(request.data["id"]), note)
+        for request, note in sketch_versions.notes(held, sketches.versions(data))
+    }
+    for number, entry in sketch_versions.aside(data).items():
+        request_id, note = notes.get(number, (sketch_id, {}))
+        yield _event(
+            NOTE_SET_ASIDE,
+            sketch_id,
+            entry,
+            request_id,
+            *_held_of(held, kinds.INVOLVES.ids(note)),
+            note=number,
+            words=as_text(note.get(requests.WORDS)),
+        )

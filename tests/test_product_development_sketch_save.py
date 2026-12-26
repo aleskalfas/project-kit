@@ -193,7 +193,7 @@ def test_the_fingerprints_are_the_starts_though_an_element_changed_while_it_was_
     assert "soonest" not in page_of(here)
 
 
-def test_what_the_hand_back_holds_for_the_person_is_said_before_it_goes(here: World) -> None:
+def test_what_the_hand_back_holds_is_said_and_only_what_a_view_shows_is_kept(here: World) -> None:
     told = HAND_BACK.replace(
         "    shows: Two slots\n", "    shows: Two slots\n    undescribed:\n      - A clock\n"
     )
@@ -204,7 +204,13 @@ def test_what_the_hand_back_holds_for_the_person_is_said_before_it_goes(here: Wo
     assert done.code == 0, done.err
     for said in ("A clock", "An arrow to the slot", "time-picker"):
         assert said in done.out
-    assert "undescribed" not in (here.root / DATA).read_text(encoding="utf-8")
+    [version] = kept(here, DATA)["versions"]
+    assert version["views"]["vw-001-el-003-a"] == {"shows": "Two slots", "undescribed": ["A clock"]}
+    text = (here.root / DATA).read_text(encoding="utf-8")
+    assert "An arrow to the slot" not in text and "time-picker" not in text
+    shown = ok(here, "show", SKETCH)
+    assert "vw-001-el-003-a  Two slots" in shown and "nobody described: A clock" in shown
+    assert errors(here) == []
 
 
 def test_a_storyboard_takes_a_number_of_its_own_and_its_parts_their_frames(saved: World) -> None:
@@ -392,6 +398,14 @@ def test_a_save_is_refused_with_nothing_written(here: World, case: str) -> None:
     assert named in done.err + done.out
 
 
+def test_a_sketch_rests_on_no_element_that_no_part_of_it_shows(here: World) -> None:
+    ok(here, "element_move", f"{PRODUCT}--el-004-van", "--container", SCREEN, *WHY, DECIDED)
+    ok(here, "sketch_request_record_start", REQUEST, "--sketcher", "product-sketcher", DECIDED)
+    assert len(kept(here, REQUEST_FILE)["starts"][-1]["brought"]) == 4
+    assert adds(here).code == 0
+    assert [each["number"] for each in kept(here, DATA)["rests-on"]["elements"]] == [1, 2, 3]
+
+
 def test_a_start_recorded_again_lets_what_it_brings_be_saved(here: World) -> None:
     brought_since_the_start(here)
     ok(here, "sketch_request_record_start", REQUEST, "--sketcher", "product-sketcher", DECIDED)
@@ -463,8 +477,9 @@ class Killed(BaseException):
     """The command's end by a signal, which nothing in it catches."""
 
 
+@pytest.mark.parametrize("folder", ["left", "gone"])
 def test_a_save_cut_short_once_the_sketch_stands_is_finished_by_the_same_command(
-    here: World, stops_at: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+    here: World, stops_at: Callable[..., None], monkeypatch: pytest.MonkeyPatch, folder: str
 ) -> None:
     stops_at(f"{REQUEST}.yaml", Killed())
     with pytest.raises(Killed):
@@ -476,6 +491,8 @@ def test_a_save_cut_short_once_the_sketch_stands_is_finished_by_the_same_command
     assert kept(here, REQUEST_FILE)["states"][-1]["state"] == "open"
     assert errors(here) == []
     page = page_of(here)
+    if folder == "gone":
+        shutil.rmtree(here.root / FOLDER)
 
     done = adds(here)
 
@@ -556,6 +573,19 @@ def test_show_gathers_what_a_sketch_was_asked_and_what_it_draws(saved: World) ->
     listed = ok(saved, "show", PRODUCT)
     assert SKETCH in listed and "open sketch requests" not in listed
     assert "shown by: no sketch" in ok(saved, "show", f"{PRODUCT}--el-004-van")
+
+
+def test_a_product_with_no_sketch_says_nothing_of_what_shows_an_element(here: World) -> None:
+    assert "shown by" not in ok(here, "show", RIDER)
+    assert "shown by" not in ok(here, "element_mark", RIDER, "scene", *WHY, DECIDED)
+
+
+def test_a_version_whose_file_names_no_sketcher_is_shown_as_that(saved: World) -> None:
+    data = kept(saved, DATA)
+    data["versions"][0]["sketcher"] = None
+    pd.write(saved.root, DATA, data)
+    shown = ok(saved, "show", SKETCH)
+    assert "None" not in shown and "does not name" in shown
 
 
 def test_a_move_of_the_mark_lists_the_sketches_that_show_the_element(saved: World) -> None:

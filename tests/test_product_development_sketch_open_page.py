@@ -595,6 +595,18 @@ def test_a_new_view_is_pictured_beside_those_it_followed(opens: Any) -> None:
     assert came.could_not_be_pictured == ("vw-009-el-001-a",)
 
 
+def test_a_view_drawn_anew_is_pictured_beside_the_one_of_the_version_redrawn(opens: Any) -> None:
+    anew = "vw-002-el-001-a"
+    markup, marks = pd.LIB["sketch_page"].markup, pd.LIB["sketch_opening"].sketch_marks
+    earlier = markup.read(page(part(view(BOX))))
+    before = marks.read(earlier, marks.drawings(earlier)[0])
+    new = [opening.NewView(anew, (CODE,))]
+    came = opens(page(part(view(BOX, code=anew))), new=new, before=before)
+    [beside] = [each for each in came.pictures if each.name == f"view-01-{anew}.png"]
+    assert size_of(beside.png)[0] > 2 * 200
+    assert came.could_not_be_pictured == ()
+
+
 def test_the_reference_drawing_the_capability_ships_passes(opens: Any) -> None:
     new = [opening.NewView(code) for code in CODES]
     came = opens(REFERENCE, annotations=(1,), new=new)

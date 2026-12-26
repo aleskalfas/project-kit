@@ -49,7 +49,8 @@ MORNING = datetime(2026, 12, 11, 9, 0, tzinfo=timezone(timedelta(hours=1)))
 #: The `_lib` modules the tests read, loaded with the commands so they share them.
 LIB_NAMES = (
     *("acting", "backbone", "browser", "checks", "fingerprint", "holding", "ids"),
-    *("sketch_alone", "sketch_limits", "sketch_opening", "sketch_page", "sketch_planted"),
+    *("sketch_alone", "sketch_faults", "sketch_limits", "sketch_marks", "sketch_opening"),
+    *("sketch_page", "sketch_planted"),
     *("sketch_reading", "sketch_states", "sketch_whole_check", "writes"),
 )
 
@@ -94,10 +95,14 @@ COMMANDS = (
     "show",
     "sketch_add",
     "sketch_check",
+    "sketch_note_set_aside",
     "sketch_request_new",
     "sketch_request_record_start",
+    "sketch_request_redraw",
     "sketch_request_withdraw",
+    "sketch_set_aside",
     "sketch_style_change",
+    "sketch_take_up",
     "state_experience",
     "status",
 )

@@ -30,14 +30,10 @@ from typing import Any
 
 from _lib import (
     acting,
-    elements,
-    ids,
     kinds,
-    layout,
     numbering,
     recording,
-    shaping,
-    shaping_writes,
+    sketch_request_asking,
     sketch_request_writes,
     sketch_style,
     writes,
@@ -46,7 +42,6 @@ from _lib import sketch_requests as requests
 from _lib.acting import Context
 from _lib.model import Holdings
 from _lib.shaping_writes import quoted
-from _lib.writes import Refused
 
 
 def parser() -> argparse.ArgumentParser:
@@ -59,12 +54,7 @@ def parser() -> argparse.ArgumentParser:
         "bike-repair--el-006-booking-screen",
     )
     made.add_argument("product", help="The product's id, such as `bike-repair`.")
-    made.add_argument(
-        "--slug",
-        required=True,
-        help="The slug that names the request in its id, lower-case words joined by single "
-        "hyphens, such as `booking-screen`.",
-    )
+    sketch_request_asking.slug_flag(made)
     made.add_argument(
         "--sketch-slug",
         help="The slug that will name the sketch in its id, of the same form; the request's own "
@@ -79,30 +69,17 @@ def parser() -> argparse.ArgumentParser:
     kinds.SERVES.add_flag(made, required=True)
     kinds.SKETCH_REQUEST.add_flags(made, required=True)
     kinds.DRAWS.add_flag(made, required=True)
-    made.add_argument(
-        "--annotation",
-        action="append",
-        default=[],
-        metavar="TEXT",
-        help="A mark that explains the drawing and shows no element, in your words, such as an "
-        "arrow along the van's route; give it once for each.",
-    )
-    made.add_argument(
-        f"--{kinds.INVOLVES.flag}",
-        action="append",
-        nargs="+",
-        default=[],
-        metavar=("TEXT", "ELEMENT"),
-        help=kinds.INVOLVES.asks,
-    )
+    sketch_request_asking.mark_flags(made)
     acting.person_decided(made)
     return made
 
 
 def run(args: argparse.Namespace, ctx: Context) -> None:
     product = str(args.product)
-    slug = _slug(args.slug)
-    sketch_slug = _slug(args.sketch_slug) if args.sketch_slug is not None else slug
+    slug = sketch_request_asking.slug(args.slug)
+    sketch_slug = (
+        sketch_request_asking.slug(args.sketch_slug) if args.sketch_slug is not None else slug
+    )
     fields = kinds.SKETCH_REQUEST.given(args)
     asked = sketch_request_writes.annotations(args.annotation)
     with numbering.locked(ctx.root):
@@ -118,70 +95,34 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         }
         brought = requests.brought(held, product, content)
         noted = sketch_request_writes.notes(held, product, args.note, brought)
-        number = numbering.give(files, held, ids.numbering_of(product, ids.SKETCH_REQUEST_KIND))
-        request_id = ids.slugged_id(product, ids.SKETCH_REQUEST_KIND, number, slug)
-        data = {
-            "pkit_schema": layout.SKETCH_REQUEST,
-            "schema_version": 1,
-            "id": request_id,
-            **content,
-            **({requests.ANNOTATIONS: asked} if asked else {}),
-            **({requests.NOTES: noted} if noted else {}),
-            shaping.STATES: [shaping_writes.stamped(ctx, {shaping.STATE: requests.OPEN})],
-        }
-        rel = layout.product_record_path(files.location, product, request_id)
-        files.put_new(rel, data)
+        content |= {requests.ANNOTATIONS: asked} if asked else {}
+        content |= {requests.NOTES: noted} if noted else {}
+        written = sketch_request_writes.put_open(ctx, files, held, product, slug, content)
         sketch_style.ensured(ctx, files, product)
         wrote = sketch_style.started(files, product)
         acting.act(
             ctx,
             files,
-            f"Wrote the sketch request `{request_id}`, open: `{rel}`. No sketcher is "
-            f"started on it yet." + (f" Wrote {wrote}." if wrote else ""),
-            question=_question(held, product, data)
+            f"Wrote the sketch request `{written.data['id']}`, open: `{written.rel}`. No sketcher "
+            f"is started on it yet." + (f" Wrote {wrote}." if wrote else ""),
+            question=_question(held, product, written.data)
             + (f" It writes {wrote}, too." if wrote else ""),
             decided=args.person_decided,
         )
 
 
-def _slug(given: str) -> str:
-    """`given`, where it is a slug. Raises Refused for one of another form."""
-    if not ids.is_segment(given):
-        raise Refused(
-            f"`{given}` is no slug: lower-case words of letters and digits, the first beginning "
-            f"with a letter, joined by single hyphens, such as `booking-screen`"
-        )
-    return given
-
-
-def _question(held: Holdings, product: str, data: dict[str, Any]) -> str:
+def _question(held: Holdings, product: str, data: Mapping[str, Any]) -> str:
     """The question that takes the person's yes to the request's words."""
-    drawn = kinds.DRAWS.ids(data)
-    contained = [
-        f"`{element_id}`{' (retired)' if elements.is_retired(record.data) else ''}"
-        for element_id, record in requests.brought(held, product, data).items()
-        if element_id not in drawn
-    ]
-    asked = [f"annotation {_numbered(each)}" for each in requests.annotations(data)]
-    noted = [
-        f"behaviour note {_numbered(each)}{kinds.INVOLVES.clause(each)}"
-        for each in requests.notes(data)
-    ]
-    bringing = f", and what they contain, {', '.join(contained)}" if contained else ""
     parts = [
-        f"drawing {kinds.DRAWS.said(data)}{bringing}",
-        *(asked or ["no annotation"]),
-        *(noted or ["no behaviour note"]),
+        sketch_request_asking.drawing(held, product, data),
+        *sketch_request_asking.annotated(requests.annotations(data)),
+        *sketch_request_asking.noted(requests.notes(data)),
     ]
     return (
         f"Write the sketch request `{data['id']}`, for a {data[requests.KIND]} to be named "
         f"`{data[requests.SKETCH_SLUG]}`, serving `{requests.served(data)}` and answering "
         f"{quoted(data[requests.QUESTION])}: {'; '.join(parts)}?"
     )
-
-
-def _numbered(entry: Mapping[str, Any]) -> str:
-    return f"{entry[requests.NUMBER]}, {quoted(entry[requests.WORDS])}"
 
 
 def main() -> int:

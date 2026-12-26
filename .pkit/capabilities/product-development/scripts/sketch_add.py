@@ -9,21 +9,26 @@
 save the page a sketcher drew for a request as a sketch of its product, all or none (DEC-007 points
 6 and 8). It holds the capability's lock from its check to its last write. It runs the check that
 `sketch check` runs, of the page's text and of the open page, and refuses on anything found. Then it
-gives the sketch its number and the slug its request holds, `<product>--sk-<NNN>-<slug>`, or
-`--sb-` for a storyboard, and writes its folder whole: its page, with the policy first in its head
-and the shipped script and the elements' words last in its body, and its data file, whose parts and
+gives the sketch its number and the slug its request holds, `<product>--sk-<NNN>-<slug>`, or `--sb-`
+for a storyboard, and writes its folder whole: its page, with the policy first in its head and the
+shipped script and the elements' words last in its body, and its data file, whose parts and
 annotations are read from that page. The data file keeps whether the page was opened and, where it
 was not, why, the sketcher of the request's latest start, and the fingerprints that start took. It
 marks the request fulfilled by the version it made and, once all that stands, removes the sketcher's
 folder, saying first what its hand-back holds for the person.
 
-It asks nothing and records no one as having judged: the person's words reach the sketch through
-the request their yes wrote. A save cut short after the sketch was written is finished by the same
+For a request that draws a sketch again, it saves the next version of that sketch: the page before
+it stays beside it, unchanged, as `<id>--v<number>.html`, and `<id>.html` is the new one. The check
+then also holds the page to the version redrawn, whose views nobody asked to change stand unchanged.
+
+It asks nothing and records no one as having judged: the person's words reach the sketch through the
+request their yes wrote. A save cut short after the sketch was written is finished by the same
 command: it marks the request fulfilled and saves nothing twice.
 
 Refused, with nothing written: while no location is recorded, since nobody is present to consent to
 one; for a request the location does not hold, one fulfilled or withdrawn, one no sketcher was
-started on, and one whose page could no longer be saved; for a folder anywhere but in
+started on, and one whose page could no longer be saved, as where the sketch it redraws was set
+aside or has a version since; for a folder anywhere but in
 `.agent-workspace/product-development/sketches/`, one reached through a link, and one with no page;
 and on anything the check finds, which it lists.
 
@@ -38,14 +43,13 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 from _lib import (
     acting,
-    layout,
     numbering,
     record_lines,
     recording,
@@ -54,6 +58,7 @@ from _lib import (
     sketch_handed,
     sketch_opened_lines,
     sketch_page,
+    sketch_saved,
     sketch_saving,
     sketch_whole_check,
     sketches,
@@ -113,7 +118,7 @@ def _save(ctx: Context, files: Files, held: Holdings, handed: Handed) -> None:
     """Check what is `handed` over and write it. Raises Refused, with nothing written, where the
     check finds anything or the write would add an error."""
     folder, request = handed.folder, handed.request
-    checked = sketch_whole_check.check(ctx.root, folder, request.id, handed.asked, handed.start)
+    checked = sketch_whole_check.check(ctx.root, handed)
     for each in checked.findings:
         ctx.say(each.text())
     for line in sketch_opened_lines.lines(checked.opened):
@@ -122,12 +127,17 @@ def _save(ctx: Context, files: Files, held: Holdings, handed: Handed) -> None:
         count = record_lines.count(len(checked.findings), "thing", "things")
         raise Refused(f"{count} to mend in `{folder.rel}/` first, listed above: nothing was saved")
     at = shaping.written(ctx.moment)
-    new = sketch_saving.put_new(files, held, handed, checked.opened, at)
+    made = sketch_saving.put(files, held, handed, checked.opened, at)
+    said = (
+        f"the sketch `{made.sketch}`"
+        if made.number == sketch_saving.FIRST
+        else f"version {made.number} of the sketch `{made.sketch}`"
+    )
     acting.content(
         ctx,
         files,
-        f"Saved the sketch `{new.id}`, and marked the sketch request `{request.id}` fulfilled. "
-        f"Its page: `{new.page}`.",
+        f"Saved {said}, and marked the sketch request `{request.id}` fulfilled. Its page: "
+        f"`{made.page}`.",
     )
 
 
@@ -140,8 +150,8 @@ def _finish(
     source: Path,
 ) -> None:
     """Finish a save that was cut short once `sketch` stood: mark `request` fulfilled by `version`,
-    and remove the sketcher's folder `source` where it holds the page that was saved."""
-    folder = sketch_folder.read(ctx.root, source)
+    then remove the sketcher's folder `source` where it is still there and holds the page that was
+    saved."""
     number, at = int(version[requests.NUMBER]), str(version[shaping.AT])
     sketch_id = str(sketch.data["id"])
     sketch_saving.fulfil(files, request, sketch_id, number, at)
@@ -151,7 +161,14 @@ def _finish(
         f"The sketch `{sketch_id}` was saved already for the sketch request `{request.id}`, by a "
         f"save cut short: marked the request fulfilled, and saved nothing twice.",
     )
-    page = ctx.root / layout.sketch_page_path(sketch.rel)
+    if not source.exists():
+        return
+    try:
+        folder = sketch_folder.read(ctx.root, source)
+    except Refused as exc:
+        ctx.say(f"Left `{source}` as it is: {exc}")
+        return
+    page = ctx.root / sketch_saved.page_of(ctx.root, sketch, version)
     if page.is_file() and sketch_page.drawn_alike(folder.page, page.read_text(encoding="utf-8")):
         _remove(ctx, folder)
     else:
@@ -173,14 +190,16 @@ def _remove(ctx: Context, folder: Folder) -> None:
 
 
 def _for_the_person(hand_back: Mapping[str, Any]) -> Iterator[str]:
-    """What a sketcher hands back for the person to say yes or no to, which the sketch does not
-    keep, as text of the sketcher's."""
-    found = [
+    """What a sketcher hands back for the person, as text of the sketcher's: what its views show
+    that nobody described, which the sketch keeps, and what it asks them to say yes or no to, which
+    it does not."""
+    undescribed = [
         f"the view `{code}` shows what nobody described: {each}"
         for code, view in as_mapping(hand_back.get(sketch_folder.VIEWS)).items()
         for each in as_list(as_mapping(view).get(sketch_folder.UNDESCRIBED))
     ]
-    found += [
+    yield from _told("The sketcher's words, data that the sketch keeps:", undescribed)
+    found = [
         f"an annotation that would help: {each}"
         for each in as_list(hand_back.get(sketch_folder.SUGGESTED))
     ]
@@ -189,9 +208,16 @@ def _for_the_person(hand_back: Mapping[str, Any]) -> Iterator[str]:
         f"`{as_mapping(each).get('name')}`"
         for each in as_list(hand_back.get(sketch_folder.GUESSED))
     ]
-    if found:
-        yield "The sketcher's words for the person, data that the sketch does not keep:"
-        yield from (f"    {' '.join(plain(each).split())}" for each in found)
+    yield from _told(
+        "The sketcher's words for the person, data that the sketch does not keep:", found
+    )
+
+
+def _told(head: str, words: Sequence[str]) -> Iterator[str]:
+    """`words`, a line each, under `head`; nothing where there are none."""
+    if words:
+        yield head
+        yield from (f"    {' '.join(plain(each).split())}" for each in words)
 
 
 def main() -> int:
