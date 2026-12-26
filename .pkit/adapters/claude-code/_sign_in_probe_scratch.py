@@ -36,6 +36,12 @@ ADAPTER_FILES = (
     "_sign_in_links.py",
     "_temp_link.py",
     "_carried_rules.py",
+    "_run_stream.py",
+    "_run_answer.py",
+    "_harness_release.py",
+    "_harness_start.py",
+    "_held_settings.py",
+    "_looking_run.py",
     "_resolve_agent.py",
     "tool-access.json",
 )

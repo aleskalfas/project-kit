@@ -56,7 +56,7 @@ pkit:
         - .pkit/cli/README.md#init
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#workspace-remove-path---dry-run
-        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
+        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir----look-namefile---limit-seconds---effort-level---json
         - .pkit/cli/README.md#schemas-validate-path
         - .pkit/cli/README.md#standard-flags
         - .pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy
@@ -167,7 +167,7 @@ The hook resolves the subject for every PreToolUse call, in this order:
 
 **A session started with `--agent`:** project-management's `review-pr`, and [an unconfined run of `fix-drift`](../capabilities/project-management/README.md#the-rules-of-a-fixers-run), name their agent on the command line, through the agent runner ([the adapters README, "The agent runner"](../adapters/README.md#the-agent-runner)). That sets the session's agent without changing `.claude/settings.json` <!-- unanchored: named as the file rule 2 reads, and the statement rests on the anchored hook -->, the file rule 2 reads. So the hook may judge such a run as the project's default agent, or as `operator`, rather than as the agent it names. No grant for one agent counts in those runs until the adapter's probe shows which subject the hook judges ([the adapter's README, "The probe"](../adapters/claude-code/README.md#the-probe-probe-confined-runpy)).
 
-**A confined run,** which [a fixer's run](../capabilities/project-management/README.md#the-rules-of-a-fixers-run) nobody watches takes where the harness holds it, loads no project settings. So the hook is not registered there at all ("The rules of an agent run" below).
+**A confined run,** which [a fixer's run](../capabilities/project-management/README.md#the-rules-of-a-fixers-run) nobody watches takes where the harness holds it, loads no project settings. So the hook is not registered there at all ("The rules of an agent run" below). Neither is it in a looking run, whose agent holds one tool, which opens a file. The adapter's runner reads each call of that run instead ([the adapters README, "The agent runner"](../adapters/README.md#the-agent-runner)).
 
 ## Compound commands (segment splitting + leading-`cd` strip)
 
