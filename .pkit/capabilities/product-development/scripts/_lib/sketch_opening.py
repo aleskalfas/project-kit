@@ -140,7 +140,7 @@ class _Run:
             self.faults.append(OpenFault(f"{stopped}{self._left()}{would_fit}", STOPS))
         done = self.visits.done
         return Opened(
-            by=f"{started.program.name}, {started.version}",
+            by=_plain(f"{started.program.name}, {started.version}"),
             faults=tuple(OpenFault(_plain(each.message), each.label) for each in self.faults),
             states=len(done),
             moving=tuple(_plain(str(visit.state)) for visit in done if not visit.still),
@@ -207,7 +207,8 @@ class _Run:
 
 
 def _plain(text: str) -> str:
-    """`text`, which may quote what the page wrote as it ran, with no sign a terminal acts on."""
+    """`text`, which may quote what the page or the browser wrote, with no sign a terminal acts
+    on."""
     return "".join(each if each.isprintable() else " " for each in text)
 
 

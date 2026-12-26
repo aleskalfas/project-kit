@@ -111,6 +111,15 @@ def test_one_a_sandbox_stops_on_the_sketch_counts_as_none_that_works(
     assert "--no-sandbox" not in done.out
 
 
+@pytest.mark.usefixtures("reads_rightly")
+def test_the_version_a_browser_gives_is_told_with_no_sign_a_terminal_acts_on(
+    here: World, listed: Any
+) -> None:
+    listed({"answers": {"Browser.getVersion": {"product": "Stand-in/1\x1b[2J"}}})
+    done = checked(here)
+    assert "Stand-in/1 [2J" in done.out and "\x1b" not in done.out
+
+
 # --- one that stops, or hangs, on the sketch ------------------------------------------------------
 
 
