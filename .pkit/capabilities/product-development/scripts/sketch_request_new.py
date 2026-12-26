@@ -15,7 +15,7 @@ Its id is the product's, `rq`, the next number never given within the product an
 `<product>--rq-<NNN>-<slug>`, written to the product's folder. The sketch takes a slug of its own
 through `--sketch-slug`, the request's where it is left out. A product with no style file yet gets
 one with it, how its sketches look, a copy of the one the capability ships, with its reference
-drawing (point 6). Nothing draws from a request yet. Refused for a product the location does not
+drawing (point 6). It starts no sketcher. Refused for a product the location does not
 hold, a slug of another form, a shaping point, a variation or an element of another product, an
 element retired or not held, and a note naming no element or one the request does not bring. The
 person's word: asked at a terminal, needed off one."""
@@ -53,7 +53,7 @@ def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product sketch request new",
         description="Write a request for a new sketch or storyboard of a product, on your yes to "
-        "its words. Nothing draws from a request yet. Asked at a terminal, needed off one.",
+        "its words. It starts no sketcher. Asked at a terminal, needed off one.",
         epilog="Example: pkit product sketch request new bike-repair --slug booking-screen --kind "
         "sketch --serves bike-repair --question 'How does the rider choose a slot?' --elements "
         "bike-repair--el-006-booking-screen",
@@ -136,8 +136,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         acting.act(
             ctx,
             files,
-            f"Wrote the sketch request `{request_id}`, open: `{rel}`. Nothing draws from it yet."
-            + (f" Wrote {wrote}." if wrote else ""),
+            f"Wrote the sketch request `{request_id}`, open: `{rel}`. No sketcher is "
+            f"started on it yet." + (f" Wrote {wrote}." if wrote else ""),
             question=_question(held, product, data)
             + (f" It writes {wrote}, too." if wrote else ""),
             decided=args.person_decided,

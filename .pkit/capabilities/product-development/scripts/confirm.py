@@ -75,6 +75,8 @@ def _record(
     """Confirm that the record `args.id`, which needs a look, still holds."""
     hit = recording.found(held, args.id, model.KINDS.values())
     said = ids.spoken(hit.kind)
+    if hit.kind == ids.SKETCH_NAMESPACE:
+        raise Refused(f"no command asks for a look at a sketch yet, `{args.id}` among them")
     if hit.kind not in resting.RETAKE:
         raise Refused(
             f"the {said} `{args.id}` rests on no other record, so it never needs a look: to "

@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A checked page is saved under its product as a sketch (#4090, DEC-007).
+  `pkit product sketch add <request> --from <folder>` runs the check `sketch check`
+  runs and refuses on anything found. Otherwise it gives the sketch its
+  id, `<product>--sk-<NNN>-<slug>`, or `--sb-` for a storyboard, and
+  writes a folder of its own in the product's, with its page and a data
+  file of its parts, its annotations, whether a browser opened the page
+  and what it was drawn from. It marks the request fulfilled and removes
+  the sketcher's folder, all or none, and finishes a save cut short when
+  run again. `show` gathers what a sketch serves, its question, notes
+  and parts, and lists the sketches that show an element. `status` lists
+  the sketches, and those saved unopened. `element mark` lists the
+  sketches that show the element it marks. `pkit validate` reads each
+  saved page again, and finds a data file whose parts differ from its
+  page's. An element renamed, moved or retired later makes no saved
+  sketch an error. The check of a page also finds a part whose element
+  came into what the request brings only after the sketcher was started,
+  and a view that is blank until its part names a state. It measures
+  lettering anew where a script replaced it while it was read.

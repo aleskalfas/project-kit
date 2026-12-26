@@ -189,6 +189,35 @@
                 "$ref": "product-shapes.schema.json#/$defs/moment"
               }
             }
+          },
+          {
+            "description": "Fulfilled: a save made a version of a sketch from it, once. Nobody judged, so it names no one (DEC-007 point 8).",
+            "type": "object",
+            "required": [
+              "state",
+              "sketch",
+              "version",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "fulfilled"
+              },
+              "sketch": {
+                "description": "The sketch it made, or made a version of, `[sketch:<id>]`.",
+                "$ref": "product-shapes.schema.json#/$defs/sketch-ref"
+              },
+              "version": {
+                "description": "The number of the version it made.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "at": {
+                "description": "The moment the version was saved.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
           }
         ]
       }

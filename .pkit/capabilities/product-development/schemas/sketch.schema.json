@@ -1,0 +1,373 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sketch.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A sketch's data file — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<id>/<id>.yaml`, `<id>` being the sketch's, `<product>--sk-<NNN>-<slug>`, or `<product>--sb-<NNN>-<slug>` for a storyboard (product-development DEC-007 point 6): the sketch's versions, each with the request it fulfilled and what its page draws, what the sketch rests on, and what the person decided about it since. Its latest page lies beside it, as `<id>.html`. What it serves, its question, its kind and its notes' words are its requests', and are never repeated here. `pkit product sketch add` writes it, and records no one as having judged. That its parts and annotations are those of its page, and that its file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `sketch` namespace, each sketch one entry named by its `id`, which `[sketch:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "versions",
+    "rests-on"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:sketch`.",
+      "const": "product-development:sketch"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The sketch's id, which names its folder and its files.",
+      "$ref": "product-shapes.schema.json#/$defs/sketch-id"
+    },
+    "versions": {
+      "description": "Its versions, in the order they were saved: the latest is the sketch. Each is cited as `<id>--v<number>`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "request",
+          "at",
+          "sketcher",
+          "opened",
+          "style",
+          "parts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "description": "Its number within the sketch, from 1.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "request": {
+            "description": "The request it fulfilled, `[sketch-request:<id>]`.",
+            "$ref": "product-shapes.schema.json#/$defs/sketch-request-ref"
+          },
+          "at": {
+            "description": "The moment it was saved.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          },
+          "sketcher": {
+            "description": "The agent that drew it, by its name: the one its request's latest start names.",
+            "$ref": "product-shapes.schema.json#/$defs/segment"
+          },
+          "opened": {
+            "description": "Whether the check opened its page in a browser before it was saved (DEC-009 point 7). It stays as it was then, whatever opens the page later.",
+            "type": "boolean"
+          },
+          "not-opened-because": {
+            "description": "Why the check did not open its page.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "style": {
+            "description": "The fingerprint of how the product's sketches looked when the sketcher was started, which it was drawn in (DEC-008 point 4).",
+            "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+          },
+          "annotations": {
+            "description": "The annotations its page draws.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "required": [
+                "number"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "number": {
+                  "description": "Its number in the request, which holds its words.",
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "parts": {
+            "description": "The parts its page marks, in the page's order, those a view holds after the part that holds the view.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "element"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "Its name, its element's as it read when the part was first drawn, with a hyphen and a number for a further showing. It never changes.",
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+                },
+                "element": {
+                  "description": "The element it shows, `[element:<id>]`, by its present name.",
+                  "$ref": "product-shapes.schema.json#/$defs/element-ref"
+                },
+                "within": {
+                  "description": "For a part inside a view, the name of the part that holds the view, after the name of each that holds that one, joined by two hyphens, as the part is cited (DEC-008 point 8).",
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:--[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$(?!\\n)"
+                },
+                "frame": {
+                  "description": "In a storyboard, the number of its frame.",
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "view": {
+                  "description": "The code of the view it holds, none where it only groups other parts or is drawn in the view around it.",
+                  "$ref": "product-shapes.schema.json#/$defs/view-code"
+                }
+              }
+            }
+          },
+          "views": {
+            "description": "The sketcher's words for each view that nobody kept, by its code (DEC-008 point 3).",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "$ref": "product-shapes.schema.json#/$defs/view-code"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "shows"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "shows": {
+                  "description": "What it shows, such as `from the side, by day`.",
+                  "$ref": "product-shapes.schema.json#/$defs/text"
+                },
+                "follows": {
+                  "description": "The views it was drawn following, by their codes.",
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "product-shapes.schema.json#/$defs/view-code"
+                  }
+                },
+                "changed-from": {
+                  "description": "The views it was drawn from as a change, by their codes.",
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "product-shapes.schema.json#/$defs/view-code"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "opened": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "not-opened-because": false
+          }
+        },
+        "else": {
+          "required": [
+            "not-opened-because"
+          ]
+        }
+      }
+    },
+    "rests-on": {
+      "description": "The fingerprints of what its latest version rests on, as each stood when the sketcher's latest start was recorded (DEC-007 point 6; DEC-008 point 7).",
+      "type": "object",
+      "required": [
+        "elements"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "served": {
+          "description": "That of the shaping point or the variation it serves: of its question or its idea, and of whether it is set aside. A sketch serving the product as a whole keeps none.",
+          "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+        },
+        "elements": {
+          "description": "Those of each element its latest version shows, held by its number, so a rename changes nothing here.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "fingerprints"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "number": {
+                "description": "The element's number within the product.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "fingerprints": {
+                "description": "The element's two fingerprints.",
+                "type": "object",
+                "required": [
+                  "words",
+                  "place"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "words": {
+                    "description": "The fingerprint of its words, its purpose and how it works.",
+                    "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+                  },
+                  "place": {
+                    "description": "The fingerprint of its place, its container, by its number, and whether it is retired.",
+                    "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "notes-set-aside": {
+      "description": "The behaviour notes the person set aside, which a later version does not draw. The requests hold their words (DEC-007 point 4).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "note",
+          "why",
+          "by",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "description": "The note's number within the sketch.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "why": {
+            "description": "Why it is set aside.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "by": {
+            "description": "Who set it aside.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment they did.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    },
+    "states": {
+      "description": "Its states since it was saved, in the order they were set; the latest is its state. One with none was never set aside.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "Set aside: it stays, takes no new version, and is never said to need a look.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "set-aside"
+              },
+              "why": {
+                "description": "Why it is set aside.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who set it aside.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they did.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Taken up again.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "taken-up"
+              },
+              "why": {
+                "description": "Why it is taken up again.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who took it up.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they did.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "confirmations": {
+      "description": "Each time the person said that it still holds though something it rests on changed, the latest last (DEC-007 point 6).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "because",
+          "by",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "because": {
+            "description": "Why it still holds, in their words.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "by": {
+            "description": "Who said so.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment they did.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    }
+  }
+}

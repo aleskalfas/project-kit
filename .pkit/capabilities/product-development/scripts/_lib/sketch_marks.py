@@ -121,14 +121,19 @@ def frame_of(tag: Tag) -> Tag | None:
 def called(part: Tag) -> str:
     """How a finding names `part`: as it is cited, after its frame and each part whose view holds
     it, such as `f1--repair-van--spares-drawer` (DEC-007 point 2; DEC-008 point 8)."""
-    names = [part.get(PART) or "(no name)"]
+    frame = frame_of(part)
+    return cited(names(part), frame.get(FRAME) if frame is not None else None)
+
+
+def names(part: Tag) -> list[str]:
+    """The name of each part whose view holds `part`, the outermost first, then its own."""
+    found = [part.get(PART) or "(no name)"]
     view = part.around(VIEW)
     while view is not None:
         holder = view.around(PART)
-        names.append((holder.get(PART) if holder is not None else None) or "(no name)")
+        found.append((holder.get(PART) if holder is not None else None) or "(no name)")
         view = view.around(VIEW)
-    frame = frame_of(part)
-    return cited(names[::-1], frame.get(FRAME) if frame is not None else None)
+    return found[::-1]
 
 
 def cited(names: Sequence[str], frame: str | None) -> str:

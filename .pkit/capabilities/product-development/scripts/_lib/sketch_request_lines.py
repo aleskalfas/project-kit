@@ -49,8 +49,7 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
         f"{request_id}  a request for a {data.get(requests.KIND, '')}, "
         f"{shaping.called(requests.state(data))}",
         f"  the sketch's slug: {data.get(requests.SKETCH_SLUG, '')}",
-        f"  serves: {_serves(held, data)}",
-        f"  question: {_question(data)}",
+        *purpose_lines(held, data),
         "  elements to draw:",
     ]
     asked = kinds.DRAWS.ids(data)
@@ -69,10 +68,7 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
         lines.append(f"    {_numbered(note)}")
         lines.append(f"      names {', '.join(kinds.INVOLVES.ids(note))}")
     lines.append("  states, the latest last:")
-    lines += [
-        f"    {shaping.called(each.name)}{element_lines.because(each.entry)}"
-        for each in shaping.states(data)
-    ]
+    lines += [f"    {_state(each)}" for each in shaping.states(data)]
     starts = requests.starts(data)
     lines.append("  sketchers started, the latest last:" if starts else "  sketchers started: none")
     for start in starts:
@@ -82,6 +78,20 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
             f"of {kept} as they stood"
         )
     return lines
+
+
+def purpose_lines(held: Holdings, data: Mapping[str, Any]) -> list[str]:
+    """The lines that say what the request `data`, and so its sketch, serves, and its question."""
+    return [f"  serves: {_serves(held, data)}", f"  question: {_question(data)}"]
+
+
+def _state(state: shaping.State) -> str:
+    """A state of a request, with who set it, or, where a save did, what it made."""
+    if state.name != requests.FULFILLED:
+        return f"{shaping.called(state.name)}{element_lines.because(state.entry)}"
+    made = ", ".join(requests.MADE_IN.ids(state.entry))
+    cited = ids.version_cited(made, state.entry.get(requests.VERSION, ""))
+    return f"fulfilled by {cited} ({state.entry.get(shaping.AT, '')})"
 
 
 def _question(data: Mapping[str, Any]) -> str:

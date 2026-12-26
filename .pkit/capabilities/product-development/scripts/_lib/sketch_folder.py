@@ -27,8 +27,12 @@ SCHEMA = f"{CAPABILITY}:sketch-hand-back"
 REQUEST = "request"
 NOT_DRAWN = "not-drawn"
 VIEWS = "views"
+SHOWS = "shows"
 FOLLOWS = "follows"
 CHANGED_FROM = "changed-from"
+UNDESCRIBED = "undescribed"
+SUGGESTED = "suggested-annotations"
+GUESSED = "guessed-names"
 
 
 @dataclass(frozen=True)
@@ -49,15 +53,21 @@ class Folder:
         return f"{self.rel}/{HAND_BACK}"
 
 
-def read(root: Path, given: Path) -> Folder:
-    """The sketcher's folder `given`. Raises Refused where it lies outside the folder kept for
-    sketches or is reached through a link, and where it holds no page to read, with why, where the
-    sketcher says it."""
+def place(root: Path, given: Path) -> Path:
+    """Where the sketcher's folder `given` lies. Raises Refused where that is outside the folder
+    kept for sketches, or is reached through a link."""
     path = workspace.inside(root, WORKSPACE, given, "a sketch")
     if path.resolve() == (root / WORKSPACE).resolve():
         raise Refused(f"`{given}` holds every sketcher's folder: name the one to check")
     if not path.is_dir():
         raise Refused(f"`{given}` is no folder")
+    return path
+
+
+def read(root: Path, given: Path) -> Folder:
+    """The sketcher's folder `given`. Raises Refused as `place` does, and where it holds no page to
+    read, with why, where the sketcher says it."""
+    path = place(root, given)
     rel = path.resolve().relative_to(root.resolve()).as_posix()
     hand_back = _hand_back(path / HAND_BACK)
     page = path / PAGE

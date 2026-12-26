@@ -12,7 +12,8 @@ product, a piece of what the product is, or scene, shown around the product to s
 used. The element keeps its id, and the marks of those it contains stay as they are. A move to
 product clears what the element stood for, which its history keeps, with the mark before, why, who
 and the moment; a move to scene may say what it stands for, and its question names what it stood for
-before. No fingerprint covers a mark, so nothing needs a look. Refused for an element the location
+before. No fingerprint covers a mark, so nothing needs a look, and the command lists the sketches
+that show the element. Refused for an element the location
 does not hold, a mark it has already, and a move to product given what it stands for. The person's
 word: asked at a terminal, needed off one."""
 
@@ -24,7 +25,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any
 
-from _lib import acting, element_writes, elements, kinds
+from _lib import acting, element_writes, elements, kinds, sketch_lines
 from _lib.acting import Context
 from _lib.reading import as_mapping
 from _lib.shaping_writes import quoted
@@ -73,6 +74,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             f"{quoted(why)}?",
             decided=args.person_decided,
         )
+        for line in sketch_lines.showing_lines(acted.held, acted.id, ""):
+            ctx.say(line)
 
 
 def _standing(before: Mapping[str, Any], stood: Mapping[str, Any] | None) -> str:

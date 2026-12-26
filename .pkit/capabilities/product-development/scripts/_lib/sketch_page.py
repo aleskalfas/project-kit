@@ -97,6 +97,15 @@ def apart(text: str) -> str:
     return f"{begins[0]}\n{drawn}{ends[0]}"
 
 
+def drawn_alike(drawn: str, saved: str) -> bool:
+    """Whether the saved page `saved` is what a save made of the page `drawn`, whatever words of the
+    elements it put in."""
+    try:
+        return apart(put_together(drawn, {})) == apart(saved)
+    except Unfit:
+        return False
+
+
 def digest(put: str) -> str:
     """How `SHIPPED` tells the style and the script `put`."""
     return hashlib.sha256(put.encode("utf-8")).hexdigest()

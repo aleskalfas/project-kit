@@ -143,6 +143,23 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--rq-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
     },
+    "sketch-request-ref": {
+      "description": "A reference to a sketch request, by its id: `[sketch-request:<id>]` (COR-019; DEC-002 point 6). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029).",
+      "x-pkit-reference-namespace": "sketch-request",
+      "type": "string",
+      "pattern": "^\\[sketch-request:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--rq-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\]$(?!\\n)"
+    },
+    "sketch-id": {
+      "description": "A sketch's id: its product's id, `sk`, or `sb` for a storyboard, its number within the product, each kind numbered apart, and the slug its request holds, such as `bike-repair--sk-003-booking-screen` or `bike-repair--sb-001-first-call-out` (DEC-007 points 6 and 7).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:sk|sb)-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+    },
+    "sketch-ref": {
+      "description": "A reference to a sketch, by its id: `[sketch:<id>]` (COR-019; DEC-002 point 6). The core's data validation resolves it among the files it validates, and reports one that names nothing (COR-029).",
+      "x-pkit-reference-namespace": "sketch",
+      "type": "string",
+      "pattern": "^\\[sketch:[a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:sk|sb)-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\]$(?!\\n)"
+    },
     "drawn-element": {
       "description": "An element as a sketch's page names it: `el-`, its number within the product, of three digits or more, and its name, without the product's id, such as `el-004-spares-drawer` (DEC-007 point 9). Its number alone says which is meant.",
       "type": "string",

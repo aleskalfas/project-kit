@@ -9,7 +9,8 @@ holding what it serves does not hold, and a research file, a findings file or a 
 serving, or a record or a note set aside naming, a kind of record the location holds none of, which
 the core only warns of, and an exploration following a report or a lead that does not
 resolve; what a product's shaping holds broken (`shaping_checks`), what its element tree does
-(`element_checks`) and what its sketch requests do (`sketch_request_checks`); and, as a warning,
+(`element_checks`), what its sketch requests do (`sketch_request_checks`) and what its saved
+sketches do, whose pages it reads (`sketch_saved_checks`); and, as a warning,
 each judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
 product's shaping that differs from what it is generated from, or is missing (`copies`,
 `shaping_copy`). What is at risk, a factor's support and the findings taken against an earlier
@@ -39,6 +40,8 @@ from _lib import (
     shaping_copy,
     sketch_request_checks,
     sketch_requests,
+    sketch_saved_checks,
+    sketches,
 )
 from _lib import location as locations
 from _lib.findings import ERROR, WARNING, Finding, ordered
@@ -56,7 +59,7 @@ SHAPE = (
 _OF_PRODUCT = (
     ids.EXPERIENCE_NAMESPACE,
     *ids.PRODUCT_KINDS,
-    *ids.SLUGGED_KINDS,
+    *dict.fromkeys(ids.SLUGGED_KINDS.values()),
     ids.SPLIT_FROM_NAMESPACE,
     ids.ELEMENT_NAMESPACE,
 )
@@ -65,6 +68,7 @@ _OF_PRODUCT = (
 _NESTED: Mapping[str, Callable[[Mapping[str, Any]], list[Reference]]] = {
     ids.ELEMENT_NAMESPACE: elements.references,
     ids.SKETCH_REQUEST_NAMESPACE: sketch_requests.references,
+    ids.SKETCH_NAMESPACE: sketches.references,
 }
 
 #: What the person does to a record that needs a look, where it is not edited, by its kind.
@@ -114,6 +118,7 @@ def check(root: Path) -> Report:
     found.extend(shaping_checks.findings(held))
     found.extend(element_checks.findings(held))
     found.extend(sketch_request_checks.findings(held))
+    found.extend(sketch_saved_checks.findings(root, held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
