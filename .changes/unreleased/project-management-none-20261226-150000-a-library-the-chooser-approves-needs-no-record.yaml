@@ -1,0 +1,10 @@
+component: project-management
+kind: none
+body: >
+  Design-ahead. DEC-060 is partly superseded by software-engineering's
+  DEC-016: where software-engineering is installed and the person names an
+  agent to choose the project's libraries, a library that agent approves is
+  settled by a line of the project's table of libraries, and the walking
+  skeleton's design names it for approval, rather than a record. Planning a
+  foundation comes to follow it in a change of its own, with its changeset.
+  Until then a batch plan still gives such a library a record.

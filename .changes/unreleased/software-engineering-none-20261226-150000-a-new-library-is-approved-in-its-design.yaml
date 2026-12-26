@@ -1,0 +1,14 @@
+component: software-engineering
+kind: none
+body: >
+  Design-ahead. DEC-016 decides that, where the person names an agent to
+  choose the project's libraries (COR-081), that chooser approves each new
+  library in the design step, before any code, and reads the change that adds
+  the library again before it merges. Each library is one line of one YAML
+  table, and a check the project's CI runs reads every package a change
+  moves. DEC-003, DEC-005 and DEC-014 are refined, DEC-010 is refined and
+  partly superseded, and DEC-004 and DEC-006 are partly superseded, to match.
+  The table's schema, the check, the bundles' request, the chooser's place in
+  the design step and the agents' definitions come in their own changes, each
+  with its changeset. Nothing you run changes yet, and a project that names
+  no chooser changes nothing.
