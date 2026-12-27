@@ -15,7 +15,7 @@ import io
 import json
 import subprocess
 import sys
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
@@ -28,6 +28,7 @@ from project_kit import slot_commands
 from project_kit.cli import main
 from project_kit.command_runner import CommandRun, Ending
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.document_contracts import Contract, Form, check
 from tests.in_process import load, reset_caches, route_pkit, run_main
 from tests.software_engineering_floor_support import python_environment, site_packages
 from tests.software_engineering_registry_support import (
@@ -703,3 +704,154 @@ def test_a_licence_is_allowed_by_its_expression(expression: str, allowed: bool |
             licences.is_allowed(expression, listed)
     else:
         assert licences.is_allowed(expression, listed) is allowed
+
+
+# --- `pkit software-engineering check-libraries --json` (ADR-097 point 7) ---------------------
+
+CHECK_LIBRARIES = Contract(
+    name="pkit software-engineering check-libraries --json",
+    version=1,
+    forms={
+        "answer": Form(
+            keys={
+                "schema_version": "int",
+                "asked": "str",
+                "passed": "bool",
+                "base": "object|null",
+                "base.ref": "str",
+                "base.tip": "str",
+                "base.compared": "str",
+                "head": "object|null",
+                "head.commit": "str|null",
+                "head.named": "str|null",
+                "bounds": "object",
+                "bounds.schema_version": "int",
+                "bounds.table": "str",
+                "bounds.licences": "list",
+                "bounds.licences[]": "str",
+                "bounds.minimum_age_days": "int|float",
+                "bounds.kept": "list",
+                "bounds.kept[]": "str",
+                "languages": "list",
+                "languages[]": "object",
+                "languages[].id": "str",
+                "languages[].registry": "str",
+                "languages[].files": "list",
+                "languages[].files[]": "str",
+                "languages[].packages": "list",
+                "languages[].packages[]": "object",
+                "languages[].packages[].package": "str",
+                "languages[].packages[].version": "str|null",
+                "languages[].unread": "list",
+                "languages[].unread[]": "object",
+                "languages[].unread[].file": "str",
+                "languages[].unread[].why": "str",
+                "findings": "list",
+                "findings[]": "object",
+                "findings[].condition": "str",
+                "findings[].language": "str|null",
+                "findings[].package": "str|null",
+                "findings[].version": "str|null",
+                "findings[].file": "str|null",
+                "findings[].message": "str",
+            }
+        )
+    },
+    sets={
+        "asked": frozenset({"change", "before-install", "proposal"}),
+        "findings[].condition": frozenset(
+            {
+                "age",
+                "check-tool",
+                "files",
+                "kept",
+                "licence",
+                "missing",
+                "near-spelling",
+                "no-answer",
+                "no-line",
+                "no-reader",
+                "plugin",
+                "plugin-unknown",
+                "source",
+                "table",
+                "uncounted",
+                "unpinned",
+                "unread",
+                "unreadable",
+                "vulnerability",
+            }
+        ),
+    },
+)
+
+
+def test_the_check_of_libraries_document_holds_its_contract(world: World) -> None:
+    """A commit, a working tree that also touches a file nobody reads, a base that cannot be
+    read, and names a design proposes, one with no version old enough and one nobody reads."""
+    world.bounds["kept"] = ["cells"]
+    world.hold("attrs", day="2026-12-19")
+    world.repo.git("switch", "--create", "change")
+    head = world.repo.commit("read spreadsheets", CHANGE)
+    committed = world.check("--head", head, "--before-install")
+    _a_file_nobody_reads(world)
+    printed = [
+        committed,
+        world.check("--before-install"),
+        world.check("--base", "nowhere"),
+        world.check("--propose", "python:sheets", "--propose", "python:attrs"),
+        world.check("--propose", "node:left-pad"),
+    ]
+    (report,) = load("software-engineering", "libraries_report")
+    asked = {report.CHANGE, report.BEFORE_INSTALL, report.PROPOSAL}
+    # Each word the report names, so a condition added to it is held to the contract too.
+    words = {word for name, word in vars(report).items() if name.isupper() and type(word) is str}
+    check(
+        CHECK_LIBRARIES,
+        {"answer": [document for _, document in printed]},
+        enumerations={"asked": asked, "findings[].condition": words - asked},
+    )
+
+
+# --- `pkit software-engineering read-libraries --json` (ADR-097 point 7) ----------------------
+
+#: The table answered as JSON. It carries no `schema_version` of its own: the lines under
+#: `libraries` are a payload that keeps the table's own contract, its companion schema
+#: (ADR-097 point 2, "A payload keeps its owner's contract").
+READ_LIBRARIES = Contract(
+    name="pkit software-engineering read-libraries --json",
+    forms={
+        "libraries": Form(keys={"libraries": "list"}),
+        "problem": Form(keys={"problem": "str"}),
+    },
+    payloads=frozenset({"libraries"}),
+)
+
+
+def _read_libraries(text: bytes) -> dict[str, Any]:
+    (script,) = load("software-engineering", "read-libraries.py")
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(text), encoding="utf-8"))
+        ended = run_main(script, "--json")
+    assert ended.returncode == 0, ended.stdout + ended.stderr
+    return json.loads(ended.stdout)
+
+
+def test_the_answer_of_the_tables_reader_holds_its_contract() -> None:
+    """A table with a line and one with none, and what cannot be read: not YAML, another form
+    than the schema's, and text that is not UTF-8."""
+    read = [_table("sheets").encode(), _table().encode()]
+    unread = [b"libraries: [\n", b"- need: a\n", b"\xff\xfe"]
+    check(
+        READ_LIBRARIES,
+        {
+            "libraries": [_read_libraries(text) for text in read],
+            "problem": [_read_libraries(text) for text in unread],
+        },
+    )
+
+
+CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
+    "software-engineering check-libraries": (CHECK_LIBRARIES,),
+    "software-engineering read-libraries": (READ_LIBRARIES,),
+}
