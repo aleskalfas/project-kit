@@ -306,7 +306,7 @@ Say the report on old espresso machines keeps twelve pictures. The guide builds 
   - **Where it comes from,** and its licence.
 - **What a card folds away.** Under "All details", word for word: the full description, the lettering, the caption, what the researcher looked for, the owner and the licence, each after whose word it is, one you stated first.
 - **A short name is no record's.** The page cuts it from the start of what the agent saw or, where nobody looked, of the caption.
-- **What is never folded away.** That words in a picture address whoever looks, or that nobody looked at it, stands on the small picture and on its card.
+- **What is never folded away.** That words in a picture address whoever looks, or that nobody looked at it, stands on the small picture and on its card, but for one you removed.
 - **What it does not do.** It loads nothing and runs no script, and every word on it is plain text, so nothing a page or a picture says acts there. It names no folder of your computer above the project.
 - **Where it lies.** On your computer alone, beside the copies of the pictures there, and never in the project. It shows them as they stood when it was built: run the command again to see them now.
 - **Which pictures it shows.** Each this checkout holds as the look kept it: its copy on this computer, or, once your yes took it into the project, the one there. So another checkout shows those that went in, and the others only the checkout the research ran in. One whose file is not here, or was changed since the look kept it, says so in its place. So does one you removed, with nothing to open.
