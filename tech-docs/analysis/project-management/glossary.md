@@ -1330,7 +1330,8 @@ Explained in [VIEW-batch-planning](domain-model/050-batch-planning.md#foundation
 **Distinctions:**
 
 - **Feature:** an [issue](#term-issue--issue) that claims one coherent piece of functionality. A foundation is filed as one, and what it settles is the choices its body lists ([DEC-060 point 2](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#2-the-foundation-is-one-feature-built-one-task-at-a-time)).
-- **A settled choice:** one an accepted record decides, or merged code shows a pattern for. Work whose shared choices are all settled plans no foundation ([DEC-060 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#1-a-choice-that-tasks-would-share-and-nothing-settles-calls-for-a-foundation)).
+- **A settled choice:** one an accepted record decides, or merged code shows a pattern for. Work whose shared choices are all settled plans no foundation ([DEC-060 point 1](../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#1-a-choice-that-tasks-would-share-and-nothing-settles-calls-for-a-foundation)). A choice the work replaces is not settled, where its Tasks would share the new one.
+- **Design brief:** one record of the work's main choices, which only a person accepts. Where software-engineering is installed and a main choice is open, the design brief is the foundation's first Task. A foundation also holds what follows, the thin slice ([software-engineering's DEC-020 point 1](../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#1-which-work-takes-a-brief)).
 
 ## TERM-hint-of-a-wait — hint of a wait
 
