@@ -77,6 +77,7 @@ blockquote footer{font-size:14px;color:var(--soft)}
 .frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .facts+.frame,.box+.frame,.live{margin-top:20px}
 .card .live{margin-top:0}
+.live+p,.live+.reasons,p+.reasons{margin-top:8px}
 main>div>.frame,main>div>.live>.frame{--most:calc(100vh - 210px)}
 .lacking{display:grid;place-items:center;color:var(--soft);padding:20px;text-align:center}
 .states{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:14px}

@@ -1,7 +1,8 @@
-"""What happened to a product's elements, sketch requests and sketches, as the sketch explorer shows
-it: each thing with who, when and why, as far as its file says, in the order of time, which each
-file keeps to the second (product-development DEC-007 point 6). An element's own changes stand with
-what stood before them and what stood after. Each is worked out from the files and never stored."""
+"""What happened to a product's elements, sketch requests, sketches and kept views, as the sketch
+explorer shows it: each thing with who, when and why, as far as its file says, in the order of time,
+which each file keeps to the second (product-development DEC-007 point 6; DEC-008 point 3). A change
+to an element, and to the words or the name of a kept view, stands with what stood before it and
+what stood after. Each is worked out from the files and never stored."""
 
 from __future__ import annotations
 
@@ -9,13 +10,23 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime, timezone
 from typing import Any
 
-from _lib import elements, ids, kinds, shaping, sketch_versions, sketches
+from _lib import (
+    elements,
+    ids,
+    kept_views,
+    kinds,
+    shaping,
+    sketch_folder,
+    sketch_versions,
+    sketches,
+)
 from _lib import sketch_requests as requests
+from _lib.kept_views import View
 from _lib.model import Holdings
 from _lib.reading import as_list, as_mapping, as_text
 
-#: What can happen, beside a state an element, a request or a sketch was put in, which is told by
-#: its name.
+#: What can happen, beside a state an element, a request, a sketch or a kept view was put in, which
+#: is told by its name.
 WRITTEN = "written"
 CHANGED = "changed"
 ASKED = "asked"
@@ -23,7 +34,9 @@ ASKED_AGAIN = "asked-again"
 STARTED = "started"
 DRAWN = "drawn"
 CONFIRMED = "confirmed"
+BROKEN = "broken"
 NOTE_SET_ASIDE = "note-set-aside"
+CORRECTED = "corrected"
 
 #: Where a thing stands whose file gives no moment that can be read: after all that do.
 _UNDATED = datetime.max.replace(tzinfo=timezone.utc)
@@ -32,10 +45,14 @@ Event = dict[str, Any]
 
 
 def of_product(held: Holdings, product: str) -> list[Event]:
-    """Everything that happened to the elements, the requests and the sketches of `product`, the
-    earliest first. Of what happened in one second, an element comes before the request that names
-    it, and a request before the sketch drawn for it."""
-    found = [*_elements(held, product), *_requests(held, product), *_sketches(held, product)]
+    """Everything that happened to the elements, the requests, the sketches and the kept views of
+    `product`, the earliest first. Of what happened in one second, an element comes before the
+    request that names it, a request before the sketch drawn for it, and a sketch before the view
+    kept from it."""
+    found = [
+        *(*_elements(held, product), *_requests(held, product)),
+        *(*_sketches(held, product), *_views(held, product)),
+    ]
     return sorted(found, key=lambda event: shaping.moment(event[shaping.AT]) or _UNDATED)
 
 
@@ -103,7 +120,7 @@ def _said(held: Holdings, key: str, value: object) -> str | None:
     return str(value)
 
 
-# --- a request and a sketch -----------------------------------------------------------------------
+# --- a request, a sketch and a kept view ----------------------------------------------------------
 
 
 def _requests(held: Holdings, product: str) -> Iterator[Event]:
@@ -163,12 +180,9 @@ def _sketches(held: Holdings, product: str) -> Iterator[Event]:
 
 
 def _decided(held: Holdings, sketch_id: str, data: Mapping[str, Any]) -> Iterator[Event]:
-    """What the person decided of the sketch `data` since it was drawn: that it is set aside or
-    taken up again, that it still holds, and that one of its behaviour notes is set aside."""
-    for state in shaping.states(data):
-        yield _event(state.name, sketch_id, state.entry)
-    for entry in map(as_mapping, as_list(data.get(sketches.CONFIRMATIONS))):
-        yield _event(CONFIRMED, sketch_id, {**entry, shaping.WHY: entry.get(sketches.BECAUSE)})
+    """What the person decided of the sketch `data` since it was drawn, a behaviour note of it set
+    aside among it."""
+    yield from _of_a_drawing(sketch_id, data)
     notes = {
         note.get(requests.NUMBER): (str(request.data["id"]), note)
         for request, note in sketch_versions.notes(held, sketches.versions(data))
@@ -184,3 +198,39 @@ def _decided(held: Holdings, sketch_id: str, data: Mapping[str, Any]) -> Iterato
             note=number,
             words=as_text(note.get(requests.WORDS)),
         )
+
+
+def _of_a_drawing(about: str, data: Mapping[str, Any], *concerns: str) -> Iterator[Event]:
+    """What the person decided of the sketch or the kept view `data`, found on the page by `about`:
+    each state they put it in, that it still holds, and that a change broke it."""
+    for state in shaping.states(data):
+        yield _event(state.name, about, state.entry, *concerns)
+    for entry in map(as_mapping, as_list(data.get(sketches.CONFIRMATIONS))):
+        because = {**entry, shaping.WHY: entry.get(sketches.BECAUSE)}
+        yield _event(CONFIRMED, about, because, *concerns)
+    for mark in sketches.marks_of_a_break(data):
+        yield _event(BROKEN, about, mark, *concerns)
+
+
+def _views(held: Holdings, product: str) -> Iterator[Event]:
+    """What happened to each kept view, found by its code, which concerns its element and the sketch
+    it was kept from."""
+    for code, view in kept_views.of_product(held, product).items():
+        came_from = as_text(view.data.get(kept_views.CAME_FROM)) or ""
+        concerns = (view.id.element, came_from.rpartition("--v")[0])
+        yield from _of_a_drawing(code, view.data, *concerns)
+        yield from _corrections(view, *concerns)
+
+
+def _corrections(view: View, *concerns: str) -> Iterator[Event]:
+    """Each time the words or the short name of `view` were corrected, the latest first."""
+    now: dict[str, Any] = {sketch_folder.SHOWS: view.shows, kept_views.SHORT: view.id.short}
+    for entry in reversed(as_list(view.data.get(kept_views.CORRECTIONS))):
+        before = as_mapping(as_mapping(entry).get(elements.BEFORE))
+        changes = [
+            {"field": key, "was": as_text(before[key]), "now": now[key]}
+            for key in now
+            if key in before
+        ]
+        yield _event(CORRECTED, view.code, as_mapping(entry), *concerns, changes=changes)
+        now |= before

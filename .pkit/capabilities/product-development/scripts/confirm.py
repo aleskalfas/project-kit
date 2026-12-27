@@ -99,8 +99,9 @@ def _records(
     """Confirm that each record `args.ids` names that needs a look still holds, all or none."""
     done: list[str] = []
     asked: list[str] = []
-    for record_id in dict.fromkeys(args.ids):
-        hit = recording.found(held, record_id, model.KINDS.values())
+    hits = (recording.found(held, each, model.KINDS.values()) for each in args.ids)
+    # One record may be given by several names, such as a kept view's before and after a rename.
+    for hit in {str(hit.record.data["id"]): hit for hit in hits}.values():
         said = f"the {ids.spoken(hit.kind)} `{hit.record.data['id']}`"
         if hit.kind not in (*resting.RETAKE, *drawing_decided.KINDS):
             raise Refused(

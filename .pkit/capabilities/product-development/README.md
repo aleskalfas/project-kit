@@ -653,16 +653,16 @@ Say you wonder where the slot picker of the bike-repair product stands in all yo
   |---|---|
   | An element | What it is for and how it works, what contains it and what it contains, its views, every sketch that shows it, the behaviour notes, the shaping points and the product choices that name it, and its history. |
   | A sketch, and each earlier version | The saved page itself, moving and answering as its file does, the version before beside it, each part with the element it shows, its notes and the request it was drawn for. A sketch or a note you set aside is marked so, with why. |
-  | A view | The drawing alone, playing, with a button for each state it declares, and each place it stands in. |
+  | A view | The drawing alone, playing, with a button for each state it declares, each place it stands in, the views it followed or was changed from, and those drawn from it. A view you kept also shows its id, the sketch it was kept from, why no new sketch may place it where that is so, and what you decided of it. |
   | A request | What it asks for, and what was drawn for it. The field pictures it names stand there by their ids, with your words, and none is shown. One that draws a sketch again also shows the version it starts from, what changes, and your answer to each reason the sketch needed a look. |
-  | "History" | What happened to the elements, the requests and the sketches, your setting aside, taking up and confirming among it, the earliest first, each with who and when, and why where its file says: a word changed stands with the words before it. |
-  | "Needs a look" | What `pkit product status` lists so, in its order and with its reasons. The mark stands beside the thing wherever it is named. |
+  | "History" | What happened to the elements, the requests, the sketches and the views you kept, your setting aside, retiring, taking up and confirming among it, the earliest first, each with who and when, and why where its file says: a word changed stands with the words before it. |
+  | "Needs a look" | What `pkit product status` lists so, in its order and with its reasons. The mark stands beside the thing wherever it is named, and pointing at it says why. |
 
 - **It only shows.** Nothing is changed from the page: that stays with you, the guide and the commands. It holds the files as they stood when it was built, so run the command again to see them as they now stand.
 - **Where it lies.** The page is one file, `.agent-workspace/product-development/explorer/<product>.html`, apart from the product's own, and building it again takes the earlier one's place. Where no browser opens, or with `--no-open`, the command says where to find it. Without a product, it takes the only one there is.
 - **It loads nothing,** and is held to the policy every sketch's page is ([product-development:DEC-007-sketching-elements] point 1). Each sketch and each view runs in a closed frame of its own, so no script of a sketch's reaches the page around it. A view there is played by the style and the script the save puts into every sketch.
-- **Not yet there:** which of the views you kept. `show` on an element says so.
-- **In a sketch or alone.** A view on the page is taken from the latest saved page that places it. Marks that only one scene gives its element, such as the van's shadow, stay in the sketch.
+- **The views you kept.** An element's page shows them first, then those you retired, each with why, and then those nobody kept. A mark says *kept* or *retired* wherever one is named, but in the list beside the page, which only strikes a retired one through.
+- **In a sketch or alone.** A view you kept is taken from its own page, and any other from the latest saved page that places it. Marks that only one scene gives its element, such as the van's shadow, stay in the sketch.
 
 ## The location's files
 
