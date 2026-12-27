@@ -26,6 +26,14 @@ _UNLINKABLE = frozenset("<>\\")
 _TASK = (("field", "Field"), ("cover", "What to cover"), ("depth", "Depth"), ("bounds", "Bounds"))
 
 
+#: What opens a report's pictures: all of them linked, or some looked at and kept.
+_LINKED = "Linked, never copied: open each where it lies."
+_KEPT = (
+    "Shown from where each lies on the web. One with a code was looked at by an agent, or says why "
+    "not, and its copy lies on the computer the research ran on, never in this folder."
+)
+
+
 def generated(source_rel: str) -> str:
     """The line that opens every copy of a record: that it is generated from `source_rel` and
     never edited."""
@@ -163,10 +171,14 @@ def of_report(root: Path, held: Holdings, note: Record) -> str | None:
             lines.append(f"{entry.get('number', '')}. {question} {line(_text(entry, 'why'))}")
     pictures = as_list(data.get(notes.PICTURES))
     if pictures:
-        lines += ["", "## Pictures", "", "Linked, never copied: open each where it lies.", ""]
+        kept = any("code" in as_mapping(picture) for picture in pictures)
+        lines += ["", "## Pictures", "", _KEPT if kept else _LINKED, ""]
         for picture in pictures:
             lines += [*_picture(as_mapping(picture), sources), ""]
         lines.pop()
+    missing = [line(str(each)) for each in as_list(data.get("not-found"))]
+    if missing:
+        lines += ["", "## Looked for and not found", "", *(f"- {each}" for each in missing)]
     return "\n".join(lines) + "\n"
 
 
@@ -196,8 +208,9 @@ def _source(slug: str, record: Mapping[str, Any] | None) -> str:
 
 
 def _picture(picture: Mapping[str, Any], sources: Mapping[str, Mapping[str, Any]]) -> list[str]:
-    """The lines a picture takes: the picture where the page gives its address, its caption, the
-    page that shows it, and its honest mark."""
+    """The lines a picture takes: the picture where the page gives its address, its code where the
+    look kept it, its caption, the page that shows it, its honest mark, its rights where the page's
+    text names them, and what an agent saw in it, or why none looked."""
     caption = line(_text(picture, "caption"))
     page = as_text(picture.get("page")) or ""
     record = sources.get(page, {})
@@ -208,7 +221,19 @@ def _picture(picture: Mapping[str, Any], sources: Mapping[str, Mapping[str, Any]
     lines = [f"![{_escaped(caption)}](<{own}>)", ""] if own else []
     note = as_text(picture.get("note")) or ""
     mark = f" {note[0].upper()}{note[1:]}." if note else ""
-    return [*lines, f"*{_escaped(caption)}*, {shown}.{mark}"]
+    code = f"`{picture['code']}` " if "code" in picture else ""
+    rights = [
+        f"{what}: {_escaped(line(_text(picture, key)))}"
+        for key, what in (("owner", "Owner"), ("licence", "Licence"))
+        if key in picture
+    ]
+    said = f" {'; '.join(rights)}, {line(_text(picture, 'rights-note'))}." if rights else ""
+    lines.append(f"{code}*{_escaped(caption)}*, {shown}.{mark}{said}")
+    if seen := line(_text(picture, "description")):
+        lines += ["", f"An agent saw: {_escaped(seen)}"]
+    if missing := line(_text(picture, "not-looked-at")):
+        lines += ["", f"Not looked at: {_escaped(missing)}."]
+    return lines
 
 
 def _beside(source: Record, target: Record) -> str:

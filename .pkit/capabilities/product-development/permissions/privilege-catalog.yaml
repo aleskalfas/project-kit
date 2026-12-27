@@ -2,23 +2,32 @@ schema_version: 1
 
 # product-development's privilege-catalog fragment (ADR-021): for each agent whose shell the
 # capability holds to its own commands, the privilege that recognizes every other shell
-# segment. A redirection's words are the segment's own, so one reading or writing a file
+# segment; and for the look at pictures, the privilege that recognizes that one command. A redirection's words are the segment's own, so one reading or writing a file
 # is recognized; one that writes no file, such as `2>&1`, is removed before a segment is
 # read, so it is no segment's word. The capability answers to `pkit product` and to
 # `pkit product-development` alike. The grants fragment denies each privilege to its one
-# agent, so the deny binds wherever the project turned the permission hook on. Neither is
-# a guardrail (the loader refuses one in a fragment), and neither means anything to any
-# other subject, since only the grant denies it.
+# agent, so the deny binds wherever the project turned the permission hook on. None is a
+# guardrail (the loader refuses one in a fragment), and none means anything to any other
+# subject, since only the grant denies it.
 #
-# `beyond-research-save` (product-development DEC-003 point 4; DEC-005 point 4).
+# `beyond-research-save` (product-development DEC-003 point 4; DEC-005 point 4; DEC-010
+# point 2).
 #
 # The researcher runs through its shell only
 # `pkit product research add <id> --from .agent-workspace/product-development/research/<file>`,
-# one plain line, where the id names a principle, such as `habits-lab--pri-007`, a
-# factor of a product, such as `bike-repair--fa-003`, or an exploration of a
-# product, such as `bike-repair--ex-002-battery-failures`: lower-case words joined by
-# single hyphens, its parts by two. The privilege recognizes each segment that is anything
-# else.
+# where the id names a principle, such as `habits-lab--pri-007`, a factor of a product, such
+# as `bike-repair--fa-003`, or an exploration of a product, such as
+# `bike-repair--ex-002-battery-failures`: lower-case words joined by single hyphens, its parts
+# by two; and `pkit product research look` with the same words, for an exploration's id alone.
+# Each is one plain line. The privilege recognizes each segment that is anything else.
+#
+# `research-look` (product-development DEC-010 point 5).
+#
+# The look asks sites on the web for pages an agent names, so an agent that reads the project
+# could send words out in an address. The researcher reads none of it. The guide does, and
+# nothing it is asked for needs the look, so it is denied it, under either of the capability's
+# names or by its script. Another way in, such as a program that starts the script, is not
+# recognized.
 #
 # `beyond-sketch-check-and-save` (product-development DEC-007 point 10).
 #
@@ -34,13 +43,23 @@ privileges:
     description: >-
       Any shell segment but the product researcher's save of a research note,
       `pkit product research add <id> --from .agent-workspace/product-development/research/<file>`,
-      for the id of a principle, a factor or an exploration, written as one plain
-      line with no other word and no redirection: every other command, and that command
-      with any other word, such as a redirection reading or writing a file
-      (product-development DEC-003 point 4; DEC-005 point 4).
+      for the id of a principle, a factor or an exploration, and its look at pictures,
+      `pkit product research look` with the same words, for an exploration's id, each written
+      as one plain line with no other word and no redirection: every other command, and those
+      two with any other word, such as a redirection reading or writing a file
+      (product-development DEC-003 point 4; DEC-005 point 4; DEC-010 point 2).
     recognize:
       bash:
-        - pattern: '^(?!pkit (?:product|product-development) research add [a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:(?:pri|fa)-[0-9]{3,}|ex-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*) --from (?:\./)?\.agent-workspace/product-development/research/[A-Za-z0-9][A-Za-z0-9._-]*$)'
+        - pattern: '^(?!pkit (?:product|product-development) research (?:add [a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:pri|fa)-[0-9]{3,}|(?:add|look) [a-z][a-z0-9]*(?:-[a-z0-9]+)*--ex-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*) --from (?:\./)?\.agent-workspace/product-development/research/[A-Za-z0-9][A-Za-z0-9._-]*$)'
+  research-look:
+    description: >-
+      The look at a field's pictures, `pkit product research look`, or its script: it asks
+      sites on the web for the pages it is given, and starts an agent to look at each picture
+      (product-development DEC-010 point 5).
+    recognize:
+      bash:
+        - pattern: '^pkit (?:product|product-development) research look(?: |$)'
+        - pattern: '(?:^| )\S*/research_look\.py(?: |$)'
   beyond-sketch-check-and-save:
     description: >-
       Any shell segment but the product sketcher's check of its page and its save,

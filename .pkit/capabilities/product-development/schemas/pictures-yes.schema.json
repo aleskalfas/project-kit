@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pictures-yes.schema.json",
+  "title": "The person's yes to pictures — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<exploration>.pictures-yes.yaml` (product-development DEC-010 point 5): for which parts of an exploration the researcher may have pictures looked at, and how many each may keep, on the person's yes. Until a yes to a part stands here, no look runs for it. A part may look at a number of pictures for each it may keep, which the capability's `pictures/limits.yaml` holds. `pkit product research allow-pictures` writes it, and a later yes to a part replaces the earlier one, which the file keeps. That the file's name repeats the exploration's id is the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "exploration",
+    "given"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:pictures-yes`.",
+      "const": "product-development:pictures-yes"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "exploration": {
+      "description": "The exploration the yes is given on, `[exploration:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/exploration-ref"
+    },
+    "given": {
+      "description": "Each yes, the latest last. For a part named in several, the last one holds.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/yes"
+      }
+    }
+  },
+  "$defs": {
+    "yes": {
+      "type": "object",
+      "required": [
+        "parts",
+        "keep",
+        "by",
+        "on"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "parts": {
+          "description": "The parts it covers, by their slugs.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/segment"
+          }
+        },
+        "keep": {
+          "description": "How many pictures each of them may keep.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "by": {
+          "description": "Who said yes.",
+          "$ref": "product-shapes.schema.json#/$defs/person"
+        },
+        "on": {
+          "description": "The day they said yes.",
+          "$ref": "product-shapes.schema.json#/$defs/day"
+        }
+      }
+    }
+  }
+}

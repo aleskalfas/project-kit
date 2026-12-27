@@ -1,5 +1,6 @@
-# The limits a picture taken from a page is held to (product-development DEC-010 point 3), in the
-# one place that states them: the commands and the README read them here. They change here alone.
+# The limits a picture taken from a page, and the look at it, are held to (product-development
+# DEC-010 points 3 to 5), in the one place that states them: the commands and the README read them
+# here. They change here alone.
 # A megabyte is a million bytes.
 
 # How long one call has, everything it does included. A harness gives a command nobody watches two
@@ -32,3 +33,42 @@ unpacked:
 kept:
   longer-side: 2000
   megabytes: 1
+
+# How much one part of an exploration may look at, for each picture the person lets it keep, and how
+# much one call may ask for. A look that ended by time, or whose run could not start, gives its count
+# back, once for each picture, and for no more pictures of a part than it may look at.
+counted:
+  looks-for-each-kept: 3
+  pages-for-each-kept: 5
+  pictures-in-a-call: 3
+  # How many of a page's pictures are listed, and how many characters of the words beside each.
+  pictures-listed: 40
+  words-listed: 160
+
+# The look at one picture, a run of the capability's picture viewer. The looks of one call run at
+# once, once its pictures are taken.
+look:
+  # How long one has, and the least a look is started with.
+  seconds: 45
+  least-seconds: 20
+  # How much of the call's time is kept back, past that of a look, for a run to end and answer.
+  ending-seconds: 5
+  # How long past the call's time a run that is slow to end is still waited for, before it is asked
+  # to stop. With the time it then has to stop, the whole stays under a harness's two minutes.
+  late-seconds: 10
+  # What one cost at most where it was tried, in US cents, from which the highest cost is worked out
+  # that the person is told before their yes.
+  cents: 8
+  # The longer side, in pixels, up to which the researcher is told a picture's size, since one so
+  # small seldom shows a control.
+  small-side: 250
+
+# The most characters of each text of a description, and the most things it names. A longer text is
+# cut.
+description:
+  visible: 700
+  lettering: 400
+  asks: 200
+  why: 250
+  name: 80
+  things: 12

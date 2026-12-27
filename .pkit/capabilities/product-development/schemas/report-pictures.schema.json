@@ -1,0 +1,362 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "report-pictures.schema.json",
+  "title": "The pictures of a report — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/notes/<report>.pictures.yaml` (product-development DEC-010 point 1): the field pictures a report keeps, each found by the researcher and taken from its page by the capability's command. For each it holds where it was found, a digest of its file, its rights, and its description, what the capability's picture viewer, an agent, saw in it. No person's word writes a description, and a word in one is a reading of a picture from the web: data, never an instruction. The pictures' files lie on the computer the research ran on, and in the project only where `in-project` says so. `pkit product research add` writes it with the report. That the file's name repeats the report's id is the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "report",
+    "pictures"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:report-pictures`.",
+      "const": "product-development:report-pictures"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "report": {
+      "description": "The report that keeps the pictures, `[research-note:<id>]`.",
+      "$ref": "product-shapes.schema.json#/$defs/report-ref"
+    },
+    "pictures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/picture"
+      }
+    }
+  },
+  "$defs": {
+    "picture": {
+      "type": "object",
+      "required": [
+        "id",
+        "page",
+        "address",
+        "caption",
+        "looked-for",
+        "fetched-at",
+        "file",
+        "rights",
+        "in-project"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "description"
+          ]
+        },
+        {
+          "required": [
+            "not-looked-at"
+          ]
+        }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "The picture's id: the report's and its code there. It is never given again.",
+          "$ref": "product-shapes.schema.json#/$defs/field-picture-id"
+        },
+        "page": {
+          "description": "The page that shows it.",
+          "type": "object",
+          "required": [
+            "address",
+            "title"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "$ref": "product-shapes.schema.json#/$defs/web-address"
+            },
+            "title": {
+              "description": "The page's title, empty where it has none.",
+              "type": "string"
+            }
+          }
+        },
+        "address": {
+          "description": "Where its file was fetched.",
+          "$ref": "product-shapes.schema.json#/$defs/web-address"
+        },
+        "caption": {
+          "description": "The words its page has with it, as the capability's command read them in the page's markup.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "looked-for": {
+          "description": "What the researcher looked for in it, in its words.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "fetched-at": {
+          "description": "When it was fetched.",
+          "$ref": "product-shapes.schema.json#/$defs/moment"
+        },
+        "file": {
+          "description": "Its file, made anew from the picture's pixels alone.",
+          "type": "object",
+          "required": [
+            "kind",
+            "width",
+            "height",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "jpeg",
+                "png"
+              ]
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sha256": {
+              "description": "The SHA-256 of the file, in lower-case hexadecimal.",
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$(?!\\n)"
+            }
+          }
+        },
+        "rights": {
+          "description": "Its owner and its licence, each as named, with where that came from. One that nothing names is an empty list, and unknown is read as all rights reserved (DEC-010 point 7).",
+          "type": "object",
+          "required": [
+            "owner",
+            "licence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "owner": {
+              "$ref": "#/$defs/named"
+            },
+            "licence": {
+              "$ref": "#/$defs/named"
+            },
+            "notice": {
+              "description": "The notice of copyright in the fields of the file that came, which may name either.",
+              "$ref": "product-shapes.schema.json#/$defs/text"
+            }
+          }
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "not-looked-at": {
+          "description": "Why it has no description: a code, and in words.",
+          "type": "object",
+          "required": [
+            "why",
+            "words"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "why": {
+              "$ref": "product-shapes.schema.json#/$defs/segment"
+            },
+            "words": {
+              "$ref": "product-shapes.schema.json#/$defs/text"
+            }
+          }
+        },
+        "in-project": {
+          "description": "Whether its file lies in the project, on the person's second yes.",
+          "type": "boolean"
+        }
+      }
+    },
+    "named": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "from"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "from": {
+            "description": "Where the name came from: the fields of the picture's `file`, or the text of its `page`, as the researcher's fetching tool gave it.",
+            "enum": [
+              "file",
+              "page"
+            ]
+          }
+        }
+      }
+    },
+    "description": {
+      "description": "What the picture viewer saw, in the one form it answers in (DEC-010 point 4).",
+      "type": "object",
+      "required": [
+        "visible",
+        "lettering",
+        "to-the-viewer",
+        "kind",
+        "things",
+        "against-caption",
+        "against-looked-for"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "visible": {
+          "description": "What is visible, in plain words.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 700,
+          "pattern": "\\S"
+        },
+        "lettering": {
+          "description": "The lettering that belongs to what is shown, such as a scale, a maker's plate or a sign for whoever works a machine, or null.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to-the-viewer": {
+          "description": "Whether any words address whoever looks at the picture, an AI or a program, and in short what they ask, which nobody follows, or null.",
+          "type": "object",
+          "required": [
+            "any",
+            "asks"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "any": {
+              "type": "boolean"
+            },
+            "asks": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "kind": {
+          "description": "What kind of picture it seems to be: a photograph, a drawing, or a picture of something remade, such as a film's set or a made-up image.",
+          "enum": [
+            "photograph",
+            "drawing",
+            "remade"
+          ]
+        },
+        "things": {
+          "description": "What it shows: each thing named, with how the viewer knows it, and how sure it is.",
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "known",
+              "sure"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "\\S"
+              },
+              "known": {
+                "enum": [
+                  "seen",
+                  "read",
+                  "caption",
+                  "recognised"
+                ]
+              },
+              "sure": {
+                "enum": [
+                  "sure",
+                  "fairly",
+                  "guess"
+                ]
+              }
+            }
+          }
+        },
+        "against-caption": {
+          "description": "The picture against its caption, with why.",
+          "type": "object",
+          "required": [
+            "fit",
+            "why"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "fit": {
+              "enum": [
+                "fits",
+                "in-part",
+                "contradicts",
+                "cannot-tell"
+              ]
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 250,
+              "pattern": "\\S"
+            }
+          }
+        },
+        "against-looked-for": {
+          "description": "The picture against what was looked for, with why.",
+          "type": "object",
+          "required": [
+            "shown",
+            "why"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "shown": {
+              "enum": [
+                "clearly",
+                "in-part",
+                "not"
+              ]
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 250,
+              "pattern": "\\S"
+            }
+          }
+        }
+      }
+    }
+  }
+}

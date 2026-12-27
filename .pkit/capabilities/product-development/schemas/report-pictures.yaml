@@ -1,0 +1,62 @@
+# The pictures of a report (product-development DEC-010 point 1): each field picture the
+# researcher found, had looked at and kept.
+#
+# - `report` — the report that keeps them, `[research-note:<id>]`. The file lies beside it,
+#   `<location>/products/<product>/notes/<report>.pictures.yaml`.
+# - `pictures` — for each: its `id`, the report's and its code there; its `page`, by address and
+#   title; its own `address`; its `caption`, the page's words; `looked-for`, what the researcher
+#   looked for; `fetched-at`; its `file`, with a digest; its `rights`, the owner and the licence
+#   as named, each `from` the `file` or the `page`, an empty list where nothing names one, which
+#   is read as all rights reserved; its `description`, or `not-looked-at`, why it has none; and
+#   `in-project`, whether its file lies in the project.
+# - `description` — what the capability's picture viewer, an agent, saw: what is `visible`; the
+#   `lettering` that belongs to what is shown; `to-the-viewer`, whether any words address
+#   whoever looks, an AI or a program, and what they ask, which nobody follows; its `kind`; the
+#   `things` it shows; and the picture `against-caption` and `against-looked-for`, each with why.
+#
+# `pkit product research add` writes it with the report. The body below is the reference
+# instance: valid, the schema's self-test.
+
+pkit_schema: product-development:report-pictures
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+report: "[research-note:bike-repair--ex-002-battery-failures--01-roadside-repairs]"
+pictures:
+  - id: bike-repair--ex-002-battery-failures--01-roadside-repairs--pic-003
+    page:
+      title: Connector guide
+      address: https://example.org/connectors
+    address: https://example.org/img/connector-full.jpg
+    caption: A battery connector with a bent pin
+    looked-for: a damaged battery connector of an e-bike, close enough to see its pins
+    fetched-at: 2026-12-14T10:15:00+01:00
+    file:
+      kind: jpeg
+      width: 1600
+      height: 1067
+      sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+    rights:
+      owner:
+        - name: A. Baker
+          from: file
+      licence: []
+    description:
+      kind: photograph
+      visible: A round five-pin connector, held in a gloved hand. One pin is bent to the left.
+      lettering: "On the cable: 36 V. On a label: switch off before unplugging"
+      to-the-viewer:
+        any: false
+        asks: null
+      things:
+        - name: battery connector
+          known: seen
+          sure: sure
+      against-caption:
+        fit: fits
+        why: The connector and its bent pin are the main thing in the picture.
+      against-looked-for:
+        shown: clearly
+        why: All five pins are in view, close up.
+    in-project: false

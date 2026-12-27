@@ -9,12 +9,13 @@ holding what it serves does not hold, and a research file, a findings file or a 
 serving, or a record or a note set aside naming, a kind of record the location holds none of, which
 the core only warns of, and an exploration following a report or a lead that does not resolve; what
 a product's shaping holds broken (`shaping_checks`), what its element tree does (`element_checks`),
-what its sketch requests do (`sketch_request_checks`) and what its saved sketches and kept views do,
-whose pages it reads (`sketch_saved_checks`, `kept_view_checks`); and, as a warning, each judgement
-that needs a look (`looks`), and each Markdown copy of a report, an exploration or a product's
-shaping that differs from what it is generated from, or is missing (`copies`, `shaping_copy`). What
-is at risk, a factor's support and the findings taken against an earlier version are the status's,
-never the check's. Each finding's label is listed in the README's "The check"."""
+what its sketch requests do (`sketch_request_checks`), what its saved sketches and kept views do,
+whose pages it reads (`sketch_saved_checks`, `kept_view_checks`), and what its field pictures do
+(`picture_checks`); and, as a warning, each judgement that needs a look (`looks`), and each Markdown
+copy of a report, an exploration or a product's shaping that differs from what it is generated from,
+or is missing (`copies`, `shaping_copy`). What is at risk, a factor's support and the findings taken
+against an earlier version are the status's, never the check's. Each finding's label is listed in
+the README's "The check"."""
 
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ from _lib import (
     looks,
     model,
     notes,
+    picture_checks,
     shaping_checks,
     shaping_copy,
     sketch_request_checks,
@@ -128,6 +130,7 @@ def check(root: Path) -> Report:
     found.extend(element_checks.findings(held))
     found.extend(sketch_request_checks.findings(held))
     found.extend(sketch_saved_checks.findings(root, held))
+    found.extend(picture_checks.findings(held))
     found.extend(kept_view_checks.findings(root, held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
@@ -153,8 +156,8 @@ def _outside(rel: str, location: str) -> Finding:
 
 
 def _names(held: model.Holdings) -> list[Finding]:
-    """A record's file, or a research note's, named other than its id, and a research file named
-    other than the principle or factor it serves."""
+    """A record's file, or a research note's, named other than its id, and a file that lies beside
+    a record, such as a research file, named other than that record."""
     found: list[Finding] = []
     for kind, records in [*held.records.items(), (ids.NOTE_NAMESPACE, held.notes)]:
         for record_id, record in records.items():
@@ -169,6 +172,8 @@ def _names(held: model.Holdings) -> list[Finding]:
     for files, what, suffix in (
         (held.research, "research", layout.RESEARCH_SUFFIX),
         (held.findings, "findings", layout.FINDINGS_SUFFIX),
+        (held.pictures, "pictures", layout.PICTURES_SUFFIX),
+        (held.pictures_yes, "pictures' yes", layout.PICTURES_YES_SUFFIX),
     ):
         for served_id, record in files.items():
             if layout.name_of(record.rel) != served_id:
@@ -189,6 +194,7 @@ def _products(held: model.Holdings) -> list[Finding]:
         for record_id, record in held.of_kind(kind).items()
     ]
     placed.extend(held.findings.items())
+    placed.extend(held.pictures_yes.items())
     for record_id, record in placed:
         named = ids.named(record_id)
         product = named.product if named is not None else None

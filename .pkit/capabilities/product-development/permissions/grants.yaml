@@ -1,14 +1,18 @@
 schema_version: 1
 
 # product-development's intent-grant fragment (ADR-016): the product researcher's shell held
-# to its one save (product-development DEC-003 point 4), and the product sketcher's to its
-# check and its save (DEC-007 point 10). Applies only where product-development is
+# to its save and its look (product-development DEC-003 point 4), the product sketcher's to its
+# check and its save (DEC-007 point 10), and the look kept from the product guide (DEC-010
+# point 5). Applies only where product-development is
 # installed, and binds wherever the project turned the permission hook on; a deny wins over
 # every allow, so the baseline's allow of `pkit` still allows each agent's own commands,
 # which its privilege does not recognize.
 grants:
   - subject: agent:product-researcher
     privilege: '[privilege-catalog:product-development:beyond-research-save]'
+    effect: deny
+  - subject: agent:product-guide
+    privilege: '[privilege-catalog:product-development:research-look]'
     effect: deny
   - subject: agent:product-sketcher
     privilege: '[privilege-catalog:product-development:beyond-sketch-check-and-save]'

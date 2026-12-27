@@ -101,6 +101,15 @@ def waiting_on(held: model.Holdings, served_id: str) -> list[Waiting]:
     return found
 
 
+def report_on(held: model.Holdings, exploration_id: str, part: str) -> str | None:
+    """The id of the report on the part of the exploration whose slug is `part`, or None."""
+    for note_id in reports_of(held, exploration_id):
+        report = ids.read_report(note_id)
+        if report is not None and report.slug == part:
+            return note_id
+    return None
+
+
 def reports_of(held: model.Holdings, exploration_id: str) -> dict[str, model.Record]:
     """The reports answering the exploration `exploration_id`, by their ids, in id order."""
     return {

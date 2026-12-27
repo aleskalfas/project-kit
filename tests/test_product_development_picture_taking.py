@@ -206,10 +206,24 @@ def test_a_page_that_takes_too_long_to_read_is_given_up(
     released = threading.Event()
     monkeypatch.setattr(taking.page_pictures, "read", lambda *_: released.wait(30))
     try:
-        [ended] = take(lever(), reading=0.2)
+        [slow] = take(lever(), reading=0.2)
+        [late] = take(lever(), seconds=3, reading=60)
     finally:
         released.set()
-    assert ended.why == taking.NO_PAGE
+    assert (slow.why, late.why) == (taking.NO_PAGE, fetching.OUT_OF_TIME)
+
+
+def test_a_library_not_ready_by_the_deadline_is_no_missing_one(
+    story: Web, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    slow = tmp_path / "slow"
+    slow.mkdir()
+    (slow / "uv").write_text("#!/bin/sh\nexec sleep 30\n")
+    (slow / "uv").chmod(0o755)
+    monkeypatch.setenv("PATH", str(slow), prepend=":")
+    ended = take(lever(), lever(caption="The gauge"), seconds=1)
+    assert [each.why for each in ended] == [fetching.OUT_OF_TIME, fetching.OUT_OF_TIME]
+    assert story.asked == []
 
 
 def test_what_the_deadline_leaves_out_is_named(story: Web) -> None:

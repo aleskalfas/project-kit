@@ -113,6 +113,9 @@ def test_the_ids_patterns_are_the_schemas_own() -> None:
         == f"^{ids.SEGMENT}--{ids.PRINCIPLE_KIND}-[0-9]{{{ids.DIGITS},}}$(?!\\n)"
     )
     assert defs["study-slug"]["pattern"] == f"^{ids.SLUG}$(?!\\n)"
+    assert defs["picture-code"]["pattern"] == f"^{ids.PICTURE_CODE}$(?!\\n)"
+    report = defs["research-report-id"]["pattern"].removesuffix("$(?!\\n)")
+    assert defs["field-picture-id"]["pattern"] == f"{report}--{ids.PICTURE_CODE}$(?!\\n)"
 
 
 @pytest.mark.parametrize(

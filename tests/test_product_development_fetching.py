@@ -329,6 +329,36 @@ def test_a_network_that_is_down_is_named(web: Web, monkeypatch: pytest.MonkeyPat
     assert (stopped.why, stopped.no_network) == (fetching.NO_NETWORK, True)
 
 
+@pytest.mark.parametrize(
+    ("failure", "why"),
+    [
+        (socket.gaierror(socket.EAI_AGAIN, "try again"), "no-network"),
+        (socket.gaierror(errno.EPERM, "a lookup's own code"), "no-site"),
+        (socket.gaierror(errno.EACCES, "a lookup's own code"), "no-site"),
+        (PermissionError(errno.EPERM, "not permitted"), "sandbox"),
+        (OSError(errno.ENETDOWN, "down"), "no-network"),
+    ],
+    ids=["asked too early", "code 1", "code 13", "the system's no", "the system's network"],
+)
+def test_a_lookups_own_codes_are_no_errors_of_the_system(
+    web: Web, monkeypatch: pytest.MonkeyPatch, failure: OSError, why: str
+) -> None:
+    """The numbers of a lookup's codes are, on some systems, those of the system's errors."""
+
+    def fails(*_: Any, **__: Any) -> None:
+        raise failure
+
+    monkeypatch.setattr(socket, "getaddrinfo", fails)
+    assert refused() == why
+
+
+def test_a_connections_error_is_no_code_of_a_lookup(
+    web: Web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stopped = out_of_reach(monkeypatch, OSError(socket.EAI_AGAIN, "an error of the system"))
+    assert (stopped.why, stopped.no_network) == (fetching.NO_SITE, False)
+
+
 def test_a_proxy_is_named_without_its_address_and_never_used(
     web: Web, monkeypatch: pytest.MonkeyPatch
 ) -> None:

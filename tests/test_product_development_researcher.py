@@ -1,5 +1,5 @@
 """The product researcher ([product-development:DEC-003-product-research] point 4): its tool
-access, and the permission fragment that holds its shell to its one save.
+access, and the permission fragment that holds its shell to its save and its look.
 
 **Its tool access.** The researcher is granted its tools
 (`tests/product_development_agents.py`, as all below):
@@ -14,11 +14,12 @@ access, and the permission fragment that holds its shell to its one save.
 `product-development:beyond-research-save`, and its grants fragment denies it to
 `agent:product-researcher`:
 
-- the deny binds on every other command, on the save with any other word, and on the
-  save with a redirection reading or writing a file;
+- the deny binds on every other command, on the save and the look with any other word, and
+  on each with a redirection reading or writing a file;
 - it binds on none of the researcher's own saves, for a principle's id, a factor's or an
-  exploration's, under either of the capability's names, written as its definition
-  writes them;
+  exploration's, nor on its looks, for an exploration's
+  ([product-development:DEC-010-field-pictures] point 2), under either of the capability's names,
+  written as its definition writes them;
 - it binds on no other subject.
 """
 
@@ -57,6 +58,15 @@ SAVES = (
 )
 
 SAVE = SAVES[0]
+
+#: The researcher's looks at pictures, for an exploration alone (DEC-010 point 2).
+LOOK = f"pkit product research look cafe--ex-001-espresso-machines --from {FOLDER}/lever.yaml"
+LOOKS = (
+    LOOK,
+    LOOK.replace("pkit product ", "pkit product-development "),
+    LOOK.replace("--from ", "--from ./"),
+    f"{LOOK} 2>&1",
+)
 
 #: Every other command, and the save with another word.
 OTHERS = (
@@ -98,6 +108,20 @@ OTHERS = (
     f"{SAVE} | tee out.txt",
     f"({SAVE})",
     f"$({SAVE})",
+    f"pkit product research look habits-lab--pri-007 --from {FOLDER}/a.yaml",
+    f"pkit product research look bike-repair--fa-003 --from {FOLDER}/a.yaml",
+    "pkit product research look cafe --from /etc/passwd",
+    LOOK.replace(f"{FOLDER}/lever.yaml", "/etc/passwd"),
+    LOOK.replace(f"{FOLDER}/lever.yaml", f"{FOLDER}/../pictures/x"),
+    LOOK.replace("--from ", "--from="),
+    f"{LOOK} --x",
+    f"{LOOK} && ls",
+    f"{LOOK} | tee out.txt",
+    f"env {LOOK}",
+    f"$({LOOK})",
+    "pkit product research allow-pictures cafe--ex-001-espresso-machines --part lever-machines "
+    "--keep 900 --person-decided",
+    "pkit agents run product-picture-viewer --look a=b --limit 9",
 )
 
 #: The save with a redirection reading or writing a file, and a redirection alone.
@@ -106,6 +130,8 @@ REDIRECTIONS = (
     f"{SAVE} >> product-development/principles/habits-lab--pri-007.yaml",
     f"{SAVE} < .pkit/manifest.yaml",
     f"{SAVE} 2> errors.txt",
+    f"{LOOK} > out.txt",
+    f"{LOOK} < .pkit/manifest.yaml",
     "cat < .pkit/manifest.yaml",
     f"echo text > {FOLDER}/a.yaml",
 )
@@ -151,8 +177,8 @@ def test_the_deny_binds_on_every_other_command_and_redirection(command: str) -> 
     assert PRIVILEGE in reason
 
 
-@pytest.mark.parametrize("command", SAVES)
-def test_the_deny_binds_on_none_of_the_researcher_s_saves(command: str) -> None:
+@pytest.mark.parametrize("command", [*SAVES, *LOOKS])
+def test_the_deny_binds_on_none_of_the_researcher_s_saves_and_looks(command: str) -> None:
     decision, reason = agents.answered(RESEARCHER, command)
     assert decision != "deny", reason
 
@@ -163,3 +189,58 @@ def test_the_deny_binds_on_no_other_subject(command: str) -> None:
     # An allow's reason lists every privilege the command matches, this one
     # included, so only a deny that names it would show it binding here.
     assert not (decision == "deny" and PRIVILEGE in reason), (decision, reason)
+
+
+# --- the look, denied to the guide ----------------------------------------------------------
+
+LOOK_PRIVILEGE = "product-development:research-look"
+
+
+def test_the_fragment_denies_the_look_to_the_guide() -> None:
+    assert LOOK_PRIVILEGE in agents.defined_privileges()
+    assert agents.grants_of("product-guide") == [
+        {
+            "subject": "agent:product-guide",
+            "privilege": f"[privilege-catalog:{LOOK_PRIVILEGE}]",
+            "effect": "deny",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        *LOOKS,
+        "pkit product research look cafe --from x.yaml",
+        "pkit product research look",
+        f"/usr/local/bin/{LOOK}",
+        f"env {LOOK}",
+        f"command {LOOK}",
+        f"./.venv/bin/{LOOK}",
+        f"ls && {LOOK}",
+        f"bash -c '{LOOK}'",
+        ".pkit/capabilities/product-development/scripts/research_look.py x --from y",
+        "uv run --script .pkit/capabilities/product-development/scripts/research_look.py x",
+    ],
+)
+def test_the_guide_is_denied_the_look(command: str) -> None:
+    decision, reason = agents.answered("product-guide", command)
+    assert decision == "deny", reason
+    assert LOOK_PRIVILEGE in reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pkit product status",
+        "pkit product show cafe--ex-001-espresso-machines --task",
+        "pkit product research allow-pictures cafe--ex-001-espresso-machines --part lever-machines "
+        "--keep 20 --person-decided",
+        "pkit product research set-aside habits-lab--rn-001 --person-decided",
+        "pkit product shaping point new cafe --slug look --question 'How does research look?'",
+        "git log",
+    ],
+)
+def test_the_guide_keeps_its_own_commands(command: str) -> None:
+    decision, reason = agents.answered("product-guide", command)
+    assert decision != "deny", reason

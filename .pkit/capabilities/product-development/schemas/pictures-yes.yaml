@@ -1,0 +1,25 @@
+# The person's yes to pictures (product-development DEC-010 point 5): for which parts of an
+# exploration the researcher may have pictures looked at, and how many each may keep.
+#
+# - `exploration` — the exploration it is given on, `[exploration:<id>]`. The file lies beside
+#   it, `<location>/products/<product>/<exploration>.pictures-yes.yaml`.
+# - `given` — each yes, the latest last: its `parts`, by their slugs; `keep`, how many pictures
+#   each of them may keep; and `by` and `on`, who said yes and the day. For a part named in
+#   several, the last one holds.
+#
+# `pkit product research allow-pictures` writes it. The body below is the reference instance:
+# valid, the schema's self-test.
+
+pkit_schema: product-development:pictures-yes
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+exploration: "[exploration:bike-repair--ex-002-battery-failures]"
+given:
+  - keep: 20
+    by: A. Person
+    on: 2026-12-14
+    parts:
+      - what-fails
+      - roadside-repairs

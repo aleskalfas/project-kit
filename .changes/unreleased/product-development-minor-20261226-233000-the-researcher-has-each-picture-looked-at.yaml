@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  The researcher has a field's pictures looked at before it keeps them, on your
+  yes to a number (#4144, DEC-010 points 1, 2, 4 and 5). `pkit product research
+  allow-pictures <exploration> --part <slug> --keep <number>` records the yes,
+  says what it may cost at most, and puts the pinned imaging library on your
+  computer. The researcher then runs `pkit product research look`, which lists a
+  page's pictures, or takes up to three and has each looked at by a new agent,
+  `product-picture-viewer`, in a run that can open that picture and nothing else.
+  It searches on from a picture that does not show what it looked for, and asks
+  again, by its code, for one whose look did not end in its time. Its report
+  names those it keeps by code, and `pkit product research add` writes the rest
+  from what the look kept: a record of the report's pictures,
+  `<report>.pictures.yaml`, an evidence record of each page, and what was not
+  found. The pictures stay in the agent workspace on your computer. The deny on
+  the researcher's shell admits the look, and a new privilege of the permission
+  fragment, `product-development:research-look`, is denied to
+  `agent:product-guide`. Every valid file stays valid. The next `pkit sync`
+  deploys the agent.
