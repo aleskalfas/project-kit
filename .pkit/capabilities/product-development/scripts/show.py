@@ -15,24 +15,24 @@ argument, its support from its principle's and the product choices that act thro
 from the choices that name it; a product choice, with what it rests on and whether it is at risk; an
 exploration, with its task, its purpose, what it follows from and its reports, each waiting or not;
 or a research note or a report, with its findings, and a report's leads and pictures, each it keeps
-with all that is said of it, whose word that is, its file, and whether opening it waits for the
-person's word (DEC-005 points 1 to 3; DEC-010 point 8); a shaping point, with its question, options,
-states and what informs it; a variation, with its states and its whole skeleton, each shaping point
-marked shared, replaced or its own; the record of where a product split off from a variation came
-from (DEC-006 points 2 to 6); an element, with its former names, its mark and what it stands for,
-its purpose, how it works, its container and what it contains, its history, the shaping points and
-product choices that name it, and the sketch requests that do, each with its behaviour notes naming
-it, found by its number whatever name the id gives, and each sketch and part that shows it (DEC-007
-points 3 and 4), a product showing its element tree; a sketch request, with what it asks for, the
-version it redraws among it, its states and each start of a sketcher on it (DEC-007 point 5), a
-product showing its open ones; or a sketch, with what it serves, its question, its behaviour notes,
-those set aside among them, its parts, what its views show and its versions, each reason it needs a
-look by the name a request that redraws it answers it by (DEC-007 point 6), a product listing its
-own; or a kept view, with its words, what it was drawn from, what shows it, whether a new sketch may
-place it and what the person decided of it, an element listing its own, kept and retired (DEC-008
-point 7); with who judged a record and when, where it is a judgement, whether it needs a look, and
-the person's confirmation that it still holds, or that a verdict does, where they gave one; read-
-only."""
+with all that is said of it, whose word that is, its file, whether opening it waits for the
+person's word, and whether it is in the project (DEC-005 points 1 to 3; DEC-010 points 6 and 8); a
+shaping point, with its question, options, states and what informs it; a variation, with its states
+and its whole skeleton, each shaping point marked shared, replaced or its own; the record of where a
+product split off from a variation came from (DEC-006 points 2 to 6); an element, with its former
+names, its mark and what it stands for, its purpose, how it works, its container and what it
+contains, its history, the shaping points and product choices that name it, and the sketch requests
+that do, each with its behaviour notes naming it, found by its number whatever name the id gives,
+and each sketch and part that shows it (DEC-007 points 3 and 4), a product showing its element tree;
+a sketch request, with what it asks for, the version it redraws among it, its states and each start
+of a sketcher on it (DEC-007 point 5), a product showing its open ones; or a sketch, with what it
+serves, its question, its behaviour notes, those set aside among them, its parts, what its views
+show and its versions, each reason it needs a look by the name a request that redraws it answers it
+by (DEC-007 point 6), a product listing its own; or a kept view, with its words, what it was drawn
+from, what shows it, whether a new sketch may place it and what the person decided of it, an element
+listing its own, kept and retired (DEC-008 point 7); with who judged a record and when, where it is
+a judgement, whether it needs a look, and the person's confirmation that it still holds, or that a
+verdict does, where they gave one; read-only."""
 
 from __future__ import annotations
 
