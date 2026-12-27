@@ -1,6 +1,7 @@
 """The command's interpreter: the answer to the request for the packages the project's files name
-and lock, those its check tools and tests run, and the plugins those tools would load
-([software-engineering:DEC-016-technology-choices] point 3).
+and lock, the locks that no longer fit those files, the packages its check tools and tests run,
+and the plugins those tools would load ([software-engineering:DEC-016-technology-choices]
+point 3).
 
 What it cannot read it names, under `unread` or `plugins_unknown`, so the check of libraries
 never takes a list for whole that is not.
@@ -16,12 +17,10 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from _lib import declared, locks, plugins, program, toml_texts, tools
-from _lib.declared import Declared
+from _lib import declared, lock_fit, locks, plugins, program, toml_texts, tools
+from _lib.declared import PROJECT, Declared
 from _lib.locks import Lock
-from _lib.names import FormError
-
-PROJECT = "pyproject.toml"
+from _lib.names import FormError, normal
 
 #: What a package installed in the project's environment is declared for.
 _INSTALLED = (declared.CODE, declared.CHECKS)
@@ -98,7 +97,8 @@ def answer(data: Mapping[str, Any], located: tools.Located) -> dict[str, Any]:
     checkouts = [str(c) for c in data.get("checkouts") or []]
     read = _Read()
     texts = _texts(tree, checkouts, read)
-    _read_documents(_parsed(texts, located, tree), read)
+    parsed = _parsed(texts, located, tree)
+    _read_documents(parsed, read)
     for marker in program.environments(tree, checkouts):
         read.leave(marker, "it marks an environment, whose files this command does not read")
     packages = plugins.installed(located, tree)
@@ -112,6 +112,8 @@ def answer(data: Mapping[str, Any], located: tools.Located) -> dict[str, Any]:
             "unread": sorted(read.unread, key=lambda u: (u["file"], u["why"])),
             "direct": direct,
             "locked": [entry for lock in read.locks for entry in _locked(lock, read)],
+            "stale": _stale(parsed, read),
+            "names": [{"name": n, "package": normal(n)} for n in data.get("names") or []],
             "plugins": plugins.declared(packages or [], tree),
             "plugins_unknown": plugins.unknown(pinned, unpinned, packages),
         }
@@ -125,7 +127,7 @@ def _texts(tree: Path, checkouts: list[str], read: _Read) -> dict[str, str]:
     """The TOML of each file that names or pins packages, a script's its block, and in `read`
     each that does so in a form this command does not read."""
     texts: dict[str, str] = {}
-    for file in program.files(tree, checkouts, ("",)):
+    for file in program.outside_environments(tree, program.files(tree, checkouts, ("",))):
         name = posixpath.basename(file)
         whole = name == PROJECT or name in locks.READERS
         patterns = [words for pattern, words in UNREAD if fnmatch(name, pattern)]
@@ -177,6 +179,13 @@ def _read_documents(parsed: dict[str, dict[str, Any]], read: _Read) -> None:
                 read.declared[file] = declared.by_script(document)
         except FormError as exc:
             read.fail(file, f"it holds a form this command does not read: {exc}")
+
+
+def _stale(parsed: dict[str, dict[str, Any]], read: _Read) -> list[dict[str, str]]:
+    """Each lock that no longer fits what the files ask for, with why."""
+    documents = {file: found["document"] for file, found in parsed.items() if "document" in found}
+    why = {lock.path: lock_fit.why_stale(lock, documents) for lock in read.locks}
+    return [{"file": file, "why": said} for file, said in sorted(why.items()) if said]
 
 
 # --- the packages ---------------------------------------------------------------------------

@@ -35,6 +35,7 @@ CHECK_TOOL = "check-tool"
 PLUGIN = "plugin"
 PLUGIN_UNKNOWN = "plugin-unknown"
 UNPINNED = "unpinned"
+STALE_LOCK = "stale-lock"
 NO_LINE = "no-line"
 TABLE = "table"
 

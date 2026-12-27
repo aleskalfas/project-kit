@@ -74,9 +74,19 @@ The counter holds comments to what it can count. What a comment says is the revi
 - **Each line or paragraph past the cap is a finding,** of the rule `comment-lines` on each line a block counts past its third, or `docstring-paragraphs` on the first line of each paragraph past a docstring's first, counted per file as a lint finding is. Say a file has a comment of two lines, and your change adds two more lines to it: the fourth line is a finding, and the check fails. A comment of five lines before your change gives two findings, listed as held, and a sixth line your change adds to it is a third finding, which fails.
 - **No exception for one block.** A project that wants longer comments raises the number, with its reason. A stub, `.pyi`, is not held to the caps.
 
+## The files that make the program
+
+The finder and pyright read the whole program:
+
+- **In a checkout,** it is each file git tracks, and each it would add.
+- **In a copy of a commit,** it is each file in the tree, less git's own folder.
+- **An environment hides no code.** An environment is a folder that holds a `pyvenv.cfg`, a file any change can add. So what git tracks beside that file stays in the program, and so does a new file there. In a checkout, the program leaves out only what an environment git does not track holds in its `site-packages`, where an installer puts packages.
+
+Say a change adds a `pyvenv.cfg` to `src/`. Both still read every file in `src/`.
+
 ## How the finder finds copies
 
-The finder reads every `.py` file of the program, never a stub, `.pyi`: in a checkout, each file git tracks or would add, and in a copy of a commit, each file in the tree. In both, it leaves out an environment's files and git's own folder, as [The packages the files name](#the-packages-the-files-name) says. A file that does not parse is read as no original. Two pieces of code are alike where their syntax trees are the same once layout, comments and docstrings are set aside, and each name the code binds, its parameters among them, is compared by the order it first appears in rather than by its spelling. Every other name, each attribute and each constant must be the same. An import is in no stretch.
+The finder reads every `.py` file of the program, never a stub, `.pyi`. [The files that make the program](#the-files-that-make-the-program) says which files those are. A file that does not parse is read as no original. Two pieces of code are alike where their syntax trees are the same once layout, comments and docstrings are set aside, and each name the code binds, its parameters among them, is compared by the order it first appears in rather than by its spelling. Every other name, each attribute and each constant must be the same. An import is in no stretch.
 
 - **A run** is consecutive statements of one body alike consecutive statements elsewhere, taken as far before and after as the two stay alike, where that holds eight statements or more, counted as the counter counts a function's.
 - **A function copied whole** is a function whose parameters and body are alike another's, its body two statements or more, from its `def` line to its last line. A declaration under `typing.overload` is not counted.
@@ -89,7 +99,7 @@ The finder reports every block, the same way at the change and at its base, and 
 pyright checks every `.py` and `.pyi` file of the program, at the change and at its base, so a change that breaks a caller in a file it did not touch fails on that caller's file. Each of its diagnostics is a finding, at whatever severity, keyed by its rule, or by `unnamed` where pyright names none, and counted per file and rule against the base. Where a file the change touches does not parse, ruff's finding counts the fault, and what pyright reports of that file is dropped.
 
 - **Its project is the tree under check.** pyright reads the tree's `pyrightconfig.json`, else the `[tool.pyright]` table of its `pyproject.toml`, at the repository's root, and no configuration in a folder below it. Where the root holds neither, pyright would read one from the folders above the repository, so it is not run, and the check fails with the line that adds one.
-- **The program is the files git tracks,** and those it would add, named to pyright one by one. In a copy of a commit, the program is every such file in it. Both leave out an environment's files and git's own folder, as [The packages the files name](#the-packages-the-files-name) says. pyright's own `exclude` still leaves out what it names, and, where it names nothing, every folder whose name starts with a dot, such as `.pkit/`.
+- **The program is named to pyright file by file,** as [The files that make the program](#the-files-that-make-the-program) gives it. pyright's own `exclude` still leaves out what it names, and, where it names nothing, every folder whose name starts with a dot, such as `.pkit/`.
 - **The project's modules resolve to the tree under check.** pyright asks `interpreter.py` for the import path. `interpreter.py` asks the environment's interpreter, and answers with each editable entry, the path an install of the project's own package in place adds, pointed at the same path in the tree under check. So the base's callers are typed against the base's code. An editable entry that points into no checkout of the repository, such as one made in another clone, makes pyright missing, naming the entry, rather than read that code.
 - **Offline.** pyright runs on the Node of its `nodejs` extra, with its check for a newer release switched off, and without the variables that would have its package fetch another version of pyright or Node. An environment without that Node makes pyright missing, since pyright would fetch one.
 
@@ -201,7 +211,12 @@ Asked for `dependencies`, the bundle's command reads the tree under check with n
 - **Locked packages,** from `uv.lock` (version 1), `poetry.lock` (versions 1 and 2) and `pdm.lock` (version 4). No lock pins what a build or a script installs. PDM's lock names no index, so where the project names one of its own the source is `unknown`.
 - **What the check tools and tests run:** every package of a dependency group, of an extra named for development, such as `test` or `dev`, and each common check tool by its name, such as `mypy`, wherever it is declared; and every package one of these brings in. A group for documentation counts too, since a group's name cannot be trusted to say what it is for.
 - **Plugins,** from the records of the project's environment, importing nothing: what pytest, flake8, tox and hypothesis load unasked, and, under the tool `python`, a `.pth` file that runs code at every start. Only pytest's settings are read for what they name: `-p` in `addopts`, and `required_plugins`. A package whose plugins the environment does not tell is named as unknown. So with neither a lock nor an environment, each package declared for the project's code and its checks is.
-- **Environments and git's own folder** are left out, whether or not git ignores them. An environment is a folder that holds a `pyvenv.cfg`. Where the commit holds that file, it is named as `unread`, so a change cannot hide files behind one it adds.
+- **Lock files that no longer fit,** named as `stale`, by what each says that it was made for:
+  - `uv.lock` holds the requirements, constraints and overrides it was made for, with the versions of Python and the modes of its resolution. The command compares each with the files, and each index the lock file takes a package from with those they name.
+  - `poetry.lock` and `pdm.lock` hold a hash of what they were made for, which the command works out again as Poetry, from its version 1, and PDM, from its version 2.7, do.
+  - The command runs none of these tools, since each can run a project's own build. It does not compare a requirement's marker, which uv rewrites, nor the date `exclude-newer` gives.
+- **The one form of a name** is PyPI's: in lower case, each run of `-`, `_` and `.` a `-`.
+- **Environments and git's own folder** are left out when the packages are read, whether or not git ignores them. Where the commit holds an environment's `pyvenv.cfg`, that file is named as `unread`, so a change cannot hide files behind one it adds.
 - **What it does not read it names** as `unread`: requirements files, `Pipfile`, `pylock.toml`, a script's own lock, packages named in `setup.py`, `setup.cfg`, `tox.ini`, a conda environment or Hatch's environments, and dependencies marked dynamic. It does not see packages named in code, such as in a `noxfile.py`.
 - **Reading TOML needs Python 3.11 or newer,** as `python3` or in the project's environment. Without either, there is no answer.
 

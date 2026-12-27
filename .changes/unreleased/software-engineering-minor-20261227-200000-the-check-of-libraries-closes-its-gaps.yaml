@@ -1,0 +1,16 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+body: >
+  The check of libraries closes gaps its reviewers found (#4177). It fails a
+  lock file the change touches that no longer fits what the project's files ask
+  for, by a new condition, `stale-lock`, since the next install would make the
+  lock again and take what nobody read. It fails a package whose lock entry
+  names no file to compare, and a language whose bundle names packages while no
+  capability reads its registry. The table's names are compared in the
+  language's own form, so in Python `Foo_Bar` is `foo-bar`, and a line's `by`
+  is a record only where the whole of it is a record's name. In the working
+  tree, the table is read through no link that leaves the repository. A bundle's
+  answer to `ask: dependencies` gains `stale` and `names`, and a bundle that
+  does not answer the request says so by exit code 2.
