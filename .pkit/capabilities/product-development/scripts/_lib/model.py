@@ -3,11 +3,11 @@ principle, intended experience, quality, factor, principle use, product choice, 
 point, variation, record of where a product was split from, element, sketch request, sketch and kept
 view by the id written in it, wherever in the location its file lies, an element's id read by its
 number and a kept view's by its numbers and its letter, so an earlier name still leads to either
-(DEC-007 point 3; DEC-008 point 1), each research file by the principle, factor or
-exploration it names, each findings file by the principle use it names, each research note by its
-id, each product by its folder, and each folder's evidence slugs. A file that names no schema of the
-capability is left out, and one that cannot be read is noted, so the check and the commands read one
-answer."""
+(DEC-007 point 3; DEC-008 point 1), each research file by the principle, factor or exploration it
+names, each findings file by the principle use it names, each yes to pictures by its exploration and
+each record of pictures by its report, each research note by its id, each product by its folder, and
+each folder's evidence slugs. A file that names no schema of the capability is left out, and one
+that cannot be read is noted, so the check and the commands read one answer."""
 
 from __future__ import annotations
 
@@ -69,9 +69,10 @@ class Found:
 @dataclass
 class Holdings:
     """What the location holds: its records by their kind and id, the research files and the
-    findings files by the id each serves, the research notes by their id, its products by their id
-    with their folders, the file of the ids given, and each file that could not be read, with
-    why."""
+    findings files by the id each serves, the yes to pictures by the exploration it is given on, the
+    records of pictures by their report, the files that lie among the reports' pictures, the
+    research notes by their id, its products by their id with their folders, the file of the ids
+    given, and each file that could not be read, with why."""
 
     location: str
     records: dict[str, dict[str, Record]] = field(
@@ -79,6 +80,9 @@ class Holdings:
     )
     research: dict[str, Record] = field(default_factory=dict)
     findings: dict[str, Record] = field(default_factory=dict)
+    pictures_yes: dict[str, Record] = field(default_factory=dict)
+    pictures: dict[str, Record] = field(default_factory=dict)
+    picture_files: list[str] = field(default_factory=list)
     notes: dict[str, Record] = field(default_factory=dict)
     products: dict[str, str] = field(default_factory=dict)
     numbering: Record | None = None
@@ -167,7 +171,11 @@ def read(root: Path, location: str) -> Holdings:
     if not (root / location).is_dir():
         return held
     for rel in listing.files(root, location):
-        if listing.hidden(rel) or not rel.endswith(layout.SUFFIX):
+        if listing.hidden(rel):
+            continue
+        if layout.pictures_report(rel) is not None:
+            held.picture_files.append(rel)
+        if not rel.endswith(layout.SUFFIX):
             continue
         product = layout.product_of(location, rel)
         if product is not None:
@@ -195,6 +203,14 @@ def _take(held: Holdings, schema: str, record: Record) -> None:
         served = ids.referred(record.data.get(FINDINGS_SERVE), FINDINGS_SERVE)
         if served is not None:
             held.findings.setdefault(served, record)
+    elif schema == layout.PICTURES_YES:
+        served = ids.referred(record.data.get("exploration"), ids.EXPLORATION_NAMESPACE)
+        if served is not None:
+            held.pictures_yes.setdefault(served, record)
+    elif schema == layout.REPORT_PICTURES:
+        served = ids.referred(record.data.get("report"), ids.NOTE_NAMESPACE)
+        if served is not None:
+            held.pictures.setdefault(served, record)
     elif schema == layout.NOTE and isinstance(record.data.get("id"), str):
         held.notes.setdefault(record.data["id"], record)
     elif schema == layout.NUMBERED and held.numbering is None:

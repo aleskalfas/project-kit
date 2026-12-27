@@ -84,6 +84,8 @@ OTHERS = (
     "pkit product element rename cafe--el-001-counter bar --why x --person-decided",
     f"pkit product research add cafe--fa-001 --from {FOLDER}/a.yaml",
     "pkit agents run product-sketcher",
+    "pkit product research look cafe--ex-001-machines --from "
+    ".agent-workspace/product-development/research/a.yaml",
     "pkit product sketch check --help",
     f"pkit product sketch request redraw {SKETCH} --version 1 --slug x --asks x --person-decided",
     f"pkit product sketch set-aside {SKETCH} --why x --person-decided",

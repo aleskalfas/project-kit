@@ -47,7 +47,8 @@ def hold(files: Files) -> Held:
     try:
         found = _found(files, _staged(files, staging / "before", under_both))
         before = [_as_renamed(finding, renamed) for finding in found]
-        after = _found(files, _staged(files, staging / "after", written, files.moved))
+        laid = {**files.images, **written}
+        after = _found(files, _staged(files, staging / "after", laid, files.gone))
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     errors_after = [f for f in after if f.severity == ERROR]
@@ -68,11 +69,13 @@ def _as_renamed(finding: Finding, renamed: Mapping[str, str]) -> Finding:
     return replace(finding, location=location, message=message)
 
 
-def _staged(files: Files, into: Path, laid: Mapping[str, str], gone: Collection[str] = ()) -> Path:
+def _staged(
+    files: Files, into: Path, laid: Mapping[str, str | bytes], gone: Collection[str] = ()
+) -> Path:
     """A copy, at `into`, of the location's YAML files, its Markdown copies, the pages of its
-    sketches and kept views and the configuration, those `gone` names left out, with `laid` laid
-    over it. A hidden file, such as one a write cut short left, is left out, as every command leaves
-    it."""
+    sketches and kept views, its reports' pictures and the configuration, those `gone` names left
+    out, with `laid` laid over it. A hidden file, such as one a write cut short left, is left out,
+    as every command leaves it."""
     try:
         held = (
             listing.files(files.root, files.location)
@@ -84,15 +87,20 @@ def _staged(files: Files, into: Path, laid: Mapping[str, str], gone: Collection[
     copied = [
         rel
         for rel in held
-        if (rel.endswith((layout.SUFFIX, layout.COPY_SUFFIX)) or layout.is_page(rel))
+        if (
+            rel.endswith((layout.SUFFIX, layout.COPY_SUFFIX))
+            or layout.is_page(rel)
+            or layout.pictures_report(rel) is not None
+        )
         and not listing.hidden(rel)
         and rel not in gone
     ]
     copied += [CONFIG] if (files.root / CONFIG).is_file() else []
     for rel in copied:
         _place(into / rel, (files.root / rel).read_bytes())
-    for rel, text in laid.items():
-        _place(into / rel, text.encode("utf-8"))
+    for rel, held_there in laid.items():
+        data = held_there if isinstance(held_there, bytes) else held_there.encode("utf-8")
+        _place(into / rel, data)
     return into
 
 

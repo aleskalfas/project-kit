@@ -1,11 +1,11 @@
 """Every write of the location's files, alike (DEC-002 points 1, 2 and 12): built (`Files`), each
 file whole in the one layout and only where its content changes; held to the check and the data
 validation (`holding`); then written (`commit`), each file beside its place first and moved into it,
-through no link, a new folder put together beside its place and moved in whole, a file whose record
-is renamed taken away once its new one stands, with an undo that takes every step back where one
-fails. Until a location is
-recorded, a write goes to the default and records it, running the command being the consent, unless
-the default holds files of another kind (COR-049 point 5)."""
+through no link, a new folder put together beside its place and moved in whole, the pictures before
+the record that places them, a file whose record is renamed, or that a record places no longer,
+taken away once every other stands, with an undo that takes every step back where one fails. Until a
+location is recorded, a write goes to the default and records it, running the command being the
+consent, unless the default holds files of another kind (COR-049 point 5)."""
 
 from __future__ import annotations
 
@@ -113,15 +113,18 @@ def _no_record_of_ours(root: Path, rel: str) -> bool:
 @dataclass
 class Files:
     """What a command writes: each file's text as it would stand, by its path relative to the
-    project root, the new folders among them that are moved in whole, the files it renames, each new
-    path by the old, and the values it records in the configuration."""
+    project root, the new folders among them that are moved in whole, each picture's bytes by its
+    path, the files it renames, each new path by the old, those it takes away, and the values it
+    records in the configuration."""
 
     root: Path
     target: Target
     texts: dict[str, str] = field(default_factory=dict)
     folders: list[str] = field(default_factory=list)
+    images: dict[str, bytes] = field(default_factory=dict)
     moved: dict[str, str] = field(default_factory=dict)
-    settings: dict[str, str] = field(default_factory=dict)
+    taken_away: list[str] = field(default_factory=list)
+    settings: dict[str, Any] = field(default_factory=dict)
 
     @property
     def location(self) -> str:
@@ -218,13 +221,24 @@ class Files:
         if not (self.root / rel).exists():
             self.texts[rel] = text
 
-    def record(self, key: str, value: str) -> None:
+    def take_away(self, rel: str) -> None:
+        """Take the file `rel` away, where one lies there."""
+        if (self.root / rel).is_file():
+            self.taken_away.append(rel)
+
+    @property
+    def gone(self) -> list[str]:
+        """Each file the write takes away, one it renames among them."""
+        return [*self.moved, *self.taken_away]
+
+    def record(self, key: str, value: Any) -> None:
         """Record `value` under `key` in the configuration."""
         self.settings[key] = value
 
     def written(self) -> dict[str, str]:
-        """Every file the write changes, the configuration last where it records a value."""
-        values = dict(self.settings)
+        """Every file of text the write changes, the configuration last where it records a
+        value."""
+        values: dict[str, Any] = dict(self.settings)
         if self.target.record:
             values[config.LOCATION] = self.location
         out = dict(self.texts)
@@ -274,11 +288,12 @@ def commit(
     written: Mapping[str, str],
     gone: Iterable[str] = (),
     folders: Iterable[str] = (),
+    images: Mapping[str, bytes] | None = None,
 ) -> Undo:
-    """Write each file of `written` whole, in its order, each new folder of `folders` moved in whole
-    where its first file stands in that order, then take away each file `gone` names. Returns how to
-    take the write back. Raises Refused, with every step taken back, where a path is
-    not below `root`, is reached through a link, or a step fails."""
+    """Write each picture of `images`, then each file of `written`, whole, in its order, each new
+    folder of `folders` moved in whole where its first file stands in that order, then take away
+    each file `gone` names. Returns how to take the write back. Raises Refused, with every step
+    taken back, where a path is not below `root`, is reached through a link, or a step fails."""
     undo = Undo(root)
     whole: dict[str, dict[str, str]] = {folder: {} for folder in folders}
     for rel, text in written.items():
@@ -286,6 +301,8 @@ def commit(
         if folder in whole:
             whole[folder][name] = text
     try:
+        for rel, image in (images or {}).items():
+            _write_file(root, rel, image, undo)
         for rel, text in written.items():
             folder = rel.rpartition("/")[0]
             if folder in whole:
@@ -293,10 +310,7 @@ def commit(
                     _move_in(root, folder, whole[folder], undo)
                     whole[folder] = {}
                 continue
-            path = _writable(root, rel)
-            _make_folders(root, path.parent, undo)
-            undo.saved.append((path, path.read_bytes() if path.is_file() else None))
-            write_whole(path, text.encode("utf-8"))
+            _write_file(root, rel, text.encode("utf-8"), undo)
         for rel in gone:
             path = _writable(root, rel)
             undo.saved.append((path, path.read_bytes()))
@@ -305,10 +319,17 @@ def commit(
         left = undo()
         unrestored = f"; these could not be put back: {', '.join(left)}" if left else ""
         raise Refused(f"the write failed and was taken back: {exc}{unrestored}") from exc
-    except Refused:
+    except BaseException:
         undo()
         raise
     return undo
+
+
+def _write_file(root: Path, rel: str, data: bytes, undo: Undo) -> None:
+    path = _writable(root, rel)
+    _make_folders(root, path.parent, undo)
+    undo.saved.append((path, path.read_bytes() if path.is_file() else None))
+    write_whole(path, data)
 
 
 def _move_in(root: Path, folder: str, held: Mapping[str, str], undo: Undo) -> None:

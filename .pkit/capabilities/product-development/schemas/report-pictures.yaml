@@ -1,0 +1,76 @@
+# The pictures of a report (product-development DEC-010 point 1): each field picture the
+# researcher found, had looked at and kept.
+#
+# - `report` — the report that keeps them, `[research-note:<id>]`. The file lies beside it,
+#   `<location>/products/<product>/notes/<report>.pictures.yaml`.
+# - `given` — each yes of the person's, given once they looked through the pictures: the
+#   `pictures` it took into the project, by their codes, who gave it and the day. Without one,
+#   the pictures wait.
+# - `pictures` — for each: its `id`, the report's and its code there; its `page`, by address and
+#   title; its own `address`; its `caption`, the page's words; `looked-for`, what the researcher
+#   looked for; `fetched-at`; its `file`, with a digest; its `rights`, the owner and the licence
+#   as named, each `from` the `file`, the `page` or the `person`, with who and the day, an empty
+#   list where nothing names one, which is read as all rights reserved; its `description`, or
+#   `not-looked-at`, why it has none; `in-project`, whether its file lies in the project; and
+#   `removed`, who removed it and the day, where the person did.
+# - `description` — what the capability's picture viewer, an agent, saw: what is `visible`; the
+#   `lettering` that belongs to what is shown; `to-the-viewer`, whether any words address
+#   whoever looks, an AI or a program, and what they ask, which nobody follows; its `kind`; the
+#   `things` it shows; and the picture `against-caption` and `against-looked-for`, each with why.
+#
+# `pkit product research add` writes it with the report, and `take-in-pictures`, `state-rights`
+# and `remove-pictures` beside it change it on the person's word. The body below is the reference
+# instance: valid, the schema's self-test.
+
+pkit_schema: product-development:report-pictures
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+report: "[research-note:bike-repair--ex-002-battery-failures--01-roadside-repairs]"
+given:
+  - by: A. Person
+    on: "2026-12-16"
+    pictures:
+      - pic-003
+pictures:
+  - id: bike-repair--ex-002-battery-failures--01-roadside-repairs--pic-003
+    page:
+      title: Connector guide
+      address: https://example.org/connectors
+    address: https://example.org/img/connector-full.jpg
+    caption: A battery connector with a bent pin
+    looked-for: a damaged battery connector of an e-bike, close enough to see its pins
+    fetched-at: 2026-12-14T10:15:00+01:00
+    file:
+      kind: jpeg
+      width: 1600
+      height: 1067
+      sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+    rights:
+      owner:
+        - name: A. Baker
+          from: file
+      licence:
+        - name: CC BY 4.0
+          from: person
+          by: A. Person
+          on: "2026-12-16"
+    description:
+      kind: photograph
+      visible: A round five-pin connector, held in a gloved hand. One pin is bent to the left.
+      lettering: "On the cable: 36 V. On a label: switch off before unplugging"
+      to-the-viewer:
+        any: false
+        asks: null
+      things:
+        - name: battery connector
+          known: seen
+          sure: sure
+      against-caption:
+        fit: fits
+        why: The connector and its bent pin are the main thing in the picture.
+      against-looked-for:
+        shown: clearly
+        why: All five pins are in view, close up.
+    in-project: true

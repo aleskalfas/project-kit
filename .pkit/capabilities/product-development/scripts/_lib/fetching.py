@@ -7,7 +7,8 @@ what the file is for, and stands on the standard library.
 - **Counted as it arrives.** The bytes, whatever the site said their number would be, and the time,
   over the lookup, the connection, the answer's head and each piece of its body.
 - **A guest.** It says what it is, sends no cookie, asks for one thing and leaves, and takes a
-  site's no as its answer.
+  site's no as its answer. It asks a site only in its turn, which its caller gives (`Turn`), so
+  that calls at once ask no site for two things.
 - **Never through a proxy.** A proxy looks names up itself, so what was checked here would not hold.
 - **What stops it** is one error, `NotFetched`, whose `why` a caller tells apart, and whose
   `no_network` says that asking another site would end alike."""
@@ -23,13 +24,13 @@ import os
 import socket
 import ssl
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 from urllib.request import getproxies
 
 from _lib import web_address
-from _lib.in_time import within
+from _lib.in_time import OUT_OF_TIME, RAN_OUT, within
 from _lib.web_address import WebAddress
 
 #: What a site is told asks it.
@@ -55,14 +56,14 @@ TOO_HEAVY = "too-heavy"
 CUT_SHORT = "cut-short"
 #: The site's name leads nowhere, or the site did not answer as one does.
 NO_SITE = "no-site"
-OUT_OF_TIME = "out-of-time"
 #: The network is out of reach: by the offline marker, for a sandbox, behind a proxy, or at all.
 OFFLINE = "offline"
 SANDBOX = "sandbox"
 PROXY = "proxy"
 NO_NETWORK = "no-network"
 
-_NO_NETWORK = frozenset((OFFLINE, SANDBOX, PROXY, NO_NETWORK))
+#: Those after which no other site can be asked from here either.
+NO_NETWORKS = frozenset((OFFLINE, SANDBOX, PROXY, NO_NETWORK))
 
 #: What a site answers where it does not want to be asked.
 _NO = frozenset((401, 402, 403, 407, 429, 451))
@@ -82,24 +83,36 @@ class NotFetched(Exception):
     @property
     def no_network(self) -> bool:
         """Whether no other site can be asked from here either."""
-        return self.why in _NO_NETWORK
+        return self.why in NO_NETWORKS
+
+
+#: The turn to ask the site of a name, waited for until a moment of the monotonic clock, and held
+#: while the block runs. It raises TimeoutError where the turn does not come by then.
+Turn = Callable[[str, float], contextlib.AbstractContextManager[None]]
+
+
+def at_once(_site: str, _by: float) -> contextlib.AbstractContextManager[None]:
+    """The turn of a caller that asks for one thing after another."""
+    return contextlib.nullcontext()
 
 
 @dataclass(frozen=True)
 class Bounds:
     """How many bytes are received, how many redirects followed, how long a site may say nothing, in
-    seconds, and the moment of the monotonic clock by which all is done."""
+    seconds, the moment of the monotonic clock by which all is done, and how a site's turn is waited
+    for."""
 
     most_bytes: int
     redirects: int
     silent: float
     by: float
+    turn: Turn = at_once
 
     def left(self) -> float:
         """How many seconds are left. Raises NotFetched where none are."""
         left = self.by - time.monotonic()
         if left <= 0:
-            raise NotFetched(OUT_OF_TIME, "the time for the whole call ran out")
+            raise NotFetched(OUT_OF_TIME, RAN_OUT)
         return left
 
     def wait(self) -> float:
@@ -139,7 +152,7 @@ def _judged(address: str, sent_from: str = "") -> WebAddress:
 def _ask(asked: WebAddress, bounds: Bounds) -> Fetched | WebAddress:
     """What `asked` answers: the file, or the address it is sent on to."""
     try:
-        with _connected(asked.host, bounds) as connection:
+        with bounds.turn(asked.host, bounds.by), _connected(asked.host, bounds) as connection:
             connection.request("GET", asked.target, headers={"User-Agent": AGENT, "Accept": "*/*"})
             return _answer(asked, connection.getresponse(), bounds)
     except TimeoutError as exc:
@@ -189,7 +202,9 @@ def _looked_up(host: str, bounds: Bounds) -> list[Any]:
 
     try:
         return within(bounds.wait(), ask)
-    except socket.gaierror as exc:
+    except TimeoutError:
+        raise
+    except OSError as exc:
         raise _out_of_reach(exc) or NotFetched(
             NO_SITE,
             f"`{host}` leads nowhere: there is no such site, or the network is out of reach",
@@ -230,16 +245,20 @@ def _reached(host: str, addresses: list[str], bounds: Bounds) -> socket.socket:
 
 def _out_of_reach(failure: OSError) -> NotFetched | None:
     """What keeps this machine from the network, where `failure` shows it."""
-    if failure.errno in (errno.EPERM, errno.EACCES):
+    # A lookup's codes are its own, and on some systems the numbers of the system's errors.
+    looked_up = isinstance(failure, socket.gaierror)
+    code = None if looked_up else failure.errno
+    if code in (errno.EPERM, errno.EACCES):
         return NotFetched(SANDBOX, "a sandbox around this command keeps it from the network")
-    answered = failure.errno == errno.ECONNREFUSED
+    answered = code == errno.ECONNREFUSED
     if not answered and {"https", "all"} & getproxies().keys():
         return NotFetched(
             PROXY,
             "this computer, or a sandbox around this command, reaches the network through a "
             "proxy, which this command does not use",
         )
-    if failure.errno in (errno.ENETUNREACH, errno.ENETDOWN, socket.EAI_AGAIN):
+    unanswered = looked_up and failure.errno == socket.EAI_AGAIN
+    if unanswered or code in (errno.ENETUNREACH, errno.ENETDOWN):
         return NotFetched(NO_NETWORK, "the network is out of reach")
     return None
 

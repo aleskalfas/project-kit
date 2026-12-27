@@ -32,6 +32,9 @@ SET_ASIDE = "set-aside"
 PICTURES = "pictures"
 PAGE = "page"
 
+#: The key a report keeps what was looked for and not found under.
+NOT_FOUND = "not-found"
+
 
 @dataclass(frozen=True)
 class Waiting:
@@ -40,6 +43,11 @@ class Waiting:
     note: str
     question: str
     on: str
+
+
+def picture_entries(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The pictures that `data`, a report or its record of them, holds."""
+    return [as_mapping(each) for each in as_list(data.get(PICTURES))]
 
 
 def cited(note: Mapping[str, Any]) -> list[str]:
@@ -99,6 +107,15 @@ def waiting_on(held: model.Holdings, served_id: str) -> list[Waiting]:
         question = as_text(note.data.get("question")) or ""
         found.append(Waiting(note_id, question, as_text(note.data.get("on")) or ""))
     return found
+
+
+def report_on(held: model.Holdings, exploration_id: str, part: str) -> str | None:
+    """The id of the report on the part of the exploration whose slug is `part`, or None."""
+    for note_id in reports_of(held, exploration_id):
+        report = ids.read_report(note_id)
+        if report is not None and report.slug == part:
+            return note_id
+    return None
 
 
 def reports_of(held: model.Holdings, exploration_id: str) -> dict[str, model.Record]:

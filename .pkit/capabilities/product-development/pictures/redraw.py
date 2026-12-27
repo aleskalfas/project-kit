@@ -190,6 +190,9 @@ _XMP = {
     f"{_RIGHTS}WebStatement": "licence",
     f"{_DC}rights": "notice",
 }
+#: A document type, whose entities could make the reader write without end.
+_DECLARES = re.compile(r"<!(?:DOCTYPE|ENTITY)")
+
 _EXIF = {_ARTIST: "owner", _COPYRIGHT: "notice"}
 _IPTC = {(2, 80): "owner", (2, 116): "notice"}
 _PNG = {"author": "owner", "artist": "owner", "license": "licence", "copyright": "notice"}
@@ -219,7 +222,7 @@ def _from_exif(picture: Image.Image) -> Iterator[tuple[str, object]]:
 def _from_xmp(picture: Image.Image) -> Iterator[tuple[str, object]]:
     raw = picture.info.get("xmp") or picture.info.get("XML:com.adobe.xmp") or b""
     text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
-    if not text or "<!" in text:  # a document type could make the reader write without end
+    if not text or _DECLARES.search(text):
         return
     for each in ElementTree.fromstring(text.strip("\0﻿ \r\n")).iter():
         for field, value in each.attrib.items():

@@ -1,5 +1,5 @@
 # The product-development capability's own configuration (product-development DEC-002 points
-# 1 and 6).
+# 1 and 6; DEC-010 point 6).
 #
 # - `location` — the folder that holds the project's principles and products, relative to
 #   the repository's top. The first command that writes there records it, and says what it
@@ -9,6 +9,10 @@
 # - `origin` — the short name of the repository's principles, which every principle's id
 #   begins with, such as `habits-lab` in `habits-lab--pri-007`. The person gives it with the
 #   first principle, and it is recorded once: a principle's id never changes.
+# - `visibility` — whether others than those who work on the project can read it, its `state`
+#   `public` or `private`, by the word of the person `by` names, on the day `on` names. No
+#   command works it out, and no field picture goes into the project before it is recorded,
+#   through `pkit product record-visibility`.
 #
 # The file lies in the capability's `project/` tier. A file of the capability names its
 # schema at its top (COR-023); no path binds it. The body below is the reference instance:
@@ -21,3 +25,7 @@ schema_version: 1
 
 location: product-development
 origin: habits-lab
+visibility:
+  state: private
+  by: A. Person
+  on: "2026-12-14"

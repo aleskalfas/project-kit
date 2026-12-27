@@ -14,14 +14,16 @@ product choices it holds, each of its factors with its support, as a principle's
 notes, each principle use with its support from its principle's, beside it the product choices that
 act through it and the studies found to go against its principle, each product choice with what it
 rests on and, where it is at risk, the principle uses that put it there, each exploration with how
-many reports answer it and, under it, each report that waits on the person, its element tree, each
-element with its mark and what it is for, its open sketch requests, each with its question, what it
-serves and the latest start of a sketcher on it, its sketches, those set aside marked, and apart
-those saved unopened, each with why, its shaping, how many skeleton points and variations it holds
-and the open shaping points of the skeleton and of each variation tried, and each of its records
-that needs a look, with why, its kept views and then its sketches last, in the order to draw them
-again (DEC-001 point 5; DEC-002 points 7 to 11; DEC-003 point 3; DEC-005 point 3; DEC-006 point 7;
-DEC-007 points 3, 5 and 6; DEC-008 point 7); read-only."""
+many reports answer it and, under it, each report that waits on the person, each picture its
+reports keep that nobody looked at, and each report whose pictures wait for the person's yes to go
+into the project, its element tree, each element with its mark and what it is for, its open sketch
+requests, each with its question, what it serves and the latest start of a sketcher on it, its
+sketches, those set aside marked, and apart those saved unopened, each with why, its shaping, how
+many skeleton points and variations it holds and the open shaping points of the skeleton and of each
+variation tried, and each of its records that needs a look, with why, its kept views and then its
+sketches last, in the order to draw them again (DEC-001 point 5; DEC-002 points 7 to 11; DEC-003
+point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points 3, 5 and 6; DEC-008 point 7; DEC-010 point
+6); read-only."""
 
 from __future__ import annotations
 
@@ -32,8 +34,10 @@ from datetime import date
 from _lib import (
     acting,
     element_lines,
+    field_picture_lines,
     ids,
     looks,
+    project_picture_lines,
     record_lines,
     shaping_lines,
     sketch_lines,
@@ -79,9 +83,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 def _product(ctx: Context, held: Holdings, product: str) -> None:
     """A product's lines: what it holds, then each factor with its support and its waiting notes,
     each principle use with its support, each product choice with what it rests on and whether it
-    is at risk, each exploration with how many reports answer it and, under it, each waiting
-    report, its element tree, its open sketch requests, its sketches, those saved unopened again
-    apart, its shaping, and each record that needs a look."""
+    is at risk, each exploration with how many reports answer it and, under it, each waiting report,
+    each kept picture nobody looked at and each report whose pictures wait for the person's yes, its
+    element tree, its open sketch requests, its sketches, those saved unopened again apart, its
+    shaping, and each record that needs a look."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
@@ -108,6 +113,10 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for exploration_id, record in explorations.items():
         ctx.say(f"    {record_lines.listed_exploration(exploration_id, record, held)}")
         for line in record_lines.waiting_notes(held, exploration_id, "      "):
+            ctx.say(line)
+        for line in field_picture_lines.unseen(held, exploration_id, "      "):
+            ctx.say(line)
+        for line in project_picture_lines.waiting(held, exploration_id, "      "):
             ctx.say(line)
     for line in element_lines.status_lines(held, product, "    "):
         ctx.say(line)

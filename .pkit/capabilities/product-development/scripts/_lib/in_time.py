@@ -9,6 +9,10 @@ from typing import TypeVar
 
 Value = TypeVar("Value")
 
+#: Why something was not done that the time for the whole call left out, and in words.
+OUT_OF_TIME = "out-of-time"
+RAN_OUT = "the time for the whole call ran out"
+
 
 def within(seconds: float, do: Callable[[], Value]) -> Value:
     """What `do` returns, or the error it raises. Raises TimeoutError where it has not ended after

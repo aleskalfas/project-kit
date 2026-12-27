@@ -7,9 +7,12 @@ evidence file, `evidence.yaml`, the evidence capability's, and its folder of res
 `notes/`, each note as `<id>.yaml` (DEC-003 point 1); each exploration in its product's folder as
 `<id>.yaml`, the reports it set aside in a research file beside it, and each report in the product's
 `notes/`, each exploration and report with its Markdown copy beside it, `<id>.md`, for the person to
-read (DEC-005 points 1 to 3); each shaping point and variation in its product's folder as
-`<id>.yaml`, the record of where a product split off from a variation came from as
-`<product>--split-from.yaml`, and the Markdown copy of the product's shaping beside them,
+read (DEC-005 points 1 to 3), the person's yes to pictures beside the exploration,
+`<id>.pictures-yes.yaml`, the record of a report's pictures beside the report,
+`<id>.pictures.yaml`, and the pictures the person took in, which are no records, in a folder beside
+that, `<id>.pictures/` (DEC-010 points 1, 5 and 6); each shaping point and variation in its
+product's folder as `<id>.yaml`, the record of where a product split off from a variation came from
+as `<product>--split-from.yaml`, and the Markdown copy of the product's shaping beside them,
 `<product>--shaping.md` (DEC-006 points 2, 4, 6 and 8); each element in its product's folder as
 `<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5); each
 sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, its latest page,
@@ -57,6 +60,17 @@ PAGE_SUFFIX = ".html"
 RESEARCH_SUFFIX = ".research.yaml"
 FINDINGS_SUFFIX = ".findings.yaml"
 
+#: The suffix of the record of a report's pictures, beside the report, and of the person's yes to
+#: pictures, beside the exploration (DEC-010 points 1 and 5).
+PICTURES_SUFFIX = ".pictures.yaml"
+PICTURES_YES_SUFFIX = ".pictures-yes.yaml"
+
+#: What the name of the folder of a report's pictures ends in, after the report's (DEC-010 point 6).
+PICTURES_FOLDER = ".pictures"
+
+#: The suffixes of the files that lie beside a record and share its name.
+_BESIDE = (RESEARCH_SUFFIX, FINDINGS_SUFFIX, PICTURES_SUFFIX, PICTURES_YES_SUFFIX)
+
 #: The schemas of the location's files, by their kind.
 PRINCIPLE = f"{CAPABILITY}:principle"
 RESEARCH = f"{CAPABILITY}:research"
@@ -72,6 +86,8 @@ EXPLORATION = f"{CAPABILITY}:exploration"
 SHAPING_POINT = f"{CAPABILITY}:shaping-point"
 VARIATION = f"{CAPABILITY}:variation"
 SPLIT_FROM = f"{CAPABILITY}:split-from"
+REPORT_PICTURES = f"{CAPABILITY}:report-pictures"
+PICTURES_YES = f"{CAPABILITY}:pictures-yes"
 ELEMENT = f"{CAPABILITY}:element"
 SKETCH_REQUEST = f"{CAPABILITY}:sketch-request"
 SKETCH = f"{CAPABILITY}:sketch"
@@ -103,7 +119,16 @@ STYLE = "--sketch-style.md"
 STYLE_DRAWING = "--sketch-style.html"
 
 #: The schemas whose files belong in the location, and nowhere else (DEC-002 point 1).
-LOCATION_SCHEMAS = (PRINCIPLE, RESEARCH, NUMBERED, FINDINGS, NOTE, *PRODUCT_SCHEMAS)
+LOCATION_SCHEMAS = (
+    PRINCIPLE,
+    RESEARCH,
+    NUMBERED,
+    FINDINGS,
+    NOTE,
+    REPORT_PICTURES,
+    PICTURES_YES,
+    *PRODUCT_SCHEMAS,
+)
 
 
 def principle_path(location: str, principle_id: str) -> str:
@@ -141,6 +166,34 @@ def findings_path(argument_rel: str) -> str:
     """Where the findings file of the principle use whose argument's file is `argument_rel` lies:
     beside it, sharing its name."""
     return f"{argument_rel.removesuffix(SUFFIX)}{FINDINGS_SUFFIX}"
+
+
+def pictures_path(report_rel: str) -> str:
+    """Where the record of the pictures of the report whose file is `report_rel` lies: beside it,
+    sharing its name."""
+    return f"{report_rel.removesuffix(SUFFIX)}{PICTURES_SUFFIX}"
+
+
+def pictures_folder(record_rel: str) -> str:
+    """The folder of the pictures the person took in, of the report whose record of pictures is
+    `record_rel`: beside it, sharing its name."""
+    return record_rel.removesuffix(SUFFIX)
+
+
+def pictures_report(rel: str) -> str | None:
+    """The report in whose folder of pictures the file `rel` lies, or None where it lies in none,
+    whatever kind of file it is."""
+    path = PurePosixPath(rel)
+    for folder in path.parents:
+        if folder.name.endswith(PICTURES_FOLDER) and folder.parent.name == NOTES:
+            return folder.name.removesuffix(PICTURES_FOLDER)
+    return None
+
+
+def pictures_yes_path(exploration_rel: str) -> str:
+    """Where the person's yes to pictures for the exploration whose file is `exploration_rel` lies:
+    beside it, sharing its name."""
+    return f"{exploration_rel.removesuffix(SUFFIX)}{PICTURES_YES_SUFFIX}"
 
 
 def evidence_beside(rel: str) -> str:
@@ -220,9 +273,9 @@ def is_page(rel: str) -> bool:
 
 def is_no_record(rel: str) -> bool:
     """Whether `rel` lies where a product's folder keeps a file that is no record: the Markdown copy
-    of its shaping, how its sketches look, the reference drawing beside that, or the page of a
-    sketch or of a kept view."""
-    if is_page(rel):
+    of its shaping, how its sketches look, the reference drawing beside that, the page of a sketch
+    or of a kept view, or a picture of a report's."""
+    if is_page(rel) or pictures_report(rel) is not None:
         return True
     path = PurePosixPath(rel)
     names = {f"{path.parent.name}{suffix}" for suffix in (SHAPING_COPY, STYLE, STYLE_DRAWING)}
@@ -235,10 +288,10 @@ def numbering_path(location: str) -> str:
 
 
 def name_of(rel: str) -> str:
-    """The name a file of the location gives its record: its name without its suffix, a research
-    file's without `.research.yaml` and a findings file's without `.findings.yaml`."""
+    """The name a file of the location gives its record, or the record it lies beside: its name
+    without its suffix, such as `.yaml`, or `.research.yaml` for a research file."""
     name = PurePosixPath(rel).name
-    for suffix in (RESEARCH_SUFFIX, FINDINGS_SUFFIX):
+    for suffix in _BESIDE:
         if name.endswith(suffix):
             return name.removesuffix(suffix)
     return name.removesuffix(SUFFIX)
