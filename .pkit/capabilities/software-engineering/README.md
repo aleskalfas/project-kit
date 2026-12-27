@@ -697,7 +697,14 @@ project-management's landing command, `land-work`, warns at the merge with the f
 
 The *check of libraries* reads every package a change adds to a project's lock files, or moves to another version. It passes only where each one is safe to take without a person ([software-engineering:DEC-016-technology-choices] point 3, [pkit:COR-081] point 4). It serves a project whose person names an agent, the *chooser*, to choose its libraries within bounds.
 
-Say a change adds a library to read spreadsheets, which brings in two more packages. The check passes where all three exist under exactly the names given, are a week old, have no known vulnerability and carry an allowed licence. It fails where one name is a near-spelling of a more used package's, or where a source does not answer. The change then waits for a person.
+Say a change adds a library to read spreadsheets, which brings in two more packages. The check passes where all three:
+
+- exist under exactly the names given
+- are a week old
+- have no known vulnerability
+- carry an allowed licence
+
+It fails where one name is a near-spelling of a more used package's. It also fails where a service it reads, such as the registry, does not answer. The change then waits for a person.
 
 **What does not run yet.** Nothing starts the check on its own, and no workflow is shipped. Whoever runs the check hands it the bounds in a file.
 
@@ -786,7 +793,7 @@ Each finding names one of these conditions:
 | `no-line` | a direct dependency the change adds or moves has no line in the table |
 | `table` | the table is not of its schema's form |
 | `unread` | the change touches a file that names packages no bundle reads |
-| `no-answer` | a bundle, a registry or another source did not answer |
+| `no-answer` | a bundle, a registry or another service the check reads did not answer |
 | `no-reader` | nobody reads a language's registry, such as where the project removed its reader |
 | `unreadable` | the base, the head or a slot cannot be read |
 
@@ -824,7 +831,7 @@ A bundle of the floor's slot may answer one more request, `ask: dependencies`, w
 
 ### What the registries hold about a package
 
-The slot `<methodology>::code-checks:registries` holds one reader for each language, whose command reads over the network ([pkit:COR-077]). An entry's id is the id of the bundle that names the packages. The entry names the registry, the source of the download counts and the list of known vulnerabilities. So a person sees what the command reads before the command runs.
+The slot `<methodology>::code-checks:registries` holds one reader for each language, whose command reads over the network ([pkit:COR-077]). An entry's id is the id of the bundle that names the packages. The entry names the registry, the service that gives the download counts and the list of known vulnerabilities. So a person sees what the command reads before the command runs.
 
 `schemas/code-checks-registries.schema.json` gives the entry's form, the command's input and its answer:
 
@@ -839,8 +846,8 @@ The slot `<methodology>::code-checks:registries` holds one reader for each langu
 
 What the reader cannot have, it says, and neither form is ever a pass:
 
-- **A fact a source does not hold** is `{"unavailable": <why>}`.
-- **A source that cannot be reached** ends the command with no answer. So does a call held offline, such as one inside a confined agent run, where the backbone does not start the command.
+- **A fact a service does not hold** is `{"unavailable": <why>}`.
+- **A service that cannot be reached** ends the command with no answer. So does a call held offline, such as one inside a confined agent run, where the backbone does not start the command.
 
 **The slot refuses an entry that names a project's own file,** since the slot's answer stands in for a person's decision ([pkit:COR-077] point 1). A project may still remove an entry, with its reason. Nothing then reads that language's registry.
 

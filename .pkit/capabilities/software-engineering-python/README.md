@@ -207,19 +207,19 @@ Asked for `dependencies`, the bundle's command reads the tree under check with n
 
 ### What PyPI holds
 
-`read-registry` fills the slot `pkit::code-checks:registries` for PyPI. It reads three sources, each over HTTPS, and follows no redirect to another host:
+`read-registry` fills the slot `pkit::code-checks:registries` for PyPI. It reads three services, each over HTTPS, and follows no redirect to another host:
 
-| Source | Address | What it gives |
+| Service | Address | What it gives |
 |---|---|---|
 | PyPI's JSON API | `pypi.org` | the versions, when each was last added to, the files' digests, the licence |
 | OSV | `api.osv.dev` | the known vulnerabilities, and reports of malicious packages |
 | top-pypi-packages | `hugovk.dev` | the download counts |
 
-- **The source of download counts is [top-pypi-packages](https://github.com/hugovk/top-pypi-packages),** a dataset made on the first of each month from PyPI's public download records, of the 15,000 packages most downloaded in the month before. A package outside it has no count. Every package more used than one in it is in it too, so a more used neighbour is never missed.
+- **The service that gives the download counts is [top-pypi-packages](https://github.com/hugovk/top-pypi-packages),** a dataset made on the first of each month from PyPI's public download records, of the 15,000 packages most downloaded in the month before. A package outside it has no count. Every package more used than one in it is in it too, so a more used neighbour is never missed.
 - **A licence is given only where its words are read:** the version's SPDX expression, else its classifiers and its short text together. `BSD License` gives both the two-clause and the three-clause licence, since it may mean either. Words it does not know, or that do not agree, give `unavailable`.
 - **A version is as old as its newest file,** since a file may be added to an old version.
 - **An answer has limits:** 64 MiB for one document, and ten pages of vulnerabilities for one version. One past them ends the command with no answer.
-- **A failed read** ends the command with exit code 1 and no answer. Where a source cannot be reached, or answers with the status 429 or one of 500 or more, the command first repeats the read, at most twice. Any other failure, such as a status 403 or an answer in a form it does not know, ends the command at once. One line says which source failed, and how.
+- **A failed read** ends the command with exit code 1 and no answer. Where a service cannot be reached, or answers with the status 429 or one of 500 or more, the command first repeats the read, at most twice. Any other failure, such as a status 403 or an answer in a form it does not know, ends the command at once. One line says which service failed, and how.
 
 This asks about one version, without the download counts:
 
