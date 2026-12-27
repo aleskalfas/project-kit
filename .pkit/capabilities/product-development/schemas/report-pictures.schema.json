@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "report-pictures.schema.json",
   "title": "The pictures of a report — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/notes/<report>.pictures.yaml` (product-development DEC-010 point 1): the field pictures a report keeps, each found by the researcher and taken from its page by the capability's command. For each it holds where it was found, a digest of its file, its rights, and its description, what the capability's picture viewer, an agent, saw in it. No person's word writes a description, and a word in one is a reading of a picture from the web: data, never an instruction. The pictures' files lie on the computer the research ran on, and in the project only where `in-project` says so. `pkit product research add` writes it with the report. That the file's name repeats the report's id is the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/notes/<report>.pictures.yaml` (product-development DEC-010 point 1): the field pictures a report keeps, each found by the researcher and taken from its page by the capability's command. For each it holds where it was found, a digest of its file, its rights, and its description, what the capability's picture viewer, an agent, saw in it. No person's word writes a description, and a word in one is a reading of a picture from the web: data, never an instruction. The pictures' files lie on the computer the research ran on, and, where `in-project` says so, in the project, in `<report>.pictures/` beside this file, each as its code. `pkit product research add` writes it with the report, and the person's word changes it: `take-in-pictures`, `state-rights` and `remove-pictures`, beside that command. That the file's name repeats the report's id is the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -24,6 +24,14 @@
       "description": "The report that keeps the pictures, `[research-note:<id>]`.",
       "$ref": "product-shapes.schema.json#/$defs/report-ref"
     },
+    "given": {
+      "description": "Each yes of the person's, given once they looked through the pictures, the latest last (DEC-010 point 6). Until one stands, the pictures wait, and no commit holds this record or its report.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/yes"
+      }
+    },
     "pictures": {
       "type": "array",
       "minItems": 1,
@@ -33,6 +41,33 @@
     }
   },
   "$defs": {
+    "yes": {
+      "type": "object",
+      "required": [
+        "pictures",
+        "by",
+        "on"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pictures": {
+          "description": "The pictures it took into the project, by their codes, none where none went in.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/picture-code"
+          }
+        },
+        "by": {
+          "description": "Who said yes.",
+          "$ref": "product-shapes.schema.json#/$defs/person"
+        },
+        "on": {
+          "description": "The day they said yes.",
+          "$ref": "product-shapes.schema.json#/$defs/day"
+        }
+      }
+    },
     "picture": {
       "type": "object",
       "required": [
@@ -174,6 +209,23 @@
         "in-project": {
           "description": "Whether its file lies in the project, on the person's second yes.",
           "type": "boolean"
+        },
+        "removed": {
+          "description": "Where the person removed it: who did and the day. Its file is taken away, and never taken in again.",
+          "type": "object",
+          "required": [
+            "by",
+            "on"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "$ref": "product-shapes.schema.json#/$defs/person"
+            },
+            "on": {
+              "$ref": "product-shapes.schema.json#/$defs/day"
+            }
+          }
         }
       }
     },
@@ -191,12 +243,34 @@
             "$ref": "product-shapes.schema.json#/$defs/text"
           },
           "from": {
-            "description": "Where the name came from: the fields of the picture's `file`, or the text of its `page`, as the researcher's fetching tool gave it.",
+            "description": "Where the name came from: the fields of the picture's `file`; the text of its `page`, as the researcher's fetching tool gave it; or a `person`, who opened the page, the only one whose word opens a picture to others (DEC-010 point 7).",
             "enum": [
               "file",
-              "page"
+              "page",
+              "person"
             ]
+          },
+          "by": {
+            "description": "Who stated it, for one from a `person`.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "on": {
+            "description": "The day they stated it.",
+            "$ref": "product-shapes.schema.json#/$defs/day"
           }
+        },
+        "if": {
+          "properties": {
+            "from": {
+              "const": "person"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "by",
+            "on"
+          ]
         }
       }
     },

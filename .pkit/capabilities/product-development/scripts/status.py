@@ -34,6 +34,7 @@ from _lib import (
     element_lines,
     ids,
     looks,
+    project_picture_lines,
     record_lines,
     shaping_lines,
     sketch_lines,
@@ -108,6 +109,8 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for exploration_id, record in explorations.items():
         ctx.say(f"    {record_lines.listed_exploration(exploration_id, record, held)}")
         for line in record_lines.waiting_notes(held, exploration_id, "      "):
+            ctx.say(line)
+        for line in project_picture_lines.waiting(held, exploration_id, "      "):
             ctx.say(line)
     for line in element_lines.status_lines(held, product, "    "):
         ctx.say(line)

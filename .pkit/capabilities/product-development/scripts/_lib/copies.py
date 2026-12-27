@@ -30,7 +30,8 @@ _TASK = (("field", "Field"), ("cover", "What to cover"), ("depth", "Depth"), ("b
 _LINKED = "Linked, never copied: open each where it lies."
 _KEPT = (
     "Shown from where each lies on the web. One with a code was looked at by an agent, or says why "
-    "not, and its copy lies on the computer the research ran on, never in this folder."
+    "not. Its copy lies on the computer the research ran on, and in the project once you take it "
+    "in."
 )
 
 

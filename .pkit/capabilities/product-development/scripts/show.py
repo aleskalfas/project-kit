@@ -48,6 +48,7 @@ from _lib import (
     looks,
     model,
     notes,
+    project_picture_lines,
     record_lines,
     shaping_lines,
     sketch_lines,
@@ -353,6 +354,8 @@ def _note(ctx: Context, held: Holdings, note: Record) -> None:
             f"    {entry.get('number', '')}. {entry.get('question', '')} {entry.get('why', '')}"
         )
     for line in field_picture_lines.of_report(note.data):
+        ctx.say(f"  {line}")
+    for line in project_picture_lines.of_report(held, str(note.data.get("id", ""))):
         ctx.say(f"  {line}")
     if report:
         ctx.say(f"  copy: {layout.copy_path(note.rel)}")

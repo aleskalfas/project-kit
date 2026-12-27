@@ -1,0 +1,99 @@
+"""The pictures that stand in the project (DEC-010 point 6), read from each report's record of them
+and from the files beside it: where the file of each lies, which stand there, which lie there though
+no record places them, which may not once others can read the project, and which reports' pictures
+wait for the person's yes. It opens no file."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from _lib import field_pictures, ids, layout, notes, picture_rights
+from _lib.model import Holdings, Record
+from _lib.reading import as_list, as_mapping, as_text
+
+#: The key a record of pictures keeps each yes under that took some in, or none, by their codes.
+GIVEN = "given"
+
+#: What is said wherever a picture leaves the project, or others come to read it.
+HISTORY = (
+    "History keeps what was committed: a picture taken away stays in every earlier commit, and "
+    "whoever can read the project can read it there."
+)
+
+
+@dataclass(frozen=True)
+class Standing:
+    """A picture a record places in the project: its code, what the record holds of it, where its
+    file goes, where in the record it stands, and whether the project holds that file."""
+
+    code: str
+    picture: Mapping[str, Any]
+    file: str
+    place: str
+    there: bool
+
+
+def entries(record: Record) -> list[Mapping[str, Any]]:
+    """The pictures the record of pictures `record` holds."""
+    return [as_mapping(each) for each in as_list(record.data.get(notes.PICTURES))]
+
+
+def code_of(report: str, picture: Mapping[str, Any]) -> str | None:
+    """The code of `picture` in `report`, or None where its id is no picture's of that report."""
+    code = (as_text(picture.get(field_pictures.ID)) or "").removeprefix(ids.picture_id(report, ""))
+    return code if ids.is_picture_code(code) else None
+
+
+def file_of(record: Record, code: str, picture: Mapping[str, Any]) -> str:
+    """Where in the project the file of `picture`, whose code is `code`, goes: in the folder beside
+    its report's record, `record`."""
+    kind = picture[field_pictures.FILE][field_pictures.KIND]
+    return f"{layout.pictures_folder(record.rel)}/{field_pictures.file_name(code, kind)}"
+
+
+def standing(held: Holdings) -> list[Standing]:
+    """Each picture a record places in the project, in the order of the records and of each. One of
+    another shape than its schema's is the data validation's to find, and is passed over."""
+    there = set(held.picture_files)
+    found: list[Standing] = []
+    for report, record in sorted(held.pictures.items()):
+        for index, picture in enumerate(entries(record)):
+            code = code_of(report, picture)
+            kind = as_mapping(picture.get(field_pictures.FILE)).get(field_pictures.KIND)
+            if picture.get(field_pictures.IN_PROJECT) is not True or code is None:
+                continue
+            if kind not in field_pictures.SUFFIXES:
+                continue
+            file = file_of(record, code, picture)
+            place = f"{record.rel}#/{notes.PICTURES}/{index}"
+            found.append(Standing(code, picture, file, place, file in there))
+    return found
+
+
+def unplaced(held: Holdings) -> list[str]:
+    """Each file among the reports' pictures that no record places there."""
+    placed = {each.file for each in standing(held)}
+    return [file for file in held.picture_files if file not in placed]
+
+
+def closed(held: Holdings) -> list[tuple[str, str]]:
+    """The file of each picture in the project that may not stand in one others can read, with
+    why."""
+    found = [
+        (each.file, why)
+        for each in standing(held)
+        if (why := picture_rights.closed(each.picture)) is not None
+    ]
+    return [*found, *((file, "no record places it there") for file in unplaced(held))]
+
+
+def waiting(held: Holdings, exploration: str) -> list[str]:
+    """The reports on `exploration` whose pictures no yes of the person's was given on, in id
+    order."""
+    return [
+        report
+        for report in notes.reports_of(held, exploration)
+        if (record := held.pictures.get(report)) is not None and not record.data.get(GIVEN)
+    ]

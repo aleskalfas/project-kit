@@ -94,6 +94,7 @@ def check(root: Path) -> Report:
     """Check the files of the location the project reads (`location.for_reading`)."""
     try:
         where = locations.for_reading(root)
+        visibility = config.read(root).visibility
     except config.ConfigRefused as exc:
         return Report(
             ["the configuration cannot be read"], [Finding(ERROR, CONFIG, str(exc), "config")]
@@ -126,7 +127,7 @@ def check(root: Path) -> Report:
     found.extend(element_checks.findings(held))
     found.extend(sketch_request_checks.findings(held))
     found.extend(sketch_saved_checks.findings(root, held))
-    found.extend(picture_checks.findings(held))
+    found.extend(picture_checks.findings(root, held, visibility))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
