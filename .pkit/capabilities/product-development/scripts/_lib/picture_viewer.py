@@ -53,8 +53,10 @@ _WORDS = {
     BROKEN_FORM: "what was said of it does not keep to its form",
 }
 
-#: Those that cost nothing, since no agent ran.
-UNSTARTED = frozenset((NO_RUN, NO_FOLDER, NO_TIME))
+#: Those that lay in the time there was, which a computer less busy may mend.
+BY_TIME = frozenset((NO_TIME, TIMED_OUT))
+#: Those that say nothing of the picture or of an answer, since no run started or its time ended.
+UNANSWERED = BY_TIME | {NO_RUN, NO_FOLDER}
 
 #: How the backbone names a run whose folder it could not make (the CLI reference, "Agent runs").
 _RUN_FOLDER = "run-folder"

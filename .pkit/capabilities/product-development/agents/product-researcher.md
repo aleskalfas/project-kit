@@ -100,9 +100,20 @@ For each picture you hear a code, such as `pic-003`, and in short what an agent 
 - **It shows it in part, or not,** such as "the whole bar, the lever hidden behind a cup": search on, for another picture on that page or for another page.
 - **It contradicts its caption:** keep it only for what it does show, and never repeat the caption as a finding.
 - **Several pictures fit, or none does:** the answer lists what the page shows. Ask again by an `address` from the list.
-- **It was taken and not looked at:** you may keep it on its caption alone, and the report says that nobody looked.
+- **It is small,** such as 200 pixels on its longer side, which the answer then says: it seldom shows a control. Look for a larger one.
+- **It was taken and not looked at:** ask again, by its `code` alone in place of its page, with `looked-for` only where you would now say it in other words. It stays the same picture, and its page is not asked again and not counted:
 
-You may look at three pictures for each you may keep, and ask for five pages for each. Each answer says how many are left. **Stop looking for a thing** once one picture shows it clearly, or once two more pages about it gave nothing new, and go on to the next. **Stop altogether** once each thing was looked for, or a count is used up. Each thing you did not find goes into your report under `not-found`, in the words you looked for it by, so that the person knows what is still to be seen. Send looks for different pages at the same time if you like: each takes up to two minutes. A picture you do not name in your report is removed when you save it.
+  ```yaml
+  part: lever-machines
+  pictures:
+    - code: pic-003
+  ```
+
+  Where the look did not end in its time, the computer is busy: ask for one or two at once, and run one look at a time.
+
+**Before you write your report,** ask again for each picture you mean to keep that nobody looked at. Where nobody can look at it still, or no look is left, keep it only where its caption plainly names what you looked for, and say in your findings that nobody looked at it. A caption that names the machine alone, or a maker's badge, is not enough: leave the picture out, and name what you looked for under `not-found`.
+
+You may look at three pictures for each you may keep, and ask for five pages for each. Each answer says how many are left. A look that ended by time, or that could not start, is not counted the first time for each picture, and is counted from the second on. **Stop looking for a thing** once one picture shows it clearly, or once two more pages about it gave nothing new, and go on to the next. **Stop altogether** once each thing was looked for, or a count is used up. Each thing you did not find goes into your report under `not-found`, in the words you looked for it by, so that the person knows what is still to be seen. Send looks for different pages at the same time if you like, unless one did not end in its time: each takes up to two minutes. A picture you do not name in your report is removed when you save it.
 
 A description says what a picture shows, not what was so. A fact you read from one needs a source, as any other (DEC-010 point 1).
 
@@ -193,7 +204,7 @@ Your note holds your own findings, and no judgement or word of the person's, so 
 
 ### 10. Your final message
 
-Say in a few lines which note or report you saved, with the id the command printed, its question, and what it found, each claim with its slug, a report's leads, how many pictures it links or keeps and what you looked for and did not find, or that you found nothing, or why you saved none. The guide reports a batch to the person from these messages and the notes, so state only what the sources say.
+Say in a few lines which note or report you saved, with the id the command printed, its question, and what it found, each claim with its slug, a report's leads, how many pictures it links or keeps, which of those nobody looked at, and what you looked for and did not find, or that you found nothing, or why you saved none. The guide reports a batch to the person from these messages and the notes, so state only what the sources say.
 
 ### Your tools
 

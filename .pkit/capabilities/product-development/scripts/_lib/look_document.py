@@ -8,11 +8,17 @@ address there, and with what is looked for:
       - page: https://example.org/old-machines
         caption: The brewing lever of a 1956 machine
         looked-for: the brewing lever of a machine of the 1950s, close enough to see its handle
+
+A picture that was taken and that nobody could look at is asked for again by its `code` alone, with
+other words for what is looked for where the first are to change:
+
+    pictures:
+      - code: pic-003
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -22,7 +28,7 @@ from _lib.plain_text import plain
 from _lib.writes import Refused
 
 KEYS = ("part", "page", "pictures")
-PICTURE_KEYS = ("page", "caption", "address", "looked-for")
+PICTURE_KEYS = ("page", "caption", "address", "code", "looked-for")
 
 #: The most characters of what is looked for.
 LONGEST = 300
@@ -37,18 +43,29 @@ class Wanted:
 
 
 @dataclass(frozen=True)
+class Again:
+    """A picture that was taken, asked for again by its code, and what is looked for in it, None
+    for what was looked for before."""
+
+    code: str
+    looked_for: str | None
+
+
+@dataclass(frozen=True)
 class Look:
     """What a researcher asks: the part, and a page whose pictures to list, or the pictures to look
     at."""
 
     part: str
     page: str | None
-    pictures: tuple[Wanted, ...]
+    pictures: tuple[Wanted | Again, ...]
 
     @property
     def pages(self) -> int:
         """How many pages it asks for."""
-        return 1 if self.page is not None else len({each.asked.page for each in self.pictures})
+        if self.page is not None:
+            return 1
+        return len({each.asked.page for each in self.pictures if isinstance(each, Wanted)})
 
 
 def read(text: str, where: str, most: int) -> Look:
@@ -73,27 +90,40 @@ def read(text: str, where: str, most: int) -> Look:
     pictures = given_document.entries(data["pictures"], "pictures", PICTURE_KEYS, where)
     if not 0 < len(pictures) <= most:
         raise Refused(f"`{where}`: one look asks for one to {most} pictures, not {len(pictures)}")
-    return Look(
-        part,
-        None,
-        tuple(_wanted(each, index, where) for index, each in enumerate(pictures, start=1)),
-    )
+    wanted = tuple(_wanted(each, index, where) for index, each in enumerate(pictures, start=1))
+    codes = [each.code for each in wanted if isinstance(each, Again)]
+    if len(set(codes)) < len(codes):
+        raise Refused(f"`{where}`: its `pictures` name one picture twice")
+    return Look(part, None, wanted)
 
 
-def _wanted(entry: Mapping[str, Any], index: int, where: str) -> Wanted:
+def _wanted(entry: Mapping[str, Any], index: int, where: str) -> Wanted | Again:
     def said(key: str) -> str:
         return " ".join(plain(given_document.words(entry, key, "pictures", index, where)).split())
 
+    if "code" in entry:
+        if not ids.is_picture_code(entry["code"]) or not entry.keys() <= {"code", "looked-for"}:
+            raise Refused(
+                f"`{where}`: its `pictures` entry {index} asks again for a picture by its `code` "
+                f"alone, such as `pic-003`, with `looked-for` where that is to change"
+            )
+        again = "looked-for" in entry
+        return Again(entry["code"], _looked_for(said, index, where) if again else None)
     if ("caption" in entry) == ("address" in entry):
         raise Refused(
             f"`{where}`: its `pictures` entry {index} says which picture of the page it is by its "
             f"`caption` or by its `address`, one of them"
         )
+    which = "caption" if "caption" in entry else "address"
+    looked_for = _looked_for(said, index, where)
+    return Wanted(Asked(said("page"), **{which: said(which)}), looked_for)
+
+
+def _looked_for(said: Callable[[str], str], index: int, where: str) -> str:
     looked_for = said("looked-for")
     if len(looked_for) > LONGEST:
         raise Refused(
             f"`{where}`: its `pictures` entry {index} says what is looked for in "
             f"{len(looked_for)} characters, and it takes {LONGEST}"
         )
-    which = "caption" if "caption" in entry else "address"
-    return Wanted(Asked(said("page"), **{which: said(which)}), looked_for)
+    return looked_for

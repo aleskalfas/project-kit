@@ -116,8 +116,10 @@ def _question(exploration: str, parts: list[str], keep: int) -> str:
     return (
         f"Let the researchers of `{exploration}` have pictures looked at, and keep at most {keep} "
         f"for {_named(parts)}? That is at most {looks} looks in all, about {dollars:.2f} US "
-        f"dollars at the most, and each picture looked at goes to the model's provider. The "
-        f"pictures stay on this computer until you have seen them."
+        f"dollars at the most, and each picture looked at goes to the model's provider. A look "
+        f"that did not end in its time, as on a busy computer, is not counted the first time, "
+        f"which may at most double that. The pictures stay on this computer until you have seen "
+        f"them."
     )
 
 

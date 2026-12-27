@@ -59,8 +59,8 @@ class LookLimits:
     asks for, how many a listing of a page holds, and with how many characters of each one's words;
     how long a look has, in seconds, the least it is started with, how much of the call's time is
     kept for its ending, and how long past the call's time it is still waited for; what one costs at
-    most, in US cents; and the most characters of each text of a description, by its key, and the
-    most things it names."""
+    most, in US cents; the longer side, in pixels, up to which a picture is `small`; and the most
+    characters of each text of a description, by its key, and the most things it names."""
 
     looks: int
     pages: int
@@ -72,6 +72,7 @@ class LookLimits:
     ending: int
     late: int
     cents: float
+    small: int
     texts: Mapping[str, int]
     things: int
 
@@ -91,6 +92,7 @@ def read_looks() -> LookLimits:
         ending=int(look["ending-seconds"]),
         late=int(look["late-seconds"]),
         cents=float(look["cents"]),
+        small=int(look["small-side"]),
         texts={key: int(most) for key, most in described.items() if key != "things"},
         things=int(described["things"]),
     )

@@ -35,7 +35,8 @@ kept:
   megabytes: 1
 
 # How much one part of an exploration may look at, for each picture the person lets it keep, and how
-# much one call may ask for.
+# much one call may ask for. A look that ended by time, or whose run could not start, gives its count
+# back, once for each picture, and for no more pictures of a part than it may look at.
 counted:
   looks-for-each-kept: 3
   pages-for-each-kept: 5
@@ -58,6 +59,9 @@ look:
   # What one cost at most where it was tried, in US cents, from which the highest cost is worked out
   # that the person is told before their yes.
   cents: 8
+  # The longer side, in pixels, up to which the researcher is told a picture's size, since one so
+  # small seldom shows a control.
+  small-side: 250
 
 # The most characters of each text of a description, and the most things it names. A longer text is
 # cut.

@@ -88,7 +88,7 @@ def chosen(root: Path, held: Holdings, exploration: str, document: Document) -> 
         )
     pictures = {
         str(each[CODE]): field_pictures.named_by_page(
-            _kept(part, ledger, str(each[CODE])), *(each.get(key) for key in RIGHTS_KEYS)
+            part.kept(ledger, str(each[CODE])), *(each.get(key) for key in RIGHTS_KEYS)
         )
         for each in document.pictures
         if CODE in each
@@ -100,20 +100,6 @@ def chosen(root: Path, held: Holdings, exploration: str, document: Document) -> 
     ]
     filled = dataclasses.replace(document, pictures=tuple(entries), pages=tuple(pages.values()))
     return Chosen(filled, pictures, part, earlier)
-
-
-def _kept(part: PartPictures, ledger: Ledger, code: str) -> Mapping[str, Any]:
-    """The picture the part's looks kept under `code`, whose file still holds what they kept."""
-    picture = ledger.pictures.get(code)
-    if picture is None:
-        raise Refused(f"no look for the part `{part.part}` kept a picture `{code}`")
-    try:
-        image = part.file(code, picture).read_bytes()
-    except OSError:
-        image = b""
-    if field_pictures.digest(image) != picture[field_pictures.FILE][field_pictures.SHA256]:
-        raise Refused(f"the file of the picture `{code}` is gone or was changed since it was kept")
-    return picture
 
 
 def _entry(

@@ -11,7 +11,8 @@ body: >
   computer. The researcher then runs `pkit product research look`, which lists a
   page's pictures, or takes up to three and has each looked at by a new agent,
   `product-picture-viewer`, in a run that can open that picture and nothing else.
-  It searches on from a picture that does not show what it looked for. Its report
+  It searches on from a picture that does not show what it looked for, and asks
+  again, by its code, for one whose look did not end in its time. Its report
   names those it keeps by code, and `pkit product research add` writes the rest
   from what the look kept: a record of the report's pictures,
   `<report>.pictures.yaml`, an evidence record of each page, and what was not

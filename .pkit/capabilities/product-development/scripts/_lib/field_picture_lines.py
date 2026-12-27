@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from _lib import fetching, field_pictures, notes, picture_description
+from _lib import fetching, field_pictures, notes, picture_description, picture_viewer
 from _lib.page_pictures import Shown
 from _lib.picture_limits import LookLimits
 from _lib.picture_taking import NotTaken
@@ -30,19 +30,37 @@ _SHOWN = {
 }
 
 
-def looked_at(code: str, picture: Mapping[str, Any]) -> list[str]:
+def looked_at(code: str, picture: Mapping[str, Any], limits: LookLimits) -> list[str]:
     """What the researcher hears of a picture that was taken, to keep it or search on: its code,
     whether it shows what was looked for, what is visible, what it shows and how sure that is, and
-    whether its caption fits; or why nobody looked, with its caption. All else stays in what the
-    look kept."""
-    form = picture_description
-    seen = picture.get(field_pictures.DESCRIPTION)
-    if seen is None:
-        missing = picture[field_pictures.NOT_LOOKED_AT][field_pictures.WORDS]
-        return [
-            f"{code}: taken, and not looked at: {_line(missing)}",
-            f"  its caption: {_line(picture[field_pictures.CAPTION])}",
-        ]
+    whether its caption fits; or why nobody looked, with its caption and how to ask again; and its
+    size, where it is small. All else stays in what the look kept."""
+    if picture.get(field_pictures.DESCRIPTION) is None:
+        return [*_not_looked_at(code, picture), *_small(picture, limits)]
+    return [*_seen(code, picture), *_small(picture, limits)]
+
+
+def _not_looked_at(code: str, picture: Mapping[str, Any]) -> list[str]:
+    missing = picture[field_pictures.NOT_LOOKED_AT][field_pictures.WORDS]
+    again = f"  to have it looked at, ask again by its code alone, `code: {code}`"
+    if field_pictures.why_not_looked_at(picture) in picture_viewer.BY_TIME:
+        again += ": on a busy computer, fewer at once is quicker"
+    return [
+        f"{code}: taken, and not looked at: {_line(missing)}",
+        f"  its caption: {_line(picture[field_pictures.CAPTION])}",
+        again,
+    ]
+
+
+def _small(picture: Mapping[str, Any], limits: LookLimits) -> list[str]:
+    width, height = (picture[field_pictures.FILE][key] for key in ("width", "height"))
+    if max(width, height) > limits.small:
+        return []
+    return [f"  it is small, {width} x {height} pixels: a control seldom shows in one so small"]
+
+
+def _seen(code: str, picture: Mapping[str, Any]) -> list[str]:
+    form, seen = picture_description, picture[field_pictures.DESCRIPTION]
     looked_for, caption = seen[form.LOOKED_FOR], seen[form.CAPTION]
     fits = caption[form.FIT] == form.FITS[0]
     lines = [
