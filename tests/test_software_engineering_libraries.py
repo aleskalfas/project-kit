@@ -385,11 +385,8 @@ def _a_file_nobody_reads(world: World) -> None:
         (_other_files, {("files", "cells")}),
         (_no_digest, {("files", "cells")}),
         (_no_file, {("files", "cells")}),
-        # The files name no such index, so uv would make the lock again too.
-        (
-            _from('registry = "https://index.example/simple"'),
-            {("source", "cells"), ("stale-lock", "uv.lock")},
-        ),
+        # The files name no index at all, so uv keeps the lock, and only its source fails.
+        (_from('registry = "https://index.example/simple"'), {("source", "cells")}),
         (_from('git = "https://example.org/cells?rev=1#abc"'), {("source", "cells")}),
         (_from('url = "https://example.org/cells.whl"'), {("source", "cells")}),
         (_no_line, {("no-line", "sheets")}),
