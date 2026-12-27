@@ -805,7 +805,7 @@ Each finding names one of these conditions:
 | `unreadable` | the base, the head or a slot cannot be read |
 
 - **What else is read:** a package whose source or files change at one version, and one a file newly declares that a lock file already pinned.
-- **A stale lock file.** An install makes such a lock file again, so it takes packages the lock file does not show. Say a change points a package at a git address by hand, and edits the lock file without locking again. The lock file still names the registry's package, and the next install would take the one at that address. Lock again with the project's own tool, and the check reads what the install takes.
+- **A stale lock file.** An install that makes such a lock file again takes packages the lock file does not show. Say a change points a package at a git address by hand, and edits the lock file without locking again. The lock file still names the registry's package, and the next install that locks again would take the one at that address. Lock again with the project's own tool, and the check reads what the install takes.
 - **A near-spelling** is a name within one edit of another, or within two where the shorter has eight characters or more. Case and the separators `-`, `_` and `.` are set aside. An edit is a character added, dropped or changed, or two neighbours swapped.
 - **The numbers of the check's own** lie in `settings/libraries.json`:
   - the near-spelling measure
