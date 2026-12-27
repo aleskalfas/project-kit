@@ -41,6 +41,26 @@ def code_of(report: str, picture: Mapping[str, Any]) -> str | None:
     return code if ids.is_picture_code(code) else None
 
 
+def recorded(held: Holdings, picture_id: str) -> Mapping[str, Any] | None:
+    """The field picture `picture_id` as its report's record holds it, or None where no record
+    does."""
+    read = ids.read_picture(picture_id)
+    record = held.pictures.get(read.report) if read is not None else None
+    entries = notes.picture_entries(record.data) if record is not None else []
+    return next((each for each in entries if each.get(field_pictures.ID) == picture_id), None)
+
+
+def by_digest(held: Holdings, product: str) -> dict[str, str]:
+    """The id of each field picture a record of `product` holds, by the digest of its file."""
+    return {
+        str(as_mapping(each.get(field_pictures.FILE)).get(field_pictures.SHA256)): str(each_id)
+        for record in held.pictures.values()
+        for each in notes.picture_entries(record.data)
+        if (read := ids.read_picture(each_id := each.get(field_pictures.ID))) is not None
+        and read.product == product
+    }
+
+
 def file_of(record: Record, code: str, picture: Mapping[str, Any]) -> str:
     """Where in the project the file of `picture`, whose code is `code`, goes: in the folder beside
     its report's record, `record`."""

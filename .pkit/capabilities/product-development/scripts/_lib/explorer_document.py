@@ -197,6 +197,13 @@ def _request(held: Holdings, product: str, record: Record) -> dict[str, Any]:
         "state": requests.state(data),
         "elements": asked,
         "brings": [each for each in brought if each not in asked],
+        "field_pictures": [
+            {
+                "id": as_text(each.get(requests.PICTURE)),
+                "words": as_text(each.get(requests.WORDS)),
+            }
+            for each in requests.field_pictures(data)
+        ],
         "annotations": [_numbered(each) for each in requests.annotations(data)],
         "notes": [
             {**_numbered(each), "elements": _present(held, kinds.INVOLVES.ids(each))}

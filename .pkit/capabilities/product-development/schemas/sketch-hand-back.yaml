@@ -8,6 +8,8 @@
 #   `follows`, the codes of the views it was drawn following; `changed-from`, the codes of those it
 #   was drawn from as a change; and `undescribed`, what it shows that nobody described.
 # - `suggested-annotations` — each annotation the sketcher judges would help, and did not draw.
+# - `differs-from-pictures` — each place where a field picture the request names shows an element
+#   otherwise than its words say. The words were drawn (DEC-010 point 9).
 # - `guessed-names` — each word of the field it guesses would name an `element` better, as `name`.
 #
 # The sketcher writes it, `pkit product sketch check` holds it to this schema and to the page, and
@@ -31,6 +33,8 @@ views:
       - vw-007-el-004-a
 suggested-annotations:
   - A "tap here" hand on the counter
+differs-from-pictures:
+  - "pic-003 shows two doors at the back, and the van's words say one: one is drawn"
 guessed-names:
   - element: el-004-spares-drawer
     name: parts-drawer

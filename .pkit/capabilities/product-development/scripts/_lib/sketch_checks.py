@@ -1,9 +1,9 @@
 """The check of a sketch's page against its request, from the page's text (DEC-007 point 8, "Always,
 from the page's text"; DEC-008 point 8, "in what is placed" and "inside a new view"), against the
-views it carries, and, where it draws a sketch again, against the version it redraws: everything it
-finds, each with the line of the page it stands on and the part it concerns; and what is wrong in
-the sketcher's hand-back document.
-It opens no page, which `sketch_whole_check` does, and writes nothing."""
+views it carries and the product's field pictures, none of which it may hold, and, where it draws a
+sketch again, against the version it redraws: everything it finds, each with the line of the page it
+stands on and the part it concerns; and what is wrong in the sketcher's hand-back document. It opens
+no page, which `sketch_whole_check` does, and writes nothing."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from typing import Any
 from _lib import (
     markup,
     sketch_carried_checks,
+    sketch_field_picture_checks,
     sketch_hand_back_checks,
     sketch_limits,
     sketch_marks,
@@ -45,6 +46,7 @@ def findings(root: Path, handed: Handed) -> list[Finding]:
     drawings = sketch_marks.drawings(page)
     marked = sketch_marks.read(page, drawings[0]) if drawings else None
     faults = [*_page(page, drawings, start), *sketch_outside_checks.faults(page)]
+    faults += sketch_field_picture_checks.faults(page, handed.pictures)
     if marked is not None:
         faults += _drawing(marked, asked)
         brought = requests.numbers_brought(start)

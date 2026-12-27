@@ -199,16 +199,17 @@ def test_what_the_hand_back_holds_is_said_and_only_what_a_view_shows_is_kept(her
         "    shows: Two slots\n", "    shows: Two slots\n    undescribed:\n      - A clock\n"
     )
     told += "suggested-annotations:\n  - An arrow to the slot\n"
+    told += "differs-from-pictures:\n  - pic-003 shows two dials, and one is drawn\n"
     told += "guessed-names:\n  - {element: el-003-slot-picker, name: time-picker}\n"
     drawn(here, hand_back=told)
     done = adds(here)
     assert done.code == 0, done.err
-    for said in ("A clock", "An arrow to the slot", "time-picker"):
+    for said in ("A clock", "An arrow to the slot", "time-picker", "pic-003 shows two dials"):
         assert said in done.out
     [version] = kept(here, DATA)["versions"]
     assert version["views"]["vw-001-el-003-a"] == {"shows": "Two slots", "undescribed": ["A clock"]}
     text = (here.root / DATA).read_text(encoding="utf-8")
-    assert "An arrow to the slot" not in text and "time-picker" not in text
+    assert not [each for each in ("An arrow", "time-picker", "two dials") if each in text]
     shown = ok(here, "show", SKETCH)
     assert "vw-001-el-003-a  Two slots" in shown and "nobody described: A clock" in shown
     assert errors(here) == []

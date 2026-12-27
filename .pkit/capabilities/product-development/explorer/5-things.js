@@ -112,6 +112,7 @@ function requestPage(id) {
     facts([['Asks for', `a ${it.kind}`], ['Draws again', it.again && link(it.again.version)], ['Asked to change', it.again?.asks], ['Question', it.question], ['Serves', serving(it.serves)], ['What was drawn', links(it.made)]]),
     it.again && again(it.again),
     section('What to draw', list(it.elements.map(each => link(each))), it.brings.length > 0 && [h('h3', {}, 'Which brings with it'), list(it.brings.map(each => link(each)))]),
+    it.field_pictures.length > 0 && section('Field pictures the sketcher sees', list(it.field_pictures.map(each => [h('code', {}, each.id), `: ${each.words}`])), h('p', { class: 'aside' }, 'They are here to study, and never shown on this page.')),
     it.annotations.length > 0 && section('Annotations asked for', annotations(it.annotations)),
     section('Behaviour notes', notesOf(it.notes.map((given, at) => ({ request: id, at })), it.again ? 'It adds none to those the sketch has.' : 'No note was given with it.')),
     it.made.length > 0 && section('What came of it', it.made.map(sketchFrame)),

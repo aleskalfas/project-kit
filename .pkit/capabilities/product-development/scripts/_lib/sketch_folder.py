@@ -33,6 +33,7 @@ CHANGED_FROM = "changed-from"
 UNDESCRIBED = "undescribed"
 SUGGESTED = "suggested-annotations"
 GUESSED = "guessed-names"
+DIFFERS = "differs-from-pictures"
 
 
 @dataclass(frozen=True)
