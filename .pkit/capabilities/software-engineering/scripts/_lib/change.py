@@ -221,6 +221,14 @@ def show(root: Path, commit: str, path: str) -> str | None:
     return proc.stdout.decode("utf-8", errors="replace")
 
 
+def text_at(root: Path, head: Head, path: str) -> str | None:
+    """The text of `path` at the head, or None where the head has no such file."""
+    if head.commit is not None:
+        return show(root, head.commit, path)
+    file = root / path
+    return file.read_text(encoding="utf-8", errors="replace") if file.is_file() else None
+
+
 def read_lines(tree: Path, path: str) -> list[str]:
     """The lines of the file `path` in `tree`; none where it cannot be read as text."""
     try:
