@@ -298,7 +298,15 @@ A caption often says more than its picture shows. So, on your yes, the researche
 
 Say the report on old espresso machines keeps twelve pictures. The guide builds one page of them, you look through it together, and you ask: where did he hold the lever? The guide picks the picture by its description, opens it, and answers ([product-development:DEC-010-field-pictures] points 6 and 8). Build the page yourself with `pkit product research show-pictures cafe--ex-001-espresso-machines--01-lever-machines`.
 
-- **What the page holds.** Each picture, large, those that show what was looked for first, and a link to its file in full size. Beside it stand what an agent saw, what the researcher looked for, what its page says, its owner and its licence, each after whose word it is, one you stated first. A short list on top leads to each. Then come the pictures the report only links, and what was looked for and not found.
+- **What the page holds.** On top every picture small, those that show what was looked for first, each with its code, a short name and how far it shows what was looked for. Tap one to come to its card, with the picture large and a link to its file in full size. Below the cards come the pictures the report only links, and what was looked for and not found. It reads on a phone as on a wide screen.
+- **What a card tells you at a glance.** Each part stands with whose word it is:
+  - **What it tells you:** the sentences of the report that cite the picture's page, the first three open. They are about the page, so two pictures from one page show the same. A picture whose page the report cites nowhere has none.
+  - **Clearly in the picture,** then **less sure:** what the agent that looked names in it, one thing to a line. A thing is clearly there where the agent is sure or fairly sure of it, and less sure where it only guesses or knows it from the caption alone.
+  - **What is missing** against what was looked for, or how the picture shows it where it shows it clearly.
+  - **Where it comes from,** and its licence.
+- **What a card folds away.** Under "All details", word for word: the full description, the lettering, the caption, what the researcher looked for, the owner and the licence, each after whose word it is, one you stated first.
+- **A short name is no record's.** The page cuts it from the start of what the agent saw or, where nobody looked, of the caption.
+- **What is never folded away.** That words in a picture address whoever looks, or that nobody looked at it, stands on the small picture and on its card.
 - **What it does not do.** It loads nothing and runs no script, and every word on it is plain text, so nothing a page or a picture says acts there. It names no folder of your computer above the project.
 - **Where it lies.** On your computer alone, beside the copies of the pictures there, and never in the project. It shows them as they stood when it was built: run the command again to see them now.
 - **Which pictures it shows.** Each this checkout holds as the look kept it: its copy on this computer, or, once your yes took it into the project, the one there. So another checkout shows those that went in, and the others only the checkout the research ran in. One whose file is not here, or was changed since the look kept it, says so in its place. So does one you removed, with nothing to open.

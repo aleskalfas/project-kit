@@ -3,8 +3,9 @@ DEC-010 points 6 and 8), with `show` and `status` on the same pictures: the page
 pictures, those that show what was looked for first, each with its file's own bytes; every word on
 it as text, after whose word it is; nothing on it loaded or run, in its markup and in a real
 browser; a picture whose file is gone or changed, that stands in the project, or that the person
-removed; which pictures the guide waits with; and each refusal, writing nothing. What the looks kept
-is laid down as they leave it, so no page is asked here and no agent looks."""
+removed; which pictures the guide waits with; and each refusal, writing nothing. On top each picture
+is small and leads to its card, which tells at a glance what it shows and folds the rest away. What
+the looks kept is laid down as they leave it, so no page is asked here and no agent looks."""
 
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ from tests.product_development_world import DECIDED, World, ok, snapshot, write
 from tests.test_product_development_browser import shared_browser_in
 
 PAGE = f"{PICTURES}/{REPORT}.html"
+NOTE = f"{FOLDER}/notes/{REPORT}.yaml"
 RECORD = f"{FOLDER}/notes/{REPORT}.pictures.yaml"
 IN_PROJECT = f"{FOLDER}/notes/{REPORT}.pictures"
 STORY = "https://cafe.example/machines/old.html"
@@ -164,6 +166,36 @@ def articles(root: Any) -> dict[str, Any]:
     return {tag.get("id"): tag for tag in root.all() if tag.name == "article"}
 
 
+def small(root: Any) -> dict[str, Any]:
+    """Each kept picture as it stands small on top, by the code of the card it leads to, in the
+    page's order."""
+    [top] = [tag for tag in root.all() if tag.name == "ul" and tag.get("class") == "all"]
+    return {tag.get("href").removeprefix("#"): tag for tag in top.all() if tag.name == "a"}
+
+
+def headed(place: Any) -> dict[str, list[str]]:
+    """What stands under each heading of a card, a line for each thing or sentence."""
+    found: dict[str, list[str]] = {}
+    for section in (tag for tag in place.all() if tag.name == "section"):
+        [head] = [tag.words for tag in section.all() if tag.name == "h3"]
+        found[head] = [tag.words for tag in section.all() if tag.name in ("li", "p")]
+    return found
+
+
+def folded(place: Any) -> list[Any]:
+    """The parts of a card that are folded away until the person opens them."""
+    return [tag for tag in place.all() if tag.name == "details" and not tag.has("open")]
+
+
+def report_says(here: World, findings: str) -> None:
+    """Have the report's findings read so, `{story}` standing for the study of the pictures' page
+    and `{museum}` for that of another."""
+    note = here.read(NOTE)
+    story = f"[ev:{note['pictures'][0]['page']}]"
+    note["findings"] = findings.format(story=story, museum=f"[ev:{MUSEUM['id']}]")
+    write(here.root, NOTE, note)
+
+
 def told(place: Any) -> dict[str, str]:
     """What the page says of a picture, by what stands before it."""
     tags = [tag for tag in place.all() if tag.name in ("dt", "dd")]
@@ -225,23 +257,112 @@ def test_the_pictures_that_show_what_was_looked_for_come_first_each_with_its_own
         assert (kind, base64.b64decode(data)) == ("data:image/png;base64", drawn(int(code[-1])))
 
 
-def test_a_short_line_on_top_leads_to_each_picture_and_leaves_what_an_agent_saw_to_its_place(
+def test_each_picture_stands_small_on_top_and_leads_to_its_card(here: World) -> None:
+    record = here.read(RECORD)
+    record["pictures"][1]["description"]["visible"] = "A chrome lever " * 16
+    write(here.root, RECORD, record)
+    root = markup_of(here)
+    tiles = small(root)
+    assert list(tiles) == list(articles(root)) == ORDER
+    for code, tile in tiles.items():
+        assert bytes_shown(tile) == [drawn(int(code[-1]))] and code in tile.words
+    states = {
+        "pic-002": "Shows it clearly",
+        "pic-003": "Shows part of it",
+        "pic-004": "Nobody looked at it",
+        "pic-001": "Does not show it",
+    }
+    for code, state in states.items():
+        assert state in tiles[code].words
+    names = {
+        code: next(t.words for t in tile.all() if t.name == "b") for code, tile in tiles.items()
+    }
+    assert names["pic-005"] == "A chrome lever, seen from side 5"
+    assert names["pic-004"] == "The lever, from side 4"
+    assert names["pic-002"].endswith("A chrome lever\u2026") and len(names["pic-002"]) <= 61
+
+
+def test_a_card_lists_what_is_clearly_there_apart_from_the_less_sure_and_then_what_is_missing(
     here: World,
 ) -> None:
     record = here.read(RECORD)
-    record["pictures"][1]["looked-for"] = "the brewing lever " * 16
+    named = [
+        ("a lever", "seen", "sure"),
+        ("a gauge", "seen", "fairly"),
+        ("a maker's plate", "read", "sure"),
+        ("a Fortuna", "caption", "sure"),
+        ("a steam tap", "seen", "guess"),
+    ]
+    record["pictures"][2]["description"]["things"] = [
+        {"name": name, "known": known, "sure": sure} for name, known, sure in named
+    ]
+    record["pictures"][2]["description"]["against-looked-for"]["why"] = "The handle is cut off."
     write(here.root, RECORD, record)
+    places = articles(markup_of(here))
+    under = headed(places["pic-003"])
+    agent = "by the agent that looked"
+    assert under[f"Clearly in the picture {agent}"] == [
+        "a lever",
+        "a gauge fairly sure",
+        "a maker's plate read on it",
+    ]
+    assert under[f"Less sure {agent}"] == [
+        "a Fortuna taken from the caption",
+        "a steam tap a guess",
+    ]
+    assert under[f"What is missing {agent}"] == ["The handle is cut off."]
+    clearly = headed(places["pic-002"])
+    assert f"Less sure {agent}" not in clearly and f"What is missing {agent}" not in clearly
+    assert clearly[f"How it shows what was looked for {agent}"] == ["The whole handle is in view."]
+    assert headed(places["pic-004"]) == {}
+
+
+SAYS = "What it tells you from the report, citing this picture's page"
+
+
+def test_a_card_shows_the_reports_sentences_that_cite_the_pictures_page_and_no_other(
+    here: World,
+) -> None:
+    assert SAYS not in headed(articles(markup_of(here))["pic-002"])
+    report_says(
+        here,
+        "The lever stood left {story}. The counter was high {museum}.\n\nNo source names him.\n",
+    )
+    assert headed(articles(markup_of(here))["pic-002"])[SAYS] == ["The lever stood left."]
+    record = here.read(RECORD)
+    record["pictures"][1]["page"]["address"] = "https://cafe.example/machines/other.html"
+    write(here.root, RECORD, record)
+    places = articles(markup_of(here))
+    assert SAYS not in headed(places["pic-002"])
+    assert headed(places["pic-005"])[SAYS] == ["The lever stood left."]
+
+
+def test_a_card_folds_away_the_reports_sentences_past_the_third(here: World) -> None:
+    report_says(here, " ".join(f"Lever {number} was long {{story}}." for number in range(1, 6)))
+    place = articles(markup_of(here))["pic-002"]
+    assert headed(place)[SAYS] == [f"Lever {number} was long." for number in range(1, 6)]
+    more = folded(place)[0]
+    assert [tag.words for tag in more.all() if tag.name == "li"] == [
+        "Lever 4 was long.",
+        "Lever 5 was long.",
+    ]
+
+
+def test_all_that_is_said_of_a_picture_is_folded_away_on_its_card(here: World) -> None:
+    for place in articles(markup_of(here)).values():
+        [details] = folded(place)
+        assert told(details) == told(place)
+
+
+def test_a_warning_stands_in_the_open_on_the_card_and_on_the_small_picture(here: World) -> None:
     root = markup_of(here)
-    [top] = [tag for tag in root.all() if tag.name == "header"]
-    lines = {
-        code: line
-        for code, _, line in (tag.words.partition(" ") for tag in top.all() if tag.name == "li")
-    }
-    assert list(lines) == ORDER
-    assert lines["pic-005"] == "the brewing lever, close up, for the 5. time"
-    assert lines["pic-004"] == "nobody looked at it"
-    assert lines["pic-002"].startswith("the brewing lever the") and len(lines["pic-002"]) < 90
-    assert root.words.count("A chrome lever, seen from side 5.") == 1
+    tiles, places = small(root), articles(root)
+    assert "Words in it address whoever looks" in tiles["pic-003"].words
+    assert "Nobody looked at it" in tiles["pic-004"].words
+    assert "address whoever looks" not in tiles["pic-002"].words
+    for code, why in (("pic-003", ASKS), ("pic-004", "no run could start")):
+        hidden = "".join(each.words for each in folded(places[code]))
+        assert why in places[code].words and why not in hidden
 
 
 def test_each_word_stands_after_whose_it_is(here: World) -> None:
@@ -321,11 +442,24 @@ def test_a_browser_shows_each_picture_and_the_page_reaches_for_nothing(
 ) -> None:
     page = shared.open(page_of(here), (1400, 900))
     widths = page.ask("() => [...document.images].map(each => each.naturalWidth)")
-    assert widths == [60] * len(ORDER)
+    assert widths == [60] * 2 * len(ORDER)
     assert page.ask("() => document.title") == "Pictures: Where did the barista hold the lever?"
     shown = page.ask("() => document.getElementById('pic-001').querySelector('dd').textContent")
     assert shown == UNSAFE
     assert page.tried == [] and page.messages == []
+
+
+def test_the_page_reads_on_a_phone_with_no_scrolling_to_the_side(here: World, shared: Any) -> None:
+    record = here.read(RECORD)
+    record["pictures"][1]["page"]["title"] = "lever-" * 40
+    record["pictures"][1]["description"]["things"][0]["name"] = "l" * 120
+    write(here.root, RECORD, record)
+    page = shared.open(page_of(here), (360, 740))
+    wide = page.ask(
+        "() => { document.querySelectorAll('details').forEach(each => { each.open = true });"
+        " return document.documentElement.scrollWidth }"
+    )
+    assert wide <= 360
 
 
 # --- a file that is not here ------------------------------------------------------------------
