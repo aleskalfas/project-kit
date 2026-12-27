@@ -7,13 +7,16 @@ reading's verdict and its findings word for word, under a heading of its own
 
     The reviewer read this change 2 times, no reading shown another's findings.
 
-    ### Reading 1 of 2: APPROVED
+    ### Reading 1 of 2, "what the task says": APPROVED
 
     - [advisory] …
 
-    ### Reading 2 of 2: CHANGES_REQUESTED
+    ### Reading 2 of 2, "what breaks it": CHANGES_REQUESTED
 
     - [block] …
+
+The heading names the reading's focus, where it has one
+([project-management:DEC-107-focus-of-each-reading] point 3).
 
 What a reading's text leaves open, such as a fenced block, is closed after it, so the
 comment read whole gives the findings each reading read alone gives.
@@ -53,10 +56,11 @@ from _lib.body_rules import lines_outside_fences
 @dataclass(frozen=True)
 class Given:
     """What one reading gave: its verdict token, None where it gave none, and its text
-    under the verdict line."""
+    under the verdict line; and the name of its focus, "" for none."""
 
     token: str | None
     text: str = ""
+    focus: str = ""
 
     @property
     def missing(self) -> str:
@@ -109,7 +113,7 @@ def join(readings: Sequence[Given]) -> Joined:
 def _section(number: int, of: int, one: Given) -> list[str]:
     """The paragraphs of one reading: its heading, the line for a missing one, its text
     and what closes it."""
-    parts = [reading_heading(number, of, one.token)]
+    parts = [reading_heading(number, of, one.token, one.focus)]
     if one.missing:
         parts.append(
             f"- [{TAG_BLOCK}] Reading {number} of {of} gave no review: {one.missing}. "

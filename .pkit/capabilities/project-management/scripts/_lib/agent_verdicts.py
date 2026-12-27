@@ -179,16 +179,20 @@ _LOCAL_VERDICT_RE = re.compile(
 
 
 # The heading over each reading in a joined verdict (DEC-106 point 3), naming the
-# reading's own verdict, which `findings` reads that reading's findings under.
+# reading's own verdict, which `findings` reads that reading's findings under, and its
+# focus where it has one ([project-management:DEC-107-focus-of-each-reading] point 3).
 _NO_VERDICT = "no verdict"
 _READING_HEADING_RE = re.compile(
-    rf"### Reading \d+ of \d+: (?P<verdict>{APPROVED}|{CHANGES_REQUESTED}|{_NO_VERDICT})"
+    r'### Reading \d+ of \d+(?:, ".+")?: '
+    rf"(?P<verdict>{APPROVED}|{CHANGES_REQUESTED}|{_NO_VERDICT})"
 )
 
 
-def reading_heading(number: int, of: int, token: str | None) -> str:
-    """The heading over reading `number` of `of`, whose verdict is `token`."""
-    return f"### Reading {number} of {of}: {token or _NO_VERDICT}"
+def reading_heading(number: int, of: int, token: str | None, focus: str = "") -> str:
+    """The heading over reading `number` of `of`, whose verdict is `token` and whose
+    focus is named `focus`, "" for none."""
+    named = f', "{focus}"' if focus else ""
+    return f"### Reading {number} of {of}{named}: {token or _NO_VERDICT}"
 
 
 @dataclass(frozen=True)

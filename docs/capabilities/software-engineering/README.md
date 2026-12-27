@@ -24,6 +24,7 @@ pkit:
         - "software-engineering:DEC-018"
         - "software-engineering:DEC-019"
         - "software-engineering:DEC-020"
+        - "software-engineering:DEC-021"
         - "software-engineering-python:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
@@ -34,6 +35,7 @@ pkit:
         - "project-management:DEC-065"
         - "project-management:DEC-091"
         - "project-management:DEC-106"
+        - "project-management:DEC-107"
         - COR-024
         - COR-050
         - COR-064
@@ -242,7 +244,10 @@ flowchart TD
   - The reviewers of its change judge its design, and the `architect` agent judges it too where the change touches the big picture.
 - **The development process.** The software grows one piece of work at a time, one behaviour or several related ones, each working end to end when it lands. Each promised behaviour gets a test that runs it as a user or a caller would. The test fails, on what it checks, against the code as it stood before the piece. The piece is done once its tests pass on the code that lands and the change is reviewed ([the reference, "The development process"](../../../.pkit/capabilities/software-engineering/README.md#the-development-process)).
 - **The code-review panel.** Three reviewer agents, each with a remit of its own ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)):
-  - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces. It reads each change twice, in two runs that don't see each other, since one run misses faults the other finds. Both make its one verdict, and a fault either one blocks on blocks the change. A project that finds the second run too dear sets the number to one ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)).
+  - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces. It also checks that the change does what its task says. It reads each change twice, since one run misses faults the other finds. Neither run sees the other ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)).
+    - **What each looks for first:** the first run looks at what your task says, and the second looks at what breaks the change. Each reports whatever else it finds.
+    - **One verdict:** both runs make it, and a fault either one blocks on blocks the change.
+    - **The price:** a project that finds the second run too dear sets the number to one.
   - `security-reviewer`: authentication, secrets on a command line or in a log, shell injection, cryptography, insecure defaults, cross-site attacks and dependencies
   - `docs-reviewer`: whether the documentation keeps up with the code, and the answers the change wrote
 - **When each is required.** In agent review mode, project-management's gate requires all three on a pull request whose diff changes code. It also requires `docs-reviewer` on each pull request whose closing issue has a `type`. The reference says which files count as code ([the reference, "When each reviewer is required"](../../../.pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required)). In human review mode, their verdicts only advise (project-management DEC-032).
@@ -407,6 +412,7 @@ pkit project-management land-work 12
 
 - **Fix what blocks.** The agent fixes each `[block]` finding, save a judged block it contests (below), and the fix is reviewed again. It records each `[advisory]` one in the pull request, with how it was answered ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)). A `[person]` finding waits for whoever authorises the merge.
 - **A judged block may be contested.** Say the `code-reviewer` names a CSV export as the third job of a function that loads orders and prints reports. Its judged block quotes the page's line that a function does one job. The agent moves the export into a function of its own, or contests the block: the export is part of printing reports. The change then waits for you to rule, and `land-work` lets a finding ruled for the agent pass ([project-management's README, "Findings a person judges"](../../../.pkit/capabilities/project-management/README.md#findings-a-person-judges-per-project-managementdec-028-agent-as-approver-paths-project-managementdec-055-pr-lists-answers-point-3-and-project-managementdec-091-judged-blocks)).
+- **What your task says is checked** (software-engineering DEC-021). Say your task promises to name every bad file, and one broken folder hides the other bad files. The `code-reviewer` blocks, quoting the promise and showing the folder and what came out. Where your words can be read in two ways and the change fits one, it only advises.
 - **What your tests leave out is tried** (software-engineering DEC-018). The `code-reviewer` runs the change on input its tests do not hold, or follows the input by reading where it may not run the change.
   - **Say a command finds a sentence in a book,** and the book prints its page numbers as `- 14 -`. The command says that a sentence running over a page break is not there. Your task said nothing of page numbers, yet the answer is wrong and nobody can tell. The `code-reviewer`'s judged block shows the page, the command and its output.
   - **Where the agent holds that no reasonable user would meet the case,** it contests the block with its reason, and you rule.
