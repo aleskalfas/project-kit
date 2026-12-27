@@ -479,6 +479,33 @@ def test_every_kept_view_is_on_the_page_as_show_says_it(here: World) -> None:
     assert held["frames"].keys() >= kept.keys()
 
 
+@pytest.mark.parametrize(
+    ("shows", "name"),
+    [
+        ("The coffee stand from the front, its hatch open", "from the front, its hatch open"),
+        ("From the side, low; the hatch up and the price board lit", "From the side, low"),
+        ("The coffee stands of the whole street", "The coffee stands of the whole street"),
+        (
+            "Seen from the far end of the street in the first light of morning",
+            "Seen from the far end of the street in the…",
+        ),
+        ("x" * 60, "x" * 44 + "…"),
+        (None, None),
+    ],
+)
+def test_a_view_nobody_kept_is_named_by_the_first_of_what_it_shows(
+    here: World, shows: str | None, name: str | None
+) -> None:
+    file = f"{HOME}/{SKETCH}/{SKETCH}.yaml"
+    data = pd.kept(here, file)
+    for version in data["versions"]:
+        version.get("views", {}).pop(STAND_VIEW, None)
+    data["versions"][0].setdefault("views", {})[STAND_VIEW] = {"shows": shows} if shows else {}
+    pd.write(here.root, file, data)
+    view = document_of(here)["views"][STAND_VIEW]
+    assert (view["shows"], view.get("name", "no name")) == (shows, name)
+
+
 def test_the_history_tells_what_was_decided_of_each_kept_view(here: World) -> None:
     with_views_kept(here)
     ok(here, "confirm", BARISTA_KEPT, "--because", "They show enough", DECIDED)
@@ -764,7 +791,7 @@ def test_an_elements_page_shows_its_kept_views_playing_then_the_retired_ones_and
     until(page, f"() => ({FRAMES})() >= 2")
     page.wait(0.5)
     cards = """() => [...document.querySelectorAll('main section')].filter(each => each.querySelector('.card'))
-      .map(each => [each.querySelector('h2').textContent, ...[...each.querySelectorAll('h3 a')].map(a => a.hash.slice(1))])"""  # noqa: E501 - a script, a step to a line
+      .map(each => [each.querySelector('h2').textContent, ...[...each.querySelectorAll('.card > .item .name a')].map(a => a.hash.slice(1))])"""  # noqa: E501 - a script, a step to a line
     assert page.ask(cards) == [
         ["Its kept views", EVENING_VIEW],
         ["Its views nobody kept", STAND_VIEW],
@@ -777,7 +804,7 @@ def test_an_elements_page_shows_its_kept_views_playing_then_the_retired_ones_and
     until(page, f"() => location.hash === '#{HOUSES}'")
     assert page.ask(cards) == [["Its retired views", HOUSES_VIEW]]
     retired = page.ask("() => document.querySelector('.card').innerText")
-    assert f"by {pd.PERSON} · why: {TOO_LOW}" in retired
+    assert f"by {pd.PERSON}\n\nWhy: {TOO_LOW}" in retired
     assert page.messages == [] and left(page) == []
 
 
@@ -802,7 +829,7 @@ def test_a_kept_view_that_needs_a_look_is_marked_with_why_wherever_it_appears(
     with_views_kept(here)
     page = opens(BARISTA)
     marked = """at => [...document.querySelectorAll('main .tag.look')]
-      .filter(each => each.parentElement.querySelector(`a[href="#${at}"]`) || each.closest('h1')).map(each => each.title)"""  # noqa: E501 - a script, a step to a line
+      .filter(each => each.closest(`a[href="#${at}"]`) || each.parentElement.querySelector(`a[href="#${at}"]`) || each.closest('h1')).map(each => each.title)"""  # noqa: E501 - a script, a step to a line
     why = "The counter hides them"
     for at in (BARISTA, SKETCH, "history", "looks", ""):
         page.ask("at => { location.hash = at; }", at)
@@ -827,14 +854,14 @@ def test_the_history_shows_a_view_kept_retired_and_taken_up_again(
     until(page, f"() => ({HEADING})() === 'History'")
     said = page.ask(WORDS)
     for each in (
-        "View kept: street houses: As drawn 1",
-        "View retired: street houses: As drawn 1",
-        "View taken up again: barista: Behind the counter",
-        "View corrected, what it shows: barista",
-        "View marked as broken by a change: barista",
+        "View kept: Street houses: Row",
+        "View retired: Street houses: Row",
+        "View taken up again: Barista: Behind",
+        "View corrected, what it shows: Barista",
+        "View marked as broken by a change: Barista",
     ):
         assert each in said
-    assert f"why: {TOO_LOW}" in said and page.messages == []
+    assert f"Why: {TOO_LOW}" in said and page.messages == []
 
 
 def test_a_state_picked_before_its_drawing_is_there_is_shown_once_it_is(opens: Opens) -> None:
@@ -884,7 +911,7 @@ def test_a_script_of_a_sketchs_reaches_nothing_outside_its_frame(opens: Opens, h
 
 
 def test_the_history_shows_the_words_before_beside_the_words_after(opens: Opens) -> None:
-    page = opens(STAND, (1400, 3000))
+    page = opens(STAND, (1400, 4500))
     sides = (
         "() => [...document.querySelectorAll('.timeline .before-now p')].map(p => p.textContent)"
     )
@@ -893,7 +920,7 @@ def test_the_history_shows_the_words_before_beside_the_words_after(opens: Opens)
         *("Is the coffee-cart.", "Sells coffee where people wait."),
         *("nothing", "coffee stand el-002"),
     ]
-    assert f"by {pd.PERSON} · why: {RENAMED_BECAUSE}" in page.ask(WORDS)
+    assert f"by {pd.PERSON}\n\nWhy: {RENAMED_BECAUSE}" in page.ask(WORDS)
     page.ask("() => { document.querySelector('.timeline details').open = true; }")
     beside = "() => document.querySelectorAll('.timeline .pair iframe').length"
     assert until(page, beside) == 2
@@ -915,12 +942,12 @@ def test_a_redraw_and_what_was_set_aside_are_told_with_why(opens: Opens, here: W
     ok(here, "sketch_set_aside", SKETCH, "--why", "The cart is sold", DECIDED)
     page = opens(SKETCH, (1400, 3000))
     sketch = until(page, WORDS)
-    for said in ("why: The cart is sold", "why: It opens at six", ASKS, "to change: Sell at noon"):
+    for said in ("Why: The cart is sold", "Why: It opens at six", ASKS, "To change: Sell at noon"):
         assert said in sketch
     page.ask("at => { location.hash = at; }", NOON)
     until(page, f"() => location.hash === '#{NOON}'")
     asked = page.ask(WORDS)
-    for said in ("Sell at noon", "the drawing still holds", "the drawing changes", "stays as it"):
+    for said in ("Sell at noon", "The drawing still holds", "The drawing changes", "Stays as it"):
         assert said in asked
     page.ask("at => { location.hash = at; }", V1)
     until(page, f"() => location.hash === '#{V1}'")
@@ -934,12 +961,14 @@ def test_an_address_that_cannot_be_read_says_that_nothing_is_there(opens: Opens)
     assert "100%" in page.ask(WORDS) and page.messages == []
 
 
-def test_elements_in_a_loop_are_in_the_list_and_the_table(opens: Opens, here: World) -> None:
+def test_elements_in_a_loop_are_in_the_list_and_on_the_first_page(
+    opens: Opens, here: World
+) -> None:
     in_a_loop(here)
     page = opens()
     links = "within => document.querySelectorAll(`${within} a[href*='--el-']`).length"
     until(page, WORDS)
-    assert [page.ask(links, each) for each in (".list", "main table")] == [6, 6]
+    assert [page.ask(links, each) for each in (".list", "main .items")] == [6, 6]
     assert page.messages == []
 
 
@@ -956,7 +985,7 @@ def test_an_answer_of_a_kind_the_page_does_not_know_is_shown_by_its_name(
     page = opens(NOON)
     until(page, f"() => location.hash === '#{NOON}'")
     said = page.ask(WORDS)
-    assert f"{of}: the drawing still holds" in said and page.messages == []
+    assert f"{of}\n\nThe drawing still holds" in said and page.messages == []
 
 
 def test_the_products_words_are_text_on_the_page(opens: Opens) -> None:
@@ -970,8 +999,8 @@ def test_a_name_is_found_by_an_earlier_one_and_by_the_keyboard(opens: Opens) -> 
     page = opens()
     finds = """wanted => { const find = document.querySelector('#find'); find.value = wanted;
       find.dispatchEvent(new Event('input'));
-      return [...document.querySelectorAll('.match > a > span')].map(each => each.textContent); }"""
-    assert page.ask(finds, "coffee cart") == ["coffee stand"]
+      return [...document.querySelectorAll('.match > .item b')].map(each => each.textContent); }"""
+    assert page.ask(finds, "coffee cart") == ["Coffee stand"]
     enter = "new KeyboardEvent('keydown', { key: 'Enter' })"
     page.ask(f"() => {{ document.querySelector('#find').dispatchEvent({enter}); }}")
     until(page, f"() => location.hash === '#{STAND}'")
@@ -993,3 +1022,98 @@ def test_a_drawing_is_there_only_near_the_window_and_going_back_returns_to_it(op
     page.ask("() => { document.querySelector('main').style.paddingTop = '9000px'; }")
     let_run(page, lambda: page.ask(FRAMES) == 0)
     assert (loaded, page.ask(FRAMES)) == (2, 0)  # The drawings of the two versions, then none.
+
+
+# --- its lists: where one thing ends and the next begins ------------------------------------------
+
+LONG = (
+    "Behind the counter, turned to the window with one hand on the lever of the machine and the "
+    "other on a cup, the board above them and the street behind, as the first light comes in and "
+    "the early customer waits with a hand raised, before the bell of the church rings seven"
+)
+GAPS = ["The hinge of the hatch, which folds twice", "A lamp; it is never lit"]
+
+
+def with_a_view_of_many_words(here: World) -> None:
+    """The kept view of the barista, its words long and two things in it that nobody described."""
+    with_views_kept(here)
+    file = f"{HOME}/{BARISTA_KEPT}.yaml"
+    pd.write(here.root, file, {**pd.kept(here, file), "shows": LONG, "undescribed": GAPS})
+
+
+def goes(page: Any, at: str) -> None:
+    """Go to `at`, once the page has turned."""
+    page.ask("at => { location.hash = at; }", at)
+    until(page, "at => location.hash.slice(1) === at", at)
+    page.wait(0.1)
+
+
+def test_a_view_stands_under_the_element_it_shows_by_a_short_name(
+    opens: Opens, here: World
+) -> None:
+    with_a_view_of_many_words(here)
+    page = opens()
+    groups = """() => [...document.querySelectorAll('.list .group')].map(group => [
+      group.querySelector('h3').textContent, ...[...group.querySelectorAll('.name b')].map(b => b.textContent)])"""  # noqa: E501 - a script, a step to a line
+    assert page.ask(groups) == [
+        ["Street houses", "Row"],
+        ["Coffee stand", "As drawn 2", "Evening"],
+        ["Barista", "Behind"],
+        ["Early customer", "As drawn 4"],
+    ]
+
+
+def test_long_words_are_cut_to_two_lines_in_a_list_and_whole_on_their_own_page(
+    opens: Opens, here: World
+) -> None:
+    with_a_view_of_many_words(here)
+    page = opens()
+    lines = """at => { const words = document.querySelector(`.list .item:has(a[href="#${at}"]) .cut`);
+      return words && [words.textContent, Math.round(words.clientHeight / parseFloat(getComputedStyle(words).lineHeight)), words.scrollHeight > words.clientHeight]; }"""  # noqa: E501 - a script, a step to a line
+    assert page.ask(lines, BARISTA_VIEW) == [LONG, 2, True]
+    found = """wanted => { const find = document.querySelector('#find'); find.value = wanted;
+      find.dispatchEvent(new Event('input')); return document.querySelector('.found').textContent; }"""  # noqa: E501 - a script, a step to a line
+    assert page.ask(found, "rings seven") == "1 found"  # By words the list does not show.
+    goes(page, BARISTA_VIEW)
+    assert LONG in page.ask(WORDS) and LONG not in page.ask(HEADING)
+
+
+def test_things_named_together_each_stand_apart(opens: Opens, here: World) -> None:
+    with_a_view_of_many_words(here)
+    page = opens(BARISTA_VIEW)
+    fact = """name => [...[...document.querySelectorAll('.facts > div')].find(each => each.querySelector('dt').textContent === name)
+      .querySelectorAll('dd li')].map(each => (each.querySelector('b') || each).textContent)"""  # noqa: E501 - a script, a step to a line
+    assert page.ask(fact, "What nobody described") == GAPS
+    why = "() => document.querySelector('h1 .tag.look').title.split('\\n').length"
+    assert page.ask(why) == 2  # Its place moved, and the person marked a break.
+    goes(page, STAND)
+    assert page.ask(fact, "Contains") == ["Barista", "Price board"]
+    assert page.ask(fact, "Was called") == ["Coffee cart"]
+
+
+def test_on_a_phone_each_item_is_parted_from_the_next_and_leads_to_its_page_from_anywhere(
+    opens: Opens, here: World
+) -> None:
+    asked_at_noon(here)
+    with_a_view_of_many_words(here)
+    page = opens("", (360, 740))
+    beyond = """() => [...document.querySelectorAll('body *')].filter(each => !each.closest('.skip')
+      && each.getBoundingClientRect().right > innerWidth + 1).map(each => each.outerHTML.slice(0, 90))"""  # noqa: E501 - a script, a step to a line
+    joined = """() => [...document.querySelectorAll('main .items > li + li')].filter(each => {
+      const line = parseFloat(getComputedStyle(each).borderTopWidth), before = each.previousElementSibling;
+      return !line && each.getBoundingClientRect().top - before.lastElementChild.getBoundingClientRect().bottom < 8;
+    }).map(each => each.textContent)"""  # noqa: E501 - a script, a step to a line
+    corners = """() => [...document.querySelectorAll('main .item')].filter(each => each.querySelector('.name a')).map(each => {
+      each.scrollIntoView({ block: 'center' });
+      const { right, bottom } = each.getBoundingClientRect(), hit = document.elementFromPoint(right - 4, bottom - 4);
+      return [each.querySelector('.name a').hash, hit?.closest('a')?.hash]; })"""  # noqa: E501 - a script, a step to a line
+    for at in (
+        *("history", "looks", STAND, BARISTA, SKETCH, V1, BARISTA_VIEW, HOUSES_VIEW),
+        *(FIRST, AGAIN, NOON, POINT, ""),
+    ):
+        goes(page, at)
+        assert page.ask(beyond) == [], at
+        assert page.ask(joined) == [], at
+        items = page.ask(corners)
+        assert items and all(leads == tapped for leads, tapped in items), (at, items)
+    assert page.messages == []

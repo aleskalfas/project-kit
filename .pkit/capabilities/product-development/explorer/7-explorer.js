@@ -1,19 +1,27 @@
 /* ---- the list beside every page, and finding in it ---- */
 const groups = document.querySelector('.groups'), find = document.querySelector('#find'), found = document.querySelector('.found'), main = document.querySelector('main');
-const searched = id => [label(id), short(id), views[id]?.kept?.id || '', ...(elements[id]?.former_names || []).map(plain), (sketches[id] || requests[id])?.question || ''].join(' ').toLowerCase();
-const item = (id, inside = []) => h('li', { 'data-find': searched(id) },
-  h('a', { href: `#${id}`, class: elements[id]?.retired || views[id]?.kept?.retired ? 'old' : '' }, h('span', {}, label(id)), lookOf.has(id) && h('i', { class: 'dot', title: `needs a look: ${whyLook(id)}` }, h('span', { class: 'unseen' }, 'needs a look')), code(id)),
-  inside.length > 0 && h('ul', {}, inside));
-const branch = ({ id, inside }) => item(id, inside.map(branch));
-const itemsOf = kind => Object.keys(kind).map(id => item(id));
-for (const [name, items, count] of [['Elements', data.tree.map(branch), Object.keys(elements).length], ['Sketches', itemsOf(sketches)], ['Views', itemsOf(views)], ['Requests', itemsOf(requests)]])
-  groups.append(h('section', {}, h('h2', {}, name, ' ', h('small', {}, count ?? items.length)), h('ul', {}, items)));
+const searched = id => [label(id), short(id), views[id]?.shows || '', views[id]?.kept?.id || '', ...(elements[id]?.former_names || []).map(plain), (sketches[id] || requests[id])?.question || ''].join(' ').toLowerCase();
+const dot = id => lookOf.has(id) && [' ', h('i', { class: 'dot', title: `needs a look: ${whyLook(id)}` }, h('span', { class: 'unseen' }, 'needs a look'))];
+/* a thing in this list, marked only where it needs a look, or struck through once retired */
+function listed(id, name, ...lines) {
+  const made = thing(id, { name, marks: dot(id) }, ...lines);
+  made.dataset.find = searched(id);
+  made.classList.toggle('old', Boolean(elements[id]?.retired || views[id]?.kept?.retired));
+  return made;
+}
+const listedOf = kind => items(Object.keys(kind).map(id => listed(id)));
+/* the views under the element each shows */
+const ofNone = Object.keys(views).filter(id => !views[id].element);
+const byElement = [...Object.entries(elements).map(([id, it]) => [label(id), it.views]), ['an element not held', ofNone]].filter(([, codes]) => codes.length)
+  .map(([name, codes]) => group(capital(name), items(codes.map(id => listed(id, viewNamed(id), about(id))))));
+for (const [name, inside, kind] of [['Elements', nested(data.tree, id => listed(id)), elements], ['Sketches', listedOf(sketches), sketches], ['Views', byElement, views], ['Requests', listedOf(requests), requests]])
+  groups.append(h('section', {}, h('h2', {}, name, ' ', h('small', {}, Object.keys(kind).length)), inside));
 
-const matches = () => [...groups.querySelectorAll('li.match > a')];
+const matches = () => [...groups.querySelectorAll('li.match > .item a')];
 find.addEventListener('input', () => {
   const wanted = find.value.toLowerCase().split(/\s+/).filter(Boolean), items = [...groups.querySelectorAll('li')];
-  for (const each of items) each.classList.toggle('match', wanted.length > 0 && wanted.every(word => each.dataset.find.includes(word)));
-  for (const each of [...items, ...groups.querySelectorAll('section')]) each.hidden = wanted.length > 0 && !each.matches('.match') && !each.querySelector('.match');
+  for (const each of items) each.classList.toggle('match', wanted.length > 0 && wanted.every(word => each.firstElementChild.dataset.find.includes(word)));
+  for (const each of [...items, ...groups.querySelectorAll('section, .group')]) each.hidden = wanted.length > 0 && !each.matches('.match') && !each.querySelector('.match');
   groups.classList.toggle('finding', wanted.length > 0);
   found.textContent = !wanted.length ? '' : matches().length ? `${matches().length} found` : 'Nothing has that name';
 });
