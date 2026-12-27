@@ -596,7 +596,7 @@ Say you wonder where the slot picker of the bike-repair product stands in all yo
 - **It only shows.** Nothing is changed from the page: that stays with you, the guide and the commands. It holds the files as they stood when it was built, so run the command again to see them as they now stand.
 - **Where it lies.** The page is one file, `.agent-workspace/product-development/explorer/<product>.html`, apart from the product's own, and building it again takes the earlier one's place. Where no browser opens, or with `--no-open`, the command says where to find it. Without a product, it takes the only one there is.
 - **It loads nothing,** and is held to the policy every sketch's page is ([product-development:DEC-007-sketching-elements] point 1). Each sketch and each view runs in a closed frame of its own, so no script of a sketch's reaches the page around it. A view there is played by the style and the script the save puts into every sketch.
-- **The views you kept.** An element's page shows them first, then those you retired, each with why, and then those nobody kept. A mark says *kept* or *retired* wherever one is named.
+- **The views you kept.** An element's page shows them first, then those you retired, each with why, and then those nobody kept. A mark says *kept* or *retired* wherever one is named, but in the list beside the page, which only strikes a retired one through.
 - **In a sketch or alone.** A view you kept is taken from its own page, and any other from the latest saved page that places it. Marks that only one scene gives its element, such as the van's shadow, stay in the sketch.
 
 ## The location's files
