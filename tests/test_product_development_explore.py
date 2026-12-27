@@ -483,12 +483,20 @@ def test_every_kept_view_is_on_the_page_as_show_says_it(here: World) -> None:
     ("shows", "name"),
     [
         ("The coffee stand from the front, its hatch open", "from the front, its hatch open"),
+        ("The coffee stand, from the front", "from the front"),
+        ("Coffee stand: the hatch open, the board lit", "the hatch open, the board lit"),
+        ("A coffee stand – closed for the night", "closed for the night"),
+        (
+            "The coffee stand, seen from the far end of the street at dawn",
+            "seen from the far end of the street at dawn",
+        ),
         ("From the side, low; the hatch up and the price board lit", "From the side, low"),
         ("The coffee stands of the whole street", "The coffee stands of the whole street"),
         (
             "Seen from the far end of the street in the first light of morning",
             "Seen from the far end of the street in the…",
         ),
+        ("Small things, e.g. a lamp on a post which nobody ever lights", "Small things"),
         ("x" * 60, "x" * 44 + "…"),
         (None, None),
     ],
@@ -732,26 +740,29 @@ def left(page: Any) -> list[Any]:
     return [each for each in page.tried if not each.address.startswith("page.html#")]
 
 
+#: Goes to every page a link leads to, and gives the heading and the code each has.
+WALK = """async () => {
+  const seen = new Map(), waiting = [''];
+  while (waiting.length) {
+    const at = waiting.pop();
+    if (seen.has(at)) continue;
+    const moved = new Promise(done => addEventListener('hashchange', () => setTimeout(done, 0), { once: true }));
+    if (decodeURIComponent(location.hash.slice(1)) !== at) { location.hash = at; await moved; }
+    const heading = document.querySelector('main h1');
+    seen.set(at, [heading.textContent, heading.querySelector('.id')?.textContent]);
+    for (const a of document.querySelectorAll('a[href^="#"]:not([data-skip])')) waiting.push(a.getAttribute('href').slice(1));
+  }
+  return Object.fromEntries(seen);
+}"""  # noqa: E501 - a script, a step to a line
+
+
 def test_every_link_leads_to_what_it_names_and_everything_is_reached(
     opens: Opens, here: World
 ) -> None:
     with_views_kept(here)
     held = document_of(here)
     page = opens()
-    walk = """async () => {
-      const seen = new Map(), waiting = [''];
-      while (waiting.length) {
-        const at = waiting.pop();
-        if (seen.has(at)) continue;
-        const moved = new Promise(done => addEventListener('hashchange', () => setTimeout(done, 0), { once: true }));
-        if (decodeURIComponent(location.hash.slice(1)) !== at) { location.hash = at; await moved; }
-        const heading = document.querySelector('main h1');
-        seen.set(at, [heading.textContent, heading.querySelector('.id')?.textContent]);
-        for (const a of document.querySelectorAll('a[href^="#"]:not([data-skip])')) waiting.push(a.getAttribute('href').slice(1));
-      }
-      return Object.fromEntries(seen);
-    }"""  # noqa: E501 - a script, a step to a line
-    pages = page.ask(walk)
+    pages = page.ask(WALK)
     everything = [
         *("", "history", "looks"),
         *(each for kind in ("elements", "requests", "sketches", "views") for each in held[kind]),
@@ -764,6 +775,18 @@ def test_every_link_leads_to_what_it_names_and_everything_is_reached(
         *("el-002", "sk-001", "sk-001 v1", "rq-003", STAND_VIEW, "sp-001"),
     ]
     assert page.messages == [] and left(page) == []
+
+
+def test_a_sketch_whose_first_request_is_gone_is_shown_without_its_question(
+    opens: Opens, here: World
+) -> None:
+    (here.root / HOME / f"{FIRST}.yaml").unlink()
+    assert document_of(here)["sketches"][SKETCH]["question"] is None
+    page = opens()
+    cards = "() => [...document.querySelectorAll('main .card .name b')].map(b => b.textContent)"
+    assert page.ask(cards) == ["First coffee"]
+    assert {SKETCH, V1, V2, STAND, AGAIN} <= page.ask(WALK).keys()
+    assert page.messages == []
 
 
 def test_a_view_plays_and_changes_state_from_the_page_and_by_itself(opens: Opens) -> None:

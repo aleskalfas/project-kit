@@ -47,7 +47,7 @@ function link(named, text) {
 }
 
 /* what a list says of a thing below its name, where that says more than the name does */
-const wordsOf = id => (held(elements, id) ? elements[id].purpose : held(views, id) ? views[id].shows : (held(sketches, id) && sketches[id].question) || (held(requests, id) && (requests[id].again?.asks || requests[id].question)));
+const wordsOf = id => (held(elements, id) ? elements[id].purpose : held(views, id) ? views[id].shows : held(sketches, id) ? sketches[id].question : held(requests, id) ? requests[id].again?.asks || requests[id].question : null);
 const about = id => { const words = wordsOf(id); return words?.toLowerCase() !== views[id]?.name?.toLowerCase() && cut(words); };
 /* a thing in a list, by its short name or the one `given`, over `lines` of what more to know */
 function thing(named, given = {}, ...lines) {

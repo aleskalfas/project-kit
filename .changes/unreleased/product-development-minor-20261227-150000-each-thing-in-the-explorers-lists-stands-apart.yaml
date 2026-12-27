@@ -9,7 +9,7 @@ body: >
   its code, and a line between it and the next, and a tap anywhere on it
   opens its page. The views in the list beside the page stand under the
   element each shows: a kept one by the short name the person gave it, any
-  other by the first words of what it shows. Long words are cut there and
+  other by the first words of what it shows. Long words are cut in a list and
   stand whole on the thing's own page, and finding by name still reads all
   of them. A storyboard's parts stand under their frames, and parts,
   former names, reasons for a look and what nobody described stand each on
