@@ -111,9 +111,13 @@
       "description": "What the registry and the list of vulnerabilities hold about one package. `versions` answers a null version, and the other facts a version.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "version", "exists"],
+      "required": ["name", "package", "version", "exists"],
       "properties": {
         "name": { "description": "The name as asked.", "$ref": "#/$defs/text" },
+        "package": {
+          "description": "The name in the one form the registry compares names by, the bundle's `package`, by which the download counts are given.",
+          "$ref": "#/$defs/text"
+        },
         "version": {
           "description": "The version as asked, or null.",
           "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/text" }]

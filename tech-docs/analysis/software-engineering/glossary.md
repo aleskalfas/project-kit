@@ -63,6 +63,23 @@ builds-on:
       - {id: TERM-ruling, name: ruling}
       - {id: TERM-task, name: Task}
       - {id: TERM-verdict, name: verdict}
+TERM-check-of-libraries:
+  name: check of libraries
+  status: active
+  definition: "tool run on the packages a change adds or moves, which fails the change where one is not safe to take without a person"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/scripts/check-libraries.py
+          - .pkit/capabilities/software-engineering/scripts/_lib/libraries_judge.py
+        record:
+          - software-engineering:DEC-016#3
+          - COR-081#4
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-code-checks:
   name: code checks
   status: active
@@ -336,6 +353,15 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Term:** [ruling](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-ruling--ruling)
   - **Term:** [Task](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-task--task)
   - **Term:** [verdict](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-verdict--verdict)
+
+## TERM-check-of-libraries — check of libraries
+
+**Example:** a change adds a library that reads spreadsheets, which brings in two more packages. The check of libraries reads all three, and fails one published yesterday.
+
+**Distinctions:**
+
+- **The code checks:** they run tools on the files a change touches, and need no network. The check of libraries reads what the change brings in from elsewhere, and asks registries over the network ([software-engineering DEC-016 point 3](../../../.pkit/capabilities/software-engineering/decisions/DEC-016-technology-choices.md#3-the-check)).
+- **The `security-reviewer`:** it judges the change's dependencies too, and the check of libraries stands in for no review.
 
 ## TERM-code-checks — code checks
 

@@ -18,11 +18,12 @@ It runs nothing: the calls through the backbone's means are `_lib.bundles`'.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from _lib import entry_runs
 
 #: The requests a call may make beside the full run (DEC-012 point 3).
 FORMATTED = "formatted"
@@ -132,23 +133,6 @@ class Answer:
     copies: list[Copy] = field(default_factory=list)
 
 
-def _printed(envelope: Mapping[str, Any]) -> Mapping[str, Any] | str:
-    """The one JSON document the command printed, or why there is none: the run ended any
-    other way than `answered`, or it printed something else."""
-    if envelope.get("ending") != "answered":
-        why = envelope.get("why") or f"the run ended {envelope.get('ending')!r}"
-        tail = str(envelope.get("stderr_tail") or "").strip()
-        return f"{why}" + (f" (it said: {tail.splitlines()[-1]})" if tail else "")
-    output = envelope.get("output")
-    try:
-        document = json.loads(output) if isinstance(output, str) else None
-    except ValueError:
-        document = None
-    if not isinstance(document, Mapping):
-        return "it printed something other than one JSON document"
-    return document
-
-
 def read_answer(
     envelope: Mapping[str, Any],
     *,
@@ -163,7 +147,7 @@ def read_answer(
     `exceptions_reported` is set by one caller alone: the head's full run, whose forms of
     suppression the check reports. There, an excepted copy whose form `exceptions` does not
     list is no answer; every other answer takes `excepted` as given (DEC-012 point 2)."""
-    document = _printed(envelope)
+    document = entry_runs.printed(envelope)
     if isinstance(document, str):
         return document
     allowed = {"findings"} if project or ask == COPIES else set(_FULL_ANSWER)
@@ -261,7 +245,7 @@ def read_formatted(envelope: Mapping[str, Any], asked: Sequence[str]) -> dict[st
     """The files the command printed, asked for as its formatter writes them, each split into
     lines as `_lib.change.read_lines` splits a file; or why there is none: anything other than
     exactly the files asked for is no answer."""
-    document = _printed(envelope)
+    document = entry_runs.printed(envelope)
     if isinstance(document, str):
         return document
     extra = sorted(set(document) - {"formatted"})

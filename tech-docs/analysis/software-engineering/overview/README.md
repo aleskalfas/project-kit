@@ -1,6 +1,6 @@
 # Overview of the analysis of software-engineering
 
-<!-- pkit:overview reads=5 fingerprint=sha256:bf225a85728fd7a8142245173078c3687486cc621675fe58ffbc8b9fdfe1d158 -->
+<!-- pkit:overview reads=5 fingerprint=sha256:988890fd5b7a7513e7b1781e68b9c60cd5097b3b581ff6972bda49fb6df9e56d -->
 
 [software-engineering exists so code that agents write follows a project's own conventions, grows in pieces each landed working and tested, and is reviewed before it merges](../../../../.pkit/capabilities/software-engineering/decisions/DEC-003-purpose.md).
 

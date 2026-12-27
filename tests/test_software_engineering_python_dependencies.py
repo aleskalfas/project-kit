@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from tests.adopter_repo import GitRepo
 from tests.in_process import load
 from tests.software_engineering_floor_support import python_environment, site_packages
 
@@ -119,6 +120,29 @@ def test_a_package_of_the_projects_own_repository_is_no_dependency(tmp_path: Pat
         "outside": "path",
         "httpx": "registry",
         "attrs": "registry",
+    }
+
+
+def test_each_declaration_gives_what_its_file_asks_for_and_from_where(tmp_path: Path) -> None:
+    pyproject = """
+[build-system]
+requires = ["hatchling>=1"]
+[project]
+dependencies = ["httpx >=0.27 ; python_version > '3.9'"]
+[tool.uv]
+extra-index-url = ["https://index.example/simple"]
+[tool.uv.sources]
+Hatchling = { git = "https://example.org/h" }
+"""
+    poetry = '[tool.poetry.dependencies]\nrich = { version = "^13", source = "own" }\n'
+    found = _ask(tmp_path, {"pyproject.toml": pyproject, "app/pyproject.toml": poetry})
+    asked = {d["package"]: d.get("requirement") for d in found["direct"]}
+    index = '"extra-index-url": ["https://index.example/simple"]'
+    own = '"sources.Hatchling": {"git": "https://example.org/h"}'
+    assert asked == {
+        "hatchling": f"hatchling>=1, under {{{index}, {own}}}",
+        "httpx": f"httpx >=0.27 ; python_version > '3.9', under {{{index}}}",
+        "rich": 'rich = {"source": "own", "version": "^13"}',
     }
 
 
@@ -339,6 +363,33 @@ def test_the_projects_interpreter_reads_toml_where_the_commands_cannot(
     assert _direct(found) == {("rich", "code", None)}
 
 
+@pytest.mark.parametrize("checkout", [False, True], ids=["copy", "checkout"])
+def test_an_environment_and_gits_own_folder_are_left_out(tmp_path: Path, checkout: bool) -> None:
+    named = '[project]\ndependencies = ["rich"]\n'
+    files = {
+        "pyproject.toml": named,
+        "held/pyvenv.cfg": "home = /usr/bin\n",
+        "held/lib/python3.13/site-packages/x/pyproject.toml": named,
+    }
+    if checkout:
+        GitRepo.init(tmp_path).commit("an environment", files)
+    # Git neither tracks nor ignores this one, which the commit does not hold.
+    files["env/pyvenv.cfg"] = "home = /usr/bin\n"
+    files["env/lib/requirements.txt"] = "rich\n"
+    files[".git/hooks/pyproject.toml"] = named
+    dependencies, tools, _ = _modules()
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    data = {"tree": str(tmp_path), "checkouts": [str(tmp_path)] if checkout else []}
+    located = tools.located({"environment": None}, tmp_path)
+    found = dependencies.answer(data, located)["dependencies"]
+    assert found["files"] == ["pyproject.toml"]
+    # A commit's files left out on the word of one of them are never left out in silence.
+    markers = ["held/pyvenv.cfg"] if checkout else ["env/pyvenv.cfg", "held/pyvenv.cfg"]
+    assert [u["file"] for u in found["unread"]] == markers
+
+
 # --- the plugins ----------------------------------------------------------------------------
 
 
@@ -414,3 +465,24 @@ def test_with_no_environment_every_packages_plugins_are_unknown(tmp_path: Path) 
     found = _ask(tmp_path, {"uv.lock": "version = 1\n\n" + _uv("a") + _uv("b")})
     assert found["plugins"] == []
     assert [p["package"] for p in found["plugins_unknown"]] == ["a", "b"]
+
+
+def test_with_neither_a_lock_nor_an_environment_the_plugins_are_unknown(tmp_path: Path) -> None:
+    pyproject = (
+        '[build-system]\nrequires = ["hatchling"]\n[project]\ndependencies = ["httpx"]\n'
+        '[dependency-groups]\ndev = ["pytest", "pytest-quick>=1"]\n'
+    )
+    found = _ask(tmp_path, {"pyproject.toml": pyproject})
+    assert (found["locked"], found["plugins"]) == ([], [])
+    unknown = [(p["package"], p["version"]) for p in found["plugins_unknown"]]
+    assert unknown == [("httpx", None), ("pytest", None), ("pytest-quick", None)]
+
+
+@pytest.mark.process(RECORDS)
+def test_a_package_no_lock_pins_is_known_by_the_one_installed(
+    tmp_path: Path, environment: Path
+) -> None:
+    _install(environment, "held", {})
+    pyproject = '[dependency-groups]\ndev = ["held", "absent"]\n'
+    found = _ask(tmp_path / "tree", {"pyproject.toml": pyproject}, environment)
+    assert [p["package"] for p in found["plugins_unknown"]] == ["absent"]

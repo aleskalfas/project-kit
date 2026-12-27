@@ -50,6 +50,7 @@ sys.path.insert(0, str(_HERE))
 
 from _lib import bundles as bundles_mod
 from _lib import floor_file, floor_yaml, reach
+from _lib.connections import PointUnreadable
 
 
 def main() -> int:
@@ -64,7 +65,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         point = bundles_mod.read_point()
-    except bundles_mod.PointUnreadable as exc:
+    except PointUnreadable as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     root = Path.cwd()

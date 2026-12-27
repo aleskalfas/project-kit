@@ -1,13 +1,15 @@
 """The command's interpreter: one JSON document read over HTTPS.
 
 A source that cannot be reached is asked again twice, since a read may be repeated. After that,
-and for an answer in no form it reads, there is no answer, and the command ends saying so.
+and for an answer past its limit or in no form it reads, there is no answer, and the command
+ends saying so.
 """
 
 from __future__ import annotations
 
 import http.client
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -18,6 +20,10 @@ from urllib.parse import urlsplit
 
 #: How long one wait on a source may last, in seconds.
 TIMEOUT = 30.0
+
+#: The most bytes one answer may hold: a guard against one without an end, far over what the
+#: documents read here hold.
+LIMIT = 64 * 1024 * 1024
 
 #: The pause before each repeat, in seconds.
 PAUSES = (1.0, 3.0)
@@ -70,7 +76,10 @@ def _once(url: str, data: bytes | None) -> Any:
     request = urllib.request.Request(url, data=data, headers=_HEADERS)
     try:
         with OPENER.open(request, timeout=TIMEOUT) as response:
-            raw = response.read()
+            raw = response.read(LIMIT + 1)
+            # Asked for so many bytes, a response cut short ends with no error of its own.
+            if len(raw) <= LIMIT and response.length:
+                raise http.client.IncompleteRead(raw, response.length)
     except urllib.error.HTTPError as exc:
         exc.close()
         if exc.code == 404:
@@ -79,10 +88,19 @@ def _once(url: str, data: bytes | None) -> Any:
         raise failure(f"{url} answered with the status {exc.code}") from exc
     except (OSError, http.client.HTTPException) as exc:
         raise _MayPass(f"{url} cannot be reached: {exc}") from exc
+    if len(raw) > LIMIT:
+        raise SourceFailed(f"{url} answered with more than {LIMIT} bytes")
     try:
         return json.loads(raw)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise SourceFailed(f"{url} answered something other than JSON") from exc
+
+
+def words(value: object, form: re.Pattern[str] | None = None) -> str:
+    """`value`, which a source gives as text, of the form `form` where one is given."""
+    if not isinstance(value, str) or not (value if form is None else form.fullmatch(value)):
+        raise ValueError(f"{value!r} is not the text looked for")
+    return value
 
 
 @contextmanager
@@ -91,5 +109,5 @@ def form_of(source: str) -> Iterator[None]:
     in a form this command does not know, and never one that holds nothing."""
     try:
         yield
-    except (KeyError, TypeError, AttributeError, IndexError) as exc:
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
         raise SourceFailed(f"{source} answered in a form this command does not read") from exc

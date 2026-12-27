@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-kit/capabilities/software-engineering/libraries.schema.json",
+  "title": "The table of a project's libraries — version 1",
+  "description": "The shape of the one YAML file in which a project records each library chosen under a chooser of libraries (software-engineering:DEC-016 point 1; COR-081 point 3), at the place the person's declaration names. A line comes with the change that adds or replaces the library, and leaves with the one that drops it. The check of libraries reads the file through `pkit software-engineering read-libraries`, which holds it to this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "libraries"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "libraries": { "type": "array", "items": { "$ref": "#/$defs/line" } }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "texts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+    "line": {
+      "description": "One library.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["need", "for", "library", "why", "beat", "by"],
+      "properties": {
+        "need": { "description": "What the code must do.", "$ref": "#/$defs/text" },
+        "for": {
+          "description": "The language or runtime, by the id of the bundle that reads its packages, such as `python`.",
+          "$ref": "#/$defs/text"
+        },
+        "library": {
+          "description": "The package, or the list of packages that form one library, by the names the project's files give.",
+          "oneOf": [{ "$ref": "#/$defs/text" }, { "$ref": "#/$defs/texts" }]
+        },
+        "why": { "description": "One sentence why.", "$ref": "#/$defs/text" },
+        "beat": {
+          "description": "The alternatives it beat, the standard library or doing without among them where weighed.",
+          "$ref": "#/$defs/texts"
+        },
+        "by": {
+          "description": "The chooser that approved it, or the accepted record that decides it, such as `ADR-012`.",
+          "$ref": "#/$defs/text"
+        },
+        "at": {
+          "description": "For a chooser's line, the level and the area that let it, such as `answer, whole project`.",
+          "$ref": "#/$defs/text"
+        }
+      },
+      "if": { "properties": { "by": { "not": { "pattern": "[A-Z]+-[0-9]+" } } } },
+      "then": { "required": ["at"] },
+      "else": { "properties": { "at": false } }
+    }
+  }
+}

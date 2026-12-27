@@ -76,7 +76,7 @@ The counter holds comments to what it can count. What a comment says is the revi
 
 ## How the finder finds copies
 
-The finder reads every `.py` file of the program, never a stub, `.pyi`: in a checkout, each file git tracks or would add, and in a copy of a commit, each file in the tree. A file that does not parse is read as no original. Two pieces of code are alike where their syntax trees are the same once layout, comments and docstrings are set aside, and each name the code binds, its parameters among them, is compared by the order it first appears in rather than by its spelling. Every other name, each attribute and each constant must be the same. An import is in no stretch.
+The finder reads every `.py` file of the program, never a stub, `.pyi`: in a checkout, each file git tracks or would add, and in a copy of a commit, each file in the tree. In both, it leaves out an environment's files and git's own folder, as [The packages the files name](#the-packages-the-files-name) says. A file that does not parse is read as no original. Two pieces of code are alike where their syntax trees are the same once layout, comments and docstrings are set aside, and each name the code binds, its parameters among them, is compared by the order it first appears in rather than by its spelling. Every other name, each attribute and each constant must be the same. An import is in no stretch.
 
 - **A run** is consecutive statements of one body alike consecutive statements elsewhere, taken as far before and after as the two stay alike, where that holds eight statements or more, counted as the counter counts a function's.
 - **A function copied whole** is a function whose parameters and body are alike another's, its body two statements or more, from its `def` line to its last line. A declaration under `typing.overload` is not counted.
@@ -89,7 +89,7 @@ The finder reports every block, the same way at the change and at its base, and 
 pyright checks every `.py` and `.pyi` file of the program, at the change and at its base, so a change that breaks a caller in a file it did not touch fails on that caller's file. Each of its diagnostics is a finding, at whatever severity, keyed by its rule, or by `unnamed` where pyright names none, and counted per file and rule against the base. Where a file the change touches does not parse, ruff's finding counts the fault, and what pyright reports of that file is dropped.
 
 - **Its project is the tree under check.** pyright reads the tree's `pyrightconfig.json`, else the `[tool.pyright]` table of its `pyproject.toml`, at the repository's root, and no configuration in a folder below it. Where the root holds neither, pyright would read one from the folders above the repository, so it is not run, and the check fails with the line that adds one.
-- **The program is the files git tracks,** and those it would add, named to pyright one by one. In a copy of a commit, the program is every such file in it. pyright's own `exclude` still leaves out what it names, and, where it names nothing, every folder whose name starts with a dot, such as `.pkit/`.
+- **The program is the files git tracks,** and those it would add, named to pyright one by one. In a copy of a commit, the program is every such file in it. Both leave out an environment's files and git's own folder, as [The packages the files name](#the-packages-the-files-name) says. pyright's own `exclude` still leaves out what it names, and, where it names nothing, every folder whose name starts with a dot, such as `.pkit/`.
 - **The project's modules resolve to the tree under check.** pyright asks `interpreter.py` for the import path. `interpreter.py` asks the environment's interpreter, and answers with each editable entry, the path an install of the project's own package in place adds, pointed at the same path in the tree under check. So the base's callers are typed against the base's code. An editable entry that points into no checkout of the repository, such as one made in another clone, makes pyright missing, naming the entry, rather than read that code.
 - **Offline.** pyright runs on the Node of its `nodejs` extra, with its check for a newer release switched off, and without the variables that would have its package fetch another version of pyright or Node. An environment without that Node makes pyright missing, since pyright would fetch one.
 
@@ -191,33 +191,35 @@ A change to one of these files changes the environment, so the check runs the bu
 
 ## What it answers about a project's packages
 
-software-engineering's check of libraries asks which packages a project's files name and what PyPI holds about them ([software-engineering:DEC-016-technology-choices] point 3; [software-engineering's README, "What the check of libraries reads"](../software-engineering/README.md#what-the-check-of-libraries-reads)). The check is not built yet; this capability already answers both.
+software-engineering's check of libraries asks which packages a project's files name and what PyPI holds about them ([software-engineering:DEC-016-technology-choices] point 3; [software-engineering's README, "What the check of libraries reads"](../software-engineering/README.md#what-the-check-of-libraries-reads)). This capability answers both.
 
 ### The packages the files name
 
 Asked for `dependencies`, the bundle's command reads the tree under check with no network:
 
-- **Declared packages,** from each `pyproject.toml`: `[project]` and its extras, `[dependency-groups]`, `[build-system]`, and the tables of uv, Poetry and PDM. From each script, the packages its own `# /// script` block names. It reads the whole tree, scripts that the core or a capability owns among it, and gives each package's file.
+- **Declared packages,** from each `pyproject.toml`: `[project]` and its extras, `[dependency-groups]`, `[build-system]`, and the tables of uv, Poetry and PDM. From each script, the packages its own `# /// script` block names. It reads the whole tree, scripts that the core or a capability owns among it, and gives each package's file and what the file asks for. Beside that stands what `[tool.uv]`, or a source of Poetry's or PDM's, says of where a package is taken from.
 - **Locked packages,** from `uv.lock` (version 1), `poetry.lock` (versions 1 and 2) and `pdm.lock` (version 4). No lock pins what a build or a script installs. PDM's lock names no index, so where the project names one of its own the source is `unknown`.
 - **What the check tools and tests run:** every package of a dependency group, of an extra named for development, such as `test` or `dev`, and each common check tool by its name, such as `mypy`, wherever it is declared; and every package one of these brings in. A group for documentation counts too, since a group's name cannot be trusted to say what it is for.
-- **Plugins,** from the records of the project's environment, importing nothing: what pytest, flake8, tox and hypothesis load unasked, and, under the tool `python`, a `.pth` file that runs code at every start. Only pytest's settings are read for what they name: `-p` in `addopts`, and `required_plugins`.
+- **Plugins,** from the records of the project's environment, importing nothing: what pytest, flake8, tox and hypothesis load unasked, and, under the tool `python`, a `.pth` file that runs code at every start. Only pytest's settings are read for what they name: `-p` in `addopts`, and `required_plugins`. A package whose plugins the environment does not tell is named as unknown. So with neither a lock nor an environment, each package declared for the project's code and its checks is.
+- **Environments and git's own folder** are left out, whether or not git ignores them. An environment is a folder that holds a `pyvenv.cfg`. Where the commit holds that file, it is named as `unread`, so a change cannot hide files behind one it adds.
 - **What it does not read it names** as `unread`: requirements files, `Pipfile`, `pylock.toml`, a script's own lock, packages named in `setup.py`, `setup.cfg`, `tox.ini`, a conda environment or Hatch's environments, and dependencies marked dynamic. It does not see packages named in code, such as in a `noxfile.py`.
 - **Reading TOML needs Python 3.11 or newer,** as `python3` or in the project's environment. Without either, there is no answer.
 
 ### What PyPI holds
 
-`read-registry` fills the slot `pkit::code-checks:registries` for PyPI. It reads three sources, each over HTTPS, and follows no redirect to another host:
+`read-registry` fills the slot `pkit::code-checks:registries` for PyPI. It reads three services, each over HTTPS, and follows no redirect to another host:
 
-| Source | Address | What it gives |
+| Service | Address | What it gives |
 |---|---|---|
 | PyPI's JSON API | `pypi.org` | the versions, when each was last added to, the files' digests, the licence |
 | OSV | `api.osv.dev` | the known vulnerabilities, and reports of malicious packages |
 | top-pypi-packages | `hugovk.dev` | the download counts |
 
-- **The source of download counts is [top-pypi-packages](https://github.com/hugovk/top-pypi-packages),** a dataset made on the first of each month from PyPI's public download records, of the 15,000 packages most downloaded in the month before. A package outside it has no count. Every package more used than one in it is in it too, so a more used neighbour is never missed.
+- **The service that gives the download counts is [top-pypi-packages](https://github.com/hugovk/top-pypi-packages),** a dataset made on the first of each month from PyPI's public download records, of the 15,000 packages most downloaded in the month before. A package outside it has no count. Every package more used than one in it is in it too, so a more used neighbour is never missed.
 - **A licence is given only where its words are read:** the version's SPDX expression, else its classifiers and its short text together. `BSD License` gives both the two-clause and the three-clause licence, since it may mean either. Words it does not know, or that do not agree, give `unavailable`.
 - **A version is as old as its newest file,** since a file may be added to an old version.
-- **A failed read** ends the command with exit code 1 and no answer. Where a source cannot be reached, or answers with the status 429 or one of 500 or more, the command first repeats the read, at most twice. Any other failure, such as a status 403 or an answer that is not JSON, ends the command at once.
+- **An answer has limits:** 64 MiB for one document, and ten pages of vulnerabilities for one version. One past them ends the command with no answer.
+- **A failed read** ends the command with exit code 1 and no answer. Where a service cannot be reached, or answers with the status 429 or one of 500 or more, the command first repeats the read, at most twice. Any other failure, such as a status 403 or an answer in a form it does not know, ends the command at once. One line says which service failed, and how.
 
 This asks about one version, without the download counts:
 
