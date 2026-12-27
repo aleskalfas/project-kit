@@ -1,0 +1,16 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  The page of a report's pictures tells at a glance what each picture shows,
+  on a phone as on a wide screen (#4172, DEC-010 point 6). It opens with every
+  picture small, each with its code, a short name and how far it shows what
+  was looked for, and each leads to its card. A card shows the report's
+  sentences that cite the picture's page, what is clearly in the picture, one
+  thing to a line, then what is less sure, what is missing, and where the
+  picture comes from with its licence. The full description, the lettering and
+  the caption are folded away beneath, word for word. That words in a picture
+  address whoever looks, or that nobody looked at it, always stands in the
+  open. A report saved before reads the same way: run
+  `pkit product research show-pictures <report>` again.

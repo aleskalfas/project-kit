@@ -201,7 +201,7 @@ def _told(found: Sorted, visibility: Visibility) -> str:
         said.append(f"In the project already: {quoted(found.there)}.")
     if found.staying:
         named = "; ".join(f"`{code}`, since {why}" for code, why in found.staying.items())
-        said.append(f"On this computer alone stay {named}.")
+        said.append(f"Not taken in, and still on this computer: {named}.")
     return " ".join(said)
 
 

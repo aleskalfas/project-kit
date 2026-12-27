@@ -531,7 +531,7 @@ def test_until_the_yes_the_project_holds_no_picture_and_status_says_what_waits(
     assert WAITS not in ok(private, "status")
     told = ok(private, "show", REPORT)
     assert f"pic-001  in the project, on the yes of {PERSON}, {DAY}" in told
-    assert "pic-002  on the computer its research ran on alone" in told
+    assert "pic-002  not in the project, on the computer its research ran on" in told
     assert f"pic-003  removed by {PERSON}, {DAY}" in told
 
 

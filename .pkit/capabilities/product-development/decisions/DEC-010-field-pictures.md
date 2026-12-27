@@ -81,12 +81,12 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 
 ### 6. On the computer first, then in the project
 
-- **First on the computer,** in the capability's own folder of the agent workspace. The command fetches nothing where version control does not leave that folder out.
+- **First on the computer,** in the capability's own folder of the agent workspace. The command fetches nothing where version control does not leave that folder out. A page or a picture the person asked to see is also in the conversation it was sent to (refinement per [product-development:DEC-011-pages-sent]).
 - **One page for looking,** which a command writes for the guide: a report's pictures with their descriptions, owners and licences, all words shown as text and by whose they are. It loads nothing else and runs no script.
 - **Into the project on a second yes,** once the person has looked. One command puts them beside the report: in a private project each the person did not drop, in a public one those of point 7 alone. The others stay on the computer. No commit holds new pictures or descriptions before that yes.
 - **Whether others can read the project** is the person's to say, when pictures are first to go in, and is recorded and said again each time.
 - **From private to public,** the command that records it refuses while a picture without a stated open licence stands in the project, and names each. History keeps what was committed, and it says so.
-- **Removal,** on the person's word, takes any of them. The check finds a picture that differs from its record.
+- **Removal,** on the person's word, takes any of them. It does not reach a page or a picture sent to the conversation, and the guide says so (refinement per [product-development:DEC-011-pages-sent]). The check finds a picture that differs from its record.
 
 ### 7. Rights, and unknown means all rights reserved
 
@@ -94,7 +94,7 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 - **An *open licence*** is one of a closed list: the public domain, CC0, and Creative Commons' BY and BY-SA.
 - **In a public project, only the person's word makes a picture open.** A page's licence may be that of its text alone. The person opens it and states the licence, and the owner where the licence asks for the name.
 - **For study.** What a picture shows may be drawn: that a lever stood left of the gauge is a fact. The picture itself is never traced, and no command puts one into an element, a style file, a product choice or a sketch's page.
-- **What this rests on.** Copies reach the person's computer, the model's provider, and in a private project all who work on it and its host. That reads a copy for study as allowed, which laws treat differently. The guide says so, and that this is no legal advice.
+- **What this rests on.** Copies reach the person's computer, the model's provider, the conversation a page was sent to (refinement per [product-development:DEC-011-pages-sent]), and in a private project all who work on it and its host. That reads a copy for study as allowed, which laws treat differently. The guide says so, and that this is no legal advice.
 
 ### 8. The guide sees them
 
