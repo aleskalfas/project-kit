@@ -6,8 +6,9 @@ read the product by, so the page never says otherwise than they do, and it is ne
 
 What the page shows, it finds here by its id, a view by its code. `elements`, `requests`, `sketches`
 and `views` hold their own by it, `others` the shaping points, product choices and other records
-named, and `roots` the elements nothing contains. `events` holds what happened, in order, and
-`looks` what needs a look, in the order `status` gives. `frames` holds the page each version and
+named. `tree` holds the elements as `status` lists them, each with those it contains `inside`, and
+once even where a broken file has some contain each other. `events` holds what happened, in order,
+and `looks` what needs a look, in the order `status` gives. `frames` holds the page each version and
 each view is shown by, in pieces, between which `shipped` stands: every page holds that same style
 and script, so the document holds them once."""
 
@@ -44,7 +45,7 @@ ByElement = Mapping[str, list[Any]]
 def of(root: Path, held: Holdings, product: str) -> dict[str, Any]:
     """The document of `product`, one of those `held` in the project at `root`."""
     shown = explorer_sketches.of_product(root, held, product)
-    tree = _elements(held, product, shown)
+    every = _elements(held, product, shown)
     asked = {
         request_id: _request(held, product, record)
         for request_id, record in requests.of_product(held, product).items()
@@ -53,12 +54,12 @@ def of(root: Path, held: Holdings, product: str) -> dict[str, Any]:
     shipped = sketch_page.shipped()
     return {
         "product": product,
-        "roots": [each for each, element in tree.items() if element["container"] is None],
-        "elements": tree,
+        "tree": _tree(held, product),
+        "elements": every,
         "requests": asked,
         "sketches": shown.sketches,
         "views": shown.views,
-        "others": _others(held, tree, asked, needing),
+        "others": _others(held, every, asked, needing),
         "events": explorer_history.of_product(held, product),
         "looks": needing,
         "frames": {each: page.split(shipped) for each, page in shown.frames.items()},
@@ -89,6 +90,18 @@ def _present(held: Holdings, named: Iterable[str]) -> list[str]:
 
 
 # --- the elements -----------------------------------------------------------------------------
+
+
+def _tree(held: Holdings, product: str) -> list[dict[str, Any]]:
+    """The element tree of `product`, from its roots down."""
+    found: list[dict[str, Any]] = []
+    above: list[dict[str, Any]] = []
+    for each in elements.tree(held, product):
+        placed: dict[str, Any] = {"id": each.element, "inside": []}
+        beside = above[each.depth - 1]["inside"] if each.depth else found
+        beside.append(placed)
+        above[each.depth :] = [placed]
+    return found
 
 
 def _elements(held: Holdings, product: str, shown: Shown) -> dict[str, dict[str, Any]]:
@@ -254,15 +267,15 @@ def _numbered(entry: Mapping[str, Any]) -> dict[str, Any]:
 
 def _others(
     held: Holdings,
-    tree: Mapping[str, Mapping[str, Any]],
+    every: Mapping[str, Mapping[str, Any]],
     asked: Mapping[str, Mapping[str, Any]],
     needing: Iterable[Mapping[str, Any]],
 ) -> dict[str, dict[str, Any]]:
     """Each record that is no element, request or sketch and that one of them, or what needs a look,
     names: its kind, the words the page names it by, its state, and the elements it concerns."""
     named = [
-        *(each for element in tree.values() for each in element["named_by"]),
-        *(element["stands_for_id"] for element in tree.values()),
+        *(each for element in every.values() for each in element["named_by"]),
+        *(element["stands_for_id"] for element in every.values()),
         *(request["serves"] for request in asked.values()),
         *(each for look in needing for each in (look["id"], *look["grounds"])),
     ]

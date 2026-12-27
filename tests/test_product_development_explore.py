@@ -332,7 +332,8 @@ def test_a_view_in_several_sketches_has_its_drawing_from_the_latest_saved(
 def test_everything_the_product_holds_is_on_the_page(here: World) -> None:
     held = document_of(here)
     assert list(held["elements"]) == [HOUSES, STAND, BARISTA, CUSTOMER, BOARD, BIKE]
-    assert held["roots"] == [HOUSES, STAND, CUSTOMER, BIKE]
+    assert [each["id"] for each in held["tree"]] == [HOUSES, STAND, CUSTOMER, BIKE]
+    assert [each["id"] for each in held["tree"][1]["inside"]] == [BARISTA, BOARD]
     assert held["elements"][STAND]["contains"] == [BARISTA, BOARD]
     assert list(held["requests"]) == [FIRST, AGAIN, OPEN]
     first_views = [f"vw-001-el-00{at}-a" for at in range(1, 5)]
@@ -342,6 +343,30 @@ def test_everything_the_product_holds_is_on_the_page(here: World) -> None:
         saved = (here.root / HOME / SKETCH / name).read_bytes().decode("utf-8")
         assert held["shipped"].join(held["frames"][version]) == saved
     assert held["frames"].keys() == held["views"].keys() | versions.keys()
+
+
+def test_elements_that_a_file_has_contain_each_other_stand_in_the_tree_once(here: World) -> None:
+    """The check names such a loop, which no command writes."""
+    in_a_loop(here)
+    held = document_of(here)
+    assert [each["id"] for each in held["tree"]] == [CUSTOMER, BIKE, HOUSES]
+    [stand] = held["tree"][2]["inside"]
+    assert (stand["id"], [each["id"] for each in stand["inside"]]) == (STAND, [BARISTA, BOARD])
+    assert sorted(listed(held["tree"])) == sorted(held["elements"])
+
+
+def in_a_loop(here: World) -> None:
+    """Have the houses and the stand contain each other, as a file changed by hand might."""
+    for element, container in ((HOUSES, STAND), (STAND, HOUSES)):
+        data = pd.kept(here, f"{HOME}/{element}.yaml")
+        pd.write(
+            here.root, f"{HOME}/{element}.yaml", {**data, "container": f"[element:{container}]"}
+        )
+
+
+def listed(tree: list[dict[str, Any]]) -> list[str]:
+    """Every element that stands in `tree`, as often as it does."""
+    return [each for node in tree for each in (node["id"], *listed(node["inside"]))]
 
 
 def test_the_page_says_of_an_element_what_show_says(here: World) -> None:
@@ -700,6 +725,37 @@ def test_a_redraw_and_what_was_set_aside_are_told_with_why(opens: Opens, here: W
     until(page, f"() => location.hash === '#{V1}'")
     assert "An earlier version, as it was saved then." in page.ask(WORDS)
     assert page.messages == [] and left(page) == []
+
+
+def test_an_address_that_cannot_be_read_says_that_nothing_is_there(opens: Opens) -> None:
+    page = opens("100%")
+    until(page, f"() => ({HEADING})() === 'Nothing is here'")
+    assert "100%" in page.ask(WORDS) and page.messages == []
+
+
+def test_elements_in_a_loop_are_in_the_list_and_the_table(opens: Opens, here: World) -> None:
+    in_a_loop(here)
+    page = opens()
+    links = "within => document.querySelectorAll(`${within} a[href*='--el-']`).length"
+    until(page, WORDS)
+    assert [page.ask(links, each) for each in (".list", "main table")] == [6, 6]
+    assert page.messages == []
+
+
+@pytest.mark.parametrize("of", ["repainted", "constructor"])
+def test_an_answer_of_a_kind_the_page_does_not_know_is_shown_by_its_name(
+    opens: Opens, here: World, of: str
+) -> None:
+    """As a later version might write one."""
+    asked_at_noon(here)
+    file = f"{HOME}/{NOON}.yaml"
+    data = pd.kept(here, file)
+    data["looks"][0]["of"] = of
+    pd.write(here.root, file, data)
+    page = opens(NOON)
+    until(page, f"() => location.hash === '#{NOON}'")
+    said = page.ask(WORDS)
+    assert f"{of}: the drawing still holds" in said and page.messages == []
 
 
 def test_the_products_words_are_text_on_the_page(opens: Opens) -> None:
