@@ -132,7 +132,7 @@ A foundation is the first part of new work whose slices would share a choice tha
 
 Its Tasks are built one at a time. The first holds a record of each architectural choice, which a person accepts. One thin slice, built end to end on those records, then settles the choices of convention.
 
-Where software-engineering is installed and a choice the whole software rests on is open, such as its storage, the first Task writes one record. The record holds each such choice, with a point for each. Only a person accepts the record, and the slices are planned after that ([software-engineering's DEC-020 point 1](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#1-which-work-takes-a-brief) and [point 5](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#5-the-person-accepts-it-at-every-level)).
+Where software-engineering is installed and a choice the whole software rests on is open, such as its storage, the first Task writes one [decision record](../../core/glossary.md#term-decision-record--decision-record). The record holds each such choice, with a point for each. Only a person accepts the record, and the slices are planned after that ([software-engineering's DEC-020 point 1](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#1-which-work-takes-a-brief) and [point 5](../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#5-the-person-accepts-it-at-every-level)).
 
 **Attributes:**
 
