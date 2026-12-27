@@ -8,8 +8,9 @@
 """product-development capability — element rename, `pkit product element rename <id> --name <name>
 --why [--person-decided]`: rename an element on the person's yes, with why (DEC-007 point 3). Its
 number stays and says which element is meant, so an id with an earlier name still leads to it. The
-name changes in the element's file, in that file's name and in every data file of the product that
-refers to the element, all or none, and the command says first which files it will change. Its
+name changes in the element's file, in that file's name, in every data file of the product that
+refers to the element, and in the names of its kept views' files, whose drawings stay as they are
+(DEC-008 point 1), all or none, and the command says first which files it will change. Its
 history keeps the name before, why, who and the moment. No fingerprint covers a name, so nothing
 needs a look. Refused for an element the location does not hold, a name of another form, and one
 another element of the product has or had; the element may take back a name of its own. The person's
@@ -22,7 +23,7 @@ import sys
 from datetime import date, datetime
 from pathlib import PurePosixPath
 
-from _lib import acting, element_writes, elements, ids, kinds, layout
+from _lib import acting, element_writes, elements, ids, kept_views, kinds, layout, view_writes
 from _lib.acting import Context
 from _lib.recording import Acted
 from _lib.references import retargeted
@@ -53,9 +54,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         if name == was:
             ctx.say(f"The element `{acted.id}` has that name already; nothing changed.")
             return
-        renamed, rel, referring = _renamed(ctx, acted, name, was, why)
+        renamed, rel, views, referring = _renamed(ctx, acted, name, was, why)
         ctx.say(f"Renaming `{acted.id}` to `{renamed}` changes these files:")
         ctx.say(f"  `{acted.record.rel}`, renamed `{rel}`")
+        for old, new in views.items():
+            ctx.say(f"  `{old}`, a view kept of it, renamed `{new}`, and its page with it")
         for each in referring:
             ctx.say(f"  `{each}`, which refers to it")
         acting.act(
@@ -69,10 +72,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 def _renamed(
     ctx: Context, acted: Acted, name: str, was: str, why: str
-) -> tuple[str, str, list[str]]:
-    """Put the element, its file and each data file of the product that refers to it, by whatever
-    name, into the write under the new name. Returns its new id, its new file, and each other file
-    the write changes."""
+) -> tuple[str, str, dict[str, str], list[str]]:
+    """Put the element, its file, its kept views and each data file of the product that refers to
+    it, by whatever name, into the write under the new name. Returns its new id, its new file, the
+    new file of each of its kept views by the old, and each other file the write changes."""
     number = ids.read_numbered(acted.id)
     assert number is not None
     new = ids.element_id(acted.product, number.number, name)
@@ -89,13 +92,25 @@ def _renamed(
     )
     rel = PurePosixPath(acted.record.rel).with_name(f"{new}{layout.SUFFIX}").as_posix()
     acted.files.move(acted.record.rel, rel, retargeted(data, current))
+    own = [
+        view
+        for view in kept_views.of_product(acted.held, acted.product).values()
+        if view.id.code.element == number.number
+    ]
+    views = {}
+    for view in own:
+        view_id = view_writes.under_element(view, new)
+        renamed = {**retargeted(view.data, current), "id": view_id}
+        views[view.record.rel] = view_writes.moved(acted.files, view, view_id, renamed)
     referring = [
         record.rel
         for kind in acted.held.records
         for record_id, record in acted.held.of_product(acted.product, kind).items()
-        if record_id != acted.id and acted.files.put(record.rel, retargeted(record.data, current))
+        if record_id != acted.id
+        and record.rel not in views
+        and acted.files.put(record.rel, retargeted(record.data, current))
     ]
-    return new, rel, sorted(referring)
+    return new, rel, views, sorted(referring)
 
 
 def main() -> int:

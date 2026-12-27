@@ -5,7 +5,8 @@ with its number; the request itself, open under its number and slug; and a start
 which keeps the fingerprint of the shaping point or the variation the request serves, that of the
 style the sketcher draws in (DEC-008 point 4), and, for each element it brings, its words as they
 stand and the fingerprints of its words and of its place, held by the element's number, so a rename
-makes nothing kept here stale (DEC-008 point 7)."""
+makes nothing kept here stale (DEC-008 point 7), and the kept views the sketcher is offered (point
+8)."""
 
 from __future__ import annotations
 
@@ -135,12 +136,14 @@ def started(
     data: Mapping[str, Any],
     sketcher: str,
     style: Style,
+    offered: Sequence[Mapping[str, str]],
 ) -> dict[str, Any]:
     """The start of `sketcher` on the request `data` of `product`, as the request keeps it: who
     recorded it and the moment, the fingerprint of the shaping point or the variation it serves,
     none for the product as a whole, that of the style it draws in, `style`, or, for a sketch drawn
-    again in the style it had, that of the version redrawn, and each element it brings as it now
-    stands. Raises Refused where the location no longer holds what it serves."""
+    again in the style it had, that of the version redrawn, each element it brings as it now stands,
+    and the kept views it is `offered`, each with its use. Raises Refused where the location no
+    longer holds what it serves."""
     brought = requests.brought(held, product, data)
     return shaping_writes.stamped(
         ctx,
@@ -149,6 +152,7 @@ def started(
             **_served_as_it_stands(held, data),
             requests.STYLE: _style(held, data) or style.fingerprint(),
             requests.BROUGHT: [_as_it_stands(record.data) for record in brought.values()],
+            **({requests.OFFERED: list(offered)} if offered else {}),
         },
     )
 

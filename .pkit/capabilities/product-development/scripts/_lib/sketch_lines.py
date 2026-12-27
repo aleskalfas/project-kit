@@ -15,6 +15,7 @@ from _lib import (
     element_lines,
     elements,
     ids,
+    kept_views,
     kinds,
     layout,
     shaping,
@@ -82,10 +83,10 @@ def sketch_lines(held: Holdings, sketch_id: str, record: Record) -> list[str]:
     lines = [f"{sketch_id}  a {purpose.get(requests.KIND, 'sketch')}{aside}"]
     lines += sketch_request_lines.purpose_lines(held, purpose)
     lines += [f"  needs a look: {each.said()}" for each in sketch_looks.reasons(held, data)]
-    lines += _decided(data)
+    lines += decided_lines(data)
     lines += _notes(held, sketch_id, data)
     lines += _parts(held, sketch_id, latest)
-    lines += _views(latest)
+    lines += _views(held, sketch_id, latest)
     lines += _annotations(latest, asked)
     lines.append("  versions, the latest last:")
     for version in sketches.versions(data):
@@ -96,13 +97,19 @@ def sketch_lines(held: Holdings, sketch_id: str, record: Record) -> list[str]:
     return [*lines, f"  page: {layout.sketch_page_path(record.rel)}"]
 
 
-def _decided(data: Mapping[str, Any]) -> list[str]:
-    """What the person decided of the sketch `data` since it was drawn: each time it was set aside
-    or taken up, and each time they said that it still holds."""
+def decided_lines(data: Mapping[str, Any]) -> list[str]:
+    """What the person decided of the sketch or the kept view `data` since it was drawn: each state
+    they set, each mark they made that a change broke it, and each time they said that it still
+    holds."""
     return [
         *(
             f"  {shaping.called(each.name)}{element_lines.because(each.entry)}"
             for each in shaping.states(data)
+        ),
+        *(
+            f"  mark {each.get(requests.NUMBER, '')}, broken by a change"
+            f"{element_lines.because(each)}"
+            for each in sketches.marks_of_a_break(data)
         ),
         *(
             f"  still holds, confirmed by {each.get('by', '')}, {each.get(shaping.AT, '')}: "
@@ -139,31 +146,50 @@ def _notes(held: Holdings, sketch_id: str, data: Mapping[str, Any]) -> list[str]
     return lines
 
 
-def _views(version: Mapping[str, Any]) -> list[str]:
-    """What each view of `version` shows, in its sketcher's words: the views it followed or was
-    changed from, and what it shows that nobody described."""
+def _views(held: Holdings, sketch_id: str, version: Mapping[str, Any]) -> list[str]:
+    """What each view of `version` shows: a kept one in the person's words, with its id, and any
+    other in its sketcher's, with the views it was drawn from and what of it nobody described."""
+    kept = kept_views.of_product(held, _product_of(sketch_id))
+    placed = dict.fromkeys(part.view for part in sketches.parts(version))
+    lines = [
+        f"    {code}  kept as {kept[code].id}{', retired' if kept[code].retired else ''}: "
+        f"{_line(kept[code].shows)}"
+        for code in placed
+        if code in kept
+    ]
+    lines = ["  views kept:", *lines] if lines else []
     told = as_mapping(version.get(sketches.VIEWS))
-    lines = ["  views, in the sketcher's words:"] if told else []
-    for code, view in told.items():
-        words = as_mapping(view)
+    unkept = {code: as_mapping(told[code]) for code in told if code not in kept}
+    if unkept:
+        lines.append("  views nobody kept, in the sketcher's words:")
+    for code, words in unkept.items():
         lines.append(f"    {code}  {_line(plain(as_text(words.get(sketch_folder.SHOWS)) or ''))}")
-        for key, said in (
-            (sketch_folder.FOLLOWS, "follows"),
-            (sketch_folder.CHANGED_FROM, "changed from"),
-        ):
-            if words.get(key):
-                lines.append(f"      {said} {', '.join(map(str, as_list(words[key])))}")
-        for each in as_list(words.get(sketch_folder.UNDESCRIBED)):
-            lines.append(f"      nobody described: {_line(plain(str(each)))}")
+        lines += drawn_from_lines(words, "      ")
     return lines
+
+
+def drawn_from_lines(words: Mapping[str, Any], indent: str) -> list[str]:
+    """What `words` say a view was drawn from, by code, and what of it nobody described."""
+    its = kept_views.came_from(words)
+    return [
+        *([f"{indent}follows {', '.join(its.follows)}"] if its.follows else []),
+        *([f"{indent}changed from {', '.join(its.changed_from)}"] if its.changed_from else []),
+        *(
+            f"{indent}nobody described: {_line(plain(str(each)))}"
+            for each in as_list(words.get(sketch_folder.UNDESCRIBED))
+        ),
+    ]
+
+
+def _product_of(sketch_id: str) -> str:
+    named = ids.named(sketch_id)
+    return named.product if named is not None and named.product else ""
 
 
 def _parts(held: Holdings, sketch_id: str, version: Mapping[str, Any]) -> list[str]:
     """Each part of `version`, as it is cited, those a view holds under the part that holds it, with
     the element it shows as that now stands."""
-    named = ids.named(sketch_id)
-    product = named.product if named is not None and named.product else ""
-    tree = elements.by_number(held, product)
+    tree = elements.by_number(held, _product_of(sketch_id))
     lines = ["  parts, each with the element it shows:"]
     for part in sketches.parts(version):
         element = tree.get(part.element or 0)

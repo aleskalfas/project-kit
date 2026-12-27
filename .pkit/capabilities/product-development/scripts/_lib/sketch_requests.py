@@ -1,8 +1,8 @@
 """A product's sketch requests, worked out each time they are read (product-development DEC-007
 point 5): a request's state, open, withdrawn or fulfilled; what it serves; the elements it brings,
 its elements' branches; its annotations and behaviour notes, each by its number; the sketch it draws
-again, where it does, the elements it asks to be changed or drawn afresh, and its answer to each
-reason that sketch needs a look (DEC-008 point 4); its starts, each a sketcher started on it; the
+again, where it does, and its answer to each reason that sketch needs a look; the elements it asks
+to be changed or drawn afresh (DEC-008 point 4); its starts, each a sketcher started on it; the
 requests that name an element, whether to draw it or in a note; and each reference a request keeps,
 wherever it lies in it. What a request that redraws leaves to its sketch's earlier ones is
 `sketch_versions`'."""
@@ -36,17 +36,32 @@ STYLE = "style"
 FINGERPRINTS = "fingerprints"
 PLACE = "place"
 
-#: The keys of a request that draws a sketch again: what the person asks to change, in their words;
-#: each element to be changed, with words of its own and the views to start `from`; the answers to
-#: the reasons the sketch needs a look, each saying what it is `of`, the answer, and the fingerprint
-#: of it as it stood; and whether it is in the product's style as it now stands.
-ASKS = "asks"
+#: The keys of what a request says of an element's drawing: each to be changed, with words and the
+#: views to start `from`. And of a start, each kept view the sketcher may look at, with its `use`:
+#: to place as it is, where it fits, or only to draw from (DEC-008 points 4 and 8).
 CHANGED = "changed"
 FROM = "from"
+OFFERED = "views"
+USE = "use"
+TO_PLACE = "place"
+TO_DRAW_FROM = "draw-from"
+
+#: The keys of a request that draws a sketch again: what the person asks to change, in their words;
+#: the answers to the reasons the sketch needs a look, each saying what it is `of`, the answer, and
+#: the fingerprint of it as it stood; and whether it is in the product's style as it now stands.
+ASKS = "asks"
 LOOKS = "looks"
 OF = "of"
 ANSWER = shaping.ANSWER
 STANDS = "stands"
+RETIRED = "retired"
+VIEW = "view"
+BROKEN = "broken"
+MARK = "mark"
+
+#: What each reason to look at a drawing is told by, beside what it is `of`: an element's number, a
+#: retired view's code, or the number of the person's mark. What it serves needs nothing more.
+TOLD_BY = {WORDS: NUMBER, PLACE: NUMBER, RETIRED: VIEW, BROKEN: MARK}
 NEW_STYLE = "new-style"
 
 #: The person's answers to a reason: the drawing changes for it, or it still holds.
@@ -142,10 +157,19 @@ def looks(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return [as_mapping(each) for each in as_list(data.get(LOOKS))]
 
 
-def reason_name(of: str, number: int | None) -> str:
-    """How the person names a reason to look at a sketch: `of` what it is, after the element's
-    `number` where it is of one, such as `el-003:words`."""
-    return of if number is None else f"{ids.drawn_number(number)}:{of}"
+def about(look: Mapping[str, Any]) -> int | str | None:
+    """What the reason that `look` answers is told by, beside what it is of."""
+    return look.get(TOLD_BY.get(str(look.get(OF)), ""))
+
+
+def reason_name(of: str, about: int | str | None) -> str:
+    """How the person names a reason to look at a sketch or a kept view: `of` what it is, after what
+    it is told by, such as `el-003:words`, `vw-002-el-003-a:retired` or `mark-1:broken`."""
+    if about is None:
+        return of
+    if of == BROKEN:
+        return f"{MARK}-{about}:{of}"
+    return f"{ids.drawn_number(about) if isinstance(about, int) else about}:{of}"
 
 
 def starts(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -169,6 +193,13 @@ def numbers_brought(start: Mapping[str, Any]) -> frozenset[int]:
     recorded."""
     given = (as_mapping(each).get(NUMBER) for each in as_list(start.get(BROUGHT)))
     return frozenset(number for number in given if isinstance(number, int))
+
+
+def offered_to_place(start: Mapping[str, Any]) -> frozenset[str]:
+    """The codes of the kept views the sketcher of `start` was offered to place, which nothing
+    barred at that moment."""
+    offered = [as_mapping(each) for each in as_list(start.get(OFFERED))]
+    return frozenset(str(each.get(VIEW)) for each in offered if each.get(USE) == TO_PLACE)
 
 
 def naming(held: Holdings, element_id: str) -> dict[str, Record]:

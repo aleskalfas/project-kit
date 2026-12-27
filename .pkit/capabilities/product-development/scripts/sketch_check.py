@@ -106,9 +106,8 @@ def _of_the_pictures(opened: Opened, pictures: str) -> Iterator[str]:
     if opened.could_not_be_pictured:
         codes = ", ".join(f"`{each}`" for each in opened.could_not_be_pictured)
         yield (
-            f"Not pictured beside a view that followed it, since the page does not hold it, nor "
-            f"the version it redraws, if any: "
-            f"{codes}."
+            f"Not pictured beside a view that followed it, since it is not kept and the page does "
+            f"not hold it, nor the version it redraws, if any: {codes}."
         )
 
 

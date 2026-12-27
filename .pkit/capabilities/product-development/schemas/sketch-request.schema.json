@@ -89,7 +89,7 @@
       }
     },
     "changed": {
-      "description": "Each element whose drawing the person asks to change, in the whole sketch (DEC-008 point 4). Every view of the version redrawn that shows neither one of these nor one drawn afresh stays unchanged.",
+      "description": "Each element whose drawing the person asks to change, in the whole sketch (DEC-008 point 4). No view that shows one of these, or one drawn afresh, may be placed; every other view of a version redrawn stays unchanged.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -110,7 +110,7 @@
             "$ref": "product-shapes.schema.json#/$defs/text"
           },
           "from": {
-            "description": "The views of the version redrawn that the new drawing starts from, by their codes, each showing the element.",
+            "description": "The views the new drawing starts from, by their codes, each showing the element: kept ones, retired or not, or, in a sketch drawn again, those of the version redrawn.",
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,
@@ -192,6 +192,64 @@
               "stands": {
                 "description": "The fingerprint of what changed as it stood when the person answered, so one that changed again since is told from it. None where the location held it no longer.",
                 "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+              }
+            }
+          },
+          {
+            "description": "A kept view the version rests on that was retired: one it shows, or one that a view it shows followed.",
+            "type": "object",
+            "required": [
+              "of",
+              "view",
+              "answer",
+              "stands"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "of": {
+                "const": "retired"
+              },
+              "view": {
+                "description": "The retired view, by its code.",
+                "$ref": "product-shapes.schema.json#/$defs/view-code"
+              },
+              "answer": {
+                "description": "Whether the drawing changes for it, or still holds.",
+                "enum": [
+                  "changes",
+                  "holds"
+                ]
+              },
+              "stands": {
+                "description": "The fingerprint of what changed as it stood when the person answered, so one that changed again since is told from it. None where the location held it no longer.",
+                "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+              }
+            }
+          },
+          {
+            "description": "A mark the person made that a change broke the drawing.",
+            "type": "object",
+            "required": [
+              "of",
+              "mark",
+              "answer"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "of": {
+                "const": "broken"
+              },
+              "mark": {
+                "description": "The mark's number in the sketch's data file.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "answer": {
+                "description": "Whether the drawing changes for it, or still holds.",
+                "enum": [
+                  "changes",
+                  "holds"
+                ]
               }
             }
           }
@@ -426,6 +484,32 @@
                 }
               }
             }
+          },
+          "views": {
+            "description": "Each kept view the sketcher was offered at that moment (DEC-008 points 4 and 8): those of the elements the request brought, save the own views of one drawn afresh, those that show one of them as a part, and those a change starts from.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "view",
+                "use"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "view": {
+                  "description": "The kept view, by its code.",
+                  "$ref": "product-shapes.schema.json#/$defs/view-code"
+                },
+                "use": {
+                  "description": "What it is for: to `place` unchanged where it fits, and to follow where it does not, or only to `draw-from`, since its element is not among those brought, or nothing may place it any more.",
+                  "enum": [
+                    "place",
+                    "draw-from"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -464,8 +548,6 @@
       "version": false,
       "asks": false,
       "new-style": false,
-      "changed": false,
-      "afresh": false,
       "looks": false
     },
     "if": {

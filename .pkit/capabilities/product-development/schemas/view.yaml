@@ -1,0 +1,68 @@
+# A kept view's data file (product-development DEC-008 points 1 and 3): what a product keeps of a
+# drawing of one of its elements that the person kept, beside the drawing's page.
+#
+# - `id` — the element's id, `vw`, the number of the request it was drawn for, its letter, and a
+#   short name, `<product>--el-<number>-<name>--vw-<request>-<letter>-<short name>`. It names this
+#   file, `<location>/products/<product>/<id>.yaml`, and the page beside it, `<id>.html`. Its numbers
+#   and its letter alone say which view is meant.
+# - `element` — the element it draws, `[element:<id>]`; and `view`, its code, which never changes.
+# - `shows` — the person's words for what it shows, and `undescribed`, what of it nobody described.
+# - `came-from` — the version of the sketch it was kept from, as it is cited, as text.
+# - `follows` and `changed-from` — the views it was drawn from, by their codes; and `line`, for each
+#   view those came down from, what that one was drawn from.
+# - `drawing` — a digest of its drawing, which is never changed; and `style`, the fingerprint of the
+#   style it was drawn in.
+# - `parts` — its page's parts, as a sketch's data file keeps them: first the one that holds the view
+#   itself, then each inside it.
+# - `states` — `kept`, then `retired` and `taken-up`, each with `why`. Each keeps `by` and `at`.
+# - `rests-on` — under `elements`, the fingerprints of each element it shows, by its `number`; and
+#   under `views`, that of each other kept view it rests on, by its code. Under `marks-answered`, the
+#   numbers of the marks below that the person answered.
+# - `broken` — each mark of the person's that a change broke it, by its `number`, with `why`, `by`
+#   and `at`.
+# - `confirmations` — each time the person said that it still holds, `because` what, `by` and `at`.
+# - `corrections` — each correction of its words or its short name: what stood `before`, `by` and
+#   `at`.
+#
+# `pkit product view keep` writes it, and `view retire`, `view take-up`, `view correct`,
+# `mark-broken` and `confirm` write the rest, each on the person's word. The body below is the
+# reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:view
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: bike-repair--el-005-stranded-rider--vw-001-b-walking-on
+element: "[element:bike-repair--el-005-stranded-rider]"
+came-from: bike-repair--sk-001-waiting-rider--v1
+view: vw-001-el-005-b
+shows: Walking on, from behind
+undescribed:
+  - A rucksack
+follows:
+  - vw-001-el-005-a
+drawing:
+  form: 1
+  sha256: 7c1f0a9e5d3b8c6a4e2f1d0b9c8a7e6f5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a
+style:
+  form: 1
+  sha256: 9d3c5b0e7f7a4c0f1b2a6e58d1c4f3a29b8e7d6c5f4a3b2c1d0e9f8a7b6c5d4e
+parts:
+  - element: "[element:bike-repair--el-005-stranded-rider]"
+    name: stranded-rider
+    view: vw-001-el-005-b
+states:
+  - state: kept
+    by: A. Person
+    at: "2026-12-23T11:00:00+01:00"
+rests-on:
+  elements:
+    - number: 5
+      fingerprints:
+        words:
+          form: 1
+          sha256: ba478c431b7677470dead98bf14a96d72aac4658ae1d69e4b533407a94bfa2c5
+        place:
+          form: 1
+          sha256: fbd09bb0eed362a0a95dec39b8fc635e3162008f8ade2e4afdca65c7d6d42ca6

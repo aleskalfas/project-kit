@@ -1,0 +1,438 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "view.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A kept view's data file — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<id>.yaml`, `<id>` being the view's, its element's id, `--vw-`, its request's number, its letter and a short name (product-development DEC-008 points 1 and 3): what the product keeps of a drawing of one of its elements that the person kept, beside its page, `<id>.html`. `pkit product view keep` writes it from a sketch's latest version, on the person's yes, and the commands that retire, take up, correct, confirm and mark a view write the rest, on theirs. Its drawing is never changed. That its page holds that drawing and its parts, that its id repeats its code and its element, and that its file is named by its id are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `view` namespace, each kept view one entry named by its `id`, which `[view:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "element",
+    "view",
+    "shows",
+    "came-from",
+    "drawing",
+    "style",
+    "parts",
+    "states",
+    "rests-on"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:view`.",
+      "const": "product-development:view"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The view's id, which names its two files.",
+      "$ref": "product-shapes.schema.json#/$defs/view-id"
+    },
+    "element": {
+      "description": "The element it draws, `[element:<id>]`, by its present name.",
+      "$ref": "product-shapes.schema.json#/$defs/element-ref"
+    },
+    "view": {
+      "description": "Its code, which it carries wherever it is placed, and which never changes.",
+      "$ref": "product-shapes.schema.json#/$defs/view-code"
+    },
+    "shows": {
+      "description": "What it shows, in the words the person said yes to, such as `From the side, by day`.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "undescribed": {
+      "description": "What it shows that nobody described, such as doors at the van's back, one entry for each, since keeping the view keeps that too (DEC-008 point 3).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/text"
+      }
+    },
+    "came-from": {
+      "description": "The version of the sketch it was kept from, as that is cited, as text and never a reference, since after a split it is another product's.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--(?:sk|sb)-[0-9]{3,}-[a-z][a-z0-9]*(?:-[a-z0-9]+)*--v[1-9][0-9]*$(?!\\n)"
+    },
+    "follows": {
+      "description": "The views it was drawn following, by their codes.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/view-code"
+      }
+    },
+    "changed-from": {
+      "description": "The views it was drawn from as a change, by their codes.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/view-code"
+      }
+    },
+    "line": {
+      "description": "What each view it came down from was itself drawn from, the nearest first, so that the line can be read without the sketches that drew them, as after a split (DEC-008 point 7). A view that was drawn from none is left out.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "view"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "view": {
+            "description": "The view, by its code, kept or not.",
+            "$ref": "product-shapes.schema.json#/$defs/view-code"
+          },
+          "follows": {
+            "description": "The views it was drawn following, by their codes.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "product-shapes.schema.json#/$defs/view-code"
+            }
+          },
+          "changed-from": {
+            "description": "The views it was drawn from as a change, by their codes.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "product-shapes.schema.json#/$defs/view-code"
+            }
+          }
+        }
+      }
+    },
+    "drawing": {
+      "description": "The digest of its drawing: its markup, but for the size it stands at. The check finds a drawing, on its page or on any that places it, that no longer matches.",
+      "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+    },
+    "style": {
+      "description": "The fingerprint of the style it was drawn in (DEC-008 point 4), that of the version that first drew it.",
+      "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+    },
+    "parts": {
+      "description": "The parts its page marks, in the page's order: first the one that holds the view, then each inside it. Each is as a sketch's data file keeps it.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "element"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Its name, as its page has it. It never changes, whatever its element is called later.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+          },
+          "element": {
+            "description": "The element it shows, `[element:<id>]`, by its present name.",
+            "$ref": "product-shapes.schema.json#/$defs/element-ref"
+          },
+          "within": {
+            "description": "For a part inside a view, the name of the part that holds the view, after the name of each that holds that one, joined by two hyphens, as the part is cited (DEC-008 point 8).",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:--[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$(?!\\n)"
+          },
+          "view": {
+            "description": "The code of the view it holds, none where it only groups other parts or is drawn in the view around it.",
+            "$ref": "product-shapes.schema.json#/$defs/view-code"
+          },
+          "marks-beside": {
+            "description": "Whether the part holds marks of its element beside its view, which only this scene has, such as the van's shadow (DEC-008 point 2). Kept where so.",
+            "const": true
+          }
+        },
+        "dependentRequired": {
+          "marks-beside": [
+            "view"
+          ]
+        }
+      }
+    },
+    "states": {
+      "description": "Its states, in the order they were set; the latest is its state. One is in its element's collection unless it is retired.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "Kept, on the person's yes.",
+            "type": "object",
+            "required": [
+              "state",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "kept"
+              },
+              "by": {
+                "description": "Who said so.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they did.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Retired: it no longer holds, stays with its files, and may be placed in no new version.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "retired"
+              },
+              "why": {
+                "description": "Why it no longer holds.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who said so.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they did.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Taken up again.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "taken-up"
+              },
+              "why": {
+                "description": "Why it holds again.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who said so.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they did.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "rests-on": {
+      "description": "The fingerprints of what it rests on, as the sketch it came from kept them when it was kept, or as each stood when the person last confirmed it (DEC-008 points 3 and 7).",
+      "type": "object",
+      "required": [
+        "elements"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "elements": {
+          "description": "Those of each element it shows, held by its number, so a rename changes nothing here.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "fingerprints"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "number": {
+                "description": "The element's number within the product.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "fingerprints": {
+                "description": "The element's two fingerprints.",
+                "type": "object",
+                "required": [
+                  "words",
+                  "place"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "words": {
+                    "description": "The fingerprint of its words, its purpose and how it works.",
+                    "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+                  },
+                  "place": {
+                    "description": "The fingerprint of its place, its container, by its number, and whether it is retired.",
+                    "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "views": {
+          "description": "The fingerprint of each other kept view it rests on, or would come to rest on were others retired, by the view's code: those inside it and those it followed, back along the line. One with none here counts as not retired when this one was kept.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "view",
+              "fingerprint"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "view": {
+                "description": "The kept view, by its code.",
+                "$ref": "product-shapes.schema.json#/$defs/view-code"
+              },
+              "fingerprint": {
+                "description": "The fingerprint of its drawing and its latest retirement.",
+                "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+              }
+            }
+          }
+        },
+        "marks-answered": {
+          "description": "The numbers of the marks of a break that the person answered, by confirming it or by the request that drew it again (DEC-008 point 7).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "broken": {
+      "description": "Each mark the person made that a change broke the drawing, the latest last. It needs a look until the mark is answered (DEC-008 point 7).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "why",
+          "by",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "description": "Its number among the marks, from 1.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "why": {
+            "description": "How the change broke it, in their words.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "by": {
+            "description": "Who marked it.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment they did.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    },
+    "confirmations": {
+      "description": "Each time the person said that it still holds though something it rests on changed, or that a break they marked is none, the latest last.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "because",
+          "by",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "because": {
+            "description": "Why it still holds, in their words.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "by": {
+            "description": "Who said so.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment they did.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    },
+    "corrections": {
+      "description": "Each correction of its words or its short name, the latest last (DEC-008 point 3).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "before",
+          "by",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "description": "What stood before, for each that was corrected.",
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "shows": {
+                "description": "Its words.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "name": {
+                "description": "Its short name.",
+                "$ref": "product-shapes.schema.json#/$defs/segment"
+              }
+            }
+          },
+          "by": {
+            "description": "Who corrected it.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment they did.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    }
+  }
+}

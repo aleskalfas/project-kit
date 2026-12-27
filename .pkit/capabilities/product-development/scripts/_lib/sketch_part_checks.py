@@ -3,10 +3,10 @@ and 8; DEC-008 points 2 and 8): a thing drawn outside every part, annotation and
 label that shows no element it may; a part on the page itself that draws its element in no view; a
 part's name that is not its element's; a label that does not read as its element; and an element the
 request names that no part, or no view, shows. An element is told by its number, and its present
-name must go with it. A view carried unchanged from the version redrawn keeps the names it was drawn
-with, and a part keeps the name its element was first drawn under in the sketch (DEC-007 points 2
-and 8). On a saved page, what concerns views is left out, and what the request asked is read as it
-stood then (DEC-002 point 11)."""
+name must go with it. A view carried unchanged, a kept one or one of the version redrawn, keeps the
+names it was drawn with, and a part keeps the name its element was first drawn under in the sketch
+(DEC-007 points 2 and 8). On a saved page, what concerns views is left out, and what the request
+asked is read as it stood then (DEC-002 point 11)."""
 
 from __future__ import annotations
 
@@ -14,8 +14,9 @@ from collections.abc import Collection, Iterator
 
 from _lib import elements, ids
 from _lib import sketch_marks as marks
+from _lib.element_values import Element
 from _lib.markup import Tag
-from _lib.sketch_asked import Asked, Element
+from _lib.sketch_asked import Asked
 from _lib.sketch_faults import LABEL, MISSING, NAME, PART, UNMARKED, Fault
 from _lib.sketch_marks import Marks, called
 
@@ -170,8 +171,8 @@ def _shows(tag: Tag, what: str, asked: Asked, label: str) -> Iterator[Fault]:
 
 
 def _carried(tag: Tag, asked: Asked) -> bool:
-    """Whether `tag` stands in a view carried from the version redrawn, which `sketch_redraw_checks`
-    holds to its drawing there."""
+    """Whether `tag` stands in a view that is kept or of the version redrawn, which
+    `sketch_carried_checks` holds to its drawing there."""
     return any(asked.carries(each.get(marks.VIEW)) for each in tag.holders())
 
 
@@ -209,6 +210,14 @@ def _in_a_view(part: Tag) -> bool:
 def _holds_a_view(part: Tag) -> bool:
     """Whether `part` holds a view that no part inside it does, right inside it or not."""
     return any(each.has(marks.VIEW) and each.around(marks.PART) is part for each in part.all())
+
+
+def marks_beside(part: Tag) -> bool:
+    """Whether `part` holds a view and, beside it, marks of its element that only its scene has
+    (DEC-008 point 2)."""
+    return marks.view_in(part) is not None and any(
+        not each.has(marks.VIEW) and not _is_a_part(each) for each in _drawn_in(part)
+    )
 
 
 def _only_groups(part: Tag) -> bool:

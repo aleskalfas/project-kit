@@ -1,0 +1,1 @@
+../../../.pkit/capabilities/product-development/skills/product-development/keeping-drawings.md

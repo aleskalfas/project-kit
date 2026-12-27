@@ -1,0 +1,142 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#   "ruamel.yaml==0.19.1",
+# ]
+# ///
+"""product-development capability — pictures, `pkit product pictures <id>...`: write a picture of
+each sketch or kept view named, in each state, for whoever looks at it before asking what still
+holds (DEC-008 point 8). It opens the saved page of a sketch's latest version, and a kept view on a
+page of its own at the size it was drawn, as the sketch check opens a page, in a browser the person
+already has (DEC-009). The pictures go into `.agent-workspace/product-development/pictures/<id>/`,
+in place of those it wrote before of the same drawing, and any words in them are data. It changes
+nothing of the product. Refused for an id that names no sketch and no kept view, and where no
+browser works here, with why.
+
+Exit codes:
+  0  a picture of each, in each state
+  1  refused, or one of them could not be pictured whole
+  2  usage
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Iterator
+from datetime import date
+from pathlib import Path
+
+from _lib import (
+    acting,
+    drawing_decided,
+    ids,
+    kept_view_page,
+    layout,
+    model,
+    record_lines,
+    recording,
+    sketch_limits,
+    sketch_opened_lines,
+    sketch_opening,
+    sketch_page,
+    sketch_pictures,
+    sketch_saved,
+    sketches,
+    workspace,
+)
+from _lib.acting import Context
+from _lib.sketch_faults import STOPS
+from _lib.sketch_opening import Opened
+from _lib.writes import Refused
+
+#: The folder of the agent workspace that holds the pictures, relative to the project root.
+WORKSPACE = ".agent-workspace/product-development/pictures"
+
+
+def parser() -> argparse.ArgumentParser:
+    made = argparse.ArgumentParser(
+        prog="pkit product pictures",
+        description="Write a picture of each sketch or kept view named, in each state, into "
+        f"{WORKSPACE}/, in place of the earlier ones. It changes nothing of the product.",
+        epilog="Example: pkit product pictures bike-repair--sk-001-booking-screen "
+        "bike-repair--el-004-repair-van--vw-001-a-by-day",
+    )
+    made.add_argument(
+        "ids",
+        nargs="+",
+        metavar="id",
+        help="The id of a sketch, whose latest version is pictured, or of a kept view.",
+    )
+    return made
+
+
+def run(args: argparse.Namespace, ctx: Context) -> int:
+    seen = record_lines.seen(ctx.root)
+    if seen is None:
+        raise Refused("the location holds no sketch and no kept view")
+    named = [recording.found(seen.held, each, drawing_decided.KINDS) for each in args.ids]
+    whole = True
+    for hit in {str(each.record.data["id"]): each for each in named}.values():
+        whole = _picture(ctx, hit) and whole
+    return acting.DONE if whole else acting.REFUSED
+
+
+def _picture(ctx: Context, hit: model.Found) -> bool:
+    """Write the pictures of the drawing `hit`; whether each of its states is among them. Raises
+    Refused where no browser opened it."""
+    drawing_id = str(hit.record.data["id"])
+    folder = _folder(ctx.root, drawing_id)
+    opened = sketch_opening.opened(ctx.root, _page(ctx.root, hit))
+    if opened.by is None:
+        raise Refused(f"no picture of `{drawing_id}` could be made: {opened.why_not}")
+    sketch_pictures.write_into(folder, opened.pictures)
+    for line in _said(drawing_id, folder.relative_to(ctx.root).as_posix(), opened):
+        ctx.say(line)
+    stopped = [each.message for each in opened.faults if each.label == STOPS]
+    for each in stopped:
+        ctx.say(each)
+    return len(opened.pictures) == opened.states > 0 and not stopped
+
+
+def _folder(root: Path, drawing_id: str) -> Path:
+    """The folder the pictures of the drawing `drawing_id` go into. Raises Refused where it is
+    reached through a link, or is none."""
+    folder = workspace.inside(root, WORKSPACE, root / WORKSPACE / drawing_id, "a picture")
+    if folder.exists() and not folder.is_dir():
+        raise Refused(f"`{WORKSPACE}/{drawing_id}` is no folder: remove it")
+    return folder
+
+
+def _page(root: Path, hit: model.Found) -> str:
+    """The page that shows the drawing `hit`, as a save writes one. Raises Refused where its own
+    cannot be read."""
+    if hit.kind == ids.SKETCH_NAMESPACE:
+        rel = sketch_saved.page_of(root, hit.record, sketches.latest(hit.record.data))
+    else:
+        rel = layout.view_page_path(hit.record.rel)
+    try:
+        text = sketch_saved.text(root, rel)
+        if hit.kind == ids.SKETCH_NAMESPACE:
+            sketch_saved.read(text)
+            return text
+        kept = kept_view_page.alone(kept_view_page.read(text))
+    except (OSError, UnicodeDecodeError, sketch_page.Unfit) as exc:
+        raise Refused(f"the page `{rel}` cannot be read as it was saved: {exc}") from exc
+    return kept_view_page.on_a_sketch(kept, sketch_limits.read().drawing_width)
+
+
+def _said(drawing_id: str, folder: str, opened: Opened) -> Iterator[str]:
+    many = record_lines.count(len(opened.pictures), "picture", "pictures")
+    yield f"{many} of `{drawing_id}` in `{folder}/`:"
+    yield from (f"  {each.name}" for each in opened.pictures)
+    yield from sketch_opened_lines.lines(opened)
+
+
+def main() -> int:
+    return acting.main(parser(), run, date.today())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

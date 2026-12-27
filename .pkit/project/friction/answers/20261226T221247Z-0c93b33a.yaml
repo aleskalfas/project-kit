@@ -1,0 +1,92 @@
+answers:
+  - artefact: .pkit/capabilities/product-development/README.md
+    read:
+      - 20261211T034050Z-2ba4db5f.yaml
+      - 20261211T065331Z-bf274ee9.yaml
+      - 20261212T003539Z-788e68b9.yaml
+      - 20261212T010636Z-44a5f3ab.yaml
+      - 20261212T015232Z-0c7299b8.yaml
+      - 20261212T022900Z-f467b747.yaml
+      - 20261212T114200Z-867e3831.yaml
+      - 20261214T224635Z-a94a14f0.yaml
+      - 20261214T225851Z-441c4f9b.yaml
+      - 20261215T123943Z-bdf1922a.yaml
+      - 20261221T233329Z-638ee443.yaml
+      - 20261223T014828Z-246f0879.yaml
+      - 20261223T021341Z-8c815a6d.yaml
+      - 20261223T144723Z-8b224547.yaml
+      - 20261223T184517Z-054af75b.yaml
+      - 20261223T190357Z-f83de160.yaml
+      - 20261223T192807Z-77e060f2.yaml
+      - 20261223T194124Z-36d0f8ba.yaml
+      - 20261223T203613Z-384505c6.yaml
+      - 20261223T205544Z-6e5fddb7.yaml
+      - 20261223T220606Z-d27d7858.yaml
+      - 20261225T150812Z-b6e54bec.yaml
+      - 20261226T003850Z-2bd95388.yaml
+      - 20261226T121000Z-bad2052c.yaml
+      - 20261226T121845Z-cfd5c403.yaml
+      - 20261226T153842Z-b91acf2d.yaml
+      - 20261226T154937Z-f0f73aad.yaml
+      - 20261226T173659Z-2498ec96.yaml
+      - 20261226T174308Z-a3ae92c4.yaml
+      - 20261226T180231Z-695b39a1.yaml
+      - 20261226T183846Z-b106f069.yaml
+      - 20261226T185600Z-a70f405f.yaml
+      - 20261226T214239Z-5c737d24.yaml
+    revalidated:
+      at: 2026-12-26T22:12:47Z
+      outcome: updated
+      deferred:
+        - anchor:
+            kind: record
+            value: product-development:DEC-003
+          reason: "DEC-007 refines DEC-003 point 5 so the guide's grant also reaches the sketcher the overlay's category names, not built yet. The README describes the guide reaching the sketcher once it is built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-003#5
+          reason: "DEC-007 refines DEC-003 point 5 so the guide's grant also reaches the sketcher the overlay's category names, not built yet. The README describes the guide reaching the sketcher once it is built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#1
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#10
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#2
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#3
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#4
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#5
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#6
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#7
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#8
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
+        - anchor:
+            kind: record
+            value: product-development:DEC-004#9
+          reason: "DEC-007 refines DEC-004 so the guide may start the product's sketcher on the person's yes and run the pick command for it, not built yet. The README describes the guide and the sketcher point once they are built, in #4026."
