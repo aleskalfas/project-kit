@@ -1,0 +1,18 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The architect can write a design brief: an architecture record of one to
+  three pages, with a picture of the system, that holds a work's shared main
+  choices and that a person alone accepts (DEC-020). The capability ships its
+  template, two example pictures and a short guide to drawing one by hand, and
+  the `design-brief` skill, which has the steps for whoever starts the
+  architect. `pkit validate` runs a new check, `software-engineering:briefs`,
+  also `pkit software-engineering check-briefs`. It fails a record marked
+  `design-brief: true` that is over three pages, saying by how many words, that
+  lacks a section, its main picture or the line that keeps its acceptance for
+  the person, or that holds an example picture unchanged. It reads marked
+  records alone, so nothing a project already holds fails.
+requires_capabilities:
+  project-management: release
