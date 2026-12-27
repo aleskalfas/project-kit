@@ -1,6 +1,6 @@
 ---
 name: product-development
-description: Guide a person through deciding what a product is and why it works for its people with the product-development capability. Record the principles of how people behave that a product rests on, set up a product with its context, its intended experience and its qualities, shape what the product is one question at a time over a skeleton its variations share, folding one variation in or splitting one off, each principle and factor with the person's verdict on every study cited for it, argue how a principle works in the product and record its product choices with what each rests on, look again at what needs a look and confirm what still holds, research a principle or a factor on the person's yes through the capability's researcher, explore a field a product draws on through an exploration written with the person, its parts researched as a batch and each report read with them, commit as the session goes on their word, and see where they stand through `pkit product status` and `pkit product show`. It explains the chain in its own words, and proposes and drafts through the `pkit product` commands; every verdict is the person's, given in the agent's own conversation, and it records none without their answer. Composite skill per COR-020, a sub-procedure per step. Use when someone wants to ground a product in principles, sets up a product's context and intended experience, works out what the product is and tries ways of carrying it out, argues a principle use or records a product choice, looks at what needs a look or at the product choices at risk, wants research on a principle or a factor, wants to explore a field a product draws on, or works on or comes back to what the capability holds.
+description: Guide a person through deciding what a product is and why it works for its people with the product-development capability. Record the principles of how people behave that a product rests on, set up a product with its context, its intended experience and its qualities, shape what the product is one question at a time over a skeleton its variations share, folding one variation in or splitting one off, each principle and factor with the person's verdict on every study cited for it, argue how a principle works in the product and record its product choices with what each rests on, look again at what needs a look and confirm what still holds, research a principle or a factor on the person's yes through the capability's researcher, explore a field a product draws on through an exploration written with the person, its parts researched as a batch, and each report read and its pictures gone through with them, commit as the session goes on their word, and see where they stand through `pkit product status` and `pkit product show`. It explains the chain in its own words, and proposes and drafts through the `pkit product` commands; every verdict is the person's, given in the agent's own conversation, and it records none without their answer. Composite skill per COR-020, a sub-procedure per step. Use when someone wants to ground a product in principles, sets up a product's context and intended experience, works out what the product is and tries ways of carrying it out, argues a principle use or records a product choice, looks at what needs a look or at the product choices at risk, wants research on a principle or a factor, wants to explore a field a product draws on, or works on or comes back to what the capability holds.
 metadata:
   wraps_commands:
     - pkit product status
@@ -21,6 +21,8 @@ metadata:
     - pkit product new-choice
     - pkit product edit-choice
     - pkit product confirm
+    - pkit product research allow-pictures
+    - pkit product research show-pictures
     - pkit product research set-aside
     - pkit product new-exploration
     - pkit product shaping point new
@@ -56,6 +58,7 @@ reads:
     - .pkit/capabilities/product-development/decisions/DEC-005-field-exploration.md
     - .pkit/capabilities/product-development/decisions/DEC-006-shaping-a-product.md
     - .pkit/capabilities/product-development/decisions/DEC-007-sketching-elements.md
+    - .pkit/capabilities/product-development/decisions/DEC-010-field-pictures.md
     - .pkit/capabilities/product-development/README.md
 ---
 
@@ -116,6 +119,7 @@ It lists each principle with its support, and beside it the studies found to go 
 | Research a principle or a factor, and report what came back | `research.md` | the researcher, `status` |
 | Give a verdict on each study a research note cites, or set the note aside | `research.md` | `judge-study`, `research set-aside` |
 | Explore a field the product draws on: write an exploration, research its parts, read each report | `research.md`, from its step 5 | `new-exploration`, `show --task`, the researcher, `status`, `research set-aside` |
+| Go through the pictures a report keeps, and talk about what one shows | `research.md`, its step 8 | `show`, `research show-pictures` |
 | Commit what a step wrote | "Committing as you go" below | none: version control |
 
 Each command runs as `pkit product <command>`. Open the matching sub-procedure in this folder and follow it. The framing below applies to all of them.
