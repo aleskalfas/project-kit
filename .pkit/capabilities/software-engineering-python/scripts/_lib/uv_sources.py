@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import unquote, urlsplit, urlunsplit
 
-from _lib import requirements, tables
+from _lib import requirements, tables, versions
 from _lib.locks import GIT, PATH, REGISTRY, URL
 from _lib.names import FormError, normal
 from _lib.requirements import Requirement
@@ -33,7 +33,7 @@ class Asked:
     kind: str = REGISTRY
     address: str | None = None
     state: frozenset[str] = frozenset()
-    versions: frozenset[str] = frozenset()
+    versions: frozenset[versions.Clause] = frozenset()
 
 
 def index_address(url: str) -> str:
@@ -62,7 +62,7 @@ def recorded(entry: Mapping[str, Any], folder: str) -> Asked:
     asked = Requirement(
         normal(tables.text(entry, "name")),
         frozenset(normal(str(extra)) for extra in tables.items(entry, "extras")),
-        requirements.clauses(tables.optional_text(entry, "specifier") or ""),
+        versions.clauses(tables.optional_text(entry, "specifier") or ""),
         None,
     )
     for kind in (GIT, URL):

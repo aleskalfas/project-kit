@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from _lib import versions
 from _lib.names import NAME, FormError, normal
 
 _PARTS = re.compile(
@@ -16,10 +17,6 @@ _PARTS = re.compile(
     r"(?:@\s*(?P<address>\S+)|\(?(?P<versions>[^;()@]*)\)?)\s*(?:;.*)?",
     re.DOTALL,
 )
-
-#: The part of a version that says it comes before a final one, in every spelling of it.
-_BEFORE_FINAL = re.compile(r"[-_.]?(alpha|beta|preview|pre|rc|a|b|c)[-_.]?(\d*)")
-_SPELT = {"alpha": "a", "beta": "b", "preview": "rc", "pre": "rc", "c": "rc"}
 
 
 @dataclass(frozen=True)
@@ -29,19 +26,8 @@ class Requirement:
 
     package: str
     extras: frozenset[str]
-    versions: frozenset[str]
+    versions: frozenset[versions.Clause]
     address: str | None
-
-
-def clauses(versions: str) -> frozenset[str]:
-    """Each clause of a list of versions, such as `>=3` of `>=3, <5`, whatever their order,
-    `1.0-beta1` spelt `1.0b1`."""
-
-    def spelt(found: re.Match[str]) -> str:
-        return f"{_SPELT.get(found[1], found[1])}{found[2] or 0}"
-
-    found = ("".join(clause.split()).lower() for clause in versions.split(","))
-    return frozenset(_BEFORE_FINAL.sub(spelt, clause) for clause in found if clause)
 
 
 def read(text: object) -> Requirement:
@@ -52,6 +38,6 @@ def read(text: object) -> Requirement:
     return Requirement(
         normal(parts["name"]),
         frozenset(normal(extra) for extra in extras if extra),
-        clauses(parts["versions"] or ""),
+        versions.clauses(parts["versions"] or ""),
         parts["address"],
     )

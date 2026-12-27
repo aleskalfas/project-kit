@@ -239,6 +239,255 @@ def test_a_lock_beside_no_projects_file_is_held_to_none(tmp_path: Path) -> None:
     assert _stale(tmp_path, {"uv.lock": UV_LOCK}) == {}
 
 
+def _small(
+    python: str = ">=3.11", six: str = "six", settings: str = "", tables: str = ""
+) -> dict[str, str]:
+    """A project of one requirement, with what `[tool.uv]` gives and the tables beside it."""
+    return {
+        "pyproject.toml": f'[project]\nname = "app"\nrequires-python = "{python}"\n'
+        f'dependencies = ["{six}"]\n[tool.uv]\n{settings}\n{tables}\n'
+    }
+
+
+def _small_lock(
+    python: str = ">=3.11", six: str = "", beside: str = "", manifest: str = ""
+) -> dict[str, str]:
+    """The lock uv makes for `_small`, with the keys and the tables a setting adds to it."""
+    asked = f'{{ name = "six", specifier = "{six}" }}' if six else '{ name = "six" }'
+    return {
+        "uv.lock": f'version = 1\nrequires-python = "{python}"\n{beside}\n'
+        f"[manifest]\n{manifest}\n"
+        '[[package]]\nname = "app"\nsource = { virtual = "." }\n'
+        f"[package.metadata]\nrequires-dist = [{asked}]\n"
+        '[[package]]\nname = "six"\nversion = "1.17.0"\n'
+        'source = { registry = "https://pypi.org/simple" }\n'
+    }
+
+
+@pytest.mark.parametrize(
+    ("python", "held"),
+    [
+        (">=3.11,<3.12", "==3.11.*"),
+        ("~=3.11.0", "==3.11.*"),
+        (">=3.11,<3.12.0a1", "==3.11.*"),
+        (">=3.11,!=3.11.*", ">=3.12"),
+        (">=3.11,!=3.11.0", ">3.11.0"),
+        (">=3.11,<3.14,!=3.13.*", ">=3.11, <3.13"),
+        (">=3.11,!=3.12.1", ">=3.11"),
+        (">=3.11.0", ">=3.11"),
+        (">=3.11rc1", ">=3.11"),
+        ("===3.12.4", "==3.12.4"),
+    ],
+)
+def test_a_lock_fits_the_versions_of_python_however_uv_writes_them(
+    tmp_path: Path, python: str, held: str
+) -> None:
+    assert _stale(tmp_path, {**_small(python), **_small_lock(held)}) == {}
+
+
+@pytest.mark.parametrize(
+    ("python", "held"),
+    [
+        (">=3.11,<3.13", "==3.11.*"),
+        ("~=3.11", "==3.11.*"),
+        ("==3.12.*", "==3.11.*"),
+        (">3.11", ">=3.11"),
+        (">=3.11.1", ">=3.11"),
+        (">=3.11,!=3.11.0", ">=3.11"),
+        (">=3.11,<=3.13", ">=3.11, <3.13"),
+    ],
+)
+def test_a_lock_made_for_other_versions_of_python_is_named(
+    tmp_path: Path, python: str, held: str
+) -> None:
+    found = _stale(tmp_path, {**_small(python), **_small_lock(held)})
+    assert found == {"uv.lock": f"it was made for Python {held}"}
+
+
+@pytest.mark.parametrize(
+    ("asked", "held"),
+    [
+        (">=1.0-post1", ">=1.0.post1"),
+        (">=1.0-1", ">=1.0.post1"),
+        (">=v1.0", ">=1.0"),
+        (">=1.16.0", ">=1.16"),
+        (">=01.016", ">=1.16"),
+        (">=0!1.0", ">=1.0"),
+        (">=1.0.dev", ">=1.0.dev0"),
+        (">=1.0_Alpha_2.rev3.dev4", ">=1.0a2.post3.dev4"),
+        ("==1.16.0.*", "==1.16.*"),
+        ("<2,>=1", ">=1,<2"),
+    ],
+)
+def test_a_lock_fits_a_requirement_whatever_the_spelling_of_its_versions(
+    tmp_path: Path, asked: str, held: str
+) -> None:
+    assert _stale(tmp_path, {**_small(six=f"six{asked}"), **_small_lock(six=held)}) == {}
+
+
+@pytest.mark.parametrize(
+    ("asked", "held"),
+    [
+        (">=1.16.1", ">=1.16"),
+        (">1.16", ">=1.16"),
+        (">=1.0rc1", ">=1.0b1"),
+        (">=1.0.post1", ">=1.0"),
+        ("==1.16", "==1.16.*"),
+        # `~=1.16` takes 1.17, and `~=1.16.0` does not.
+        ("~=1.16.0", "~=1.16"),
+        # A version of no known form, which uv refuses too.
+        (">=one", ">=1"),
+    ],
+)
+def test_a_lock_made_for_other_versions_of_a_requirement_is_named(
+    tmp_path: Path, asked: str, held: str
+) -> None:
+    assert _stale(tmp_path, {**_small(six=f"six{asked}"), **_small_lock(six=held)})
+
+
+LINUX = "sys_platform == 'linux'"
+GROUPS = """\
+[dependency-groups]
+a = []
+b = []
+c = [{ include-group = "a" }]
+d = [{ include-group = "C" }]
+"""
+METADATA = 'name = "{}"\nversion = "{}"\nrequires-dist = ["toml>=0.10"]\n'
+
+
+def _conflicts(*sets: str) -> str:
+    """The lock's conflicts, each set the names of two groups of the project."""
+    sides = [", ".join(f'{{ package = "app", group = "{g}" }}' for g in two) for two in sets]
+    return f"conflicts = [{', '.join(f'[{each}]' for each in sides)}]"
+
+
+#: Each setting that decides what uv takes: its key, what the file and the lock then hold.
+SETTINGS = [
+    pytest.param(
+        "environments",
+        _small(settings=f'environments = ["{LINUX}"]'),
+        _small_lock(beside=f'supported-markers = ["{LINUX}"]'),
+        id="environments",
+    ),
+    pytest.param(
+        "required-environments",
+        _small(settings=f'required-environments = "{LINUX}"'),
+        _small_lock(beside=f'required-markers = ["{LINUX}"]'),
+        id="required-environments",
+    ),
+    pytest.param(
+        "conflicts",
+        _small(
+            settings='conflicts = [[{ group = "A" }, { package = "App", group = "b" }]]',
+            tables=GROUPS,
+        ),
+        _small_lock(beside=_conflicts("ab", "bd", "bc")),
+        id="conflicts",
+    ),
+    pytest.param(
+        "exclude-dependencies",
+        _small(settings='exclude-dependencies = ["Foo_Bar"]'),
+        _small_lock(manifest='excludes = ["foo-bar"]'),
+        id="exclude-dependencies",
+    ),
+    pytest.param(
+        "dependency-metadata",
+        _small(tables="[[tool.uv.dependency-metadata]]\n" + METADATA.format("Six", "1.17")),
+        _small_lock(
+            manifest="[[manifest.dependency-metadata]]\n" + METADATA.format("six", "1.17.0")
+        ),
+        id="dependency-metadata",
+    ),
+    pytest.param(
+        "exclude-newer",
+        _small(settings='exclude-newer = "2026-01-01"'),
+        _small_lock(beside='[options]\nexclude-newer = "2026-01-02T00:00:00Z"'),
+        id="exclude-newer",
+    ),
+    pytest.param(
+        "exclude-newer-package",
+        _small(settings='exclude-newer-package = { six = "2026-01-01" }'),
+        _small_lock(beside='[options.exclude-newer-package]\nsix = "2026-01-02T00:00:00Z"'),
+        id="exclude-newer-package",
+    ),
+]
+
+
+@pytest.mark.parametrize(("key", "pyproject", "lock"), SETTINGS)
+def test_a_lock_fits_only_the_setting_it_was_made_under(
+    tmp_path: Path, key: str, pyproject: dict[str, str], lock: dict[str, str]
+) -> None:
+    assert _stale(tmp_path, {**pyproject, **lock}) == {}
+    why = {"uv.lock": f"it was not made under the `{key}` of [tool.uv]"}
+    grouped = GROUPS if key == "conflicts" else ""
+    assert _stale(tmp_path, {**_small(tables=grouped), **lock}) == why
+    assert _stale(tmp_path, {**pyproject, **_small_lock()}) == why
+
+
+def test_a_group_that_no_longer_includes_a_side_of_a_conflict_is_named(tmp_path: Path) -> None:
+    settings = 'conflicts = [[{ group = "a" }, { group = "b" }]]'
+    without = GROUPS.replace('{ include-group = "a" }', "")
+    files = {
+        **_small(settings=settings, tables=without),
+        **_small_lock(beside=_conflicts("ab", "bc", "bd")),
+    }
+    assert "conflicts" in _stale(tmp_path, files)["uv.lock"]
+
+
+def test_an_environment_every_version_of_python_meets_is_held_as_an_empty_list(
+    tmp_path: Path,
+) -> None:
+    pyproject = _small(settings="environments = [\"python_version >= '3.8'\"]")
+    assert _stale(tmp_path, {**pyproject, **_small_lock(beside="supported-markers = []")}) == {}
+
+
+def test_metadata_of_a_package_the_lock_does_not_hold_changes_nothing(tmp_path: Path) -> None:
+    pyproject = _small(tables="[[tool.uv.dependency-metadata]]\n" + METADATA.format("idna", "3"))
+    assert _stale(tmp_path, {**pyproject, **_small_lock()}) == {}
+
+
+@pytest.mark.parametrize(
+    ("settings", "fits"),
+    [
+        ("", True),
+        ('index-url = "https://mirror.example/simple"', True),
+        ('index-url = "https://pypi.org/simple"', False),
+        ('find-links = ["https://files.example/"]', False),
+    ],
+)
+def test_a_lock_from_an_index_is_named_only_where_the_files_give_others(
+    tmp_path: Path, settings: str, fits: bool
+) -> None:
+    lock = _changed(_small_lock(), "uv.lock", "pypi.org", "mirror.example")
+    assert (_stale(tmp_path, {**_small(settings=settings), **lock}) == {}) is fits
+
+
+@pytest.mark.parametrize(
+    ("workspace", "held"),
+    [
+        ('members = ["p/*"]', ["app", "one", "two"]),
+        ('members = ["./p/o*"]', ["app", "one"]),
+        ('members = ["p/*"]\nexclude = ["p/t*"]', ["app", "one"]),
+        ('members = ["p/**"]', ["app", "deep", "one", "two"]),
+        ('members = ["p/**/inner"]', ["app", "deep"]),
+        ('members = ["p/one/**"]', ["app", "deep"]),
+        ("members = []", []),
+    ],
+)
+def test_a_lock_fits_only_the_members_the_workspace_has(
+    tmp_path: Path, workspace: str, held: list[str]
+) -> None:
+    folders = {"p/one": "one", "p/two": "two", "p/one/inner": "deep"}
+    projects = {f"{at}/pyproject.toml": f'[project]\nname = "{n}"\n' for at, n in folders.items()}
+    projects["p/not/pyproject.toml"] = '[project]\nname = "un"\n[tool.uv]\nmanaged = false\n'
+    root = _small(tables=f"[tool.uv.workspace]\n{workspace}")
+    lock = _small_lock(manifest=f"members = {held}".replace("'", '"') if held else "")
+    assert _stale(tmp_path, {**root, **projects, **lock}) == {}
+    fewer = _small_lock(manifest=f"members = {[*held, 'gone']}".replace("'", '"'))
+    assert "gone" in _stale(tmp_path, {**root, **projects, **fewer})["uv.lock"]
+
+
 # --- Poetry and PDM, by the hash each version of the tool wrote ------------------------------
 
 POETRY = """\
