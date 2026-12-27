@@ -142,11 +142,11 @@ Surface reviewer findings to the user as part of the single approval gate. The u
 
 On success, confirm the mutation: issue number, link, classifications applied, cascade actions taken, audit comments posted. On hard-reject, surface the failed rule(s) verbatim, cite the local capability DEC and the schema entry, and end the operation. On bypassable-with-audit, refuse with the list of bypassable reasons; tell the user the `--bypass "<reason>"` override syntax. On warnings, emit them but proceed.
 
-For batch-planning specifically, the **single approval gate** is the result the user sees: the proposed plan (slicing + classifications + parent-refs + reviewer findings) presented once for their approval, revision, or refusal. Do not file before approval. Per the storyboard, handle approval, revision, and rejection scenarios distinctly.
+For batch-planning specifically, the **single approval gate** is the result the user sees: the proposed plan (slicing + classifications + parent-refs + reviewer findings, and the design brief's line where software-engineering is installed) presented once for their approval, revision, or refusal. Do not file before approval. Per the storyboard, handle approval, revision, and rejection scenarios distinctly.
 
 ### 7. Run the cascade after every state change
 
-When you execute a transition-state operation that changed an issue's state, immediately run the cascade pass per the workflow schema. Forward cascade is autonomous (idempotent); closure cascade prompts the user for authorisation at each parent level. Don't skip the cascade — it's the methodology's primary mechanism for keeping parent state in sync with children.
+When you execute a transition-state operation that changed an issue's state, immediately run the cascade pass per the workflow schema. Forward cascade is autonomous (idempotent); closure cascade prompts the user for authorisation at each parent level. Where software-engineering is installed and the work has a design brief, post the work's summary before you prompt for the close of its EPIC, as the `transition-state` sub-procedure walks it ([software-engineering:DEC-020-design-brief] point 7). Don't skip the cascade — it's the methodology's primary mechanism for keeping parent state in sync with children.
 
 ### 8. Maintain audit trail
 
