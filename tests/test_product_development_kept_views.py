@@ -389,5 +389,5 @@ def test_a_picture_of_a_sketch_and_of_a_view_is_written_in_each_state(
     for each in (FIRST, KNOB_KEPT):
         [written] = (here.root / PICTURES / each).iterdir()
         assert written.name == "01-as-it-loads.png" and written.read_bytes().startswith(b"\x89PNG")
-        assert f"{PICTURES}/{each}/" in done.out
+        assert f"  {PICTURES}/{each}/{written.name}\n" in done.out
     assert {rel for rel in snapshot(here.root) if rel.startswith(pd.LOCATION)} == before

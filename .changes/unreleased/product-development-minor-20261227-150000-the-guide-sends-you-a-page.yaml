@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The product guide sends you a page or a picture where you are away from the
+  computer, such as on a phone (#4173, DEC-011). When you ask to see a report's
+  pictures, a sketch, a drawing you kept or the sketch explorer, it says what
+  leaves the computer and, on your one yes for the session, sends the file a
+  `pkit product` command built into your own conversation, unchanged. It sends no
+  other file, takes nothing into the project by it, and cannot take a sent file
+  back: a page sent before still shows a picture removed since. Its grant gains
+  Claude Code's `SendUserFile`, and nothing else. `pkit product pictures` prints
+  the whole path of each picture it writes, where it printed the file's name
+  alone. The page of pictures, `research allow-pictures`, `research
+  take-in-pictures` and `show` no longer say that a picture lies on one computer
+  alone. The next `pkit sync` deploys the guide.

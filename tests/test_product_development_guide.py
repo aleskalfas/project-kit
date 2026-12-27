@@ -1,4 +1,5 @@
-"""The product guide's definition ([product-development:DEC-004-product-guide]).
+"""The product guide's definition ([product-development:DEC-004-product-guide],
+[product-development:DEC-011-pages-sent]).
 
 **Its tool access (point 6).** The guide is granted its tools, so a tool its grant does not
 name is not given, one a later harness release adds among them (COR-013 point 7). Its
@@ -7,9 +8,10 @@ deploy and the runner read it, and held to the grant DEC-004 decides:
 
 - its tool access is a grant, never a withheld list, which would give every tool it
   leaves out;
-- the grant is the tool that reads a file, the shell, the tool that loads a skill and the
-  tools that search files, each whole, with no argument, and the tool that starts an agent
-  for the product researcher alone (point 10);
+- the grant is the tool that reads a file, the shell, the tool that loads a skill, the
+  tools that search files and the tool that sends a file into the person's conversation
+  (DEC-011), each whole, with no argument, and the tool that starts an agent for the
+  product researcher alone (point 10);
 - it lacks every tool that edits a file, the web tools and any connected server's tools;
 - it lacks every other tool Claude Code's adapter knows, so a tool that fits none of
   those kinds is not given either.
@@ -38,7 +40,7 @@ GUIDE = CAPABILITY / "agents" / "product-guide.md"
 SKILL = CAPABILITY / "skills" / "product-development"
 
 #: The grant DEC-004 point 6 decides, by Claude Code's names, each whole.
-GRANTED = frozenset({"Read", "Bash", "Skill", "Glob", "Grep"})
+GRANTED = frozenset({"Read", "Bash", "Skill", "Glob", "Grep", "SendUserFile"})
 
 #: The tool that starts an agent, and the one agent DEC-004 points 6 and 10 let it start.
 STARTS = ("Agent", "product-researcher")
