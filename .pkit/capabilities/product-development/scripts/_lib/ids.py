@@ -20,10 +20,12 @@ product and named by a slug, as an exploration is, `<product>--rq-<number>-<slug
 `<product>--sk-<number>-<slug>` and `<product>--sb-<number>-<slug>`, and what lies in one is cited
 after its id (DEC-007 points 2, 4 and 6). A sketch's page names an element without its product,
 `el-<number>-<name>`, and a view by its code, `vw-<request>-el-<element>-<letter>` (DEC-007 point 9;
-DEC-008 point 1). Each number of a record has three digits or more, a part's two or more, and the
-part of an id before its number names its numbering. The kinds' names are also the namespaces a
-reference names. The schemas' shared shapes hold the same patterns, and a test holds the two
-equal."""
+DEC-008 point 1). A view the person kept has an id made of its element's, its code's request number
+and letter, and a short name, `<product>--el-<number>-<name>--vw-<request>-<letter>-<short name>`:
+both names may change, so its numbers and its letter alone say which view is meant. Each number of a
+record has three digits or more, a part's two or more, and the part of an id before its number names
+its numbering. The kinds' names are also the namespaces a reference names. The schemas' shared
+shapes hold the same patterns, and a test holds the two equal."""
 
 from __future__ import annotations
 
@@ -51,12 +53,14 @@ SPLIT_FROM_NAMESPACE = "split-from"
 ELEMENT_NAMESPACE = "element"
 SKETCH_REQUEST_NAMESPACE = "sketch-request"
 SKETCH_NAMESPACE = "sketch"
+VIEW_NAMESPACE = "view"
 
 #: How prose names a kind whose namespace is not its name in the capability's words.
 _SPOKEN = {
     CHOICE_NAMESPACE: "product choice",
     EXPERIENCE_NAMESPACE: "intended experience",
     SPLIT_FROM_NAMESPACE: "record of where a product was split from",
+    VIEW_NAMESPACE: "kept view",
 }
 
 #: Each numbered kind, as its ids write it.
@@ -133,6 +137,10 @@ _ELEMENT = re.compile(
     rf"(?P<product>{SEGMENT})--{ELEMENT_KIND}-(?P<number>[0-9]{{{DIGITS},}})-(?P<name>{NAME})\Z"
 )
 _NAME = re.compile(rf"{NAME}\Z")
+_KEPT = re.compile(
+    rf"(?P<of>(?P<product>{SEGMENT})--{ELEMENT_KIND}-(?P<element>[0-9]{{{DIGITS},}})-{NAME})"
+    rf"--{VIEW_KIND}-(?P<request>[0-9]{{{DIGITS},}})-(?P<letter>[a-z])-(?P<short>{SEGMENT})\Z"
+)
 _DRAWN = re.compile(rf"{DRAWN}\Z")
 _VIEW = re.compile(rf"{VIEW}\Z")
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
@@ -292,6 +300,31 @@ def read_view_code(text: str) -> ViewCode | None:
     return code if str(code) == text else None
 
 
+@dataclass(frozen=True)
+class KeptId:
+    """A kept view's id read as the `product` it belongs to, the id of its `element`, its `code` and
+    its `short` name (DEC-008 point 1)."""
+
+    product: str
+    element: str
+    code: ViewCode
+    short: str
+
+    def __str__(self) -> str:
+        """The id. The element's number stands in its own id, and is not said again."""
+        request = f"{self.code.request:0{DIGITS}d}"
+        return f"{self.element}--{VIEW_KIND}-{request}-{self.code.letter}-{self.short}"
+
+
+def read_kept(text: object) -> KeptId | None:
+    """`text` read as a kept view's id, or None where it is none."""
+    found = _KEPT.match(text) if isinstance(text, str) else None
+    if found is None:
+        return None
+    code = ViewCode(int(found["request"]), int(found["element"]), found["letter"])
+    return KeptId(found["product"], found["of"], code, found["short"])
+
+
 def version_cited(sketch: str, number: object) -> str:
     """How the version `number` of the sketch whose id is `sketch` is cited (DEC-007 point 6)."""
     return f"{sketch}--v{number}"
@@ -386,6 +419,9 @@ def named(text: object) -> Named | None:
     found = _ELEMENT.match(text)
     if found is not None:
         return Named(ELEMENT_NAMESPACE, found["product"])
+    kept = read_kept(text)
+    if kept is not None:
+        return Named(VIEW_NAMESPACE, kept.product)
     found = _SPLIT_FROM.match(text)
     if found is not None:
         return Named(SPLIT_FROM_NAMESPACE, found["product"])

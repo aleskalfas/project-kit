@@ -229,7 +229,8 @@ def test_each_word_of_a_file_the_definition_names_is_one_the_files_use() -> None
     named = set(NAMED.findall(drawing))
     asked, handed_back = (words_of(each) for each in ("sketch-request", "sketch-hand-back"))
     assert {"redraws", "changed", "afresh", "looks", "holds", "new-style"} <= named & asked
-    assert "changed-from" in named & handed_back
+    assert {"views", "use", "place", "draw-from"} <= named & asked
+    assert {"follows", "changed-from"} <= named & handed_back
     of_the_page = {pd.LIB["sketch_marks"].ELEMENT, pd.LIB["sketch_faults"].REDRAWN}
     assert named - asked - handed_back - of_the_page == {"location"}
 

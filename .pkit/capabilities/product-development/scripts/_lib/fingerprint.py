@@ -12,7 +12,8 @@ question and whether it is set aside, and a variation's its idea and whether it 
 under an `of` of its own (DEC-007 point 6). An element has two fingerprints, each under an `of` of
 its own: one of its words, its purpose and how it works, and one of its place, its container, by its
 number, and whether it is retired, so no rename, its container's included, and no move of its mark
-changes either (DEC-007 point 6; DEC-008 point 7). How a product's sketches look is no record, and
+changes either (DEC-007 point 6; DEC-008 point 7). A kept view's covers its drawing and its latest
+retirement (DEC-008 point 7). How a product's sketches look is no record, and
 its fingerprint covers its words and its reference drawing (DEC-008 point 4). The form's version
 fixes what each covers, and every form the capability shipped stays here."""
 
@@ -24,7 +25,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from _lib import elements, ids, shaping
+from _lib import elements, ids, kept_views, shaping
 from _lib.canonical import CanonicalError, utf8
 
 #: The form this version takes fingerprints with, and every form it can check one under.
@@ -47,12 +48,14 @@ _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 
 
 #: What a fingerprint covers that is not a whole record's: a shaping point's, that of a shaping
-#: point or a variation a sketch serves, and each of an element's two, by what it is taken of.
+#: point or a variation a sketch serves, each of an element's two, and a kept view's, by what it is
+#: taken of.
 _COVERED: Mapping[str, Callable[[Mapping[str, Any]], dict[str, Any]]] = {
     ids.SHAPING_POINT_NAMESPACE: shaping.covered,
     **dict.fromkeys(shaping.SERVED_OF.values(), shaping.covered_as_served),
     elements.WORDS_OF: elements.covered_words,
     elements.PLACE_OF: elements.covered_place,
+    ids.VIEW_NAMESPACE: kept_views.covered,
 }
 
 

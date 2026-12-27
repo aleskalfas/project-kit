@@ -12,7 +12,8 @@ fingerprints of the shaping point or the variation the request serves and of the
 draws in, the product's as it stands or, for a sketch drawn again in the style it had, that of the
 version redrawn (DEC-008 point 4); and, for each element the request brings, held by the element's
 number, its purpose and how it works as they stand, which the page's outline will show, and the
-fingerprints of its words and of its place (DEC-008 point 7). It starts no agent. A product with no
+fingerprints of its words and of its place (DEC-008 point 7); and each kept view the sketcher may
+look at, to place or only to draw from (point 8). It starts no agent. A product with no
 style file yet gets one, as `new` gives it. A request may be started on again, and each start is
 kept. Refused for a request the location does not hold, one withdrawn or fulfilled, one whose page
 could no longer be saved, since an element it names was retired, a note names one it no longer
@@ -30,6 +31,7 @@ from _lib import (
     acting,
     ids,
     recording,
+    sketch_anew_writes,
     sketch_drawable,
     sketch_request_asking,
     sketch_request_writes,
@@ -74,7 +76,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         sketch_drawable.all_answered(acted.held, acted.product, acted.id, data)
         style = sketch_style.ensured(ctx, acted.files, acted.product)
         wrote = sketch_style.started(acted.files, acted.product)
-        start = sketch_request_writes.started(ctx, acted.held, acted.product, data, sketcher, style)
+        offered = sketch_anew_writes.offered(acted.held, acted.product, data)
+        start = sketch_request_writes.started(
+            ctx, acted.held, acted.product, data, sketcher, style, offered
+        )
         starts = [*requests.starts(data), start]
         acted.files.put(acted.record.rel, {**data, requests.STARTS: starts})
         acting.act(

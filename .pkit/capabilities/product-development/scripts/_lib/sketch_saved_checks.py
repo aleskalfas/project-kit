@@ -2,7 +2,8 @@
 it (product-development DEC-002 point 11): in each version's page, what the check of its text finds
 again (DEC-007 point 8), held to what its request asked as that stood when it was saved, what the
 save put in left out; a data file whose parts or annotations differ from its page's; a part name
-that shows two elements across versions; and a version whose page is missing, or a page a save cut
+that shows two elements across versions; a view with a kept view's code and another drawing
+(`kept_view_checks`); and a version whose page is missing, or a page a save cut
 short left in the latest one's place. Each page is read once, and none is opened. An element
 renamed, moved or retired since, and a note set aside since, is no error: whether the sketch then
 needs a look is another question (`sketch_looks`). Each finding's label is listed in the README's
@@ -16,6 +17,8 @@ from typing import Any
 
 from _lib import (
     ids,
+    kept_view_checks,
+    kept_views,
     layout,
     shaping,
     sketch_asked,
@@ -27,6 +30,7 @@ from _lib import (
 )
 from _lib import sketch_requests as requests
 from _lib.findings import ERROR, Finding
+from _lib.kept_views import View
 from _lib.model import Holdings, Record
 from _lib.sketch_asked import Asked
 from _lib.sketch_saved import Saved
@@ -44,6 +48,8 @@ def findings(root: Path, held: Holdings) -> Iterator[Finding]:
     """Every finding of the location's saved sketches."""
     for sketch_id, record in held.of_kind(ids.SKETCH_NAMESPACE).items():
         found = sketches.versions(record.data)
+        named = ids.named(sketch_id)
+        kept = kept_views.of_product(held, named.product) if named and named.product else {}
         yield from _names(record, found)
         yield from _left_by_a_save(root, sketch_id, record)
         for index, version in enumerate(found):
@@ -63,7 +69,7 @@ def findings(root: Path, held: Holdings) -> Iterator[Finding]:
                 )
                 continue
             place = f"{record.rel}#/{sketches.VERSIONS}/{index}"
-            yield from _page(rel, saved, _asked(held, record.data, index))
+            yield from _page(rel, saved, _asked(held, record.data, index), kept)
             yield from _data(place, rel, version, saved)
 
 
@@ -111,9 +117,12 @@ def _asked(held: Holdings, sketch: Mapping[str, Any], index: int) -> Asked | Non
     return sketch_asked.when_saved(held, named.product, request.data, sketch, index, at)
 
 
-def _page(rel: str, saved: Saved, asked: Asked | None) -> Iterator[Finding]:
-    """What is wrong with the page `rel`, in the order it reads."""
-    faults = list(saved.faults)
+def _page(
+    rel: str, saved: Saved, asked: Asked | None, kept: Mapping[str, View]
+) -> Iterator[Finding]:
+    """What is wrong with the page `rel`, in the order it reads, a view that is not drawn as one of
+    those `kept` among it."""
+    faults = [*saved.faults, *kept_view_checks.changed(saved.marked, kept)]
     if asked is not None:
         faults += sketch_part_checks.in_a_saved(saved.marked, asked)
         faults += sketch_note_checks.faults(saved.marked, asked)

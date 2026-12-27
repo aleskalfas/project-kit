@@ -1,8 +1,9 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
 principle, intended experience, quality, factor, principle use, product choice, exploration, shaping
-point, variation, record of where a product was split from, element, sketch request and sketch by
-the id written in it, wherever in the location its file lies, an element's id read by its number, so
-an earlier name still leads to it (DEC-007 point 3), each research file by the principle, factor or
+point, variation, record of where a product was split from, element, sketch request, sketch and kept
+view by the id written in it, wherever in the location its file lies, an element's id read by its
+number and a kept view's by its numbers and its letter, so an earlier name still leads to either
+(DEC-007 point 3; DEC-008 point 1), each research file by the principle, factor or
 exploration it names, each findings file by the principle use it names, each research note by its
 id, each product by its folder, and each folder's evidence slugs. A file that names no schema of the
 capability is left out, and one that cannot be read is noted, so the check and the commands read one
@@ -33,6 +34,7 @@ KINDS = {
     layout.ELEMENT: ids.ELEMENT_NAMESPACE,
     layout.SKETCH_REQUEST: ids.SKETCH_REQUEST_NAMESPACE,
     layout.SKETCH: ids.SKETCH_NAMESPACE,
+    layout.VIEW: ids.VIEW_NAMESPACE,
 }
 
 #: The kinds whose studies the person gives a verdict on, each by the key its research file names
@@ -93,12 +95,16 @@ class Holdings:
 
     def find(self, record_id: str) -> Found | None:
         """The record whose id is `record_id`, of whatever kind, or None. An element is found by its
-        number, whatever name the id gives after it (DEC-007 point 3)."""
+        number, and a kept view by its numbers and its letter, whatever names the id gives (DEC-007
+        point 3; DEC-008 point 1)."""
         for kind, held in self.records.items():
             if record_id in held:
                 return Found(kind, held[record_id])
         element = self.element(record_id)
-        return Found(ids.ELEMENT_NAMESPACE, element) if element is not None else None
+        if element is not None:
+            return Found(ids.ELEMENT_NAMESPACE, element)
+        view = self.view(record_id)
+        return Found(ids.VIEW_NAMESPACE, view) if view is not None else None
 
     def element(self, element_id: str) -> Record | None:
         """The element the number in `element_id` names, or None."""
@@ -109,6 +115,17 @@ class Holdings:
         return next(
             (record for each, record in held.items() if ids.read_numbered(each) == wanted), None
         )
+
+    def view(self, view_id: str) -> Record | None:
+        """The kept view the numbers and the letter in `view_id` name, or None."""
+        wanted = ids.read_kept(view_id)
+        if wanted is None:
+            return None
+        for each, record in self.records[ids.VIEW_NAMESPACE].items():
+            read = ids.read_kept(each)
+            if read is not None and (read.product, read.code) == (wanted.product, wanted.code):
+                return record
+        return None
 
     def research_of(self, served_id: str) -> Record | None:
         """The research file that serves the principle or factor `served_id`, or None."""

@@ -140,6 +140,7 @@ def test_a_checked_page_becomes_a_sketch_and_its_request_is_fulfilled(here: Worl
             "name": "stranded-rider",
             "element": f"[element:{RIDER}]",
             "view": "vw-001-el-001-a",
+            "marks-beside": True,
         },
         {
             "name": "booking-screen",

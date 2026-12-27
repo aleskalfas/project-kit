@@ -951,7 +951,7 @@ def test_a_hand_back_that_does_not_fit_is_found(
 def test_a_hand_back_may_say_all_its_schema_holds(here: World) -> None:
     more = """\
     follows: [vw-001-el-002-a]
-    changed-from: [vw-001-el-002-b]
+    changed-from: [vw-001-el-001-a]
     undescribed: [A bell in the corner]
 suggested-annotations: [An arrow to the slot chosen]
 guessed-names:
@@ -959,6 +959,11 @@ guessed-names:
     name: time-table
 """
     assert found(here, hand_back=HAND_BACK + more) == []
+
+
+def test_a_view_said_to_be_drawn_from_one_nobody_could_find_is_found(here: World) -> None:
+    [(label, said)] = found(here, hand_back=HAND_BACK + "    follows: [vw-001-el-002-b]\n")
+    assert label == "hand-back" and "`vw-001-el-002-b`" in said and "nor kept" in said
 
 
 def refused(here: World, request: str = REQUEST, folder: str = FOLDER) -> str:
