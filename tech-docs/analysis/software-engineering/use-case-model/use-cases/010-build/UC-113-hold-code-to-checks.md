@@ -121,9 +121,9 @@ pkit:
 
 - **Requiring the checks.** A project could require the code checks to pass before a change merges, in its own gate. project-management's landing command warns at the merge with what the code checks find failing, whether or not the project's gate requires them. The warning slows the merge and never refuses it ([project-management DEC-089](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md)). Where the gate does not require the checks, nothing holds a merge on them.
 - **Starting the check of libraries.** No workflow of the project's starts it yet, and it takes the developer's bounds from a file. This work is planned:
-  - The backbone reads the bounds from the project's delegation setting (#4125).
-  - The design step runs the check on the names a design proposes (#4138).
-  - The project's CI runs the check on a change to a dependency file.
+  - The bounds come from what the developer sets for the project (#4125).
+  - The check runs on the names a design proposes (#4138).
+  - The project's CI runs the check on a change to a dependency file (#4165).
 
 ## Sources
 
