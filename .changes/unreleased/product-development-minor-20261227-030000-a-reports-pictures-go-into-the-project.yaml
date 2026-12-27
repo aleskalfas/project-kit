@@ -1,0 +1,19 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A report's pictures go into the project once you have looked through them
+  (#4146, DEC-010 points 6 and 7). `pkit product record-visibility
+  public|private` records whether others can read the project, which no command
+  works out. `pkit product research take-in-pictures <report>` then copies the
+  pictures beside the report, all or none, and records your yes. In a private
+  project each you do not leave out goes in, one with no known licence too. In a
+  public one only those go in whose open licence you stated through `research
+  state-rights`, with the owner where the licence asks for the name. `research
+  remove-pictures` takes a picture away, and says that history keeps what was
+  committed. The check finds a file among the pictures that the record does not
+  place there or that differs from it, and one that stands there against the
+  rule. The guide commits nothing a report's save wrote before that yes, and
+  `pkit product status` names each report that waits for it. Every valid file
+  stays valid.

@@ -170,7 +170,8 @@ def _question(acted: Acted, found: Sorted) -> str:
     rights = f" No licence is known of {quoted(unnamed)}: all rights reserved." if unnamed else ""
     return (
         f"Take {quoted(found.going)} of the report `{acted.report}` into the project?{rights} "
-        f"They are copies for study. Laws differ on that, and this is no legal advice."
+        f"They are copies for study. Laws differ on that, and this is no legal advice. The "
+        f"report, with what is said of its pictures, can then be committed."
     )
 
 

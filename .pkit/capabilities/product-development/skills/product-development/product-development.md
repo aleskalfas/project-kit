@@ -7,6 +7,7 @@ metadata:
     - pkit product show
     - pkit product check
     - pkit product set-location
+    - pkit product record-visibility
     - pkit product new-principle
     - pkit product edit-principle
     - pkit product judge-study
@@ -21,6 +22,9 @@ metadata:
     - pkit product new-choice
     - pkit product edit-choice
     - pkit product confirm
+    - pkit product research take-in-pictures
+    - pkit product research state-rights
+    - pkit product research remove-pictures
     - pkit product research set-aside
     - pkit product new-exploration
     - pkit product shaping point new
@@ -126,6 +130,7 @@ It lists each principle with its support, and beside it the studies found to go 
 | Research a principle or a factor, and report what came back | `research.md` | the researcher, `status` |
 | Give a verdict on each study a research note cites, or set the note aside | `research.md` | `judge-study`, `research set-aside` |
 | Explore a field the product draws on: write an exploration, research its parts, read each report | `research.md`, from its step 5 | `new-exploration`, `show --task`, the researcher, `status`, `research set-aside` |
+| Take a report's pictures into the project, state a licence or an owner, or remove a picture | "Taking a report's pictures into the project" in `research.md` | `record-visibility`, `research take-in-pictures`, `state-rights`, `remove-pictures` |
 | Commit what a step wrote | "Committing as you go" below | none: version control |
 
 Each command runs as `pkit product <command>`. Open the matching sub-procedure in this folder and follow it. The framing below applies to all of them.
@@ -137,7 +142,7 @@ Each command runs as `pkit product <command>`. Open the matching sub-procedure i
 Two kinds of command write the files, and you treat them differently.
 
 - **Content,** which the commands write without asking: a principle's and a quality's words, a factor's title and kind, a product choice's title and statement, and a product's id, through `new-principle`, `edit-principle`, `new-product`, `edit-factor`, `new-quality`, `edit-quality` and `edit-choice`, and the location, through `set-location`, where running it is the person's consent. Write these only as the person gave or agreed them (see "The person's words" below), then show them what the command wrote, through `pkit product show`.
-- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release they are a verdict on a study, through `judge-study`; a factor that bears on the product, and its statement, through `new-factor` and `edit-factor --statement`; the intended experience and what it answers, through `state-experience`; a principle use's argument, through `new-principle-use` and `edit-principle-use`; what a product choice rests on, through `new-choice` and `edit-choice --rests-on`; that a record or a verdict still holds, through `confirm`; an exploration's words, through `new-exploration`; how many pictures a part of one may keep, through `research allow-pictures`; a shaping point's words, its states and what is added to it, through `shaping point new`, `settle`, `set-aside`, `reopen` and `add`; a variation's words and states, its fold-in and its split, through `shaping variation new`, `set-aside`, `try-again`, `fold-in` and `split-off`; which views of an element are kept, retired or taken up, and their words, through `view keep`, `view retire`, `view take-up` and `view correct`; that a change broke a drawing, through `mark-broken`; and setting a research note or a report aside, through `research set-aside`.
+- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release they are a verdict on a study, through `judge-study`; a factor that bears on the product, and its statement, through `new-factor` and `edit-factor --statement`; the intended experience and what it answers, through `state-experience`; a principle use's argument, through `new-principle-use` and `edit-principle-use`; what a product choice rests on, through `new-choice` and `edit-choice --rests-on`; that a record or a verdict still holds, through `confirm`; an exploration's words, through `new-exploration`; how many pictures a part of one may keep, through `research allow-pictures`; whether others can read the project, through `record-visibility`; which pictures of a report go into the project, their owner or licence, and their removal, through `research take-in-pictures`, `state-rights` and `remove-pictures`; a shaping point's words, its states and what is added to it, through `shaping point new`, `settle`, `set-aside`, `reopen` and `add`; a variation's words and states, its fold-in and its split, through `shaping variation new`, `set-aside`, `try-again`, `fold-in` and `split-off`; which views of an element are kept, retired or taken up, and their words, through `view keep`, `view retire`, `view take-up` and `view correct`; that a change broke a drawing, through `mark-broken`; and setting a research note or a report aside, through `research set-aside`.
 
 ### The person's words
 
@@ -185,7 +190,7 @@ What each command refuses is in the README's commands and in the command's own `
 The commands write the files and commit nothing. Version control keeps the history of the person's work step by step, so commit as the session goes, on the person's word ([product-development:DEC-004-product-guide] point 8).
 
 - **One yes for the session.** Once a command has written, ask the person whether to commit as the session goes. Their yes covers each commit for the rest of this session, never another session. Where they say no, commit nothing, and suggest it again before the session ends.
-- **What you commit.** Only the paths a step wrote or removed, each by name, never the whole working tree: the files of the location that a `pkit product` command wrote or removed, a researcher's save among them, and the capability's configuration file, `.pkit/capabilities/product-development/project/config.yaml`, where a command wrote it. `git status` shows them. Leave every other change, staged or not, as it is. A report that keeps pictures an agent looked at, and its record of them, wait for a yes of their own, as `research.md` says in its step 7.
+- **What you commit.** Only the paths a step wrote or removed, each by name, never the whole working tree: the files of the location that a `pkit product` command wrote or removed, a researcher's save among them, and the capability's configuration file, `.pkit/capabilities/product-development/project/config.yaml`, where a command wrote it. `git status` shows them. Leave every other change, staged or not, as it is. A report that keeps pictures an agent looked at, and its record of them, wait for a yes of their own, as `research.md` says under "Taking a report's pictures into the project", so nothing the report's save wrote goes into a commit before it. `status` names each report that waits.
 - **One step, one commit.** Commit each step of the chain on its own, with a conventional commit message that says what the person decided, such as `feat(product): add the principle that a missed day keeps progress` (core rule 9), signed as the project signs. Each time, tell the person which files you commit, with the message. Make no branch, and change no setting of version control.
 - **When you commit nothing.** During a merge or a rebase, with no branch checked out, where `pkit friction check` shows that the commit owes answers on artefacts, and where `pkit rule-sets altered` lists a rule that binds on a file you would commit. Tell the person why, and give them the commands for a session that can do the rest: one that can write those answers and have them checked, or follow those rules.
 - **Never push.** Publishing the commits is the person's, in a session or a terminal of their own.
