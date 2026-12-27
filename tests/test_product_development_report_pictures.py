@@ -168,7 +168,7 @@ def test_a_picture_nobody_looked_at_may_be_kept_and_says_so(here: World) -> None
     [entry] = here.read(REPORT_FILE)["pictures"]
     assert (entry["not-looked-at"], "description" in entry) == (UNSEEN["words"], False)
     assert here.read(RECORD)["pictures"][0]["not-looked-at"] == UNSEEN
-    assert f"not looked at: {UNSEEN['words']}" in ok(here, "show", REPORT)
+    assert f"nobody looked at it: {UNSEEN['words']}" in ok(here, "show", REPORT)
 
 
 def test_rights_the_pages_text_names_stand_before_the_files_with_where_they_came_from(

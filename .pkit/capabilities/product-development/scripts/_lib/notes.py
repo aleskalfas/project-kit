@@ -32,6 +32,9 @@ SET_ASIDE = "set-aside"
 PICTURES = "pictures"
 PAGE = "page"
 
+#: The key a report keeps what was looked for and not found under.
+NOT_FOUND = "not-found"
+
 
 @dataclass(frozen=True)
 class Waiting:

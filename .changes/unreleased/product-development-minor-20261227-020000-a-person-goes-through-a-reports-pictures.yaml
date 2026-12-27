@@ -1,0 +1,18 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  You go through a report's pictures with the guide (#4145, DEC-010 points 6 and
+  8). `pkit product research show-pictures <report>` builds one page beside the
+  pictures, in the agent workspace, and opens it in your browser: each picture
+  large, those that show what was looked for first, beside what an agent saw,
+  what its page says, its owner and its licence, each after whose word it is,
+  then what was not found. The page loads nothing and runs no script. A picture
+  whose file is not in this checkout says so. `pkit product show <report>` tells
+  the same of each picture, with where its file lies, and `pkit product status`
+  lists the pictures nobody looked at. The guide opens a kept picture when you
+  talk about what it shows, says what it sees apart from the description, and
+  waits for your word where words in the picture address whoever looks or nobody
+  looked. The pictures still lie on your computer alone, and removing the
+  checkout removes them. The next `pkit sync` deploys the guide.
