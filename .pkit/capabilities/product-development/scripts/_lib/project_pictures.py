@@ -82,10 +82,9 @@ def standing(held: Holdings) -> list[Standing]:
     for report, record in sorted(held.pictures.items()):
         for index, picture in enumerate(notes.picture_entries(record.data)):
             code = code_of(report, picture)
-            kind = as_mapping(picture.get(field_pictures.FILE)).get(field_pictures.KIND)
             if picture.get(field_pictures.IN_PROJECT) is not True or code is None:
                 continue
-            if kind not in field_pictures.SUFFIXES:
+            if field_pictures.kind_of(picture) is None:
                 continue
             file = file_of(record, code, picture)
             place = f"{record.rel}#/{notes.PICTURES}/{index}"

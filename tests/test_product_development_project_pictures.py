@@ -349,6 +349,29 @@ def test_what_names_nothing_to_act_on_is_refused(
     assert said in refused(private, command, *argv)
 
 
+def of_kind(here: World, code: str, kind: object) -> None:
+    """Have the record say that the file of the picture `code` is of the kind `kind`."""
+    record = here.read(RECORD)
+    record["pictures"][ALL.index(code)]["file"]["kind"] = kind
+    write(here.root, RECORD, record)
+
+
+@pytest.mark.parametrize("kind", ["gif", ["png"], {"png": "png"}])
+@pytest.mark.parametrize(
+    ("command", "argv"),
+    [
+        ("research_take_in_pictures", [REPORT]),
+        ("research_state_rights", [REPORT, "--picture", "pic-001", "--licence", "CC0"]),
+        ("research_remove_pictures", [REPORT, "--picture", "pic-001"]),
+    ],
+)
+def test_a_file_of_a_kind_the_look_never_keeps_is_refused(
+    private: World, command: str, argv: list[str], kind: object
+) -> None:
+    of_kind(private, "pic-002", kind)
+    assert f"`{RECORD}` is not of its schema's shape" in refused(private, command, *argv)
+
+
 # --- an owner or a licence the person states --------------------------------------------------
 
 
@@ -467,6 +490,17 @@ def test_a_picture_that_stands_against_the_rule_is_an_error(
     write(private.root, CONFIG, held)
     at = IN_PROJECT if visibility is None else f"{IN_PROJECT}/pic-001.png"
     assert errors(private) == [("rights", at)]
+
+
+@pytest.mark.parametrize("kind", ["gif", ["png"], {"png": "png"}])
+def test_a_picture_whose_files_kind_cannot_be_read_stands_nowhere(
+    private: World, kind: object
+) -> None:
+    take_in(private)
+    of_kind(private, "pic-002", kind)
+    assert ("picture", f"{IN_PROJECT}/pic-002.png") in errors(private)
+    said = refused(private, "record_visibility", "public")
+    assert f"{IN_PROJECT}/pic-002.png: no record places it there" in said
 
 
 def test_a_picture_the_project_lacks_is_a_warning(private: World) -> None:

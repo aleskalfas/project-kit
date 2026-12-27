@@ -108,12 +108,11 @@ def _by_code(report: str, record: Record) -> dict[str, Mapping[str, Any]]:
     found: dict[str, Mapping[str, Any]] = {}
     for picture in notes.picture_entries(record.data):
         code = standing.code_of(report, picture)
-        file = as_mapping(picture.get(field_pictures.FILE))
         rights = as_mapping(picture.get(field_pictures.RIGHTS))
         named = [rights.get(key) for key in (field_pictures.OWNER, field_pictures.LICENCE)]
         if (
             code is None
-            or file.get(field_pictures.KIND) not in field_pictures.SUFFIXES
+            or field_pictures.kind_of(picture) is None
             or not all(isinstance(each, list) for each in named)
         ):
             raise Refused(

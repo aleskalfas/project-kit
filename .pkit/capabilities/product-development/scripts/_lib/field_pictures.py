@@ -13,6 +13,7 @@ from typing import Any
 from _lib import ids
 from _lib.picture_taking import Taken
 from _lib.picture_viewer import NotLooked
+from _lib.reading import as_mapping, as_text
 
 #: The honest mark of what the command read in a page's markup, on the page's evidence record and on
 #: the picture's caption (DEC-010 point 2).
@@ -113,6 +114,12 @@ def named_by_page(
         if name:
             rights[key] = [{NAME: name, FROM: FROM_PAGE}, *rights[key]]
     return {**picture, RIGHTS: rights}
+
+
+def kind_of(picture: Mapping[str, Any]) -> str | None:
+    """The kind of the file of `picture`, or None where its record names none the look keeps."""
+    kind = as_text(as_mapping(picture.get(FILE)).get(KIND))
+    return kind if kind in SUFFIXES else None
 
 
 def file_name(code: str, kind: str) -> str:
