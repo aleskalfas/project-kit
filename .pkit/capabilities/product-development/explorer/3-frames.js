@@ -10,14 +10,18 @@ addEventListener('message', event => { if (typeof event.data?.state === 'string'
 function forgetFrames() { for (const each of watchers) each.disconnect(); told = new Map(); }
 
 const pageOf = id => data.frames[id].join(data.shipped);
-/* `opened` is told of the frame each time it is there */
-function frame(id, title, ratio, opened) {
+function closed(title, page) {
+  const made = h('iframe', { sandbox: 'allow-scripts', title });
+  made.srcdoc = page;
+  return made;
+}
+/* `page` gives the text of what it shows, and `opened` is told of the frame, each time it is there */
+function frame(title, ratio, page, opened) {
   const box = h('div', { class: 'frame', style: `--ratio:${ratio}` });
   let made = null;
   box.addEventListener('near', () => {
     if (made) return;
-    made = h('iframe', { sandbox: 'allow-scripts', title });
-    made.srcdoc = pageOf(id);
+    made = closed(title, page());
     box.append(made);
     opened?.(made);
   });
@@ -25,11 +29,8 @@ function frame(id, title, ratio, opened) {
   for (const each of watchers) each.observe(box);
   return box;
 }
-const lacking = text => h('div', { class: 'frame lacking', style: `--ratio:${WIDE}` }, text);
-
-/* a saved version of a sketch, as its file holds it */
 const WIDE = 16 / 9;
-const sketchFrame = id => (held(data.frames, id) ? frame(id, `Sketch: ${label(id)}`, WIDE) : lacking('This version’s page is not in the product’s files, or cannot be read.'));
+const lacking = text => h('div', { class: 'frame lacking', style: `--ratio:${WIDE}` }, text);
 
 /* a view, with a button for each state it declares */
 function viewFrame(id) {
@@ -40,7 +41,7 @@ function viewFrame(id) {
   const press = () => buttons.forEach((button, at) => button.setAttribute('aria-pressed', view.states[at] === state));
   const tell = () => opened.contentWindow.postMessage({ state: picked }, '*');
   const pick = each => { state = picked = each; press(); if (opened) tell(); };
-  const box = frame(id, `View: ${label(id)}`, view.ratio, made => {
+  const box = frame(`View: ${label(id)}`, view.ratio, () => pageOf(id), made => {
     opened = made;
     let first = true;
     told.set(made.contentWindow, now => {
@@ -55,11 +56,4 @@ function viewFrame(id) {
   box.addEventListener('far', () => { opened = null; });
   press();
   return h('div', { class: 'live' }, box, buttons.length > 0 && h('div', { class: 'states', role: 'group', 'aria-label': 'Show it' }, h('span', {}, 'Show it'), buttons));
-}
-
-/* a version of a sketch beside the one before it */
-function beside(id) {
-  const { sketch, at } = versions.get(id), all = sketches[sketch].versions;
-  const side = (each, title) => h('figure', {}, h('figcaption', {}, h('b', {}, title), ' ', link(each)), sketchFrame(each));
-  return h('div', { class: 'pair' }, side(all[at - 1].id, 'Before'), side(id, at === all.length - 1 ? 'Now' : 'After'));
 }

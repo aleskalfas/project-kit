@@ -62,7 +62,9 @@ function show(moved) {
 const RESTS = 200;
 window.history.scrollRestoration = 'manual';
 let resting;
-addEventListener('scroll', () => { clearTimeout(resting); resting = setTimeout(() => window.history.replaceState({ y: scrollY }, ''), RESTS); });
+addEventListener('scroll', () => { clearTimeout(resting); resting = setTimeout(() => window.history.replaceState({ ...window.history.state, y: scrollY }, ''), RESTS); });
 addEventListener('hashchange', () => { clearTimeout(resting); show(true); });
 document.querySelector('[data-skip]').addEventListener('click', event => { event.preventDefault(); main.focus(); });
+onPhone.addEventListener('change', () => show(false));
 show(false);
+followHistory();
