@@ -90,7 +90,7 @@ def asked(root: Path, held: Holdings, data: Mapping[str, Any]) -> Iterator[str]:
     kept = kept_pictures.named(root, held, (each[requests.PICTURE] for each in entries))
     for each in entries:
         picture_id = each[requests.PICTURE]
-        said = f"field picture `{picture_id}`, for {quoted(each[requests.WORDS])}"
+        said = f"field picture `{picture_id}`, given with {quoted(each[requests.WORDS])}"
         word = each.get(requests.MAY_BE_USED)
         if word:
             said += f", which {word['by']} said may be used"
