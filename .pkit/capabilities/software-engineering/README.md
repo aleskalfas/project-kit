@@ -718,7 +718,7 @@ It fails where one name is a near-spelling of a more used package's. It also fai
 `pkit software-engineering check-libraries --bounds <file> [--base <ref>] [--head <commit>] [--before-install] [--json]` runs the check on a change. The base and the head are found as the floor's check finds them ([`pkit software-engineering check`](#pkit-software-engineering-check), above).
 
 - **What it asks each language.** For each installed reader of a registry, it asks the bundle of the same id for the packages at the base and at the head. It judges what differs. [What the check of libraries reads](#what-the-check-of-libraries-reads), below, gives both answers.
-- **A language with no reader.** It asks each other bundle of a capability for the packages at the head too. One that names any fails the check, since nobody reads their registry. Where the project removed a language's reader, the check fails without asking its bundle.
+- **A language with no reader.** It asks each other bundle of a capability for the packages at the head too. A bundle that names any package fails the check, since nobody reads those packages' registry. Where the project removed a language's reader, the check fails without asking its bundle.
 - **Run it twice in a pipeline,** since installing a package can run the package's code. The check itself installs nothing.
   1. Run it with `--before-install`, which leaves the plugins out. Its pass is not the change's.
   2. Once it passed, install the environment from the head's lock file, and run the check without the option. It reads the plugins from that environment's records.
@@ -801,7 +801,7 @@ Each finding names one of these conditions:
 | `table` | the table is not of its schema's form, or a link that leaves the repository leads to it |
 | `unread` | the change touches a file that names packages no bundle reads |
 | `no-answer` | a bundle, a registry or another service the check reads did not answer |
-| `no-reader` | nobody reads a language's registry, such as where the project removed its reader, or where a bundle names packages and no capability brings one |
+| `no-reader` | nobody reads a language's registry, such as where the project removed its reader, or where a bundle names packages and no capability brings a reader |
 | `unreadable` | the base, the head or a slot cannot be read |
 
 - **What else is read:** a package whose source or files change at one version, and one a file newly declares that a lock file already pinned.
