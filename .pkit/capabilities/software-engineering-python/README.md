@@ -80,9 +80,9 @@ The finder and pyright read the whole program:
 
 - **In a checkout,** it is each file git tracks, and each it would add.
 - **In a copy of a commit,** it is each file in the tree, less git's own folder.
-- **An environment hides no code.** An environment is a folder that holds a `pyvenv.cfg`, a file any change can add. So what git tracks beside that file stays in the program, and so does a new file there. In a checkout, the program leaves out only what an environment git does not track holds in its `site-packages`, where an installer puts packages.
+- **An environment hides no code.** An environment is a folder that holds a `pyvenv.cfg`, a file any change can add. So each file git tracks in that folder stays in the program. In a checkout, the program leaves out only the files git does not track in the folder's `site-packages`, where an installer puts packages.
 
-Say a change adds a `pyvenv.cfg` to `src/`. Both still read every file in `src/`.
+Say a change adds a `pyvenv.cfg` to `src/`. Both still read every file git tracks in `src/`.
 
 ## How the finder finds copies
 

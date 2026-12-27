@@ -718,7 +718,7 @@ It fails where one name is a near-spelling of a more used package's. It also fai
 `pkit software-engineering check-libraries --bounds <file> [--base <ref>] [--head <commit>] [--before-install] [--json]` runs the check on a change. The base and the head are found as the floor's check finds them ([`pkit software-engineering check`](#pkit-software-engineering-check), above).
 
 - **What it asks each language.** For each installed reader of a registry, it asks the bundle of the same id for the packages at the base and at the head. It judges what differs. [What the check of libraries reads](#what-the-check-of-libraries-reads), below, gives both answers.
-- **A language with no reader.** It asks each other bundle of a capability for the packages at the head too. One that names any fails the check, since nobody reads their registry.
+- **A language with no reader.** It asks each other bundle of a capability for the packages at the head too. One that names any fails the check, since nobody reads their registry. Where the project removed a language's reader, the check fails without asking its bundle.
 - **Run it twice in a pipeline,** since installing a package can run the package's code. The check itself installs nothing.
   1. Run it with `--before-install`, which leaves the plugins out. Its pass is not the change's.
   2. Once it passed, install the environment from the head's lock file, and run the check without the option. It reads the plugins from that environment's records.
@@ -773,7 +773,7 @@ libraries:
 ```
 
 - `for` is the language, by the id of its bundle.
-- `library` is the package, or the list of the packages that form one library, by the names the project's files give. The language's bundle compares the names, so in Python `Foo_Bar` is `foo-bar`.
+- `library` is the package, or the list of the packages that form one library, by the names the project's files give. The check compares the names in the one form the language's bundle gives them.
 - `by` is the chooser, or the accepted record that decides the library, such as `ADR-012` or `software-engineering:DEC-016`. It is a record only where the whole of it is a record's name, so `architect (was ADR-012)` is a chooser. A chooser's line also gives `at`, the level and the area that let it.
 
 The check reads the table at the head through `pkit software-engineering read-libraries [--json]`, a query that takes the table's text on standard input. It answers `{"libraries": <the lines>}`, or `{"problem": <why the table cannot be read>}`. Like `read-floor`, it needs `uv` on `PATH`. In the working tree, the check follows no link that leaves the repository to reach the table.

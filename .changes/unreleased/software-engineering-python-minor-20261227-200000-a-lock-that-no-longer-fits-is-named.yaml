@@ -8,5 +8,5 @@ body: >
   was made for (#4177). It runs none of these tools, and gives any name in the
   one form PyPI compares names by. A `pyvenv.cfg` beside the project's own code
   hides none of it from the type check or the check for copied code: both read
-  every file git tracks, and leave out only what an environment git does not
-  track holds in its `site-packages`.
+  every file git tracks, and leave out only the files git does not track in an
+  environment's `site-packages`.
