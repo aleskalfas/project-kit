@@ -1893,7 +1893,12 @@ review:
     local_registered:                     # local Claude Code agents the developer invokes
       - name: pm-reviewer                 # kit-shipped default (this capability's `agents/pm-reviewer.md`)
     readings:                             # optional: how many times a reviewer reads each change
-      code-reviewer: 1                    # see "How often a reviewer reads a change" below
+      pm-reviewer: 2                      # see "How often a reviewer reads a change" below
+    focuses:                              # optional: what each reading looks for first, a reading for each
+      code-reviewer:                      # see "Choosing what each reading looks for" below
+        - what the task says
+        - name: wrong numbers
+          text: Check units, rounding, missing data, and what is compared with what.
     start_after_checks:                   # optional: the checks that start the review, such as all but your test suite
       - lint                              # see "Landing a pull request in one command", the `ci` step
 ```
@@ -1991,19 +1996,55 @@ review:
       pm-reviewer: 2
 ```
 
-- **Side by side.** The readings start at once, each a run of its own, which counts as a reviewer for `--parallel` and in a seat's clone. Each has the same brief and head as a single review, with a folder of its own in the agent workspace for its files, and its focus, where it has one. None is shown another's findings.
-- **A focus for each.** The capability's rule may name a **focus** for each reading, by `focuses:` beside `readings:` ([project-management:DEC-107-focus-of-each-reading]). A focus says what the reading looks for first, and may say that another reading exists. The reading still reports whatever else it finds, and what blocks does not change. For example, `software-engineering` has the `code-reviewer`'s first reading check what the task says, and its second try to break the change.
+- **Side by side.** The readings start at once, each a run of its own, which counts as a reviewer for `--parallel` and in a seat's clone. Each has the same brief and head as a single review, with a folder of its own in the agent workspace for its files, and its focus, where it has one. The brief also says that others read the change, and names each one's focus. None is shown another's findings.
+- **A focus for each.** The capability's rule may name a **focus** for each reading, by `focuses:` beside `readings:` ([project-management:DEC-107-focus-of-each-reading]). A focus says what the reading looks for first. After it, `review-pr` tells the reading to report whatever else it finds, and that the focus changes neither the reviewer's definition nor what blocks. For example, `software-engineering` has the `code-reviewer`'s first reading check what the task says, and its second try to break the change.
   - **In order.** The first reading takes the first focus. Where your number is higher than the capability's, the readings past its list take none.
-  - **None where fewer readings run than there are focuses.** So a reviewer you set to `1` reads with none.
+  - **None where fewer readings run than there are focuses,** since a number does not say which to keep. So a reviewer you set to `1` reads with none.
+  - **Your own.** You may list the focuses instead of a number ("Choosing what each reading looks for" below).
   - **What a capability writes** is in `schemas/review-contributions.yaml`: a `name` and a `text` for each reading.
 - **One verdict.** `review-pr` posts one comment for them, which approves only where every reading approved. It holds each reading's verdict and its findings word for word, under a heading that gives the reading's number and its focus, such as `### Reading 2 of 2, "what breaks it": CHANGES_REQUESTED`. So a `[block]` binds whichever reading made it.
 - **A missing reading.** A reading that gave no verdict, or that asked for changes with no `[block]` finding, which says it could not review, never lets the change pass. The run exits 3 and names it (`land-work` stops), and the next run takes every reading again:
   - where a finished reading asks for changes, the verdict is posted, with a `[block]` line `review-pr` writes for the missing one. No fix answers that line, and nobody may contest it. The comment ends with `<!-- pkit-incomplete-verdict -->`, just above the verdict's marker.
   - where every finished reading approved, nothing is posted, and the run prints what they found.
 - **A block two readings word alike,** with the same judged line and the same first line, is contested once and ruled on once. One they word differently is contested in each.
-- **A number that cannot be read,** in your config or a capability's declaration, stops the review with exit 2, naming the file and the reviewer. It is never read as 1. A capability's list of focuses that cannot be read, or that is longer or shorter than its number of readings, stops the review alike. `pre-check` fails on each, and warns of a number for a reviewer nothing registers.
-- **A changed number** counts from the reviewer's next run. A verdict that stands goes on counting.
+- **A number that cannot be read,** in the change's own copy of your config or in a capability's declaration, stops the review with exit 2, naming the file and the reviewer. It is never read as 1. One broken on the default branch stops that reviewer alone, with exit 3, as a list does ("Choosing what each reading looks for" below). `pre-check` fails on it too, and warns of a number for a reviewer nothing registers.
+- **A capability's list of focuses** stops the review alike where it cannot be read, or is longer or shorter than its number of readings. So does one with two focuses of one name, or with a key no focus has.
+- **The default branch's number counts,** so a change's own number does not count in its own review ([project-management:DEC-108-project-sets-the-focuses] point 3). A changed number counts from the reviewer's next run after it lands. A verdict that stands goes on counting.
 - **The remote path** has no number: a reviewer that posts its own verdict reads as often as whatever starts it decides.
+
+#### Choosing what each reading looks for — `review.agents.focuses` (per [project-management:DEC-108-project-sets-the-focuses])
+
+You may list what each reading of a reviewer looks for first, for a contributed reviewer or one you register. Say your project compares measurements. You keep the `code-reviewer`'s check against the task, and have its other reading hunt for wrong numbers:
+
+```yaml
+review:
+  agents:
+    focuses:
+      code-reviewer:
+        - what the task says          # a focus the capability ships, by its name
+        - name: wrong numbers         # a focus of your own
+          text: Check units, rounding, missing data, and what is compared with what.
+```
+
+- **Your list replaces the capability's whole.** Here no reading looks first for what breaks the change. A reviewer you list nothing for keeps the focuses its capability ships.
+- **A focus is named in one of two ways:**
+  - **A shipped one, by its name alone.** Its text stays the capability's, so it improves as the capability's does.
+  - **One of your own,** with a `name` on one line and a `text`. It may take a shipped name, and is then yours.
+- **The list gives the number of readings,** one for each focus, in the list's order. You pay for each. One focus gives one reading, which has that focus. Set no number under `readings:` for the same reviewer.
+- **Say only what to look for.** `review-pr` adds the rest to each brief ("How often a reviewer reads a change" above).
+- **Your words are not tested.** The focuses `software-engineering` ships were tested, on four changes. A project that drops the search for what breaks a change may miss more such faults.
+- **The default branch's list counts,** so a change's own list does not count in its own review. A changed list counts from the reviewer's next run after it lands. No commit on the default branch yet means that nothing is set. A default branch that cannot be read stops the review with exit 2, and says why.
+- **A list that cannot be read** stops the review, naming the file and the reviewer. `review-pr` never falls back to the capability's focuses. `pre-check` fails on the same:
+  - an empty list, or a list with a number beside it
+  - a name no installed capability ships for the reviewer, or ships with two different texts
+  - a focus of your own with no name or no text, or with a key no focus has
+  - two focuses with one name
+- **Where it is broken decides what stops:**
+  - **In the change's own copy,** no reviewer runs, and `review-pr` exits 2. So a broken list is found in the change that writes it.
+  - **On the default branch,** as after an upgrade that dropped a focus, that reviewer alone does not run, and `review-pr` exits 3. Land the change that mends the list past that reviewer, with `done-work <N> --bypass-reviewer <name> --bypass-reviewer-reason "<why>"` ([project-management:DEC-050-per-reviewer-override]).
+- **A misspelt key** beside `focuses:`, in your config or in a capability's rule, does nothing. `review-pr` and `pre-check` warn of it. `pre-check` also warns of a list for a reviewer the local path does not start.
+
+A capability that ships a focus never renames it once released. Where a release drops one, its notes say so. Land a text of your own under that name first.
 
 #### Opting out of a contributed reviewer (per [project-management:DEC-032-conditional-reviewer-requirements])
 

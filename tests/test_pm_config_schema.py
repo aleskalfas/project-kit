@@ -27,6 +27,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -365,6 +366,54 @@ def test_the_readings_map_a_reviewer_to_a_whole_number(
     assert not _errors(validator, named({"code-reviewer": 1, "pm-reviewer": 3}))
     for wrong in ([], 2, {"code-reviewer": 0}, {"code-reviewer": "2"}, {"code-reviewer": None}):
         assert _errors(validator, named(wrong)), wrong
+
+
+_FOCUS = {"name": "wrong numbers", "text": "Check units."}
+
+
+@pytest.mark.parametrize(
+    ("listed", "accepted"),
+    [
+        (["what the task says", _FOCUS], True),
+        ([{"name": " folded\n", "text": "Check units.\nThen rounding."}], True),
+        (["two\u2028lines"], False),
+        (["two\nlines"], False),
+        (["  "], False),
+        ([True], False),
+        ([{"name": "wrong numbers"}], False),
+        ([{"text": "Check units."}], False),
+        ([_FOCUS | {"txt": "Check units."}], False),
+        ([], False),
+        (None, False),
+        ("wrong numbers", False),
+    ],
+)
+def test_the_schema_reads_a_projects_list_as_the_review_does(
+    validator: Draft202012Validator, pre_check: ModuleType, listed: object, accepted: bool
+) -> None:
+    """Each plain name here is one a capability ships, which the schema cannot see."""
+    project_readings = pre_check.project_readings
+    shipped = (
+        [project_readings.Focus(one.strip(), "Look.") for one in listed if isinstance(one, str)]
+        if isinstance(listed, list)
+        else []
+    )
+    agents = {"focuses": {"code-reviewer": listed}}
+    rule = SimpleNamespace(reviewer="code-reviewer", focuses=shipped)
+    read = project_readings.read(agents, [rule], {"code-reviewer"})
+    assert (read.problems == ()) is accepted
+    assert (not _errors(validator, _minimal() | {"review": {"agents": agents}})) is accepted
+
+
+@pytest.mark.parametrize("setting", ["focuses", "readings"])
+@pytest.mark.parametrize("name", ["code-reviewer", "", "  ", 7, None])
+def test_the_schema_reads_a_reviewers_name_as_the_review_does(
+    validator: Draft202012Validator, pre_check: ModuleType, setting: str, name: object
+) -> None:
+    agents = {setting: {name: [_FOCUS] if setting == "focuses" else 2}}
+    read = pre_check.project_readings.read(agents, [], {"code-reviewer"})
+    refused = bool(_errors(validator, _minimal() | {"review": {"agents": agents}}))
+    assert refused is bool(read.problems) is (name != "code-reviewer")
 
 
 @pytest.mark.parametrize(

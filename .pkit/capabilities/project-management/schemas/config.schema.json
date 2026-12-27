@@ -278,14 +278,54 @@
             },
             "readings": {
               "type": "object",
-              "description": "How many times a local reviewer reads each change, by the reviewer's name (DEC-106): the project's own number, for a contributed reviewer or a registered one, which wins over the one its capability asks for, higher or lower. The readings run side by side, each without the others' findings, and make the reviewer's one verdict. A value that is no whole number of 1 or more fails the review. pre-check reports a reviewer nothing registers. Absent: the number the contributing capability asks for, else 1.",
+              "description": "How many times a local reviewer reads each change, by the reviewer's name (DEC-106): the project's own number, for a contributed reviewer or a registered one, which wins over the one its capability asks for, higher or lower. The readings run side by side, each without the others' findings, and make the reviewer's one verdict. A value that is no whole number of 1 or more fails the review. The number counts as the default branch holds it, and a reviewer takes a number or a list under `focuses`, never both (DEC-108). pre-check reports a reviewer nothing registers. Absent: the number the contributing capability asks for, else 1.",
               "propertyNames": {
+                "type": "string",
                 "minLength": 1,
                 "pattern": "\\S"
               },
               "additionalProperties": {
                 "type": "integer",
                 "minimum": 1
+              }
+            },
+            "focuses": {
+              "type": "object",
+              "description": "What each reading of a local reviewer looks for first, by the reviewer's name (DEC-108): the project's own list, for a contributed reviewer or a registered one. It replaces its capability's list whole and gives the number of readings, one for each focus, in the list's order. It counts as the default branch holds it. An entry is a shipped focus's name, whose text stays the capability's, or a focus of the project's own. The review also refuses what this schema cannot see: a name no installed capability ships for the reviewer, two focuses with one name, and a number beside the list under `readings`. pre-check reports the same, and a reviewer nothing registers. Absent: the focuses the contributing capability names.",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "additionalProperties": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "oneOf": [
+                    {
+                      "description": "The name of a focus an installed capability ships for the reviewer.",
+                      "type": "string",
+                      "pattern": "^\\s*\\S([^\\n\\r\\v\\f\\u001c-\\u001e\\u0085\\u2028\\u2029]*\\S)?\\s*$"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["name", "text"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "description": "A few words on one line, which people see: the verdict names the reading by it.",
+                          "type": "string",
+                          "pattern": "^\\s*\\S([^\\n\\r\\v\\f\\u001c-\\u001e\\u0085\\u2028\\u2029]*\\S)?\\s*$"
+                        },
+                        "text": {
+                          "description": "What the reading's brief carries: what to look for.",
+                          "type": "string",
+                          "pattern": "\\S"
+                        }
+                      }
+                    }
+                  ]
+                }
               }
             },
             "start_after_checks": {

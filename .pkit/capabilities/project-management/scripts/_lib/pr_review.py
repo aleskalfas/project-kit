@@ -178,7 +178,7 @@ def resolve_pr_review(
     """
     resolution = resolve_required_local_reviewers(
         pr_number,
-        baseline_local=_baseline_local(config),
+        baseline_local=local_baseline(config),
         repo_root=repo_root,
         closing_issue_numbers=lambda n: pr_closing_issue_numbers(n, config, gh_run=gh_run),
         issue_labels=lambda n: issue_labels(n, config, gh_get_issue=gh_get_issue),
@@ -216,7 +216,7 @@ def _ruled_artefacts(
     return found.locations if found.ok else _Unresolvable(found.error)
 
 
-def _baseline_local(config: Any) -> list[str]:
+def local_baseline(config: Any) -> list[str]:
     """The baseline term of the required set: each named entry under
     `review.agents.local_registered:`, in order."""
     review = config.get("review") if isinstance(config, dict) else None

@@ -6,6 +6,8 @@ date: 2026-12-26
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [project-management:DEC-108].** A project may list a reviewer's focuses, and the review command says what the other readings look for. Overturned there: point 1's "which asks for anything else found too"; point 2's "A reviewer that reads once takes none, whoever set the number", for a project's list of one, and its "since a focus may tell of a reading that never runs"; point 3's "It may say that another reading exists"; and the rejected alternative "The project names the focuses".
+
 **In plain terms:** where a reviewer reads a change more than once, the capability that brings it may tell each reading what to look for first. One reading may check that the change does what its task says, while the other tries to break it. Each still reports whatever else it finds, and the pull request still gets one verdict.
 
 ## Context
@@ -25,26 +27,26 @@ The test is small: four changes to one tool, one pair of readings each way. It c
 ### 1. What the capability names
 
 - **A list of focuses,** optional, beside the rule's number of readings (DEC-106 point 1). Each has a name of a few words, on one line, which people see, and a text, which the brief carries and which asks for anything else found too.
-- **As many as the readings.** A list longer or shorter than the rule's number of readings, or a focus without its name or its text, fails the review, as a number that cannot be read does.
-- **One rule's list counts.** Where several rules require one reviewer of a change, the focuses come from the rule whose number of readings counts, the first of them on a tie. Where that rule names none, the reviewer has none.
+- **As many as the readings.** A list longer or shorter than the rule's number of readings, or a focus without its name or its text, fails the review, as a number that cannot be read does. Two focuses of one list never share a name, a key the list does not know fails the review, and a released focus keeps its name (refinement per [project-management:DEC-108-project-sets-the-focuses] points 5 and 6).
+- **One rule's list counts.** Where several rules require one reviewer of a change, the focuses come from the rule whose number of readings counts, the first of them on a tie. Where that rule names none, the reviewer has none. A project's list wins over the rule's (refinement per [project-management:DEC-108-project-sets-the-focuses] point 1).
 
 ### 2. Which reading takes which
 
 - **In order.** The first reading takes the first focus, the second the second.
-- **None where fewer readings run than there are focuses,** as where the project sets the number to 1, since a focus may tell of a reading that never runs. A reviewer that reads once takes none, whoever set the number.
+- **None where fewer readings run than there are focuses,** as where the project sets the number to 1, since a focus may tell of a reading that never runs. A reviewer that reads once takes none, whoever set the number. A number set alone does not say which focuses to keep, so fewer readings than focuses take none (refinement per [project-management:DEC-108-project-sets-the-focuses]).
 - **Readings past the list,** where the project sets a higher number, take none.
 
 ### 3. A focus directs a reading, and changes nothing else
 
 - **Added to the brief.** The rest of the brief, the reviewer's definition, the head and the documents it judges by are the same for every reading.
 - **It may say that another reading exists,** and what that one looks for, so a reading spends its effort on its own part. It hands over no finding of another's.
-- **The verdict names it.** The comment heads each reading's part with its number and its focus's name. How the readings join, what binds and what the gate counts stay as DEC-106 point 3 says.
+- **The verdict names it.** The comment heads each reading's part with its number and its focus's name. Each reading's brief also names the other readings' focuses, and the verdict names a single reading's focus too (refinement per [project-management:DEC-108-project-sets-the-focuses] point 4). How the readings join, what binds and what the gate counts stay as DEC-106 point 3 says.
 
 ## Rationale
 
 **Why a focus, and not another reviewer.** Two reviewers would be two definitions to keep, two names in the gate and two to override, as DEC-106 found. A focus is one paragraph.
 
-**Why the capability names it.** It knows what its reviewer judges. A project that wants another focus can set the number to 1, or contribute a reviewer of its own.
+**Why the capability names it.** It knows what its reviewer judges. A project that wants another focus can list its own (refinement per [project-management:DEC-108-project-sets-the-focuses]), set the number to 1, or contribute a reviewer of its own.
 
 **Why a reading may know of the other.** DEC-106 kept that from it, so that one reading would not confirm the other's findings. Knowing what the other looks for hands over no finding.
 
