@@ -7,6 +7,7 @@ that opened one as a picture would fail here."""
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -217,6 +218,24 @@ def test_in_a_private_project_each_picture_not_left_out_goes_in_with_its_licence
     assert "nobody but those who work on this project can read it" in told
     assert "`pic-002`, since you leave it out" in told
     assert kept_files(private) == [f"{code}.png" for code in ALL]
+    assert check_findings(private) == []
+
+
+def test_a_commit_of_the_project_would_hold_those_that_went_in_and_no_other(
+    private: World,
+) -> None:
+    def git(*words: str) -> str:
+        done = subprocess.run(
+            ["git", *words], cwd=private.root, capture_output=True, text=True, check=True
+        )
+        return done.stdout
+
+    git("init", "--quiet")
+    (private.root / ".gitignore").write_text(".agent-workspace/\n")
+    assert "pic-" not in git("status", "--short", "--untracked-files=all")
+    take_in(private, "--leave-out", "pic-002")
+    held = git("status", "--short", "--untracked-files=all")
+    assert [code for code in ALL if f"{code}.png" in held] == ["pic-001", "pic-003", "pic-004"]
     assert check_findings(private) == []
 
 

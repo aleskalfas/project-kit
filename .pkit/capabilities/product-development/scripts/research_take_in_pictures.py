@@ -81,14 +81,8 @@ class Sorted:
 
 
 def run(args: argparse.Namespace, ctx: Context) -> None:
-    visibility = picture_acts.visibility(ctx.root)
-    if visibility is None:
-        raise Refused(
-            "nobody said yet whether others than those who work on this project can read it, and "
-            "no picture goes in before: `pkit product record-visibility public` where they can, or "
-            "`private`"
-        )
     with picture_acts.acting_on(ctx.root, str(args.report)) as acted:
+        visibility = _said(ctx)
         found = _sorted(acted, visibility, acted.named(args.left_out))
         given = as_list(acted.record.data.get(project_pictures.GIVEN))
         told = _told(found, visibility)
@@ -115,6 +109,18 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             question=f"{_question(acted, found)} {told}",
             decided=args.person_decided,
         )
+
+
+def _said(ctx: Context) -> Visibility:
+    """The person's word on who can read the project. Raises Refused until they gave it."""
+    visibility = picture_acts.visibility(ctx.root)
+    if visibility is None:
+        raise Refused(
+            "nobody said yet whether others than those who work on this project can read it, and "
+            "no picture goes in before: `pkit product record-visibility public` where they can, or "
+            "`private`"
+        )
+    return visibility
 
 
 def _sorted(acted: Acted, visibility: Visibility, left_out: Sequence[str]) -> Sorted:
