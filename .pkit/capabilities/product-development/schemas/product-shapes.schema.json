@@ -186,6 +186,11 @@
       "type": "string",
       "pattern": "^vw-[0-9]{3,}-el-[0-9]{3,}-[a-z]$(?!\\n)"
     },
+    "view-id": {
+      "description": "A kept view's id: its element's id, `--vw-`, the number of the request it was drawn for and its letter, as its code gives them, and a short name, such as `bike-repair--el-004-repair-van--vw-007-b-from-behind` (DEC-008 point 1). The numbers and the letter alone say which view is meant: its element's name changes with the element, and its short name with a correction.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*--el-[0-9]{3,}-[a-z][a-z0-9]*(?:(?:-[a-z0-9]+)*-[0-9]*[a-z][a-z0-9]*)?--vw-[0-9]{3,}-[a-z]-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?!\\n)"
+    },
     "stands-for": {
       "description": "What a scene element stands for (DEC-007 point 3): a factor of the product's context, by a reference, a principle being such a factor too (DEC-001 point 4), or a group of the product's people in words, which refers to no record.",
       "type": "object",

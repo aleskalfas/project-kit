@@ -1,20 +1,22 @@
 """What a request that draws a sketch again holds, worked out from the version it redraws and from
 what the person gives (product-development DEC-007 point 5; DEC-008 point 4): the annotations of the
 request that version fulfilled, but those dropped, each with its number, and those added; the notes
-it adds, the sketch's others being brought unasked; the elements to be changed, each from views of
-that version, and those to be drawn afresh; and an answer to each reason the sketch needs a look,
-whether the drawing changes for it or still holds. Each refusal is made here, when it is written."""
+it adds, the sketch's others being brought unasked; and an answer to each reason the sketch needs a
+look, whether the drawing changes for it or still holds. Each refusal is made here, when it is
+written. How each element is drawn is `sketch_anew_writes`'."""
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from _lib import (
+    drawn_on,
     elements,
     ids,
     kinds,
     look,
+    sketch_anew_writes,
     sketch_drawable,
     sketch_looks,
     sketch_request_writes,
@@ -98,68 +100,6 @@ def notes(
     return sketch_request_writes.notes(held, product, added, brought, first)
 
 
-def changed(
-    held: Holdings,
-    product: str,
-    version: Mapping[str, Any],
-    given: Sequence[Sequence[str]],
-    brought: Collection[str],
-) -> list[dict[str, Any]]:
-    """The elements to be changed that `given` names, each its id, then words for what changes, then
-    the codes of the views of `version` to start from. Raises Refused for one given twice, with no
-    words, no view, or a view that does not show it, and one not among `brought`."""
-    found: list[dict[str, Any]] = []
-    for element_id, *more in given:
-        named = sketch_request_writes.in_tree(held, product, requests.CHANGES_ONE, [element_id])
-        _is_brought(held, element_id, brought, "--change")
-        if requests.CHANGES_ONE.ids(named)[0] in requests.drawn_anew({requests.CHANGED: found}):
-            raise Refused(f"`{element_id}` is given twice to `--change`")
-        said, *views = more or [""]
-        words = sketch_request_writes.words_of("--change", said)
-        numbered = ids.read_numbered(element_id)
-        showing = sketches.showing_views(version, numbered.number if numbered is not None else 0)
-        which = f"version {version.get(requests.NUMBER)}"
-        if not showing:
-            raise Refused(
-                f"{which} shows no `{element_id}` to change: have it drawn, `--elements`, or, for "
-                f"new ideas for it, `--afresh`"
-            )
-        wrong = [each for each in views if each not in showing]
-        if wrong or not views:
-            why = f"`{wrong[0]}` is none of them" if wrong else "give one at least"
-            listed = ", ".join(f"`{each}`" for each in showing)
-            raise Refused(
-                f"the views of {which} to start `{element_id}` from are {listed}, and {why}, after "
-                f"its words"
-            )
-        found.append({**named, requests.WORDS: words, requests.FROM: list(dict.fromkeys(views))})
-    return found
-
-
-def afresh(
-    held: Holdings,
-    product: str,
-    given: Iterable[str],
-    changes: Sequence[Mapping[str, Any]],
-    brought: Collection[str],
-) -> dict[str, Any]:
-    """The elements to be drawn afresh that `given` names. Raises Refused for one not among
-    `brought`, and one of `changes`, which are to be changed."""
-    named = sketch_request_writes.in_tree(held, product, kinds.AFRESH, given)
-    too = {each for one in changes for each in requests.CHANGES_ONE.ids(one)}
-    for element_id in kinds.AFRESH.ids(named):
-        _is_brought(held, element_id, brought, "--afresh")
-        if element_id in too:
-            raise Refused(f"`{element_id}` is both to be changed and to be drawn afresh: do one")
-    return named
-
-
-def _is_brought(held: Holdings, element_id: str, brought: Collection[str], flag: str) -> None:
-    gone = sketch_drawable.not_brought(held, element_id, brought)
-    if gone is not None:
-        raise Refused(f"`{flag}` names `{element_id}`, which {gone}: have it drawn, `--elements`")
-
-
 # --- the person's answer to each reason the sketch needs a look ---------------------------------
 
 
@@ -196,39 +136,66 @@ def looks(
         )
     for name, answer in answers.items():
         if answer == requests.HOLDS:
-            _may_hold(held, product, sketches.latest(sketch), found[name])
+            _may_hold(held, product, sketch, found[name])
         else:
-            _is_asked_for(held, product, found[name], content)
+            _is_asked_for(held, product, sketch, found[name], content)
     return [each.as_answered(answers[name]) for name, each in found.items()]
 
 
-def _may_hold(held: Holdings, product: str, version: Mapping[str, Any], reason: Reason) -> None:
-    """Refuse to say that the drawing still holds for `reason` where no new version may show the
-    element so: it is retired, or stands in a view of an element that contains it no longer
-    (DEC-008 point 7)."""
-    if reason.of != requests.PLACE or reason.number is None:
-        return
-    record = elements.by_number(held, product).get(reason.number)
-    if record is not None and reason.look.why == look.MOVED:
-        within = {
-            numbered.number
-            for each in (str(record.data["id"]), *elements.containers(held, str(record.data["id"])))
-            if (numbered := ids.read_numbered(each)) is not None
-        }
-        if sketches.holders(version, reason.number) <= within:
-            return
-    raise Refused(
-        f"no new version may show it as it stands, so the drawing changes for {reason.said()}: "
-        f"`--{ANSWERS[requests.CHANGES]} {reason.name}`"
-    )
+def _may_hold(held: Holdings, product: str, sketch: Mapping[str, Any], reason: Reason) -> None:
+    """Refuse to say that the drawing still holds for `reason` where no new version may show it so:
+    a view it shows is retired, or an element it shows is, or stands in a view of an element that
+    contains it no longer (DEC-008 point 7)."""
+    if reason.of == requests.PLACE and isinstance(reason.about, int):
+        may = _may_stay_in_place(held, product, sketch, reason, reason.about)
+    elif reason.of == requests.RETIRED:
+        may = reason.about not in drawn_on.drawing(sketch).views
+    else:
+        may = True
+    if not may:
+        raise Refused(
+            f"no new version may show it as it stands, so the drawing changes for {reason.said()}: "
+            f"`--{ANSWERS[requests.CHANGES]} {reason.name}`"
+        )
 
 
-def _is_asked_for(held: Holdings, product: str, reason: Reason, content: Mapping[str, Any]) -> None:
-    """Refuse to say that the drawing changes for an element's words where the request asks for no
-    change of the element it brings, since its views would then stand unchanged."""
-    if reason.of != requests.WORDS:
-        return
-    record = elements.by_number(held, product)[reason.number or 0]
+def _may_stay_in_place(
+    held: Holdings, product: str, sketch: Mapping[str, Any], reason: Reason, number: int
+) -> bool:
+    """Whether the element numbered `number`, whose place changed, still stands where the sketch
+    shows it: it was moved, and is contained by each element in whose view it stands."""
+    record = elements.by_number(held, product).get(number)
+    if record is None or reason.look.why != look.MOVED:
+        return False
+    element_id = str(record.data["id"])
+    within = {
+        numbered.number
+        for each in (element_id, *elements.containers(held, element_id))
+        if (numbered := ids.read_numbered(each)) is not None
+    }
+    return sketches.holders(sketches.parts(sketches.latest(sketch)), number) <= within
+
+
+def _is_asked_for(
+    held: Holdings,
+    product: str,
+    sketch: Mapping[str, Any],
+    reason: Reason,
+    content: Mapping[str, Any],
+) -> None:
+    """Refuse to say that the drawing changes for `reason` where `content`, the request so far, asks
+    for nothing that would change it, since the views it is about would then stand unchanged."""
+    if reason.of == requests.WORDS and isinstance(reason.about, int):
+        _element_is_asked_for(held, product, reason, reason.about, content)
+    elif reason.of == requests.RETIRED:
+        _view_is_asked_for(held, product, sketch, reason, content)
+
+
+def _element_is_asked_for(
+    held: Holdings, product: str, reason: Reason, number: int, content: Mapping[str, Any]
+) -> None:
+    """Refuse where the request asks no change of the element numbered `number`, which it brings."""
+    record = elements.by_number(held, product)[number]
     element_id = str(record.data["id"])
     if element_id in requests.drawn_anew(content):
         return
@@ -238,3 +205,36 @@ def _is_asked_for(held: Holdings, product: str, reason: Reason, content: Mapping
         f"the drawing is said to change for `{reason.name}`, and the request asks for no change of "
         f"`{element_id}`: say what changes, `--change`, or have it drawn anew, `--afresh`"
     )
+
+
+def _view_is_asked_for(
+    held: Holdings,
+    product: str,
+    sketch: Mapping[str, Any],
+    reason: Reason,
+    content: Mapping[str, Any],
+) -> None:
+    """Refuse where the retired view `reason` is about stands in the sketch and the request says
+    nothing of its element, though no other view of it is kept; and where the sketch only shows
+    views that followed it, and the request asks no change of one of them."""
+    code, drawn = str(reason.about), drawn_on.drawing(sketch)
+    views = drawn_on.known(held, product)
+    tree = elements.by_number(held, product)
+    if code in drawn.views:
+        record = tree.get(views.kept[code].id.code.element)
+        if record is not None and not elements.is_retired(record.data):
+            element_id = str(record.data["id"])
+            if element_id in requests.brought(held, product, content):
+                sketch_anew_writes.has_a_view(held, product, [element_id], content)
+        return
+    anew = [ids.read_numbered(each) for each in requests.drawn_anew(content)]
+    for each in views.leading_to(drawn, code):
+        shown = {part.element for _, part in sketches.held_in(drawn.parts, each)}
+        own = ids.read_view_code(each)
+        shown |= {own.element} if own is not None else set()
+        if not any(numbered is not None and numbered.number in shown for numbered in anew):
+            raise Refused(
+                f"the drawing is said to change for `{reason.name}`, which the view `{each}` "
+                f"followed, and the request asks for no change of what that shows: say what "
+                f"changes, `--change`, or have it drawn anew, `--afresh`"
+            )

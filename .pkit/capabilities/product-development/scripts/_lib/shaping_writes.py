@@ -42,6 +42,14 @@ def stamped(ctx: Context, entry: Mapping[str, Any]) -> dict[str, Any]:
     return {**entry, fingerprint.BY: ctx.who, shaping.AT: shaping.written(ctx.moment)}
 
 
+def with_entry(
+    ctx: Context, data: Mapping[str, Any], key: str, entry: Mapping[str, Any]
+) -> dict[str, Any]:
+    """The record `data` with `entry`, who made it and the moment, after those it keeps under
+    `key`."""
+    return {**data, key: [*as_list(data.get(key)), stamped(ctx, entry)]}
+
+
 def with_state(held: Holdings, data: Mapping[str, Any], entry: Mapping[str, Any]) -> dict[str, Any]:
     """The shaping point or variation `data` with the state `entry` added after its states, a
     shaping point then resting on what its new latest state rests on, as it now stands."""

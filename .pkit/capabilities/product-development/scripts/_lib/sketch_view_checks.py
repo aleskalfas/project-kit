@@ -2,9 +2,9 @@
 and 8): a view that is not right inside its part, or not of its part's element; a code that is not
 made of the request's number and its own element's; one code on two drawings; what is the page's and
 stands in a view; a part in it that shows an element neither its own nor contained by it; and a view
-that is not flat inside one that says it is. A view carried from the version redrawn keeps its code,
-and `sketch_redraw_checks` holds it to its drawing there. How a view names its classes and
-animations is `sketch_view_names`'."""
+that is not flat inside one that says it is. A view that is kept, or carried from the version
+redrawn, keeps its code, and `sketch_carried_checks` holds it to its drawing there. How a view names
+its classes and animations is `sketch_view_names`'."""
 
 from __future__ import annotations
 
@@ -66,8 +66,8 @@ def _code(view: Tag, asked: Asked) -> Iterator[Fault]:
         return
     if code.request != asked.number and not asked.carries(given):
         right = ids.ViewCode(asked.number, code.element, code.letter)
-        nor = f" and not in version {asked.redraw.version}" if asked.redraw is not None else ""
-        why = f"the view in `{name}` has the code `{given}`, of another request{nor}"
+        nor = f", not in version {asked.redraw.version}" if asked.redraw is not None else ""
+        why = f"the view in `{name}` has the code `{given}`, of another request{nor} and not kept"
         yield Fault(view, f"{why}: name it `{right}`", VIEW)
     holder = view.holder
     shows = marks.shown(holder) if holder is not None and holder.has(marks.PART) else None

@@ -16,10 +16,12 @@ folder as `<id>.yaml`, the record of where a product split off from a variation 
 `<id>.yaml`, renamed with it, and each sketch request as `<id>.yaml` (DEC-007 points 3 and 5); each
 sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, its latest page,
 `<id>.html`, and each earlier version's, `<id>--v<number>.html`, none of the pages a record (DEC-007
-point 6); how the product's sketches look, in words, `<product>--sketch-style.md`, with a reference
-drawing beside it, `<product>--sketch-style.html`, neither of them a record (DEC-007 point 6); and
-the ids given, `numbering.yaml`, at the location's top. A file is known by the schema it names, and
-a record by the id written in it, never by its path."""
+point 6); each kept view as `<id>.yaml` with its page beside it, `<id>.html`, both renamed with it,
+the page no record (DEC-008 point 3); how the product's sketches look, in words,
+`<product>--sketch-style.md`, with a reference drawing beside it, `<product>--sketch-style.html`,
+neither of them a record (DEC-007 point 6); and the ids given, `numbering.yaml`, at the location's
+top. A file is known by the schema it names, and a record by the id written in it, never by its
+path."""
 
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 
+from _lib import ids
 from _lib.reading import ReadError, load_yaml
 from _lib.root import CAPABILITY
 
@@ -51,7 +54,7 @@ SUFFIX = ".yaml"
 #: The suffix of a Markdown copy, written beside the record it is generated from (DEC-005 point 2).
 COPY_SUFFIX = ".md"
 
-#: The suffix of a sketch's page.
+#: The suffix of a sketch's page, and of a kept view's.
 PAGE_SUFFIX = ".html"
 RESEARCH_SUFFIX = ".research.yaml"
 FINDINGS_SUFFIX = ".findings.yaml"
@@ -84,6 +87,7 @@ PICTURES_YES = f"{CAPABILITY}:pictures-yes"
 ELEMENT = f"{CAPABILITY}:element"
 SKETCH_REQUEST = f"{CAPABILITY}:sketch-request"
 SKETCH = f"{CAPABILITY}:sketch"
+VIEW = f"{CAPABILITY}:view"
 
 #: The schemas of a product's own records, each in the product's folder.
 PRODUCT_SCHEMAS = (
@@ -99,6 +103,7 @@ PRODUCT_SCHEMAS = (
     ELEMENT,
     SKETCH_REQUEST,
     SKETCH,
+    VIEW,
 )
 
 #: The name of a product's shaping copy, after the product's id (DEC-006 point 8).
@@ -226,10 +231,31 @@ def is_sketch_page(rel: str) -> bool:
     return named is not None and folder.parent.parent.name == PRODUCTS
 
 
+def view_page_path(data_rel: str) -> str:
+    """Where the page of the kept view whose data file is `data_rel` lies: beside it, sharing its
+    name."""
+    return f"{data_rel.removesuffix(SUFFIX)}{PAGE_SUFFIX}"
+
+
+def is_view_page(rel: str) -> bool:
+    """Whether `rel` lies where a product's folder keeps the page of a kept view."""
+    path = PurePosixPath(rel)
+    kept = ids.read_kept(path.name.removesuffix(PAGE_SUFFIX))
+    named = path.name.endswith(PAGE_SUFFIX) and kept is not None
+    return named and path.parent.parent.name == PRODUCTS
+
+
+def is_page(rel: str) -> bool:
+    """Whether `rel` lies where a product's folder keeps a page a sketcher drew, a sketch's or a
+    kept view's."""
+    return is_sketch_page(rel) or is_view_page(rel)
+
+
 def is_no_record(rel: str) -> bool:
     """Whether `rel` lies where a product's folder keeps a file that is no record: the Markdown copy
-    of its shaping, how its sketches look, the reference drawing beside that, or a sketch's page."""
-    if is_sketch_page(rel):
+    of its shaping, how its sketches look, the reference drawing beside that, or the page of a
+    sketch or of a kept view."""
+    if is_page(rel):
         return True
     path = PurePosixPath(rel)
     names = {f"{path.parent.name}{suffix}" for suffix in (SHAPING_COPY, STYLE, STYLE_DRAWING)}

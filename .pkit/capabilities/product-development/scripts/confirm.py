@@ -5,21 +5,22 @@
 #   "ruamel.yaml==0.19.1",
 # ]
 # ///
-"""product-development capability — confirm, `pkit product confirm <id> --because <reason> [--study
-<slug>] [--person-decided]`: record the person's word that a judgement still holds (DEC-002 points 7
-and 10). For a record that needs a look, an intended experience, a quality, a principle use's
-argument or a product choice, it takes again the fingerprint of each record it rests on and keeps
-the reason, who gave it and the day under `confirmed`, beside the content, where no fingerprint
-covers it, so nothing that rests on the record needs a look for it. With `--study`, for a verdict a
-principle's or a factor's research file keeps on that study, given on an earlier version of it, it
-takes the verdict's fingerprint again, so the verdict counts once more, and keeps the confirmation
-beside the verdict. One that needs no look is left as it is, and a principle or a factor, which
-rests on nothing, is refused without `--study`. The person's judgement: asked at a terminal, needed
-off one. A shaping point that needs a look is confirmed as any record is, its fingerprints taken
-again where its latest state and its replacement keep them, and its product's shaping copy written
-again (DEC-006 points 7 and 8). A sketch that needs a look is confirmed so too, each confirmation
-kept after those before it with the moment, and refused where what it was drawn from is gone
-(DEC-007 point 6)."""
+"""product-development capability — confirm, `pkit product confirm <id>... --because <reason>
+[--study <slug>] [--person-decided]`: record the person's word that a judgement still holds, or
+several, with one reason and one yes (DEC-002 points 7 and 10; DEC-008 point 7). For a record that
+needs a look, an intended experience, a quality, a principle use's argument or a product choice, it
+takes again the fingerprint of each record it rests on and keeps the reason, who gave it and the day
+under `confirmed`, beside the content, where no fingerprint covers it, so nothing that rests on the
+record needs a look for it. With `--study`, for a verdict a principle's or a factor's research file
+keeps on that study, given on an earlier version of it, it takes the verdict's fingerprint again, so
+the verdict counts once more, and keeps the confirmation beside the verdict. One that needs no look
+is left as it is, and a principle or a factor, which rests on nothing, is refused without `--study`.
+The person's judgement: asked at a terminal, needed off one. A shaping point that needs a look is
+confirmed as any record is, its fingerprints taken again where its latest state and its replacement
+keep them, and its product's shaping copy written again (DEC-006 points 7 and 8). A sketch or a kept
+view that needs a look is confirmed so too, a mark of a break on it answered with the rest, each
+confirmation kept after those before it with the moment, and refused where what it was drawn from is
+gone (DEC-007 point 6; DEC-008 point 7). Several are recorded all or none."""
 
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ from typing import Any
 
 from _lib import (
     acting,
+    drawing_decided,
     fingerprint,
     ids,
     looks,
@@ -37,8 +39,6 @@ from _lib import (
     numbering,
     recording,
     resting,
-    sketch_decided,
-    sketches,
     support,
     writes,
 )
@@ -51,14 +51,18 @@ from _lib.writes import Refused
 def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product confirm",
-        description="Record that a record that needs a look still holds, or, with --study, that "
-        "a verdict given on an earlier version of a principle or a factor still holds. The "
-        "person's judgement: asked at a terminal, needed off one.",
+        description="Record that a record that needs a look still holds, or several with one "
+        "reason, or, with --study, that a verdict given on an earlier version of a principle or a "
+        "factor still holds. The person's judgement: asked at a terminal, needed off one.",
+        epilog="Example: pkit product confirm bike-repair--el-007-slot-picker--vw-001-a-two-slots "
+        "bike-repair--sk-001-booking-screen --because 'The order of the slots does not show'",
     )
     made.add_argument(
-        "id",
-        help="The record's id, such as `habit-app--pu-001`, a sketch's among them, or, with "
-        "--study, the principle's or the factor's.",
+        "ids",
+        nargs="+",
+        metavar="id",
+        help="The record's id, such as `habit-app--pu-001`, a sketch's or a kept view's among "
+        "them, one or more, or, with --study, the principle's or the factor's.",
     )
     made.add_argument(
         "--because", required=True, help="Why it still holds, in a short sentence of your own."
@@ -79,47 +83,59 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     with numbering.locked(ctx.root):
         files = writes.Files(ctx.root, writes.for_writing(ctx.root))
         held = recording.held(files)
-        if args.study is not None:
-            _verdict(ctx, args, files, held, because)
+        if args.study is None:
+            _records(ctx, args, files, held, because)
+        elif len(args.ids) == 1:
+            _verdict(ctx, args, args.ids[0], files, held, because)
         else:
-            _record(ctx, args, files, held, because)
+            raise Refused(
+                "`--study` confirms one verdict: give the one principle or factor it is on"
+            )
 
 
-def _record(
+def _records(
     ctx: Context, args: argparse.Namespace, files: writes.Files, held: model.Holdings, because: str
 ) -> None:
-    """Confirm that the record `args.id`, which needs a look, still holds."""
-    hit = recording.found(held, args.id, model.KINDS.values())
-    said = ids.spoken(hit.kind)
-    if hit.kind not in (*resting.RETAKE, ids.SKETCH_NAMESPACE):
-        raise Refused(
-            f"the {said} `{args.id}` rests on no other record, so it never needs a look: to "
-            f"confirm a verdict given on an earlier version of it, give `--study <slug>`"
-        )
-    found = looks.of(held, hit.kind, hit.record.data)
-    if not found and hit.kind == ids.SKETCH_NAMESPACE and sketches.is_set_aside(hit.record.data):
-        ctx.say(f"The sketch `{args.id}` is set aside, so it needs no look. Nothing recorded.")
+    """Confirm that each record `args.ids` names that needs a look still holds, all or none."""
+    done: list[str] = []
+    asked: list[str] = []
+    for record_id in dict.fromkeys(args.ids):
+        hit = recording.found(held, record_id, model.KINDS.values())
+        said = f"the {ids.spoken(hit.kind)} `{hit.record.data['id']}`"
+        if hit.kind not in (*resting.RETAKE, *drawing_decided.KINDS):
+            raise Refused(
+                f"{said} rests on no other record, so it never needs a look: to confirm a verdict "
+                f"given on an earlier version of it, give `--study <slug>`"
+            )
+        found = looks.of(held, hit.kind, hit.record.data)
+        if not found:
+            ctx.say(f"{said[0].upper()}{said[1:]} {_needs_none(hit)}. Nothing recorded.")
+            continue
+        record = model.Record(hit.record.rel, _confirmed(ctx, held, hit, because))
+        files.put(record.rel, record.data)
+        recording.put_copies(files, held.with_record(hit.kind, record), record)
+        title = hit.record.data.get("title") or hit.record.data.get("question")
+        called = f", {title}," if isinstance(title, str) and title else ""
+        reasons = "; ".join(look.said() for look in found)
+        done.append(f"{said} still holds: `{hit.record.rel}`")
+        asked.append(f"{said}{called} still holds, though {reasons}")
+    if not done:
         return
-    if not found:
-        ctx.say(
-            f"The {said} `{args.id}` needs no look: each record it rests on stands as it was last "
-            f"written or confirmed. Nothing recorded."
-        )
-        return
-    record = model.Record(hit.record.rel, _confirmed(ctx, held, hit, because))
-    files.put(record.rel, record.data)
-    recording.put_copies(files, held.with_record(hit.kind, record), record)
-    title = hit.record.data.get("title") or hit.record.data.get("question")
-    called = f", {title}," if isinstance(title, str) and title else ""
-    reasons = "; ".join(look.said() for look in found)
     acting.act(
         ctx,
         files,
-        f"Recorded that the {said} `{args.id}` still holds: `{hit.record.rel}`.",
-        question=f"Record that the {said} `{args.id}`{called} still holds, though {reasons}, "
-        f'because "{because}"?',
+        f"Recorded that {'; '.join(done)}.",
+        question=f'Record that {"; that ".join(asked)}, because "{because}"?',
         decided=args.person_decided,
     )
+
+
+def _needs_none(hit: model.Found) -> str:
+    """Why the record `hit` needs no look, after its name."""
+    done = drawing_decided.no_look_needed(hit.record.data)
+    if done is not None and hit.kind in drawing_decided.KINDS:
+        return f"is {done}, so it needs no look"
+    return "needs no look: each record it rests on stands as it was last written or confirmed"
 
 
 def _confirmed(
@@ -128,32 +144,37 @@ def _confirmed(
     """The record `hit` with the person's word that it still holds, `because`, and its fingerprints
     taken again."""
     data = hit.record.data
-    if hit.kind == ids.SKETCH_NAMESPACE:
-        return sketch_decided.confirmed(ctx, held, str(data["id"]), data, because)
+    if hit.kind in drawing_decided.KINDS:
+        return drawing_decided.confirmed(ctx, held, hit.kind, data, because)
     confirmed = Confirmation(because, ctx.who, ctx.on.isoformat())
     return {**resting.RETAKE[hit.kind](held, data), KEY: confirmed.as_data()}
 
 
 def _verdict(
-    ctx: Context, args: argparse.Namespace, files: writes.Files, held: model.Holdings, because: str
+    ctx: Context,
+    args: argparse.Namespace,
+    judged_id: str,
+    files: writes.Files,
+    held: model.Holdings,
+    because: str,
 ) -> None:
     """Confirm that the verdict on the study `args.study`, given on an earlier version of the
-    principle or factor `args.id`, still holds."""
-    hit = recording.found(held, args.id, model.SERVED)
-    research = held.research_of(args.id)
+    principle or factor `judged_id`, still holds."""
+    hit = recording.found(held, judged_id, model.SERVED)
+    research = held.research_of(judged_id)
     studies = list(as_list(research.data.get("studies"))) if research is not None else []
     at = next(
         (n for n, kept in enumerate(studies) if as_mapping(kept).get("study") == args.study), None
     )
     if research is None or at is None:
         raise Refused(
-            f"no verdict on `{args.study}` is kept for `{args.id}`: give one, `pkit product "
-            f"judge-study {args.id} {args.study} <verdict>`"
+            f"no verdict on `{args.study}` is kept for `{judged_id}`: give one, `pkit product "
+            f"judge-study {judged_id} {args.study} <verdict>`"
         )
     verdicts = support.verdicts(hit.kind, hit.record.data, research)
     if verdicts[at].current:
         ctx.say(
-            f"Your verdict on `{args.study}` judged the {hit.kind} `{args.id}` as it now stands, "
+            f"Your verdict on `{args.study}` judged the {hit.kind} `{judged_id}` as it now stands, "
             f"so it counts already. Nothing recorded."
         )
         return
@@ -169,10 +190,10 @@ def _verdict(
     acting.act(
         ctx,
         files,
-        f"Recorded that your verdict on `{args.study}` still holds for `{args.id}`: "
+        f"Recorded that your verdict on `{args.study}` still holds for `{judged_id}`: "
         f"`{research.rel}`.",
         question=f"Record that your verdict that the study `{args.study}` {verdict} the "
-        f"{hit.kind} `{args.id}`, given on an earlier version of it, still holds, because "
+        f"{hit.kind} `{judged_id}`, given on an earlier version of it, still holds, because "
         f'"{because}"?',
         decided=args.person_decided,
     )

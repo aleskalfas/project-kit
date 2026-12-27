@@ -37,6 +37,9 @@ INSIDE = "inside"
 #: left out or drawn anew though nobody asked, one that may stand in no new version, and an element
 #: asked to be drawn anew that is not.
 REDRAWN = "redrawn"
+#: A kept view on a page that is changed, shows an element asked to be drawn anew, or may stand in
+#: no new version.
+KEPT = "kept"
 #: A class, an animation or a style rule of a view's that is not its own.
 OWN_NAMES = "own-names"
 #: The sketcher's hand-back document.

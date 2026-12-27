@@ -48,8 +48,8 @@ MORNING = datetime(2026, 12, 11, 9, 0, tzinfo=timezone(timedelta(hours=1)))
 
 #: The `_lib` modules the tests read, loaded with the commands so they share them.
 LIB_NAMES = (
-    *("acting", "backbone", "browser", "checks", "fetching", "field_pictures"),
-    *("fingerprint", "holding", "ids", "markup"),
+    *("acting", "backbone", "browser", "checks", "explorer_document", "fetching"),
+    *("field_pictures", "fingerprint", "holding", "ids", "markup", "model"),
     *("part_pictures", "picture_description", "picture_limits", "picture_viewer", "redrawing"),
     "site_turns",
     *("sketch_alone", "sketch_faults", "sketch_limits", "sketch_marks", "sketch_opening"),
@@ -74,6 +74,7 @@ COMMANDS = (
     "element_retire",
     "explore",
     "judge_study",
+    "mark_broken",
     "new_exploration",
     "new_choice",
     "new_factor",
@@ -81,6 +82,7 @@ COMMANDS = (
     "new_principle_use",
     "new_product",
     "new_quality",
+    "pictures",
     "research_add",
     "research_allow_pictures",
     "research_look",
@@ -111,6 +113,10 @@ COMMANDS = (
     "sketch_take_up",
     "state_experience",
     "status",
+    "view_correct",
+    "view_keep",
+    "view_retire",
+    "view_take_up",
 )
 
 _LOADED = load("product-development", *LIB_NAMES, *(f"{name}.py" for name in COMMANDS))

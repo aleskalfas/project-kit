@@ -3,7 +3,8 @@
 from outside the page, connect nowhere, send nothing and submit no form; and, last in its body, the
 elements' words the outline shows, then the style and the script the capability ships. The check
 and the save put a page together here, so what is checked is what is saved. And a saved page taken
-apart again, which leaves what its sketcher drew."""
+apart again, which leaves what its sketcher drew. A kept view's page is put under the same policy
+here, and taken from under it (DEC-008 point 3)."""
 
 from __future__ import annotations
 
@@ -60,17 +61,41 @@ class Unfit(Exception):
 def put_together(text: str, words: Mapping[str, Mapping[str, str]]) -> str:
     """The page `text` as the save writes it, with `words`, each element's by its number as the page
     writes it, such as `el-004`. Raises Unfit where it has no place for them."""
-    begins = _BEGINS.match(text)
-    if begins is None:
-        raise Unfit(
-            "it does not begin with `<!DOCTYPE html>`, `<html>` and `<head>`, with nothing between"
-        )
+    _begun(text)
     ends = markup.read(text).body_ends
     if ends is None or _ENDS.match(text, ends) is None:
         raise Unfit("it does not end with `</body>` and `</html>`, with nothing between")
     held = json.dumps(words, ensure_ascii=False).replace("<", "\\u003c")
     put = f"{_WORDS_OPEN}{held}{_WORDS_CLOSE}{shipped()}"
-    return f"{text[: begins.end()]}{_as_a_tag(POLICY)}{text[begins.end() : ends]}{put}{text[ends:]}"
+    return under_policy(f"{text[:ends]}{put}{text[ends:]}")
+
+
+def under_policy(text: str) -> str:
+    """The page `text` with the policy first in its head. Raises Unfit where it has no place for
+    it."""
+    at = _begun(text).end()
+    return f"{text[:at]}{_as_a_tag(POLICY)}{text[at:]}"
+
+
+def from_under_policy(text: str) -> str:
+    """The page `text` without the policy first in its head, every line of it where it stood. Raises
+    Unfit where none that a save has put in stands there."""
+    begins = _BEGINS.match(text)
+    drawn = text[begins.end() :] if begins is not None else ""
+    policy = next((tag for tag in map(_as_a_tag, POLICIES) if drawn.startswith(tag)), None)
+    if begins is None or policy is None:
+        raise Unfit("it does not begin with the policy a save puts first in its head")
+    return f"{begins[0]}\n{drawn.removeprefix(policy)}"
+
+
+def _begun(text: str) -> re.Match[str]:
+    """How the page `text` begins. Raises Unfit where that is not as a page must."""
+    begins = _BEGINS.match(text)
+    if begins is None:
+        raise Unfit(
+            "it does not begin with `<!DOCTYPE html>`, `<html>` and `<head>`, with nothing between"
+        )
+    return begins
 
 
 def shipped() -> str:
@@ -84,17 +109,12 @@ def shipped() -> str:
 def apart(text: str) -> str:
     """The saved page `text` without what its save put in, every line of it where it stood. Raises
     Unfit where what stands in the place of that is nothing a save has put in."""
-    begins = _BEGINS.match(text)
-    drawn = text[begins.end() :] if begins is not None else ""
-    policy = next((tag for tag in map(_as_a_tag, POLICIES) if drawn.startswith(tag)), None)
-    if begins is None or policy is None:
-        raise Unfit("it does not begin with the policy a save puts first in its head")
-    drawn, _, put = drawn.removeprefix(policy).rpartition(_WORDS_OPEN)
+    drawn, _, put = from_under_policy(text).rpartition(_WORDS_OPEN)
     _, _, after = put.partition(_WORDS_CLOSE)
     ends = _ENDS.search(after)
     if ends is None or digest(after[: ends.start()]) not in SHIPPED:
         raise Unfit("it does not end with the style and the script a save puts last in its body")
-    return f"{begins[0]}\n{drawn}{ends[0]}"
+    return f"{drawn}{ends[0]}"
 
 
 def drawn_alike(drawn: str, saved: str) -> bool:

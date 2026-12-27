@@ -3,7 +3,7 @@
   "$id": "sketch.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A sketch's data file — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<id>/<id>.yaml`, `<id>` being the sketch's, `<product>--sk-<NNN>-<slug>`, or `<product>--sb-<NNN>-<slug>` for a storyboard (product-development DEC-007 point 6): the sketch's versions, each with the request it fulfilled and what its page draws, what the sketch rests on, and what the person decided about it since. Its latest page lies beside it, as `<id>.html`, and each earlier version's, as `<id>--v<number>.html`. What it serves, its question, its kind and its notes' words are its requests', and are never repeated here. `pkit product sketch add` writes its versions, and records no one as having judged; the commands that set a sketch or a note aside, take a sketch up and confirm one write the rest, on the person's word. That its parts and annotations are those of its page, and that its file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `sketch` namespace, each sketch one entry named by its `id`, which `[sketch:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<id>/<id>.yaml`, `<id>` being the sketch's, `<product>--sk-<NNN>-<slug>`, or `<product>--sb-<NNN>-<slug>` for a storyboard (product-development DEC-007 point 6): the sketch's versions, each with the request it fulfilled and what its page draws, what the sketch rests on, and what the person decided about it since. Its latest page lies beside it, as `<id>.html`, and each earlier version's, as `<id>--v<number>.html`. What it serves, its question, its kind and its notes' words are its requests', and are never repeated here. `pkit product sketch add` writes its versions, and records no one as having judged; the commands that set a sketch or a note aside, take a sketch up, confirm one and mark one as broken write the rest, on the person's word. That its parts and annotations are those of its page, and that its file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `sketch` namespace, each sketch one entry named by its `id`, which `[sketch:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -126,12 +126,21 @@
                 "view": {
                   "description": "The code of the view it holds, none where it only groups other parts or is drawn in the view around it.",
                   "$ref": "product-shapes.schema.json#/$defs/view-code"
+                },
+                "marks-beside": {
+                  "description": "Whether the part holds marks of its element beside its view, which only this scene has, such as the van's shadow (DEC-008 point 2). Kept where so.",
+                  "const": true
                 }
+              },
+              "dependentRequired": {
+                "marks-beside": [
+                  "view"
+                ]
               }
             }
           },
           "views": {
-            "description": "The sketcher's words for each view that nobody kept, by its code (DEC-008 point 3). A view carried from the version redrawn keeps the words it was saved with.",
+            "description": "The sketcher's words for each view that nobody had kept when the version was saved, by its code (DEC-008 point 3). A view carried from the version redrawn keeps the words it was saved with, and a kept one's are in its own file.",
             "type": "object",
             "minProperties": 1,
             "propertyNames": {
@@ -246,6 +255,39 @@
                 }
               }
             }
+          }
+        },
+        "views": {
+          "description": "The fingerprint of each kept view its latest version rests on, or would come to rest on were others retired, by the view's code: those it shows, at any depth, and those the views it shows followed, back along the line (DEC-008 point 7). A view kept later has none here, and counts as not retired when the version was saved.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "view",
+              "fingerprint"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "view": {
+                "description": "The kept view, by its code.",
+                "$ref": "product-shapes.schema.json#/$defs/view-code"
+              },
+              "fingerprint": {
+                "description": "The fingerprint of its drawing and its latest retirement.",
+                "$ref": "product-shapes.schema.json#/$defs/fingerprint"
+              }
+            }
+          }
+        },
+        "marks-answered": {
+          "description": "The numbers of the marks of a break that the person answered, by confirming it or by the request that drew it again (DEC-008 point 7).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       }
@@ -368,6 +410,40 @@
           },
           "by": {
             "description": "Who said so.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment they did.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    },
+    "broken": {
+      "description": "Each mark the person made that a change broke the drawing, the latest last. It needs a look until the mark is answered (DEC-008 point 7).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "why",
+          "by",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "description": "Its number among the marks, from 1.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "why": {
+            "description": "How the change broke it, in their words.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "by": {
+            "description": "Who marked it.",
             "$ref": "product-shapes.schema.json#/$defs/person"
           },
           "at": {

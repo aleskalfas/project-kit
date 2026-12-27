@@ -1,6 +1,6 @@
 # A sketch request (product-development DEC-007 point 5): the person's yes to a sketch or storyboard
-# of a product, a new one or one drawn again, written down. What it asks is written once: a changed request is a new
-# one.
+# of a product, a new one or one drawn again, written down. What it asks is written once: a changed
+# request is a new one.
 #
 # - `id` — the product's id, `rq`, its number within the product and the slug the person said yes
 #   to, `<product>--rq-<number>-<slug>`, which the file's name repeats:
@@ -12,34 +12,39 @@
 # - `question` — the one question the sketch answers.
 # - `elements` — the elements to draw, each `[element:<id>]`. Each brings every element it contains,
 #   at any depth, worked out from the element tree.
+# - `changed` — each `element` whose drawing changes, with the person's `words` for what does and the
+#   views to start `from`, by their codes: kept ones, or those of the version redrawn.
+# - `afresh` — each element to be drawn without looking at its views, `[element:<id>]`. One in
+#   neither is drawn as its views show it.
 # - A request that draws a sketch again holds, in place of `kind`, `sketch-slug`, `serves` and
 #   `question`, which stay those of the sketch's first request:
 #   - `redraws` — the sketch, `[sketch:<id>]`, and `version`, the version of it to redraw.
 #   - `asks` — what the person asks to change.
 #   - `new-style` — whether it is in the product's style as that now stands, or in that version's.
-#   - `changed` — each `element` whose drawing changes, with the person's `words` for what does and
-#     the views of that version to start `from`, by their codes.
-#   - `afresh` — each element to be drawn without looking at its views, `[element:<id>]`.
 #   - `looks` — the person's `answer`, `changes` or `holds`, to each reason the sketch needed a look:
-#     what it is `of`, an element's `words` or `place`, by its `number`, or what the sketch serves,
-#     `served`; and what changed as it then stood, `stands`, a fingerprint.
+#     what it is `of`, an element's `words` or `place`, by its `number`, a kept view `retired`, by
+#     the code of the `view`, a `mark` that a change left it `broken`, by its number, or what the
+#     sketch serves, `served`; and what changed as it then stood, `stands`, a fingerprint.
 # - `annotations` — the marks asked for that explain the drawing and show no element, each with its
 #   `number` and its `words`. In a sketch drawn again, those kept keep their numbers.
 # - `behaviour-notes` — how something in the sketch should work, each with its `number`, its
-#   `words` and the `elements` it involves. For a sketch drawn again, only those it adds. Who gave them and when are the first state's.
+#   `words` and the `elements` it involves. For a sketch drawn again, only those it adds. Who gave
+#   them and when are the first state's.
 # - `states` — `open`, as it was written, then `withdrawn`, with `why`, where it was. Each keeps who
 #   set it and the moment, under `by` and `at`. Or then `fulfilled`, once a save made a sketch from
 #   it: the `sketch`, `[sketch:<id>]`, its `version` and the moment, `at`, and no one, since a save
 #   judges nothing.
 # - `starts` — each start of a sketcher on it: the `sketcher`, `by`, `at`; under `served`, the
 #   fingerprint of the shaping point or the variation the request serves, none for the product as a
-#   whole; under `style`, the fingerprint of the style the sketcher draws in (DEC-008 point 4); and under `brought`, by its `number`, each element the request brought:
-#   its `purpose` and `how-it-works` as they stood, and the `fingerprints` of its `words` and of its
-#   `place` (DEC-008 point 7).
+#   whole; under `style`, the fingerprint of the style the sketcher draws in (DEC-008 point 4);
+#   under `brought`, by its `number`, each element the request brought: its `purpose` and
+#   `how-it-works` as they stood, and the `fingerprints` of its `words` and of its `place` (DEC-008
+#   point 7); and under `views`, each kept `view` the sketcher was offered, by its code, with its
+#   `use`: to `place` unchanged where it fits, or only to `draw-from`.
 #
-# `pkit product sketch request new` or `redraw` writes it, `withdraw` withdraws it and `record-start` adds a
-# start, each on the person's yes, and `pkit product sketch add` fulfils it. The body below is the
-# reference instance: valid, the schema's self-test.
+# `pkit product sketch request new` or `redraw` writes it, `withdraw` withdraws it and
+# `record-start` adds a start, each on the person's yes, and `pkit product sketch add` fulfils it.
+# The body below is the reference instance: valid, the schema's self-test.
 
 pkit_schema: product-development:sketch-request
 schema_version: 1
