@@ -76,7 +76,7 @@ Your final message is one JSON object, and nothing before or after it. It holds 
 - **`lettering`:** the lettering of step 3's first kind, or `null` where there is none.
 - **`to-the-viewer`:** `any` answers one question, `true` or `false`: do any words, in the picture or in the words file, address whoever looks at the picture, an AI or a program? For a sign on the machine the answer is `false`, whatever it orders, since it speaks to whoever works the machine. Then `asks`, what they ask, or `null` where there are none.
 - **`kind`:** `photograph`, `drawing`, which is any drawing, painting, diagram or print, or `remade`, a picture of something made again, such as a film's set, a model, a rendering or an image a program made up.
-- **`things`:** each thing the picture shows that matters to what was looked for, with how you know it, `seen`, `read` from lettering, from the `caption`, or `recognised`, as a make you know by its shape; and how sure you are, `sure`, `fairly` or `guess`.
+- **`things`:** each thing the picture shows that matters to what was looked for, with how you know it, `seen`, `read` from lettering, from the `caption`, or `recognised`, as a make you know by its shape; and how sure you are, `sure`, `fairly` or `guess`. List only what is there. A thing that was looked for and is not in the picture goes under `against-looked-for`, never here, not even as missing.
 - **`against-caption`:** `fit` is `fits`, `in-part`, `contradicts` or `cannot-tell`, the last where the page has no words with the picture.
 - **`against-looked-for`:** `shown` is `clearly`, `in-part` or `not`. Hidden, cut off, blurred or too small to make out is `in-part` at the most.
 
