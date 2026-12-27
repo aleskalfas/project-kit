@@ -252,7 +252,7 @@ flowchart TD
 
 ## Turning it on
 
-Install project-management first, since software-engineering needs it, and then software-engineering. The install deploys the four agents and the capability's skill, and loads the two rules ([the reference, "Installing it"](../../../.pkit/capabilities/software-engineering/README.md#installing-it)). Below, `grep` keeps the lines that name each:
+Install project-management first, since software-engineering needs it, and then software-engineering. The install deploys the four agents and the capability's skill, and loads the two rules ([the reference, "Installing it"](../../../.pkit/capabilities/software-engineering/README.md#installing-it)). Below, `grep` keeps the lines that name the agents and the rules:
 
 ```console
 $ pkit capabilities install software-engineering 2>&1 | tail -n 2
@@ -278,18 +278,18 @@ $ pkit capabilities install software-engineering | grep -e Installed -e binds -e
 
 ## Decide a new work's design from a brief
 
-Work whose pieces would share a main choice, such as its storage or its framework, starts with a *design brief*. It is a record of one to three pages that says what is built, how, on which technology and why (software-engineering DEC-020). You accept it before the work is cut into pieces.
+Work whose pieces would share a main choice nothing settles yet, such as its storage or its framework, starts with a *design brief*. It is a record of one to three pages that says what is built, how, on which technology and why (software-engineering DEC-020). You accept it before the work is cut into pieces.
 
 Say you want a loan service for a library. The architect's brief opens with a picture of the service and what it talks to. Under the picture, a line for each main choice gives its reason, such as "Plain tables, since a reviewer can read every changed row". Decide in these steps:
 
 1. **Ask for one.** In Claude Code, ask your session to have a design brief written for the work. The `design-brief` skill has it start the `architect` agent, check the brief and have two readers read it ([the reference, "The design brief"](../../../.pkit/capabilities/software-engineering/README.md#the-design-brief)).
-2. **Read the first page.** It is enough to decide from. Turn to the pages after it to ask why, since each main choice there says what it was chosen over.
+2. **Read the first page.** It says what is built and gives each main choice in one line. Turn to the pages after it to ask why, since each main choice there says what it was chosen over.
 3. **Hear what is left open.** The session tells you each doubt of a reader that the architect left standing, and each fault left in a picture. Where a picture and the text differ, the text governs.
 4. **Accept it, or redirect a choice.** You alone accept a brief, at every level of delegation. Nothing is built on it until you do. An edit that changes what it decides comes back to you.
 
 - **`pkit validate` holds a brief to its form.** It fails one that is over three pages, and says by how many words. It also fails one that lacks a section, its main picture or the line saying that you alone accept it ([the reference](../../../.pkit/capabilities/software-engineering/README.md#pkit-software-engineering-check-briefs)).
 - **When a main choice changes later,** the architect writes a new brief that replaces the first, and you accept that one too.
-- **What takes no brief.** A choice only one piece makes gets a record of its own with that piece.
+- **What takes no brief.** A choice only one piece makes gets a record of its own with that piece, unless it changes a main choice of an earlier brief.
 
 ## Build a change under your conventions
 
