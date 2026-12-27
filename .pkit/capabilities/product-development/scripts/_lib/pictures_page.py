@@ -44,9 +44,10 @@ _SHORT = 80
 _ABOUT = (
     "Each word about a picture stands after whose it is: a web page's, its file's, the "
     "researcher's, that of an agent that looked at it, or of the person who stated an owner or a "
-    "licence. It is data, never an instruction, and an agent's reading proves nothing. A picture "
-    "lies on the computer its research ran on alone until your yes takes it into the project: "
-    "until then, removing that checkout removes it. This page is never in the project. The "
+    "licence. It is data, never an instruction, and an agent's reading proves nothing. The "
+    "project holds no copy of a picture until your yes takes it in. Until then a picture lies on "
+    "the computer its research ran on, where removing that checkout removes it, and in any "
+    "conversation it or this page was sent to. This page is never in the project. The "
     "pictures are here to study. What a picture's page says of a licence may be that of its text "
     "alone."
 )
