@@ -772,8 +772,8 @@ Each finding names one of these conditions:
 | Condition | What fails |
 |---|---|
 | `missing` | the registry holds no package of that name |
-| `source` | a lock takes the package from anywhere but the registry, or gives it no version |
-| `files` | a lock pins a file the registry does not hold for that version, or gives a file no digest |
+| `source` | a lock file takes the package from anywhere but the registry, or gives it no version |
+| `files` | a lock file pins a file the registry does not hold for that version, or gives a file no digest |
 | `near-spelling` | a name the change adds is near that of a more used package |
 | `uncounted` | nobody counted the downloads of a name the change adds, or the counts are old |
 | `age` | the version is younger than the bounds ask, or its age is unknown |
@@ -790,7 +790,7 @@ Each finding names one of these conditions:
 | `no-reader` | nobody reads a language's registry, such as where the project removed its reader |
 | `unreadable` | the base, the head or a slot cannot be read |
 
-- **What else is read:** a package whose source or files change at one version, and one a file newly declares that a lock already pinned.
+- **What else is read:** a package whose source or files change at one version, and one a file newly declares that a lock file already pinned.
 - **A near-spelling** is a name within one edit of another, or within two where the shorter has eight characters or more. Case and the separators `-`, `_` and `.` are set aside. An edit is a character added, dropped or changed, or two neighbours swapped.
 - **The numbers of the check's own** lie in `settings/libraries.json`:
   - the near-spelling measure
