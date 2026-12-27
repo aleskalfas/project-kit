@@ -2,9 +2,9 @@
 (product-development DEC-007 point 5; DEC-002 point 11): the open requests of a product, each with
 what it asks for and whether a sketcher was started on it; and one request, with what it serves, its
 question, the version it redraws and what changes of it, the elements it names and those they bring,
-its annotations and behaviour notes, those a sketch drawn again brings among them, its states and
-each start of a sketcher. Each is worked out from the files and never stored, and returned as lines
-for the command to print."""
+its field pictures, its annotations and behaviour notes, those a sketch drawn again brings among
+them, its states and each start of a sketcher. Each is worked out from the files and never stored,
+and returned as lines for the command to print."""
 
 from __future__ import annotations
 
@@ -64,6 +64,9 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
     ]
     lines.append("  which bring with them:" if contained else "  which bring no other element")
     lines += [f"    {element_lines.listed_by_id(held, each)}" for each in contained]
+    if pictures := requests.field_pictures(data):
+        lines.append("  field pictures the sketcher sees:")
+        lines += [f"    {_picture(each)}" for each in pictures]
     annotations = requests.annotations(data)
     lines.append("  annotations:" if annotations else "  annotations: none asked for")
     lines += [f"    {_numbered(each)}" for each in annotations]
@@ -83,6 +86,15 @@ def request_lines(held: Holdings, request_id: str, record: Record) -> list[str]:
             f"of {kept} as they stood{_offered(start)}"
         )
     return lines
+
+
+def _picture(entry: Mapping[str, Any]) -> str:
+    """A field picture a request names, with what to take from it, and whose word it is that one
+    which waited for it may be used."""
+    word = as_mapping(entry.get(requests.MAY_BE_USED))
+    may = f"  (may be used, said {word.get('by', '')}, {word.get(shaping.AT, '')})" if word else ""
+    words = _line(as_text(entry.get(requests.WORDS)) or "")
+    return f"{entry.get(requests.PICTURE, '')}: {words}{may}"
 
 
 def _offered(start: Mapping[str, Any]) -> str:

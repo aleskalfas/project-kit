@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A sketch request may name pictures of the field, each with what to take from
+  it, and the sketcher sees those alone (#4147, DEC-010 point 9). `pkit product
+  sketch request new` and `redraw` take `--field-picture <picture> "<what to
+  take>"`, once for each. A redraw brings the pictures of the request before it,
+  but those named in `--drop-field-picture`. `record-start` writes one file on
+  this computer, `.agent-workspace/product-development/pictures/<request>.yaml`,
+  which tells the sketcher where each picture's file lies and what an agent saw
+  in it. It refuses, naming the picture, where that file is not in this
+  checkout, where the picture was removed, and while a picture nobody looked at,
+  or whose words address whoever looks, waits for your word: `--may-use` gives
+  it, and the request keeps who gave it and when. `product-sketcher` draws what
+  you named in the product's style, never traces or places a picture, and hands
+  back where one and an element's words differ, under the new key
+  `differs-from-pictures`. `sketch check` finds a page that holds a field picture
+  itself, under the new label `field-picture`, and `pkit product check` a request
+  naming a picture no record holds. `show` and the sketch explorer name the
+  pictures of a request, and show none. Every request and hand-back written
+  before stays valid. The next `pkit sync` deploys the changed agent.

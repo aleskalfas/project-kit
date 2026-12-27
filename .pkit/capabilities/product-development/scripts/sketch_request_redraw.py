@@ -8,24 +8,26 @@
 """product-development capability — sketch request redraw, `pkit product sketch request redraw
 <sketch> --version <number> --slug --asks <text> [--elements <id>...] [--change <element> <text>
 <view>...]... [--afresh <id>...] [--annotation <text>]... [--drop-annotation <number>...] [--note
-<text> <element>...]... [--changes-for <reason>...] [--still-holds <reason>...] [--new-style]
-[--person-decided]`: write a request to draw a sketch again as its next version, on the person's yes
-(DEC-007 point 5; DEC-008 point 4). It draws the elements of the request before it unless --elements
-names others, brings that request's annotations and every behaviour note of the sketch not set
-aside, each under its number, and gives each one added a number no request of the sketch used. What
-the sketch serves, its question and its kind stay those of its first request. Every view of the
-version redrawn stays unchanged, but for the elements --change and --afresh name, and those that may
-stand in no new version. A change starts from views of that version, or kept ones, retired or not.
-Where the sketch
-needs a look, the person says of each reason, by its name, whether the drawing changes for it or
-still holds. The style stays that version's, unless --new-style. It starts no sketcher.
+<text> <element>...]... [--field-picture <picture> <text>]... [--drop-field-picture <picture>...]
+[--changes-for <reason>...] [--still-holds <reason>...] [--new-style] [--person-decided]`: write a
+request to draw a sketch again as its next version, on the person's yes (DEC-007 point 5; DEC-008
+point 4). It draws the elements of the request before it unless --elements names others, brings that
+request's annotations and every behaviour note of the sketch not set aside, each under its number,
+and gives each one added a number no request of the sketch used. It brings the field pictures that
+request named too, unless one is dropped or named again with other words (DEC-010 point 9). What the
+sketch serves, its question and its kind stay those of its first request. Every view of the version
+redrawn stays unchanged, but for the elements --change and --afresh name, and those that may stand
+in no new version. A change starts from views of that version, or kept ones, retired or not. Where
+the sketch needs a look, the person says of each reason, by its name, whether the drawing changes
+for it or still holds. The style stays that version's, unless --new-style. It starts no sketcher.
 
 Refused, with nothing written: for a sketch the location does not hold or one set aside, a version
 that is not its latest, an element retired or not held, a note, brought or new, naming an element
 the request does not bring, an element to change with no words or no view that shows it, one each
 kept view of which is retired and of which the request says nothing, a reason left unanswered,
 answered both ways or not there, one said to hold that no new version may show, one said to change
-the drawing for what nothing is asked of, and --new-style where the style did not change. The
+the drawing for what nothing is asked of, a field picture of another product, one no record holds or
+one removed, and --new-style where the style did not change. The
 person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ from _lib import (
     kinds,
     recording,
     sketch_anew_writes,
+    sketch_field_pictures,
     sketch_redraw_writes,
     sketch_request_asking,
     sketch_request_writes,
@@ -95,6 +98,14 @@ def parser() -> argparse.ArgumentParser:
         metavar="NUMBER",
         help="Each annotation of the sketch to leave out, by its number.",
     )
+    sketch_request_asking.field_picture_flag(made)
+    made.add_argument(
+        sketch_field_pictures.DROP_FLAG,
+        nargs="+",
+        default=[],
+        metavar="PICTURE",
+        help="Each field picture the request before this one named to leave out, by its id.",
+    )
     for answer, says in (
         (requests.CHANGES, "the drawing changes for"),
         (requests.HOLDS, "the drawing still holds for"),
@@ -137,7 +148,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             acted.files,
             f"Wrote the sketch request `{written.data['id']}`, open: `{written.rel}`. No sketcher "
             f"is started on it yet." + (f" Wrote {wrote}." if wrote else ""),
-            question=_question(acted, written.data, args.drop_annotation, restyled=restyled)
+            question=_question(ctx, acted, written.data, args, restyled=restyled)
             + (f" It writes {wrote}, too." if wrote else ""),
             decided=args.person_decided,
         )
@@ -169,10 +180,24 @@ def _content(args: argparse.Namespace, acted: Acted, version: Mapping[str, Any])
     )
     content |= {requests.ANNOTATIONS: annotated} if annotated else {}
     noted = sketch_redraw_writes.notes(held, product, sketch, args.note, brought)
-    return content | ({requests.NOTES: noted} if noted else {})
+    content |= {requests.NOTES: noted} if noted else {}
+    return content | sketch_field_pictures.content(
+        held,
+        product,
+        args.field_picture,
+        requests.field_pictures(before.data) if before is not None else (),
+        args.drop_field_picture,
+    )
 
 
-def _question(acted: Acted, data: Mapping[str, Any], dropped: list[int], *, restyled: bool) -> str:
+def _question(
+    ctx: Context,
+    acted: Acted,
+    data: Mapping[str, Any],
+    args: argparse.Namespace,
+    *,
+    restyled: bool,
+) -> str:
     """The question that takes the person's yes to the request's words."""
     notes = [
         *sketch_versions.standing_notes(acted.held, acted.record.data),
@@ -184,8 +209,10 @@ def _question(acted: Acted, data: Mapping[str, Any], dropped: list[int], *, rest
         "every other view of that version unchanged",
         *_answers(data),
         *sketch_request_asking.annotated(requests.annotations(data)),
-        *(f"annotation {each} dropped" for each in dropped),
+        *(f"annotation {each} dropped" for each in args.drop_annotation),
         *sketch_request_asking.noted(notes),
+        *sketch_field_pictures.asked(ctx.root, acted.held, data),
+        *(f"field picture `{each}` dropped" for each in args.drop_field_picture),
         *_style(data, restyled=restyled),
     ]
     cited = ids.version_cited(acted.id, data[requests.VERSION])

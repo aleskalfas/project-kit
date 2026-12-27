@@ -3,7 +3,7 @@
   "$id": "sketch-request.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A sketch request of a product — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--rq-<NNN>-<slug>.yaml` (product-development DEC-007 point 5): the person's yes to a sketch or storyboard, a new one or one drawn again, written down: what it is to draw, for a new one the question it answers and what it serves, for one drawn again the version it redraws and what changes, the annotations asked for and the behaviour notes, each with its number, its states, and each start of a sketcher on it. What it asks is written once: a changed request is a new one. That it serves its own product, or a shaping point or a variation of it, that the elements it names are its own product's, and that the file's name repeats its id, are the capability's check's to hold. An element it names that was retired or moved since makes it no error. Document-shaped schema: the file IS the resource, and owns the `sketch-request` namespace, each request one entry named by its `id`, which `[sketch-request:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--rq-<NNN>-<slug>.yaml` (product-development DEC-007 point 5): the person's yes to a sketch or storyboard, a new one or one drawn again, written down: what it is to draw, for a new one the question it answers and what it serves, for one drawn again the version it redraws and what changes, the field pictures given, the annotations asked for and the behaviour notes, each with its number, its states, and each start of a sketcher on it. What it asks is written once: a changed request is a new one. That it serves its own product, or a shaping point or a variation of it, that the elements it names are its own product's, and that the file's name repeats its id, are the capability's check's to hold. An element it names that was retired or moved since makes it no error. Document-shaped schema: the file IS the resource, and owns the `sketch-request` namespace, each request one entry named by its `id`, which `[sketch-request:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -254,6 +254,48 @@
             }
           }
         ]
+      }
+    },
+    "field-pictures": {
+      "description": "The field pictures the sketcher is given, each by its id with the person's words for what to take from it (DEC-010 point 9), and no other. A request that redraws a sketch holds those of the request before it that the person kept, and those added. That a record holds each, and that it is of the request's own product, are the capability's check's to hold.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "picture",
+          "words"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "picture": {
+            "description": "The picture, by its id.",
+            "$ref": "product-shapes.schema.json#/$defs/field-picture-id"
+          },
+          "words": {
+            "description": "What to take from it, in the person's words, such as the lever and where the hand sits, not the machine's shape.",
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          },
+          "may-be-used": {
+            "description": "For a picture that nobody looked at, or that holds words addressing whoever looks: the person's word, once they had seen it, that it may be used. No sketcher is started without it.",
+            "type": "object",
+            "required": [
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "by": {
+                "description": "Who said so.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they said so.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        }
       }
     },
     "annotations": {

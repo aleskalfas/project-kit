@@ -1,11 +1,11 @@
 """A product's sketch requests, worked out each time they are read (product-development DEC-007
 point 5): a request's state, open, withdrawn or fulfilled; what it serves; the elements it brings,
-its elements' branches; its annotations and behaviour notes, each by its number; the sketch it draws
-again, where it does, and its answer to each reason that sketch needs a look; the elements it asks
-to be changed or drawn afresh (DEC-008 point 4); its starts, each a sketcher started on it; the
-requests that name an element, whether to draw it or in a note; and each reference a request keeps,
-wherever it lies in it. What a request that redraws leaves to its sketch's earlier ones is
-`sketch_versions`'."""
+its elements' branches; its annotations and behaviour notes, each by its number; the field pictures
+it names (DEC-010 point 9); the sketch it draws again, where it does, and its answer to each reason
+that sketch needs a look; the elements it asks to be changed or drawn afresh (DEC-008 point 4); its
+starts, each a sketcher started on it; the requests that name an element, whether to draw it or in a
+note; and each reference a request keeps, wherever it lies in it. What a request that redraws leaves
+to its sketch's earlier ones is `sketch_versions`'."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ SKETCH_SLUG = "sketch-slug"
 SERVES = "serves"
 PRODUCT = "product"
 QUESTION = shaping.QUESTION
+FIELD_PICTURES = "field-pictures"
 ANNOTATIONS = "annotations"
 NOTES = "behaviour-notes"
 NUMBER = "number"
@@ -35,6 +36,11 @@ BROUGHT = "brought"
 STYLE = "style"
 FINGERPRINTS = "fingerprints"
 PLACE = "place"
+
+#: The keys of a field picture a request names (DEC-010 point 9): its id, beside the person's
+#: `words` for what to take from it, and, for one that waits for it, their word that it may be used.
+PICTURE = "picture"
+MAY_BE_USED = "may-be-used"
 
 #: The keys of what a request says of an element's drawing: each to be changed, with words and the
 #: views to start `from`. And of a start, each kept view the sketcher may look at, with its `use`:
@@ -131,6 +137,12 @@ def annotations(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 def notes(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """The behaviour notes the request `data` holds, in their order."""
     return [as_mapping(each) for each in as_list(data.get(NOTES))]
+
+
+def field_pictures(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The field pictures the request `data` names, each with the person's words for what to take
+    from it."""
+    return [as_mapping(each) for each in as_list(data.get(FIELD_PICTURES))]
 
 
 def redraws(data: Mapping[str, Any]) -> str | None:

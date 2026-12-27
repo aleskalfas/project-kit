@@ -7,7 +7,7 @@ Research informs the person's verdicts, and never validates anything. A note mov
 ## When research fits
 
 - **Once there is something to serve.** A note serves one principle or one factor, named by its id. Where the person wants research on one before it exists, write the principle or the factor first, as `principles.md` or `context-and-experience.md` says, even as a draft whose support is *assumed*, and research serves it (DEC-003 point 1).
-- **Or a field nothing stated covers yet.** Where the product draws on a field the person needs to learn before they can state anything about it, such as how e-bike batteries and motors fail for a bicycle repair van that comes to the rider, explore it through an exploration, as steps 5 to 9 say (DEC-005).
+- **Or a field nothing stated covers yet.** Where the product draws on a field the person needs to learn before they can state anything about it, such as how e-bike batteries and motors fail for a bicycle repair van that comes to the rider, explore it through an exploration, as steps 5 to 10 say (DEC-005).
 - **On a question a source on the web can answer,** such as "What do studies say about streaks that survive a missed day?". Whether a principle works for the product's own people is a question for an experience test, never for research.
 - **Only on the person's yes.** Research runs only as a batch the person agreed to, and never on your own judgement (DEC-003 point 5).
 
@@ -167,6 +167,23 @@ Once the person has looked through a report's pictures, as step 8 says, they say
 **When others come to read the project,** record `public` before that happens. The command is refused while a picture stands there without an open licence the person stated, and names each: go through them, and state its licence or remove it.
 
 **Removing a picture** is the person's word at any time: `pkit product research remove-pictures <report> --picture <code>`. Tell them what the command says: history keeps what was committed. It takes away the page of the pictures too, which held a copy: build it again where they still look through the others. No command moves a picture back out to this computer alone, or searches the history.
+
+## 10. Give a picture to a sketcher
+
+The person may want a sketch to draw on what a picture shows, as in "use picture 3, for the lever and where the hand sits" ([product-development:DEC-010-field-pictures] point 9). They name it in their request for the sketch, which this release has them write, as the README's "Asking for a sketch" says. Help them with its words:
+
+1. **The picture's id** is the report's id and the picture's code, joined by `--`, such as `cafe--ex-001-espresso-machines--01-lever-machines--pic-003`. Give it once you both know which picture is meant: "picture 3" may be the third on the page and not `pic-003`.
+2. **What to take from it,** in the person's words, and what to leave: "the lever, and where the hand sits, not the machine's shape". Ask where they said only which picture. The sketcher takes nothing else from it.
+3. **The option,** once for each picture, for `pkit product sketch request new`, or `redraw` for a sketch drawn again, which brings the pictures of the request before it:
+
+   ```
+   --field-picture <picture> "<what to take from it>"
+   ```
+
+4. **One that waits for their word,** as step 8 says, starts no sketcher until they have seen it and say that it may be used. Tell them which, why, and that `pkit product sketch request record-start` takes their word with `--may-use <picture>`.
+5. **Where its file is not in this checkout,** the start is refused. A picture lies where its research ran until the person's second yes takes it into the project.
+
+Say what comes of it: what the picture shows may be drawn, in the product's style. The picture itself is never traced and goes on no page. Where it and an element's words differ, the words are drawn, and the sketcher says so. If the person would rather have it as the picture shows, the element's words are what to change.
 
 ## Example
 

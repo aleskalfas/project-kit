@@ -1,5 +1,5 @@
 /* ---- the line of time ---- */
-const fields = { name: 'name', purpose: 'what it is for', 'how-it-works': 'how it works', container: 'container', mark: 'mark', 'stands-for': 'what it stands for' };
+const fields = { name: 'name', purpose: 'what it is for', 'how-it-works': 'how it works', container: 'container', mark: 'mark', 'stands-for': 'what it stands for', shows: 'what it shows' };
 const isAgain = event => versions.get(event.version)?.at > 0;
 const happened = {
   written: event => ['Element written: ', link(event.about)],
@@ -13,10 +13,13 @@ const happened = {
   'asked-again': event => ['Sketch asked to be drawn again: ', link(event.about)],
   started: event => [`${event.sketcher || 'A sketcher'} started on the request `, link(event.about)],
   withdrawn: event => ['Request withdrawn: ', link(event.about)],
-  retired: event => ['Element retired: ', link(event.about)],
+  retired: event => [`${kindOf(event.about)} retired: `, link(event.about)],
+  kept: event => ['View kept: ', link(event.about)],
+  corrected: event => ['View corrected, ', joined(event.changes.map(each => fields[each.field]), ' and '), ': ', link(event.about)],
   drawn: event => [`${kindOf(event.about)} drawn${isAgain(event) ? ' again' : ''}: `, link(event.version)],
-  confirmed: event => ['Sketch said to hold still: ', link(event.about)],
-  'taken-up': event => ['Sketch taken up again: ', link(event.about)],
+  confirmed: event => [`${kindOf(event.about)} said to hold still: `, link(event.about)],
+  broken: event => [`${kindOf(event.about)} marked as broken by a change: `, link(event.about)],
+  'taken-up': event => [`${kindOf(event.about)} taken up again: `, link(event.about)],
   'note-set-aside': event => [`Behaviour note ${event.note} set aside, “${event.words || ''}”: `, link(event.about)],
 };
 const sayingOf = event => (happened[event.what] || (each => [`${kindOf(each.about)} now ${plain(each.what)}: `, link(each.about)]))(event);

@@ -1,8 +1,8 @@
 """What the commands that write a sketch request ask of the person alike (product-development
-DEC-007 point 5; DEC-008 point 4): the flags for its slug, its annotations and its behaviour notes,
-and for the elements to be changed or drawn afresh, and the parts of the question that takes their
-yes, the elements it draws with those they bring, those drawn anew, each annotation and each note in
-their words."""
+DEC-007 point 5; DEC-008 point 4): the flags for its slug, its annotations, its behaviour notes and
+its field pictures (DEC-010 point 9), and for the elements to be changed or drawn afresh, and the
+parts of the question that takes their yes, the elements it draws with those they bring, those drawn
+anew, each annotation and each note in their words."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import argparse
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
-from _lib import elements, ids, kinds
+from _lib import elements, ids, kinds, sketch_field_pictures
 from _lib import sketch_requests as requests
 from _lib.model import Holdings
 from _lib.reading import as_list
@@ -45,6 +45,20 @@ def mark_flags(parser: argparse.ArgumentParser) -> None:
         default=[],
         metavar=("TEXT", "ELEMENT"),
         help=kinds.INVOLVES.asks,
+    )
+
+
+def field_picture_flag(parser: argparse.ArgumentParser) -> None:
+    """Add the flag that gives field pictures."""
+    parser.add_argument(
+        sketch_field_pictures.FLAG,
+        action="append",
+        nargs=2,
+        default=[],
+        metavar=("PICTURE", "TEXT"),
+        help="A field picture for the sketcher to see, by its id, the report's and its code there, "
+        "then what to take from it, in your words, such as the lever and where the hand sits; give "
+        "it once for each. The sketcher sees no other.",
     )
 
 
