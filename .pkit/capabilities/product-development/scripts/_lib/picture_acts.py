@@ -1,0 +1,115 @@
+"""What the commands share by which the person decides on a report's pictures (DEC-010 points 6 and
+7), taking them in, stating their rights and removing them: the report's record, read under the
+capability's lock; the pictures a command names, by their codes; the bytes of one as the look kept
+it; and the record written again."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from _lib import config, field_pictures, ids, notes, numbering, recording, writes
+from _lib import project_pictures as standing
+from _lib.model import Holdings, Record
+from _lib.part_pictures import PartPictures
+from _lib.reading import as_mapping
+from _lib.writes import Files, Refused
+
+
+@dataclass(frozen=True)
+class Acted:
+    """A report whose pictures a command acts on: the files it writes, the location's, its id, the
+    record of its pictures, those it holds by their codes, and the part's folder on this
+    computer."""
+
+    files: Files
+    held: Holdings
+    report: str
+    record: Record
+    pictures: Mapping[str, Mapping[str, Any]]
+    part: PartPictures
+
+    def named(self, codes: Iterable[str]) -> list[str]:
+        """The pictures `codes` name, each once, in the record's order. Raises Refused for a code
+        the report keeps no picture under."""
+        wanted = set(codes)
+        if unknown := sorted(wanted - self.pictures.keys()):
+            raise Refused(f"the report `{self.report}` keeps no picture {quoted(unknown)}")
+        return [code for code in self.pictures if code in wanted]
+
+    def file(self, code: str) -> str:
+        """Where in the project the file of the picture `code` goes."""
+        return standing.file_of(self.record, code, self.pictures[code])
+
+    def image(self, code: str) -> bytes | None:
+        """The bytes the look kept of the picture `code`, None where this checkout does not hold
+        them."""
+        picture = self.pictures[code]
+        try:
+            image = self.part.file(code, picture).read_bytes()
+        except OSError:
+            return None
+        digest = picture[field_pictures.FILE].get(field_pictures.SHA256)
+        return image if field_pictures.digest(image) == digest else None
+
+    def put(self, changed: Mapping[str, Mapping[str, Any]], **more: Any) -> None:
+        """Write the record with each picture `changed` names in place of what it holds, and the
+        keys `more`."""
+        pictures = [dict(changed.get(code, each)) for code, each in self.pictures.items()]
+        self.files.put(self.record.rel, {**self.record.data, **more, notes.PICTURES: pictures})
+
+
+@contextmanager
+def acting_on(root: Path, report_id: str) -> Iterator[Acted]:
+    """The report `report_id`, whose pictures a command acts on, under the capability's lock. Raises
+    Refused where the location holds no such report, or none of its pictures, or their record is of
+    another shape than its schema's."""
+    with numbering.locked(root):
+        files = Files(root, writes.for_writing(root))
+        held = recording.held(files)
+        report = ids.read_report(report_id)
+        if report is None or report_id not in held.notes:
+            raise Refused(f"`{held.location}/` holds no report `{report_id}`")
+        record = held.pictures.get(report_id)
+        if record is None:
+            raise Refused(f"the report `{report_id}` keeps no picture that was looked for")
+        part = PartPictures(root, report.exploration, report.slug)
+        yield Acted(files, held, report_id, record, _by_code(report_id, record), part)
+
+
+def visibility(root: Path) -> config.Visibility | None:
+    """The person's word on who can read the project, None until they gave it. Raises Refused where
+    the configuration cannot be read."""
+    try:
+        return config.read(root).visibility
+    except config.ConfigRefused as exc:
+        raise Refused(str(exc)) from exc
+
+
+def quoted(codes: Iterable[str]) -> str:
+    """The pictures `codes`, as a sentence names them."""
+    return ", ".join(f"`{code}`" for code in codes)
+
+
+def _by_code(report: str, record: Record) -> dict[str, Mapping[str, Any]]:
+    """The pictures of `record` by their codes. Raises Refused where one lacks what the commands
+    read of it."""
+    found: dict[str, Mapping[str, Any]] = {}
+    for picture in notes.picture_entries(record.data):
+        code = standing.code_of(report, picture)
+        file = as_mapping(picture.get(field_pictures.FILE))
+        rights = as_mapping(picture.get(field_pictures.RIGHTS))
+        named = [rights.get(key) for key in (field_pictures.OWNER, field_pictures.LICENCE)]
+        if (
+            code is None
+            or file.get(field_pictures.KIND) not in field_pictures.SUFFIXES
+            or not all(isinstance(each, list) for each in named)
+        ):
+            raise Refused(
+                f"`{record.rel}` is not of its schema's shape: `pkit validate` says where"
+            )
+        found[code] = picture
+    return found

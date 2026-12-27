@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from _lib import field_pictures, ids, writes
+from _lib import field_pictures, ids, listing, writes
 from _lib.picture_limits import LookLimits
 from _lib.writes import Refused
 
@@ -35,6 +35,19 @@ _VERSION = 1
 
 #: How the file of a picture is named.
 _PICTURE_FILE = re.compile(rf"{ids.PICTURE_CODE}\.(?:jpg|png)")
+
+
+def refuse_unless_left_out(root: Path) -> None:
+    """Raise Refused where version control would take the pictures in."""
+    try:
+        left_out = listing.left_out(root, f"{WORKSPACE}/{LEDGER}")
+    except listing.ListingFailed as exc:
+        raise Refused(f"it cannot be told whether git leaves the pictures out: {exc}") from exc
+    if not left_out:
+        raise Refused(
+            f"git does not leave `{WORKSPACE}/` out, so a commit could take in "
+            f"pictures the person has not seen: `pkit sync` leaves the agent workspace out"
+        )
 
 
 @dataclass
@@ -87,8 +100,13 @@ class PartPictures:
     part: str
 
     @property
+    def rel(self) -> str:
+        """The folder, relative to the project root."""
+        return f"{WORKSPACE}/{self.exploration}/{self.part}"
+
+    @property
     def folder(self) -> Path:
-        return self.root / WORKSPACE / self.exploration / self.part
+        return self.root / self.rel
 
     def file(self, code: str, picture: Mapping[str, Any]) -> Path:
         """Where the file of the picture whose code is `code` lies."""

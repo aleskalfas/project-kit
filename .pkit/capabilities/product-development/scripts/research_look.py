@@ -59,7 +59,6 @@ from _lib import (
     field_picture_lines,
     field_pictures,
     ids,
-    listing,
     look_document,
     note_document,
     numbering,
@@ -117,7 +116,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         raise Refused(f"`{args.source}` cannot be read: {exc}") from exc
     asked = look_document.read(text, str(args.source), limits.in_a_call)
     part = PartPictures(ctx.root, str(args.id), asked.part)
-    _left_out(ctx.root)
+    part_pictures.refuse_unless_left_out(ctx.root)
     keep, wanted = _counted(ctx, part, asked, limits)
     turns = SiteTurns(ctx.root / part_pictures.WORKSPACE / part_pictures.TURNS)
     turn = _naming_each_site(ctx, turns.turn)
@@ -149,19 +148,6 @@ def _naming_each_site(ctx: Context, turn: Turn) -> Turn:
             yield
 
     return naming
-
-
-def _left_out(root: Path) -> None:
-    """Refuse where version control would take the pictures in."""
-    try:
-        left_out = listing.left_out(root, f"{part_pictures.WORKSPACE}/{part_pictures.LEDGER}")
-    except listing.ListingFailed as exc:
-        raise Refused(f"it cannot be told whether git leaves the pictures out: {exc}") from exc
-    if not left_out:
-        raise Refused(
-            f"git does not leave `{part_pictures.WORKSPACE}/` out, so a commit could take in "
-            f"pictures the person has not seen: `pkit sync` leaves the agent workspace out"
-        )
 
 
 def _counted(

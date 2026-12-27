@@ -32,6 +32,9 @@ SET_ASIDE = "set-aside"
 PICTURES = "pictures"
 PAGE = "page"
 
+#: The key a report keeps what was looked for and not found under.
+NOT_FOUND = "not-found"
+
 
 @dataclass(frozen=True)
 class Waiting:
@@ -40,6 +43,11 @@ class Waiting:
     note: str
     question: str
     on: str
+
+
+def picture_entries(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The pictures that `data`, a report or its record of them, holds."""
+    return [as_mapping(each) for each in as_list(data.get(PICTURES))]
 
 
 def cited(note: Mapping[str, Any]) -> list[str]:

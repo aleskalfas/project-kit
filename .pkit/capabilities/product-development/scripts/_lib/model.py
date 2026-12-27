@@ -70,9 +70,9 @@ class Found:
 class Holdings:
     """What the location holds: its records by their kind and id, the research files and the
     findings files by the id each serves, the yes to pictures by the exploration it is given on, the
-    records of pictures by their report, the research notes by their id, its products by their id
-    with their folders, the file of the ids given, and each file that could not be read, with
-    why."""
+    records of pictures by their report, the files that lie among the reports' pictures, the
+    research notes by their id, its products by their id with their folders, the file of the ids
+    given, and each file that could not be read, with why."""
 
     location: str
     records: dict[str, dict[str, Record]] = field(
@@ -82,6 +82,7 @@ class Holdings:
     findings: dict[str, Record] = field(default_factory=dict)
     pictures_yes: dict[str, Record] = field(default_factory=dict)
     pictures: dict[str, Record] = field(default_factory=dict)
+    picture_files: list[str] = field(default_factory=list)
     notes: dict[str, Record] = field(default_factory=dict)
     products: dict[str, str] = field(default_factory=dict)
     numbering: Record | None = None
@@ -170,7 +171,11 @@ def read(root: Path, location: str) -> Holdings:
     if not (root / location).is_dir():
         return held
     for rel in listing.files(root, location):
-        if listing.hidden(rel) or not rel.endswith(layout.SUFFIX):
+        if listing.hidden(rel):
+            continue
+        if layout.pictures_report(rel) is not None:
+            held.picture_files.append(rel)
+        if not rel.endswith(layout.SUFFIX):
             continue
         product = layout.product_of(location, rel)
         if product is not None:

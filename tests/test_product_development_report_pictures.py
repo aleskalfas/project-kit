@@ -168,7 +168,7 @@ def test_a_picture_nobody_looked_at_may_be_kept_and_says_so(here: World) -> None
     [entry] = here.read(REPORT_FILE)["pictures"]
     assert (entry["not-looked-at"], "description" in entry) == (UNSEEN["words"], False)
     assert here.read(RECORD)["pictures"][0]["not-looked-at"] == UNSEEN
-    assert f"not looked at: {UNSEEN['words']}" in ok(here, "show", REPORT)
+    assert f"nobody looked at it: {UNSEEN['words']}" in ok(here, "show", REPORT)
 
 
 def test_rights_the_pages_text_names_stand_before_the_files_with_where_they_came_from(
@@ -208,7 +208,7 @@ def test_a_picture_may_still_be_linked_beside_those_the_look_kept(here: World) -
     assert (second["code"], second["note"]) == ("pic-001", READ)
     assert len(here.read(RECORD)["pictures"]) == 1
     told = ok(here, "show", REPORT)
-    assert told.index("linked by its page") < told.index("kept on this computer")
+    assert told.index("linked by its page") < told.index("pictures the report keeps")
     copy = (here.root / REPORT_COPY).read_text(encoding="utf-8")
     assert "`pic-001`" in copy and f"An agent saw: {SEEN['visible']}" in copy
 

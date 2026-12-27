@@ -10,7 +10,7 @@ from collections.abc import Collection, Mapping
 from typing import Any
 
 from _lib.picture_limits import LookLimits
-from _lib.plain_text import plain
+from _lib.plain_text import one_line
 
 #: What is visible, and the lettering that belongs to what is shown.
 VISIBLE = "visible"
@@ -38,9 +38,22 @@ SURENESS = ("sure", "fairly", "guess")
 CAPTION = "against-caption"
 FIT = "fit"
 FITS = ("fits", "in-part", "contradicts", "cannot-tell")
+#: How prose says each, of the picture.
+FITS_SAID = {
+    "fits": "fits its caption",
+    "in-part": "fits its caption in part",
+    "contradicts": "contradicts its caption",
+    "cannot-tell": "cannot be told against its caption",
+}
 LOOKED_FOR = "against-looked-for"
 SHOWN = "shown"
 SHOWN_HOW = ("clearly", "in-part", "not")
+#: How prose says each.
+SHOWN_SAID = {
+    "clearly": "what was looked for is shown clearly",
+    "in-part": "what was looked for is shown in part",
+    "not": "what was looked for is not shown",
+}
 WHY = "why"
 
 #: The keys of an answer.
@@ -101,7 +114,7 @@ class _Form:
             return None
         if not isinstance(value, str):
             raise BrokenForm(f"its `{key}` is no words")
-        words, most = " ".join(plain(value).split()), self._limits.texts[key]
+        words, most = one_line(value), self._limits.texts[key]
         if not words:
             if optional:
                 return None
