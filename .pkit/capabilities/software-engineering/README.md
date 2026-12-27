@@ -14,6 +14,7 @@ pkit:
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
         - .pkit/capabilities/software-engineering/good-practice.md
         - .pkit/capabilities/software-engineering/good-practice/**
+        - .pkit/capabilities/software-engineering/design-brief/**
         - tests/test_software_engineering_page.py
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
@@ -28,6 +29,7 @@ pkit:
         - "software-engineering:DEC-016#3"
         - "software-engineering:DEC-018"
         - "software-engineering:DEC-019"
+        - "software-engineering:DEC-020"
         - "software-engineering:DEC-021"
         - ADR-113
         - ADR-116
@@ -113,6 +115,7 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 - [The page of good practice](#the-page-of-good-practice)
 - [The producer: `software-engineer`](#the-producer-software-engineer)
 - [The development process](#the-development-process)
+- [The design brief](#the-design-brief)
 - [The code-review panel](#the-code-review-panel)
 - [The floor of checks](#the-floor-of-checks)
 - [What the check of libraries reads](#what-the-check-of-libraries-reads)
@@ -125,10 +128,11 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 
 ## Installing it
 
-`pkit capabilities install software-engineering` copies the capability into `.pkit/capabilities/software-engineering/`. It deploys the capability's four agents, and renders the rules index that loads its rules.
+`pkit capabilities install software-engineering` copies the capability into `.pkit/capabilities/software-engineering/`. It deploys the capability's four agents and its skill, and renders the rules index that loads its rules.
 
 - **What it needs.** project-management, installed first, at a version in the range the capability's `package.yaml` declares under `requires_capabilities` (COR-030). Without it, the install refuses and names the capability it needs.
 - **What it deploys.** The producer, `software-engineer`, and the three reviewers of the code-review panel: `code-reviewer`, `security-reviewer` and `docs-reviewer`. The adapter deploys each as it deploys any agent, in Claude Code into `.claude/agents/` (COR-013). There the project's `software-engineer` shadows the harness's own agent of that name.
+- **Its skill,** `design-brief`, which has the steps for getting a design brief written ("The design brief" below).
 - **Its reviewer contributions.** `review-contributions.yaml` registers the three reviewers in project-management's merge gate ([project-management:DEC-032]). Installing the capability turns them on, with no switch of their own ("When each reviewer is required" below). Opting one out is project-management's ("Basic or complex review" below).
 - **Its rules.** `rule-sets/swe.md` and `rules.md` are its loaded rule set and the file generated from it ("Its operational rules" below).
 - **What it writes.** Nothing of the project's configuration. It writes no conventions either, since the corpus is the project's own ("The conventions corpus" below). Its pages of good practice stay in its own folder ("The page of good practice" below).
@@ -370,6 +374,41 @@ The software grows in pieces of work, each working end to end when it lands, as 
 - **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
 - **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and maps its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
 
+## The design brief
+
+A *design brief* is the architecture record that work sharing an open main choice starts with, such as its storage or its framework ([software-engineering:DEC-020-design-brief]). It is one to three pages long, and its first page, with a picture of the system, is enough to decide from. The architect writes it, and the person alone accepts it, before the work is sliced.
+
+- **When work takes one** is the record's point 1. Work already sliced goes on without one (its point 8).
+- **The skill, `design-brief`,** has the steps for whoever starts the architect, the *dispatcher*, since the architect can create no file. The dispatcher does these in order:
+  1. Stamps the record, fills it from the template, and copies an example picture beside it.
+  2. Starts the architect, and copies an example for each further picture it asks for.
+  3. Runs the check below.
+  4. Opens each picture, and sends the pictures back at most once, only for a fault that needs no taste to see.
+  5. Starts the two readers, the `critic` and then another run of the architect. Both only advise.
+  6. Brings the brief to the person, with what is left unresolved.
+- **The template,** [`design-brief/template.md`](design-brief/template.md), holds each part a brief has, the field that marks it and the line that keeps its acceptance for the person. What each part asks for stands in a comment, which the writer deletes.
+- **The pictures.** [`design-brief/drawing-guide.md`](design-brief/drawing-guide.md) says how to draw one by hand as SVG, with sizes that keep a label inside its box. Two examples lie in `design-brief/examples/`: `system.svg`, for the main picture, and `steps.svg`, for what happens in what order.
+
+### `pkit software-engineering check-briefs`
+
+`pkit software-engineering check-briefs [--json]` holds each design brief to its form ([software-engineering:DEC-020-design-brief] point 2). `pkit validate` runs it as `software-engineering:briefs`, and the dispatcher runs it by hand. It prints each brief it read, with its size.
+
+- **What it reads.** Each decision record of the project's own whose front matter carries `design-brief: true`, in the working tree, committed or not. It reads the architecture records' folder, the project's other records and those of a capability the project authors.
+- **What it skips.** A superseded brief, a record that arrives as a synced copy, and a record without the field. So where the list leaves out a brief of the project's own in force, its field is missing or does not say `true`. Otherwise a finding says why the check did not read it.
+- **What fails.** Each of these is an error:
+  - It counts more than 1,450 words, which is three pages, or its opening counts more than 250. The error says by how many words it is over.
+  - It lacks one of its four sections, or a section or the opening says nothing.
+  - Its opening holds no picture, or the file of the first one, the main picture, is not in the repository. A main picture that lies on the network is no error.
+  - It lacks the line "Accepted by the person alone ([software-engineering:DEC-020] point 5)", word for word.
+  - One of its pictures is an example the capability ships, unchanged.
+- **What counts.** The words a page shows, from the opening to the end of the Rationale, headings among them. Each picture counts as 200, and a `mermaid` fence is a picture. A comment, a link's address, a picture's own text, a superseded-by line and a refinement pointer count for nothing.
+- **What only warns.** A picture it cannot read or that lies on the network, since it cannot compare that with the examples. A main picture whose file is not in the repository is an error as well (above). It also warns of a `design-brief` field that says neither `true` nor `false`, whose record it does not check.
+- **An overlay that does not read** is an error, since it then cannot tell where the architecture records lie.
+- **`--json`:** one document, with these keys.
+  - `summary`: the lines it prints before its findings.
+  - `findings`: each finding, with `findings[].severity`, `findings[].location` and `findings[].message`.
+- **Exit codes:** `1` where it finds an error, and `0` otherwise. With `--json` it exits `0` whatever it finds. A usage error is `2`.
+
 ## The code-review panel
 
 The panel is three reviewer agents that judge a pull request at merge time ([software-engineering:DEC-002-code-review-panel]). Each gives its verdict in project-management's verdict grammar, so the verdicts fold through the gate's existing rule that every required reviewer approves ([project-management:DEC-028]).
@@ -556,7 +595,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
   - `lines`: each line a configuration takes to extend a bundle's settings, with `lines[].bundle`, `lines[].tool`, `lines[].text` and `lines[].place`.
 - **Exit codes:** `0` when no finding fails it, `1` when one does, `2` on a usage error.
 
-`pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
+`pkit software-engineering check-settings [--json]` is the floor's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
 
 `pkit software-engineering read-floor [--json]` reads the floor's project file from its text on standard input, and answers it as JSON. The floor's check runs under the bare `python3`, so that it keeps the environment the person has active, and Python's standard library reads no YAML. So the check hands this command the text of the file at the head and at the base, once each.
 

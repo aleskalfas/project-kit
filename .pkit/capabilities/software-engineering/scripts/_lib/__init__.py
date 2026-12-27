@@ -1,6 +1,7 @@
 """Shared internals of software-engineering's scripts: the floor's check and its validator
-([software-engineering:DEC-005-floor-of-checks]), and the answer that gives the agents their
-pages of good practice (ADR-116).
+([software-engineering:DEC-005-floor-of-checks]), the answer that gives the agents their
+pages of good practice (ADR-116), and the check of a design brief's form
+([software-engineering:DEC-020-design-brief]).
 
 Each script puts its own folder on `sys.path` and imports this package. Every module but
 those below is standard library only and runs on Python 3.9, since the floor's check runs
@@ -10,5 +11,6 @@ read YAML with ruamel.yaml, themselves or through a module they import, and only
 that run under `uv run --script` import them:
 
 - `floor_yaml`: `read-floor` and `check-settings`;
-- `commit_tree`, `conventions`, `practice_source` and `practice_answer`: `pages`.
+- `commit_tree`, `conventions`, `practice_source` and `practice_answer`: `pages`;
+- `own_records`, through `conventions`: `check-briefs`.
 """
