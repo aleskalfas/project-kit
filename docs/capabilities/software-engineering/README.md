@@ -71,6 +71,7 @@ pkit:
         - .pkit/capabilities/software-engineering/README.md#the-floor-of-checks
         - .pkit/capabilities/software-engineering-python/README.md#what-a-project-needs
         - .pkit/cli/README.md#validate
+        - .pkit/capabilities/project-management/README.md#choosing-what-each-reading-looks-for--reviewagentsfocuses-per-project-managementdec-108-project-sets-the-focuses
         - .pkit/capabilities/project-management/README.md#opting-out-of-a-contributed-reviewer-per-project-managementdec-032-conditional-reviewer-requirements
         - .pkit/capabilities/project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers
         - .pkit/capabilities/project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203

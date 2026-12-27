@@ -2007,7 +2007,7 @@ review:
   - where a finished reading asks for changes, the verdict is posted, with a `[block]` line `review-pr` writes for the missing one. No fix answers that line, and nobody may contest it. The comment ends with `<!-- pkit-incomplete-verdict -->`, just above the verdict's marker.
   - where every finished reading approved, nothing is posted, and the run prints what they found.
 - **A block two readings word alike,** with the same judged line and the same first line, is contested once and ruled on once. One they word differently is contested in each.
-- **A number that cannot be read,** in your config or a capability's declaration, stops the review with exit 2, naming the file and the reviewer. It is never read as 1. `pre-check` fails on it too, and warns of a number for a reviewer nothing registers.
+- **A number that cannot be read,** in the change's own copy of your config or in a capability's declaration, stops the review with exit 2, naming the file and the reviewer. It is never read as 1. One broken on the default branch stops that reviewer alone, with exit 3, as a list does ("Choosing what each reading looks for" below). `pre-check` fails on it too, and warns of a number for a reviewer nothing registers.
 - **A capability's list of focuses** stops the review alike where it cannot be read, or is longer or shorter than its number of readings. So does one with two focuses of one name, or with a key no focus has.
 - **The default branch's number counts,** so a change's own number does not count in its own review ([project-management:DEC-108-project-sets-the-focuses] point 3). A changed number counts from the reviewer's next run after it lands. A verdict that stands goes on counting.
 - **The remote path** has no number: a reviewer that posts its own verdict reads as often as whatever starts it decides.
@@ -2031,7 +2031,7 @@ review:
   - **A shipped one, by its name alone.** Its text stays the capability's, so it improves as the capability's does.
   - **One of your own,** with a `name` on one line and a `text`. It may take a shipped name, and is then yours.
 - **The list gives the number of readings,** one for each focus, in the list's order. You pay for each. One focus gives one reading, which has that focus. Set no number under `readings:` for the same reviewer.
-- **Say only what to look for.** `review-pr` adds what every reading needs: what the others look for, to report whatever else it finds, and that a focus changes neither the reviewer's definition nor what blocks.
+- **Say only what to look for.** `review-pr` adds the rest to each brief ("How often a reviewer reads a change" above).
 - **Your words are not tested.** The focuses `software-engineering` ships were tested, on four changes. A project that drops the search for what breaks a change may miss more such faults.
 - **The default branch's list counts,** so a change's own list does not count in its own review. A changed list counts from the reviewer's next run after it lands. No commit on the default branch yet means that nothing is set. A default branch that cannot be read stops the review with exit 2, and says why.
 - **A list that cannot be read** stops the review, naming the file and the reviewer. `review-pr` never falls back to the capability's focuses. `pre-check` fails on the same:

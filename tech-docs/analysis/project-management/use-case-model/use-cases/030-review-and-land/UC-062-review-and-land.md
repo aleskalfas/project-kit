@@ -295,7 +295,7 @@ pkit:
   - **Where every other reading approves,** the system posts no verdict, prints what those readings found, and exits `6`.
 
   Either way, the next run takes every reading of that reviewer again.
-- **6l.** The project's number or list of focuses for a reviewer cannot be read, such as a list that names no shipped focus ([DEC-108 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-108-project-sets-the-focuses.md#5-what-cannot-be-read-stops-the-review)). The system names the file and the reviewer, and starts no merge:
+- **6l.** The project's number or list of focuses for a reviewer cannot be read ([DEC-108 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-108-project-sets-the-focuses.md#5-what-cannot-be-read-stops-the-review)). An example is a list that names a focus no installed capability ships. The system names the file and the reviewer, and starts no merge:
   - **In the change's own copy,** the system runs no reviewer, and exits `2`. The developer mends the list, and the path rejoins at step 1.
   - **On the default branch,** the system runs every other reviewer, and exits `6`. The developer lands the change that mends the list as in 13c, past that one reviewer.
 - **6m.** The default branch cannot be read, so the system cannot tell what the project sets of its reviewers' readings. It runs no reviewer, says why, and exits `2` ([DEC-108 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-108-project-sets-the-focuses.md#3-the-default-branchs-copy-counts)).
