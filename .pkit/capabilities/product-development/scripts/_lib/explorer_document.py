@@ -1,8 +1,9 @@
 """Everything the sketch explorer shows of a product, as one document of plain values
 (product-development DEC-007 points 3 to 6; DEC-008 point 1): its elements as a tree, its sketch
-requests, its sketches with each version, the views those place, each other record one of them
-names, what happened and what needs a look. It is gathered through the modules `show` and `status`
-read the product by, so the page never says otherwise than they do, and it is never stored.
+requests, its sketches with each version, the views those place or the person kept, each other
+record one of them names, what happened and what needs a look. It is gathered through the modules
+`show` and `status` read the product by, so the page never says otherwise than they do, and it is
+never stored.
 
 What the page shows, it finds here by its id, a view by its code. `elements`, `requests`, `sketches`
 and `views` hold their own by it, `others` the shaping points, product choices and other records
@@ -48,7 +49,7 @@ Things = Mapping[str, Mapping[str, Any]]
 def of(root: Path, held: Holdings, product: str) -> dict[str, Any]:
     """The document of `product`, one of those `held` in the project at `root`."""
     drawn = explorer_sketches.of_product(root, held, product)
-    placed = explorer_views.of_product(held, product, drawn.versions)
+    placed = explorer_views.of_product(root, held, product, drawn.versions)
     every = _elements(held, product, drawn.sketches, placed.views)
     asked = {
         request_id: _request(held, product, record)
@@ -279,15 +280,19 @@ def _others(
     asked: Things,
     needing: Iterable[Mapping[str, Any]],
 ) -> dict[str, dict[str, Any]]:
-    """Each record that is no element, request or sketch and that one of them, or what needs a look,
-    names: its kind, the words the page names it by, its state, and the elements it concerns."""
+    """Each record that is no element, request, sketch or view and that one of them, or what needs a
+    look, names: its kind, the words the page names it by, its state, and the elements it
+    concerns."""
     named = [
         *(each for element in every.values() for each in element["named_by"]),
         *(element["stands_for_id"] for element in every.values()),
         *(request["serves"] for request in asked.values()),
         *(each for look in needing for each in (look["id"], *look["grounds"])),
     ]
-    shown = (ids.ELEMENT_NAMESPACE, ids.SKETCH_REQUEST_NAMESPACE, ids.SKETCH_NAMESPACE)
+    shown = (
+        *(ids.ELEMENT_NAMESPACE, ids.SKETCH_REQUEST_NAMESPACE),
+        *(ids.SKETCH_NAMESPACE, ids.VIEW_NAMESPACE),
+    )
     found: dict[str, dict[str, Any]] = {}
     for record_id in dict.fromkeys(each for each in named if each):
         hit = held.find(record_id)

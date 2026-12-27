@@ -79,10 +79,10 @@ def _sketch(
         "kind": asked.get(requests.KIND, requests.SKETCH),
         "question": as_text(asked.get(requests.QUESTION)),
         "serves": requests.served(asked),
-        "set_aside": _decided(state.entry)
+        "set_aside": decided(state.entry)
         if state is not None and sketches.is_set_aside(record.data)
         else None,
-        "notes_set_aside": {str(number): _decided(entry) for number, entry in aside.items()},
+        "notes_set_aside": {str(number): decided(entry) for number, entry in aside.items()},
         "versions": [
             {
                 "id": each.cited,
@@ -102,7 +102,7 @@ def _sketch(
     }
 
 
-def _decided(entry: Mapping[str, Any]) -> dict[str, Any]:
+def decided(entry: Mapping[str, Any]) -> dict[str, Any]:
     """Who decided what `entry` keeps, when and why."""
     return {key: as_text(entry.get(key)) for key in ("by", shaping.AT, shaping.WHY)}
 

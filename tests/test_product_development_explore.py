@@ -1,9 +1,10 @@
 """product-development's sketch explorer, `pkit product explore` (DEC-007 points 3 to 6; DEC-008
-point 1): the page it builds from a product's files alone and opens; that everything of the product
-is on it, each link leading to what it names, and a view plays and changes state there; that it says
-what `show` and `status` say; and that no word of the product's, and no script of a sketch's,
-reaches the page around it. What only an open page shows is looked for in a real browser, one for
-the module, where `test_product_development_browser` has one."""
+points 1, 3 and 7): the page it builds from a product's files alone and opens; that everything of
+the product, its kept and retired views among it, is on it, each link leading to what it names, and
+a view plays and changes state there; that it says what `show` and `status` say; and that no word of
+the product's, and no script of a sketch's, reaches the page around it. What only an open page shows
+is looked for in a real browser, one for the module, where `test_product_development_browser` has
+one."""
 
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from tests import product_development_drawings as pdd
 from tests import product_development_world as pd
 from tests.product_development_world import DECIDED, World, ok, set_up_once, snapshot
 from tests.test_product_development_browser import let_run, shared_browser_in
+from tests.test_product_development_kept_views import split
 from tests.test_product_development_sketch_check import FOLDER, with_elements
 
 browser = pd.LIB["browser"]
@@ -190,6 +192,27 @@ def _drawn_again(here: World, page: str) -> None:
     _saved(here, AGAIN, again, told)
 
 
+HOUSES_VIEW, BARISTA_VIEW = "vw-001-el-001-a", "vw-001-el-003-a"
+STAND_KEPT = f"{STAND}--vw-002-a-evening"
+HOUSES_KEPT = f"{HOUSES}--vw-001-a-row"
+BARISTA_KEPT = f"{BARISTA}--vw-001-a-behind"
+TOO_LOW = "The houses are too low"
+
+
+@set_up_once
+def with_views_kept(here: World) -> None:
+    """Three views of the street kept: the stand's, the houses', since retired, and the barista's,
+    retired, taken up again, said otherwise, and marked as broken. The stand's and the barista's
+    need a look, for what changed since they were drawn."""
+    for code, name in ((EVENING_VIEW, "evening"), (HOUSES_VIEW, "row"), (BARISTA_VIEW, "behind")):
+        ok(here, "view_keep", SKETCH, "--view", code, name, DECIDED)
+    ok(here, "view_retire", HOUSES_KEPT, "--why", TOO_LOW, DECIDED)
+    ok(here, "view_retire", BARISTA_KEPT, "--why", "They sit now", DECIDED)
+    ok(here, "view_take_up", BARISTA_KEPT, "--why", "They stand after all", DECIDED)
+    ok(here, "view_correct", BARISTA_KEPT, "--shows", "Behind the counter", DECIDED)
+    ok(here, "mark_broken", BARISTA_KEPT, "--why", "The counter hides them", DECIDED)
+
+
 @pytest.fixture
 def here(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     world = pd.world(tmp_path, monkeypatch)
@@ -304,26 +327,70 @@ def with_a_knob_in_two_sketches(here: World) -> None:
     pdd.retires(here, pdd.KNOB_KEPT)
 
 
-def test_a_view_in_several_sketches_has_its_drawing_from_the_latest_saved(
+def of_the_panel(here: World, product: str = pdd.PRODUCT) -> dict[str, Any]:
+    """What the page of the product with the panel, or of one split off from it, would hold."""
+    held = pd.LIB["model"].read(here.root, pd.LOCATION)
+    return pd.LIB["explorer_document"].of(here.root, held, product)
+
+
+def test_a_kept_view_has_its_own_drawing_and_else_that_of_the_latest_sketch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     here = pd.world(tmp_path, monkeypatch)
     with_a_knob_in_two_sketches(here)
-    lists = pd.LIB["explorer_document"]
-    held = pd.LIB["model"].read(here.root, pd.LOCATION)
 
-    found = lists.of(here.root, held, pdd.PRODUCT)
+    found = of_the_panel(here)
 
     knob = found["views"][pdd.KNOB_A]
-    # Its frame is its size with 20 units around it: 180 by 90 in the second sketch.
-    assert knob["ratio"] == round(220 / 130, 4)
+    # Its frame is its size with 20 units around it: 200 by 100 as it was kept.
+    assert knob["ratio"] == round(240 / 140, 4)
     assert {each["version"] for each in knob["places"]} == {
         f"{pdd.FIRST}--v1",
         f"{pdd.SECOND}--v1",
     }
-    # What needs a look for the retired view is named, though the page has no place for it yet.
     assert found["looks"][0]["reasons"][0].startswith(f"`{pdd.KNOB_KEPT}` was retired")
-    assert found["others"][pdd.KNOB_KEPT]["state"] == "retired"
+    assert found["others"] == {}
+
+    (here.root / f"{pdd.HOME}/{pdd.KNOB_KEPT}.html").unlink()
+    # And 180 by 90 in the second sketch.
+    assert of_the_panel(here)["views"][pdd.KNOB_A]["ratio"] == round(220 / 130, 4)
+
+
+def test_a_view_leads_to_those_it_was_drawn_from_and_those_drawn_from_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = pd.world(tmp_path, monkeypatch)
+    monkeypatch.setattr(browser, "KNOWN", ())
+    pdd.with_a_panel_drawn(here)
+    pdd.with_a_line_of_dials(here)
+    views = of_the_panel(here)["views"]
+    assert views[pdd.DIAL_A].get("followed_by") == [pdd.FIRST_DIAL]
+    assert views[pdd.LAST_DIAL]["follows"] == [pdd.SECOND_DIAL]
+    assert views[pdd.SECOND_DIAL].get("followed_by") == [pdd.LAST_DIAL]
+    kept = {code for code, view in views.items() if view.get("kept")}
+    assert kept == {pdd.DIAL_A, pdd.KNOB_A, pdd.LAST_DIAL}
+
+
+def test_the_kept_views_of_a_product_split_off_are_shown_with_no_sketch_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = pd.world(tmp_path, monkeypatch)
+    monkeypatch.setattr(browser, "KNOWN", ())
+    pdd.with_a_panel_drawn(here)
+    pdd.keeps(here, pdd.FIRST, *pdd.ALL)
+    split(here)
+    found = of_the_panel(here, "cargo")
+    assert found["sketches"] == {}
+    assert list(found["views"]) == [pdd.PANEL_A, pdd.DIAL_A, pdd.KNOB_A]
+    assert found["frames"].keys() == found["views"].keys()
+    knob = found["views"][pdd.KNOB_A]
+    assert (knob["places"], knob["held_in"]) == (
+        [],
+        [
+            {"view": pdd.PANEL_A, "part": "panel--dial--knob"},
+            {"view": pdd.DIAL_A, "part": "dial--knob"},
+        ],
+    )
 
 
 # --- what the page holds, beside what the other commands say --------------------------------------
@@ -349,10 +416,8 @@ def test_elements_that_a_file_has_contain_each_other_stand_in_the_tree_once(here
     """The check names such a loop, which no command writes."""
     in_a_loop(here)
     held = document_of(here)
-    assert [each["id"] for each in held["tree"]] == [CUSTOMER, BIKE, HOUSES]
-    [stand] = held["tree"][2]["inside"]
-    assert (stand["id"], [each["id"] for each in stand["inside"]]) == (STAND, [BARISTA, BOARD])
-    assert sorted(listed(held["tree"])) == sorted(held["elements"])
+    # Those in the loop come last, from the first by its id.
+    assert listed(held.get("tree", [])) == [CUSTOMER, BIKE, HOUSES, STAND, BARISTA, BOARD]
 
 
 def in_a_loop(here: World) -> None:
@@ -386,14 +451,68 @@ def test_the_page_says_of_an_element_what_show_says(here: World) -> None:
     assert held["elements"][BOARD]["shown_in"][0]["parts"] == ["coffee-cart--price-board"]
 
 
-def test_what_needs_a_look_is_what_status_lists(here: World) -> None:
+def test_every_kept_view_is_on_the_page_as_show_says_it(here: World) -> None:
+    ok(here, "element_retire", BOARD, "--why", "No prices", DECIDED)
+    with_views_kept(here)
+    held = document_of(here)
+    kept = {code: view for code, view in held["views"].items() if view.get("kept")}
+    ids = {view["kept"]["id"]: code for code, view in kept.items()}
+    assert ids == {
+        STAND_KEPT: EVENING_VIEW,
+        HOUSES_KEPT: HOUSES_VIEW,
+        BARISTA_KEPT: BARISTA_VIEW,
+    }
+    for view_id, code in ids.items():
+        view, said = kept[code], ok(here, "show", view_id)
+        assert f"shows: {view['shows']}\n" in said and view["element"] in said
+        assert f"kept from: {view['kept']['came_from']}\n" in said
+        assert ("a kept view, retired" in said) == (view["kept"]["retired"] is not None)
+        barred = re.findall(r"no new sketch may place it: (.*)", said)
+        assert barred == ([view["kept"]["barred"]] if view["kept"]["barred"] else [])
+        assert code in held["elements"][view["element"]]["views"]
+        assert view["states"] or code != EVENING_VIEW
+    assert kept[BARISTA_VIEW]["shows"] == "Behind the counter"
+    assert kept[EVENING_VIEW]["changed_from"] == [STAND_VIEW]
+    assert held["views"][STAND_VIEW]["changed_into"] == [EVENING_VIEW]
+    assert "el-005-price-board" in kept[EVENING_VIEW]["kept"]["barred"]
+    assert kept[HOUSES_VIEW]["kept"]["retired"]["why"] == TOO_LOW
+    assert held["frames"].keys() >= kept.keys()
+
+
+def test_the_history_tells_what_was_decided_of_each_kept_view(here: World) -> None:
+    with_views_kept(here)
+    ok(here, "confirm", BARISTA_KEPT, "--because", "They show enough", DECIDED)
+    events = document_of(here)["events"]
+    assert [each["at"] for each in events] == sorted(each["at"] for each in events)
+    told = [(each["what"], each["why"]) for each in events if each["about"] == BARISTA_VIEW]
+    assert told == [
+        ("kept", None),
+        ("retired", "They sit now"),
+        ("taken-up", "They stand after all"),
+        ("corrected", None),
+        ("broken", "The counter hides them"),
+        ("confirmed", "They show enough"),
+    ]
+    [corrected] = [each for each in events if each["what"] == "corrected"]
+    assert corrected["changes"] == [
+        {"field": "shows", "was": "As drawn 3", "now": "Behind the counter"}
+    ]
+    [houses] = [each for each in events if (each["about"], each["what"]) == (HOUSES_VIEW, "kept")]
+    assert (houses["by"], set(houses["concerns"])) == (pd.PERSON, {HOUSES_VIEW, HOUSES, SKETCH})
+
+
+@pytest.mark.parametrize("kept", [False, True])
+def test_what_needs_a_look_is_what_status_lists(here: World, kept: bool) -> None:
+    if kept:
+        with_views_kept(here)
     listed = ok(here, "status").partition("needs a look:\n")[2]
     held = document_of(here)
     lines = [
         f"{each['id']}  {each['kind']}: {'; '.join(each['reasons'])}" for each in held["looks"]
     ]
     assert lines == [each.strip() for each in listed.splitlines()]
-    assert [each["id"] for each in held["looks"]] == [EXPERIENCE, SKETCH]
+    views = [STAND_KEPT, BARISTA_KEPT] if kept else []
+    assert sorted(each["id"] for each in held["looks"]) == sorted([EXPERIENCE, *views, SKETCH])
     assert held["others"].keys() == {EXPERIENCE, FACTOR, POINT}
 
 
@@ -589,6 +708,7 @@ def left(page: Any) -> list[Any]:
 def test_every_link_leads_to_what_it_names_and_everything_is_reached(
     opens: Opens, here: World
 ) -> None:
+    with_views_kept(here)
     held = document_of(here)
     page = opens()
     walk = """async () => {
@@ -634,6 +754,85 @@ def test_a_view_plays_and_changes_state_from_the_page_and_by_itself(opens: Opens
     page.ask(PRESS, "serving")
     until(page, f"() => ({PRESSED})() === 'closed'")
     assert page.messages == [] and left(page) == []
+
+
+def test_an_elements_page_shows_its_kept_views_playing_then_the_retired_ones_and_why(
+    opens: Opens, here: World
+) -> None:
+    with_views_kept(here)
+    page = opens(STAND, (1400, 3000))
+    until(page, f"() => ({FRAMES})() >= 2")
+    page.wait(0.5)
+    cards = """() => [...document.querySelectorAll('main section')].filter(each => each.querySelector('.card'))
+      .map(each => [each.querySelector('h2').textContent, ...[...each.querySelectorAll('h3 a')].map(a => a.hash.slice(1))])"""  # noqa: E501 - a script, a step to a line
+    assert page.ask(cards) == [
+        ["Its kept views", EVENING_VIEW],
+        ["Its views nobody kept", STAND_VIEW],
+    ]
+    page.ask(PRESS, "serving")
+    until(page, f"() => ({PRESSED})() === 'serving'")
+    until(page, f"() => ({PRESSED})() === 'closed'")  # It closes by itself, and says so.
+
+    page.ask("at => { location.hash = at; }", HOUSES)
+    until(page, f"() => location.hash === '#{HOUSES}'")
+    assert page.ask(cards) == [["Its retired views", HOUSES_VIEW]]
+    retired = page.ask("() => document.querySelector('.card').innerText")
+    assert f"by {pd.PERSON} · why: {TOO_LOW}" in retired
+    assert page.messages == [] and left(page) == []
+
+
+def test_a_kept_view_leads_to_its_sketches_and_the_views_it_came_from_and_led_to(
+    opens: Opens, here: World
+) -> None:
+    with_views_kept(here)
+    page = opens(STAND_KEPT)  # Its own id leads there too, as its code does.
+    until(page, f"() => ({HEADING})().includes('{EVENING_VIEW}')")
+    leads = """() => [...document.querySelectorAll('main .facts a, main section a')]
+      .map(a => a.hash.slice(1))"""
+    assert {V2, STAND, AGAIN, STAND_VIEW} <= set(page.ask(leads))
+    assert STAND_KEPT in page.ask(WORDS)
+    page.ask("at => { location.hash = at; }", STAND_VIEW)
+    until(page, f"() => location.hash === '#{STAND_VIEW}'")
+    assert {V1, EVENING_VIEW} <= set(page.ask(leads))
+
+
+def test_a_kept_view_that_needs_a_look_is_marked_with_why_wherever_it_appears(
+    opens: Opens, here: World
+) -> None:
+    with_views_kept(here)
+    page = opens(BARISTA)
+    marked = """at => [...document.querySelectorAll('main .tag.look')]
+      .filter(each => each.parentElement.querySelector(`a[href="#${at}"]`) || each.closest('h1')).map(each => each.title)"""  # noqa: E501 - a script, a step to a line
+    why = "The counter hides them"
+    for at in (BARISTA, SKETCH, "history", "looks", ""):
+        page.ask("at => { location.hash = at; }", at)
+        until(page, "at => location.hash.slice(1) === at", at)
+        page.wait(0.1)
+        assert any(why in each for each in page.ask(marked, BARISTA_VIEW)), at
+    for at in (BARISTA, BARISTA_VIEW, "looks"):
+        page.ask("at => { location.hash = at; }", at)
+        until(page, "at => location.hash.slice(1) === at", at)
+        page.wait(0.1)
+        assert why in page.ask("() => document.querySelector('main .reasons, .looks').innerText")
+    assert page.messages == []
+
+
+def test_the_history_shows_a_view_kept_retired_and_taken_up_again(
+    opens: Opens, here: World
+) -> None:
+    with_views_kept(here)
+    page = opens("history", (1400, 3000))
+    until(page, f"() => ({HEADING})() === 'History'")
+    said = page.ask(WORDS)
+    for each in (
+        "View kept: street houses: As drawn 1",
+        "View retired: street houses: As drawn 1",
+        "View taken up again: barista: Behind the counter",
+        "View corrected, what it shows: barista",
+        "View marked as broken by a change: barista",
+    ):
+        assert each in said
+    assert f"why: {TOO_LOW}" in said and page.messages == []
 
 
 def test_a_state_picked_before_its_drawing_is_there_is_shown_once_it_is(opens: Opens) -> None:

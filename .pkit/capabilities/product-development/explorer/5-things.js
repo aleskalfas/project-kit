@@ -20,7 +20,7 @@ function partTree(parts, at = 0, depth = 0) {
     const part = parts[at++], inside = [];
     if (parts[at]?.depth > depth) { const [tree, on] = partTree(parts, at, depth + 1); inside.push(tree); at = on; }
     const frame = depth === 0 && part.frame;
-    items.push(h('li', {}, frame && h('span', { class: 'aside' }, `frame ${frame}: `), link(part.element, plain(part.name)), part.view && h('span', { class: 'aside' }, ' drawn by ', h('a', { href: `#${part.view}` }, part.view)), inside));
+    items.push(h('li', {}, frame && h('span', { class: 'aside' }, `frame ${frame}: `), link(part.element, plain(part.name)), part.view && h('span', { class: 'aside' }, ' drawn by ', h('a', { href: `#${part.view}` }, part.view), ...tags(part.view)), inside));
   }
   return [h('ul', { class: 'tree' }, items), at];
 }
@@ -31,7 +31,12 @@ function above(id) {
   for (let at = elements[id].container; at && !seen.has(at); at = elements[at]?.container) { chain.unshift(at); seen.add(at); }
   return chain;
 }
-const viewCard = id => h('article', { class: 'card' }, h('h3', {}, link(id, capital(views[id].shows || 'With no words for what it shows'))), viewFrame(id));
+const viewCard = id => h('article', { class: 'card' }, h('h3', {}, link(id, capital(views[id].shows || 'With no words for what it shows'))), viewFrame(id),
+  views[id].kept?.retired && h('p', {}, 'Retired ', decided(views[id].kept.retired)), lookOf.has(id) && reasons(id));
+/* those the person kept, which all hold at once, those they retired, and those nobody kept */
+const isIn = { 'Its kept views': kept => kept && !kept.retired, 'Its retired views': kept => kept?.retired, 'Its views nobody kept': kept => !kept };
+const viewsOf = codes => Object.entries(isIn).map(([name, is]) => [name, codes.filter(code => is(views[code].kept))]).filter(([, found]) => found.length)
+  .map(([name, found]) => section(name, h('div', { class: 'cards' }, found.map(viewCard))));
 /* a sketch by its latest version, and an earlier version by its own */
 const place = ({ version, latest, parts }) => [link(latest ? versions.get(version).sketch : version), !latest && ' an earlier version', h('span', { class: 'aside' }, ' as ', joined(parts.map(cited)))];
 
@@ -44,8 +49,8 @@ function elementPage(id) {
       ['Contained by', it.container && link(it.container)], ['Contains', links(it.contains)],
       ['Mark', it.mark === 'scene' ? 'scene, what is shown around the product' : 'product, a piece of what the product is'],
       ['Stands for', it.stands_for_id ? link(it.stands_for_id) : it.stands_for], ['Was called', it.former_names.map(plain).join(', ')]]),
-    section('Its views', it.views.length ? h('div', { class: 'cards' }, it.views.map(viewCard))
-      : none(drawnIn ? 'No view draws it alone. The sketches below show it inside the view of another element.' : 'No sketch has drawn it yet.')),
+    it.views.length ? viewsOf(it.views)
+      : section('Its views', none(drawnIn ? 'No view draws it alone. The sketches below show it inside the view of another element.' : 'No sketch has drawn it yet.')),
     section('Shown by', drawnIn ? list(it.shown_in.map(place)) : none('No sketch shows it.')),
     section('Behaviour notes that name it', it.notes.length ? it.notes.map(each => {
       const also = requests[each.request].notes[each.at].elements.filter(named => named !== id), drawn = drawing(each);
@@ -82,11 +87,15 @@ function sketchPage(id, at) {
 
 /* ---- a view ---- */
 function viewPage(id) {
-  const it = views[id];
+  const it = views[id], kept = it.kept, stands = [...it.places.map(({ version, part }) => [version, part]), ...it.held_in.map(({ view, part }) => [view, part])];
   return [
-    heading(id), viewFrame(id),
-    facts([['A view of', link(it.element)], ['What it shows', it.shows], ['What nobody described', it.undescribed.join(', ')], ['Drawn for', it.request && link(it.request)], ['Drawn following', links(it.follows)], ['Changed from', links(it.changed_from)]]),
-    section('Where it stands', list(it.places.map(({ version, part }) => [link(version), h('span', { class: 'aside' }, ' as ', cited(part))]))),
+    heading(id), look(id), kept?.retired && h('div', { class: 'box' }, h('h2', {}, 'Retired'), h('p', {}, decided(kept.retired))), viewFrame(id),
+    facts([['A view of', link(it.element)], ['What it shows', it.shows], ['What nobody described', it.undescribed.join(', ')], ['Drawn for', it.request && link(it.request)], ['Drawn following', links(it.follows)], ['Changed from', links(it.changed_from)],
+      ['Followed by', links(it.followed_by)], ['Changed into', links(it.changed_into)],
+      ['Kept as', kept && h('code', {}, kept.id)], ['Kept from', kept?.came_from && (has(kept.came_from) ? link(kept.came_from) : h('code', {}, kept.came_from))],
+      ['No new sketch may place it', kept?.barred && said(kept.barred)]]),
+    section('Where it stands', stands.length ? list(stands.map(([at, part]) => [link(at), h('span', { class: 'aside' }, ' as ', cited(part))])) : none('Nothing here places it.')),
+    kept && history(id),
   ];
 }
 

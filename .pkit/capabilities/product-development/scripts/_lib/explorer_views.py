@@ -1,22 +1,43 @@
 """The views of a product as the sketch explorer shows them, as plain values (product-development
-DEC-008 points 1 and 8): each by its code, with what its sketcher told of it, every place it stands
-in, and the page of the frame it is shown in."""
+DEC-008 points 1, 3, 7 and 8): each by its code, those a sketch places and those the person kept,
+retired ones among them. Each has what it was told to show, by the person where they kept it and
+else by its sketcher; the views it was drawn from and those drawn from it; every place it stands in;
+what the person decided of it; and the page of the frame it is shown in."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
-from _lib import elements, explorer_frames, ids, shaping, sketch_folder, sketches
+from _lib import (
+    drawn_on,
+    element_values,
+    elements,
+    explorer_frames,
+    ids,
+    kept_views,
+    may_stand,
+    shaping,
+    sketch_folder,
+    sketches,
+)
 from _lib import sketch_requests as requests
-from _lib.explorer_sketches import Version
+from _lib.drawn_on import Known
+from _lib.element_values import Element
+from _lib.explorer_sketches import Version, decided
+from _lib.kept_pages import KeptPages
+from _lib.kept_views import View
 from _lib.model import Holdings
 from _lib.reading import as_list, as_mapping, as_text
 
 #: Where a version stands whose file gives no moment that can be read: before all that do.
 _UNDATED = datetime.min.replace(tzinfo=timezone.utc)
+
+#: How a view leads to each that was drawn from it, by how that one names it.
+_DRAWN_FROM_IT = {"follows": "followed_by", "changed_from": "changed_into"}
 
 
 @dataclass
@@ -28,68 +49,135 @@ class Shown:
     frames: dict[str, str] = field(default_factory=dict)
 
 
-def of_product(held: Holdings, product: str, versions: Iterable[Version]) -> Shown:
-    """The views of `product` that `versions`, those of its sketches, each sketch's latest first,
-    place."""
+@dataclass(frozen=True)
+class _Named:
+    """The ids of the elements and of the requests, by the numbers a view's code gives."""
+
+    elements: Mapping[int, str]
+    requests: Mapping[int, str]
+
+
+def of_product(root: Path, held: Holdings, product: str, versions: Iterable[Version]) -> Shown:
+    """The views of `product`, held in the project at `root`: those that `versions`, its sketches',
+    each sketch's latest first, place, and those kept."""
     shown = Shown()
     every = list(versions)
-    of_number = elements.ids_by_number(held, product)
-    drawn_for = {
+    of_requests = {
         numbered.number: request_id
         for request_id in requests.of_product(held, product)
         if (numbered := ids.read_numbered(request_id)) is not None
     }
+    named = _Named(elements.ids_by_number(held, product), of_requests)
+    known = drawn_on.known(held, product)
+    tree = element_values.of_product(held, product)
     for version in every:
-        _take_views(shown, version, of_number, drawn_for)
+        _take_placed(shown, version, named)
+    for view in known.kept.values():
+        _take_kept(shown, view, known, tree, named)
+    _lead_on(shown.views)
+    pages = KeptPages(root, known.kept)
+    for code in known.kept:
+        _give(shown, code, explorer_frames.kept(pages, code))
     for version in sorted(every, key=_when_saved, reverse=True):
         _draw(shown, version)
     shown.views = dict(sorted(shown.views.items()))
     return shown
 
 
-def _take_views(
-    shown: Shown, version: Version, of_number: Mapping[int, str], drawn_for: Mapping[int, str]
-) -> None:
+# --- what is said of a view -----------------------------------------------------------------------
+
+
+def _take_placed(shown: Shown, version: Version, named: _Named) -> None:
     """Take in the views `version` places: where each stands there, and what its sketcher told of
     it."""
     told = as_mapping(version.data.get(sketches.VIEWS))
     for part in sketches.parts(version.data):
         if part.view is None:
             continue
-        view = shown.views.get(part.view)
-        if view is None:
-            view = shown.views[part.view] = _view(part, of_number, drawn_for)
+        view = _entry(shown, part.view, part.element, named)
         view["places"].append({"version": version.cited, "part": part.cited})
         for key, value in _told(as_mapping(told.get(part.view))).items():
             view[key] = view[key] or value
 
 
-def _view(
-    part: sketches.Part, of_number: Mapping[int, str], drawn_for: Mapping[int, str]
-) -> dict[str, Any]:
-    """The view `part` holds, as its code tells it: its element, and the request it was drawn
-    for."""
-    code = ids.read_view_code(part.view or "")
+def _take_kept(
+    shown: Shown, view: View, known: Known, tree: Mapping[int, Element], named: _Named
+) -> None:
+    """Take in the kept view `view`, whose file's words hold over its sketcher's (DEC-008 point 3),
+    and where the views inside it stand there."""
+    entry = _entry(shown, view.code, None, named)
+    entry |= {**_told(view.data), "kept": _kept(view, known, tree)}
+    for part in sketches.parts(view.data):
+        if part.view is not None and part.view != view.code:
+            inside = _entry(shown, part.view, part.element, named)
+            inside["held_in"].append({"view": view.code, "part": part.cited})
+
+
+def _kept(view: View, known: Known, tree: Mapping[int, Element]) -> dict[str, Any]:
+    """What the file of the kept view `view` says of it alone, and why no new sketch may place it,
+    where that is so of one not retired."""
+    state = shaping.latest(view.data)
+    retired = decided(state.entry) if view.retired and state is not None else None
+    drawn = sketches.parts(view.data)
     return {
-        "element": of_number.get((code.element if code is not None else part.element) or 0),
-        "request": drawn_for.get(code.request) if code is not None else None,
-        **_told({}),
-        "states": [],
-        "state": "",
-        "ratio": None,
-        "places": [],
+        "id": str(view.id),
+        "came_from": as_text(view.data.get(kept_views.CAME_FROM)),
+        "retired": retired,
+        "barred": None if retired else may_stand.why_not(view.code, drawn, tree, known),
     }
+
+
+def _entry(shown: Shown, code: str, element: int | None, named: _Named) -> dict[str, Any]:
+    """What is `shown` of the view `code`, begun where nothing is yet with what its code tells: its
+    element, or the one numbered `element` where the code cannot be read, and the request it was
+    drawn for."""
+    if code not in shown.views:
+        read = ids.read_view_code(code)
+        shown.views[code] = {
+            "element": named.elements.get((read.element if read is not None else element) or 0),
+            "request": named.requests.get(read.request) if read is not None else None,
+            "kept": None,
+            **_told({}),
+            **{key: [] for key in _DRAWN_FROM_IT.values()},
+            "states": [],
+            "state": "",
+            "ratio": None,
+            "places": [],
+            "held_in": [],
+        }
+    return shown.views[code]
 
 
 def _told(words: Mapping[str, Any]) -> dict[str, Any]:
-    """What a sketcher told of a view: what it shows, what of that nobody described, and the views
-    it was drawn from."""
+    """What is told of a view: what it shows, what of that nobody described, and the views it was
+    drawn from."""
+    came_from = kept_views.came_from(words)
     return {
         "shows": as_text(words.get(sketch_folder.SHOWS)),
         "undescribed": as_list(words.get(sketch_folder.UNDESCRIBED)),
-        "follows": as_list(words.get(sketch_folder.FOLLOWS)),
-        "changed_from": as_list(words.get(sketch_folder.CHANGED_FROM)),
+        "follows": list(came_from.follows),
+        "changed_from": list(came_from.changed_from),
     }
+
+
+def _lead_on(views: Mapping[str, dict[str, Any]]) -> None:
+    """Have each of `views` name those that were drawn from it."""
+    for code, view in sorted(views.items()):
+        for key, back in _DRAWN_FROM_IT.items():
+            for each in view[key]:
+                if each in views:
+                    views[each][back].append(code)
+
+
+# --- its drawing ----------------------------------------------------------------------------------
+
+
+def _give(shown: Shown, code: str, drawn: explorer_frames.View | None) -> None:
+    """Give the view `code` the drawing `drawn`, where there is one."""
+    if drawn is not None:
+        entry = {"states": list(drawn.states), "state": drawn.state, "ratio": drawn.ratio}
+        shown.views[code] |= entry
+        shown.frames[code] = drawn.page
 
 
 def _when_saved(version: Version) -> datetime:
@@ -105,9 +193,4 @@ def _draw(shown: Shown, version: Version) -> None:
         return
     for each in explorer_frames.views(version.page):
         if each.code in shown.views and each.code not in shown.frames:
-            shown.views[each.code] |= {
-                "states": list(each.states),
-                "state": each.state,
-                "ratio": each.ratio,
-            }
-            shown.frames[each.code] = each.page
+            _give(shown, each.code, each)

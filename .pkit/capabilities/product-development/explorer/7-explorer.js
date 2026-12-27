@@ -1,8 +1,8 @@
 /* ---- the list beside every page, and finding in it ---- */
 const groups = document.querySelector('.groups'), find = document.querySelector('#find'), found = document.querySelector('.found'), main = document.querySelector('main');
-const searched = id => [label(id), shortOf(id), ...(elements[id]?.former_names || []).map(plain), (sketches[id] || requests[id])?.question || ''].join(' ').toLowerCase();
+const searched = id => [label(id), short(id), views[id]?.kept?.id || '', ...(elements[id]?.former_names || []).map(plain), (sketches[id] || requests[id])?.question || ''].join(' ').toLowerCase();
 const item = (id, inside = []) => h('li', { 'data-find': searched(id) },
-  h('a', { href: `#${id}`, class: elements[id]?.retired ? 'old' : '' }, h('span', {}, label(id)), lookOf.has(id) && h('i', { class: 'dot', title: 'needs a look' }, h('span', { class: 'unseen' }, 'needs a look')), code(id)),
+  h('a', { href: `#${id}`, class: elements[id]?.retired || views[id]?.kept?.retired ? 'old' : '' }, h('span', {}, label(id)), lookOf.has(id) && h('i', { class: 'dot', title: 'needs a look' }, h('span', { class: 'unseen' }, 'needs a look')), code(id)),
   inside.length > 0 && h('ul', {}, inside));
 const branch = ({ id, inside }) => item(id, inside.map(branch));
 const itemsOf = kind => Object.keys(kind).map(id => item(id));
@@ -40,7 +40,7 @@ function pageAt(at) {
 }
 function show(moved) {
   forgetFrames();
-  const at = address(), [inside, name] = pageAt(at), here = `#${versions.get(at)?.sketch || at}`;
+  const at = keyOf(address()), [inside, name] = pageAt(at), here = `#${versions.get(at)?.sketch || at}`;
   main.replaceChildren(h('div', {}, inside));
   document.title = `${capital(name)} · Sketch explorer`;
   for (const each of document.querySelectorAll('.list [aria-current], .overviews [aria-current]')) each.removeAttribute('aria-current');

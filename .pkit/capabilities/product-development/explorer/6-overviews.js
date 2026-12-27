@@ -2,7 +2,7 @@
 const title = text => h('div', { class: 'heading' }, h('h1', {}, text));
 const lead = words => h('p', { class: 'lead' }, words);
 const looksPage = () => [title('What needs a look'), data.looks.length
-  ? [lead(said('Each of these rests on something that changed since. They stand in the order `pkit product status` gives.')), h('ol', { class: 'looks' }, data.looks.map(each => h('li', {}, h('h2', {}, `${capital(each.kind)}: `, link(each.id)), reasons(each.id))))]
+  ? [lead(said('Each of these rests on something that changed since. They stand in the order `pkit product status` gives.')), h('ol', { class: 'looks' }, data.looks.map(each => h('li', {}, h('h2', {}, `${capital(each.kind)}: `, link(each.id)), reasons(keyOf(each.id)))))]
   : lead('Nothing does.')];
 const historyPage = () => [title('History'), events.length ? timeline(events) : lead('Nothing has happened yet.')];
 

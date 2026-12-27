@@ -7,12 +7,12 @@
 # ///
 """product-development capability — explore, `pkit product explore [<product>]`: the sketch
 explorer, one page a person opens to walk through everything a product's sketches are made of: its
-element tree, each element with its words, its views, playing and in each state they declare, and
-the sketches, requests, behaviour notes, shaping points and product choices that show or name it;
-each sketch with every version; what happened, in order; and what needs a look, as `status` lists
-it (DEC-007 points 3 to 6; DEC-008 point 1). It writes the page into the agent workspace and nothing
-into the product's folder, and opens it in the browser the person uses for pages, or says where it
-lies."""
+element tree, each element with its words, its views, playing and in each state they declare, those
+the person kept first and those they retired with why, and the sketches, requests, behaviour notes,
+shaping points and product choices that show or name it; each sketch with every version; what
+happened, in order; and what needs a look, as `status` lists it (DEC-007 points 3 to 6; DEC-008
+points 1, 3 and 7). It writes the page into the agent workspace and nothing into the product's
+folder, and opens it in the browser the person uses for pages, or says where it lies."""
 
 from __future__ import annotations
 
