@@ -42,7 +42,7 @@ def _place(code: str, picture: Mapping[str, Any], given: list[Any]) -> str:
     if removed := project_pictures.removal(picture):
         return removed
     if picture.get(field_pictures.IN_PROJECT) is not True:
-        return "on the computer its research ran on alone"
+        return "not in the project, on the computer its research ran on"
     for each in reversed(given):
         if code in as_list(as_mapping(each).get("pictures")):
             return f"in the project, on the yes of {each.get('by', '')}, {each.get('on', '')}"
