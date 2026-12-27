@@ -809,6 +809,8 @@ def test_a_kept_view_that_needs_a_look_is_marked_with_why_wherever_it_appears(
         until(page, "at => location.hash.slice(1) === at", at)
         page.wait(0.1)
         assert any(why in each for each in page.ask(marked, BARISTA_VIEW)), at
+    dot = f"() => document.querySelector('.list a[href=\"#{BARISTA_VIEW}\"] .dot').title"
+    assert why in page.ask(dot)
     for at in (BARISTA, BARISTA_VIEW, "looks"):
         page.ask("at => { location.hash = at; }", at)
         until(page, "at => location.hash.slice(1) === at", at)

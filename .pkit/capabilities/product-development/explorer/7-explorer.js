@@ -2,7 +2,7 @@
 const groups = document.querySelector('.groups'), find = document.querySelector('#find'), found = document.querySelector('.found'), main = document.querySelector('main');
 const searched = id => [label(id), short(id), views[id]?.kept?.id || '', ...(elements[id]?.former_names || []).map(plain), (sketches[id] || requests[id])?.question || ''].join(' ').toLowerCase();
 const item = (id, inside = []) => h('li', { 'data-find': searched(id) },
-  h('a', { href: `#${id}`, class: elements[id]?.retired || views[id]?.kept?.retired ? 'old' : '' }, h('span', {}, label(id)), lookOf.has(id) && h('i', { class: 'dot', title: 'needs a look' }, h('span', { class: 'unseen' }, 'needs a look')), code(id)),
+  h('a', { href: `#${id}`, class: elements[id]?.retired || views[id]?.kept?.retired ? 'old' : '' }, h('span', {}, label(id)), lookOf.has(id) && h('i', { class: 'dot', title: `needs a look: ${whyLook(id)}` }, h('span', { class: 'unseen' }, 'needs a look')), code(id)),
   inside.length > 0 && h('ul', {}, inside));
 const branch = ({ id, inside }) => item(id, inside.map(branch));
 const itemsOf = kind => Object.keys(kind).map(id => item(id));
