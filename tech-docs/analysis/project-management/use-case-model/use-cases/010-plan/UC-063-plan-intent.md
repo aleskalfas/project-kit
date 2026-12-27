@@ -45,6 +45,8 @@ pkit:
         - project-management:DEC-060
         - project-management:DEC-066#2
         - project-management:DEC-061#6
+        - software-engineering:DEC-020#1
+        - software-engineering:DEC-020#5
         - COR-013
         - COR-017
         - COR-024
@@ -113,6 +115,10 @@ pkit:
   The agent walks what the data point holds, and names each such source, or says that the backbone listed none. The gaps it finds are shown as possible ones ([DEC-054 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-054-use-case-validation.md#3-the-states-the-rule-distinguishes) and [point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-054-use-case-validation.md#5-the-planning-step)).
 - **4a.** The data point holds no entry, and the plan builds work that touches what users do. The plan opens with a [Task](../../../glossary.md#term-task--task) to describe what users do with the software, and only that work depends on it ([DEC-054 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-054-use-case-validation.md#5-the-planning-step)).
 - **4b.** The planner declined that Task earlier the same day, in this checkout. The agent leaves it out, and says when it was declined ([DEC-054 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-054-use-case-validation.md#5-the-planning-step)).
+- **4c.** The Tasks would share a choice that replaces a settled one, such as another database. The choice counts as one nothing settles yet, and the batch plan files the [foundation](../../../glossary.md#term-foundation--foundation) as in step 4 ([DEC-060 point 1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#1-a-choice-that-tasks-would-share-and-nothing-settles-calls-for-a-foundation)).
+- **6a.** The [project](../../../../core/glossary.md#term-project--project) has software-engineering installed. The batch plan then carries the line `Design brief: yes`, or `Design brief: no, because …` with its reason. The planner may ask the agent to turn a no into a yes ([software-engineering's DEC-020 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#1-which-work-takes-a-brief)). The line says yes in two cases:
+  - **A choice the whole software rests on is open,** such as its framework, and the Tasks would share it. The foundation's first Task writes one [decision record](../../../../core/glossary.md#term-decision-record--decision-record) that holds each such choice. The agent plans the slices only once the planner has accepted the record ([software-engineering's DEC-020 point 5](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-020-design-brief.md#5-the-person-accepts-it-at-every-level)).
+  - **The work replaces a choice such an accepted record holds.** A new record takes a Task of its own, and the Task that needs the new choice waits on that Task.
 - **7a.** The planner asks for edits to the plan. The agent drafts the plan again, and runs the [reviewers](../../../../core/glossary.md#term-reviewer--reviewer) again where the revision is not trivial. The path rejoins at step 6.
 - **7b.** The planner revises the Task of variant 4a away. Once the plan is approved, the agent keeps the decline with `pkit pm decline-use-case-task`, until the next day ([DEC-054 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-054-use-case-validation.md#5-the-planning-step)). The path goes on at step 8.
 - **7c.** The planner cancels the plan. The agent files nothing, and the use case ends ([DEC-029](../../../../../../.pkit/capabilities/project-management/decisions/DEC-029-project-manager-agent-shape.md)).
