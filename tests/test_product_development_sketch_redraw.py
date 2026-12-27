@@ -112,7 +112,7 @@ request: bike-repair--rq-002-again
 views:
   vw-002-el-002-a:
     shows: As before, with the new picker
-    follows: [vw-001-el-002-a]
+    changed-from: [vw-001-el-002-a]
   vw-002-el-003-a:
     shows: The soonest slot on top
     changed-from: [vw-001-el-003-a]
@@ -444,7 +444,7 @@ def test_a_view_that_shows_what_is_asked_changed_is_not_carried(here: World) -> 
     assert len(carried) == 2 and all("asks to be drawn anew" in said for said in carried)
     around = PAGE.replace(PICKER, NEW_PICKER)
     told = NEXT_BACK.replace("  vw-002-el-002-a:\n", "").replace(
-        "    shows: As before, with the new picker\n    follows: [vw-001-el-002-a]\n", ""
+        "    shows: As before, with the new picker\n    changed-from: [vw-001-el-002-a]\n", ""
     )
     [(_, said)] = found(here, around, told)
     assert "`vw-001-el-002-a`" in said and "asks to be drawn anew" in said
@@ -581,7 +581,7 @@ def test_a_save_adds_a_version_and_leaves_the_earlier_one_as_it_was(here: World)
         "vw-001-el-001-a": first["views"]["vw-001-el-001-a"],
         "vw-002-el-002-a": {
             "shows": "As before, with the new picker",
-            "follows": ["vw-001-el-002-a"],
+            "changed-from": ["vw-001-el-002-a"],
         },
         "vw-002-el-003-a": {
             "shows": "The soonest slot on top",

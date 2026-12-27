@@ -14,17 +14,19 @@
 names others, brings that request's annotations and every behaviour note of the sketch not set
 aside, each under its number, and gives each one added a number no request of the sketch used. What
 the sketch serves, its question and its kind stay those of its first request. Every view of the
-version redrawn stays unchanged, but for the elements --change and --afresh name. Where the sketch
+version redrawn stays unchanged, but for the elements --change and --afresh name, and those that may
+stand in no new version. A change starts from views of that version, or kept ones, retired or not.
+Where the sketch
 needs a look, the person says of each reason, by its name, whether the drawing changes for it or
 still holds. The style stays that version's, unless --new-style. It starts no sketcher.
 
 Refused, with nothing written: for a sketch the location does not hold or one set aside, a version
 that is not its latest, an element retired or not held, a note, brought or new, naming an element
-the request does not bring, an element to change with no words or no view of that version that shows
-it, a reason left unanswered, answered both ways or not there, one said to hold that no new version
-may show, one said to change the drawing for words of an element nothing is asked of, and
---new-style where the style did not change. The person's word: asked at a terminal, needed off
-one."""
+the request does not bring, an element to change with no words or no view that shows it, one each
+kept view of which is retired and of which the request says nothing, a reason left unanswered,
+answered both ways or not there, one said to hold that no new version may show, one said to change
+the drawing for what nothing is asked of, and --new-style where the style did not change. The
+person's word: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -37,8 +39,10 @@ from typing import Any
 from _lib import (
     acting,
     ids,
+    kept_views,
     kinds,
     recording,
+    sketch_anew_writes,
     sketch_redraw_writes,
     sketch_request_asking,
     sketch_request_writes,
@@ -48,7 +52,6 @@ from _lib import (
 )
 from _lib import sketch_requests as requests
 from _lib.acting import Context
-from _lib.reading import as_list
 from _lib.recording import Acted
 from _lib.shaping_writes import quoted
 from _lib.sketch_redraw_writes import ANSWERS
@@ -82,17 +85,7 @@ def parser() -> argparse.ArgumentParser:
         metavar="ID",
         help="Every element to draw, by its id, where that differs from the request before it.",
     )
-    made.add_argument(
-        "--change",
-        action="append",
-        nargs="+",
-        default=[],
-        metavar=("ELEMENT", "TEXT"),
-        help="An element whose drawing changes, by its id, then what changes, in your words, then "
-        "the code of each view of that version to start from, one at least, such as "
-        "`vw-001-el-004-a`; give it once for each element.",
-    )
-    made.add_argument(f"--{kinds.AFRESH.flag}", nargs="+", metavar="ID", help=kinds.AFRESH.asks)
+    sketch_request_asking.anew_flags(made, "of that version or kept")
     sketch_request_asking.mark_flags(made)
     made.add_argument(
         "--drop-annotation",
@@ -162,10 +155,11 @@ def _content(args: argparse.Namespace, acted: Acted, version: Mapping[str, Any])
         **sketch_request_writes.drawing(held, product, drawn),
     }
     brought = requests.brought(held, product, content)
-    changed = sketch_redraw_writes.changed(held, product, version, args.change, brought)
-    content |= {requests.CHANGED: changed} if changed else {}
+    known = sketch_anew_writes.Known(kept_views.of_product(held, product), version)
     given = kinds.AFRESH.given(args) or []
-    content |= sketch_redraw_writes.afresh(held, product, given, changed, brought)
+    content |= sketch_anew_writes.how_drawn(held, product, known, args.change, given, brought)
+    added = [each for each in kinds.DRAWS.ids(content) if not known.placed(each)]
+    sketch_anew_writes.has_a_view(held, product, added, content)
     answers = {answer: getattr(args, answer) for answer in ANSWERS}
     looks = sketch_redraw_writes.looks(held, product, sketch, answers, content)
     content |= {requests.LOOKS: looks} if looks else {}
@@ -186,7 +180,8 @@ def _question(acted: Acted, data: Mapping[str, Any], dropped: list[int], *, rest
     ]
     parts = [
         sketch_request_asking.drawing(acted.held, acted.product, data),
-        *_drawn_anew(data),
+        *sketch_request_asking.drawn_anew(data),
+        "every other view of that version unchanged",
         *_answers(data),
         *sketch_request_asking.annotated(requests.annotations(data)),
         *(f"annotation {each} dropped" for each in dropped),
@@ -200,16 +195,6 @@ def _question(acted: Acted, data: Mapping[str, Any], dropped: list[int], *, rest
     )
 
 
-def _drawn_anew(data: Mapping[str, Any]) -> Iterator[str]:
-    for one in requests.changed(data):
-        views = ", ".join(f"`{each}`" for each in as_list(one[requests.FROM]))
-        named = requests.CHANGES_ONE.said(one)
-        yield f"{named} changed from {views}, {quoted(one[requests.WORDS])}"
-    if kinds.AFRESH.ids(data):
-        yield f"drawing {kinds.AFRESH.said(data)} afresh"
-    yield "every other view of that version unchanged"
-
-
 def _answers(data: Mapping[str, Any]) -> Iterator[str]:
     said = {
         requests.CHANGES: "the drawing changes for",
@@ -218,7 +203,7 @@ def _answers(data: Mapping[str, Any]) -> Iterator[str]:
     for each in requests.looks(data):
         yield (
             f"{said[each[requests.ANSWER]]} "
-            f"`{requests.reason_name(each[requests.OF], each.get(requests.NUMBER))}`"
+            f"`{requests.reason_name(each[requests.OF], requests.about(each))}`"
         )
 
 

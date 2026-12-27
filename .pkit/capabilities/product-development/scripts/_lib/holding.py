@@ -72,10 +72,10 @@ def _as_renamed(finding: Finding, renamed: Mapping[str, str]) -> Finding:
 def _staged(
     files: Files, into: Path, laid: Mapping[str, str | bytes], gone: Collection[str] = ()
 ) -> Path:
-    """A copy, at `into`, of the location's YAML files, its Markdown copies, its sketches' pages,
-    its reports' pictures and the configuration, those `gone` names left out, with `laid` laid over
-    it. A hidden file, such as one a write cut short left, is left out, as every command leaves
-    it."""
+    """A copy, at `into`, of the location's YAML files, its Markdown copies, the pages of its
+    sketches and kept views, its reports' pictures and the configuration, those `gone` names left
+    out, with `laid` laid over it. A hidden file, such as one a write cut short left, is left out,
+    as every command leaves it."""
     try:
         held = (
             listing.files(files.root, files.location)
@@ -89,7 +89,7 @@ def _staged(
         for rel in held
         if (
             rel.endswith((layout.SUFFIX, layout.COPY_SUFFIX))
-            or layout.is_sketch_page(rel)
+            or layout.is_page(rel)
             or layout.pictures_report(rel) is not None
         )
         and not listing.hidden(rel)

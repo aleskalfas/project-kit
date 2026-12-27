@@ -182,6 +182,26 @@ class Files:
         self.put_new(to, data)
         self.moved[rel] = to
 
+    def move_text(self, rel: str, to: str) -> None:
+        """Write the text of the file `rel` as it stands in the file `to`, such as the page of a
+        record that is renamed, and take `rel` away. Raises Refused where another file lies at `to`,
+        or `rel` cannot be read."""
+        if to == rel:
+            return
+        try:
+            text = (self.root / rel).read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise Refused(f"`{rel}` cannot be read: {exc}") from exc
+        self.put_new_text(to, text)
+        self.moved[rel] = to
+
+    def put_new_text(self, rel: str, text: str) -> None:
+        """Write a new file `rel` as the text `text`. Raises Refused where a file lies there
+        already."""
+        if os.path.lexists(self.root / rel) or rel in self.texts:
+            raise Refused(f"`{rel}` exists already, and holds something else: move it")
+        self.texts[rel] = text
+
     def put_text(self, rel: str, text: str) -> bool:
         """Write the file `rel` as the text `text`, such as a Markdown copy, unless it holds that
         text already. Returns whether it changes."""

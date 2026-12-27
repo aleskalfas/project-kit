@@ -1,17 +1,19 @@
 """What the commands that write a sketch request ask of the person alike (product-development
-DEC-007 point 5): the flags for its slug, its annotations and its behaviour notes, and the parts of
-the question that takes their yes, the elements it draws with those they bring, each annotation and
-each note in their words."""
+DEC-007 point 5; DEC-008 point 4): the flags for its slug, its annotations and its behaviour notes,
+and for the elements to be changed or drawn afresh, and the parts of the question that takes their
+yes, the elements it draws with those they bring, those drawn anew, each annotation and each note in
+their words."""
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from _lib import elements, ids, kinds
 from _lib import sketch_requests as requests
 from _lib.model import Holdings
+from _lib.reading import as_list
 from _lib.shaping_writes import quoted
 from _lib.writes import Refused
 
@@ -46,6 +48,22 @@ def mark_flags(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def anew_flags(parser: argparse.ArgumentParser, views: str) -> None:
+    """Add the flags that give the elements to be changed, each from some of `views`, and those to
+    be drawn afresh."""
+    parser.add_argument(
+        "--change",
+        action="append",
+        nargs="+",
+        default=[],
+        metavar=("ELEMENT", "TEXT"),
+        help="An element whose drawing changes, by its id, then what changes, in your words, then "
+        f"the code of each view to start from, one at least, {views}, such as `vw-001-el-004-a`; "
+        "give it once for each element.",
+    )
+    parser.add_argument(f"--{kinds.AFRESH.flag}", nargs="+", metavar="ID", help=kinds.AFRESH.asks)
+
+
 def slug(given: str) -> str:
     """`given`, where it is a slug. Raises Refused for one of another form."""
     if not ids.is_segment(given):
@@ -72,6 +90,17 @@ def drawing(held: Holdings, product: str, data: Mapping[str, Any]) -> str:
     ]
     bringing = f", and what they contain, {', '.join(contained)}" if contained else ""
     return f"drawing {kinds.DRAWS.said(data)}{bringing}"
+
+
+def drawn_anew(data: Mapping[str, Any]) -> Iterator[str]:
+    """Each element the request `data` asks to be changed or drawn afresh, as a question lists
+    it."""
+    for one in requests.changed(data):
+        views = ", ".join(f"`{each}`" for each in as_list(one[requests.FROM]))
+        named = requests.CHANGES_ONE.said(one)
+        yield f"{named} changed from {views}, {quoted(one[requests.WORDS])}"
+    if kinds.AFRESH.ids(data):
+        yield f"drawing {kinds.AFRESH.said(data)} afresh"
 
 
 def annotated(entries: Iterable[Mapping[str, Any]]) -> list[str]:

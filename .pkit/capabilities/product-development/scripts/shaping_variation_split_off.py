@@ -12,13 +12,14 @@ splits from its whole skeleton as it stands; one set aside, from its whole skele
 it was set aside, worked out from the states kept with their moments, so nothing the product settled
 or set aside since reaches the new product. The new product takes, all or none, as `splitting` says:
 that skeleton, renumbered as its own, each shaping point naming the one it came from; copies of the
-original's intended experience, qualities, factors and elements as they stand, the factors with no
-research file; a copy of how its sketches look, where the product has it, with the reference
-drawing; and the record of where it came from, `<new>--split-from`, all in its own folder with an
-evidence file of its own. The variation is marked split off, naming the new product, a final state,
-and both products' shaping copies are written. Refused for a variation the location does not hold,
-one folded in or split off, a new product's id of another form, and one the location holds or whose
-folder exists. The person's judgement: asked at a terminal, needed off one."""
+original's intended experience, qualities, factors, elements and kept views as they stand, the
+factors with no research file, each element with its number and each kept view with its page; a copy
+of how its sketches look, where the product has it, with the reference drawing; and the record of
+where it came from, `<new>--split-from`, all in its own folder with an evidence file of its own. The
+variation is marked split off, naming the new product, a final state, and both products' shaping
+copies are written. Refused for a variation the location does not hold, one folded in or split off,
+a new product's id of another form, and one the location holds or whose folder exists. The person's
+judgement: asked at a terminal, needed off one."""
 
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ from _lib import (
     shaping_writes,
     sketch_style,
     splitting,
+    view_writes,
     writes,
 )
 from _lib.acting import Context
@@ -106,6 +108,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         files.start(f"{folder}/{layout.EVIDENCE}", writes.EMPTY_EVIDENCE)
         for each in split.records:
             files.put_new(each.rel, each.data)
+        view_writes.copy_pages(files, held, product, split.views)
         styled = sketch_style.copied(files, product, new)
         if split.numbers:
             files.put(
@@ -130,8 +133,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             question=f"Split the variation `{args.id}`, "
             f"{shaping_writes.quoted(record.data.get(shaping.IDEA, ''))}, off as the product "
             f"`{new}`, because {shaping_writes.quoted(why)}? It takes the variation's whole "
-            f"skeleton{when}, and copies of the intended experience, the qualities, the factors "
-            f"and the elements of `{product}`, the factors' verdicts left behind"
+            f"skeleton{when}, and copies of the intended experience, the qualities, the factors, "
+            f"the elements and the kept views of `{product}`, the factors' verdicts left behind"
             + (", and of how its sketches look." if styled else "."),
             decided=args.person_decided,
         )

@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from tests import product_development_drawings as pdd
 from tests import product_development_world as pd
 from tests.product_development_world import DECIDED, World, ok, set_up_once, snapshot
 from tests.test_product_development_browser import let_run, shared_browser_in
@@ -284,6 +285,45 @@ def test_a_version_whose_page_is_gone_has_no_drawing_and_its_views_have_theirs(h
     assert [each["id"] for each in held["sketches"][SKETCH]["versions"]] == [V1, V2]
     assert V2 not in held["frames"] and V1 in held["frames"]
     assert STAND_VIEW in held["frames"] and held["views"][STAND_VIEW]["states"]
+
+
+# --- a view that stands in several sketches -------------------------------------------------------
+
+
+@set_up_once
+def with_a_knob_in_two_sketches(here: World) -> None:
+    """A knob drawn in a panel, kept, and placed in a second sketch at another size."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(browser, "KNOWN", ())
+        pdd.with_a_panel_drawn(here)
+        pdd.keeps(here, pdd.FIRST, (pdd.KNOB_A, "large"))
+        smaller = pdd.part("knob", pdd.KNOB_A).replace(
+            'width="200" height="100"', 'width="180" height="90"'
+        )
+        pdd.saves(here, pdd.asks(here, "second", [pdd.KNOB]), pdd.page(smaller), {})
+    pdd.retires(here, pdd.KNOB_KEPT)
+
+
+def test_a_view_in_several_sketches_has_its_drawing_from_the_latest_saved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = pd.world(tmp_path, monkeypatch)
+    with_a_knob_in_two_sketches(here)
+    lists = pd.LIB["explorer_document"]
+    held = pd.LIB["model"].read(here.root, pd.LOCATION)
+
+    found = lists.of(here.root, held, pdd.PRODUCT)
+
+    knob = found["views"][pdd.KNOB_A]
+    # Its frame is its size with 20 units around it: 180 by 90 in the second sketch.
+    assert knob["ratio"] == round(220 / 130, 4)
+    assert {each["version"] for each in knob["places"]} == {
+        f"{pdd.FIRST}--v1",
+        f"{pdd.SECOND}--v1",
+    }
+    # What needs a look for the retired view is named, though the page has no place for it yet.
+    assert found["looks"][0]["reasons"][0].startswith(f"`{pdd.KNOB_KEPT}` was retired")
+    assert found["others"][pdd.KNOB_KEPT]["state"] == "retired"
 
 
 # --- what the page holds, beside what the other commands say --------------------------------------

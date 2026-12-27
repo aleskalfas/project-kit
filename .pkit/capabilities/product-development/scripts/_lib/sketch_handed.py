@@ -1,7 +1,8 @@
 """What a sketcher hands a command for a request (product-development DEC-007 point 8), read alike
 by the check and the save: the request, which must be open and one a page can still be saved for;
 the latest start of a sketcher on it; what it asks, as the element tree now stands; the version it
-redraws, where it draws a sketch again; and the sketcher's folder. The request is the person's word,
+redraws, where it draws a sketch again; the pages of the product's kept views; and the sketcher's
+folder. The request is the person's word,
 and the folder and the earlier version's page are data."""
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import Any
 
 from _lib import (
     ids,
+    kept_views,
     recording,
     sketch_asked,
     sketch_before,
@@ -21,6 +23,7 @@ from _lib import (
     sketch_versions,
 )
 from _lib import sketch_requests as requests
+from _lib.kept_pages import KeptPages
 from _lib.model import Holdings, Record
 from _lib.sketch_asked import Asked
 from _lib.sketch_before import Before
@@ -44,12 +47,14 @@ class Request:
 @dataclass(frozen=True)
 class Handed:
     """A sketcher's `folder`, drawn for `request`, which `asked` for it, from what the latest
-    `start` on the request kept and, where it draws a sketch again, from the version `before`."""
+    `start` on the request kept, from the views `kept` and, where it draws a sketch again, from the
+    version `before`."""
 
     request: Request
     start: Mapping[str, Any]
     asked: Asked
     folder: Folder
+    kept: KeptPages
     before: Before | None = None
 
 
@@ -80,4 +85,5 @@ def read(root: Path, held: Holdings, drawn_for: Request, source: Path) -> Handed
     asked = sketch_asked.read(held, drawn_for.product, data)
     sketch = sketch_versions.redrawn(held, data)
     before = sketch_before.read(root, sketch) if sketch is not None else None
-    return Handed(drawn_for, starts[-1], asked, folder, before)
+    kept = KeptPages(root, kept_views.of_product(held, drawn_for.product))
+    return Handed(drawn_for, starts[-1], asked, folder, kept, before)

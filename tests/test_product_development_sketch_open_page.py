@@ -601,7 +601,7 @@ def test_a_view_drawn_anew_is_pictured_beside_the_one_of_the_version_redrawn(ope
     earlier = markup.read(page(part(view(BOX))))
     before = marks.read(earlier, marks.drawings(earlier)[0])
     new = [opening.NewView(anew, (CODE,))]
-    came = opens(page(part(view(BOX, code=anew))), new=new, before=before)
+    came = opens(page(part(view(BOX, code=anew))), new=new, elsewhere=[before])
     [beside] = [each for each in came.pictures if each.name == f"view-01-{anew}.png"]
     assert size_of(beside.png)[0] > 2 * 200
     assert came.could_not_be_pictured == ()

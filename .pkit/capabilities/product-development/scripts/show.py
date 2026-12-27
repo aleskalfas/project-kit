@@ -26,9 +26,11 @@ element tree; a sketch request, with what it asks for, the version it redraws am
 and each start of a sketcher on it (DEC-007 point 5), a product showing its open ones; or a sketch,
 with what it serves, its question, its behaviour notes, those set aside among them, its parts, what
 its views show and its versions, each reason it needs a look by the name a request that redraws it
-answers it by (DEC-007 point 6), a product listing its own; with who judged a record and when, where
-it is a judgement, whether it needs a look, and the person's confirmation that it still holds, or
-that a verdict does, where they gave one; read-only."""
+answers it by (DEC-007 point 6), a product listing its own; or a kept view, with its words, what it
+was drawn from, what shows it, whether a new sketch may place it and what the person decided of it,
+an element listing its own, kept and retired (DEC-008 point 7); with who judged a record and when,
+where it is a judgement, whether it needs a look, and the person's confirmation that it still holds,
+or that a verdict does, where they gave one; read-only."""
 
 from __future__ import annotations
 
@@ -43,6 +45,7 @@ from _lib import (
     field_picture_lines,
     fingerprint,
     ids,
+    kept_view_lines,
     kinds,
     layout,
     looks,
@@ -85,13 +88,16 @@ _WORDS = {
 
 
 def _element_lines(held: Holdings, element_id: str, record: Record) -> list[str]:
-    """What is said about the element `record`, then the sketches that show it."""
+    """What is said about the element `record`, then its kept views and the sketches that show
+    it."""
     said = element_lines.element_lines(held, element_id, record)
-    return [*said, *sketch_lines.showing_lines(held, str(record.data["id"]), "  ")]
+    current = str(record.data["id"])
+    views = kept_view_lines.of_element(held, current, "  ")
+    return [*said, *views, *sketch_lines.showing_lines(held, current, "  ")]
 
 
-#: How each kind of a product's shaping, an element, a sketch request and a sketch show, by their
-#: kind (DEC-006 points 2 to 6; DEC-007 points 4 to 6).
+#: How each kind of a product's shaping, an element, a sketch request, a sketch and a kept view
+#: show, by their kind (DEC-006 points 2 to 6; DEC-007 points 4 to 6).
 _LINES = {
     ids.SHAPING_POINT_NAMESPACE: shaping_lines.point_lines,
     ids.VARIATION_NAMESPACE: shaping_lines.variation_lines,
@@ -99,6 +105,7 @@ _LINES = {
     ids.ELEMENT_NAMESPACE: _element_lines,
     ids.SKETCH_REQUEST_NAMESPACE: sketch_request_lines.request_lines,
     ids.SKETCH_NAMESPACE: sketch_lines.sketch_lines,
+    ids.VIEW_NAMESPACE: kept_view_lines.view_lines,
 }
 
 
@@ -108,7 +115,7 @@ def parser() -> argparse.ArgumentParser:
         description="Show a principle, a product, its intended experience, a quality, a "
         "factor, a principle use, a product choice, an exploration, a research note, a "
         "report, a shaping point, a variation, where a product was split from, an element, a "
-        "sketch request or a sketch, with its support where it has one. Read-only.",
+        "sketch request, a sketch or a kept view, with its support where it has one. Read-only.",
     )
     made.add_argument(
         "id",
@@ -118,7 +125,8 @@ def parser() -> argparse.ArgumentParser:
         "`bike-repair--ex-002-battery-failures--01-roadside-repairs`, "
         "`bike-repair--sp-004-how-fast-we-arrive`, `bike-repair--va-002-cargo-bike-mechanic`, "
         "`bike-repair--el-004-spares-drawer`, an element's id read by its number, "
-        "`bike-repair--rq-001-booking-screen`, or `bike-repair--sk-001-booking-screen`.",
+        "`bike-repair--rq-001-booking-screen`, `bike-repair--sk-001-booking-screen`, or "
+        "`bike-repair--el-004-repair-van--vw-001-a-by-day`.",
     )
     made.add_argument(
         "--task",

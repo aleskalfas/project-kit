@@ -2,19 +2,21 @@
 from the page, its request and the request's latest start: a new sketch, with its id and its folder,
 or the next version of the one the request draws again, the version before it kept beside it as it
 was; the page with what the save puts in; the data file, whose parts and annotations are read back
-from that page; and the request, fulfilled. No act of a person's is among it: the person's words
-stay in the request, and what the sketcher tells of its views is kept as its own. `sketch_add` holds
-and writes it."""
+from that page, with the fingerprints of what it rests on; and the request, fulfilled. No act of a
+person's is among it: the person's words stay in the request, and what the sketcher tells of its
+views is kept as its own. `sketch_add` holds and writes it."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from _lib import (
+    drawn_on,
     fingerprint,
     ids,
+    kept_views,
     layout,
     numbering,
     shaping,
@@ -25,6 +27,7 @@ from _lib import (
     sketches,
 )
 from _lib import sketch_requests as requests
+from _lib.drawn_on import Drawing
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping
 from _lib.sketch_handed import Handed, Request
@@ -62,7 +65,7 @@ def _put_new(files: Files, held: Holdings, handed: Handed, opened: Opened, at: s
     sketch_id = ids.slugged_id(request.product, kind, number, str(data[requests.SKETCH_SLUG]))
     page = whole(handed)
     rel = layout.sketch_path(files.location, request.product, sketch_id)
-    drawn = _drawn(handed, page, opened, FIRST, at)
+    drawn = _drawn(held, handed, page, opened, FIRST, at)
     start = {"pkit_schema": layout.SKETCH, "schema_version": 1, "id": sketch_id}
     files.put_folder({layout.sketch_page_path(rel): page, rel: _with_version(start, drawn)})
     fulfil(files, request, sketch_id, FIRST, at)
@@ -83,7 +86,7 @@ def _put_next(
     page = whole(handed)
     files.put_text(layout.sketch_page_path(sketch.rel), page)
     told = as_mapping(latest.get(sketches.VIEWS))
-    drawn = _drawn(handed, page, opened, before + 1, at, told)
+    drawn = _drawn(held, handed, page, opened, before + 1, at, told)
     files.put(sketch.rel, _with_version(sketch.data, drawn))
     fulfil(files, handed.request, sketch_id, before + 1, at)
     return Made(sketch_id, before + 1, layout.sketch_page_path(sketch.rel))
@@ -98,6 +101,7 @@ class _Drawn:
 
 
 def _drawn(
+    held: Holdings,
     handed: Handed,
     page: str,
     opened: Opened,
@@ -118,17 +122,23 @@ def _drawn(
         **_as_opened(opened),
         sketches.PARTS: [each.as_data(_element_id(handed, each)) for each in parts],
         **_annotated(sketch_saved.annotations(marked)),
-        **_views(parts, handed.folder.hand_back, told or {}),
+        **_views(parts, handed, told or {}),
     }
-    return _Drawn(version, _rests_on(handed.start, parts))
+    return _Drawn(version, _rests_on(held, handed, version))
 
 
 def _with_version(data: Mapping[str, Any], drawn: _Drawn) -> dict[str, Any]:
-    """The sketch `data` with the version `drawn` as its latest, resting on what that rests on."""
+    """The sketch `data` with the version `drawn` as its latest, resting on what that rests on. A
+    mark of a break answered before stays so."""
+    before = as_list(as_mapping(data.get(fingerprint.RESTS_ON)).get(sketches.ANSWERED))
+    answered = list(dict.fromkeys([*before, *as_list(drawn.rests_on.get(sketches.ANSWERED))]))
     return {
         **data,
         sketches.VERSIONS: [*sketches.versions(data), drawn.version],
-        fingerprint.RESTS_ON: drawn.rests_on,
+        fingerprint.RESTS_ON: {
+            **drawn.rests_on,
+            **({sketches.ANSWERED: answered} if answered else {}),
+        },
     }
 
 
@@ -169,23 +179,33 @@ def _annotated(numbers: Sequence[int]) -> dict[str, Any]:
     return {requests.ANNOTATIONS: [{requests.NUMBER: each} for each in numbers]} if numbers else {}
 
 
-def _views(
-    parts: Sequence[Part], hand_back: Mapping[str, Any] | None, told: Mapping[str, Any]
-) -> dict[str, Any]:
-    """The sketcher's words for each view the `parts` hold: what it shows, the views it followed or
-    was changed from, and what it shows that nobody described (DEC-008, "Schemas"), a new view's
-    from the `hand_back` and a carried one's as `told` with the version before."""
-    drawn = dict.fromkeys(part.view for part in parts if part.view is not None)
-    words = {**told, **as_mapping((hand_back or {}).get(sketch_folder.VIEWS))}
+def _views(parts: Sequence[Part], handed: Handed, told: Mapping[str, Any]) -> dict[str, Any]:
+    """The sketcher's words for each view the `parts` hold that nobody kept: what it shows, the
+    views it followed or was changed from, and what it shows that nobody described (DEC-008,
+    "Schemas"), a new view's from the hand-back and a carried one's as `told` with the version
+    before. A kept one's are in its own file."""
+    shown = dict.fromkeys(part.view for part in parts if part.view is not None)
+    drawn = [code for code in shown if code not in handed.kept.views]
+    words = {**told, **as_mapping((handed.folder.hand_back or {}).get(sketch_folder.VIEWS))}
     kept = {code: words[code] for code in drawn if code in words}
     return {sketches.VIEWS: kept} if kept else {}
 
 
-def _rests_on(start: Mapping[str, Any], parts: Sequence[Part]) -> dict[str, Any]:
-    """The fingerprints `start` took: of what the request serves, none for the product as a whole,
-    and of each element `parts` show, held by its number (DEC-007 point 6; DEC-008 point 7)."""
-    shown = {part.element for part in parts}
+def _rests_on(held: Holdings, handed: Handed, version: Mapping[str, Any]) -> dict[str, Any]:
+    """The fingerprints of what `version` rests on, as each stood when the sketcher was started
+    (DEC-007 point 6; DEC-008 point 7): of what the request serves, none for the product as a whole;
+    of each element the version shows, held by its number; and of each kept view it rests on, or may
+    come to; and the marks of a break that the request answered."""
+    start = handed.start
+    drawn = drawn_on.drawing({sketches.VERSIONS: [version]})
+    shown = {part.element for part in drawn.parts}
     brought = map(as_mapping, as_list(start.get(requests.BROUGHT)))
+    answered = [
+        requests.about(each)
+        for each in requests.looks(handed.request.data)
+        if each.get(requests.OF) == requests.BROKEN
+    ]
+    views = _views_rested_on(held, handed, drawn, as_mapping(version.get(sketches.VIEWS)))
     return {
         **({requests.SERVED: start[requests.SERVED]} if requests.SERVED in start else {}),
         sketches.ELEMENTS: [
@@ -193,4 +213,27 @@ def _rests_on(start: Mapping[str, Any], parts: Sequence[Part]) -> dict[str, Any]
             for each in brought
             if each.get(requests.NUMBER) in shown
         ],
+        **({sketches.VIEWS: views} if views else {}),
+        **({sketches.ANSWERED: answered} if answered else {}),
     }
+
+
+def _views_rested_on(
+    held: Holdings, handed: Handed, drawn: Drawing, told: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """The fingerprint of each kept view that `drawn` rests on, or may come to, as it stood when the
+    sketcher was started. What each new view of it was drawn from is in `told`."""
+    begun = shaping.moment(handed.start.get(shaping.AT))
+    known = drawn_on.known(held, handed.request.product)
+    new = {code: kept_views.came_from(as_mapping(words)) for code, words in told.items()}
+    views = replace(known, line={**known.line, **new}).may_rest_on(drawn)
+    return [
+        {
+            sketches.VIEW: view.code,
+            sketches.FINGERPRINT: fingerprint.of_record(
+                ids.VIEW_NAMESPACE,
+                kept_views.as_of(view.data, begun) if begun is not None else view.data,
+            ).as_data(),
+        }
+        for view in views
+    ]

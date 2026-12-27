@@ -7,16 +7,15 @@ product's record or findings file outside its product's folder, a record naming 
 product, a study a research file or a research note names that the evidence file of the folder
 holding what it serves does not hold, and a research file, a findings file or a research note
 serving, or a record or a note set aside naming, a kind of record the location holds none of, which
-the core only warns of, and an exploration following a report or a lead that does not
-resolve; what a product's shaping holds broken (`shaping_checks`), what its element tree does
-(`element_checks`), what its sketch requests do (`sketch_request_checks`) what its saved
-sketches do, whose pages it reads (`sketch_saved_checks`), and what its field pictures do
-(`picture_checks`); and, as a warning,
-each judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
-product's shaping that differs from what it is generated from, or is missing (`copies`,
-`shaping_copy`). What is at risk, a factor's support and the findings taken against an earlier
-version are the status's, never the check's. Each finding's label is listed in the README's "The
-check"."""
+the core only warns of, and an exploration following a report or a lead that does not resolve; what
+a product's shaping holds broken (`shaping_checks`), what its element tree does (`element_checks`),
+what its sketch requests do (`sketch_request_checks`), what its saved sketches and kept views do,
+whose pages it reads (`sketch_saved_checks`, `kept_view_checks`), and what its field pictures do
+(`picture_checks`); and, as a warning, each judgement that needs a look (`looks`), and each Markdown
+copy of a report, an exploration or a product's shaping that differs from what it is generated from,
+or is missing (`copies`, `shaping_copy`). What is at risk, a factor's support and the findings taken
+against an earlier version are the status's, never the check's. Each finding's label is listed in
+the README's "The check"."""
 
 from __future__ import annotations
 
@@ -31,6 +30,8 @@ from _lib import (
     element_checks,
     elements,
     ids,
+    kept_view_checks,
+    kept_views,
     kinds,
     layout,
     listing,
@@ -64,6 +65,7 @@ _OF_PRODUCT = (
     *dict.fromkeys(ids.SLUGGED_KINDS.values()),
     ids.SPLIT_FROM_NAMESPACE,
     ids.ELEMENT_NAMESPACE,
+    ids.VIEW_NAMESPACE,
 )
 
 #: The kinds that keep some references below their top, each with how all it keeps are read.
@@ -71,6 +73,7 @@ _NESTED: Mapping[str, Callable[[Mapping[str, Any]], list[Reference]]] = {
     ids.ELEMENT_NAMESPACE: elements.references,
     ids.SKETCH_REQUEST_NAMESPACE: sketch_requests.references,
     ids.SKETCH_NAMESPACE: sketches.references,
+    ids.VIEW_NAMESPACE: kept_views.references,
 }
 
 #: What the person does to a record that needs a look, where it is not edited, by its kind.
@@ -79,6 +82,7 @@ _LOOKED = {
     ids.SKETCH_NAMESPACE: (
         "have it drawn again, `pkit product sketch request redraw`, or set it aside"
     ),
+    ids.VIEW_NAMESPACE: "retire it, `pkit product view retire`",
 }
 
 
@@ -128,6 +132,7 @@ def check(root: Path) -> Report:
     found.extend(sketch_request_checks.findings(held))
     found.extend(sketch_saved_checks.findings(root, held))
     found.extend(picture_checks.findings(root, held, visibility))
+    found.extend(kept_view_checks.findings(root, held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
