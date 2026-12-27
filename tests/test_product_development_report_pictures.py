@@ -208,7 +208,7 @@ def test_a_picture_may_still_be_linked_beside_those_the_look_kept(here: World) -
     assert (second["code"], second["note"]) == ("pic-001", READ)
     assert len(here.read(RECORD)["pictures"]) == 1
     told = ok(here, "show", REPORT)
-    assert told.index("linked by its page") < told.index("kept on this computer")
+    assert told.index("linked by its page") < told.index("pictures the report keeps")
     copy = (here.root / REPORT_COPY).read_text(encoding="utf-8")
     assert "`pic-001`" in copy and f"An agent saw: {SEEN['visible']}" in copy
 
