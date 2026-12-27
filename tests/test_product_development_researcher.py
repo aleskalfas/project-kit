@@ -215,6 +215,8 @@ def test_the_fragment_denies_the_look_to_the_guide() -> None:
         "pkit product research look",
         f"/usr/local/bin/{LOOK}",
         f"env {LOOK}",
+        f"command {LOOK}",
+        f"./.venv/bin/{LOOK}",
         f"ls && {LOOK}",
         f"bash -c '{LOOK}'",
         ".pkit/capabilities/product-development/scripts/research_look.py x --from y",

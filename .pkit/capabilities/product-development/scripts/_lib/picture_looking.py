@@ -1,10 +1,11 @@
-"""Pictures taken from their pages and looked at, in one call (DEC-010 points 2 to 4): the pictures
-are taken one after another, their files put in the part's folder, and the looks at them then run at
-once, each a run of its own. What a call may ask for, and what of it is kept, is its caller's."""
+"""Pictures looked at in one call (DEC-010 points 2 to 4): the new ones are taken from their pages
+one after another, their files put in the part's folder; one that was taken before is asked of no
+site again; and the looks then run at once, each a run of its own. What a call may ask for, and what
+of it is kept, is its caller's."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
@@ -20,12 +21,11 @@ from _lib.picture_viewer import NotLooked, ToLookAt
 
 
 @dataclass(frozen=True)
-class Ended:
-    """What became of a picture asked for: the picture as it is kept, or why it was not taken; and
-    whether a look at it started."""
+class Kept:
+    """A picture taken before, as it is kept, to look at for what is now looked for in it."""
 
-    picture: dict[str, Any] | NotTaken
-    looked: bool = False
+    picture: Mapping[str, Any]
+    looked_for: str
 
 
 @dataclass(frozen=True)
@@ -41,27 +41,55 @@ class Looking:
     turn: Turn
     limits: LookLimits
 
-    def at_all(self, wanted: Sequence[Wanted], codes: Sequence[str]) -> list[Ended]:
-        """What became of each picture of `wanted`, in their order, each kept under its code. Raises
-        `redrawing.NoLibrary`, with no site asked, where the imaging library does not start."""
+    def at_all(
+        self, wanted: Sequence[Wanted | Kept], codes: Sequence[str]
+    ) -> list[dict[str, Any] | NotTaken]:
+        """Each picture of `wanted`, in their order, as it is to be kept under its code, or why it
+        was not taken. Raises `redrawing.NoLibrary`, with no site asked, where one is to be taken
+        and the imaging library does not start."""
+        came = self._taken([each for each in wanted if isinstance(each, Wanted)])
+        with ThreadPoolExecutor(max_workers=len(wanted)) as looks:
+            return list(
+                looks.map(
+                    lambda each, code: self._ended(
+                        came[each] if isinstance(each, Wanted) else each, each.looked_for, code
+                    ),
+                    wanted,
+                    codes,
+                )
+            )
+
+    def _taken(self, new: Sequence[Wanted]) -> dict[Wanted, Taken | NotTaken]:
+        """What became of each picture that is to be taken from its page."""
+        if not new:
+            return {}
         # The time of a look is kept back, so that what was fetched is also looked at.
-        fetched_by = self.by - self.limits.seconds - self.limits.ending
-        came = picture_taking.take([each.asked for each in wanted], fetched_by, turn=self.turn)
-        with ThreadPoolExecutor(max_workers=len(came)) as looks:
-            return list(looks.map(self._ended, came, wanted, codes))
+        by = self.by - self.limits.seconds - self.limits.ending
+        came = picture_taking.take([each.asked for each in new], by, turn=self.turn)
+        return dict(zip(new, came, strict=True))
 
-    def _ended(self, came: Taken | NotTaken, wanted: Wanted, code: str) -> Ended:
+    def _ended(
+        self, came: Taken | NotTaken | Kept, looked_for: str, code: str
+    ) -> dict[str, Any] | NotTaken:
         if isinstance(came, NotTaken):
-            return Ended(came)
-        file = self.folder / field_pictures.file_name(code, came.redrawn.kind)
-        writes.write_whole(file, came.redrawn.image)
-        seen = self._seen(file, came, wanted)
-        started = not (isinstance(seen, NotLooked) and seen.why in picture_viewer.UNSTARTED)
-        return Ended(field_pictures.found(came, wanted.looked_for, self.at, seen), started)
+            return came
+        if isinstance(came, Kept):
+            picture = {**came.picture, field_pictures.LOOKED_FOR: looked_for}
+        else:
+            picture = field_pictures.found(came, looked_for, self.at)
+            file = self.folder / field_pictures.file_name(code, came.redrawn.kind)
+            writes.write_whole(file, came.redrawn.image)
+        return field_pictures.looked_at(picture, self._seen(picture, code))
 
-    def _seen(self, file: Path, came: Taken, wanted: Wanted) -> dict[str, Any] | NotLooked:
-        picture = ToLookAt(file, came.redrawn.kind, came.shown.words, wanted.looked_for)
+    def _seen(self, picture: Mapping[str, Any], code: str) -> dict[str, Any] | NotLooked:
+        kind, caption = picture[field_pictures.FILE][field_pictures.KIND], field_pictures.CAPTION
+        shown = ToLookAt(
+            self.folder / field_pictures.file_name(code, kind),
+            kind,
+            "" if picture[caption] == field_pictures.NO_WORDS else picture[caption],
+            picture[field_pictures.LOOKED_FOR],
+        )
         try:
-            return picture_viewer.look(self.root, picture, self.by, self.limits)
+            return picture_viewer.look(self.root, shown, self.by, self.limits)
         except NotLooked as exc:
             return exc

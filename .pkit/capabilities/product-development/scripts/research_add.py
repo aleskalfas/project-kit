@@ -45,9 +45,9 @@ installed (COR-030); a slug the findings or a picture's page cite that is neithe
 document's records nor in the folder's `evidence.yaml`; a principle's note while no origin is
 recorded; a report that names no part, and a note on a principle or a factor that holds a part,
 leads, pictures or what was not found, which only a report holds; a picture's code the part's looks
-did not keep, whose file is gone or was changed, and more of them than the person lets the part
-keep; and each record the evidence capability's add
-refuses, as it says.
+did not keep, whose file is gone or was changed, or that an earlier report on the part has, and more
+of them than the person lets the part keep; and each record the evidence capability's add refuses,
+as it says.
 
 A note holds no judgement: it asks nothing and records no one as having decided it, so a researcher
 saves it with nobody to answer.
@@ -141,7 +141,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         with evidence.scope_locked(ctx.root / folder):
             saved, note_id = _save(ctx, files, held, hit, folder, document, chosen)
         if chosen is not None:
-            others = chosen.part.saved_with(note_id, chosen.pictures)
+            others = chosen.leave(note_id)
             if others:
                 ctx.say(f"Removed each picture's file it does not keep: {others}.")
     source.unlink(missing_ok=True)

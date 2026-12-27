@@ -58,11 +58,8 @@ FROM_PERSON = "person"
 SUFFIXES = {"jpeg": ".jpg", "png": ".png"}
 
 
-def found(
-    taken: Taken, looked_for: str, at: datetime, seen: Mapping[str, Any] | NotLooked
-) -> dict[str, Any]:
-    """The picture `taken` at `at`, with what was looked for in it, and its description, or why it
-    has none."""
+def found(taken: Taken, looked_for: str, at: datetime) -> dict[str, Any]:
+    """The picture `taken` at `at`, with what is looked for in it, before anyone looked."""
     file = taken.redrawn
     named = ((OWNER, file.owner), (LICENCE, file.licence))
     rights: dict[str, Any] = {
@@ -70,7 +67,7 @@ def found(
     }
     if file.notice:
         rights[NOTICE] = file.notice
-    picture: dict[str, Any] = {
+    return {
         PAGE: {ADDRESS: taken.page, TITLE: taken.page_title},
         ADDRESS: taken.address,
         CAPTION: taken.shown.words or NO_WORDS,
@@ -84,11 +81,22 @@ def found(
         },
         RIGHTS: rights,
     }
+
+
+def looked_at(picture: Mapping[str, Any], seen: Mapping[str, Any] | NotLooked) -> dict[str, Any]:
+    """`picture` with what a look at it came to: its description, or why it has none, in place of
+    why it had none before."""
+    before = {key: value for key, value in picture.items() if key != NOT_LOOKED_AT}
     if isinstance(seen, NotLooked):
-        picture[NOT_LOOKED_AT] = {WHY: seen.why, WORDS: str(seen), TOLD: seen.told}
-    else:
-        picture[DESCRIPTION] = dict(seen)
-    return picture
+        return {**before, NOT_LOOKED_AT: {WHY: seen.why, WORDS: str(seen), TOLD: seen.told}}
+    return {**before, DESCRIPTION: dict(seen)}
+
+
+def why_not_looked_at(picture: Mapping[str, Any]) -> str | None:
+    """Why nobody looked at `picture`, by `picture_viewer`'s name for it, None where somebody
+    did."""
+    missing = picture.get(NOT_LOOKED_AT)
+    return None if missing is None else str(missing[WHY])
 
 
 def digest(image: bytes) -> str:

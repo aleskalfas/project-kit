@@ -3,9 +3,10 @@ saved (DEC-010 points 5 and 6): a folder of the part's own in product-developmen
 agent workspace, which version control leaves out, with each picture's file and one file, the
 ledger, of how many pages and looks the part has used, the last number it gave, and the pictures.
 
-- **Counted before it is spent.** A look takes its pages, its looks and its numbers first
-  (`Ledger.take`), so calls at once never pass a count together, and gives back the looks it did not
-  start.
+- **Counted before it is spent.** A look takes its pages and its looks first (`Ledger.take`), so
+  calls at once never pass a count together, and one cut short has used what it took. The look at a
+  picture that ended by time, or that could not start, is given back afterwards, once for each
+  picture (`Ledger.give_back`), and so is one whose picture was not taken.
 - **A number is never given again.** Once the report is saved, the ledger says so and gives none.
 
 Whoever reads a ledger to change it holds the capability's lock."""
@@ -51,18 +52,20 @@ def refuse_unless_left_out(root: Path) -> None:
 
 @dataclass
 class Ledger:
-    """How many pages were asked for and looks started, the last number given, the pictures by their
-    codes, and the report they were saved with, None until then."""
+    """How many pages were asked for and looks used, the last number given, the pictures by their
+    codes, the codes of those a look was given back for, and the report the pictures were saved
+    with, None until then."""
 
     pages: int = 0
     looks: int = 0
     last: int = 0
     pictures: dict[str, Any] = field(default_factory=dict)
+    given_back: list[str] = field(default_factory=list)
     report: str | None = None
 
-    def take(self, keep: int, pages: int, looks: int, limits: LookLimits) -> list[str]:
-        """Count `pages` and `looks` as used, for a part that may keep `keep` pictures, and give a
-        code for each look. Raises Refused, counting nothing, past either count."""
+    def take(self, keep: int, pages: int, looks: int, limits: LookLimits) -> None:
+        """Count `pages` and `looks` as used, for a part that may keep `keep` pictures. Raises
+        Refused, counting nothing, past either count."""
         for what, used, asked, most in (
             ("pages", self.pages, pages, keep * limits.pages),
             ("looks", self.looks, looks, keep * limits.looks),
@@ -74,8 +77,18 @@ class Ledger:
                 )
         self.pages += pages
         self.looks += looks
-        self.last += looks
-        return [ids.picture_code(self.last - looks + each) for each in range(1, looks + 1)]
+
+    def next_code(self) -> str:
+        """The code of one more picture, never given again."""
+        self.last += 1
+        return ids.picture_code(self.last)
+
+    def give_back(self, code: str, most: int) -> None:
+        """Take one look at the picture `code` off the count: once for each picture, and for `most`
+        pictures of the part at the most."""
+        if code not in self.given_back and len(self.given_back) < most:
+            self.given_back.append(code)
+            self.looks -= 1
 
 
 @dataclass(frozen=True)
@@ -99,6 +112,22 @@ class PartPictures:
         """Where the file of the picture whose code is `code` lies."""
         kind = picture[field_pictures.FILE][field_pictures.KIND]
         return self.folder / field_pictures.file_name(code, kind)
+
+    def kept(self, ledger: Ledger, code: str) -> Mapping[str, Any]:
+        """The picture `ledger` holds under `code`. Raises Refused where it holds none, or where the
+        picture's file no longer holds what was kept."""
+        picture = ledger.pictures.get(code)
+        if picture is None:
+            raise Refused(f"no look for the part `{self.part}` kept a picture `{code}`")
+        try:
+            image = self.file(code, picture).read_bytes()
+        except OSError:
+            image = b""
+        if field_pictures.digest(image) != picture[field_pictures.FILE][field_pictures.SHA256]:
+            raise Refused(
+                f"the file of the picture `{code}` is gone or was changed since it was kept"
+            )
+        return picture
 
     def read(self) -> Ledger:
         """The ledger, a new one where none was written. Raises Refused where it cannot be read,
