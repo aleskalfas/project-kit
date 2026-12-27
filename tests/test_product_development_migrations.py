@@ -6,27 +6,58 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from tests.in_process import CAPABILITIES
 
 MIGRATIONS = CAPABILITIES / "product-development/migrations"
 
 
-def test_the_renamed_modules_are_removed_and_nothing_else(tmp_path: Path) -> None:
-    lib = tmp_path / ".pkit/capabilities/product-development/scripts/_lib"
+def upgraded(root: Path, script: str) -> None:
+    subprocess.run(
+        ["bash", str(MIGRATIONS / script)], env={**os.environ, "ROOT": str(root)}, check=True
+    )
+
+
+def library(root: Path) -> Path:
+    """The folder of the capability's modules in the project at `root`."""
+    lib = root / ".pkit/capabilities/product-development/scripts/_lib"
     lib.mkdir(parents=True)
+    return lib
+
+
+def test_the_renamed_modules_are_removed_and_nothing_else(tmp_path: Path) -> None:
+    lib = library(tmp_path)
     ours = '"""What the read-only commands share, `show` and `status`."""\n'
     for name in ("views.py", "element_views.py", "record_lines.py"):
         (lib / name).write_text(ours, encoding="utf-8")
     (lib / "shaping_views.py").write_text("# another's\n", encoding="utf-8")
 
     for _ in range(2):
-        subprocess.run(
-            ["bash", str(MIGRATIONS / "0.2.0/001-lines-not-views.sh")],
-            env={**os.environ, "ROOT": str(tmp_path)},
-            check=True,
-        )
+        upgraded(tmp_path, "0.2.0/001-lines-not-views.sh")
 
         assert sorted(each.name for each in lib.iterdir()) == [
             "record_lines.py",
             "shaping_views.py",
         ]
+
+
+@pytest.mark.parametrize(
+    ("held", "stays"),
+    [
+        ('"""Where the sketch explorer\'s page lies: a file for each product."""\n', False),
+        ("# another's\n", True),
+    ],
+)
+def test_the_module_that_wrote_the_explorers_page_is_removed_where_it_is_the_capabilitys(
+    tmp_path: Path, held: str, stays: bool
+) -> None:
+    lib = library(tmp_path)
+    (lib / "explorer_file.py").write_text(held, encoding="utf-8")
+    (lib / "person_page.py").write_text("# the new one\n", encoding="utf-8")
+
+    for _ in range(2):
+        upgraded(tmp_path, "0.2.0/002-pages-for-the-person.sh")
+
+        assert (lib / "explorer_file.py").exists() is stays
+        assert (lib / "person_page.py").exists()
