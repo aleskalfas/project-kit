@@ -233,8 +233,17 @@ def test_each_word_of_a_file_the_definition_names_is_one_the_files_use() -> None
     assert {"redraws", "changed", "afresh", "looks", "holds", "new-style"} <= named & asked
     assert {"views", "use", "place", "draw-from"} <= named & asked
     assert {"follows", "changed-from"} <= named & handed_back
+    given = pd.LIB["sketch_start_pictures"]
+    of_the_start = {given.FILE, given.DESCRIPTION, given.BEWARE}
+    assert {"field-pictures", "words"} <= named & asked and of_the_start <= named
+    assert "differs-from-pictures" in named & handed_back
     of_the_page = {pd.LIB["sketch_marks"].ELEMENT, pd.LIB["sketch_faults"].REDRAWN}
-    assert named - asked - handed_back - of_the_page == {"location"}
+    assert named - asked - handed_back - of_the_start - of_the_page == {"location"}
+
+
+def test_the_definition_sends_the_sketcher_to_the_file_a_start_writes() -> None:
+    lies_at = pd.LIB["sketch_start_pictures"].lies_at("<request>")
+    assert f"`{lies_at}`" in agents.definition(SKETCHER)
 
 
 def words_of(schema: str) -> set[str]:
