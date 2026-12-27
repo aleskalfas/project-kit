@@ -74,7 +74,7 @@ Exports (the types #145/#146/#147 import):
                               (re-exported from contribution_collector)
     ContributionRule        — frozen dataclass: capability, predicate,
                               reviewer, floor, deployed, resolution_error,
-                              readings, focuses
+                              readings, focuses, unknown_keys
     ContributionCollection  — frozen dataclass: rules + errors + walked,
                               with `ok` / `has_blocking_errors` /
                               `reviewers_for` / `reviewers_for_issues` /
@@ -115,8 +115,9 @@ except ImportError:  # pragma: no cover - exercised via spec-loaded fallback
     from agents import agent_is_deployed as _default_agent_is_deployed  # type: ignore[no-redef]
 
 try:
-    from _lib import reading_focuses, reading_numbers
+    from _lib import known_keys, reading_focuses, reading_numbers
 except ImportError:  # pragma: no cover - exercised via spec-loaded fallback
+    import known_keys  # type: ignore[no-redef]
     import reading_focuses  # type: ignore[no-redef]
     import reading_numbers  # type: ignore[no-redef]
 
@@ -236,6 +237,9 @@ class ContributionRule:
     names none ([project-management:DEC-106-readings-of-one-reviewer] point 1).
     `focuses` is what each of them looks for first, in their order, empty where the
     rule names none ([project-management:DEC-107-focus-of-each-reading] point 1).
+    `unknown_keys` are the keys beside them that no rule has, such as a misspelt
+    `focusses`: a rule is kept with one, as with a floor a later pm defines, and the
+    review and `pre-check` name it.
     """
 
     capability: str
@@ -246,6 +250,17 @@ class ContributionRule:
     resolution_error: ContributionError | None = None
     readings: int = 1
     focuses: tuple[reading_focuses.Focus, ...] = ()
+    unknown_keys: tuple[str, ...] = ()
+
+    @property
+    def unknown_said(self) -> tuple[str, ...]:
+        """A line for each of the rule's unknown keys."""
+        return tuple(
+            f"`{key}`, in the rule of capability `{self.capability}` for reviewer "
+            f"`{self.reviewer}` (.pkit/capabilities/{self.capability}/{CONTRIBUTIONS_FILENAME}), "
+            "is no key of a rule, so it does nothing"
+            for key in self.unknown_keys
+        )
 
 
 def one_rule_per_reviewer(rules: Iterable[ContributionRule]) -> tuple[ContributionRule, ...]:
@@ -528,6 +543,9 @@ def _parse_rule(
             floor=floor_kind,
             readings=readings,
             focuses=focuses,
+            unknown_keys=known_keys.unknown(
+                item, "review-contributions.schema.json", "contributions", known_keys.ITEMS
+            ),
         ),
         errors,
     )

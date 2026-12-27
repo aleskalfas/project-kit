@@ -36,6 +36,7 @@ pkit:
         - "project-management:DEC-091"
         - "project-management:DEC-106"
         - "project-management:DEC-107"
+        - "project-management:DEC-108"
         - COR-024
         - COR-050
         - COR-064
@@ -248,6 +249,7 @@ flowchart TD
     - **What each looks for first:** the first run looks at what your task says, and the second looks at what breaks the change. Each reports whatever else it finds.
     - **One verdict:** both runs make it, and a fault either one blocks on blocks the change.
     - **The price:** a project that finds the second run too dear sets the number to one.
+    - **Your own choice:** list what each run looks for in project-management's settings, and your list replaces the two above. A project that compares measurements may keep the check against the task, and have the other run hunt for wrong units and rounding. A project that drops the search for what breaks a change may miss more such faults ([project-management's README, "Choosing what each reading looks for"](../../../.pkit/capabilities/project-management/README.md#choosing-what-each-reading-looks-for--reviewagentsfocuses-per-project-managementdec-108-project-sets-the-focuses)).
   - `security-reviewer`: authentication, secrets on a command line or in a log, shell injection, cryptography, insecure defaults, cross-site attacks and dependencies
   - `docs-reviewer`: whether the documentation keeps up with the code, and the answers the change wrote
 - **When each is required.** In agent review mode, project-management's gate requires all three on a pull request whose diff changes code. It also requires `docs-reviewer` on each pull request whose closing issue has a `type`. The reference says which files count as code ([the reference, "When each reviewer is required"](../../../.pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required)). In human review mode, their verdicts only advise (project-management DEC-032).
