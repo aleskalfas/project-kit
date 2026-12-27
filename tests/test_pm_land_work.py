@@ -6877,14 +6877,19 @@ def _install(run: _Run, capability: str, declaration: str) -> None:
     run.github.labels += ["workstream:design", "type:feature"]
 
 
+def _install_panel(run: _Run) -> None:
+    """Install software-engineering's own declaration, with the reviewers it names."""
+    shipped = CAPABILITY.parent / "software-engineering" / "review-contributions.yaml"
+    _install(run, "software-engineering", shipped.read_text(encoding="utf-8"))
+    for name in ("security-reviewer", "docs-reviewer"):
+        (run.work / ".claude" / "agents" / f"{name}.md").write_text("#\n", encoding="utf-8")
+
+
 def test_the_shipped_panel_has_the_code_reviewer_read_twice(readings) -> None:
     """software-engineering's own declaration, on a change to code: `code-reviewer`
     reads it twice, and the other two once (software-engineering DEC-019)."""
     reading = readings([], number=None)
-    shipped = CAPABILITY.parent / "software-engineering" / "review-contributions.yaml"
-    _install(reading.run, "software-engineering", shipped.read_text(encoding="utf-8"))
-    for name in ("security-reviewer", "docs-reviewer"):
-        (reading.run.work / ".claude" / "agents" / f"{name}.md").write_text("#\n", encoding="utf-8")
+    _install_panel(reading.run)
     outcome = reading.review()
     assert outcome.exit_code == 0
     assert sorted(outcome.posted) == [
@@ -6925,3 +6930,149 @@ def test_the_comment_gives_the_findings_each_reading_gives_alone(
         for token, body in ((first, text), second)
     ]
     assert _tags(land, verdict) == alone[0] + alone[1]
+
+
+# ---- the focus of each reading (DEC-107) ----------------------------------------------
+
+_ON_THE_TASK = "Your focus is the task: take each thing the task and the description say"
+_ON_BREAKING = "Your focus is breaking it: feed it odd, empty, broken and unexpected input"
+
+
+def _own_words(briefs: list[str]) -> list[list[str]]:
+    """The paragraphs of each brief that not every brief has, its folder's left out."""
+    paragraphs = [brief.split("\n\n") for brief in briefs]
+    shared = set(paragraphs[0]).intersection(*paragraphs[1:])
+    return [
+        [one for one in own if one not in shared and "a folder of your own" not in one]
+        for own in paragraphs
+    ]
+
+
+def test_the_two_briefs_carry_a_focus_each_and_are_otherwise_the_same(readings) -> None:
+    """software-engineering's own declaration (DEC-021 point 1): the first reading looks
+    first at the task, and the second at what breaks the change."""
+    reading = readings([_APPROVED, ("CHANGES_REQUESTED", _BLOCKING)], number=None)
+    _install_panel(reading.run)
+    assert reading.review().exit_code == 0
+    own = _own_words(reading.briefs)
+    assert [len(paragraphs) for paragraphs in own] == [1, 1]
+    assert _ON_THE_TASK in own[0][0]
+    assert _ON_BREAKING in own[1][0]
+    for (words,) in own:
+        assert words.endswith("Report anything else you find too.")
+    assert "A name could be clearer" not in reading.briefs[1]
+
+
+def test_no_reading_takes_a_focus_where_fewer_run_than_there_are_focuses(readings) -> None:
+    """The project's number decides how many run: one, which takes no focus; two, a focus
+    each; and three, the last with none."""
+    reading = readings([], number=1)
+    _install_panel(reading.run)
+    config = reading.run.work / ".pkit/capabilities/project-management/project/config.yaml"
+    text = config.read_text(encoding="utf-8")
+    taken = {}
+    for number in (1, 2, 3):
+        config.write_text(
+            text.replace("code-reviewer: 1\n", f"code-reviewer: {number}\n"), encoding="utf-8"
+        )
+        reading.briefs.clear()
+        assert reading.review("--force").exit_code == 0
+        taken[number] = [
+            [words for words in (_ON_THE_TASK, _ON_BREAKING) if words in brief]
+            for brief in reading.briefs
+        ]
+    assert taken == {
+        1: [[]],
+        2: [[_ON_THE_TASK], [_ON_BREAKING]],
+        3: [[_ON_THE_TASK], [_ON_BREAKING], []],
+    }
+
+
+def test_the_verdict_names_each_reading_by_its_focus(land, readings) -> None:
+    """Each finding is still read under its own reading's verdict: an old grade blocks
+    under the one that asks for changes alone."""
+    graded = "- `bypassable-with-audit`: no title."
+    answers = [("APPROVED", graded), ("CHANGES_REQUESTED", graded)]
+    reading = readings(list(answers), number=None)
+    _install_panel(reading.run)
+    assert reading.review().exit_code == 0
+    (verdict,) = reading.verdicts()
+    headings = [line for line in verdict.splitlines() if line.startswith("### ")]
+    assert headings == [
+        '### Reading 1 of 2, "what the task says": APPROVED',
+        '### Reading 2 of 2, "what breaks it": CHANGES_REQUESTED',
+    ]
+    alone = [
+        _tags(land, f"Reviewer agent (local, code-reviewer): {token}\n\n{text}")
+        for token, text in answers
+    ]
+    assert alone[0] != alone[1]
+    assert _tags(land, verdict) == alone[0] + alone[1]
+
+
+def test_the_verdict_names_the_focus_of_a_missing_reading(readings) -> None:
+    reading = readings([("CHANGES_REQUESTED", _BLOCKING), _FAILED], number=None)
+    _install_panel(reading.run)
+    assert reading.review().exit_code == 3
+    (verdict,) = reading.verdicts()
+    assert '### Reading 2 of 2, "what breaks it": no verdict\n' in verdict
+
+
+def _rule(match: str, readings: int, *focuses: str) -> str:
+    """A contribution's rule for `code-reviewer`, each focus named and worded alike."""
+    listed = "".join(f"      - {{name: {one}, text: Look for {one}.}}\n" for one in focuses)
+    return f"  - match: {{{match}}}\n    reviewer: code-reviewer\n    readings: {readings}\n" + (
+        f"    focuses:\n{listed}" if focuses else ""
+    )
+
+
+@pytest.mark.parametrize(
+    ("rules", "taken"),
+    [
+        (
+            [_rule("workstream: design", 2, "a", "b"), _rule("type: '*'", 3, "c", "d", "e")],
+            ["c", "d", "e"],
+        ),
+        (
+            [_rule("workstream: design", 2, "a", "b"), _rule("type: '*'", 2, "c", "d")],
+            ["a", "b"],
+        ),
+        ([_rule("workstream: design", 2, "a", "b"), _rule("type: '*'", 3)], []),
+        ([_rule("workstream: design", 2), _rule("type: '*'", 2, "c", "d")], []),
+    ],
+    ids=["highest-number", "first-on-a-tie", "highest-names-none", "first-names-none"],
+)
+def test_the_focuses_come_from_the_rule_whose_number_counts(readings, rules, taken) -> None:
+    reading = readings([], number=None)
+    _declare(reading.run, "".join(rules))
+    assert reading.review().exit_code == 0
+    found = [re.findall(r"Look for (\w)\.", brief) for brief in reading.briefs]
+    assert [name for names in found for name in names] == taken
+
+
+@pytest.mark.parametrize(
+    "focuses",
+    [
+        "[{name: a, text: Look.}]",
+        "[{name: a, text: Look.}, {name: b, text: Look.}, {name: c, text: Look.}]",
+        "[{name: a, text: Look.}, {text: Look.}]",
+        "[{name: a, text: Look.}, {name: b}]",
+        '[{name: a, text: Look.}, {name: "b\\nc", text: Look.}]',
+        "[]",
+        "null",
+        "what breaks it",
+    ],
+    ids=["shorter", "longer", "no-name", "no-text", "two-lines", "empty", "null", "no-list"],
+)
+def test_focuses_that_cannot_be_read_run_no_reviewer(readings, capsys, focuses) -> None:
+    reading = readings([], number=None)
+    _declare(
+        reading.run,
+        "  - match: {type: '*'}\n    reviewer: code-reviewer\n    readings: 2\n"
+        f"    focuses: {focuses}\n",
+    )
+    assert reading.review().exit_code == 2
+    assert reading.briefs == []
+    err = capsys.readouterr().err
+    assert ".pkit/capabilities/panel/review-contributions.yaml" in err
+    assert "reviewer `code-reviewer`" in err

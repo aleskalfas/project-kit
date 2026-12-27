@@ -386,6 +386,33 @@ def test_the_schema_reads_the_readings_as_the_parser_does(rc, readings, accepted
     assert (errors == ()) is accepted
 
 
+@pytest.mark.parametrize(
+    ("focus", "accepted"),
+    [
+        ({"name": "what breaks it", "text": "Break it."}, True),
+        ({"name": "folded\n", "text": "Break it.\nThen say how."}, True),
+        ({"name": "two\nlines", "text": "Break it."}, False),
+        ({"name": " ", "text": "Break it."}, False),
+        ({"name": True, "text": "Break it."}, False),
+        ({"name": "what breaks it", "text": ""}, False),
+        ({"name": "what breaks it"}, False),
+        ("what breaks it", False),
+    ],
+)
+def test_the_schema_reads_a_focus_as_the_parser_does(rc, focus, accepted) -> None:
+    import json
+
+    from jsonschema import Draft202012Validator
+
+    schema_path = SCRIPTS_DIR.parent / "schemas" / "review-contributions.schema.json"
+    validator = Draft202012Validator(json.loads(schema_path.read_text(encoding="utf-8")))
+    rule = {"floor": "touches-code", "reviewer": "r", "focuses": [focus]}
+    data = {"schema_version": 1, "contributions": [rule]}
+    assert validator.is_valid(data) is accepted
+    _rules, errors = rc.parse_contributions(data, "cap")
+    assert (errors == ()) is accepted
+
+
 def test_parse_mixed_good_and_bad_rules(rc) -> None:
     data = {
         "contributions": [

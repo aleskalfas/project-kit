@@ -117,6 +117,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/look.py
         - .pkit/capabilities/software-engineering/scripts/check.py
         - .pkit/capabilities/software-engineering/scripts/check-settings.py
+        - .pkit/capabilities/software-engineering/scripts/check-briefs.py
         - .pkit/capabilities/software-engineering/scripts/check-libraries.py
         - .pkit/capabilities/software-engineering/scripts/read-libraries.py
         - .pkit/capabilities/software-engineering/scripts/pages.py
@@ -230,6 +231,7 @@ pkit:
         - "COR-076#5"
         - "software-engineering:DEC-005"
         - "software-engineering:DEC-016#3"
+        - "software-engineering:DEC-020"
         - "COR-075#7"
         - "ADR-110#4"
         - "ADR-110#5"
@@ -580,7 +582,9 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   # or: brew install uv
 
 For `pkit visual look`, read [the visual-communication README](../capabilities/visual-communication/README.md).
 
-`pkit software-engineering check` runs software-engineering's floor of checks on a change: it finds the files the change touches against its base, runs each installed bundle of checks on the ones it covers at the change and at the base, and fails only on what the change added. `pkit software-engineering check-settings` is the capability's validator, run by `pkit validate` as `software-engineering:settings` ([software-engineering:DEC-005-floor-of-checks]). Their options, what the check reports and its exit codes are in [the software-engineering README, "`pkit software-engineering check`"](../capabilities/software-engineering/README.md#pkit-software-engineering-check) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
+`pkit software-engineering check` runs software-engineering's floor of checks on a change: it finds the files the change touches against its base, runs each installed bundle of checks on the ones it covers at the change and at the base, and fails only on what the change added. `pkit software-engineering check-settings` is a validator, run by `pkit validate` as `software-engineering:settings` ([software-engineering:DEC-005-floor-of-checks]). Their options, what the check reports and its exit codes are in [the software-engineering README, "`pkit software-engineering check`"](../capabilities/software-engineering/README.md#pkit-software-engineering-check) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
+
+`pkit software-engineering check-briefs` holds each design brief, an architecture record of one to three pages, to its form, and `pkit validate` runs it as `software-engineering:briefs` ([software-engineering:DEC-020-design-brief]). What fails a brief, its options and its exit codes are in [the software-engineering README, "`pkit software-engineering check-briefs`"](../capabilities/software-engineering/README.md#pkit-software-engineering-check-briefs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 
 `pkit software-engineering check-libraries` reads every package a change adds to a project's lock files, or moves, and passes only where each is safe to take without a person ([software-engineering:DEC-016-technology-choices] point 3). Its options, its document and its exit codes are in [the software-engineering README, "The check of libraries"](../capabilities/software-engineering/README.md#the-check-of-libraries) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->. For `pkit software-engineering read-libraries`, read the same section.
 
