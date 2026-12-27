@@ -17,8 +17,8 @@ one that:
 - lacks a section, the main picture or the line that keeps its acceptance for the person;
 - holds a picture identical to an example the capability ships.
 
-It skips a superseded brief. A record without the field is no brief to it, so the summary
-names each brief it read: one it leaves out lacks the field.
+It skips a superseded brief, and a record without the field is no brief to it. So the summary
+names each brief it read.
 
 Run as the `software-engineering:briefs` member of `pkit validate` with `--json`, which
 prints the findings document, and by whoever starts the architect on a brief. A query:

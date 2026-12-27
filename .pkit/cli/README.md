@@ -117,6 +117,7 @@ pkit:
         - .pkit/capabilities/visual-communication/scripts/look.py
         - .pkit/capabilities/software-engineering/scripts/check.py
         - .pkit/capabilities/software-engineering/scripts/check-settings.py
+        - .pkit/capabilities/software-engineering/scripts/check-briefs.py
         - .pkit/capabilities/software-engineering/scripts/pages.py
         - .pkit/capabilities/software-engineering/scripts/_lib/**
       record:
@@ -227,6 +228,7 @@ pkit:
         - "COR-076#4"
         - "COR-076#5"
         - "software-engineering:DEC-005"
+        - "software-engineering:DEC-020"
         - "COR-075#7"
         - "ADR-110#4"
         - "ADR-110#5"

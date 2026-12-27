@@ -130,7 +130,7 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 
 - **What it needs.** project-management, installed first, at a version in the range the capability's `package.yaml` declares under `requires_capabilities` (COR-030). Without it, the install refuses and names the capability it needs.
 - **What it deploys.** The producer, `software-engineer`, and the three reviewers of the code-review panel: `code-reviewer`, `security-reviewer` and `docs-reviewer`. The adapter deploys each as it deploys any agent, in Claude Code into `.claude/agents/` (COR-013). There the project's `software-engineer` shadows the harness's own agent of that name.
-- **Its skill,** `design-brief`, which the adapter deploys as it deploys any skill, in Claude Code into `.claude/skills/` ("The design brief" below).
+- **Its skill,** `design-brief`, which has the steps for getting a design brief written ("The design brief" below).
 - **Its reviewer contributions.** `review-contributions.yaml` registers the three reviewers in project-management's merge gate ([project-management:DEC-032]). Installing the capability turns them on, with no switch of their own ("When each reviewer is required" below). Opting one out is project-management's ("Basic or complex review" below).
 - **Its rules.** `rule-sets/swe.md` and `rules.md` are its loaded rule set and the file generated from it ("Its operational rules" below).
 - **What it writes.** Nothing of the project's configuration. It writes no conventions either, since the corpus is the project's own ("The conventions corpus" below). Its pages of good practice stay in its own folder ("The page of good practice" below).
@@ -392,15 +392,15 @@ A *design brief* is the architecture record that work sharing an open main choic
 `pkit software-engineering check-briefs [--json]` holds each design brief to its form ([software-engineering:DEC-020-design-brief] point 2). `pkit validate` runs it as `software-engineering:briefs`, and the dispatcher runs it by hand. It prints each brief it read, with its size.
 
 - **What it reads.** Each decision record of the project's own whose front matter carries `design-brief: true`, in the working tree, committed or not. It reads the architecture records' folder, the project's other records and those of a capability the project authors.
-- **What it skips.** A superseded brief, a record that arrives as a synced copy, and a record without the field. So a brief the list does not name lacks the field.
+- **What it skips.** A superseded brief, a record that arrives as a synced copy, and a record without the field. So where the list leaves out a brief of the project's own in force, its field is missing or does not say `true`. Otherwise a finding says why the check did not read it.
 - **What fails.** Each of these is an error:
-  - It counts more than 1,450 words, which is three pages, or its opening counts more than 250.
+  - It counts more than 1,450 words, which is three pages, or its opening counts more than 250. The error says by how many words it is over.
   - It lacks one of its four sections, or a section or the opening says nothing.
-  - Its opening holds no picture, or the picture's file is not in the repository.
+  - Its opening holds no picture, or the file of the first one, the main picture, is not in the repository. A main picture that lies on the network is no error.
   - It lacks the line "Accepted by the person alone ([software-engineering:DEC-020] point 5)", word for word.
   - One of its pictures is an example the capability ships, unchanged.
 - **What counts.** The words a page shows, from the opening to the end of the Rationale, headings among them. Each picture counts as 200, and a `mermaid` fence is a picture. A comment, a link's address, a picture's own text, a superseded-by line and a refinement pointer count for nothing.
-- **What only warns.** A picture it cannot read or that lies on the network, since it cannot compare that with the examples. It also warns of a `design-brief` field that says neither `true` nor `false`, whose record it does not check.
+- **What only warns.** A picture it cannot read or that lies on the network, since it cannot compare that with the examples. A main picture whose file is not in the repository is an error as well (above). It also warns of a `design-brief` field that says neither `true` nor `false`, whose record it does not check.
 - **An overlay that does not read** is an error, since it then cannot tell where the architecture records lie.
 - **`--json`:** one document, with these keys.
   - `summary`: the lines it prints before its findings.

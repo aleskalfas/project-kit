@@ -62,7 +62,7 @@ pkit software-engineering check-briefs
 
 It prints each brief with its size, and an error for each way one breaks its form. An error is mended before anyone else reads the brief: send it back to the writer with the error's words.
 
-- **Your brief is not in the list:** its front matter lacks the field. Add it, and run the check again.
+- **Your brief is not in the list:** its front matter lacks `design-brief: true`, unless a finding says why the check did not read it. Mend that, and run the check again.
 - **Over three pages:** the writer shortens it, or moves a choice that is no main choice to a record of its own, which the brief cites.
 
 ## 4. Look at each picture
