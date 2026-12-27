@@ -23,6 +23,8 @@ pkit:
         - "software-engineering:DEC-009"
         - "software-engineering:DEC-018"
         - "software-engineering:DEC-019"
+        - "software-engineering:DEC-020"
+        - "software-engineering:DEC-021"
         - "software-engineering-python:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
@@ -33,6 +35,7 @@ pkit:
         - "project-management:DEC-065"
         - "project-management:DEC-091"
         - "project-management:DEC-106"
+        - "project-management:DEC-107"
         - COR-024
         - COR-050
         - COR-064
@@ -52,6 +55,8 @@ pkit:
         - .pkit/capabilities/software-engineering/README.md#installing-it
         - .pkit/capabilities/software-engineering/README.md#the-producer-software-engineer
         - .pkit/capabilities/software-engineering/README.md#the-development-process
+        - .pkit/capabilities/software-engineering/README.md#the-design-brief
+        - .pkit/capabilities/software-engineering/README.md#pkit-software-engineering-check-briefs
         - .pkit/capabilities/software-engineering/README.md#the-conventions-corpus
         - .pkit/capabilities/software-engineering/README.md#the-point-of-pages
         - .pkit/capabilities/software-engineering/README.md#the-kinds-a-project-declares
@@ -88,6 +93,7 @@ software-engineering has an agent write your project's code to your project's ow
 - [Why it exists](#why-it-exists)
 - [How it works](#how-it-works)
 - [Turning it on](#turning-it-on)
+- [Decide a new work's design from a brief](#decide-a-new-works-design-from-a-brief)
 - [Build a change under your conventions](#build-a-change-under-your-conventions)
 - [Build a piece of work](#build-a-piece-of-work)
 - [Decide the answers your change was not asked for](#decide-the-answers-your-change-was-not-asked-for)
@@ -238,7 +244,10 @@ flowchart TD
   - The reviewers of its change judge its design, and the `architect` agent judges it too where the change touches the big picture.
 - **The development process.** The software grows one piece of work at a time, one behaviour or several related ones, each working end to end when it lands. Each promised behaviour gets a test that runs it as a user or a caller would. The test fails, on what it checks, against the code as it stood before the piece. The piece is done once its tests pass on the code that lands and the change is reviewed ([the reference, "The development process"](../../../.pkit/capabilities/software-engineering/README.md#the-development-process)).
 - **The code-review panel.** Three reviewer agents, each with a remit of its own ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)):
-  - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces. It reads each change twice, in two runs that don't see each other, since one run misses faults the other finds. Both make its one verdict, and a fault either one blocks on blocks the change. A project that finds the second run too dear sets the number to one ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)).
+  - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces. It also checks that the change does what its task says. It reads each change twice, since one run misses faults the other finds. Neither run sees the other ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)).
+    - **What each looks for first:** the first run looks at what your task says, and the second looks at what breaks the change. Each reports whatever else it finds.
+    - **One verdict:** both runs make it, and a fault either one blocks on blocks the change.
+    - **The price:** a project that finds the second run too dear sets the number to one.
   - `security-reviewer`: authentication, secrets on a command line or in a log, shell injection, cryptography, insecure defaults, cross-site attacks and dependencies
   - `docs-reviewer`: whether the documentation keeps up with the code, and the answers the change wrote
 - **When each is required.** In agent review mode, project-management's gate requires all three on a pull request whose diff changes code. It also requires `docs-reviewer` on each pull request whose closing issue has a `type`. The reference says which files count as code ([the reference, "When each reviewer is required"](../../../.pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required)). In human review mode, their verdicts only advise (project-management DEC-032).
@@ -248,7 +257,7 @@ flowchart TD
 
 ## Turning it on
 
-Install project-management first, since software-engineering needs it, and then software-engineering. The install deploys the four agents and loads the two rules ([the reference, "Installing it"](../../../.pkit/capabilities/software-engineering/README.md#installing-it)). Below, `grep` keeps the lines that name each:
+Install project-management first, since software-engineering needs it, and then software-engineering. The install deploys the four agents and the capability's skill, and loads the two rules ([the reference, "Installing it"](../../../.pkit/capabilities/software-engineering/README.md#installing-it)). Below, `grep` keeps the lines that name the agents and the rules:
 
 ```console
 $ pkit capabilities install software-engineering 2>&1 | tail -n 2
@@ -271,6 +280,21 @@ $ pkit capabilities install software-engineering | grep -e Installed -e binds -e
 - **Let a walking skeleton write the first ones** there ([A walking skeleton](#a-walking-skeleton)). It writes none while no location is named.
 - **Choose your reviewers.** Each of the three is required wherever its condition holds. To stop requiring one, opt out of it in project-management's configuration, with a reason ([project-management's README, "Opting out of a contributed reviewer"](../../../.pkit/capabilities/project-management/README.md#opting-out-of-a-contributed-reviewer-per-project-managementdec-032-conditional-reviewer-requirements)).
 - **Use the agent.** In Claude Code, ask your session for it by name, such as "Use the software-engineer agent to build issue 12".
+
+## Decide a new work's design from a brief
+
+Work whose pieces would share a main choice nothing settles yet, such as its storage or its framework, starts with a *design brief*. It is a record of one to three pages that says what is built, how, on which technology and why (software-engineering DEC-020). You accept it before the work is cut into pieces.
+
+Say you want a loan service for a library. The architect's brief opens with a picture of the service and what it talks to. Under the picture, a line for each main choice gives its reason, such as "Plain tables, since a reviewer can read every changed row". Decide in these steps:
+
+1. **Ask for one.** In Claude Code, ask your session to have a design brief written for the work. The `design-brief` skill has it start the `architect` agent, check the brief and have two readers read it ([the reference, "The design brief"](../../../.pkit/capabilities/software-engineering/README.md#the-design-brief)).
+2. **Read the first page.** It says what is built and gives each main choice in one line. Turn to the pages after it to ask why, since each main choice there says what it was chosen over.
+3. **Hear what is left open.** The session tells you each doubt of a reader that the architect left standing, and each fault left in a picture. Where a picture and the text differ, the text governs.
+4. **Accept it, or redirect a choice.** You alone accept a brief, at every level of delegation. Nothing is built on it until you do. An edit that changes what it decides comes back to you.
+
+- **`pkit validate` holds a brief to its form.** It fails one that is over three pages, and says by how many words. It also fails one that lacks a section, its main picture or the line saying that you alone accept it ([the reference](../../../.pkit/capabilities/software-engineering/README.md#pkit-software-engineering-check-briefs)).
+- **When a main choice changes later,** the architect writes a new brief that replaces the first, and you accept that one too.
+- **What takes no brief.** A choice only one piece makes gets a record of its own with that piece, unless it changes a main choice of an earlier brief.
 
 ## Build a change under your conventions
 
@@ -388,6 +412,7 @@ pkit project-management land-work 12
 
 - **Fix what blocks.** The agent fixes each `[block]` finding, save a judged block it contests (below), and the fix is reviewed again. It records each `[advisory]` one in the pull request, with how it was answered ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)). A `[person]` finding waits for whoever authorises the merge.
 - **A judged block may be contested.** Say the `code-reviewer` names a CSV export as the third job of a function that loads orders and prints reports. Its judged block quotes the page's line that a function does one job. The agent moves the export into a function of its own, or contests the block: the export is part of printing reports. The change then waits for you to rule, and `land-work` lets a finding ruled for the agent pass ([project-management's README, "Findings a person judges"](../../../.pkit/capabilities/project-management/README.md#findings-a-person-judges-per-project-managementdec-028-agent-as-approver-paths-project-managementdec-055-pr-lists-answers-point-3-and-project-managementdec-091-judged-blocks)).
+- **What your task says is checked** (software-engineering DEC-021). Say your task promises to name every bad file, and one broken folder hides the other bad files. The `code-reviewer` blocks, quoting the promise and showing the folder and what came out. Where your words can be read in two ways and the change fits one, it only advises.
 - **What your tests leave out is tried** (software-engineering DEC-018). The `code-reviewer` runs the change on input its tests do not hold, or follows the input by reading where it may not run the change.
   - **Say a command finds a sentence in a book,** and the book prints its page numbers as `- 14 -`. The command says that a sentence running over a page break is not there. Your task said nothing of page numbers, yet the answer is wrong and nobody can tell. The `code-reviewer`'s judged block shows the page, the command and its output.
   - **Where the agent holds that no reasonable user would meet the case,** it contests the block with its reason, and you rule.

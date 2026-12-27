@@ -343,7 +343,7 @@ def _invoke_set(rpr, monkeypatch, tmp_path, *, collection, labels, opt_outs=()):
         clone=None,
         issue=None,
         base_read=None,
-        own_folder="",
+        own_brief="",
     ):
         invoked.append(name)
         return "APPROVED", "body"

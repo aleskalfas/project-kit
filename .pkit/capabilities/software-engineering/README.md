@@ -14,6 +14,7 @@ pkit:
         - .pkit/capabilities/software-engineering/rule-sets/swe.md
         - .pkit/capabilities/software-engineering/good-practice.md
         - .pkit/capabilities/software-engineering/good-practice/**
+        - .pkit/capabilities/software-engineering/design-brief/**
         - tests/test_software_engineering_page.py
         - .pkit/capabilities/software-engineering/package.yaml
         - .pkit/lifecycle/ownership.py
@@ -28,6 +29,8 @@ pkit:
         - "software-engineering:DEC-016#3"
         - "software-engineering:DEC-018"
         - "software-engineering:DEC-019"
+        - "software-engineering:DEC-020"
+        - "software-engineering:DEC-021"
         - ADR-113
         - ADR-116
         - "ADR-122#1"
@@ -66,6 +69,7 @@ pkit:
         - "project-management:DEC-089"
         - "project-management:DEC-091"
         - "project-management:DEC-106"
+        - "project-management:DEC-107"
       artefact:
         - RS-SWE-001
         - RS-SWE-002
@@ -111,6 +115,7 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 - [The page of good practice](#the-page-of-good-practice)
 - [The producer: `software-engineer`](#the-producer-software-engineer)
 - [The development process](#the-development-process)
+- [The design brief](#the-design-brief)
 - [The code-review panel](#the-code-review-panel)
 - [The floor of checks](#the-floor-of-checks)
 - [What the check of libraries reads](#what-the-check-of-libraries-reads)
@@ -123,10 +128,11 @@ Why it exists, and how people set it up and do its tasks, is in [software-engine
 
 ## Installing it
 
-`pkit capabilities install software-engineering` copies the capability into `.pkit/capabilities/software-engineering/`. It deploys the capability's four agents, and renders the rules index that loads its rules.
+`pkit capabilities install software-engineering` copies the capability into `.pkit/capabilities/software-engineering/`. It deploys the capability's four agents and its skill, and renders the rules index that loads its rules.
 
 - **What it needs.** project-management, installed first, at a version in the range the capability's `package.yaml` declares under `requires_capabilities` (COR-030). Without it, the install refuses and names the capability it needs.
 - **What it deploys.** The producer, `software-engineer`, and the three reviewers of the code-review panel: `code-reviewer`, `security-reviewer` and `docs-reviewer`. The adapter deploys each as it deploys any agent, in Claude Code into `.claude/agents/` (COR-013). There the project's `software-engineer` shadows the harness's own agent of that name.
+- **Its skill,** `design-brief`, which has the steps for getting a design brief written ("The design brief" below).
 - **Its reviewer contributions.** `review-contributions.yaml` registers the three reviewers in project-management's merge gate ([project-management:DEC-032]). Installing the capability turns them on, with no switch of their own ("When each reviewer is required" below). Opting one out is project-management's ("Basic or complex review" below).
 - **Its rules.** `rule-sets/swe.md` and `rules.md` are its loaded rule set and the file generated from it ("Its operational rules" below).
 - **What it writes.** Nothing of the project's configuration. It writes no conventions either, since the corpus is the project's own ("The conventions corpus" below). Its pages of good practice stay in its own folder ("The page of good practice" below).
@@ -368,6 +374,41 @@ The software grows in pieces of work, each working end to end when it lands, as 
 - **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
 - **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and maps its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
 
+## The design brief
+
+A *design brief* is the architecture record that work sharing an open main choice starts with, such as its storage or its framework ([software-engineering:DEC-020-design-brief]). It is one to three pages long, and its first page, with a picture of the system, is enough to decide from. The architect writes it, and the person alone accepts it, before the work is sliced.
+
+- **When work takes one** is the record's point 1. Work already sliced goes on without one (its point 8).
+- **The skill, `design-brief`,** has the steps for whoever starts the architect, the *dispatcher*, since the architect can create no file. The dispatcher does these in order:
+  1. Stamps the record, fills it from the template, and copies an example picture beside it.
+  2. Starts the architect, and copies an example for each further picture it asks for.
+  3. Runs the check below.
+  4. Opens each picture, and sends the pictures back at most once, only for a fault that needs no taste to see.
+  5. Starts the two readers, the `critic` and then another run of the architect. Both only advise.
+  6. Brings the brief to the person, with what is left unresolved.
+- **The template,** [`design-brief/template.md`](design-brief/template.md), holds each part a brief has, the field that marks it and the line that keeps its acceptance for the person. What each part asks for stands in a comment, which the writer deletes.
+- **The pictures.** [`design-brief/drawing-guide.md`](design-brief/drawing-guide.md) says how to draw one by hand as SVG, with sizes that keep a label inside its box. Two examples lie in `design-brief/examples/`: `system.svg`, for the main picture, and `steps.svg`, for what happens in what order.
+
+### `pkit software-engineering check-briefs`
+
+`pkit software-engineering check-briefs [--json]` holds each design brief to its form ([software-engineering:DEC-020-design-brief] point 2). `pkit validate` runs it as `software-engineering:briefs`, and the dispatcher runs it by hand. It prints each brief it read, with its size.
+
+- **What it reads.** Each decision record of the project's own whose front matter carries `design-brief: true`, in the working tree, committed or not. It reads the architecture records' folder, the project's other records and those of a capability the project authors.
+- **What it skips.** A superseded brief, a record that arrives as a synced copy, and a record without the field. So where the list leaves out a brief of the project's own in force, its field is missing or does not say `true`. Otherwise a finding says why the check did not read it.
+- **What fails.** Each of these is an error:
+  - It counts more than 1,450 words, which is three pages, or its opening counts more than 250. The error says by how many words it is over.
+  - It lacks one of its four sections, or a section or the opening says nothing.
+  - Its opening holds no picture, or the file of the first one, the main picture, is not in the repository. A main picture that lies on the network is no error.
+  - It lacks the line "Accepted by the person alone ([software-engineering:DEC-020] point 5)", word for word.
+  - One of its pictures is an example the capability ships, unchanged.
+- **What counts.** The words a page shows, from the opening to the end of the Rationale, headings among them. Each picture counts as 200, and a `mermaid` fence is a picture. A comment, a link's address, a picture's own text, a superseded-by line and a refinement pointer count for nothing.
+- **What only warns.** A picture it cannot read or that lies on the network, since it cannot compare that with the examples. A main picture whose file is not in the repository is an error as well (above). It also warns of a `design-brief` field that says neither `true` nor `false`, whose record it does not check.
+- **An overlay that does not read** is an error, since it then cannot tell where the architecture records lie.
+- **`--json`:** one document, with these keys.
+  - `summary`: the lines it prints before its findings.
+  - `findings`: each finding, with `findings[].severity`, `findings[].location` and `findings[].message`.
+- **Exit codes:** `1` where it finds an error, and `0` otherwise. With `--json` it exits `0` whatever it finds. A usage error is `2`.
+
 ## The code-review panel
 
 The panel is three reviewer agents that judge a pull request at merge time ([software-engineering:DEC-002-code-review-panel]). Each gives its verdict in project-management's verdict grammar, so the verdicts fold through the gate's existing rule that every required reviewer approves ([project-management:DEC-028]).
@@ -376,9 +417,10 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 - **Read-only.** A reviewer never changes the pull request or the repository. It keeps the working files a review needs, such as a dumped diff or a reproduction, in the agent workspace ([the agents README, "Reviewers"](../../agents/README.md#body-conventions)).
 - **Running it.** `pkit project-management review-pr <N>` runs each reviewer that the pull request closing issue `<N>` requires, and posts each verdict. `land-work` runs the same review as one of its steps ([project-management's README](../project-management/README.md#landing-a-pull-request-in-one-command--land-work-1203)).
 - **How often each reads.** `code-reviewer` reads each change twice. The two readings run side by side and don't see each other ([software-engineering:DEC-019-code-reviewer-reads-twice]). A fault either one blocks on blocks the change, and both make its one verdict. `security-reviewer` and `docs-reviewer` read once.
+  - **What each looks for first.** Each reading has a focus of its own ([software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 1). The first takes each thing the task and the description say, and checks that it holds. The second tries to break the change with odd, empty, broken and unexpected input. Each still reports whatever else it finds, and the verdict heads each reading's part with its focus.
   - **What it costs.** One more reading at each review of a change, at about the price of the first: about $1.30 in the test the record gives. Where both can run at once, the wait stays about the same.
-  - **What it gives.** In that test, one reading blocked 6 real faults on average, and the two together blocked 9. Two readings still miss faults.
-  - **Setting the number.** Name your own in project-management's `review.agents.readings:`, such as `code-reviewer: 1` ([project-management's README](../project-management/README.md#how-often-a-reviewer-reads-a-change--reviewagentsreadings-per-project-managementdec-106-readings-of-one-reviewer)).
+  - **What it gives.** In that test, one reading blocked 6 real faults on average, and the two together blocked 9. With a focus each, two readings of the same four changes blocked 15, at about the same price ([project-management:DEC-107-focus-of-each-reading]). Two readings still miss faults.
+  - **Setting the number.** Name your own in project-management's `review.agents.readings:`, such as `code-reviewer: 1`, which reads with no focus ([project-management's README](../project-management/README.md#how-often-a-reviewer-reads-a-change--reviewagentsreadings-per-project-managementdec-106-readings-of-one-reviewer)).
 
 **A diff too large for `gh pr diff`.** This rule is owned here, and each reviewer's definition carries it and points here:
 
@@ -388,14 +430,18 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 | Agent | Remit | Blocks (`CHANGES_REQUESTED`) on | Advises (`APPROVED` with comments) on |
 | --- | --- | --- | --- |
-| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It reads the tests against the change's criteria ("The development process" above), and tries the change on input the tests do not hold (below). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A case that worked at the change's base and no longer does, or a break of what the change's description promises. A break of a `[block]` line of a page of good practice, among the lines it judges ("The point of pages" above). A structural one only as a judged block, naming the job or the copies it sees. A silent wrong result or a loss in a case the task leaves out, also only as a judged block. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, structure no `[block]` line names, and optional refactors. Each case it tried that went wrong and did not block, with the reason. |
+| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It checks that the change does what its task says (below). It reads the tests against the change's criteria ("The development process" above), and tries the change on input the tests do not hold (below). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A case that worked at the change's base and no longer does, or a break of what the change's description promises. A shown break of what the task says the change does. A break of a `[block]` line of a page of good practice, among the lines it judges ("The point of pages" above). A structural one only as a judged block, naming the job or the copies it sees. A silent wrong result or a loss in a case the task leaves out, also only as a judged block. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, structure no `[block]` line names, and optional refactors. Each case it tried that went wrong and did not block, with the reason. |
 | `security-reviewer` | Authentication and authorisation, secrets on a command line or in a log, and dependency hygiene. `shell=True` and command injection, misused cryptography, insecure defaults, and cross-site attacks on a page. | A real, exploitable vulnerability the change owns. A secret on a command line, and a shell or interpreter command built from outside input, block wherever the change owns them. | Hardening, defence in depth, a `shell=True` built from a constant string, and a risk with no reachable path. |
 | `docs-reviewer` | Whether new public surface is documented, and whether the documentation matches the behaviour and can be understood. It also checks the answers the change wrote, its revisits included. It leans on project-management's documentation obligations ([project-management:DEC-015]). | New public surface with no documentation, where a documentation obligation covers it and no `## Doc impact` reason excuses it. A document the diff makes contradict the code. An answer that does not hold. | Clarity, wording, a suggested example, and documentation thin but not wrong. |
 
+- **What the task says.** `code-reviewer` checks that the change does what its task says ([software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 2). A shown break blocks as an objective failure, naming the task's words, the input and what comes out instead.
+  - **Say a task promises to name every bad file,** and one broken folder hides the other bad files. The finding quotes the promise and shows the folder, the run and what it printed.
+  - **Words that can be read in two ways** draw advice, where the change fits one of the readings.
+  - **The criteria** are still ticked in the work tracker, and the merge still waits on that.
 - **Input the tests do not hold.** Before its verdict, `code-reviewer` names the kinds of input the change will meet in ordinary use. It tries the change on those no test of the change holds ([software-engineering:DEC-018-what-the-task-leaves-unsaid] point 1).
   - **At the base too,** where the change alters what existing code gives.
   - **By reading,** where it may not run the change's code, as under the build command.
-  - **A later review is bounded** (the record's point 4). It searches only what the builder changed since the head its latest verdict names. The line on a case the task leaves out then blocks only a case those commits changed, or one blocked before that still fails.
+  - **A later review is bounded** (the record's point 4). It searches only what the builder changed since the head its latest verdict names. Each reading's focus keeps to that, and to what blocked before ([software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 3). The line on a case the task leaves out then blocks only a case those commits changed, or one blocked before that still fails.
 - **A page's Security section.** `security-reviewer` judges the Security section of each page of good practice. `code-reviewer` leaves that section to `security-reviewer`, so one defect draws one block ([software-engineering:DEC-007-page-of-good-practice] point 7).
 - **Owning a defect.** The change owns a defect it introduces, newly exposes, moves, copies or widens, or one it asserts away ("How a finding is tagged" below).
 - **A documentation obligation.** It is a code-to-doc mapping of project-management that covers the changed surface, or a documentation convention the corpus declares. With neither, missing documentation is advisory.
@@ -549,7 +595,7 @@ The *floor* is the set of checks that tools hold on a project's code ([software-
   - `lines`: each line a configuration takes to extend a bundle's settings, with `lines[].bundle`, `lines[].tool`, `lines[].text` and `lines[].place`.
 - **Exit codes:** `0` when no finding fails it, `1` when one does, `2` on a usage error.
 
-`pkit software-engineering check-settings [--json]` is the capability's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
+`pkit software-engineering check-settings [--json]` is the floor's validator, run by `pkit validate` as `software-engineering:settings`. It warns where no configuration file the project tracks names a bundle's settings file, naming the line to add. It also warns of each entry of the floor's project file that gives no reason. A warning never fails validation.
 
 `pkit software-engineering read-floor [--json]` reads the floor's project file from its text on standard input, and answers it as JSON. The floor's check runs under the bare `python3`, so that it keeps the environment the person has active, and Python's standard library reads no YAML. So the check hands this command the text of the file at the head and at the base, once each.
 
@@ -689,7 +735,7 @@ Wherever software-engineering is installed, every session loads the capability's
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]`, `[software-engineering:DEC-012-copy-findings-by-origin]`, `[software-engineering:DEC-013-pages-by-kind-of-software]`, `[software-engineering:DEC-014-design-round-limit]`, `[software-engineering:DEC-016-technology-choices]`, `[software-engineering:DEC-018-what-the-task-leaves-unsaid]`, `[software-engineering:DEC-019-code-reviewer-reads-twice]` and `[software-engineering:DEC-020-design-brief]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]`, `[software-engineering:DEC-012-copy-findings-by-origin]`, `[software-engineering:DEC-013-pages-by-kind-of-software]`, `[software-engineering:DEC-014-design-round-limit]`, `[software-engineering:DEC-016-technology-choices]`, `[software-engineering:DEC-018-what-the-task-leaves-unsaid]`, `[software-engineering:DEC-019-code-reviewer-reads-twice]`, `[software-engineering:DEC-020-design-brief]` and `[software-engineering:DEC-021-focus-of-the-code-reviewers-readings]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
 
 ## Dependencies
 

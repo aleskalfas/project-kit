@@ -68,6 +68,28 @@
             "description": "How many times the reviewer reads each change (DEC-106 point 1), 1 where left out. Its readings run side by side, each without the others' findings, and make its one verdict, which approves only where every reading approved. Where several rules require one reviewer of a change, the highest among them counts. A project's own number, `review.agents.readings` in its pm config, wins over it.",
             "type": "integer",
             "minimum": 1
+          },
+          "focuses": {
+            "description": "What each of the rule's readings looks for first (DEC-107 point 1), in the readings' order. It holds one focus for each reading, which pm's collector checks against `readings`, 1 where left out. Where several rules require one reviewer of a change, the focuses come from the rule whose number of readings counts, the first of them on a tie. No reading takes one where the reviewer reads once, or fewer times than there are focuses, and readings past the list take none.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["name", "text"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "A few words on one line, which people see: the heading over the reading's part of the verdict names it.",
+                  "type": "string",
+                  "pattern": "^\\s*\\S[^\\r\\n]*\\s*$"
+                },
+                "text": {
+                  "description": "What the reading's brief carries beside what every reading's does. It asks for anything else found too.",
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
           }
         }
       }

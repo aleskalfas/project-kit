@@ -83,7 +83,9 @@ How often a reviewer reads:
   the project's `review.agents.readings` names more readings
   ([project-management:DEC-106-readings-of-one-reviewer], `_lib.reading_numbers`).
   Its readings start side by side, each a run of its own that counts against
-  `--parallel`, with a folder of its own for its files (`_lib.reviewer_readings`),
+  `--parallel`, with a folder of its own for its files (`_lib.reviewer_readings`)
+  and the focus its capability names for it, if any
+  ([project-management:DEC-107-focus-of-each-reading], `_lib.reading_focuses`),
   and are posted as its one verdict, which approves only where every reading did
   (`_lib.joined_verdict`). A reading that gave no review fails the run, and the next
   run takes them all again: with changes asked for by another reading, the verdict
@@ -803,7 +805,8 @@ def review(
                 f"{clone.default_branch}'s head {short_sha(clone.commit)} (a seat's clone)"
             )
 
-    readings = reviewer_readings.planned(to_run, numbers)
+    focuses = {rule.reviewer: rule.focuses for rule in resolution.contributed_rules}
+    readings = reviewer_readings.planned(to_run, numbers, focuses)
     said = {reading: _Block() for reading in readings}
 
     def review_one(reading: reviewer_readings.Reading) -> tuple[str | None, str]:
@@ -825,7 +828,7 @@ def review(
                 clone=clone,
                 issue=args.issue_number,
                 base_read=base_read,
-                own_folder=reading.folder,
+                own_brief=reading.own_brief,
             )
         except Exception as exc:
             said[reading].say(f"  [{reading.reviewer}] invocation error: {exc}", file=sys.stderr)
@@ -993,7 +996,8 @@ def _joined(
     verdict to post it in."""
     given: dict[str, list[joined_verdict.Given]] = {}
     for reading, (token, text) in outcomes.items():
-        given.setdefault(reading.reviewer, []).append(joined_verdict.Given(token, text))
+        focus = reading.focus.name if reading.focus else ""
+        given.setdefault(reading.reviewer, []).append(joined_verdict.Given(token, text, focus))
         if reading.of > 1:
             blocks[reading.reviewer].say(
                 f"  [{reading.reviewer}] reading {reading.number} of {reading.of}: "
@@ -1071,7 +1075,7 @@ def _invoke_agent(
     clone: agent_runs.ReviewerClone | None = None,
     issue: int | None = None,
     base_read: change_base.BaseRead | None = None,
-    own_folder: str = "",
+    own_brief: str = "",
 ) -> tuple[str | None, str]:
     """Run a reviewer agent against the PR diff.
 
@@ -1107,8 +1111,8 @@ def _invoke_agent(
     the clone's remote. A refusal because the backbone cannot write its folder
     for the clone names a review at the person's own terminal, for `issue`.
 
-    `own_folder` is the folder for the files of one of several readings, which its
-    brief names (DEC-106 point 2); "" for a reviewer's only reading.
+    `own_brief` is what the brief says to one of several readings alone
+    (`reviewer_readings.Reading.own_brief`); "" for a reviewer's only reading.
 
     `say` writes each line this reports, as `print` does (its default):
     `review-pr` passes the reviewer's block, so that the lines of reviewers
@@ -1129,7 +1133,7 @@ def _invoke_agent(
         confined=confined,
         clone=clone,
         base_read=base_read,
-        own_folder=own_folder,
+        own_brief=own_brief,
     )
 
     if clone is None:
@@ -1215,7 +1219,7 @@ def _review_brief(
     confined: bool = False,
     clone: agent_runs.ReviewerClone | None = None,
     base_read: change_base.BaseRead | None = None,
-    own_folder: str = "",
+    own_brief: str = "",
 ) -> str:
     """The prompt each reviewer receives: the PR, the head under review and the
     change's base, a fallback for its diff, the verdict grammar, and the finding tags.
@@ -1246,8 +1250,9 @@ def _review_brief(
     `confined`, it also names where the reviewer checks the head out in its clone
     to run the change check (#3890).
 
-    For one of several readings, the brief names `own_folder`, the folder for its
-    files, and says nothing of another reading (DEC-106 point 2).
+    For one of several readings, the brief adds `own_brief`, the folder for its files
+    and its focus, and is otherwise the one every reading has (DEC-106 point 2,
+    [project-management:DEC-107-focus-of-each-reading] point 3).
     """
     reviewing = (
         f"You are reviewing its head commit {sha}; your verdict is recorded against that commit. "
@@ -1276,7 +1281,7 @@ def _review_brief(
         + FINDING_TAGS
         + "\n\n"
         + RULINGS.format(pr=pr_number)
-        + (f"\n\n{reviewer_readings.OWN_FOLDER.format(folder=own_folder)}" if own_folder else "")
+        + (f"\n\n{own_brief}" if own_brief else "")
         + (f"\n\n{START_NOTHING}" if confined else "")
     )
 
