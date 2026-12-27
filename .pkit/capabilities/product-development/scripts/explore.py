@@ -17,16 +17,16 @@ lies."""
 from __future__ import annotations
 
 import argparse
-import os
 import sys
-import webbrowser
 from datetime import date
-from pathlib import Path
 
-from _lib import acting, explorer_document, explorer_file, explorer_page, record_lines
+from _lib import acting, explorer_document, explorer_page, person_page, record_lines
 from _lib.acting import Context
 from _lib.model import Holdings
 from _lib.writes import Refused
+
+#: The folder of the pages, a file for each product, relative to the project root.
+WORKSPACE = ".agent-workspace/product-development/explorer"
 
 
 def parser() -> argparse.ArgumentParser:
@@ -54,10 +54,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         raise Refused("the location holds no product: `pkit product new-product <id>` starts one")
     product = _product(found.held, args.product)
     document = explorer_document.of(ctx.root, found.held, product)
-    rel = explorer_file.write(ctx.root, product, explorer_page.of(document))
+    rel = person_page.write(ctx.root, WORKSPACE, product, explorer_page.of(document))
     ctx.say(f"Built the page that shows `{product}`, as its files now stand: `{rel}`.")
-    if args.no_open or not _opened(ctx.root / rel):
-        ctx.say(f"Open it in your browser: {(ctx.root / rel).resolve().as_uri()}")
+    person_page.hand_over(ctx, rel, opens=not args.no_open)
 
 
 def _product(held: Holdings, asked: str | None) -> str:
@@ -71,19 +70,6 @@ def _product(held: Holdings, asked: str | None) -> str:
     if len(products) > 1:
         raise Refused(f"name the product to show: `{held.location}/` holds {named}")
     return products[0]
-
-
-def _opened(page: Path) -> bool:
-    """Whether the browser the person uses for pages took `page`. With no screen to open a window
-    on, the standard library would start a browser of the terminal's, which would hold the command
-    and could not run the page, so none is started there."""
-    screen = any(os.environ.get(name) for name in ("DISPLAY", "WAYLAND_DISPLAY", "BROWSER"))
-    if sys.platform.startswith("linux") and not screen:
-        return False
-    try:
-        return webbrowser.open(page.resolve().as_uri())
-    except (webbrowser.Error, OSError):
-        return False
 
 
 def main() -> int:
