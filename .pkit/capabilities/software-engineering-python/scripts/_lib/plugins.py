@@ -1,5 +1,5 @@
 """The command's interpreter: the plugins the check tools would load, from what the environment's
-records declare (`_lib.installed`), and the locked packages whose plugins they do not tell
+records declare (`_lib.installed`), and the project's packages whose plugins they do not tell
 ([software-engineering:DEC-016-technology-choices] point 3).
 """
 
@@ -78,25 +78,32 @@ def _named_by_pytest(tree: Path) -> set[str]:
 
 
 def unknown(
-    pinned: list[Pinned], packages: list[dict[str, Any]] | None
+    pinned: list[Pinned], unpinned: list[str], packages: list[dict[str, Any]] | None
 ) -> list[dict[str, str | None]]:
-    """Each locked package whose plugins the records do not tell, with why."""
+    """Each package of a lock, and each of `unpinned`, those declared that no lock pins, whose
+    plugins the records do not tell, with why."""
+    asked = [(p.package, p.version) for p in pinned]
+    asked += [(package, None) for package in sorted(set(unpinned))]
     if packages is None:
         why = "there is no Python environment to read its record from"
-        return [_unknown(p, why) for p in pinned]
-    held: dict[tuple[str, str], bool] = {}
+        return [_unknown(package, version, why) for package, version in asked]
+    held: dict[tuple[str, str | None], bool] = {}
     for package in packages:
-        key = normal(package["name"]), str(package["version"])
-        held[key] = package["startup"] is not None
+        name, listed = normal(package["name"]), package["startup"] is not None
+        held[name, str(package["version"])] = listed
+        # A package no lock pins is asked for at no version, so the one held answers.
+        held[name, None] = listed
     found: list[dict[str, str | None]] = []
-    for p in pinned:
-        listed = held.get((p.package, p.version or ""))
-        if listed is None:
-            found.append(_unknown(p, "the environment does not hold it at its locked version"))
-        elif not listed:
-            found.append(_unknown(p, "its record in the environment lists no files"))
+    for package, version in asked:
+        listed_at = held.get((package, version))
+        if listed_at is None:
+            at = " at its locked version" if version else ""
+            found.append(_unknown(package, version, f"the environment does not hold it{at}"))
+        elif not listed_at:
+            why = "its record in the environment lists no files"
+            found.append(_unknown(package, version, why))
     return found
 
 
-def _unknown(pinned: Pinned, why: str) -> dict[str, str | None]:
-    return {"package": pinned.package, "version": pinned.version, "why": why}
+def _unknown(package: str, version: str | None, why: str) -> dict[str, str | None]:
+    return {"package": package, "version": version, "why": why}

@@ -191,16 +191,17 @@ A change to one of these files changes the environment, so the check runs the bu
 
 ## What it answers about a project's packages
 
-software-engineering's check of libraries asks which packages a project's files name and what PyPI holds about them ([software-engineering:DEC-016-technology-choices] point 3; [software-engineering's README, "What the check of libraries reads"](../software-engineering/README.md#what-the-check-of-libraries-reads)). The check is not built yet; this capability already answers both.
+software-engineering's check of libraries asks which packages a project's files name and what PyPI holds about them ([software-engineering:DEC-016-technology-choices] point 3; [software-engineering's README, "What the check of libraries reads"](../software-engineering/README.md#what-the-check-of-libraries-reads)). This capability answers both.
 
 ### The packages the files name
 
 Asked for `dependencies`, the bundle's command reads the tree under check with no network:
 
-- **Declared packages,** from each `pyproject.toml`: `[project]` and its extras, `[dependency-groups]`, `[build-system]`, and the tables of uv, Poetry and PDM. From each script, the packages its own `# /// script` block names. It reads the whole tree, scripts that the core or a capability owns among it, and gives each package's file.
+- **Declared packages,** from each `pyproject.toml`: `[project]` and its extras, `[dependency-groups]`, `[build-system]`, and the tables of uv, Poetry and PDM. From each script, the packages its own `# /// script` block names. It reads the whole tree, scripts that the core or a capability owns among it, and gives each package's file and what the file asks for. Beside that stands what `[tool.uv]`, or a source of Poetry's or PDM's, says of where a package is taken from.
 - **Locked packages,** from `uv.lock` (version 1), `poetry.lock` (versions 1 and 2) and `pdm.lock` (version 4). No lock pins what a build or a script installs. PDM's lock names no index, so where the project names one of its own the source is `unknown`.
 - **What the check tools and tests run:** every package of a dependency group, of an extra named for development, such as `test` or `dev`, and each common check tool by its name, such as `mypy`, wherever it is declared; and every package one of these brings in. A group for documentation counts too, since a group's name cannot be trusted to say what it is for.
-- **Plugins,** from the records of the project's environment, importing nothing: what pytest, flake8, tox and hypothesis load unasked, and, under the tool `python`, a `.pth` file that runs code at every start. Only pytest's settings are read for what they name: `-p` in `addopts`, and `required_plugins`.
+- **Plugins,** from the records of the project's environment, importing nothing: what pytest, flake8, tox and hypothesis load unasked, and, under the tool `python`, a `.pth` file that runs code at every start. Only pytest's settings are read for what they name: `-p` in `addopts`, and `required_plugins`. A package whose plugins the environment does not tell is named as unknown. So with neither a lock nor an environment, each package declared for the project's code and its checks is.
+- **Environments and git's own folder** are left out, whether or not git ignores them. An environment is a folder that holds a `pyvenv.cfg`. Where the commit holds that file, it is named as `unread`, so a change cannot hide files behind one it adds.
 - **What it does not read it names** as `unread`: requirements files, `Pipfile`, `pylock.toml`, a script's own lock, packages named in `setup.py`, `setup.cfg`, `tox.ini`, a conda environment or Hatch's environments, and dependencies marked dynamic. It does not see packages named in code, such as in a `noxfile.py`.
 - **Reading TOML needs Python 3.11 or newer,** as `python3` or in the project's environment. Without either, there is no answer.
 
@@ -217,7 +218,8 @@ Asked for `dependencies`, the bundle's command reads the tree under check with n
 - **The source of download counts is [top-pypi-packages](https://github.com/hugovk/top-pypi-packages),** a dataset made on the first of each month from PyPI's public download records, of the 15,000 packages most downloaded in the month before. A package outside it has no count. Every package more used than one in it is in it too, so a more used neighbour is never missed.
 - **A licence is given only where its words are read:** the version's SPDX expression, else its classifiers and its short text together. `BSD License` gives both the two-clause and the three-clause licence, since it may mean either. Words it does not know, or that do not agree, give `unavailable`.
 - **A version is as old as its newest file,** since a file may be added to an old version.
-- **A failed read** ends the command with exit code 1 and no answer. Where a source cannot be reached, or answers with the status 429 or one of 500 or more, the command first repeats the read, at most twice. Any other failure, such as a status 403 or an answer that is not JSON, ends the command at once.
+- **An answer has limits:** 64 MiB for one document, and ten pages of vulnerabilities for one version. One past them ends the command with no answer.
+- **A failed read** ends the command with exit code 1 and no answer. Where a source cannot be reached, or answers with the status 429 or one of 500 or more, the command first repeats the read, at most twice. Any other failure, such as a status 403 or an answer in a form it does not know, ends the command at once. One line says which source failed, and how.
 
 This asks about one version, without the download counts:
 

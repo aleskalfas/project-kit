@@ -6,9 +6,10 @@ script names its own packages in (PEP 723).
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from _lib import tables
@@ -42,16 +43,30 @@ _DEVELOPMENT = frozenset(
     ]
 )
 
+#: The keys of `[tool.uv]` that say, for every package, where it is taken from or at which
+#: version, so what an unlocked package resolves to changes with them.
+_UV_RESOLUTION = (
+    "build-constraint-dependencies",
+    "constraint-dependencies",
+    "extra-index-url",
+    "find-links",
+    "index",
+    "index-url",
+    "override-dependencies",
+)
+
 #: The block in which a script names its own packages, as PEP 723 gives its pattern.
 _SCRIPT_BLOCK = re.compile(r"^# /// script$\s(?P<content>(?:^#(?:| .*)$\s)+)^# ///$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
 class Declared:
-    """One package a file declares: its name as the file writes it, and what for."""
+    """One package a file declares: its name as the file writes it, what for, and what the
+    file asks for: the requirement, with what the file says of where it is taken from."""
 
     name: str
     purpose: str
+    requirement: str
 
     @property
     def package(self) -> str:
@@ -59,11 +74,29 @@ class Declared:
 
 
 def by_project(document: Mapping[str, Any]) -> list[Declared]:
-    """The packages a `pyproject.toml` declares, once for each purpose, less the project
-    itself, which one of its groups may name."""
+    """The packages a `pyproject.toml` declares, once for each purpose and requirement, less
+    the project itself, which one of its groups may name."""
     own = {normal(name) for name in _own_names(document)}
     found = dict.fromkeys([*_standard(document), *_of_managers(document)])
-    return [declared for declared in found if declared.package not in own]
+    return [_placed(d, document) for d in found if d.package not in own]
+
+
+def _placed(declared: Declared, document: Mapping[str, Any]) -> Declared:
+    """`declared` with what the file's managers say beside it of where its package, or any
+    package, is taken from and at which versions."""
+    tool = tables.table(document, "tool")
+    uv = tables.table(tool, "uv")
+    said: dict[str, Any] = {key: uv[key] for key in _UV_RESOLUTION if key in uv}
+    sources = tables.table(uv, "sources")
+    said.update({f"sources.{n}": sources[n] for n in sources if normal(n) == declared.package})
+    for manager in ("poetry", "pdm"):
+        of_manager = tables.table(tool, manager)
+        if "source" in of_manager:
+            said[f"{manager}.source"] = of_manager["source"]
+    if not said:
+        return declared
+    beside = json.dumps(said, sort_keys=True, default=str)
+    return replace(declared, requirement=f"{declared.requirement}, under {beside}")
 
 
 def _own_names(document: Mapping[str, Any]) -> Iterator[str]:
@@ -110,12 +143,16 @@ def _all(requirements: list[Any], purpose: str) -> Iterator[Declared]:
     for requirement in requirements:
         if not isinstance(requirement, str):
             raise FormError(f"it asks for a package as {requirement!r}")
-        yield Declared(required(requirement), purpose)
+        yield Declared(required(requirement), purpose, requirement)
 
 
 def _keys(named: Mapping[str, Any], purpose: str) -> Iterator[Declared]:
     """Poetry's form: a table keyed by the package's name, and `python` for the language."""
-    return (Declared(name, purpose) for name in named if normal(name) != "python")
+    return (
+        Declared(name, purpose, f"{name} = {json.dumps(named[name], sort_keys=True, default=str)}")
+        for name in named
+        if normal(name) != "python"
+    )
 
 
 def gaps(document: Mapping[str, Any]) -> list[str]:
@@ -146,4 +183,5 @@ def script_block(text: str) -> str | None:
 
 def by_script(document: Mapping[str, Any]) -> list[Declared]:
     """The packages a script's block declares."""
-    return list(dict.fromkeys(_all(tables.items(document, "dependencies"), SCRIPT)))
+    found = dict.fromkeys(_all(tables.items(document, "dependencies"), SCRIPT))
+    return [_placed(declared, document) for declared in found]

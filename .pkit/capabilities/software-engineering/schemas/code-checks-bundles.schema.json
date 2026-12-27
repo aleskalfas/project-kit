@@ -436,7 +436,7 @@
               "items": { "$ref": "#/$defs/path" }
             },
             "unread": {
-              "description": "Each file of `tree` that names packages the answer does not hold, whole or in part, with why, such as a lock file in a form the command does not know. A change to one is a change the answer does not show, so the check cannot pass it.",
+              "description": "Each file of `tree` that names packages the answer does not hold, whole or in part, with why, such as a lock file in a form the command does not know, or the file that marks a folder of the commit as an environment, whose files are left out. A change to one is a change the answer does not show, so the check cannot pass it.",
               "type": "array",
               "items": {
                 "type": "object",
@@ -449,7 +449,7 @@
               }
             },
             "direct": {
-              "description": "Each package a file declares, once for each file and purpose. A package kept in the project's own repository is none (DEC-016 point 1).",
+              "description": "Each package a file declares, once for each file, purpose and requirement. A package kept in the project's own repository is none (DEC-016 point 1).",
               "type": "array",
               "items": { "$ref": "#/$defs/direct" }
             },
@@ -464,7 +464,7 @@
               "items": { "$ref": "#/$defs/plugin" }
             },
             "plugins_unknown": {
-              "description": "Each locked package whose plugins the environment does not tell, with why, such as one not installed at its locked version. It may declare one, so the check cannot pass it.",
+              "description": "Each locked package whose plugins the environment does not tell, with why, such as one not installed at its locked version; and, with a null version, each such package declared for the project's code or its checks that no lock file pins. It may declare one, so the check cannot pass it.",
               "type": "array",
               "items": {
                 "type": "object",
@@ -484,7 +484,7 @@
     "direct": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["package", "name", "file", "purpose", "lock"],
+      "required": ["package", "name", "file", "purpose", "requirement", "lock"],
       "properties": {
         "package": {
           "description": "The package's name in the one form its registry compares names by, the same in every list of the answer and in the registries' answer.",
@@ -495,6 +495,10 @@
         "purpose": {
           "description": "What the file declares it for: `code`, the project's own code; `checks`, running its checks or its tests, or any other work of its development; `build`, building the project; `script`, one script that names its own packages.",
           "enum": ["code", "checks", "build", "script"]
+        },
+        "requirement": {
+          "description": "What the file asks for, as it writes it, such as `pendulum>=3`, with what it says beside it of where the package is taken from and at which versions. Where no lock pins the package, or a lock is left behind, a change to it is all that shows the package may move.",
+          "$ref": "#/$defs/text"
         },
         "lock": {
           "description": "The lock file that pins it for this declaration, or null where none does.",

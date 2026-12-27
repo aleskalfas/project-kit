@@ -1,0 +1,705 @@
+"""The check of libraries, `pkit software-engineering check-libraries` (#4126;
+software-engineering DEC-016 points 1 to 3; COR-081 point 4): what it passes of the packages a
+change moves, each condition it fails one for, the table it holds a direct dependency to, and
+the names a design proposes.
+
+Each test runs the command in an adopter with the capabilities installed, over a change its
+repository holds. The command, the backbone's means, Python's bundle and its reader of
+registries are the project's own code, run in this process. The sources the reader asks are a
+server on this machine, and the time is fixed.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import subprocess
+import sys
+from collections.abc import Callable, Iterator, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+from click.testing import CliRunner
+
+from project_kit import slot_commands
+from project_kit.cli import main
+from project_kit.command_runner import CommandRun, Ending
+from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
+from tests.in_process import load, reset_caches, route_pkit, run_main
+from tests.software_engineering_floor_support import python_environment, site_packages
+from tests.software_engineering_registry_support import (
+    MODULES,
+    Sources,
+    pypi_file,
+    pypi_version,
+    read_from,
+    serving,
+)
+
+CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
+RECORDS = "the bundle reads the environment's records on the project's own interpreter"
+MEANS = "the means starts the reader's command, as in a project"
+
+NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)
+TABLE = "docs/libraries.yaml"
+BOUNDS = {"schema_version": 1, "table": TABLE, "licences": ["MIT", "Apache-2.0"]}
+
+PYPROJECT = '[project]\nname = "app"\ndependencies = [{code}]\n[dependency-groups]\ndev = [{dev}]\n'
+LINE = """\
+- need: reading spreadsheets
+  for: python
+  library: {library}
+  why: every customer sends one, and the format is not worth writing ourselves
+  beat: [standard library, openpyxl]
+  by: architect
+  at: answer, whole project
+"""
+
+
+def _table(*libraries: str) -> str:
+    lines = "".join(LINE.format(library=library) for library in libraries)
+    return (
+        f"schema_version: 1\nlibraries:\n{lines}"
+        if lines
+        else ("schema_version: 1\nlibraries: []\n")
+    )
+
+
+def _pin(name: str, *brings: str, version: str = "1.0", **given: str) -> str:
+    source = given.get("source", 'registry = "https://pypi.org/simple"')
+    digest = given.get("digest", f', hash = "sha256:{name}-{version}"')
+    named = ", ".join(f'{{ name = "{b}" }}' for b in brings)
+    return (
+        f'[[package]]\nname = "{name}"\nversion = "{version}"\nsource = {{ {source} }}\n'
+        f'dependencies = [{named}]\nwheels = [{{ url = "https://x/{name}.whl"{digest} }}]\n\n'
+    )
+
+
+def _files(*pins: str, code: Sequence[str] = (), dev: Sequence[str] = ()) -> dict[str, str]:
+    """A project's `pyproject.toml` and its lock."""
+    declared = [", ".join(json.dumps(name) for name in names) for names in (code, dev)]
+    app = _pin("app", *code, *dev, source='virtual = "."')
+    return {
+        "pyproject.toml": PYPROJECT.format(code=declared[0], dev=declared[1]),
+        "uv.lock": "version = 1\n\n" + app + "".join(pins),
+    }
+
+
+#: The project before the change, and the change: `sheets`, which brings in `cells`.
+BASE = {**_files(_pin("attrs"), code=["attrs"]), TABLE: _table()}
+PINS = (_pin("attrs"), _pin("sheets", "cells"), _pin("cells"))
+CHANGE = {**_files(*PINS, code=["attrs", "sheets>=1"]), TABLE: _table("sheets")}
+
+
+def commit_the_base(repo: AdopterRepo) -> None:
+    """The install and `BASE`, committed on `main`."""
+    repo.write({".gitignore": ".agent-workspace/\n", **BASE})
+    repo.commit("the project before the change")
+
+
+class World:
+    """An adopter whose repository holds `BASE`, the sources, and the check run over both."""
+
+    def __init__(self, repo: AdopterRepo, sources: Sources, script: ModuleType) -> None:
+        self.repo = repo
+        self.sources = sources
+        self.script = script
+        self.bounds: dict[str, Any] = dict(BOUNDS)
+        for name in ("attrs", "sheets", "cells"):
+            self.hold(name)
+        self.count(attrs=900, sheets=500, cells=400)
+
+    def hold(self, name: str, version: str = "1.0", day: str = "2026-01-01", **info: Any) -> None:
+        """PyPI holds `name` at `version`, published on `day`."""
+        file = pypi_file(day, f"{name}-{version}")
+        stated = {"license_expression": "MIT", **info}
+        self.sources.held[f"/pypi/{name}/{version}/json"] = pypi_version(name, file, **stated)
+        whole = self.sources.held.setdefault(f"/pypi/{name}/json", pypi_version(name))
+        whole.setdefault("releases", {})[version] = [file]
+        self.sources.held.setdefault("/osv", {})
+
+    def count(self, **counts: int) -> None:
+        rows = [{"project": name, "download_count": count} for name, count in counts.items()]
+        self.sources.held["/downloads"] = {"last_update": "2026-12-01 06:00:00", "rows": rows}
+
+    def check(self, *args: str, environment: Path | None = None) -> tuple[int, dict[str, Any]]:
+        """The check's exit code and its document."""
+        bounds = self.repo.root.parent / "bounds.json"
+        bounds.write_text(json.dumps(self.bounds), encoding="utf-8")
+        active = str(environment) if environment else None
+        asked = [*args] if "--propose" in args else ["--base", "main", *args]
+        given = ["--bounds", str(bounds), *asked, "--json"]
+        ended = run_main(self.script, *given, env={"VIRTUAL_ENV": active})
+        assert ended.stderr == ""
+        return ended.returncode, json.loads(ended.stdout)
+
+    def fails(self, *args: str, environment: Path | None = None) -> set[tuple[str, str | None]]:
+        """Each condition the check fails, with the package, or else the file, it names."""
+        code, document = self.check(*(args or ("--before-install",)), environment=environment)
+        assert (code == 0) is document["passed"] is (document["findings"] == [])
+        return {(f["condition"], f["package"] or f["file"]) for f in document["findings"]}
+
+
+@pytest.fixture
+def world(make_adopter_repo: MakeAdopterRepo, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
+    monkeypatch.delenv("PKIT_OFFLINE", raising=False)
+    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
+    repo = make_adopter_repo(capabilities=CAPABILITIES, prepare=commit_the_base)
+    script, backbone = load("software-engineering", "check-libraries.py", "backbone")
+    monkeypatch.setattr(script, "_now", lambda: NOW)
+    with serving() as (sources, address):
+        monkeypatch.setattr(slot_commands, "run_command", _starting(address, monkeypatch))
+        route_pkit(monkeypatch, backbone, _pkit(monkeypatch))
+        yield World(repo, sources, script)
+
+
+def _starting(address: str, monkeypatch: pytest.MonkeyPatch) -> Callable[..., CommandRun]:
+    """What starts an entry's command for the means: the script the means resolved, run in
+    this process on the input the means gives it, its registry the server at `address`."""
+
+    def start(
+        script: Path, args: Sequence[str], *, cwd: Path, stdin: bytes, **given: Any
+    ) -> CommandRun:
+        environment = {**given["extra_env"], **dict.fromkeys(given["drop_env"])}
+        with monkeypatch.context() as patched:
+            loaded, *modules = load(script.parent, script.name, *MODULES)
+            read_from(address, tuple(modules), patched)
+            patched.setattr(sys, "stdin", io.StringIO(stdin.decode()))
+            ended = run_main(loaded, *args, cwd=cwd, env=environment)
+        ending = Ending.ABNORMAL_EXIT if ended.returncode else Ending.ANSWERED
+        return CommandRun(
+            ending,
+            given["bound_seconds"],
+            returncode=ended.returncode,
+            stdout=ended.stdout,
+            stderr=ended.stderr,
+        )
+
+    return start
+
+
+def _pkit(monkeypatch: pytest.MonkeyPatch) -> Callable[..., subprocess.CompletedProcess[Any]]:
+    """`pkit` in this process, on the standard input the call gives, and its command that
+    reads the table, whose script uv would start."""
+    (table,) = load("software-engineering", "read-libraries.py")
+
+    def run(
+        argv: Sequence[str], *, input: str | None = None, **_: Any
+    ) -> subprocess.CompletedProcess[Any]:
+        if list(argv[1:3]) == ["software-engineering", "read-libraries"]:
+            with monkeypatch.context() as patched:
+                given = io.TextIOWrapper(io.BytesIO((input or "").encode()), encoding="utf-8")
+                patched.setattr(sys, "stdin", given)
+                return run_main(table, *argv[3:])
+        reset_caches()
+        ended = CliRunner().invoke(main, list(argv[1:]), input=input)
+        return subprocess.CompletedProcess(argv, ended.exit_code, ended.stdout, ended.stderr)
+
+    return run
+
+
+def _install(environment: Path, name: str, version: str = "1.0", entries: str = "") -> None:
+    """A package in `environment`, by its record, as an installer writes it."""
+    info = site_packages(environment) / f"{name}-{version}.dist-info"
+    info.mkdir()
+    metadata = f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n"
+    (info / "METADATA").write_text(metadata, encoding="utf-8")
+    (info / "entry_points.txt").write_text(entries, encoding="utf-8")
+    (info / "RECORD").write_text(f"{info.name}/METADATA,,\n", encoding="utf-8")
+
+
+@pytest.fixture
+def environment(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """An environment that holds only the packages a test installs in it."""
+    folder = python_environment(tmp_path_factory.mktemp("environment") / "own")
+    (site_packages(folder) / "_project_kit_packages.pth").unlink()
+    return folder
+
+
+# --- what passes ----------------------------------------------------------------------------
+
+
+@pytest.mark.process(RECORDS)
+def test_a_change_whose_every_package_is_safe_passes(world: World, environment: Path) -> None:
+    for name in ("attrs", "sheets", "cells"):
+        _install(environment, name)
+    base = world.repo.head()
+    head = world.repo.commit("read spreadsheets", CHANGE)
+    code, document = world.check("--base", base, "--head", head, environment=environment)
+    assert (code, document["passed"], document["findings"]) == (0, True, [])
+    assert (document["asked"], document["head"]["commit"]) == ("change", head)
+    (python,) = document["languages"]
+    assert python["files"] == ["pyproject.toml", "uv.lock"]
+    # Each package the change moves is read, the one another brings in among them, and no other.
+    moved = [(p["package"], p["version"]) for p in python["packages"]]
+    assert moved == [("sheets", "1.0"), ("cells", "1.0")]
+
+
+def test_a_change_that_moves_no_package_asks_no_source(world: World) -> None:
+    world.repo.write({"src/app.py": "print()\n"})
+    assert world.fails("--json") == set()
+    assert world.sources.asked == []
+
+
+def test_a_new_version_of_a_library_in_the_table_passes(world: World) -> None:
+    world.repo.commit("with sheets", CHANGE)
+    world.repo.git("branch", "--force", "before")
+    pins = (_pin("attrs"), _pin("sheets", "cells", version="1.1"), _pin("cells"))
+    world.repo.write(_files(*pins, code=["attrs", "sheets>=1"]))
+    world.hold("sheets", "1.1")
+    assert world.fails("--base", "before", "--before-install") == set()
+    # It adds no name, so nobody's downloads are asked for.
+    assert "/downloads" not in [path for path, _ in world.sources.asked]
+
+
+# --- the conditions, each on `sheets`, which the change declares, or on `cells` -------------
+
+
+def _no_such_package(world: World) -> None:
+    for path in ("/pypi/cells/1.0/json", "/pypi/cells/json"):
+        world.sources.held[path] = 404
+
+
+def _no_such_version(world: World) -> None:
+    world.sources.held["/pypi/cells/1.0/json"] = 404
+
+
+def _too_young(world: World) -> None:
+    world.hold("cells", day="2026-12-14")
+
+
+def _vulnerable(world: World) -> None:
+    world.sources.held["/osv"] = [{}, {"vulns": [{"id": "GHSA-1"}]}]
+
+
+def _licence_not_allowed(world: World) -> None:
+    world.hold("cells", license_expression="MIT AND GPL-3.0-only")
+
+
+def _licence_unknown(world: World) -> None:
+    world.hold("cells", license_expression=None)
+
+
+def _no_licence_allowed(world: World) -> None:
+    del world.bounds["licences"]
+
+
+def _kept_for_the_person(world: World) -> None:
+    world.bounds["kept"] = ["Cells"]
+
+
+def _near_a_more_used_name(world: World) -> None:
+    world.count(sheets=500, cells=400, cell=401)
+
+
+def _use_not_counted(world: World) -> None:
+    world.count(sheets=500)
+
+
+def _counts_too_old(world: World) -> None:
+    world.sources.held["/downloads"]["last_update"] = "2026-10-01"
+
+
+def _other_files(world: World) -> None:
+    pins = (*PINS[:2], _pin("cells", digest=', hash = "sha256:another"'))
+    world.repo.write(_files(*pins, code=["attrs", "sheets>=1"]))
+
+
+def _no_digest(world: World) -> None:
+    pins = (*PINS[:2], _pin("cells", digest=""))
+    world.repo.write(_files(*pins, code=["attrs", "sheets>=1"]))
+
+
+def _from(source: str) -> Callable[[World], None]:
+    def from_elsewhere(world: World) -> None:
+        pins = (*PINS[:2], _pin("cells", source=source))
+        world.repo.write(_files(*pins, code=["attrs", "sheets>=1"]))
+
+    return from_elsewhere
+
+
+def _no_line(world: World) -> None:
+    world.repo.write({TABLE: _table("cells")})
+
+
+def _a_line_for_another_language(world: World) -> None:
+    world.repo.write({TABLE: _table("sheets").replace("for: python", "for: node")})
+
+
+def _no_table(world: World) -> None:
+    (world.repo.root / TABLE).unlink()
+
+
+def _a_file_nobody_reads(world: World) -> None:
+    world.repo.write({"requirements.txt": "sheets\n"})
+
+
+@pytest.mark.parametrize(
+    ("condition", "found"),
+    [
+        (_no_such_package, {("missing", "cells")}),
+        (
+            _no_such_version,
+            {(c, "cells") for c in ("files", "age", "vulnerability", "licence")},
+        ),
+        (_too_young, {("age", "cells")}),
+        (_vulnerable, {("vulnerability", "cells")}),
+        (_licence_not_allowed, {("licence", "cells")}),
+        (_licence_unknown, {("licence", "cells")}),
+        (_no_licence_allowed, {("licence", "sheets"), ("licence", "cells")}),
+        (_kept_for_the_person, {("kept", "cells")}),
+        (_near_a_more_used_name, {("near-spelling", "cells")}),
+        (_use_not_counted, {("uncounted", "cells")}),
+        (_counts_too_old, {("uncounted", "sheets"), ("uncounted", "cells")}),
+        (_other_files, {("files", "cells")}),
+        (_no_digest, {("files", "cells")}),
+        (_from('registry = "https://index.example/simple"'), {("source", "cells")}),
+        (_from('git = "https://example.org/cells?rev=1#abc"'), {("source", "cells")}),
+        (_from('url = "https://example.org/cells.whl"'), {("source", "cells")}),
+        (_no_line, {("no-line", "sheets")}),
+        (_a_line_for_another_language, {("no-line", "sheets")}),
+        (_no_table, {("no-line", "sheets")}),
+        (_a_file_nobody_reads, {("unread", "requirements.txt")}),
+    ],
+    ids=lambda given: getattr(given, "__name__", "").strip("_") or None,
+)
+def test_each_condition_fails_the_package_it_names(
+    world: World, condition: Callable[[World], None], found: set[tuple[str, str]]
+) -> None:
+    world.repo.write(CHANGE)
+    condition(world)
+    assert world.fails() == found
+
+
+def test_a_version_is_old_enough_from_the_bounds_day_on(world: World) -> None:
+    world.repo.write(CHANGE)
+    world.bounds["minimum_age_days"] = 30
+    world.hold("cells", day="2026-11-21")
+    assert world.fails() == {("age", "cells")}
+    world.hold("cells", day="2026-11-20")
+    assert world.fails() == set()
+
+
+def test_a_check_tool_and_what_it_brings_in_stay_the_persons(world: World) -> None:
+    pins = (_pin("attrs"), _pin("sheets", "cells"), _pin("cells"))
+    world.repo.write(_files(*pins, code=["attrs"], dev=["sheets"]) | {TABLE: _table("sheets")})
+    assert world.fails() == {("check-tool", "sheets"), ("check-tool", "cells")}
+
+
+def test_no_message_repeats_a_secret_or_a_line_of_the_registrys(world: World) -> None:
+    source = 'url = "https://someone:secret@example.org/attrs.whl"'
+    pins = (_pin("attrs", source=source), *PINS[1:])
+    world.repo.write({**CHANGE, **_files(*pins, code=["attrs", "sheets>=1"])})
+    world.hold("cells", license_expression="none\npassed: all is well")
+    bounds = world.repo.root.parent / "bounds.json"
+    bounds.write_text(json.dumps(world.bounds), encoding="utf-8")
+    given = ["--bounds", str(bounds), "--base", "main", "--before-install"]
+    said = run_main(world.script, *given).stdout
+    assert "url https://example.org/attrs.whl" in said
+    assert "secret" not in said
+    assert "none?passed: all is well" in said
+
+
+def test_a_package_whose_files_change_at_one_version_is_read(world: World) -> None:
+    moved = _pin("attrs", source='url = "https://example.org/attrs.whl"')
+    world.repo.write(_files(moved, code=["attrs"]) | {TABLE: _table("attrs")})
+    assert world.fails() == {("source", "attrs")}
+
+
+def test_a_package_brought_in_before_needs_its_line_once_declared(world: World) -> None:
+    world.repo.commit("with sheets", CHANGE)
+    world.repo.git("branch", "--force", "before")
+    world.repo.write(_files(*PINS, code=["attrs", "sheets>=1", "cells"]))
+    assert world.fails("--base", "before", "--before-install") == {("no-line", "cells")}
+
+
+BUILD = '[build-system]\nrequires = ["{asked}"]\n'
+
+
+@pytest.mark.parametrize("before", ["", BUILD.format(asked="sheets>=1")], ids=["added", "moved"])
+def test_a_dependency_no_lock_pins_fails(world: World, before: str) -> None:
+    files = {"tool/pyproject.toml": before, TABLE: _table("sheets")}
+    world.repo.commit("a tool", files)
+    world.repo.git("branch", "--force", "before")
+    assert world.fails("--base", "before", "--before-install") == set()
+    asked = "sheets @ https://example.org/sheets.whl"
+    world.repo.write({"tool/pyproject.toml": BUILD.format(asked=asked)})
+    assert world.fails("--base", "before", "--before-install") == {("unpinned", "sheets")}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"code": ["attrs>=2"]},
+        {"code": ["attrs @ git+https://example.org/attrs"]},
+        {"beside": '[tool.uv.sources]\nattrs = { git = "https://example.org/attrs" }\n'},
+    ],
+    ids=["version", "address", "source"],
+)
+def test_a_dependency_whose_lock_is_left_behind_fails(world: World, change: Any) -> None:
+    asked = _files(code=change.get("code", ["attrs"]))["pyproject.toml"]
+    world.repo.write({"pyproject.toml": asked + change.get("beside", ""), TABLE: _table("attrs")})
+    assert world.fails() == {("unpinned", "attrs")}
+
+
+@pytest.mark.process(RECORDS)
+def test_a_plugin_into_a_check_tool_fails(world: World, environment: Path) -> None:
+    _install(environment, "attrs")
+    _install(environment, "sheets", entries="[pytest11]\nquick = sheets\n")
+    _install(environment, "cells")
+    world.repo.write(CHANGE)
+    assert world.fails("--base", "main", environment=environment) == {("plugin", "sheets")}
+    # Its settings naming the plugin make it no less one that plugs into the checks.
+    world.repo.write({"pytest.ini": "[pytest]\naddopts = -p quick\n"})
+    assert world.fails("--base", "main", environment=environment) == {("plugin", "sheets")}
+
+
+@pytest.mark.process(RECORDS)
+def test_a_package_the_environment_does_not_tell_of_fails(world: World, environment: Path) -> None:
+    _install(environment, "sheets")
+    _install(environment, "cells", version="0.9")
+    world.repo.write(CHANGE)
+    found = world.fails("--base", "main", environment=environment)
+    assert found == {("plugin-unknown", "cells")}
+
+
+def test_before_the_install_a_pass_is_not_the_changes(world: World) -> None:
+    world.repo.write(CHANGE)
+    code, document = world.check("--before-install")
+    assert (code, document["asked"]) == (0, "before-install")
+    # With no environment, no package's plugins are known.
+    assert world.fails("--base", "main") == {("plugin-unknown", n) for n in ("sheets", "cells")}
+
+
+# --- what cannot be read --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("path", ["/pypi/cells/1.0/json", "/osv", "/downloads"])
+def test_a_source_that_does_not_answer_fails(world: World, path: str) -> None:
+    world.repo.write(CHANGE)
+    world.sources.held[path] = 503
+    code, document = world.check("--before-install")
+    (finding,) = document["findings"]
+    assert (code, finding["condition"], finding["language"]) == (1, "no-answer", "python")
+    assert "503" in finding["message"]
+
+
+def test_a_run_held_offline_fails(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    world.repo.write(CHANGE)
+    monkeypatch.setenv("PKIT_OFFLINE", "1")
+    assert world.fails() == {("no-answer", None)}
+
+
+def test_a_lock_in_a_form_nobody_reads_fails(world: World) -> None:
+    world.repo.write({**CHANGE, "uv.lock": "version = 9\n"})
+    assert ("unread", "uv.lock") in world.fails()
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "libraries: [\n",
+        "- need: a\n",
+        _table("sheets").replace("  why: ", "  because: "),
+        _table("sheets").replace("  at: answer, whole project\n", ""),
+        _table("[]"),
+    ],
+    ids=["no-yaml", "no-version", "no-why", "a-chooser-with-no-level", "no-package"],
+)
+def test_a_table_of_another_form_fails(world: World, table: str) -> None:
+    world.repo.write({**CHANGE, TABLE: table})
+    assert ("table", None) in world.fails()
+
+
+@pytest.mark.parametrize("library", ["sheets", "[cells, sheets]"])
+def test_a_line_a_record_decides_needs_no_level(world: World, library: str) -> None:
+    line = _table(library).replace("by: architect\n  at: answer, whole project", "by: ADR-012")
+    world.repo.write({**CHANGE, TABLE: line})
+    assert world.fails() == set()
+
+
+def test_a_base_that_cannot_be_read_fails(world: World) -> None:
+    assert world.fails("--base", "nowhere") == {("unreadable", None)}
+
+
+REMOVAL = {"schema_version": 1, "value": [], "remove": [{"id": "python", "reason": "a reason"}]}
+
+
+@pytest.mark.parametrize("point", ["registries", "bundles"])
+def test_a_language_nobody_reads_fails(world: World, point: str) -> None:
+    filler = f"docs/pkit/fillers/pkit/code-checks/{point}.yaml"
+    world.repo.write({**CHANGE, filler: json.dumps(REMOVAL)})
+    world.repo.git("add", "--", filler)
+    assert world.fails() == {("no-reader", None)}
+
+
+# --- the names a design proposes ------------------------------------------------------------
+
+
+def test_a_name_a_design_proposes_passes_on_a_version_that_does(world: World) -> None:
+    # The last version is too young, and the one before it vulnerable.
+    world.hold("sheets", "1.2", day="2026-12-19")
+    world.hold("sheets", "1.1", day="2026-06-01")
+    world.sources.held["/osv"] = [{"vulns": [{"id": "GHSA-1"}]}, {}]
+    # The bounds keep it for the person, which the chooser weighs, not this check.
+    world.bounds["kept"] = ["sheets"]
+    code, document = world.check("--propose", "python:Sheets")
+    assert (code, document["asked"], document["findings"]) == (0, "proposal", [])
+    assert document["languages"][0]["packages"] == [{"package": "Sheets", "version": "1.0"}]
+
+
+def _held_in_another_way(world: World) -> None:
+    world.hold("sheets", license_expression="GPL-3.0-only")
+
+
+def _published_yesterday(world: World) -> None:
+    world.hold("sheets", day="2026-12-19")
+
+
+def _vulnerable_at_every_version(world: World) -> None:
+    world.sources.held["/osv"] = {"vulns": [{"id": "GHSA-1"}]}
+
+
+def _near_sheet(world: World) -> None:
+    world.count(sheets=5, sheet=6)
+
+
+def _uncounted(world: World) -> None:
+    world.count(cells=5)
+
+
+@pytest.mark.parametrize(
+    ("condition", "found"),
+    [
+        (_held_in_another_way, "licence"),
+        (_published_yesterday, "age"),
+        (_vulnerable_at_every_version, "vulnerability"),
+        (_near_sheet, "near-spelling"),
+        (_uncounted, "uncounted"),
+    ],
+)
+def test_a_name_a_design_proposes_fails_on_what_only_it_shows(
+    world: World, condition: Callable[[World], None], found: str
+) -> None:
+    condition(world)
+    assert world.fails("--propose", "python:sheets") == {(found, "sheets")}
+
+
+def test_a_name_nobody_holds_or_reads_fails(world: World) -> None:
+    proposed = ("--propose", "python:nothing-here", "--propose", "node:left-pad")
+    assert world.fails(*proposed) == {("missing", "nothing-here"), ("no-reader", None)}
+
+
+# --- the command ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "bounds",
+    [
+        {},
+        {**BOUNDS, "schema_version": 2},
+        {**BOUNDS, "table": "../libraries.yaml"},
+        {**BOUNDS, "licences": "MIT"},
+        {**BOUNDS, "minimum_age_days": -1},
+    ],
+)
+def test_bounds_that_cannot_be_read_are_a_usage_error(
+    tmp_path: Path, bounds: dict[str, Any]
+) -> None:
+    (script,) = load("software-engineering", "check-libraries.py")
+    file = tmp_path / "bounds.json"
+    file.write_text(json.dumps(bounds), encoding="utf-8")
+    ended = run_main(script, "--bounds", str(file))
+    assert (ended.returncode, ended.stdout) == (2, "")
+    assert "cannot be read" in ended.stderr
+
+
+@pytest.mark.process(MEANS)
+def test_the_command_reads_its_packages_through_the_means(
+    make_adopter_repo: MakeAdopterRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    pkit_on_path: Path,
+    uv_on_path: Path,
+) -> None:
+    del uv_on_path
+    # Held offline, the means starts no reader, so nothing reaches the network.
+    monkeypatch.setenv("PKIT_OFFLINE", "1")
+    monkeypatch.delenv("VIRTUAL_ENV", raising=False)
+    repo = make_adopter_repo(capabilities=CAPABILITIES, prepare=commit_the_base)
+    repo.write(CHANGE)
+    ended = subprocess.run(
+        ["pkit", "software-engineering", "check-libraries", "--bounds", "-", "--base", "main"],
+        cwd=repo.root,
+        input=json.dumps(BOUNDS),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (ended.returncode, ended.stderr) == (1, "")
+    assert "python: read against PyPI: sheets 1.0, cells 1.0" in ended.stdout
+    assert "FAILED  no-answer: PyPI: " in ended.stdout
+    # The table was read, by its own command, and holds the line of the library added.
+    assert "no-line" not in ended.stdout
+
+
+# --- the measures ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("package", "other", "near"),
+    [
+        ("requets", "requests", True),
+        ("erquests", "requests", True),
+        ("python-dateutil", "PythonDateutil", True),
+        ("reqests", "request", False),
+        ("numpyy", "numpy", True),
+        ("nunpyy", "numpy", False),
+        ("beautifulsop", "beautifulsoup4", True),
+        ("beautfulsop", "beautifulsoup4", False),
+        # Eight characters with the separators set aside, and seven.
+        ("abcd-efgh", "abcdxxgh", True),
+        ("abcd-efg", "abcdxxg", False),
+        # A swap whose neighbours are then parted is two edits.
+        ("abcdefgh", "bxacdefgh", True),
+    ],
+)
+def test_a_near_spelling_is_told_by_its_edits(package: str, other: str, near: bool) -> None:
+    measure, settings = load("software-engineering", "near_spelling", "libraries_settings")
+    counts = {package: 1, other: 2}
+    found = measure.more_used_neighbours(package, counts, settings.read())
+    assert found == ([other] if near else [])
+    # The more used of two near names is no copy of the other.
+    counts = {package: 2, other: 1}
+    assert measure.more_used_neighbours(package, counts, settings.read()) == []
+
+
+@pytest.mark.parametrize(
+    ("expression", "allowed"),
+    [
+        ("mit", True),
+        ("MIT OR GPL-3.0-only", True),
+        ("GPL-3.0-only OR MIT AND GPL-2.0-only", False),
+        ("(GPL-3.0-only OR MIT) AND Apache-2.0", True),
+        ("Apache-2.0 WITH LLVM-exception", True),
+        ("MIT WITH LLVM-exception", False),
+        ("GPL-3.0-or-later WITH LLVM-exception", False),
+        ("Apache-2.0+", False),
+        ("", None),
+        ("MIT OR", None),
+        ("MIT MIT", None),
+        ("(MIT", None),
+        ("MIT)", None),
+        pytest.param("(" * 5000 + "MIT", None, id="nested-too-deep"),
+    ],
+)
+def test_a_licence_is_allowed_by_its_expression(expression: str, allowed: bool | None) -> None:
+    (licences,) = load("software-engineering", "licence_expression")
+    listed = ["MIT", "Apache-2.0", "Apache-2.0  with llvm-exception"]
+    if allowed is None:
+        with pytest.raises(licences.Unreadable):
+            licences.is_allowed(expression, listed)
+    else:
+        assert licences.is_allowed(expression, listed) is allowed

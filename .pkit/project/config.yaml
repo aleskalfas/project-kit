@@ -164,6 +164,7 @@ friction:
     - .pkit/capabilities/software-engineering/review-contributions.yaml
     - .pkit/capabilities/software-engineering/schemas/**
     - .pkit/capabilities/software-engineering/scripts/**
+    - .pkit/capabilities/software-engineering/settings/**
     - .pkit/capabilities/software-engineering/skills/**
     - .pkit/adapters/claude-code/*.py
     - .pkit/adapters/claude-code/*.sh

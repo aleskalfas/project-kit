@@ -23,6 +23,9 @@ from _lib.names import FormError
 
 PROJECT = "pyproject.toml"
 
+#: What a package installed in the project's environment is declared for.
+_INSTALLED = (declared.CODE, declared.CHECKS)
+
 #: The bundle's entry that reads TOML on the project's interpreter.
 TOML_ENTRY = "toml"
 
@@ -96,16 +99,21 @@ def answer(data: Mapping[str, Any], located: tools.Located) -> dict[str, Any]:
     read = _Read()
     texts = _texts(tree, checkouts, read)
     _read_documents(_parsed(texts, located, tree), read)
+    for marker in program.environments(tree, checkouts):
+        read.leave(marker, "it marks an environment, whose files this command does not read")
     packages = plugins.installed(located, tree)
     pinned = [p for lock in read.locks for p in lock.pinned]
+    direct = _direct(read)
+    # A build and a script run in environments of their own, beside no check tool.
+    unpinned = [d["package"] for d in direct if d["lock"] is None and d["purpose"] in _INSTALLED]
     return {
         "dependencies": {
             "files": sorted([*read.declared, *(lock.path for lock in read.locks)]),
             "unread": sorted(read.unread, key=lambda u: (u["file"], u["why"])),
-            "direct": _direct(read),
+            "direct": direct,
             "locked": [entry for lock in read.locks for entry in _locked(lock, read)],
             "plugins": plugins.declared(packages or [], tree),
-            "plugins_unknown": plugins.unknown(pinned, packages),
+            "plugins_unknown": plugins.unknown(pinned, unpinned, packages),
         }
     }
 
@@ -191,13 +199,14 @@ def _direct(read: _Read) -> list[dict[str, Any]]:
             if any(d.package in lock.own for lock in governing):
                 continue
             # A build and a script each install their own packages, whatever the lock pins.
-            pinning = governing if d.purpose in (declared.CODE, declared.CHECKS) else []
+            pinning = governing if d.purpose in _INSTALLED else []
             entries.append(
                 {
                     "package": d.package,
                     "name": d.name,
                     "file": file,
                     "purpose": d.purpose,
+                    "requirement": d.requirement,
                     "lock": next((lk.path for lk in pinning if lk.pins(d.package)), None),
                 }
             )
