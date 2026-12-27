@@ -83,7 +83,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             ctx,
             acted.files,
             f"Removed {quoted(codes)} of `{acted.report}`. {_gone(files)} "
-            f"{project_pictures.HISTORY}",
+            f"{project_pictures.HISTORY}{acted.copied}",
             question=f"Remove {quoted(codes)} of the report `{acted.report}`, for good? What is "
             f"said of each stays in the report. {project_pictures.HISTORY}",
             decided=args.person_decided,

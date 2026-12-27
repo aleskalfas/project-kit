@@ -107,7 +107,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             ctx,
             acted.files,
             f"Recorded {named} for {quoted(codes)} of `{acted.report}`, by your word, in "
-            f"`{acted.record.rel}`. {opens}",
+            f"`{acted.record.rel}`. {opens}{acted.copied}",
             question=f"Record {named} for {_pages(acted, codes)}, as you found it there? {opens}",
             decided=args.person_decided,
         )

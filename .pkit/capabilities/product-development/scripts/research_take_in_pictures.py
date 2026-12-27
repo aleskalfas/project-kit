@@ -105,7 +105,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         acting.act(
             ctx,
             acted.files,
-            f"{_done(acted, found)} {told}",
+            f"{_done(acted, found)} {told}{acted.copied}",
             question=f"{_question(acted, found)} {told}",
             decided=args.person_decided,
         )

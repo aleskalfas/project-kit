@@ -42,6 +42,7 @@ from tests.test_product_development_report_pictures import picture
 
 RECORD = f"{FOLDER}/notes/{REPORT}.pictures.yaml"
 IN_PROJECT = f"{FOLDER}/notes/{REPORT}.pictures"
+COPY = f"{FOLDER}/notes/{REPORT}.md"
 ALL = ["pic-001", "pic-002", "pic-003", "pic-004"]
 DAY = pd.DAY.isoformat()
 LATER = pd.LATER.isoformat()
@@ -405,6 +406,29 @@ def test_a_removed_picture_never_goes_in_again_and_a_file_of_it_that_came_back_i
     assert errors(private) == [("picture", f"{IN_PROJECT}/pic-002.png")]
     remove(private, "pic-002")
     assert not back.exists()
+
+
+# --- the report's Markdown copy ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("command", "more"),
+    [
+        ("research_take_in_pictures", []),
+        ("research_state_rights", ["--picture", "pic-001", "--licence", "CC0"]),
+        ("research_remove_pictures", ["--picture", "pic-001"]),
+    ],
+)
+def test_each_writes_the_reports_copy_again_where_an_earlier_version_wrote_it(
+    private: World, command: str, more: list[str]
+) -> None:
+    copy = private.root / COPY
+    current = copy.read_text(encoding="utf-8")
+    copy.write_text(f"{current}As an earlier version of the capability said it.\n")
+    assert check_findings(private) == [("copy", COPY)]
+    assert COPY in ok(private, command, REPORT, *more, DECIDED)
+    assert copy.read_text(encoding="utf-8") == current
+    assert check_findings(private) == []
 
 
 # --- the check --------------------------------------------------------------------------------

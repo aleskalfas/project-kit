@@ -1,7 +1,8 @@
 """What the commands share by which the person decides on a report's pictures (DEC-010 points 6 and
 7), taking them in, stating their rights and removing them: the report's record, read under the
 capability's lock; the pictures a command names, by their codes; the bytes of one as the look kept
-it; and the record written again."""
+it; and the record written again, with the report's Markdown copy where it differs, as one does that
+an earlier version of the capability wrote."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import config, field_pictures, ids, notes, numbering, recording, writes
+from _lib import config, field_pictures, ids, layout, notes, numbering, recording, writes
 from _lib import project_pictures as standing
 from _lib.model import Holdings, Record
 from _lib.part_pictures import PartPictures
@@ -57,9 +58,16 @@ class Acted:
 
     def put(self, changed: Mapping[str, Mapping[str, Any]], **more: Any) -> None:
         """Write the record with each picture `changed` names in place of what it holds, and the
-        keys `more`."""
+        keys `more`, and the report's Markdown copy."""
         pictures = [dict(changed.get(code, each)) for code, each in self.pictures.items()]
         self.files.put(self.record.rel, {**self.record.data, **more, notes.PICTURES: pictures})
+        recording.put_copies(self.files, self.held, self.held.notes[self.report])
+
+    @property
+    def copied(self) -> str:
+        """What to say of the report's Markdown copy, after a space, where the write changes it."""
+        copy = layout.copy_path(self.held.notes[self.report].rel)
+        return f" Wrote its Markdown copy again, `{copy}`." if copy in self.files.texts else ""
 
 
 @contextmanager
