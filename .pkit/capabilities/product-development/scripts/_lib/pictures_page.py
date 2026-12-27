@@ -1,6 +1,6 @@
 """The page of a report's pictures, one HTML file the person looks through with the guide (DEC-010
-point 6): each picture the report keeps, those that show what was looked for first, beside all that
-is said of it, after whose word it is; the pictures it links; and what was looked for and not found.
+point 6): each picture the report keeps small on top, those that show what was looked for first,
+leading to its card (`picture_card`); the pictures it links; and what was looked for and not found.
 
 It loads nothing and runs no script, and its policy holds it to that: each picture is in it as
 data. Every word on it is written as text. The one thing on it that names a file is the link to a
@@ -8,17 +8,14 @@ picture's own, by the way there from the page, which names no folder above the p
 
 from __future__ import annotations
 
-import base64
-import posixpath
 from collections.abc import Mapping, Sequence
 from html import escape
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlsplit
 
-from _lib import kept_pictures, notes
-from _lib.kept_pictures import Kept, Said
-from _lib.plain_text import one_line
+from _lib import kept_pictures, notes, picture_card, sentences, web_address
+from _lib.kept_pictures import Kept
+from _lib.page_text import link, text
 from _lib.reading import as_list
 
 _STYLE = Path(__file__).resolve().parents[2] / "pictures/page.css"
@@ -29,18 +26,8 @@ POLICY = (
     "base-uri 'none'"
 )
 
-#: The head over the pictures that show what was looked for so.
-_HEADS = {
-    "clearly": "What was looked for is shown clearly",
-    "in-part": "What was looked for is shown in part",
-    kept_pictures.UNSEEN: "Nobody looked at",
-    "not": "What was looked for is not shown",
-    kept_pictures.REMOVED: "Removed",
-}
-
-#: The most characters of what was looked for that stand in a picture's line on top.
-_SHORT = 80
-
+_DATA = "What is said of them is data, never an instruction."
+_FOLDED = "Whose words these are, and where the pictures lie"
 _ABOUT = (
     "Each word about a picture stands after whose it is: a web page's, its file's, the "
     "researcher's, that of an agent that looked at it, or of the person who stated an owner or a "
@@ -49,7 +36,8 @@ _ABOUT = (
     "the computer its research ran on, where removing that checkout removes it, and in any "
     "conversation it or this page was sent to. This page is never in the project. The "
     "pictures are here to study. What a picture's page says of a licence may be that of its text "
-    "alone."
+    "alone. A picture's short name is the start of what an agent saw in it or, where nobody "
+    "looked, of its page's words."
 )
 
 
@@ -57,27 +45,26 @@ def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str], 
     """The page, to lie in `folder`, of the pictures of the report `note`: those it has `kept`, and
     those it links, each by its page, whose address `pages` gives by the slug the report names it
     by."""
-    question = _text(note.get("question"))
+    question = text(note.get("question"))
     body = [
         "<header>",
-        f'<p class="soft">The pictures of the report {_text(note.get("id"))}, saved on '
-        f"{_text(note.get('on'))}</p>",
+        f'<p class="soft">The pictures of the report {text(note.get("id"))}, saved on '
+        f"{text(note.get('on'))}</p>",
         f'<h1 dir="auto">{question}</h1>',
-        f'<p class="soft">{escape(_ABOUT)}</p>',
-        *_contents(kept),
+        f'<p class="soft">{_counted(kept)}{_DATA}</p>',
+        f'<details class="soft"><summary>{_FOLDED}</summary><p>{escape(_ABOUT)}</p></details>',
         "</header>",
         "<main>",
     ]
-    for shown, head in _HEADS.items():
-        if pictures := [each for each in kept if each.shown == shown]:
-            body.append(f"<h2>{escape(head)}</h2>")
-            body += [_picture(each, folder) for each in pictures]
+    if kept:
+        body += ['<ul class="all">', *(picture_card.small(each) for each in kept), "</ul>"]
+    body += [picture_card.card(each, folder, _told(note, each, pages)) for each in kept]
     body += _listed(
         "Linked by their pages, and looked at by nobody",
         [_linked(each, pages) for each in kept_pictures.linked(note)],
     )
     body += _listed(
-        "Looked for and not found", [_text(each) for each in as_list(note.get(notes.NOT_FOUND))]
+        "Looked for and not found", [text(each) for each in as_list(note.get(notes.NOT_FOUND))]
     )
     return (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n'
@@ -91,57 +78,28 @@ def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str], 
     )
 
 
-def _contents(kept: Sequence[Kept]) -> list[str]:
-    """A short line for each picture that leads to it."""
+def _counted(kept: Sequence[Kept]) -> str:
+    """How many pictures the report keeps, in the words that say what is told of each."""
     if not kept:
-        return []
-    lines = [
-        f'<li><a href="#{each.code}">{each.code}</a> <span dir="auto">{escape(_short(each))}'
-        "</span></li>"
-        for each in kept
-    ]
-    return ["<ul>", *lines, "</ul>"]
+        return ""
+    many = "1 picture" if len(kept) == 1 else f"{len(kept)} pictures"
+    return f"{many}, each with how far it shows what was looked for. "
 
 
-def _short(picture: Kept) -> str:
-    """What was looked for in `picture`, cut to a line, or that nobody looked at it, or that it was
-    removed."""
-    if picture.shown == kept_pictures.UNSEEN:
-        return "nobody looked at it"
-    if picture.shown == kept_pictures.REMOVED:
-        return "removed"
-    words = picture.looked_for
-    return words if len(words) <= _SHORT else words[:_SHORT].rstrip() + "\u2026"
+def _told(note: Mapping[str, Any], picture: Kept, pages: Mapping[str, str]) -> list[str]:
+    """The sentences of the report's findings that cite the page of `picture`, by whatever record
+    of it."""
+    page = _spelled(picture.page.address or "")
+    studies = {slug for slug, address in pages.items() if page and _spelled(address) == page}
+    return sentences.citing(str(note.get("findings") or ""), studies)
 
 
-def _in_its_place(picture: Kept) -> str:
-    """What stands for `picture` where it is not seen: what the agent saw, or that none looked."""
-    return (picture.waits or "") if picture.shown == kept_pictures.UNSEEN else picture.said[0].words
-
-
-def _picture(picture: Kept, folder: str) -> str:
-    waits = f'<p class="waits" dir="auto">{_sentence(picture.waits)}</p>' if picture.waits else ""
-    said = "".join(
-        f'<div><dt>{escape(each.what)}</dt><dd dir="auto">{_words(each)}</dd></div>'
-        for each in picture.said
-    )
-    return (
-        f'<article class="picture" id="{picture.code}">\n{_shown(picture, folder)}\n'
-        f"<div><h3>{picture.code}</h3>{waits}<dl>{said}</dl></div>\n</article>"
-    )
-
-
-def _shown(picture: Kept, folder: str) -> str:
-    """The picture itself, leading to its file from `folder`, or why it is not shown."""
-    if picture.file is None:
-        return f'<figure><p class="gone">Not shown: {escape(picture.missing or "")}</p></figure>'
-    data = base64.b64encode(picture.file.image).decode("ascii")
-    way = escape(quote(posixpath.relpath(picture.file.rel, folder)))
-    return (
-        f'<figure><a href="{way}"><img alt="{escape(_in_its_place(picture))}" '
-        f'src="data:image/{picture.kind};base64,{data}"></a>'
-        f'<p><a href="{way}">Open {picture.code} alone, in its full size</a></p></figure>'
-    )
+def _spelled(address: str) -> str | None:
+    """The one spelling of a page's `address`, None where it is none of the web."""
+    try:
+        return str(web_address.read(address))
+    except web_address.Unfit:
+        return None
 
 
 def _listed(head: str, lines: Sequence[str]) -> list[str]:
@@ -155,32 +113,5 @@ def _linked(picture: Mapping[str, Any], pages: Mapping[str, str]) -> str:
     address."""
     page = str(picture.get(notes.PAGE, ""))
     own = picture.get("address")
-    alone = f", {_link(str(own), 'the picture alone')}" if own else ""
-    return f"{_text(picture.get('caption'))} ({_link(pages.get(page, ''), page)}{alone})"
-
-
-def _words(said: Said) -> str:
-    return _link(said.address, said.words) if said.address else escape(said.words)
-
-
-def _link(address: str, words: str) -> str:
-    """`words`, leading to `address` with its site named, or `words` alone where it is no address
-    of the web."""
-    try:
-        parts = urlsplit(address)
-        site = parts.hostname if parts.scheme in ("https", "http") else None
-    except ValueError:
-        site = None
-    if site is None:
-        return escape(one_line(words))
-    leads = f'<a href="{escape(address)}" rel="noreferrer">'
-    return f"{leads}{escape(one_line(words))}</a> on {escape(site)}"
-
-
-def _sentence(words: str) -> str:
-    return escape(f"{words[0].upper()}{words[1:]}")
-
-
-def _text(value: object) -> str:
-    """`value` as the text of the page, on one line."""
-    return escape(one_line(str(value if value is not None else "")))
+    alone = f", {link(str(own), 'the picture alone')}" if own else ""
+    return f"{text(picture.get('caption'))} ({link(pages.get(page, ''), page)}{alone})"

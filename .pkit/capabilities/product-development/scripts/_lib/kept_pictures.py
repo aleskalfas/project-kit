@@ -58,6 +58,26 @@ class Said:
 
 
 @dataclass(frozen=True)
+class Thing:
+    """One thing the agent that looked names in a picture: its name; how the agent knows it and how
+    sure it is, where that is not simply that it saw it, empty where it is; and whether it is
+    clearly there. What only the caption tells, and a guess, are not."""
+
+    name: str
+    how: str
+    clear: bool
+
+
+@dataclass(frozen=True)
+class Against:
+    """A picture against what was looked for, by the agent that looked: how it shows it, which
+    stands whatever became of the picture since, and why."""
+
+    shown: str
+    why: str
+
+
+@dataclass(frozen=True)
 class File:
     """A picture's file, as the look kept it: where it lies, relative to the project root, and its
     bytes."""
@@ -71,7 +91,9 @@ class Kept:
     """A picture a report keeps: its code; the kind of its file; how it shows what was looked for,
     one of `SHOWN`; what was looked for; what an agent saw in it, none where nobody looked, and all
     else that is said of it; why the guide waits for the person's word before it opens it, None
-    where it need not; and its file, or why there is none to open."""
+    where it need not; and its file, or why there is none to open. Some of what is said stands
+    apart too: the things in it and how it stands against what was looked for, none where nobody
+    looked, and its caption, its page and its licence."""
 
     code: str
     kind: str
@@ -82,6 +104,11 @@ class Kept:
     waits: str | None
     file: File | None
     missing: str | None
+    things: tuple[Thing, ...]
+    against: Against | None
+    caption: Said
+    page: Said
+    licence: Said
 
     @property
     def said(self) -> tuple[Said, ...]:
@@ -169,16 +196,22 @@ def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[s
         shown, waits, file, missing = REMOVED, None, None, f"it was {removed}"
     else:
         file, missing = _file(part, record, code, picture)
+    caption, page, licence = _caption(picture), _page(picture), _licence(picture)
     return Kept(
         code=code,
         kind=kind,
         shown=shown,
         looked_for=one_line(picture[field_pictures.LOOKED_FOR]),
         seen=tuple(_seen(seen)) if seen else (),
-        found=tuple(_found(picture)),
+        found=tuple(_found(picture, caption, page, licence)),
         waits=waits,
         file=file,
         missing=missing,
+        things=tuple(_thing(each) for each in seen[form.THINGS]) if seen else (),
+        against=_against(seen[form.LOOKED_FOR]) if seen else None,
+        caption=caption,
+        page=page,
+        licence=licence,
     )
 
 
@@ -249,21 +282,44 @@ def _seen(seen: Mapping[str, Any]) -> list[Said]:
     ]
 
 
-def _found(picture: Mapping[str, Any]) -> list[Said]:
-    """What the researcher looked for, what the page says, and the rights as each is named."""
-    page, rights = picture[field_pictures.PAGE], picture[field_pictures.RIGHTS]
+def _thing(thing: Mapping[str, Any]) -> Thing:
+    known, sure = thing[form.KNOWN], thing[form.SURE]
+    how = [_KNOWN[known]] if known != "seen" else []
+    if sure != "sure":
+        how.append(_SURE[sure])
+    clear = known != "caption" and sure != "guess"
+    return Thing(one_line(thing[form.NAME]), ", ".join(how), clear)
+
+
+def _against(looked_for: Mapping[str, Any]) -> Against:
+    return Against(looked_for[form.SHOWN], one_line(looked_for[form.WHY]))
+
+
+def _caption(picture: Mapping[str, Any]) -> Said:
+    return Said("Its page says with it", one_line(picture[field_pictures.CAPTION]))
+
+
+def _page(picture: Mapping[str, Any]) -> Said:
+    page, day = picture[field_pictures.PAGE], str(picture[field_pictures.FETCHED_AT])[:10]
     address = one_line(page[field_pictures.ADDRESS])
     title = one_line(page[field_pictures.TITLE]) or address
-    day = str(picture[field_pictures.FETCHED_AT])[:10]
+    return Said(f"Its page, as read on {day}", title, address)
+
+
+def _licence(picture: Mapping[str, Any]) -> Said:
+    named = picture[field_pictures.RIGHTS][field_pictures.LICENCE]
+    return Said("Its licence", _named(named, "none is named: read it as all rights reserved"))
+
+
+def _found(picture: Mapping[str, Any], caption: Said, page: Said, licence: Said) -> list[Said]:
+    """What the researcher looked for, what the page says, and the rights as each is named."""
+    rights = picture[field_pictures.RIGHTS]
     said = [
         Said("The researcher looked for", one_line(picture[field_pictures.LOOKED_FOR])),
-        Said("Its page says with it", one_line(picture[field_pictures.CAPTION])),
-        Said(f"Its page, as read on {day}", title, address),
+        caption,
+        page,
         Said("Its owner", _named(rights[field_pictures.OWNER], "nobody is named")),
-        Said(
-            "Its licence",
-            _named(rights[field_pictures.LICENCE], "none is named: read it as all rights reserved"),
-        ),
+        licence,
     ]
     if notice := rights.get(field_pictures.NOTICE):
         said.append(Said("The notice in its file", one_line(notice)))
