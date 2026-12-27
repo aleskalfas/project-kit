@@ -73,6 +73,11 @@ def by_number(held: Holdings, product: str) -> dict[int, Record]:
     }
 
 
+def ids_by_number(held: Holdings, product: str) -> dict[int, str]:
+    """The present ids of the elements of `product`, by their numbers."""
+    return {number: str(each.data["id"]) for number, each in by_number(held, product).items()}
+
+
 def alike(name: str) -> str:
     """The element's name `name` as two names are compared: hyphens read as spaces, case ignored."""
     return name.replace("-", " ").casefold()
