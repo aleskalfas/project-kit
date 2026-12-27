@@ -2007,7 +2007,7 @@ review:
   - where a finished reading asks for changes, the verdict is posted, with a `[block]` line `review-pr` writes for the missing one. No fix answers that line, and nobody may contest it. The comment ends with `<!-- pkit-incomplete-verdict -->`, just above the verdict's marker.
   - where every finished reading approved, nothing is posted, and the run prints what they found.
 - **A block two readings word alike,** with the same judged line and the same first line, is contested once and ruled on once. One they word differently is contested in each.
-- **A number that cannot be read,** in the change's own copy of your config or in a capability's declaration, stops the review with exit 2, naming the file and the reviewer. It is never read as 1. One broken on the default branch stops that reviewer alone, with exit 3, as a list does ("Choosing what each reading looks for" below). `pre-check` fails on it too, and warns of a number for a reviewer nothing registers.
+- **A number that cannot be read,** in the change's own copy of your config or in a capability's declaration, stops the review with exit 2, naming the file and the reviewer. It is never read as 1. One broken on the default branch stops that reviewer alone, with exit 3, as a list does ("Choosing what each reading looks for" below). Where the whole of `readings:` cannot be read there, such as `readings: 5`, no reviewer runs, and `review-pr` exits 2. `pre-check` fails on it too, and warns of a number for a reviewer nothing registers.
 - **A capability's list of focuses** stops the review alike where it cannot be read, or is longer or shorter than its number of readings. So does one with two focuses of one name, or with a key no focus has.
 - **The default branch's number counts,** so a change's own number does not count in its own review ([project-management:DEC-108-project-sets-the-focuses] point 3). A changed number counts from the reviewer's next run after it lands. A verdict that stands goes on counting.
 - **The remote path** has no number: a reviewer that posts its own verdict reads as often as whatever starts it decides.
@@ -2042,6 +2042,8 @@ review:
 - **Where it is broken decides what stops:**
   - **In the change's own copy,** no reviewer runs, and `review-pr` exits 2. So a broken list is found in the change that writes it.
   - **On the default branch,** as after an upgrade that dropped a focus, that reviewer alone does not run, and `review-pr` exits 3. Land the change that mends the list past that reviewer, with `done-work <N> --bypass-reviewer <name> --bypass-reviewer-reason "<why>"` ([project-management:DEC-050-per-reviewer-override]).
+  - **On the default branch, the whole of `focuses:`,** such as `focuses: 5`, which names no reviewer. A reviewer that has focuses from its capability, or in the change's own list, does not run, and `review-pr` exits 3. Every other reviewer runs as if you listed nothing for it, and `review-pr` warns of the setting. Land the change that mends it past the reviewers that did not run, as above.
+- **An empty `focuses:`,** as where every line under it is commented out, means that nothing is set.
 - **A misspelt key** beside `focuses:`, in your config or in a capability's rule, does nothing. `review-pr` and `pre-check` warn of it. `pre-check` also warns of a list for a reviewer the local path does not start.
 
 A capability that ships a focus never renames it once released. Where a release drops one, its notes say so. Land a text of your own under that name first.

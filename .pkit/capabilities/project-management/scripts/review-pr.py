@@ -95,7 +95,9 @@ How often a reviewer reads:
   is posted with a `[block]` line for the missing one; otherwise nothing is posted,
   and what the others found is printed. A setting that cannot be read in the
   checkout's own config, or a default branch that cannot be read, stops the run; one
-  that cannot be read as the default branch holds it stops its reviewer alone.
+  that cannot be read as the default branch holds it stops its reviewer alone. Where
+  that is the whole of `review.agents.focuses`, it stops the reviewers known to have
+  focuses, and the others run.
 
 Agent invocation:
   Each reviewer runs through the backbone's run command, `pkit agents run`,

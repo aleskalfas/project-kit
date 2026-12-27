@@ -290,8 +290,8 @@
               }
             },
             "focuses": {
-              "type": "object",
-              "description": "What each reading of a local reviewer looks for first, by the reviewer's name (DEC-108): the project's own list, for a contributed reviewer or a registered one. It replaces its capability's list whole and gives the number of readings, one for each focus, in the list's order. It counts as the default branch holds it. An entry is a shipped focus's name, whose text stays the capability's, or a focus of the project's own. The review also refuses what this schema cannot see: a name no installed capability ships for the reviewer, two focuses with one name, and a number beside the list under `readings`. pre-check reports the same, and a reviewer nothing registers. Absent: the focuses the contributing capability names.",
+              "type": ["object", "null"],
+              "description": "What each reading of a local reviewer looks for first, by the reviewer's name (DEC-108): the project's own list, for a contributed reviewer or a registered one. It replaces its capability's list whole and gives the number of readings, one for each focus, in the list's order. It counts as the default branch holds it. An entry is a shipped focus's name, whose text stays the capability's, or a focus of the project's own. The review also refuses what this schema cannot see: a name no installed capability ships for the reviewer, two focuses with one name, and a number beside the list under `readings`. pre-check reports the same, and a reviewer nothing registers. Absent, or null as where every line under the key is commented out: the focuses the contributing capability names.",
               "propertyNames": {
                 "type": "string",
                 "minLength": 1,
