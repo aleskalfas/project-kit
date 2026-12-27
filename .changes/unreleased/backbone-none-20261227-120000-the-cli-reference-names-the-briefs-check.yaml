@@ -1,0 +1,6 @@
+component: backbone
+kind: none
+body: >
+  Documentation. The CLI reference names `pkit software-engineering
+  check-briefs`, the check of a design brief's form, which ships with
+  software-engineering's own changeset. No command of the backbone changes.

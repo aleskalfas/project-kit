@@ -159,6 +159,7 @@ friction:
     - .pkit/capabilities/evidence/skills/**
     - .pkit/capabilities/software-engineering/agents/**
     - .pkit/capabilities/software-engineering/decisions/**
+    - .pkit/capabilities/software-engineering/design-brief/**
     - .pkit/capabilities/software-engineering/good-practice.md
     - .pkit/capabilities/software-engineering/good-practice/**
     - .pkit/capabilities/software-engineering/review-contributions.yaml
