@@ -520,6 +520,23 @@ def test_a_record_of_another_shape_is_refused(here: World) -> None:
     assert "is not of its schema's shape" in refused(here, REPORT)
 
 
+def test_show_says_why_the_pictures_of_such_a_record_cannot_be_told_and_tells_the_rest(
+    here: World,
+) -> None:
+    before = ok(here, "show", REPORT)
+    record = here.read(RECORD)
+    del record["pictures"][1]["description"]["against-caption"]
+    write(here.root, RECORD, record)
+    shown = ok(here, "show", REPORT)
+    assert f"cannot be told: `{RECORD}` is not of its schema's shape" in shown
+    assert f"{PICTURES}/pic-" in before and f"{PICTURES}/pic-" not in shown
+    assert "an agent saw: A chrome lever, seen from side 2." in shown
+    head, _, rest = before.partition("\n  pictures the report keeps")
+    assert head in shown
+    rest = rest[rest.index("\n  looked for and not found") :]
+    assert "where these pictures stand" in rest and rest in shown
+
+
 def test_it_refuses_where_git_would_take_the_page_in(here: World) -> None:
     subprocess.run(["git", "init", "-q"], cwd=here.root, check=True)
     assert "git does not leave" in refused(here, REPORT)

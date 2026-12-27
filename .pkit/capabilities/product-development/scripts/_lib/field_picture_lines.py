@@ -101,9 +101,10 @@ def listed(pictures: Sequence[Shown], limits: LookLimits, *, more: bool = False)
     return lines
 
 
-def of_report(note: Mapping[str, Any], kept: Sequence[Kept]) -> list[str]:
-    """The pictures the report `note` names, those it keeps told as `kept` holds them, and what it
-    looked for and did not find."""
+def of_report(note: Mapping[str, Any], kept: Sequence[Kept], untold: str | None) -> list[str]:
+    """The pictures the report `note` names, those it keeps told as `kept` holds them, or why their
+    record cannot be told, `untold`, with what the report itself says of them; and what it looked
+    for and did not find."""
     lines: list[str] = []
     if linked := kept_pictures.linked(note):
         lines.append(
@@ -116,9 +117,12 @@ def of_report(note: Mapping[str, Any], kept: Sequence[Kept]) -> list[str]:
             f"  {DATA}",
         ]
         lines += [f"  {line}" for each in kept for line in _kept(each)]
-    if untold := kept_pictures.without_a_record(note, kept):
-        lines.append("pictures with no record beside the report, as the report names them:")
-        lines += [f"  {line}" for each in untold for line in _named(each)]
+    if untold:
+        lines.append(f"what is kept of the report's pictures cannot be told: {untold}")
+    if named := kept_pictures.without_a_record(note, kept):
+        why = "" if untold else " with no record beside the report"
+        lines.append(f"pictures{why}, as the report names them:")
+        lines += [f"  {line}" for each in named for line in _named(each)]
     if not_found := [one_line(str(each)) for each in as_list(note.get(notes.NOT_FOUND))]:
         lines += ["looked for and not found:", *(f"  {each}" for each in not_found)]
     return lines

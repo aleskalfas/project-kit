@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
 from datetime import date
 
 from _lib import (
@@ -364,8 +365,13 @@ def _note(ctx: Context, held: Holdings, note: Record) -> None:
         ctx.say(
             f"    {entry.get('number', '')}. {entry.get('question', '')} {entry.get('why', '')}"
         )
-    kept = kept_pictures.of_report(ctx.root, held, str(note.data.get("id", "")))
-    for line in field_picture_lines.of_report(note.data, kept):
+    kept: Sequence[kept_pictures.Kept] = ()
+    untold: str | None = None
+    try:
+        kept = kept_pictures.of_report(ctx.root, held, str(note.data.get("id", "")))
+    except Refused as exc:
+        untold = str(exc)
+    for line in field_picture_lines.of_report(note.data, kept, untold):
         ctx.say(f"  {line}")
     for line in project_picture_lines.of_report(held, str(note.data.get("id", ""))):
         ctx.say(f"  {line}")
