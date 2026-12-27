@@ -21,6 +21,8 @@ pkit:
         - "software-engineering:DEC-007"
         - "software-engineering:DEC-008"
         - "software-engineering:DEC-009"
+        - "software-engineering:DEC-018"
+        - "software-engineering:DEC-019"
         - "software-engineering-python:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
@@ -30,6 +32,7 @@ pkit:
         - "project-management:DEC-060"
         - "project-management:DEC-065"
         - "project-management:DEC-091"
+        - "project-management:DEC-106"
         - COR-024
         - COR-050
         - COR-064
@@ -193,7 +196,7 @@ Without software-engineering, an agent you choose writes the code and people rev
 | Code reviewed for correctness and security | ✅ Where a person reviews each pull request | ✅ The same answer on each run, for what they cover, such as a token a secret scanner finds | ❌ Nothing reviews the code | ✅ Two reviewers, required on each pull request that changes code |
 | Answers checked by someone other than their writer | ✅ Where a person reads each reason | ❌ No tool reads them | ❌ Only their writer checks them | ✅ The `docs-reviewer` checks each one |
 | Setup | ✅ None | ❌ A tool for each check | ✅ One capability | ❌ A second capability, and where your conventions live |
-| Cost of each pull request | ✅ Nothing more | ✅ Seconds of CI | ✅ Its own reviewers alone | ❌ Up to three more reviewer runs each round, each of several minutes |
+| Cost of each pull request | ✅ Nothing more | ✅ Seconds of CI | ✅ Its own reviewers alone | ❌ Up to four more reviewer runs each round, each of several minutes |
 
 ### When you do not need it
 
@@ -235,11 +238,12 @@ flowchart TD
   - The reviewers of its change judge its design, and the `architect` agent judges it too where the change touches the big picture.
 - **The development process.** The software grows one piece of work at a time, one behaviour or several related ones, each working end to end when it lands. Each promised behaviour gets a test that runs it as a user or a caller would. The test fails, on what it checks, against the code as it stood before the piece. The piece is done once its tests pass on the code that lands and the change is reviewed ([the reference, "The development process"](../../../.pkit/capabilities/software-engineering/README.md#the-development-process)).
 - **The code-review panel.** Three reviewer agents, each with a remit of its own ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)):
-  - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces
+  - `code-reviewer`: correctness, the quality of the code and its tests, and the design of its interfaces. It reads each change twice, in two runs that don't see each other, since one run misses faults the other finds. Both make its one verdict, and a fault either one blocks on blocks the change. A project that finds the second run too dear sets the number to one ([the reference, "The code-review panel"](../../../.pkit/capabilities/software-engineering/README.md#the-code-review-panel)).
   - `security-reviewer`: authentication, secrets on a command line or in a log, shell injection, cryptography, insecure defaults, cross-site attacks and dependencies
   - `docs-reviewer`: whether the documentation keeps up with the code, and the answers the change wrote
 - **When each is required.** In agent review mode, project-management's gate requires all three on a pull request whose diff changes code. It also requires `docs-reviewer` on each pull request whose closing issue has a `type`. The reference says which files count as code ([the reference, "When each reviewer is required"](../../../.pkit/capabilities/software-engineering/README.md#when-each-reviewer-is-required)). In human review mode, their verdicts only advise (project-management DEC-032).
-- **The findings.** A reviewer withholds its approval only for a failure of the change in its remit, a `[block]` finding. That is an objective failure, or a judged block of the `code-reviewer`. A judged block names what the `code-reviewer` sees break a line of the page of good practice, such as that a function does one job. A `[person]` finding goes to the person who authorises the merge, and an `[advisory]` one holds nothing ([the reference, "How a finding is tagged"](../../../.pkit/capabilities/software-engineering/README.md#how-a-finding-is-tagged)).
+- **The findings.** A reviewer withholds its approval only for a failure of the change in its remit, a `[block]` finding. That is an objective failure, or a judged block of the `code-reviewer`. A `[person]` finding goes to the person who authorises the merge, and an `[advisory]` one holds nothing ([the reference, "How a finding is tagged"](../../../.pkit/capabilities/software-engineering/README.md#how-a-finding-is-tagged)).
+  - **A judged block** names what the `code-reviewer` sees break a line of the page of good practice. One such line says that a function does one job. Another says that a case the task leaves out gives no silent wrong result and loses nothing.
 - **Its rules.** Wherever the capability is installed, every session also loads its two rules. `software-engineering:RS-SWE-001` says which tests a session runs while it builds. `software-engineering:RS-SWE-002` has a session that changes how your code behaves ship a test that fails without the change, or say why not.
 
 ## Turning it on
@@ -384,6 +388,10 @@ pkit project-management land-work 12
 
 - **Fix what blocks.** The agent fixes each `[block]` finding, save a judged block it contests (below), and the fix is reviewed again. It records each `[advisory]` one in the pull request, with how it was answered ([the reference, "The producer"](../../../.pkit/capabilities/software-engineering/README.md#the-producer-software-engineer)). A `[person]` finding waits for whoever authorises the merge.
 - **A judged block may be contested.** Say the `code-reviewer` names a CSV export as the third job of a function that loads orders and prints reports. Its judged block quotes the page's line that a function does one job. The agent moves the export into a function of its own, or contests the block: the export is part of printing reports. The change then waits for you to rule, and `land-work` lets a finding ruled for the agent pass ([project-management's README, "Findings a person judges"](../../../.pkit/capabilities/project-management/README.md#findings-a-person-judges-per-project-managementdec-028-agent-as-approver-paths-project-managementdec-055-pr-lists-answers-point-3-and-project-managementdec-091-judged-blocks)).
+- **What your tests leave out is tried** (software-engineering DEC-018). The `code-reviewer` runs the change on input its tests do not hold, or follows the input by reading where it may not run the change.
+  - **Say a command finds a sentence in a book,** and the book prints its page numbers as `- 14 -`. The command says that a sentence running over a page break is not there. Your task said nothing of page numbers, yet the answer is wrong and nobody can tell. The `code-reviewer`'s judged block shows the page, the command and its output.
+  - **Where the agent holds that no reasonable user would meet the case,** it contests the block with its reason, and you rule.
+  - **A case that goes wrong and does not block** is listed as `[advisory]`, with the reason.
 - **Your tests are reviewed,** as software-engineering DEC-006 point 8 says. The `code-reviewer` blocks on a criterion with no test that runs it as a user would. It also blocks on a test that replaces your own code with a stand-in, or on no reported run of the tests at the base. So does a change to code with neither a test nor a reason that holds.
 - **What the `docs-reviewer` blocks on.** It reads the answers from the change check's own list, never from the author's account ([the reference](../../../.pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers)). Among its `[block]` findings are these:
   - a reason why a document is still accurate that does not hold against the change

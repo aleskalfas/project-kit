@@ -2,7 +2,7 @@
 
 **The bar.** Code is written for the next reader, a person or an agent, who must change it without asking its author: each part does one job, under a name that says what it does, in the place that job belongs, behind a boundary that lets the rest of the code ignore how it does it. And it holds up in use: it fails where its caller can see why, gives back what it takes, and trusts nothing from outside that it has not checked.
 
-What this page holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s, [software-engineering:DEC-008-senior-engineer-method]'s and [software-engineering:DEC-009-structure-lines-block]'s. Each line ends with its name in brackets: the common name of the practice it states where it has one, and otherwise a short name for what it holds that no other line of this page uses. A language's page names a line of this page by that name.
+What this page holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s, [software-engineering:DEC-008-senior-engineer-method]'s, [software-engineering:DEC-009-structure-lines-block]'s and [software-engineering:DEC-018-what-the-task-leaves-unsaid]'s. Each line ends with its name in brackets: the common name of the practice it states where it has one, and otherwise a short name for what it holds that no other line of this page uses. A language's page names a line of this page by that name.
 
 **The codebase's own patterns** rank below this page's `[block]` lines and above its `[advisory]` lines, and the project's own conventions win over both. A pattern that breaks a `[block]` line is not copied: new code follows this page, and the builder names the pattern in its hand-off, for the project to restructure or to write into its conventions. Otherwise new code names things, lays out modules, reports errors and uses its framework as the code around it does, and the builder names in its hand-off where that departs from an `[advisory]` line.
 
@@ -35,6 +35,7 @@ What this page holds, and what each line's mark means, is [software-engineering:
 - `[advisory]` A state the program must never reach is one its types cannot express, where the language allows (make illegal states unrepresentable).
 - `[advisory]` An error is raised where it is found, saying what went wrong and on what, and is caught only where something can be done about it (fail fast).
 - `[advisory]` A handler that catches an error recovers from it, adds context and raises it again, or reports it, and never drops it (don't swallow errors).
+- `[block]` For a case its task leaves out that a reasonable user or caller would meet, code gives no wrong result they cannot tell is wrong and loses, overwrites or damages nothing of theirs; a limit counts as told only where the wrong result appears; and a block shows the input, what comes out and the changed lines that cause it (silence is no permission).
 
 ## Resources, calls and concurrency
 

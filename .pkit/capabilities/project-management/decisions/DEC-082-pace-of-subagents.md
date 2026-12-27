@@ -62,7 +62,7 @@ This record holds those decisions, with one departure, which the person accepts 
 Each of these holds one slot for as long as its bullet says, a lead's helper and its subagents within the helper's share, which the register holds whole (below):
 
 - a builder, of a Task, of a fix round, of a merge of the base, or of a build resumed once its question is answered, while it runs, and then its build, through the build's checks, after the builder's run has ended
-- each reviewer of a change while it runs, so a review holds one slot for each of its reviewers that runs at once
+- each reviewer of a change while it runs, so a review holds one slot for each of its reviewers that runs at once, where each reading of a reviewer that reads a change more than once counts as a reviewer (refinement per [project-management:DEC-106-readings-of-one-reviewer] point 2)
 - a reviewer of a plan while it runs, such as the critic that batch planning calls
 - each fixer the agent's run starts after a merge, while it runs
 - a lead's helper while none of its own subagents runs, and each subagent the helper starts while it runs (below)
@@ -98,7 +98,7 @@ A lead's helper takes the place of the work it is dispatched for, and its share 
 
 So no new build takes a slot that a waiting review could use. The first review to wait starts once a slot frees, and each after it once another frees.
 
-- **A review takes the slots free when it starts,** at least one and no more than it has reviewers. It runs its other reviewers in turn within them.
+- **A review takes the slots free when it starts,** at least one and no more than it has reviewers. It runs its other reviewers in turn within them. Each reading of a reviewer that reads a change more than once counts as a reviewer here (refinement per [project-management:DEC-106-readings-of-one-reviewer] point 2).
 - **A command that starts subagents,** such as the review command or the drift command, is passed the slots free as its cap on how many run at once.
 
 ### 5. A new Task is the next that nothing blocks, nearest the work just done

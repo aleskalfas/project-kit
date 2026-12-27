@@ -22,6 +22,7 @@ Standard library only.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 NAME = r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
 SEGMENT = r"^[a-z0-9]+(-[a-z0-9]+)*$"
@@ -30,8 +31,19 @@ LANGUAGE = r"^[a-z]{2,3}(-[a-z0-9]{2,8})*$"
 
 #: The words YAML reads as another value than text where they stand alone: a yes-or-no in
 #: YAML 1.1 (`y`, `n`, `yes`, `no`, `on`, `off`) or in YAML 1.2 too (`true`, `false`), and
-#: nothing (`null`). No name is one, and no id is one in any case (DEC-002 point 4).
-YAML_WORDS = ("y", "n", "yes", "no", "on", "off", "true", "false", "null")
+#: nothing (`null`), each with the value it is read as. No name is one, and no id is one in
+#: any case (DEC-002 point 4).
+YAML_WORDS: Mapping[str, str] = {
+    "y": "true",
+    "n": "false",
+    "yes": "true",
+    "no": "false",
+    "on": "true",
+    "off": "false",
+    "true": "true",
+    "false": "false",
+    "null": "null",
+}
 
 #: The keys every mapping that places a component reserves (DEC-002 point 4), the
 #: methodology's container among them.
@@ -72,6 +84,25 @@ def is_name(s: object) -> bool:
     """Whether `s` takes the one name shape, and is, taken whole, no word YAML reads as
     another value."""
     return isinstance(s, str) and _NAME.match(s) is not None and s not in YAML_WORDS
+
+
+def yaml_value(name: object) -> str | None:
+    """The value YAML reads `name` as where it is no text, as YAML writes it: `true`, `false`
+    or `null`. `name` is a word of `YAML_WORDS` in any case, or what a file's reading already
+    made of one. None where YAML reads it as text, or it is neither."""
+    if name is None:
+        return "null"
+    if isinstance(name, bool):
+        return "true" if name else "false"
+    return YAML_WORDS.get(name.lower()) if isinstance(name, str) else None
+
+
+def quoted(name: object) -> str:
+    """`name` as a refusal shows it, with the value YAML reads it as where that is no text."""
+    value = yaml_value(name)
+    if value is None:
+        return f"`{name}`"
+    return f"`{name if isinstance(name, str) else value}` (YAML reads it as {value})"
 
 
 def name_problem(name: object, of: str) -> str | None:

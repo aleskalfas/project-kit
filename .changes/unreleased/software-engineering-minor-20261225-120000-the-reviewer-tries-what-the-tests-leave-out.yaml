@@ -1,0 +1,22 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The code review grows stricter for every project that requires the
+  code-reviewer (DEC-018). Before its verdict, the code-reviewer names the kinds
+  of input the change will meet in ordinary use, and tries the change on those
+  its tests do not hold, or follows them by reading where it may not run the
+  change's code. The general page of good practice gains a `[block]` line,
+  silence is no permission: for a case its task leaves out that a reasonable
+  user or caller would meet, code gives no wrong result they cannot tell is
+  wrong, and loses, overwrites or damages nothing of theirs. A limit counts as
+  told only where the wrong result appears, never for a sentence in the
+  documentation. The code-reviewer blocks on the line by a judged block that
+  shows the input, what comes out and the changed lines that cause it, and the
+  builder may contest it before the person who authorises the merge. A case that
+  worked before the change and no longer does, or a break of what the change's
+  description promises, blocks as an objective failure, which no one contests.
+  The verdict lists as advice each case tried that went wrong and did not block,
+  with the reason. A later review of the same change searches only what the
+  author changed since the last one.

@@ -1,0 +1,20 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A clone's agent has a pace: the most slots its runs hold at once (DEC-082
+  points 1 and 6). A new key of the project configuration, `subagents`, gives
+  the ceiling: `off`, a whole number of at least one, or `max`, and 4 where it
+  is absent. It counts as the default branch holds it, and a value that does
+  not read there gives a pace of one. A new verb, `pkit pm set-pace <seat>
+  <off|N|max>`, sets a seat's pace on its state issue, and `--clear` clears
+  it. It runs as the seat that directs the worker, from the clone that holds
+  that seat, or as a person, at a terminal or with `--yes` on their word. The
+  lowest of the ceiling, the person's setting and the directing seat's binds.
+  A person's setting ends what the directing seat set before it, and counts
+  only where a user's account posted it: under any other credential the verb
+  refuses and names the ways that work, and `--force` writes one that counts
+  for nothing (DEC-083). `pkit pm seats` shows each seat's pace and where it
+  comes from, and the ceiling, which a clone with no seat runs at. No command
+  holds a run to the pace yet.

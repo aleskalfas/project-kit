@@ -300,6 +300,7 @@ from typing import Any, TypeVar
 from _lib import (
     catalogue,
     colour_steps,
+    component_names,
     names,
     places,
     slot_width,
@@ -723,7 +724,8 @@ def run_problem(name: str, schema: Any) -> str | None:
         )
     for word in words:
         if not names.is_name(word) or word == SWITCH:
-            return f"the field of runs `{name}` declares `{word}`, which is no word of a run style"
+            said = names.quoted(word)
+            return f"the field of runs `{name}` declares {said}, which is no word of a run style"
     if len(set(words)) != len(words):
         return f"the field of runs `{name}` declares a word twice"
     return None
@@ -968,7 +970,7 @@ def ends_problem(ends: Any, arrangement: Collection[str] = ()) -> str | None:
         return "takes two end fields, where each tie starts and where it ends"
     for name in ends:
         if not names.is_name(name) or name in names.RESERVED_PLACING_KEYS:
-            return f"names `{name}`, which is no name, or a reserved key's"
+            return f"names {names.quoted(name)}, which is no name, or a reserved key's"
         if name in arrangement:
             return f"names `{name}`, an arrangement field of the list too"
     if ends[0] == ends[1]:
@@ -1007,8 +1009,9 @@ def _words_problem(words: Any) -> str | None:
     """Why an arrangement field's `words` are no list of words it may take, or None."""
     if not isinstance(words, list) or not words:
         return "declares no word"
-    if not all(names.is_name(word) and word != SWITCH for word in words):
-        return f"declares a word that is no name, or `{SWITCH}`"
+    for word in words:
+        if not names.is_name(word) or word == SWITCH:
+            return f"declares the word {names.quoted(word)}, which is no name, or `{SWITCH}`"
     if len(set(words)) != len(words):
         return "declares a word twice"
     return None
@@ -1356,6 +1359,7 @@ class Component:
         # to 3).
         self.tokens = self._declared_tokens(data)
         self.token_reads: set[str] = set()
+        self._read_names(data)
         self._read(data)
         self._read_runs(data)
         self._read_paths(data)
@@ -1930,6 +1934,14 @@ class Component:
             return None
         return formula
 
+    def _read_names(self, data: Mapping[str, Any]) -> None:
+        """The names the component declares that YAML reads as another value than text. A
+        top's own drawing of a layout declares none that the top does not."""
+        if self.layout is not None and self.draws is None:
+            return
+        for where, message in component_names.problems(data):
+            self._shape(where, message)
+
     def _read_options(self, options: Mapping[str, Any]) -> None:
         for name, decl in options.items():
             where = f"options.{name}"
@@ -1946,12 +1958,13 @@ class Component:
                     self._shape(where, f"the option `{name}` takes `point: true` or no point")
                 self.options[name] = Option(name, items=decl["item"], point="point" in decl)
             else:
-                self._shape(where, f"the option `{name}` is neither words nor an item of a list")
+                neither = f"the option `{name}` is neither words nor an item of a list"
+                self._shape(where, component_names.words_problem(name, decl) or neither)
 
     def _read_kind(self, name: str, spec: Any) -> None:
         where = f"parts.{name}"
         if not names.is_name(name):
-            self._shape(where, f"`{name}` is not a name")
+            self._shape(where, f"{names.quoted(name)} is not a name")
             return
         kinds = [kind for kind in KINDS if isinstance(spec, Mapping) and kind in spec]
         if len(kinds) != 1:
@@ -2112,7 +2125,7 @@ class Component:
     def _read_use(self, part: Part) -> None:
         where = f"parts.{part.name}"
         if not _is_use(part.spec["use"]):
-            self._shape(f"{where}.use", f"`{part.spec['use']}` is not `<library>/<component>`")
+            self._shape(f"{where}.use", component_names.no_use(part.spec["use"]))
         bound = part.spec.get("fields") or {}
         if not isinstance(bound, Mapping):
             self._shape(f"{where}.fields", "`fields` is not a mapping")
@@ -2158,7 +2171,7 @@ class Component:
                 "texts, not items: only a text part shows it, a path to a paragraph",
             )
         if "draw" in part.spec and not _is_use(part.spec["draw"]):
-            self._shape(f"{where}.draw", f"`{part.spec['draw']}` is not `<library>/<component>`")
+            self._shape(f"{where}.draw", component_names.no_use(part.spec["draw"]))
         if "colour" in part.spec:
             self._read_place_colour(part)
         operators = [name for name in OPERATORS if name in part.spec]
@@ -2579,7 +2592,9 @@ class Component:
         `shares`, a number above zero for each word and no other. True where its words
         may be read."""
         if not names.is_name(name) or name in names.RESERVED_PLACING_KEYS:
-            self._shape(where, f"the arrangement field `{name}` is no name, or a reserved key's")
+            self._shape(
+                where, f"the arrangement field {names.quoted(name)} is no name, or a reserved key's"
+            )
             return False
         if not isinstance(decl, Mapping):
             self._shape(where, f"the arrangement field `{name}` holds no mapping of `words`")
@@ -4758,9 +4773,8 @@ class Instance:
         named_in = "" if by_content else self.component.use
         if component is None:
             if not self.ctx.unreadable(use):
-                self.ctx.report(
-                    "unknown-component", f"{trace}: no component `{use}`", where=trace, use=named_in
-                )
+                message = f"{trace}: {component_names.no_component(use)}"
+                self.ctx.report("unknown-component", message, where=trace, use=named_in)
             node.present = False
         elif component.draws is not None:
             placed(self.ctx, component, where=trace, use=named_in)
@@ -5075,7 +5089,8 @@ class Instance:
                 use = page["use"]
                 component = self.ctx.component(use) if isinstance(use, str) else None
                 if component is None and not self.ctx.unreadable(use):
-                    self.ctx.report("unknown-component", f"{at}: no component `{use}`", where=at)
+                    message = f"{at}: {component_names.no_component(use)}"
+                    self.ctx.report("unknown-component", message, where=at)
                 elif component is not None and component.draws is not None:
                     placed(self.ctx, component, where=at, use="")
                     component = None

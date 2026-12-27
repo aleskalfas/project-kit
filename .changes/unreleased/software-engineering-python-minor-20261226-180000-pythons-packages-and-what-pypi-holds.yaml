@@ -1,0 +1,18 @@
+component: software-engineering-python
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  The Python bundle answers which packages a project's files name (#4137;
+  software-engineering DEC-016 point 3): those `pyproject.toml` and a script's
+  own block declare, those `uv.lock`, `poetry.lock` and `pdm.lock` pin, with
+  where each comes from and its digests, those the check tools and tests run,
+  and the plugins the environment's records declare, loading none. A file it
+  does not read, such as `requirements.txt`, it names. A new command,
+  `read-registry`, fills the slot `pkit::code-checks:registries` for PyPI: when
+  a version was published, its digests, its licences, the vulnerabilities OSV
+  knows, and the last month's downloads by the top-pypi-packages dataset. It
+  reads pypi.org, api.osv.dev and hugovk.dev, and only when that slot's entry is
+  run. The floor's checks still reach no network. It needs the backbone this
+  release ships, which runs a command that reads over the network.

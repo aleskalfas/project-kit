@@ -356,6 +356,17 @@ def test_the_checks_that_start_the_reviewers_are_a_list_of_names(
         assert _errors(validator, named(wrong)), wrong
 
 
+def test_the_readings_map_a_reviewer_to_a_whole_number(
+    validator: Draft202012Validator,
+) -> None:
+    def named(value: object) -> dict[str, Any]:
+        return _minimal() | {"review": {"agents": {"readings": value}}}
+
+    assert not _errors(validator, named({"code-reviewer": 1, "pm-reviewer": 3}))
+    for wrong in ([], 2, {"code-reviewer": 0}, {"code-reviewer": "2"}, {"code-reviewer": None}):
+        assert _errors(validator, named(wrong)), wrong
+
+
 @pytest.mark.parametrize(
     "floors",
     [
@@ -401,6 +412,29 @@ def test_milestone_close_trigger_is_a_closed_set(
         }
     }
     assert _errors(validator, doc)
+
+
+@pytest.mark.parametrize(
+    ("value", "valid"),
+    [
+        pytest.param("off", True, id="off"),
+        pytest.param(1, True, id="one"),
+        pytest.param(12, True, id="twelve"),
+        pytest.param("max", True, id="max"),
+        pytest.param(0, False, id="zero"),
+        pytest.param(-1, False, id="negative"),
+        pytest.param(1.5, False, id="a-fraction"),
+        pytest.param("4", False, id="a-number-as-text"),
+        pytest.param("many", False, id="an-unknown-word"),
+        pytest.param(True, False, id="true"),
+        pytest.param(None, False, id="nothing"),
+    ],
+)
+def test_the_ceiling_is_off_a_whole_number_of_at_least_one_or_max(
+    validator: Draft202012Validator, value: Any, valid: bool
+) -> None:
+    """DEC-082 point 1."""
+    assert (_errors(validator, {**_minimal(), "subagents": value}) == []) is valid
 
 
 def test_mesh_peer_must_be_a_github_uri(validator: Draft202012Validator) -> None:

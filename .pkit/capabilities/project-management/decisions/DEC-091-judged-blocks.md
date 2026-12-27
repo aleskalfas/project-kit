@@ -36,7 +36,7 @@ A contest has to outlive the session it was made in. A builder's hand-off reache
 
 - **No person is asked.** A fix round carries a judged block to the builder, word for word, as it carries any `[block]` finding.
 - **The builder fixes it, or contests it in its hand-off,** with its reason: why what the finding names does not break the line.
-- **What may be contested.** Only a judged block, and none that a ruling upheld (point 3). A builder fixes every other `[block]` finding, as before.
+- **What may be contested.** Only a judged block, and none that a ruling upheld (point 3). A builder fixes every other `[block]` finding, as before. A judged block two readings of one reviewer word alike is one block for its contest and its ruling (refinement per [project-management:DEC-106-readings-of-one-reviewer] point 3).
 - **Whoever runs the fix round posts the contest** on the pull request, with the builder's reason word for word, and tells the person. A worker that builds in its own session runs its own fix round, so it posts its own contest.
 - **Under the build command** ([project-management:DEC-063-task-builder]), a contest is a decision question (DEC-063 point 6). The command posts it on the Task, and on the pull request as the contest (refinement per [project-management:DEC-099-stuck-tasks] point 1). One question names each judged block the builder contests in that fix round, each with its reason, so the person rules on each at once. The build resumes with the person's answer in its brief, and the command posts that answer on the pull request as the ruling (point 4).
 - **A contested change waits on the person,** not on its builder. A worker takes other work meanwhile, as it does while a change waits on its conventions' entries.

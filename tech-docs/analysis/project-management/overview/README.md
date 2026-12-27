@@ -1,6 +1,6 @@
 # Overview of the analysis of project-management
 
-<!-- pkit:overview reads=5 fingerprint=sha256:6387a1ce1ed06df8e62954fb34bc860d3f992f28b090da06bc8538e5b965c831 -->
+<!-- pkit:overview reads=5 fingerprint=sha256:c8e4d832c94507dd8eb3b64be528318a3a3b1d204406e4c9bcab1ae5dfd4e6bf -->
 
 [project-management exists so a team runs its projects' work on GitHub by one rulebook, which agents carry out on a person's authority](../../../../.pkit/capabilities/project-management/decisions/DEC-057-purpose.md).
 

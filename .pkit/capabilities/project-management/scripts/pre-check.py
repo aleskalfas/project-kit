@@ -59,6 +59,7 @@ from _lib.agents import agent_deploy_path, agent_is_deployed
 from _lib.classification_rules import title_prefix_by_value
 from _lib.label_contributions import collect_label_contributions
 from _lib.lifecycle_inference import STATE_ORDER
+from _lib.reading_numbers import READINGS_KEY, READINGS_PATH, parse_project_numbers
 from _lib.review_contributions import (
     SUPPORTED_FLOORS,
     ContributionCollection,
@@ -2459,6 +2460,10 @@ def _check_review_agents(agents: dict[str, Any], repo_root: Path) -> list[CheckR
          reviewer need not be deployed) and is listed as a `skip` line naming
          the capability, the reviewer and the reason: this is the surface
          that shows a contribution is opted out.
+
+      4. **Readings** (`readings`, DEC-106 point 1). A number that cannot be
+         read fails, as the review does; one for a reviewer nothing registers
+         warns, since it applies to nothing.
     """
     results: list[CheckResult] = []
 
@@ -2489,7 +2494,48 @@ def _check_review_agents(agents: dict[str, Any], repo_root: Path) -> list[CheckR
     #    → deployed file.
     results.extend(_check_resolvable_reviewer_set(baseline_names, repo_root, opt_outs))
 
+    # 4. How many times the project has a reviewer read each change.
+    results.extend(_check_readings(agents.get(READINGS_KEY), baseline_names, repo_root, opt_outs))
+
     return results
+
+
+def _check_readings(
+    raw: Any, baseline_names: list[str], repo_root: Path, opt_outs: OptOuts
+) -> list[CheckResult]:
+    """Check the project's numbers of readings (DEC-106 point 1). Which reviewers are
+    registered is told only once the contributions are read whole: where they are not,
+    their own `fail` stands above and no number is reported."""
+    numbers = parse_project_numbers(raw)
+    if numbers.errors:
+        return [
+            CheckResult(
+                f"{READINGS_PATH} valid",
+                "fail",
+                message,
+                remediation="Give each reviewer named a whole number of 1 or more, or remove "
+                "its line for the number its capability asks for. See DEC-106.",
+            )
+            for message in numbers.errors
+        ]
+    contributed = opt_outs.apply(collect_contributions(repo_root))
+    if not numbers.numbers or not contributed.ok:
+        return []
+    registered = {*baseline_names, *(rule.reviewer for rule in contributed.rules)}
+    unregistered = numbers.unregistered(registered)
+    if not unregistered:
+        listed = ", ".join(f"{name} {number}" for name, number in numbers.numbers.items())
+        return [CheckResult(READINGS_PATH, "ok", f"readings of each change: {listed}")]
+    return [
+        CheckResult(
+            f"{READINGS_PATH} names a registered reviewer",
+            "warn",
+            f"`{name}` is no reviewer `local_registered` names or an installed capability "
+            "contributes, so its number applies to nothing",
+            remediation="Correct the reviewer's name, or remove its line. See DEC-106.",
+        )
+        for name in unregistered
+    ]
 
 
 def _check_remote_registered(entries: Any) -> list[CheckResult]:
