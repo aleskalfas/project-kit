@@ -26,6 +26,7 @@ pkit:
         - "software-engineering:DEC-002#4"
         - "software-engineering:DEC-012"
         - "software-engineering:DEC-016#1"
+        - "software-engineering:DEC-016#2"
         - "software-engineering:DEC-016#3"
         - COR-081#1
         - COR-081#4
@@ -98,7 +99,7 @@ pkit:
 - **3g.** On the path of 3b, a language's checks give no answer: their command crashes, or runs past its time bound. A missing tool is not this case but 3c's. The code checks fail, and name the language's checks that gave no answer ([DEC-005 point 6](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#6-no-file-passes-in-silence)). The use case ends.
 - **3h.** On the path of 3b, the project added a check of its own: a script in its repository. The project names it among its own entries for the code checks, not in the file of its exclusions. Its findings are judged against the base beside those of the languages' checks ([DEC-005 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-005-floor-of-checks.md#4-a-capability-for-each-language-fills-the-floors-slot)). The path goes on at step 4.
 - **3i.** On the path of 3b, the change copies code, such as twelve statements from one file into another. The code checks fail on the copy the change wrote, and its finding names the code it copied, which carries no finding. A copy already in the base is still reported, and does not fail the code checks, also where the change reformats it ([software-engineering DEC-012](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-012-copy-findings-by-origin.md)). The agent shares the code, or excepts the copy with its reason, and the path goes on at 3b.
-- **3j.** The change adds a library, with its line in the project's table ([DEC-016 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-016-technology-choices.md#1-the-table)). The project runs the check of libraries on the change ([DEC-016 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-016-technology-choices.md#3-the-check)). The library and every package it brings in pass, within the limits the developer set, such as the licences allowed ([COR-081 point 1](../../../../../../.pkit/decisions/core/COR-081-libraries-handed-to-an-agent.md#1-the-person-declares-the-chooser-and-its-bounds)). The path goes on at step 4.
+- **3j.** The change adds a library, with its line in the project's table ([DEC-016 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-016-technology-choices.md#1-the-table)). The project runs the check of libraries on the change ([DEC-016 point 3](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-016-technology-choices.md#3-the-check)). The library and every package it brings in pass, within the bounds the developer set, such as the licences allowed ([COR-081 point 1](../../../../../../.pkit/decisions/core/COR-081-libraries-handed-to-an-agent.md#1-the-person-declares-the-chooser-and-its-bounds)). The path goes on at step 4.
 - **3k.** On the path of 3j, a package fails, such as one whose name is a letter away from a more used package's. The check of libraries also fails where a source it reads does not answer. It names what failed, and the change waits for the developer at its merge ([COR-081 point 4](../../../../../../.pkit/decisions/core/COR-081-libraries-handed-to-an-agent.md#4-the-check)). The path goes on at step 4.
 
 
@@ -117,7 +118,10 @@ pkit:
 ## Open for the design
 
 - **Requiring the checks.** A project could require the code checks to pass before a change merges, in its own gate. project-management's landing command warns at the merge with what the code checks find failing, whether or not the project's gate requires them. The warning slows the merge and never refuses it ([project-management DEC-089](../../../../../../.pkit/capabilities/project-management/decisions/DEC-089-landing-checks-slot.md)). Where the gate does not require the checks, nothing holds a merge on them.
-- **Starting the check of libraries.** No workflow of the project's starts it yet, and it takes the developer's limits from a file. Reading them from the project's delegation setting is planned work (#4125).
+- **Starting the check of libraries.** No workflow of the project's starts it yet, and it takes the developer's bounds from a file. This work is planned:
+  - The backbone reads the bounds from the project's delegation setting (#4125).
+  - The design step runs the check on the names a design proposes (#4138).
+  - The project's CI runs the check on a change to a dependency file.
 
 ## Sources
 

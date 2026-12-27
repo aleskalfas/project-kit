@@ -653,7 +653,7 @@ The *check of libraries* reads every package a change adds to a project's lock f
 
 Say a change adds a library to read spreadsheets, which brings in two more packages. The check passes where all three exist under exactly the names given, are a week old, have no known vulnerability and carry an allowed licence. It fails where one name is a near-spelling of a more used package's, or where a source does not answer. The change then waits for a person.
 
-**What does not run yet.** Nothing starts the check on its own, and no workflow is shipped. The backbone does not read the person's declaration yet. So whoever runs the check hands it the bounds in a file.
+**What does not run yet.** Nothing starts the check on its own, and no workflow is shipped. Whoever runs the check hands it the bounds in a file.
 
 ### `pkit software-engineering check-libraries`
 
@@ -693,7 +693,7 @@ Say a change adds a library to read spreadsheets, which brings in two more packa
 ```
 
 - `table`: where the project keeps its table. Required.
-- `licences`: the licences allowed, by their SPDX names. With none, every package fails. Of licences joined by `OR` one must be allowed, and of those joined by `AND` all. One with an exception is allowed only by both names, as `Apache-2.0 WITH LLVM-exception`.
+- `licences`: the licences allowed, by their SPDX names. With none, every package fails. Of licences joined by `OR` one must be allowed, and of those joined by `AND` all must be allowed. One with an exception is allowed only by both names, as `Apache-2.0 WITH LLVM-exception`.
 - `minimum_age_days`: how long a version must have been public. Seven where the file states none.
 - `kept`: the libraries that stay the person's, by name.
 
@@ -746,8 +746,11 @@ Each finding names one of these conditions:
 
 - **What else is read:** a package whose source or files change at one version, and one a file newly declares that a lock already pinned.
 - **A near-spelling** is a name within one edit of another, or within two where the shorter has eight characters or more. Case and the separators `-`, `_` and `.` are set aside. An edit is a character added, dropped or changed, or two neighbours swapped.
-- **The numbers of the check's own** lie in `settings/libraries.json`: the near-spelling measure, and how old the download counts may be, 45 days. The third is how many versions of a proposed name are asked about, five.
-- **A script the core or a capability owns** is read as the project's own files are, so a change that upgrades one may fail. It waits for a person anyway.
+- **The numbers of the check's own** lie in `settings/libraries.json`:
+  - the near-spelling measure
+  - how old the download counts may be, 45 days
+  - how many versions of a proposed name are asked about, five
+- **A script the core or a capability owns** is read as the project's own files are, so a change that upgrades one may fail.
 
 ### The names a design proposes
 
@@ -759,7 +762,7 @@ Each finding names one of these conditions:
 
 ## What the check of libraries reads
 
-The check of libraries needs two answers for each language: which packages the project's files name, and what the registries hold about each. A capability for a language gives both. For Python, [`software-engineering-python`](../software-engineering-python/README.md#what-it-answers-about-a-projects-packages) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle --> does.
+The check of libraries needs two answers for each language: which packages the project's files name, and what the registries hold about each. A capability for a language gives both. For Python, read [the software-engineering-python README](../software-engineering-python/README.md#what-it-answers-about-a-projects-packages) <!-- unanchored: names the page, which anchors this one, so an anchor back would make a cycle -->.
 
 ### The packages a project's files name
 

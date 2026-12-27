@@ -76,6 +76,10 @@ TERM-check-of-libraries:
         record:
           - software-engineering:DEC-016#3
           - COR-081#4
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-code-checks:
   name: code checks
   status: active
