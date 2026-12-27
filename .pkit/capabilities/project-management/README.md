@@ -55,6 +55,7 @@ pkit:
         - "software-engineering:DEC-020#2"
         - "software-engineering:DEC-020#5"
         - "software-engineering:DEC-020#7"
+        - "software-engineering:DEC-021#1"
       artefact:
         - .pkit/decisions/README.md#checking-a-changes-numbering
 ---
@@ -1990,7 +1991,7 @@ review:
       pm-reviewer: 2
 ```
 
-- **Side by side.** The readings start at once, each a run of its own, which counts as a reviewer for `--parallel` and in a seat's clone. Each has the same brief and head as a single review, with a folder of its own in the agent workspace for its files. None is shown another's findings.
+- **Side by side.** The readings start at once, each a run of its own, which counts as a reviewer for `--parallel` and in a seat's clone. Each has the same brief and head as a single review, with a folder of its own in the agent workspace for its files, and its focus, where it has one. None is shown another's findings.
 - **A focus for each.** The capability's rule may name a **focus** for each reading, by `focuses:` beside `readings:` ([project-management:DEC-107-focus-of-each-reading]). A focus says what the reading looks for first, and may say that another reading exists. The reading still reports whatever else it finds, and what blocks does not change. For example, `software-engineering` has the `code-reviewer`'s first reading check what the task says, and its second try to break the change.
   - **In order.** The first reading takes the first focus. Where your number is higher than the capability's, the readings past its list take none.
   - **None where fewer readings run than there are focuses.** So a reviewer you set to `1` reads with none.
