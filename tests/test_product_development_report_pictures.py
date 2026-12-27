@@ -213,6 +213,26 @@ def test_a_picture_may_still_be_linked_beside_those_the_look_kept(here: World) -
     assert "`pic-001`" in copy and f"An agent saw: {SEEN['visible']}" in copy
 
 
+@pytest.mark.parametrize("cut_short", [False, True], ids=["saved whole", "cut short"])
+def test_a_second_report_on_the_part_takes_nothing_from_the_first(
+    here: World, cut_short: bool
+) -> None:
+    saved(here, {"code": "pic-001"}, {"code": "pic-002"})
+    if cut_short:  # after the report was written, and before its pictures were marked as its
+        part = pd.LIB["part_pictures"].PartPictures(here.root, EXPLORATION, PART)
+        held = part.read()
+        held.report = None
+        part.write(held)
+    before, files = ledger(here), kept_files(here)
+    second = {"findings": "It was let rise slowly.\n"}
+    done = report(here, {"code": "pic-001"}, **second)
+    assert (done.code, done.err.count(f"`{REPORT}`")) == (1, 1)
+    assert "02-lever-machines" not in str(pd.snapshot(here.root / FOLDER))
+    assert "Removed each picture's file" not in saved(here, **second)
+    assert (ledger(here), kept_files(here)) == (before, files)
+    assert check_findings(here) == []
+
+
 # --- refused ----------------------------------------------------------------------------------
 
 

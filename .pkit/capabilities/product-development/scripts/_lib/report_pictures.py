@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from _lib import field_pictures, ids, layout, picture_description, picture_yes
+from _lib import field_pictures, ids, layout, notes, picture_description, picture_yes
 from _lib.model import Holdings
 from _lib.note_document import CODE, RIGHTS_KEYS, Document
 from _lib.part_pictures import Ledger, PartPictures
@@ -26,17 +26,24 @@ _TITLED = 40
 @dataclasses.dataclass(frozen=True)
 class Chosen:
     """What the save makes of a report's document: the document, each picture the look kept filled
-    in; those pictures, by their codes, as the record holds them; and the part's folder."""
+    in; those pictures, by their codes, as the record holds them; the part's folder; and the report
+    on the part that was saved before, whose the part's pictures are, None where there is none."""
 
     document: Document
     pictures: Mapping[str, Mapping[str, Any]]
     part: PartPictures
+    earlier: str | None
 
     def record(self, report: str) -> dict[str, Any] | None:
-        """The record of the pictures of `report`, None where it keeps none that was looked for
-        through the look."""
+        """The record of the pictures of the new `report`, None where it keeps none that was looked
+        for through the look. Raises Refused where they are an earlier report's."""
         if not self.pictures:
             return None
+        if self.earlier is not None:
+            raise Refused(
+                f"the pictures of the part `{self.part.part}` are its saved report's, "
+                f"`{self.earlier}`: link this report's by their pages, without a `code`"
+            )
         return {
             "pkit_schema": layout.REPORT_PICTURES,
             "schema_version": 1,
@@ -47,15 +54,30 @@ class Chosen:
             ],
         }
 
+    def leave(self, report: str) -> int:
+        """Once `report` is saved, remove the files of the part's pictures it does not keep, and
+        return how many. Where they are an earlier report's, none is touched."""
+        if self.earlier not in (None, report):
+            return 0
+        return self.part.saved_with(report, self.pictures)
+
+
+def saved_before(held: Holdings, part: PartPictures, ledger: Ledger) -> str | None:
+    """The report on `part` that is saved, whose the pictures of `ledger` are, None where there is
+    none."""
+    return ledger.report or notes.report_on(held, part.exploration, part.part)
+
 
 def chosen(root: Path, held: Holdings, exploration: str, document: Document) -> Chosen:
     """What `document`, a report's on a part of `exploration`, keeps of what the part's looks kept.
     Raises Refused for a code they did not keep or that stands twice, a file that is gone or was
     changed since, and more pictures than the person lets the part keep."""
     part = PartPictures(root, exploration, str(document.part))
+    ledger = part.read()
+    earlier = saved_before(held, part, ledger)
     codes = [str(each[CODE]) for each in document.pictures if CODE in each]
     if not codes:
-        return Chosen(document, {}, part)
+        return Chosen(document, {}, part, earlier)
     if len(set(codes)) < len(codes):
         raise Refused("the document's `pictures` name one picture twice")
     keep = picture_yes.keeps(held, exploration, part.part) or 0
@@ -64,7 +86,6 @@ def chosen(root: Path, held: Holdings, exploration: str, document: Document) -> 
             f"the document keeps {len(codes)} pictures that were looked at, and the person lets "
             f"this part keep {keep}: leave out those that show least of what you looked for"
         )
-    ledger = part.read()
     pictures = {
         str(each[CODE]): field_pictures.named_by_page(
             _kept(part, ledger, str(each[CODE])), *(each.get(key) for key in RIGHTS_KEYS)
@@ -78,7 +99,7 @@ def chosen(root: Path, held: Holdings, exploration: str, document: Document) -> 
         for each in document.pictures
     ]
     filled = dataclasses.replace(document, pictures=tuple(entries), pages=tuple(pages.values()))
-    return Chosen(filled, pictures, part)
+    return Chosen(filled, pictures, part, earlier)
 
 
 def _kept(part: PartPictures, ledger: Ledger, code: str) -> Mapping[str, Any]:
