@@ -146,6 +146,7 @@ TERM-criterion:
           - .pkit/capabilities/software-engineering/agents/code-reviewer.md
         record:
           - software-engineering:DEC-006#1
+          - software-engineering:DEC-021#2
           - project-management:DEC-007
           - project-management:DEC-004
           - project-management:DEC-006
@@ -371,7 +372,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 **Distinctions:**
 
 - **A criterion that names no behaviour:** one a user or a caller cannot see the software do, such as a document brought up to date. It asks for no test of a real path ([DEC-006 point 1](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#1-a-piece-of-work-and-the-roles-it-meets)).
-- **Whether a change meets its criteria:** never the `code-reviewer`'s question. The `code-reviewer` reads only whether each criterion has its test, and whether the Task names a case the change gets wrong (DEC-006 point 1).
+- **Whether a change meets its criteria:** a question for the work tracker, which ticks the criteria (DEC-006 point 1). The `code-reviewer` reads whether each criterion has its test. The `code-reviewer` also checks that the change does what its Task says, and a shown break blocks the change ([DEC-021 point 2](../../../.pkit/capabilities/software-engineering/decisions/DEC-021-focus-of-the-code-reviewers-readings.md#2-a-break-of-what-the-task-says)).
 
 ## TERM-exclusion — exclusion
 
