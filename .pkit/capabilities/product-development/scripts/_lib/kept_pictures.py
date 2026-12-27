@@ -7,7 +7,7 @@ same. It writes nothing."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -69,18 +69,24 @@ class File:
 @dataclass(frozen=True)
 class Kept:
     """A picture a report keeps: its code; the kind of its file; how it shows what was looked for,
-    one of `SHOWN`; what was looked for; all that is said of it; why the guide waits for the
-    person's word before it opens it, None where it need not; and its file, or why there is none to
-    open."""
+    one of `SHOWN`; what was looked for; what an agent saw in it, none where nobody looked, and all
+    else that is said of it; why the guide waits for the person's word before it opens it, None
+    where it need not; and its file, or why there is none to open."""
 
     code: str
     kind: str
     shown: str
     looked_for: str
-    said: tuple[Said, ...]
+    seen: tuple[Said, ...]
+    found: tuple[Said, ...]
     waits: str | None
     file: File | None
     missing: str | None
+
+    @property
+    def said(self) -> tuple[Said, ...]:
+        """All that is said of it."""
+        return (*self.seen, *self.found)
 
 
 def of_report(root: Path, held: Holdings, report_id: str) -> tuple[Kept, ...]:
@@ -99,6 +105,19 @@ def of_report(root: Path, held: Holdings, report_id: str) -> tuple[Kept, ...]:
             f"`{record.rel}` is not of its schema's shape: `pkit validate` says where"
         ) from exc
     return tuple(sorted(found, key=lambda each: SHOWN.index(each.shown)))
+
+
+def named(root: Path, held: Holdings, picture_ids: Iterable[str]) -> dict[str, Kept]:
+    """Each of the pictures `picture_ids` names that a report's record holds, by its id. Raises
+    Refused as `of_report` does."""
+    wanted = list(picture_ids)
+    reports = dict.fromkeys(read.report for each in wanted if (read := ids.read_picture(each)))
+    kept = {
+        ids.picture_id(report, each.code): each
+        for report in reports
+        for each in of_report(root, held, report)
+    }
+    return {each: kept[each] for each in wanted if each in kept}
 
 
 def linked(note: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -143,18 +162,20 @@ def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[s
     else:
         shown = seen[form.LOOKED_FOR][form.SHOWN]
         waits = _addressed(seen[form.TO_THE_VIEWER])
-    if not ids.is_picture_code(code) or shown not in SHOWN:
-        raise ValueError(f"{code}, {shown}")
+    kind = picture[field_pictures.FILE][field_pictures.KIND]
+    if not ids.is_picture_code(code) or shown not in SHOWN or kind not in field_pictures.SUFFIXES:
+        raise ValueError(f"{code}, {shown}, {kind}")
     if removed := project_pictures.removal(picture):
         shown, waits, file, missing = REMOVED, None, None, f"it was {removed}"
     else:
         file, missing = _file(part, record, code, picture)
     return Kept(
         code=code,
-        kind=picture[field_pictures.FILE][field_pictures.KIND],
+        kind=kind,
         shown=shown,
         looked_for=one_line(picture[field_pictures.LOOKED_FOR]),
-        said=(*(_seen(seen) if seen else ()), *_found(picture)),
+        seen=tuple(_seen(seen)) if seen else (),
+        found=tuple(_found(picture)),
         waits=waits,
         file=file,
         missing=missing,

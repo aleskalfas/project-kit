@@ -204,6 +204,10 @@ def _for_the_person(hand_back: Mapping[str, Any]) -> Iterator[str]:
         for each in as_list(hand_back.get(sketch_folder.SUGGESTED))
     ]
     found += [
+        f"where a field picture and an element's words differ, and the words were drawn: {each}"
+        for each in as_list(hand_back.get(sketch_folder.DIFFERS))
+    ]
+    found += [
         f"another name for `{as_mapping(each).get('element')}`, a guess at the field's word: "
         f"`{as_mapping(each).get('name')}`"
         for each in as_list(hand_back.get(sketch_folder.GUESSED))

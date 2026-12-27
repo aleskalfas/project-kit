@@ -42,6 +42,8 @@ REDRAWN = "redrawn"
 KEPT = "kept"
 #: A class, an animation or a style rule of a view's that is not its own.
 OWN_NAMES = "own-names"
+#: A field picture the page holds itself.
+FIELD_PICTURE = "field-picture"
 #: The sketcher's hand-back document.
 HAND_BACK = "hand-back"
 

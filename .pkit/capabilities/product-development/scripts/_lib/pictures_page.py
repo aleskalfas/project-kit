@@ -115,7 +115,7 @@ def _short(picture: Kept) -> str:
 
 def _in_its_place(picture: Kept) -> str:
     """What stands for `picture` where it is not seen: what the agent saw, or that none looked."""
-    return picture.waits or "" if picture.shown == kept_pictures.UNSEEN else picture.said[0].words
+    return (picture.waits or "") if picture.shown == kept_pictures.UNSEEN else picture.said[0].words
 
 
 def _picture(picture: Kept, folder: str) -> str:

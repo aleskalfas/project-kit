@@ -81,6 +81,14 @@
         "$ref": "product-shapes.schema.json#/$defs/text"
       }
     },
+    "differs-from-pictures": {
+      "description": "Each place where a field picture the request names shows an element otherwise than its words say, by the picture's code, for the guide to tell the person. The words were drawn (DEC-010 point 9).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "product-shapes.schema.json#/$defs/text"
+      }
+    },
     "guessed-names": {
       "description": "Each word of the field the sketcher guesses would name an element better, for the guide to put to the person (DEC-007 point 9). It renames nothing.",
       "type": "array",

@@ -1,12 +1,12 @@
 /* ---- the list beside every page, and finding in it ---- */
 const groups = document.querySelector('.groups'), find = document.querySelector('#find'), found = document.querySelector('.found'), main = document.querySelector('main');
-const searched = id => [label(id), shortOf(id), ...(elements[id]?.former_names || []).map(plain), (sketches[id] || requests[id])?.question || ''].join(' ').toLowerCase();
+const searched = id => [label(id), short(id), views[id]?.kept?.id || '', ...(elements[id]?.former_names || []).map(plain), (sketches[id] || requests[id])?.question || ''].join(' ').toLowerCase();
 const item = (id, inside = []) => h('li', { 'data-find': searched(id) },
-  h('a', { href: `#${id}`, class: elements[id]?.retired ? 'old' : '' }, h('span', {}, label(id)), lookOf.has(id) && h('i', { class: 'dot', title: 'needs a look' }, h('span', { class: 'unseen' }, 'needs a look')), code(id)),
+  h('a', { href: `#${id}`, class: elements[id]?.retired || views[id]?.kept?.retired ? 'old' : '' }, h('span', {}, label(id)), lookOf.has(id) && h('i', { class: 'dot', title: `needs a look: ${whyLook(id)}` }, h('span', { class: 'unseen' }, 'needs a look')), code(id)),
   inside.length > 0 && h('ul', {}, inside));
-const branch = id => item(id, elements[id].contains.map(branch));
+const branch = ({ id, inside }) => item(id, inside.map(branch));
 const itemsOf = kind => Object.keys(kind).map(id => item(id));
-for (const [name, items, count] of [['Elements', data.roots.map(branch), Object.keys(elements).length], ['Sketches', itemsOf(sketches)], ['Views', itemsOf(views)], ['Requests', itemsOf(requests)]])
+for (const [name, items, count] of [['Elements', data.tree.map(branch), Object.keys(elements).length], ['Sketches', itemsOf(sketches)], ['Views', itemsOf(views)], ['Requests', itemsOf(requests)]])
   groups.append(h('section', {}, h('h2', {}, name, ' ', h('small', {}, count ?? items.length)), h('ul', {}, items)));
 
 const matches = () => [...groups.querySelectorAll('li.match > a')];
@@ -23,6 +23,10 @@ const overviews = { history: ['History', historyPage], looks: ['Needs a look', l
 document.querySelector('.overviews').append(...Object.entries(overviews).map(([at, [name]]) => h('a', { href: `#${at}` }, name, at === 'looks' && data.looks.length > 0 && [' ', h('b', { class: 'count' }, data.looks.length)])));
 
 /* ---- one page at a time, by the address after # ---- */
+function address() {
+  const written = location.hash.slice(1);
+  try { return decodeURIComponent(written); } catch { return written; }   // a `%` that begins no letter's code
+}
 function pageAt(at) {
   if (!at) return [startPage(), plain(product)];
   if (held(overviews, at)) return [overviews[at][1](), overviews[at][0]];
@@ -36,7 +40,7 @@ function pageAt(at) {
 }
 function show(moved) {
   forgetFrames();
-  const at = decodeURIComponent(location.hash.slice(1)), [inside, name] = pageAt(at), here = `#${versions.get(at)?.sketch || at}`;
+  const at = keyOf(address()), [inside, name] = pageAt(at), here = `#${versions.get(at)?.sketch || at}`;
   main.replaceChildren(h('div', {}, inside));
   document.title = `${capital(name)} · Sketch explorer`;
   for (const each of document.querySelectorAll('.list [aria-current], .overviews [aria-current]')) each.removeAttribute('aria-current');

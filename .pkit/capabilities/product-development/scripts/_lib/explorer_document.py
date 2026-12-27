@@ -1,13 +1,15 @@
 """Everything the sketch explorer shows of a product, as one document of plain values
 (product-development DEC-007 points 3 to 6; DEC-008 point 1): its elements as a tree, its sketch
-requests, its sketches with each version, the views those place, each other record one of them
-names, what happened and what needs a look. It is gathered through the modules `show` and `status`
-read the product by, so the page never says otherwise than they do, and it is never stored.
+requests, its sketches with each version, the views those place or the person kept, each other
+record one of them names, what happened and what needs a look. It is gathered through the modules
+`show` and `status` read the product by, so the page never says otherwise than they do, and it is
+never stored.
 
 What the page shows, it finds here by its id, a view by its code. `elements`, `requests`, `sketches`
 and `views` hold their own by it, `others` the shaping points, product choices and other records
-named, and `roots` the elements nothing contains. `events` holds what happened, in order, and
-`looks` what needs a look, in the order `status` gives. `frames` holds the page each version and
+named. `tree` holds the elements as `status` lists them, each with those it contains `inside`, and
+once even where a broken file has some contain each other. `events` holds what happened, in order,
+and `looks` what needs a look, in the order `status` gives. `frames` holds the page each version and
 each view is shown by, in pieces, between which `shipped` stands: every page holds that same style
 and script, so the document holds them once."""
 
@@ -22,6 +24,7 @@ from _lib import (
     elements,
     explorer_history,
     explorer_sketches,
+    explorer_views,
     ids,
     kinds,
     looks,
@@ -30,7 +33,6 @@ from _lib import (
     sketch_versions,
 )
 from _lib import sketch_requests as requests
-from _lib.explorer_sketches import Shown
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
 
@@ -40,28 +42,33 @@ _NAMED_BY = (shaping.QUESTION, "title", shaping.IDEA, "intended", "mechanism", "
 #: What each element, by its id, is named or shown by.
 ByElement = Mapping[str, list[Any]]
 
+#: Things of one kind as the page shows them, each by what it is found by.
+Things = Mapping[str, Mapping[str, Any]]
+
 
 def of(root: Path, held: Holdings, product: str) -> dict[str, Any]:
     """The document of `product`, one of those `held` in the project at `root`."""
-    shown = explorer_sketches.of_product(root, held, product)
-    tree = _elements(held, product, shown)
+    drawn = explorer_sketches.of_product(root, held, product)
+    placed = explorer_views.of_product(root, held, product, drawn.versions)
+    every = _elements(held, product, drawn.sketches, placed.views)
     asked = {
         request_id: _request(held, product, record)
         for request_id, record in requests.of_product(held, product).items()
     }
     needing = looks_of(held, product)
     shipped = sketch_page.shipped()
+    saved = {each.cited: each.page for each in drawn.versions if each.page is not None}
     return {
         "product": product,
-        "roots": [each for each, element in tree.items() if element["container"] is None],
-        "elements": tree,
+        "tree": _tree(held, product),
+        "elements": every,
         "requests": asked,
-        "sketches": shown.sketches,
-        "views": shown.views,
-        "others": _others(held, tree, asked, needing),
+        "sketches": drawn.sketches,
+        "views": placed.views,
+        "others": _others(held, every, asked, needing),
         "events": explorer_history.of_product(held, product),
         "looks": needing,
-        "frames": {each: page.split(shipped) for each, page in shown.frames.items()},
+        "frames": {each: page.split(shipped) for each, page in (saved | placed.frames).items()},
         "shipped": shipped,
     }
 
@@ -91,19 +98,34 @@ def _present(held: Holdings, named: Iterable[str]) -> list[str]:
 # --- the elements -----------------------------------------------------------------------------
 
 
-def _elements(held: Holdings, product: str, shown: Shown) -> dict[str, dict[str, Any]]:
+def _tree(held: Holdings, product: str) -> list[dict[str, Any]]:
+    """The element tree of `product`, from its roots down."""
+    found: list[dict[str, Any]] = []
+    above: list[dict[str, Any]] = []
+    for each in elements.tree(held, product):
+        placed: dict[str, Any] = {"id": each.element, "inside": []}
+        beside = above[each.depth - 1]["inside"] if each.depth else found
+        beside.append(placed)
+        above[each.depth :] = [placed]
+    return found
+
+
+def _elements(
+    held: Holdings, product: str, drawn: Things, placed: Things
+) -> dict[str, dict[str, Any]]:
     """The elements of `product`, each with what it contains and everything that names or shows it,
-    gathered in one pass over what does rather than one for each element."""
+    the sketches `drawn` and the views `placed` among them, gathered in one pass over what does
+    rather than one for each element."""
     found = elements.of_product(held, product)
     containers = {each: elements.container_of(held, record.data) for each, record in found.items()}
     contains: dict[str, list[str]] = defaultdict(list)
     for element_id, container in containers.items():
         contains[container or ""].append(element_id)
     views: dict[str, list[str]] = defaultdict(list)
-    for code, view in shown.views.items():
+    for code, view in placed.items():
         views[view["element"] or ""].append(code)
     naming, asked_in = _naming(held, product), _asked_in(held, product)
-    notes, showing = _notes(held, product), _showing(shown)
+    notes, showing = _notes(held, product), _showing(drawn)
     return {
         element_id: {
             **_words(record.data),
@@ -164,11 +186,11 @@ def _notes(held: Holdings, product: str) -> ByElement:
     return found
 
 
-def _showing(shown: Shown) -> ByElement:
-    """The versions that show each element, each sketch's latest first, with the parts that do, as
-    each is cited."""
+def _showing(drawn: Things) -> ByElement:
+    """The versions of the sketches `drawn` that show each element, each sketch's latest first,
+    with the parts that do, as each is cited."""
     found: dict[str, list[Any]] = defaultdict(list)
-    for sketch in shown.sketches.values():
+    for sketch in drawn.values():
         for version in reversed(sketch["versions"]):
             parts: dict[str, list[str]] = defaultdict(list)
             for part in version["parts"]:
@@ -197,6 +219,13 @@ def _request(held: Holdings, product: str, record: Record) -> dict[str, Any]:
         "state": requests.state(data),
         "elements": asked,
         "brings": [each for each in brought if each not in asked],
+        "field_pictures": [
+            {
+                "id": as_text(each.get(requests.PICTURE)),
+                "words": as_text(each.get(requests.WORDS)),
+            }
+            for each in requests.field_pictures(data)
+        ],
         "annotations": [_numbered(each) for each in requests.annotations(data)],
         "notes": [
             {**_numbered(each), "elements": _present(held, kinds.INVOLVES.ids(each))}
@@ -254,19 +283,23 @@ def _numbered(entry: Mapping[str, Any]) -> dict[str, Any]:
 
 def _others(
     held: Holdings,
-    tree: Mapping[str, Mapping[str, Any]],
-    asked: Mapping[str, Mapping[str, Any]],
+    every: Things,
+    asked: Things,
     needing: Iterable[Mapping[str, Any]],
 ) -> dict[str, dict[str, Any]]:
-    """Each record that is no element, request or sketch and that one of them, or what needs a look,
-    names: its kind, the words the page names it by, its state, and the elements it concerns."""
+    """Each record that is no element, request, sketch or view and that one of them, or what needs a
+    look, names: its kind, the words the page names it by, its state, and the elements it
+    concerns."""
     named = [
-        *(each for element in tree.values() for each in element["named_by"]),
-        *(element["stands_for_id"] for element in tree.values()),
+        *(each for element in every.values() for each in element["named_by"]),
+        *(element["stands_for_id"] for element in every.values()),
         *(request["serves"] for request in asked.values()),
         *(each for look in needing for each in (look["id"], *look["grounds"])),
     ]
-    shown = (ids.ELEMENT_NAMESPACE, ids.SKETCH_REQUEST_NAMESPACE, ids.SKETCH_NAMESPACE)
+    shown = (
+        *(ids.ELEMENT_NAMESPACE, ids.SKETCH_REQUEST_NAMESPACE),
+        *(ids.SKETCH_NAMESPACE, ids.VIEW_NAMESPACE),
+    )
     found: dict[str, dict[str, Any]] = {}
     for record_id in dict.fromkeys(each for each in named if each):
         hit = held.find(record_id)

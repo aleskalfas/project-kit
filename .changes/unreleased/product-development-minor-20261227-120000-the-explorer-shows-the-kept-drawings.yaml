@@ -1,0 +1,19 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The sketch explorer shows the drawings a person kept (#4133, DEC-008).
+  `pkit product explore` puts an element's kept views first on its page,
+  playing and in each state they declare, then those retired, each with
+  why, and then those nobody kept. A view leads to every sketch and every
+  kept view it stands in, to the views it followed or was changed from,
+  and to those drawn from it. A kept view also shows its id, the sketch it
+  was kept from, and why no new sketch may place it, where that is so. One
+  that needs a look is marked wherever it is named, with the reasons
+  `status` gives. The history tells each view kept, retired, taken up
+  again, corrected, confirmed or marked as broken. A kept view is shown
+  from its own page, and any other from the latest sketch that places it.
+  Elements that a broken file has contain each other are on the page, and
+  an address it cannot read says that nothing is there. `confirm` given
+  one record by two of its names records the confirmation once.

@@ -54,7 +54,7 @@ LIB_NAMES = (
     "site_turns",
     *("sketch_alone", "sketch_faults", "sketch_limits", "sketch_marks", "sketch_opening"),
     *("sketch_page", "sketch_planted"),
-    *("sketch_reading", "sketch_states", "sketch_whole_check", "writes"),
+    *("sketch_reading", "sketch_start_pictures", "sketch_states", "sketch_whole_check", "writes"),
 )
 
 #: The commands, by their scripts' names.

@@ -25,6 +25,11 @@
 #     what it is `of`, an element's `words` or `place`, by its `number`, a kept view `retired`, by
 #     the code of the `view`, a `mark` that a change left it `broken`, by its number, or what the
 #     sketch serves, `served`; and what changed as it then stood, `stands`, a fingerprint.
+# - `field-pictures` — the field pictures the sketcher is given, and no other (DEC-010 point 9): each
+#   `picture`, by its id, with the person's `words` for what to take from it, and, for one nobody
+#   looked at or that holds words addressing whoever looks, their word once they had seen it that it
+#   may be used, `may-be-used`, with who and the moment, `by` and `at`. In a sketch drawn again,
+#   those of the request before it that the person kept, and those added.
 # - `annotations` — the marks asked for that explain the drawing and show no element, each with its
 #   `number` and its `words`. In a sketch drawn again, those kept keep their numbers.
 # - `behaviour-notes` — how something in the sketch should work, each with its `number`, its
@@ -59,6 +64,9 @@ serves:
 question: What does the rider do until the mechanic comes?
 elements:
   - "[element:bike-repair--el-005-stranded-rider]"
+field-pictures:
+  - picture: bike-repair--ex-002-battery-failures--01-roadside-repairs--pic-003
+    words: The bent pin, and which way it leans
 annotations:
   - number: 1
     words: A "20 minutes later" stamp

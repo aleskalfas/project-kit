@@ -321,6 +321,16 @@ def test_several_are_confirmed_with_one_reason_on_one_yes(here: World) -> None:
     assert one.code == 1 and snapshot(here.root) == before
 
 
+def test_one_given_by_two_names_is_confirmed_once(here: World) -> None:
+    retires(here, KNOB_KEPT)
+    by_another = f"{DIAL}--vw-001-a-as-it-was-called"
+    given = ("confirm", DIAL_KEPT, by_another, "--because", "It fits")
+    asked = here.run(*given, terminal=True, answers=[True])
+    assert asked.code == 0, asked.err
+    assert asked.asked[0].count(DIAL_KEPT) == 1
+    assert len(pdd.data_of(here, DIAL_KEPT)["confirmations"]) == 1
+
+
 def test_a_confirmation_ends_only_what_was_asked_about(here: World) -> None:
     """The knob's words are asked about at its own view, so confirming the panel for its own leaves
     them open, and they are asked about at the panel once that view is retired."""

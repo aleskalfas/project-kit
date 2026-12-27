@@ -34,7 +34,7 @@ const sketchFrame = id => (held(data.frames, id) ? frame(id, `Sketch: ${label(id
 /* a view, with a button for each state it declares */
 function viewFrame(id) {
   const view = views[id];
-  if (!held(data.frames, id)) return lacking('No saved page that places this view can be read.');
+  if (!held(data.frames, id)) return lacking('No page that holds this view can be read.');
   let state = view.state || view.states[0], picked = null, opened = null;
   const buttons = view.states.map(each => h('button', { type: 'button', onclick: () => pick(each) }, plain(each)));
   const press = () => buttons.forEach((button, at) => button.setAttribute('aria-pressed', view.states[at] === state));

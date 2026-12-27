@@ -173,6 +173,16 @@ class Report:
 
 
 @dataclass(frozen=True)
+class FieldPicture:
+    """A field picture's id read as the product it belongs to, its report's id and its code
+    there."""
+
+    product: str
+    report: str
+    code: str
+
+
+@dataclass(frozen=True)
 class Named:
     """An id read as what it names: its kind, as a namespace, and the product it belongs to, None
     for a principle."""
@@ -386,6 +396,16 @@ def is_picture_code(text: object) -> bool:
 def picture_id(report: str, code: str) -> str:
     """The id of the field picture whose code is `code` in `report`."""
     return f"{report}--{code}"
+
+
+def read_picture(text: object) -> FieldPicture | None:
+    """`text` read as a field picture's id, or None where it is none."""
+    report_id, _, code = text.rpartition("--") if isinstance(text, str) else ("", "", "")
+    report = read_report(report_id)
+    owner = named(report.exploration) if report is not None else None
+    if owner is None or owner.product is None or not is_picture_code(code):
+        return None
+    return FieldPicture(owner.product, report_id, code)
 
 
 def experience_id(product: str) -> str:
