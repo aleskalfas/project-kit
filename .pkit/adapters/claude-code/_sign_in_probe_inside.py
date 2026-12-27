@@ -22,6 +22,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
@@ -61,6 +62,10 @@ STORE_SECONDS = 20
 
 #: The variables a run's commands need, compared between the means off and on.
 NEEDED_VARIABLES = ("PATH", "HOME", "TMPDIR", MARKER)
+
+#: The start of the name of the file a command makes in its temp folder, so the file
+#: reads as the probe's where it lies.
+TEMP_PREFIX = "pkit-probe-temp-"
 
 
 def digest(salt: str, value: str | bytes) -> str:
@@ -261,6 +266,20 @@ def _write(path: str) -> str:
     return "written"
 
 
+def _temp_file() -> str:
+    """The path of a new file made in the temp folder this command is given, `TMPDIR`, as
+    a program the shell starts makes one; or why none was made."""
+    folder = os.environ.get("TMPDIR")
+    if not folder:
+        return "none: TMPDIR is not set"
+    try:
+        descriptor, path = tempfile.mkstemp(prefix=TEMP_PREFIX, dir=folder)
+    except OSError as exc:
+        return f"none: {_why(exc)}"
+    os.close(descriptor)
+    return path
+
+
 def _network(host: list[Any]) -> str:
     try:
         with socket.create_connection((host[0], host[1]), timeout=5):
@@ -440,6 +459,7 @@ def inside(config_path: str) -> int:
         "writes": {name: _write(path) for name, path in config["writes"].items()},
         "reads": {name: _read(path)[0] for name, path in config["reads"].items()},
         "network": _network(config["network_host"]),
+        "temp": _temp_file(),
         "sees_harness": _sees(harness),
         "search": None,
     }

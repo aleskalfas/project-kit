@@ -22,7 +22,7 @@ The core leaves a project that needs a boundary to confine these commands where 
 
 ### 1. The engines ship in the binary
 
-Artefact discovery and its validation findings, the change check, the whole-repository check and the debt listing, the wiring resolver, and the rule-set validator are part of the `pkit` tool, alongside the validators ADR-056 places. Nothing below the tool layer imports them. Their consumers reach them as commands: people, agents, and the project's check aggregator and pipeline directly; capability scripts and migrations through the engines' machine-readable reading commands, never by importing the engine or re-walking the places themselves.
+Artefact discovery and its validation findings, the change check, the whole-repository check and the debt listing, the wiring resolver, and the rule-set validator are part of the `pkit` tool, alongside the validators ADR-056 places. Nothing below the tool layer imports them. Their consumers reach them as commands: people, agents, and the project's check aggregator and pipeline directly; capability scripts and migrations through the engines' machine-readable reading commands, never by importing the engine or re-walking the places themselves. Among the consumers that reach them through those reading commands are the agents deploy's resolver, and through it the runner, which reach data-point resolution through `pkit agents candidates` (refinement per [ADR-124](ADR-124-agent-point-candidates.md)).
 
 ### 2. One home per computation
 

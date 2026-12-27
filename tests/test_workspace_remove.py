@@ -101,6 +101,21 @@ def test_a_path_is_read_against_the_directory_it_runs_in(
     assert not (root / WS / "sub" / "x.md").exists()
 
 
+def test_a_folder_above_the_checkout_that_may_not_be_listed_stops_nothing(
+    root: Path, tmp_path: Path
+) -> None:
+    """A confined session's sandbox hides the folders above the checkout: they may be passed
+    through and not listed (#4110). A folder's own permissions refuse the same."""
+    target = _file(root / WS / "x.md")
+    tmp_path.chmod(0o311)
+    try:
+        result = _run(f"{WS}/x.md")
+    finally:
+        tmp_path.chmod(0o755)
+    assert result.exit_code == 0, result.output
+    assert not target.exists()
+
+
 def test_an_absolute_path_inside_is_removed(root: Path) -> None:
     target = _file(root / WS / "x.md")
     assert _run(str(target)).exit_code == 0

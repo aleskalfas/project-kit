@@ -795,6 +795,7 @@ MODULES: dict[str, set[str]] = {
         "_held_settings",
     },
     "_temp_link": set(),
+    "_shared_folders": {"_sign_in"},
 }
 
 

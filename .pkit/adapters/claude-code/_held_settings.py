@@ -37,7 +37,7 @@ LOCAL_SETTINGS = (".claude", "settings.local.json")
 #: `PLUGINS_OFF` an object of plugin ids each set to `false`, and a tuple the
 #: values the schema accepts. The credential setting's part is the sign-in
 #: module's. The names and types are Claude Code 2.1.302's,
-#: `enabledPlugins`, `blockReadsExemptPaths` and `sandbox.filesystem.allowRead`
+#: `enabledPlugins`, `blockReadsExemptPaths` and `sandbox.filesystem`'s two
 #: 2.1.337's, and `sandbox.credentials` 2.1.347's (ADR-120's Context), a probe
 #: fact: a `-p` run skips a value it rejects, so the runner checks first. The
 #: harness's `enabledPlugins` also takes `true`, and its credential setting the
@@ -61,7 +61,7 @@ SETTINGS_SCHEMA: dict[str, Any] = {
         "allowUnsandboxedCommands": bool,
         "excludedCommands": STRINGS,
         "network": {"allowedDomains": STRINGS},
-        "filesystem": {"allowRead": STRINGS},
+        "filesystem": {"allowRead": STRINGS, "denyRead": STRINGS},
         "credentials": sign_in.CREDENTIALS_SCHEMA,
     },
     "autoMemoryEnabled": bool,

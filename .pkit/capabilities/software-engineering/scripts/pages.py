@@ -123,7 +123,7 @@ def _named(root: Path, revision: str) -> str:
 def _answer(root: Path, commit: str, asked: Asked, agent: str | None) -> Answer:
     files = change.files_at_head(root, change.Head(commit))
     with Workspace(root, "pages-runs") as workspace:
-        tree = CommitTree(workspace.copy_of(root, commit, "commit"), files)
+        tree = CommitTree(root, commit, workspace.copy_of(root, commit, "commit"), files)
         practice = practice_source.read(tree, asked.paths)
         return Answer(asked, practice, conventions.read(root, tree, agent))
 

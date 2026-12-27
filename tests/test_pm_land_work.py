@@ -16,9 +16,11 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC
@@ -172,6 +174,8 @@ class _FakeGitHub:
     #: Every reading fails once a merge has been asked for.
     unreadable_after_merge: bool = False
     comments: list[dict[str, Any]] = field(default_factory=list)
+    #: The paths the PR changes, as the files API lists them.
+    changed: list[str] = field(default_factory=lambda: ["change.txt"])
     calls: list[list[str]] = field(default_factory=list)
     merges: list[list[str]] = field(default_factory=list)
     #: (when, what): `what` runs once, before the first call `when` matches.
@@ -332,6 +336,10 @@ class _FakeGitHub:
             f"repos/{{owner}}/{{repo}}/pulls/{PR}/reviews"
         ):
             return _done(argv, "")
+        if argv[:2] == ["api", "--paginate"] and argv[2].startswith(
+            f"repos/{{owner}}/{{repo}}/pulls/{PR}/files"
+        ):
+            return _done(argv, "".join(f"{json.dumps([path])}\n" for path in self.changed))
         return _done(argv, returncode=1, stderr=f"the fake GitHub does not know {argv}")
 
     def _view(self) -> dict[str, Any]:
@@ -6606,3 +6614,314 @@ def test_a_verdict_of_two_judged_blocks_needs_the_finding_named(judged) -> None:
     assert world.post("contest-block", "--finding", "names no export", "--reason", "Fine.") == 0
     (said,) = world.run.land.judged_blocks.read(world.run.github.comments)
     assert said.block.line == "a name says what its thing does"
+
+
+# ---- a reviewer that reads a change more than once (DEC-106) --------------------------
+
+_FAILED = None
+_APPROVED = ("APPROVED", "- [advisory] A name could be clearer.")
+
+
+@dataclass
+class _Readings:
+    """A world in which `code-reviewer` reads each change as often as the project's
+    config says. The real `review-pr` runs, and only the backbone's run of an agent is
+    stood in for."""
+
+    run: _Run
+    #: What each run of `code-reviewer` answers, in turn; a run past the last approves.
+    answers: list[tuple[str, str] | None]
+    #: The brief of each run of `code-reviewer`, in the order they started.
+    briefs: list[str] = field(default_factory=list)
+    #: Each run of another reviewer, by its name, in the order they started.
+    others: list[str] = field(default_factory=list)
+    #: Called at the start of each run of `code-reviewer`.
+    at_start: Callable[[], object] = lambda: None
+
+    def verdicts(self) -> list[str]:
+        """The body of each verdict of `code-reviewer` on the PR, in the order posted."""
+        head = "Reviewer agent (local, code-reviewer): "
+        bodies = [str(comment["body"]) for comment in self.run.github.comments]
+        return [body for body in bodies if body.startswith(head)]
+
+    def review(self, *argv: str) -> Any:
+        """`review-pr <N>` on the PR, as the command runs it."""
+        return self.run.land.review_pr.review([str(ISSUE), "--no-native", *argv])
+
+
+@pytest.fixture
+def readings(land, world, monkeypatch) -> Callable[..., _Readings]:
+    invoke_agent = land.review_pr._invoke_agent
+    runs = land.review_pr.agent_runs
+
+    def build(
+        answers: list[tuple[str, str] | None], *, number: object = 2, at_once: bool = False
+    ) -> _Readings:
+        run = world()
+        if number is not None:
+            config = run.work / ".pkit/capabilities/project-management/project/config.yaml"
+            text = config.read_text(encoding="utf-8")
+            config.write_text(
+                f"{text}    readings:\n      code-reviewer: {number}\n", encoding="utf-8"
+            )
+        # In turn, so that a test knows which reading gave which answer.
+        monkeypatch.delenv("PKIT_REVIEW_PARALLEL", raising=False)
+        if not at_once:
+            monkeypatch.setenv("PKIT_REVIEW_PARALLEL", "1")
+        reading = _Readings(run, answers)
+
+        def run_agent(name: str, brief: str, **_kwargs: object) -> Any:
+            answer: tuple[str, str] | None = ("APPROVED", "Looks right.")
+            if name == "code-reviewer":
+                reading.briefs.append(brief)
+                reading.at_start()
+                answer = reading.answers.pop(0) if reading.answers else _APPROVED
+            else:
+                reading.others.append(name)
+            if answer is None:
+                return runs.AgentRun(runs.TIMED_OUT, reason="it did not finish in time")
+            said = f"Reviewer agent (local, {name}): {answer[0]}\n\n{answer[1]}\n"
+            return runs.AgentRun(runs.FINISHED, exit_code=0, output=said)
+
+        monkeypatch.setattr(land.review_pr, "_invoke_agent", invoke_agent)
+        monkeypatch.setattr(runs, "run_agent", run_agent)
+        return reading
+
+    return build
+
+
+def _tags(land: ModuleType, body: str) -> list[tuple[str, str]]:
+    return [(one.tag, one.text) for one in land.judged_blocks.findings(body)]
+
+
+def _run_verb(reading: _Readings, verb: str, capsys: pytest.CaptureFixture[str]) -> int:
+    """`review-pr` or `land-work` on the PR; its exit code."""
+    if verb == "review-pr":
+        return reading.review().exit_code
+    return reading.run.run(capsys=capsys)[0]
+
+
+@pytest.mark.parametrize("verb", ["review-pr", "land-work"])
+def test_two_readings_run_side_by_side_and_post_one_verdict(readings, capsys, verb) -> None:
+    """Each reading waits at the barrier until the other one runs too. One approves and
+    one blocks, so the one verdict asks for changes and holds what both found."""
+    reading = readings([_APPROVED, ("CHANGES_REQUESTED", _BLOCKING)], at_once=True)
+    barrier = threading.Barrier(2, timeout=30)
+    reading.at_start = barrier.wait
+    code = _run_verb(reading, verb, capsys)
+    assert len(reading.briefs) == 2
+    (verdict,) = reading.verdicts()
+    assert verdict.startswith("Reviewer agent (local, code-reviewer): CHANGES_REQUESTED\n")
+    assert "- [advisory] A name could be clearer." in verdict
+    assert _BLOCKING.strip() in verdict
+    assert code == (0 if verb == "review-pr" else reading.run.land.EXIT_NEEDS_CHANGE)
+    assert reading.run.github.merges == []
+
+
+def test_two_readings_that_approve_post_one_approval_the_gate_counts(readings, capsys) -> None:
+    reading = readings([_APPROVED, _APPROVED])
+    rc, out, err = reading.run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    (verdict,) = reading.verdicts()
+    assert verdict.startswith("Reviewer agent (local, code-reviewer): APPROVED\n")
+    assert len(reading.briefs) == 2
+    assert [merge[-1] for merge in reading.run.github.merges] == [reading.run.github.head]
+
+
+def test_a_missing_reading_keeps_the_block_of_the_finished_one(readings, capsys) -> None:
+    """The verdict is posted, incomplete. The run fails naming the missing reading, and
+    the next takes both again, though nothing changed."""
+    reading = readings([("CHANGES_REQUESTED", _BLOCKING), _FAILED])
+    outcome = reading.review()
+    assert outcome.exit_code == 3
+    assert outcome.failed == {"code-reviewer": "reading 2 of 2 gave no review"}
+    (verdict,) = reading.verdicts()
+    assert "- [block] `land.py:10` merges a head nobody reviewed." in verdict
+    assert "- [block] Reading 2 of 2 gave no review: it ended with no verdict." in verdict
+    assert "reading 2 of 2 gave no review" in capsys.readouterr().err
+    rc, out, err = reading.run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    assert len(reading.briefs) == 4
+    assert reading.verdicts()[-1].startswith("Reviewer agent (local, code-reviewer): APPROVED\n")
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [_FAILED, ("CHANGES_REQUESTED", "I could not read the diff.")],
+    ids=["no-verdict", "could-not-review"],
+)
+def test_a_missing_reading_beside_an_approval_posts_nothing(readings, capsys, missing) -> None:
+    reading = readings([_APPROVED, missing])
+    rc, out, _err = reading.run.authorised(capsys=capsys)
+    assert rc == reading.run.land.EXIT_REVIEW_INCOMPLETE
+    assert reading.verdicts() == []
+    assert "- [advisory] A name could be clearer." in out
+    assert "(code-reviewer: reading 2 of 2 gave no review)" in out.splitlines()[-1]
+    assert reading.run.github.merges == []
+
+
+def test_no_ruling_lets_a_change_pass_without_a_missing_reading(
+    readings, judged_verbs, monkeypatch, capsys
+) -> None:
+    """The finished reading's judged block is ruled for the builder, and the command's
+    line for the missing reading can be neither contested nor passed."""
+    reading = readings([("CHANGES_REQUESTED", _JUDGED), _FAILED])
+    run = reading.run
+    for verb in judged_verbs.values():
+        monkeypatch.setattr(sys.modules[verb.run.__module__], "gh_run", run.github.gh)
+    assert reading.review().exit_code == 3
+    world = _Judged(run, judged_verbs)
+    assert world.post("contest-block", "--finding", "gave no review", "--reason", "No.") == 1
+    world.contest()
+    world.rule("--for-builder")
+    assert run.land.done_work.main([str(ISSUE), "--yes"]) != 0
+    assert run.github.merges == []
+
+
+def test_a_judged_block_two_readings_word_alike_is_contested_and_ruled_once(
+    readings, judged_verbs, monkeypatch, capsys
+) -> None:
+    alike = f"- {_JUDGED_FIRST}\n  The second reading says why in its own words.\n"
+    reading = readings([("CHANGES_REQUESTED", _JUDGED), ("CHANGES_REQUESTED", alike)])
+    run = reading.run
+    for verb in judged_verbs.values():
+        monkeypatch.setattr(sys.modules[verb.run.__module__], "gh_run", run.github.gh)
+    assert reading.review().exit_code == 0
+    assert [verdict.count(_JUDGED_FIRST) for verdict in reading.verdicts()] == [2]
+    world = _Judged(run, judged_verbs)
+    world.contest()
+    world.rule("--for-builder")
+    rc, out, err = run.authorised(capsys=capsys)
+    assert rc == 0, out + err
+    (audit,) = _overrides(run)
+    assert audit.count("Printing and exporting are one job here.") == 1
+
+
+def test_each_reading_is_briefed_alike_and_told_of_no_other(readings) -> None:
+    """The two briefs differ only in the folder each names for its files."""
+    reading = readings([_APPROVED, ("CHANGES_REQUESTED", _BLOCKING)])
+    reading.review()
+    folder = re.compile(r"\.agent-workspace/review-code-reviewer-\w+")
+    folders = [folder.findall(brief) for brief in reading.briefs]
+    assert [len(found) for found in folders] == [1, 1]
+    assert folders[0] != folders[1]
+    first, second = (folder.sub("<folder>", brief) for brief in reading.briefs)
+    assert first == second
+    assert "reading" not in " ".join(re.findall(r"Keep every file.*", first)).lower()
+    assert "A name could be clearer" not in second
+
+
+@pytest.mark.parametrize("number", [None, 1])
+def test_a_reviewer_reads_once_where_nothing_names_more(readings, number) -> None:
+    reading = readings([_APPROVED], number=number)
+    assert reading.review().exit_code == 0
+    (verdict,) = reading.verdicts()
+    assert len(reading.briefs) == 1
+    assert verdict.startswith(
+        "Reviewer agent (local, code-reviewer): APPROVED\n\n- [advisory] A name could be "
+        "clearer.\n\n<!-- pkit-verdict"
+    )
+
+
+@pytest.mark.parametrize("number", ["two", 0, -1, 1.5, "true", "'2'", "null"])
+def test_a_number_that_cannot_be_read_runs_no_reviewer(readings, capsys, number) -> None:
+    reading = readings([], number=number)
+    assert reading.review().exit_code == 2
+    assert reading.briefs == []
+    err = capsys.readouterr().err
+    assert "project/config.yaml" in err
+    assert "reviewer `code-reviewer`" in err
+
+
+@pytest.mark.parametrize(("number", "read"), [(None, 3), (1, 1), (4, 4)])
+def test_the_projects_number_wins_over_the_highest_contributed(
+    readings, monkeypatch, number, read
+) -> None:
+    """Two rules of an installed capability require the reviewer, one for two readings
+    and one for three. Without a number of the project's, the higher counts."""
+    reading = readings([], number=number)
+    _declare(
+        reading.run,
+        "  - match: {workstream: design}\n    reviewer: code-reviewer\n    readings: 2\n"
+        "  - match: {type: '*'}\n    reviewer: code-reviewer\n    readings: 3\n",
+    )
+    assert reading.review().exit_code == 0
+    assert len(reading.briefs) == read
+
+
+def test_a_contributed_number_that_cannot_be_read_runs_no_reviewer(readings, capsys) -> None:
+    reading = readings([], number=None)
+    _declare(
+        reading.run,
+        "  - match: {type: '*'}\n    reviewer: code-reviewer\n    readings: several\n",
+    )
+    assert reading.review().exit_code == 2
+    assert reading.briefs == []
+    err = capsys.readouterr().err
+    assert ".pkit/capabilities/panel/review-contributions.yaml" in err
+    assert "reviewer `code-reviewer`" in err
+
+
+def _declare(run: _Run, rules: str) -> None:
+    """Install a capability, `panel`, that contributes `rules`, on an issue they match."""
+    _install(run, "panel", f"schema_version: 1\ncontributions:\n{rules}")
+
+
+def _install(run: _Run, capability: str, declaration: str) -> None:
+    folder = run.work / ".pkit" / "capabilities" / capability
+    folder.mkdir(parents=True)
+    (folder / "review-contributions.yaml").write_text(declaration, encoding="utf-8")
+    (run.work / ".pkit" / "manifest.yaml").write_text(
+        f"components:\n  - {{kind: capability, name: {capability}}}\n", encoding="utf-8"
+    )
+    run.github.labels += ["workstream:design", "type:feature"]
+
+
+def test_the_shipped_panel_has_the_code_reviewer_read_twice(readings) -> None:
+    """software-engineering's own declaration, on a change to code: `code-reviewer`
+    reads it twice, and the other two once (software-engineering DEC-019)."""
+    reading = readings([], number=None)
+    shipped = CAPABILITY.parent / "software-engineering" / "review-contributions.yaml"
+    _install(reading.run, "software-engineering", shipped.read_text(encoding="utf-8"))
+    for name in ("security-reviewer", "docs-reviewer"):
+        (reading.run.work / ".claude" / "agents" / f"{name}.md").write_text("#\n", encoding="utf-8")
+    outcome = reading.review()
+    assert outcome.exit_code == 0
+    assert sorted(outcome.posted) == [
+        "code-reviewer",
+        "docs-reviewer",
+        "reviewer",
+        "security-reviewer",
+    ]
+    assert len(reading.briefs) == 2
+    assert sorted(reading.others) == ["docs-reviewer", "reviewer", "security-reviewer"]
+    assert len(reading.verdicts()) == 1
+
+
+@pytest.mark.parametrize(
+    "open_text",
+    [
+        "```\n- [block] quoted",
+        "~~~~ text\nquoted",
+        "- [block] a finding\n  ```\n  quoted",
+        "<!-- a note",
+        "<details><summary>More</summary>\n\n- [advisory] inside",
+        "- `hard-reject`: no title.\n- bypassable-with-audit: no comment.",
+    ],
+)
+@pytest.mark.parametrize("first", ["APPROVED", "CHANGES_REQUESTED"])
+def test_the_comment_gives_the_findings_each_reading_gives_alone(
+    land, readings, open_text, first
+) -> None:
+    """Whatever the first reading leaves open, the second's findings are read whole, and
+    each finding under its own reading's verdict."""
+    text = f"- [block] The first line.\n\n{open_text}"
+    second = ("CHANGES_REQUESTED", _BLOCKING)
+    reading = readings([(first, text), second])
+    assert reading.review().exit_code == 0
+    (verdict,) = reading.verdicts()
+    alone = [
+        _tags(land, f"Reviewer agent (local, code-reviewer): {token}\n\n{body}")
+        for token, body in ((first, text), second)
+    ]
+    assert _tags(land, verdict) == alone[0] + alone[1]

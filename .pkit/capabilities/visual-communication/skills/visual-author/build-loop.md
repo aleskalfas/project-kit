@@ -109,7 +109,9 @@ Most faults end here, in `content.<language>.yaml`. Shorten a text. Choose anoth
 
 ### A local component
 
-Write one where no library component does the visual's job. It is data, kept in `components/<name>.yaml` in the piece's folder. Content places it as `use: piece/<name>`, filled as a library component is. The check reads it, and the render draws the piece with it ([Components](../../components.md)).
+Write one where no library component does the visual's job. It is data, kept in `components/<name>.yaml` in the piece's folder. Content places it as `use: piece/<name>`, filled as a library component is. The check reads it, and the render draws the piece with it.
+
+Before you write it, read [the file and its keys](../../components.md#the-file-and-its-keys), then the parts it needs: [formulas](../../components.md#formulas), [primitives](../../components.md#primitives), [ties and connectors](../../components.md#ties-and-connectors) and [text](../../components.md#text). [What to read to write a component](../../components.md#what-to-read-to-write-a-component) lists the rest, and says how to read one part alone.
 
 ```yaml
 pkit_schema: visual-communication:component

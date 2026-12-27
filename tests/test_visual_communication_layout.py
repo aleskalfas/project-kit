@@ -1233,6 +1233,15 @@ def test_a_slot_named_layout_or_a_reserved_key_or_holding_pages_is_refused() -> 
     assert issues(slot("inner", PAGES_FIELD)) == [(SHAPE, "layouts.one.slots.inner")]
 
 
+def test_a_slot_or_an_option_yaml_reads_as_no_text_is_refused_once_at_its_own_key() -> None:
+    slots = {"head": {"type": "string"}, "off": {"type": "string"}}
+    top = forms_top(
+        layouts=with_layout(slots=slots), options={"tone": ["plain", "loud"], "no": ["a"]}
+    )
+
+    assert issues(top) == [(SHAPE, "options.no"), (SHAPE, "layouts.one.slots.off")]
+
+
 def test_each_layout_has_its_own_drawing_and_the_top_draws_nothing_around_its_pages() -> None:
     layouts = {**forms_top()["layouts"], "two": {"slots": {"head": {"type": "string"}}}}
 

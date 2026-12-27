@@ -17,7 +17,9 @@ and the document's contract `test_software_engineering_practice_documents.py`'s.
 
 from __future__ import annotations
 
+import errno
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -28,7 +30,6 @@ from ruamel.yaml import YAML
 
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.friction_documents import commit_install
-from tests.in_process import load
 from tests.software_engineering_practice_support import (
     DECLARED,
     GENERAL,
@@ -55,6 +56,10 @@ from tests.software_engineering_practice_support import (
 
 PACKAGE = (SE_REL / "package.yaml").as_posix()
 PYTHON = ["**/*.py"]
+LIBRARY = "library"
+LIBRARY_PAGE = f"{GENERAL}.{LIBRARY}"
+FRONTEND = "web-frontend"
+FRONTEND_PAGE = f"{GENERAL}.{FRONTEND}"
 
 
 @pytest.fixture
@@ -199,19 +204,35 @@ def test_each_page_binds_by_what_it_is_written_for_and_takes_its_place_from_it(
     assert document["information"] == []
 
 
-def test_a_file_two_kinds_cover_is_bound_by_both_kinds_pages() -> None:
-    """The list names one kind today, so the join is asked of plain values."""
-    (practice,) = load("software-engineering", "practice")
-    kinds = [
-        practice.Kind("command-line-tool", ("src/**",)),
-        practice.Kind("library", ("src/lib/**",)),
-    ]
-    pages = [
-        practice.Page("se.command-line-tool", "a.md", kind="command-line-tool"),
-        practice.Page("se.library", "b.md", kind="library"),
-    ]
-    assert practice.binding("src/lib/x.py", pages, kinds) == pages
-    assert practice.binding("src/x.py", pages, kinds) == pages[:1]
+def test_a_file_two_kinds_cover_is_bound_by_both_kinds_pages(adopter: AdopterRepo) -> None:
+    """A tool whose library lies inside its tree: the library's page, which
+    software-engineering ships beside the tool's, binds on the library's files alone, and
+    the two are peers there."""
+    _declare(adopter, {KIND: {"covers": ["src/**"]}, LIBRARY: {"covers": ["src/lib/**"]}})
+    document = answer(adopter, "--commit", "HEAD", "src/lib/parse.py", "src/main.py")
+    assert ids(document) == [GENERAL, KIND_PAGE, LIBRARY_PAGE]
+    assert binding(document) == {
+        "src/lib/parse.py": [(KIND_PAGE, 2), (LIBRARY_PAGE, 2), (GENERAL, 3)],
+        "src/main.py": [(KIND_PAGE, 2), (GENERAL, 3)],
+    }
+    shipped = {page["id"]: page["page"] for page in document["pages"]}
+    assert shipped[LIBRARY_PAGE] == (SE_REL / "good-practice" / "library.md").as_posix()
+
+
+def test_a_web_frontend_s_page_binds_on_the_frontend_s_files_alone(adopter: AdopterRepo) -> None:
+    """A repository that keeps a frontend beside its service's code, which is of no declared
+    kind: the page software-engineering ships reaches the frontend's files, whatever their
+    format, and no other."""
+    _declare(adopter, {FRONTEND: {"covers": ["web/**"]}})
+    document = answer(adopter, "--commit", "HEAD", "web/index.html", "web/app/x.ts", "api/x.py")
+    assert ids(document) == [GENERAL, FRONTEND_PAGE]
+    assert binding(document) == {
+        "web/index.html": [(FRONTEND_PAGE, 2), (GENERAL, 3)],
+        "web/app/x.ts": [(FRONTEND_PAGE, 2), (GENERAL, 3)],
+        "api/x.py": [(GENERAL, 3)],
+    }
+    shipped = {page["id"]: page["page"] for page in document["pages"]}
+    assert shipped[FRONTEND_PAGE] == (SE_REL / "good-practice" / "web-frontend.md").as_posix()
 
 
 def test_a_language_s_page_written_ahead_of_covers_binds_on_every_file_and_is_reported(
@@ -516,7 +537,8 @@ def _state(repo: AdopterRepo) -> tuple[str, str, bytes]:
 
 def test_the_query_changes_nothing_and_leaves_no_copy(adopter: AdopterRepo) -> None:
     """The working tree, the index and HEAD stay as they were, and a copy a killed run left
-    goes with the next run."""
+    goes with the next run. No empty folder stays either: `pkit workspace clean` keeps a
+    worktree for a folder named after a capability."""
     _declare(adopter)
     runs = adopter.root / ".agent-workspace" / "software-engineering" / "pages-runs"
     stale = runs / "999999999"
@@ -525,8 +547,47 @@ def test_the_query_changes_nothing_and_leaves_no_copy(adopter: AdopterRepo) -> N
     before = _state(adopter)
     stale.mkdir(parents=True)
     answer(adopter, "--commit", "HEAD", "src/uncommitted.py")
-    assert list(runs.iterdir()) == []
+    assert not runs.parent.exists()
+    assert runs.parent.parent.is_dir()
     assert _state(adopter) == before
+
+
+def test_the_query_leaves_what_others_keep_beside_its_folder(adopter: AdopterRepo) -> None:
+    beside = ".agent-workspace/software-engineering/kept.txt"
+    adopter.write({beside: "another's\n"})
+    answer(adopter, "--commit", "HEAD")
+    folder = (adopter.root / beside).parent
+    assert [path.name for path in folder.iterdir()] == ["kept.txt"]
+
+
+@pytest.mark.parametrize(
+    ("made", "code"),
+    [
+        pytest.param(f"pages-runs/{os.getpid()}", errno.ENOENT, id="the parent is gone"),
+        pytest.param(f"pages-runs/{os.getpid()}", errno.EINVAL, id="the parent is going, on macOS"),
+        pytest.param("pages-runs", errno.EEXIST, id="another run made the parent, now gone"),
+    ],
+)
+def test_a_run_that_ends_as_another_starts_does_not_stop_it(
+    adopter: AdopterRepo, monkeypatch: pytest.MonkeyPatch, made: str, code: int
+) -> None:
+    """The run that ends removes the shared folders just as the other makes `made`, which the
+    system then refuses with `code`."""
+    shared = adopter.root / ".agent-workspace" / "software-engineering"
+    make = os.mkdir
+    refused: list[Path] = []
+
+    def mkdir(path: Any, *args: Any, **kwargs: Any) -> None:
+        folder = Path(path)
+        if not refused and folder == shared / made and folder.parent.is_dir():
+            shutil.rmtree(shared)
+            refused.append(folder)
+            raise OSError(code, os.strerror(code), str(folder))
+        make(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "mkdir", mkdir)
+    assert answer(adopter, "--commit", "HEAD")["outcome"] == "resolved"
+    assert refused == [shared / made]
 
 
 @pytest.mark.parametrize(

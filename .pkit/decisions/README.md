@@ -50,6 +50,8 @@ pkit:
         - "COR-076#3"
         - "COR-076#4"
         - "COR-076#6"
+        - "COR-081#1"
+        - "COR-081#2"
         - "ADR-081#1"
         - "ADR-081#2"
         - "ADR-081#3"
@@ -302,6 +304,8 @@ Work depends only on accepted records: code, content, tooling, and records that 
 ## Adding a record
 
 A project adds its own records in its own id-spaces: `project/`, its architecture records' folder, and the `decisions/` of a capability it authors. A choice that later work will build on starts with its record, accepted before work rests on it ([COR-065](core/COR-065-records-and-projection.md) point 3).
+
+**Not built yet:** a person may name an agent that chooses the project's libraries within bounds the person sets. Where the project's delegation hands that choice on, a library the agent approves needs no record of its own ([COR-081](core/COR-081-libraries-handed-to-an-agent.md) points 1 and 2). Nothing reads such a naming yet, so each library still starts with its record.
 
 Stamp the record with the authoring command, which the `decision-author` skill pairs with. The CLI reference's `new decision` gives the command's output, its numbering and its refusals:
 

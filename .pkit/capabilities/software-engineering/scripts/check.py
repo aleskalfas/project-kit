@@ -23,8 +23,8 @@ Steps:
    removed or changed there. A change to a file of its environment touches every file it
    covers. The files an exclusion leaves out of the bundle are reported as excluded.
 5. **Each line's origin at the base** (`_lib.origins`), from a copy of the base in the
-   agent workspace; then the copy takes the head's files of the bundles' environment, so
-   both sides are measured under one environment.
+   agent workspace; then the copy takes the head's files of the environment of the bundles
+   that run, so both sides are measured under one environment.
 6. **Each bundle runs twice** through `pkit connections run`, once for each side, with the
    input document of the companion schema on standard input, under its bound or the
    project's longer one. A head that is a commit is copied too.
@@ -237,14 +237,16 @@ def _run_bundles(
     for plan in plans:
         judge.report_excluded(report, plan)
         report.bundles.append(plan.run)
-    if not any(plan.files for plan in plans):
+    running = [plan for plan in plans if plan.runs]
+    if not running:
         return
     checkouts = change.checkouts(root)
-    environment = sorted({p for plan in plans for p in plan.bundle.environment})
+    environment = sorted({p for plan in running for p in plan.bundle.environment})
     head_environment = [p for p in every_head if patterns.matches_any(p, environment)]
     base_environment = [p for p in every_base if patterns.matches_any(p, environment)]
     scope = _scope(plans, touched, changed)
-    with Workspace(root, "check-runs") as workspace:
+    read = judge.read_from_copies(plans, {*every_head, *every_base})
+    with Workspace(root, "check-runs", read) as workspace:
         head_tree = root if head.commit is None else workspace.copy_of(root, head.commit, "head")
         base_tree = workspace.copy_of(root, base_commit, "base")
         texts = _read(scope, head_tree, base_tree, {*head_environment, *base_environment})
@@ -252,9 +254,7 @@ def _run_bundles(
         change.overlay(base_tree, head_tree, head_environment, base_environment)
         sides = contract.Sides(root, head_tree, base_tree, checkouts, _active_environment())
         copying = copy_step.Context(sides, scope, texts, traced, floor, workspace)
-        for plan in plans:
-            if not plan.files:
-                continue
+        for plan in running:
             judge.run_plan(report, plan, sides, traced, floors, workspace, base_commit, copying)
 
 

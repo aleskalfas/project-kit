@@ -7,6 +7,8 @@ general page by that name alone, so these tests read the general page, and the p
 each kind of software (DEC-013), as they are shipped, and fail on a line that ends with no
 name, on one whose last brackets hold a citation rather than a name, and on two lines that
 share a name. A kind's page is read beside the general page, so the two share none either.
+Each kind's page marks every line of its Security section `[block]`, as DEC-013 point 12 has
+it, with no evidence asked.
 """
 
 from __future__ import annotations
@@ -57,6 +59,25 @@ def test_each_line_ends_with_its_name(line: Line) -> None:
 def test_no_two_lines_read_together_share_a_name(page: Path) -> None:
     counts = Counter(line.name for line in [*marked_lines(GENERAL_PAGE), *marked_lines(page)])
     assert [name for name, count in counts.items() if count > 1] == []
+
+
+def _items_under(page: Path, heading: str) -> list[str]:
+    """The list items of `page`'s section `heading`, as written."""
+    items: list[str] = []
+    section = ""
+    for raw in page.read_text(encoding="utf-8").splitlines():
+        if raw.startswith("## "):
+            section = raw.removeprefix("## ").strip()
+        elif section == heading and raw.startswith("- "):
+            items.append(raw)
+    return items
+
+
+@pytest.mark.parametrize("page", _OF_KINDS, ids=lambda page: page.name)
+def test_a_kind_s_page_marks_each_of_its_security_lines_block(page: Path) -> None:
+    security = _items_under(page, "Security")
+    assert security
+    assert [raw for raw in security if not raw.startswith("- `[block]` ")] == []
 
 
 SECTION = "Tests"

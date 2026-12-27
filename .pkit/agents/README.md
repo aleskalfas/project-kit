@@ -238,7 +238,7 @@ A body cites what its front matter declares, in forms the validator reads withou
 - **A capability's decision** in brackets, `[<capability>:DEC-NNN-<slug>]`. It is not declared in the front matter, and must name a decision file of an installed capability.
 - **A rule id,** `RS-<SET>-NNN`, an extension point, `RS-<SET>-NNN#<point>`, or a method rule set's rule with its component, `[<component>:RS-<SET>-NNN]` (COR-051). It is not declared in the front matter either. It must name a rule of an installed rule set, and `pkit refs validate` reports one that does not.
 - **A role or point address** in brackets, such as `[pkit::documentation]` or `[pkit::documentation:readers]` (COR-019, COR-053). It is not declared in the front matter either. It must name a role or point an installed capability declares, and `pkit refs validate` reports one that does not. It also reports a bracketed token that holds `::` and is no address as malformed.
-- **A hook name:** `<topic>.<operation>` or `<topic>.<provider>.<operation>` ([`hooks.md`](hooks.md)).
+- **A hook name:** `<topic>.<operation>` or `<topic>.<provider>.<operation>` ([`hooks.md`](hooks.md)). It counts only where some agent, skill or package declares a hook of its topic. Any other dotted word, such as `push.default`, needs no declaration. So a mention whose topic is mistyped, or whose topic nothing declares, passes unreported.
 - **An operational rule** by its layer and number, such as "core rule 16", or by its id in a loaded set, such as `RS-OPS-NNN` (COR-068). `pkit refs validate` warns, without failing, of one that is missing or retired.
 - **A point of a record** is held to its record, such as `COR-NNN point N`, `PRJ-NNN DN`, `COR-NNN#N` or `[<capability>:DEC-NNN] point N` (COR-058). `pkit refs validate` warns, without failing, of a point its record neither holds nor retires ([the decisions README, "Citing"](../decisions/README.md#citing)).
 - **Not counted:** anything inside a fenced code block, an HTML comment or strikethrough. Nor is a placeholder that is a dotted word alone, such as `<drawing.work>`, which names a capability's overlay category ([COR-073](../decisions/core/COR-073-capability-grant-defaults.md) point 1), not a hook.
@@ -324,7 +324,7 @@ Commands an agent returns are run by one of these:
 `pkit refs validate` builds the reference graph from every agent's and skill's front matter and body, and checks it in both directions (COR-013 point 3):
 
 - **Forward:** each entry of `reads`, `owns`, `needs` and `answers` appears in the body. An unused declaration is reported.
-- **Backward:** each path, record id and hook the body cites is declared in the front matter. An undeclared citation is reported.
+- **Backward:** each path, record id and hook the body cites is declared in the front matter. "Body conventions" above says what counts as cited. An undeclared citation is reported.
 - **How a command grades it:** `pkit refs validate` fails on a finding of either direction, and exits 1. `pkit validate` reports the same finding as a warning in its `refs` member, and passes, since the body is read by a heuristic.
 - **Every other finding** of the graph fails both commands, such as these:
   - a path with two owners
@@ -347,7 +347,7 @@ Commands an agent returns are run by one of these:
 - **A path that opens with `#` or `./`,** such as a link to a section or to a file beside the body.
 - **A path to a decision record,** one under a `decisions/` folder or named as a record's file, such as `[COR-026](../decisions/core/COR-026-agent-placement-by-discipline.md)`. The record's id is the load-bearing reference, checked through `reads.records` or the capability-citation graph, so the link is exempt. `pkit refs rot` still checks that the file exists.
 - **A path inside the citing capability,** in a capability's agent or skill, such as `scripts/move-issue.py`, a sibling sub-procedure `create-issue.md` or `project/config.yaml`. These are implementation pointers, not external reads. A path outside the capability, or an absolute or target-root-relative path into another tier, is still reported.
-- **Never exempt:** a record id or a hook name, even inside a link. An undeclared one is still reported.
+- **Never exempt:** a record id, or a hook name whose topic a declared hook has, even inside a link. An undeclared one is still reported.
 
 The other graph operations live in the `pkit refs` family, which reads or rewrites the graph. See `.pkit/cli/README.md` <!-- unanchored: named as the reference that lists the family's commands, a pointer and no statement of them --> for the full surface.
 

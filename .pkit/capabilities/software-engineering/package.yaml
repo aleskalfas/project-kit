@@ -41,10 +41,11 @@ validators:
   settings:
     command: check-settings
 
-# Connection points (COR-053): the roles this capability provides, the floor's slot
-# it defines under the first (DEC-005 point 4), and the point of pages and the
-# declaration of kinds under the second (DEC-007 point 6, ADR-116). See the README,
-# "The floor of checks", "The point of pages" and "The kinds a project declares".
+# Connection points (COR-053): the roles this capability provides; under the first,
+# the floor's slot (DEC-005 point 4) and the readers of package registries (DEC-016
+# point 3); and under the second, the point of pages and the declaration of kinds
+# (DEC-007 point 6, ADR-116). See the README, "The floor of checks", "What the check
+# of libraries reads", "The point of pages" and "The kinds a project declares".
 connections:
   roles: [pkit::code-checks, pkit::good-practice]
   extension-points:
@@ -75,6 +76,12 @@ connections:
             - id: software-engineering.command-line-tool
               page: .pkit/capabilities/software-engineering/good-practice/command-line-tool.md
               kind: command-line-tool
+            - id: software-engineering.library
+              page: .pkit/capabilities/software-engineering/good-practice/library.md
+              kind: library
+            - id: software-engineering.web-frontend
+              page: .pkit/capabilities/software-engineering/good-practice/web-frontend.md
+              kind: web-frontend
         inert: fail
       pkit::good-practice:kinds:
         schema_version: 1
@@ -112,6 +119,29 @@ connections:
           the point unresolved, and the check fails.
         combination: additive
         inert: fail
+      # Its pass stands in for a person's decision, so no entry may name a project's
+      # own file (COR-077 point 1; DEC-016 point 3): the key says so, and the
+      # schema's marks admit none.
+      pkit::code-checks:registries:
+        schema_version: 1
+        schema: code-checks-registries.schema.json
+        description: >-
+          The readers of package registries the check of libraries asks (DEC-016
+          point 3): what a capability for one language brings, each keyed by the
+          id of the bundle in pkit::code-checks:bundles that says which packages
+          the project's files name. An entry names its registry, its source of
+          download counts, its list of known vulnerabilities, its command and the
+          command's time bound. The command reads them over the network, and
+          answers for each package whether it exists, when a version became
+          public, its files' digests, its licences and its known vulnerabilities,
+          or why it cannot. No entry names a project's own file. Additive, so an
+          entry leaves only through the project's removal override with its
+          reason; no default; a filler that cannot answer leaves the point
+          unresolved, and the check fails.
+        combination: additive
+        inert: fail
+        networked:
+          person-decision: true
   extensions:
     contributes:
       # The floor's warning at the merge: project-management's landing command runs

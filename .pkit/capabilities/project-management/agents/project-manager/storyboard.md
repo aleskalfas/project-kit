@@ -13,6 +13,8 @@ This storyboard covers the **autonomous batch-planning flow** the `project-manag
 
 Scenarios 12 and 13 walk one round of each loop a seat's role runs, a planner's and a worker's, through the pm skill's `work-loop` sub-procedure ([project-management:DEC-059-topology-of-seats] point 8). There the seat's role sets the direction, in place of inference from the request. Scenario 14 walks a worker's later round: a pull request that conflicts with the default branch, a fix round, and a pull request that a released seat left in Review. Scenario 15 walks a plan whose Tasks share a file, planned as one Task ([project-management:DEC-066-fold-tasks-that-share-a-file]).
 
+Where software-engineering is installed, every plan at the gate carries one line, "Design brief: yes" or "Design brief: no, because …" ([software-engineering:DEC-020-design-brief] point 1). Scenario 12 walks a plan with a brief. The other scenarios run in a project without that capability, so their plans carry no such line.
+
 The flow operates on:
 
 - **Input state**: the user's fuzzy intent expressed in natural language; reference artifacts the user points the agent at (scratchpad notes under `.pkit/scratchpad/`, handoff documents, related issues, decision records); the capability's eight schemas at runtime (issue-types, workflow, body-format, titles, classification, git-conventions, validation-severity, time-containers); the adopter's `project/config.yaml` and `project/workstreams.yaml`; and, while the use-case point is not off, the use cases settled on the default branch (`UC-NNN`), read through `pkit connections resolve pkit::work-tracking:use-cases --json`, per [project-management:DEC-054-use-case-validation]; over an empty set, the answer kept in this checkout when the Task to author them was declined, read through `pkit pm decline-use-case-task --show --json`.
@@ -440,6 +442,7 @@ A session starts in a clone for the planner's seat of the project's topology, an
 
 - The default branch holds a topology of three seats: `planner`, the organizer seat, and two worker seats with no scope, `worker-a` and `worker-b`. No clone holds the planner's seat, and this clone holds none.
 - The work's Tasks would share two choices that nothing settles yet: the web framework, and the layout of the report modules. No open foundation lists either.
+- software-engineering is installed, and the project deploys the `architect` agent. No design brief stands.
 - The handoff note schedules the work in Milestone 3, which is open.
 - The use-case point is off, as in Scenario 1.
 
@@ -449,25 +452,26 @@ A session starts in a clone for the planner's seat of the project's topology, an
 >
 > **project-manager:** *Listing the seats…* *Taking the seat planner…* I hold seat 1, the planner's, and both worker seats are free. *Reading the handoff note…*
 >
-> **project-manager:** *Naming the shared choices…* The slices would share two choices that nothing settles yet: the web framework, and the layout of the report modules. So this first plan files the foundation only. T1 records the framework choice for you to accept, and T2 builds a walking skeleton on it, which settles the layout. *Invoking critic on the plan…* Show me the full plan?
+> **project-manager:** *Naming the shared choices…* The slices would share two choices that nothing settles yet: the web framework, and the layout of the report modules. So this first plan files the foundation only. The framework is a main choice of the system, so T1 is a design brief: the architect writes how the service works, on which framework and why, for you to accept. T2 then builds a walking skeleton on it, which settles the layout. *Invoking critic on the plan…* Show me the full plan?
 >
 > **User:** Yes.
 >
-> **project-manager:** *Renders the slicing table, with each shared choice and its judgement.* On approval, T1 and T2 go to Backlog under Milestone 3, where a worker may take T1 at once. The four slices wait in the EPIC's outline for a second plan, once you close the foundation's Feature. Approve, revise, or cancel?
+> **project-manager:** *Renders the slicing table, with each shared choice and its judgement.* Design brief: yes. On approval, T1 and T2 go to Backlog under Milestone 3, where a worker may take T1 at once. The four slices wait in the EPIC's outline for a second plan, once you close the foundation's Feature. Approve, revise, or cancel?
 >
 > **User:** Approve.
 >
-> **project-manager:** Filed #301 (EPIC), #302 (the foundation's Feature), #303 (T1) and #304 (T2, after #303), each with no owner. #303 and #304 are in Backlog at High priority, so a worker can take #303 now. I'll plan the slices once you close #302.
+> **project-manager:** Filed #301 (EPIC), #302 (the foundation's Feature), #303 (T1) and #304 (T2, after #303), each with no owner. #303 and #304 are in Backlog at High priority, so a worker can take #303, the design brief, now. I'll plan the slices once you close #302, which waits on your acceptance of the brief and on T2's merge.
 
 ### Behind the scenes
 
 - `pkit pm seats` lists the seats, none marked as this clone's. The person named the seat, so the session was started for one: `pkit pm take-seat planner --agent project-manager`. Its `role:` line reads `planner`: the planner's loop, in PM direction.
-- Batch planning reads the seats, then names the shared choices before it slices. Both are open: the framework is settled by T1's record, and the layout by T2's skeleton.
+- Batch planning reads the seats, then names the shared choices before it slices. Both are open: the framework is settled by T1's design brief, and the layout by T2's skeleton. The framework is a main choice, so the plan says "Design brief: yes". Had the slices shared the layout alone, it would say "Design brief: no, because the one open choice is a convention, which the skeleton settles".
 - The gate shows each choice's judgement, which the person may overrule, and which Tasks go to Backlog on approval. No `gh` mutation happens before the approval.
-- On approval, the EPIC, the Feature, T1 and T2 are filed in that order. From a planner's seat, `create-issue` writes no owner. T2's `## Dependencies` names #303, and the Feature's `## Shared choices` lists the two choices. The EPIC's body holds the intent, and `edit-issue` then names #302 in its `## Outline of the slices`.
+- On approval, the EPIC, the Feature, T1 and T2 are filed in that order. From a planner's seat, `create-issue` writes no owner. T2's `## Dependencies` names #303, and the Feature's `## Shared choices` lists the two choices. One of T1's acceptance criteria is that the person accepts the brief, never a delegate. The EPIC's body holds the intent and the line "Design brief: yes", and `edit-issue` then names #302 in its `## Outline of the slices`.
 - `pkit pm promote-issue 303 --milestone 3 --reason "<the person's approval of the plan>"`, and the same for #304, puts both in Backlog, where workers take them. The person's approval at the gate is the authorisation those moves need.
 - The planner takes no Task, and closes a container only on the person's authorisation. Closing #302 is the person's to authorise.
-- A later round, once #302 has closed, plans the slices: the planner reads #301's body, and slices against T1's accepted record and T2's merged skeleton, through a gate of their own. The outline then names each slice by number.
+- A later round, once #302 has closed, plans the slices: the planner reads #301's body, and slices against T1's accepted brief and T2's merged skeleton, through a gate of their own. That plan says "Design brief: no, because the accepted brief settles the main choices". The outline then names each slice by number.
+- Once the last slice has closed, the agent posts the work's summary on #301 before it asks the person to close it: what was decided without them, each library added, and what changed in the brief ([software-engineering:DEC-020-design-brief] point 7).
 
 ## Scenario 13: A worker's round
 

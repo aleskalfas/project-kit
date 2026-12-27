@@ -52,6 +52,7 @@ RUNNER_MODULES = (
     "_held_settings.py",
     "_looking_run.py",
     "_temp_link.py",
+    "_shared_folders.py",
 )
 DECLARATION = ADAPTER / "tool-access.json"
 

@@ -1,0 +1,13 @@
+component: claude-code
+kind: patch
+custom:
+  category: Fixed
+body: >
+  A working run gives Claude Code its temp folder by the same short link a
+  confined run does, so its shell's temp files lie in the workspace and, on
+  Linux, its sandbox can make its sockets. The runner's step that makes the
+  link, starts the harness and reads its stream, then removes the link, is now
+  one function, `watch_with_temp_link`, which the confined form and the probe
+  of the sign-in's working run both take; the working form is not built yet.
+  The probe of the sign-in now checks, in a working run, that the file the
+  shell made in its temp folder lies in the workspace.

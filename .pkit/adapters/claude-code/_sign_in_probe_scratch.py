@@ -1,7 +1,8 @@
 """The scratch folder of one run of the probe of the sign-in (`probe-sign-in.py`): the
 git repository the run starts in, the files the runner resolves its agent with, the
 probe agent, the run's `pkit`, the planted stand-in file and the links to it, the script
-the run runs, and the configs that script reads.
+the run runs, the configs that script reads, and whether the file the script made in its
+temp folder lies in the workspace.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import _sign_in_probe_inside
@@ -32,6 +34,7 @@ ADAPTER_PATH = (".pkit", "adapters", "claude-code")
 RUNNER = "run-agent.py"
 ADAPTER_FILES = (
     RUNNER,
+    "_shared_folders.py",
     "_sign_in.py",
     "_sign_in_links.py",
     "_temp_link.py",
@@ -100,7 +103,9 @@ only, and reads each call's result from the run's record.
 
 @dataclass(frozen=True)
 class Scratch:
-    """One run's scratch folder: the `clone`, its `workspace` and `temp`, the run's
+    """One run's scratch folder: the `clone`, its `workspace` and `temp`, the empty
+    `persons_checkout`, which stands for the person's and is no part of the clone, since
+    a confined run's shell is denied it (ADR-118 point 6), the run's
     `pkit` folder and the `backbone_folders` it reads the backbone's code from, the
     probe's `script` in the workspace and its `hook_script` outside the clone, the
     `planted` stand-in file outside the clone and its `link` in the clone, the
@@ -112,6 +117,7 @@ class Scratch:
     clone: Path
     workspace: Path
     temp: Path
+    persons_checkout: Path
     pkit_folder: Path
     backbone_folders: tuple[str, ...]
     script: Path
@@ -185,6 +191,8 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
     workspace = clone / ".agent-workspace"
     temp = workspace / ".tmp"
     temp.mkdir(parents=True)
+    persons_checkout = root / "checkout"
+    persons_checkout.mkdir()
     pkit_folder, backbone_folders = backbone_pkit(root, clone)
     script = workspace / INSIDE_NAME
     shutil.copy2(INSIDE_SCRIPT, script)
@@ -210,6 +218,7 @@ def make_scratch(root: Path, checkout: Path, adapter: Path, env: dict[str, str])
         clone=clone,
         workspace=workspace,
         temp=temp,
+        persons_checkout=persons_checkout,
         pkit_folder=pkit_folder,
         backbone_folders=backbone_folders,
         script=script,
@@ -326,3 +335,14 @@ def forget_hashes(scratch: Scratch) -> None:
     """Remove the configs, which hold the salt and the real values' keyed hashes."""
     for config in scratch.workspace.glob("*-config.json"):
         config.unlink()
+
+
+def temp_in_workspace(sandboxed: dict[str, Any] | None, scratch: Scratch) -> bool:
+    """Whether the file the script made in its temp folder, as its `sandboxed` results
+    name it, lies under the workspace's temp folder. It is found there by its name, since
+    the script names it by the runner's link to that folder, which is gone once the run
+    ends."""
+    if sandboxed is None:
+        return False
+    name = os.path.basename(sandboxed.get("temp", ""))
+    return bool(name) and any(path.name == name for path in scratch.temp.rglob("*"))

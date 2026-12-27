@@ -1,0 +1,18 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  Where software-engineering is installed, every plan the project-manager agent
+  puts to you says whether the work takes a design brief: "Design brief: yes" or
+  "Design brief: no, because …" (software-engineering DEC-020). Where the answer
+  is yes, the brief is the first Task of the work's foundation, and the slices
+  are planned only once you have accepted it, never a delegate. A change to a
+  main choice of an accepted brief takes a Task of its own, which the piece that
+  needs it waits on. Before the agent asks you to close the EPIC of such work, it
+  posts a short summary there: what was decided without you, each library added,
+  and what changed in the brief. No command checks that the summary is there. In
+  every project, a choice the work sets out to replace now counts as open where
+  its Tasks would share the new one, so such work starts with a foundation
+  (DEC-060). A project without software-engineering otherwise plans and closes
+  as before.

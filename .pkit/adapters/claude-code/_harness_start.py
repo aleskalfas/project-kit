@@ -89,22 +89,28 @@ def persons_variables(env: dict[str, str]) -> dict[str, str]:
     }
 
 
+def agents_argument(run_name: str, definition: dict[str, Any]) -> str:
+    """The value of `--agents`: the *definition* under the run's own name. Refuses one too
+    long for one argument (ADR-123 point 5)."""
+    agents = carried_rules.argument({run_name: definition})
+    problem = carried_rules.argument_problem(agents)
+    if problem is not None:
+        raise Refused(problem)
+    return agents
+
+
 def held_command(
     harness: str,
     run_name: str,
-    definition: dict[str, Any],
+    agents: str,
     settings: dict[str, Any],
     effort: str | None,
     flags: dict[str, bool],
     values: dict[str, str],
 ) -> list[str]:
     """The command line of a run held by its own settings: its form's closed set of
-    *flags*, each with the value it always takes, *values*, and nothing else. Refuses a
-    definition too long for one argument."""
-    agents = carried_rules.argument({run_name: definition})
-    problem = carried_rules.argument_problem(agents)
-    if problem is not None:
-        raise Refused(problem)
+    *flags*, each with the value it always takes, *values*, and nothing else. *agents* is
+    `agents_argument`'s for *run_name*."""
     argv = [
         harness,
         "-p",

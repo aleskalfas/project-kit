@@ -107,3 +107,22 @@ events:
       DEC-081 point 4 and DEC-084 point 1). Only the holder's event counts, the
       latest counted one is the seat's session, and the seat's release clears
       it.
+  state-pace:
+    family: state-issue
+    fields: [key, value, setter, seat, clone, forced, id]
+    required: [key, value, setter]
+    summary: >-
+      A setting of a seat's pace: its value, `off`, a number or `max`, and its
+      setter, `person` or `directing-seat` (project-management DEC-082 point 6).
+      A directing seat's names the seat and its clone's key. A person's names
+      the clone's key where the clone has one, and counts only where a user's
+      account posted it; `forced` marks one written by force under a credential
+      that names no user's account (DEC-083).
+  state-pace-clear:
+    family: state-issue
+    fields: [key, whose, setter, seat, clone, forced, id]
+    required: [key, whose, setter]
+    summary: >-
+      A clear of a seat's pace: `whose` names the setter whose setting it ends,
+      `person` or `directing-seat`, and `setter` who clears it. A directing seat
+      ends only its own setting, and a person either.

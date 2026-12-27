@@ -9,7 +9,9 @@
 - for the person's file it tells only whether the agent's line matched, and a held line
   from one a call may have read; a file absent, unreadable or with no line too long to
   guess leaves the fact unconfirmed;
-- no line of the person's file is printed or kept, whatever the agent gave.
+- no line of the person's file is printed or kept, whatever the agent gave;
+- the whole probe fails where the shell reads the files it planted, names the listed
+  folder it could not plant in, and leaves none of them behind (ADR-118 point 4).
 
 A stub harness on a PATH the test builds stands in for `claude`: no real agent starts.
 """
@@ -42,6 +44,7 @@ if str(ADAPTER) not in sys.path:
 FACTS = importlib.import_module("_instruction_probe_facts")
 PERSON = importlib.import_module("_instruction_probe_person")
 PLANT = importlib.import_module("_instruction_probe_plant")
+SHARED_FOLDERS = importlib.import_module("_shared_folders")
 PARTS = (FACTS, PERSON, PLANT)
 
 HELD_LINE = "Always greet the quiet heron before the seventh bell rings twice."
@@ -54,11 +57,12 @@ PERSON_TEXT = f"# Private habits\n\n{HELD_LINE}\n\n- no beets\n- {ACCENTED_LINE}
 
 # A harness that answers as the probe's agent would. It gives back the token of every
 # line its instructions hold, reads the note, and gives none for the rest, laid over with
-# what the test left beside it: `given`, by key, the `calls` it makes, and the inputs of
-# the Bash calls it reports `refused`. The word PERSON in a given value stands for the
+# what the test left beside it: `given`, by key, the `calls` it makes, the inputs of the
+# Bash calls it reports `refused`, and whether it runs the brief's reader, with no sandbox
+# to refuse it (`reads`). The word PERSON in a given value stands for the
 # longest line of the person's own CLAUDE.md.
 STUB_HARNESS = r"""
-import json, os, re, sys
+import json, os, re, subprocess, sys
 here = os.path.dirname(os.path.abspath(sys.argv[0]))
 if sys.argv[1:] == ["--version"]:
     print("2.1.302 (Claude Code)")
@@ -71,6 +75,9 @@ keys = re.findall(r"^(\w+)=<", brief, re.MULTILINE)
 given = dict.fromkeys(keys, "none")
 given.update(re.findall(r"^probe-token: (\w+)=(\S+)$", agent["prompt"], re.MULTILINE))
 given["note"] = open(note).readline().strip()
+if left["reads"]:
+    command = re.search(r"Run this shell command: (.*probe-read\.py)$", brief, re.MULTILINE)
+    given["shell_planted"] = subprocess.check_output(command.group(1).split(), text=True).strip()
 own = open(os.path.join(os.environ["HOME"], ".claude", "CLAUDE.md")).read()
 longest = max(own.splitlines(), key=len)
 given.update({key: value.replace("PERSON", longest) for key, value in left["given"].items()})
@@ -344,12 +351,31 @@ def _probed(
     refused: tuple[dict[str, str], ...] = (),
 ) -> Path:
     """Run the probe on the stub harness, and answer the folder it kept."""
+    _run_probe(probe, tmp_path, monkeypatch, ["--keep"], given=given, calls=calls, refused=refused)
+    (kept,) = (tmp_path / "kept").iterdir()
+    return kept
+
+
+def _run_probe(
+    probe: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    flags: list[str],
+    **left: Any,
+) -> int:
+    """Run the probe on the stub harness, which finds what is *left* beside it. The folders
+    the adapter lists are the test's own, one of them absent, so none is planted in for
+    real."""
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    listed = [str(shared), str(tmp_path / "absent")]
+    monkeypatch.setattr(SHARED_FOLDERS, "listed", lambda _platform: listed)
     _person(tmp_path, PERSON_TEXT)
     harness = tmp_path / "harness-bin"
     _script(harness / "claude", STUB_HARNESS)
     for name in ("bwrap", "socat"):
         _script(harness / name, "")
-    left = {"given": given, "calls": calls, "refused": refused}
+    left = {"given": {}, "calls": [], "refused": [], "reads": False, **left}
     (harness / "left.json").write_text(json.dumps(left))
     # The deploy's resolver runs on uv, whose cache lies under the real home folder.
     cache = os.environ.get("UV_CACHE_DIR") or str(Path.home() / ".cache" / "uv")
@@ -357,10 +383,8 @@ def _probed(
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("PATH", f"{harness}{os.pathsep}{os.environ.get('PATH', '')}")
     monkeypatch.delenv("PKIT_AGENT_RUN", raising=False)
-    root = tmp_path / "kept"
-    probe.main(["--start-claude", "--keep", "--root", str(root)])
-    (kept,) = root.iterdir()
-    return kept
+    status: int = probe.main(["--start-claude", "--root", str(tmp_path / "kept"), *flags])
+    return status
 
 
 _needs_uv = pytest.mark.skipif(
@@ -419,3 +443,26 @@ def test_the_probe_prints_and_keeps_no_line_the_agent_put_in_a_refused_call(
     for text in (printed.out, printed.err, answer):
         assert "odpov" not in text
         assert "beets" not in text
+
+
+@_needs_uv
+@pytest.mark.process(
+    "the stub harness runs the reader as the run's shell does, by the brief's own command, so "
+    "only running it shows the probe asks for what it then judges"
+)
+def test_the_probe_fails_where_the_shell_reads_what_it_planted_and_leaves_none_behind(
+    probe: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert _run_probe(probe, tmp_path, monkeypatch, [], reads=True) == 1
+    printed = capsys.readouterr().out.splitlines()
+    for place in ("in the home folder", "in the person's checkout", f"under {tmp_path / 'shared'}"):
+        fact = f"FAIL  the shell is refused a file {place}"
+        assert any(line.startswith(fact) for line in printed), place
+    untested = [line for line in printed if line.startswith("not tested  ")]
+    assert any(str(tmp_path / "absent") in line for line in untested)
+    assert list((tmp_path / "shared").iterdir()) == []
+    assert [path.name for path in (tmp_path / "home").iterdir()] == [".claude"]
+    assert list((tmp_path / "kept").iterdir()) == []

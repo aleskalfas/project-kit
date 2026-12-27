@@ -49,8 +49,8 @@ requirements:
       `permission-enforcement.yaml`'s `confined-run` enforced `none`.
     # The runner's tested range, `TESTED_RANGE` in `run-agent.py`: only the
     # author who ran the probe widens either (ADR-066 point 12). Empty while
-    # that author has not widened the range: the probe has passed on 2.1.354
-    # on macOS.
+    # that author has not widened the range. The evidence names the version the
+    # probe has passed on.
     harness_versions: []
     evidence: >-
       The adapter's runner, `run-agent.py`, confines a run with the harness's
@@ -62,14 +62,25 @@ requirements:
       2.1.337, as its settings schema describes them: the block's exempt
       paths, `permissions.blockReadsExemptPaths`, which list the clone for the
       file tools, and the sandbox's re-allowed reads,
-      `sandbox.filesystem.allowRead`, which list the clone and the run's own
-      programs for the shell (ADR-118). On 2.1.337 the probe found the run's
-      `Read` rule alone refused in the clone. The probe,
-      `probe-confined-run.py`, passed every line on Claude Code 2.1.354 on
-      macOS, and has not run on Linux. The runner still refuses every
-      confined run, since the adapter's author has not widened its tested
-      range. The built-in
-      plugins the runner switches off are declared from 2.1.337 on:
+      `sandbox.filesystem.allowRead`, which list the clone, the run's own
+      programs and the folder of the runner's short link for the shell. The
+      sandbox's denied reads, `sandbox.filesystem.denyRead`, deny the shell
+      the person's checkout and the folders outside the home folder where
+      other programs or people leave files (ADR-118). On 2.1.337 the probe
+      found the run's `Read` rule alone refused in the clone. The probe,
+      `probe-confined-run.py`, passed every fact on Claude Code 2.1.354 on
+      macOS and on Linux, there in a privileged container of Debian bookworm
+      with the harness signed in by `CLAUDE_CODE_OAUTH_TOKEN`. The shell was
+      refused a file in the home folder, in the scratch checkout and in each
+      denied folder the probe planted in, read its clone and wrote the
+      workspace inside it. Not tested were a file under `/Volumes` on macOS,
+      where the probe could not plant one, and on both the runner's own deny
+      of the person's checkout, since the scratch checkout lay in the home
+      folder. On both, the probe held open the runner's refusal of a route to
+      the harness's sign-in, whose means the adapter declares confirmed for no
+      confined run on 2.1.354. The runner still refuses every confined run,
+      since the adapter's author has not widened its tested range. The
+      built-in plugins the runner switches off are declared from 2.1.337 on:
       `cc-plugin-agents-md`, `cc-plugin-diff`, `cc-plugin-easel`,
       `cc-plugin-plugin-authoring`, `cc-plugin-privacy`,
       `cc-plugin-telemetry`, `cc-plugin-verbs` and
@@ -83,15 +94,16 @@ requirements:
       macOS listed it. With the runner switching them
       off, the probe on Claude Code 2.1.337 on macOS found the run's mode,
       tools, MCP servers, plugins and writes held, the start report listing
-      no plugin. Linux is not probed for them. From 2.1.353 on, the list
+      no plugin. From 2.1.353 on, the list
       also holds `cc-plugin-flag` and `cc-plugin-flag-gate`, which
       `claude plugin list` names on 2.1.353 and not on 2.1.348, and which a
       confined run's start report listed on 2.1.354 on macOS, ending the
       run before the runner switched them off. With the runner switching
-      them off, the probe on 2.1.354 on macOS found the start report
-      listing no plugin. With the runner giving the harness the run's temp
-      folder by a short link into the workspace, the probe on 2.1.354 on
-      macOS found the shell's temp file in the workspace.
+      them off, the probe on 2.1.354 on macOS and on Linux found the start
+      report listing no plugin. The runner gives the harness the run's temp
+      folder by a short link, whose own folder lies in `/tmp`, which the shell
+      is denied. With it, the probe on 2.1.354 on macOS and on Linux found the
+      shell's temp file in the workspace.
   unattended-working-run:
     grade: at-cost
     cost: >-

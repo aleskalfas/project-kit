@@ -38,6 +38,7 @@ from _harness_start import (
     MARKER,
     RUN_AGENT_PREFIX,
     SYSTEM_PATH,
+    agents_argument,
     held_command,
     persons_variables,
 )
@@ -170,10 +171,11 @@ def run(
     problem = definition_problem(definition)
     if problem is not None:
         raise Refused(problem)
+    run_name = RUN_AGENT_PREFIX + secrets.token_hex(8)
     argv = held_command(
         harness,
-        RUN_AGENT_PREFIX + secrets.token_hex(8),
-        definition,
+        run_name,
+        agents_argument(run_name, definition),
         settings(env, tree, version),
         request.get("effort"),
         FLAGS,

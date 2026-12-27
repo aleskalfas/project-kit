@@ -49,10 +49,11 @@ ADR-100 point 6 names a process by its id and start time. DEC-084 point 2 reads 
 
 ### 1. One reading, in the backbone, of a recorded process
 
-- **One reading.** A part that asks whether a recorded process runs asks the backbone, and reads no process's state for itself. A part that started a process and holds it, such as a runner waiting on its harness, learns its end by waiting on it.
+- **One reading.** A part that asks whether a recorded process runs asks the backbone, and reads no process's state for itself. A part that started a process and holds it, such as a runner waiting on its harness, learns its end by waiting on it. One that keeps a lock a run holds for life learns that run's end from the lock, which is no reading of a process (ADR-100 point 2) (refinement per [ADR-125](ADR-125-runs-told-by-lock.md) point 2).
 - **Names are the backbone's alone.** Every other part stores and passes a name whole. Whether two names name one process, as a seat's loop asks of its own process and the recorded one (DEC-084 point 3), the backbone answers.
 - **Many at once.** A command may ask about several processes in one call, and gets an answer for each.
 - **Each answer** gives the state, the reading used (by start time, by the id alone, by an earlier boot, or none) and, for *cannot tell*, why.
+- **The boot by itself.** The backbone also gives the boot the reader runs in, by a source that reads the same inside the harness's sandbox and outside it, for a record that stays in the clone. It is no part of a name, and goes on no tracker (refinement per [ADR-125](ADR-125-runs-told-by-lock.md) point 2).
 
 ### 2. A name holds the process space, the id and the start time
 

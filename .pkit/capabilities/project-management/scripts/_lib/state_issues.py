@@ -32,11 +32,15 @@ void after a release. The fold names the holder's take too: the id of the
 comment whose claim made it the holder, which a caller passes on to judge a
 claim made elsewhere against it. Beside the holder, it names the session the
 holder last recorded as the one that runs a seat's loop, which the release
-clears (DEC-081 point 4, DEC-084 point 1). A read that finds the description's marker
-gone restores it, the one write a read makes. :func:`list_open` asks the one read of issues
-(``_lib/issue_list``) for the state issues it left out of a listing of open
-issues, and :func:`find` reads, in number order, those whose description's
-marker names the key. The issue GitHub numbered first holds the state.
+clears (DEC-081 point 4, DEC-084 point 1). A seat's pace is folded apart from its
+holder, by ``_lib/pace`` (DEC-082 point 6): the fold gives the settings that
+stand, a release clears none, and the caller, which reads the topology, passes
+the seat's directing seat to ``Settings.counting`` for those that count. A read that
+finds the description's marker gone restores it, the one write a read makes.
+:func:`list_open` asks the one read of issues (``_lib/issue_list``) for the
+state issues it left out of a listing of open issues, and :func:`find` reads, in
+number order, those whose description's marker names the key. The issue GitHub
+numbered first holds the state.
 
 The region's machine line
 -------------------------
@@ -64,11 +68,13 @@ its clone holds. A release by force frees whatever holds when it lands, and the
 caller checks who may release by force. A session's record is written only by
 the clone that holds the state, and only where the record does not already hold
 that session; whether a session may replace another is the caller's to judge
-(DEC-084 point 3). After each event the seam rewrites the
-description's region whole, from the fold of its next read, through the
-provenance seam ([pkit:ADR-037]). A write to a closed state issue reopens it
-first. Where the topology records that owner summaries live on a seat's
-label, a take writes the seat's label on its state issue (:func:`write_label`),
+(DEC-084 point 3). A pace's setting or clear is one event, whoever holds the seat;
+who may write it, and what value, is the caller's to check (DEC-082 point 6).
+After each event the seam rewrites the description's region whole, from the fold
+of its next read, through the provenance seam ([pkit:ADR-037]). A write to a
+closed state issue reopens it first. Where the topology records that owner
+summaries live on a seat's label, a take writes the seat's label on its state
+issue (:func:`write_label`),
 built by the ownership seam's constructor, which the caller passes (ADR-108
 points 7 and 8). :func:`create` makes a new one: a title, the description, a lock of its
 conversation to collaborators, then the marker's comment and the filing comment.
@@ -98,17 +104,19 @@ import json
 import re
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
 try:
-    from _lib import audit_log, comment_log, provenance
+    from _lib import account_kind, audit_log, comment_log, pace, provenance
     from _lib.body_rules import lines_outside_fences
 except ImportError:  # pragma: no cover - a test that puts `_lib` itself on the path
+    import account_kind  # type: ignore[no-redef]
     import audit_log  # type: ignore[no-redef]
     import comment_log  # type: ignore[no-redef]
+    import pace  # type: ignore[no-redef]
     import provenance  # type: ignore[no-redef]
     from body_rules import lines_outside_fences  # type: ignore[no-redef]
 
@@ -125,12 +133,14 @@ MARKER_COMMENT_KIND = "state-marker"
 
 #: The event types of a state issue, the audit-log facility's. A session's
 #: event records the session that runs a seat's loop (DEC-081 point 4, DEC-084
-#: point 1).
+#: point 1), and a pace's events set and clear a seat's pace (DEC-082 point 6).
 CLAIM = "state-claim"
 RELEASE = "state-release"
 FORCE_RELEASE = "state-force-release"
 SESSION = "state-session"
-EVENTS = (CLAIM, RELEASE, FORCE_RELEASE, SESSION)
+PACE = "state-pace"
+PACE_CLEAR = "state-pace-clear"
+EVENTS = (CLAIM, RELEASE, FORCE_RELEASE, SESSION, PACE, PACE_CLEAR)
 
 #: Access levels GitHub records that count as write access or more.
 WRITE_LEVELS = frozenset({"admin", "maintain", "write"})
@@ -158,6 +168,7 @@ NOT_HOLDER = "not-holder"
 CREATED = "created"
 FINISHED = "finished"
 RECORDED = "recorded"
+UNCOUNTED = "uncounted"
 
 _KIND = re.compile(r"[a-z][a-z0-9-]*")
 _MARKER = re.compile(r"<!--\s*pkit:state-issue((?:\s+[^\s>]+)*)\s*-->")
@@ -334,7 +345,8 @@ class Session:
 @dataclass(frozen=True)
 class StateEvent:
     """One counted event of a state issue's log. ``void`` marks one that
-    changed nothing. ``session`` is the session a session's event records."""
+    changed nothing. ``session`` is the session a session's event records, and
+    ``pace_act`` what a pace's event sets or clears."""
 
     comment_id: int
     author: str
@@ -345,6 +357,7 @@ class StateEvent:
     act: str | None = None
     void: bool = False
     session: Session | None = None
+    pace_act: pace.Act | None = None
 
 
 @dataclass(frozen=True)
@@ -356,12 +369,14 @@ class Fold:
     state, its current take, or None where the state is free. A caller orders
     another issue's comment against it by GitHub's ids (#2182). ``session`` is
     the session the holder last recorded, or None where it recorded none since
-    its take."""
+    its take. ``pace_settings`` are the settings of a seat's pace that
+    stand, whoever holds the seat (DEC-082 point 6)."""
 
     holder: Holder | None
     events: tuple[StateEvent, ...] = ()
     take: int | None = None
     session: Session | None = None
+    pace_settings: pace.Settings = field(default_factory=pace.Settings)
 
     @property
     def free(self) -> bool:
@@ -378,12 +393,14 @@ def fold(events: Iterable[StateEvent]) -> Fold:
     it lands. The claim that makes a holder is its take, and a claim by the same
     clone after a release is a new take. A session's event counts only from the
     holder's account and key, under its claim, and the latest one counted is the
-    holder's session, which a release clears (DEC-081 point 4). The fold takes
-    no time.
+    holder's session, which a release clears (DEC-081 point 4). A pace's event
+    changes the settings alone, whoever holds the seat, and no release clears
+    one (DEC-082 point 6). The fold takes no time.
     """
     holder: Holder | None = None
     take: int | None = None
     session: Session | None = None
+    settings = pace.Settings()
     out: list[StateEvent] = []
     for ev in events:
         void = False
@@ -407,10 +424,14 @@ def fold(events: Iterable[StateEvent]) -> Fold:
                 session = ev.session
             else:
                 void = True
+        elif ev.type in (PACE, PACE_CLEAR):
+            before = settings
+            settings = settings.after(ev.pace_act) if ev.pace_act is not None else settings
+            void = settings == before
         else:
             continue
         out.append(replace(ev, void=void))
-    return Fold(holder, tuple(out), take, session)
+    return Fold(holder, tuple(out), take, session, settings)
 
 
 # ---- reads (ADR-071 points 2 and 3) ---------------------------------------------
@@ -516,6 +537,9 @@ def _counted(
             return [], cause
         if not may:
             continue
+        act, cause = _pace_of(ev, comment) if ev.type in (PACE, PACE_CLEAR) else (None, None)
+        if cause is not None:
+            return [], cause
         out.append(
             StateEvent(
                 comment_id=comment.id,
@@ -526,9 +550,37 @@ def _counted(
                 reason=ev.get("reason"),
                 act=ev.act,
                 session=_session_of(ev) if ev.type == SESSION else None,
+                pace_act=act,
             )
         )
     return out, None
+
+
+def _pace_of(
+    ev: audit_log.Event, comment: comment_log.LogComment
+) -> tuple[pace.Act | None, str | None]:
+    """What a pace's event sets or clears, or, last, the cause that leaves the read
+    incomplete: an act as a person's whose author is of a kind unknown, since
+    whether it counts cannot be told, and dropping it could raise a pace a person
+    lowered (DEC-083 point 1, ADR-071 point 3)."""
+    setter = ev.get("setter") or ""
+    kind = account_kind.of_record(comment.author, comment.author_type)
+    if setter == pace.PERSON and kind is None:
+        return None, (
+            f"the account {comment.author}, which set or cleared a pace as a person, is of a kind "
+            f"unknown, so a person deletes its comment {comment.id}"
+        )
+    return (
+        pace.Act(
+            setter=setter,
+            value=(ev.get("value") or "") if ev.type == PACE else None,
+            whose=ev.get("whose") if ev.type == PACE_CLEAR else None,
+            seat=ev.get("seat"),
+            clone=ev.get("clone"),
+            by_user=kind == account_kind.USER,
+        ),
+        None,
+    )
 
 
 def _session_of(ev: audit_log.Event) -> Session | None:
@@ -791,7 +843,23 @@ def view_text(kind: str, key: str, folded: Fold) -> str:
                 f"> Its loop runs in the session {_code(session.name)} on"
                 f" {_code(session.machine)}.",
             ]
+    lines += _pace_lines(folded.pace_settings)
     return "\n".join(lines)
+
+
+def _pace_lines(settings: pace.Settings) -> list[str]:
+    """The settings of a seat's pace that stand, one to a line of the region."""
+    lines: list[str] = []
+    if settings.person is not None:
+        lines += [">", f"> **Pace:** {_code(settings.person.pace.written)}, set by a person."]
+    for setting in settings.seats:
+        lines += [
+            ">",
+            f"> **Pace:** {_code(setting.pace.written)}, set by the seat"
+            f" {_code(setting.seat or '')}, which counts while the topology has that seat direct"
+            " this one.",
+        ]
+    return lines
 
 
 def description(kind: str, key: str, folded: Fold, versions: Any) -> str:
@@ -1049,6 +1117,47 @@ def record_session(
     return _post_and_reread(first, ev, clone, run, success=RECORDED, recorded=session)
 
 
+def record_pace(
+    number: int,
+    kind: str,
+    key: str,
+    act: pace.Act,
+    run: StateRun,
+    *,
+    forced: bool = False,
+    act_id: str | None = None,
+) -> Outcome:
+    """Set or clear the pace of the state ``key``, as ``act`` says: a read, the one
+    event and a read again (DEC-082 point 6).
+
+    The caller checks first who may write it, and its value against the ceiling
+    and the settings that stand. ``forced`` marks a person's act written by force
+    under a credential that names no user's account (DEC-083 point 2). RECORDED
+    where the read after counts the event, and UNCOUNTED where the event landed
+    and changed nothing, such as one a bot's account posted as a person's.
+    """
+    first = read(number, kind, key, run)
+    if first.outcome != READ or first.fold is None:
+        return Outcome(first.outcome, number, cause=first.cause, read=first)
+    given = {"value": act.value} if act.value is not None else {"whose": act.whose}
+    ev = audit_log.event(
+        PACE if act.value is not None else PACE_CLEAR,
+        key=key,
+        setter=act.setter,
+        seat=act.seat,
+        clone=act.clone,
+        forced="yes" if forced else None,
+        id=act_id,
+        **given,
+    )
+    after = _post_then_read(first, ev, run)
+    if after.outcome != READ or after.read is None or after.read.fold is None:
+        return after
+    folded = after.read.fold
+    counted = any(e.act == ev.act and not e.void for e in folded.events)
+    return replace(after, outcome=RECORDED if counted else UNCOUNTED, holder=folded.holder)
+
+
 def _post_and_reread(
     first: StateRead,
     ev: audit_log.Event,
@@ -1059,6 +1168,29 @@ def _post_and_reread(
     freed: Holder | None = None,
     recorded: Session | None = None,
 ) -> Outcome:
+    """Post ``ev``, an event of who holds the state, and judge by the read after it
+    whether ``clone`` holds the state, and its session is ``recorded``."""
+    after = _post_then_read(first, ev, run, freed=freed)
+    if after.outcome != READ or after.read is None or after.read.fold is None:
+        return after
+    folded = after.read.fold
+    holds = folded.holder is not None and folded.holder.is_clone(clone.account, clone.key)
+    outcome = success
+    if ev.type == CLAIM and not holds:
+        outcome = LOST
+    elif ev.type == SESSION and not holds:
+        outcome = NOT_HOLDER
+    elif ev.type == SESSION and folded.session != recorded:
+        outcome = LOST
+    return replace(after, outcome=outcome, holder=folded.holder)
+
+
+def _post_then_read(
+    first: StateRead, ev: audit_log.Event, run: StateRun, *, freed: Holder | None = None
+) -> Outcome:
+    """Post ``ev`` on the state issue ``first`` read, reopened where it is closed,
+    read it again and rewrite its region. READ, with that read, for the caller to
+    judge what the event did; otherwise what failed."""
     number = first.number
     if first.open is False:
         reopened = _run_write(reopen_args(number), run)
@@ -1078,16 +1210,7 @@ def _post_and_reread(
             read=second,
         )
     view = rewrite_view(second, run, previous=first.fold)
-    holder = second.fold.holder
-    holds = holder is not None and holder.is_clone(clone.account, clone.key)
-    outcome = success
-    if ev.type == CLAIM and not holds:
-        outcome = LOST
-    elif ev.type == SESSION and not holds:
-        outcome = NOT_HOLDER
-    elif ev.type == SESSION and second.fold.session != recorded:
-        outcome = LOST
-    return Outcome(outcome, number, holder=holder, freed=freed, view=view, read=second)
+    return Outcome(READ, number, freed=freed, view=view, read=second)
 
 
 def create(kind: str, key: str, title: str, run: StateRun) -> Outcome:

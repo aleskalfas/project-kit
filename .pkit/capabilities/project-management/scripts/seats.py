@@ -18,7 +18,12 @@ the state-issue seam (`_lib/state_issues`, ADR-071): an account and a clone's
 key, with where the clone lies, or free. For a held seat it shows the session
 the holder recorded as the one that runs the seat's loop, by its name, machine,
 messaging address and process, or that none is recorded (DEC-081 point 4,
-DEC-084 point 1). The seat this clone holds is marked.
+DEC-084 point 1). For each seat that is not retired it shows the pace it runs
+at, the lowest of the ceiling and the settings that count, and where that comes
+from (DEC-082 point 6, `_lib/clone_pace`). The seat this clone holds is marked.
+After the seats it says the ceiling, and, in a clone that holds no seat or a
+project with no topology, that the clone runs at it (point 8). It warns of a
+ceiling, or a setting, that does not read.
 
 It then names each open state issue of a seat that no seat of the topology
 names, such as one a change closed unmerged left, for a person to close on
@@ -94,6 +99,7 @@ from _lib import (
     axis_labels,
     board_status,
     bootstrap_gate,
+    clone_pace,
     instance_claims,
     instance_identity,
     issue_branch,
@@ -197,8 +203,10 @@ def list_seats(
             file=sys.stderr,
         )
         return 1
+    ceiling = clone_pace.read_ceiling(capability_root, run=run, git=git)
     if snap is None:
         print(f"{VERB}: the default branch declares no topology ({topology.TOPOLOGY_RELATIVE}).")
+        show_ceiling(ceiling, seated=False)
         return 0
     tree = snap.topology
     retired = len(tree.seats) - len(tree.active)
@@ -216,9 +224,17 @@ def list_seats(
         )
     code = 0
     for state in snap.states():
-        print(seat_line(state, mine=state.held_by(snap.clone)))
+        paced = None if state.seat.retired else clone_pace.of_seat(tree, state, ceiling)
+        print(seat_line(state, paced, mine=state.held_by(snap.clone)))
         if state.state == topology.UNREAD and state.seat.state_issue is not None:
             code = 3
+        for warning in paced.warnings() if paced is not None else ():
+            print(f"warn: {warning}", file=sys.stderr)
+    show_ceiling(
+        ceiling,
+        seated=any(state.held_by(snap.clone) for state in snap.states()),
+        took=instance_identity.read_seat_hint(capability_root),
+    )
     pool_map: pools.PoolMap | None = None
     if tree.pools is not None:
         pool_map = pools.read_map(tree.pools, gh=snap.run.gh)
@@ -288,6 +304,25 @@ def list_seats(
     left = left_in_review(snap, listing.rows or (), substrate_map=substrate_map, readers=readers)
     show_left(left)
     return 3 if left.unread else code
+
+
+def show_ceiling(ceiling: clone_pace.Ceiling, *, seated: bool, took: str | None = None) -> None:
+    """Print the ceiling, and that this clone runs at it where it holds no seat. A clone
+    that took the seat ``took`` and is not read as its holder runs at no pace until it is
+    confirmed (DEC-082 points 7 and 8)."""
+    if ceiling.unread:
+        print(f"warn: {ceiling.said} (DEC-082 point 1).", file=sys.stderr)
+    where = "it did not read" if ceiling.unread else ceiling.said
+    line = f"ceiling: {ceiling.pace.written} ({where})"
+    if not seated and took is None:
+        line += ". This clone holds no seat, so it runs at the ceiling"
+    print(line)
+    if not seated and took is not None:
+        print(
+            f"warn: this clone took the seat {topology.shown(took)}, and is not read as its "
+            "holder, so nothing new starts here until the seat is confirmed (DEC-059 point 6).",
+            file=sys.stderr,
+        )
 
 
 def show_unplaced(rows: Iterable[Any], readers: task_pool.Readers) -> None:
@@ -629,8 +664,8 @@ def _assignees(row: Mapping[str, Any]) -> list[str]:
     ]
 
 
-def seat_line(state: topology.SeatState, *, mine: bool) -> str:
-    """One seat as the listing shows it."""
+def seat_line(state: topology.SeatState, paced: clone_pace.Binding | None, *, mine: bool) -> str:
+    """One seat as the listing shows it, with the pace it runs at where one was read."""
     seat = state.seat
     marks = [seat.role, f"agent {seat.agent}"]
     if seat.organizer:
@@ -656,6 +691,8 @@ def seat_line(state: topology.SeatState, *, mine: bool) -> str:
     line = f"  {seat.number}. {seat.name} ({', '.join(marks)}), {issue}: {holder}"
     if state.state == topology.HELD:
         line += f"; {session_said(state.session)}"
+    if paced is not None:
+        line += f"; {paced.said()}"
     return line + ("  ← this clone" if mine else "")
 
 

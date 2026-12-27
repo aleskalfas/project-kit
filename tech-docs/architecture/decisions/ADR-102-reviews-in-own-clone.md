@@ -51,7 +51,7 @@ So the seat's working tree stays where the seat left it, and no reviewer works w
 
 ### 2. Each reviewer gets a clone of its own
 
-- **A reviewer's clone** is a clone in git's sense, made for one reviewer's run. It is no seat's clone. The review command asks the backbone's run command for one for each reviewer it runs, and names the commit, the remote and the references to fetch.
+- **A reviewer's clone** is a clone in git's sense, made for one reviewer's run. It is no seat's clone. The review command asks the backbone's run command for one for each reviewer it runs, and names the commit, the remote and the references to fetch. Each reading of a reviewer counts as a reviewer here (refinement per [project-management:DEC-106-readings-of-one-reviewer] point 2).
 - **Made, recorded and removed by the run command,** as it does a confined run's clone (ADR-066 point 7):
   - It lies in a folder of the backbone's that only the person's account writes, outside every working tree and outside the per-user temp folder. So it lies outside the default reach of every other session's and run's sandboxed commands (ADR-095 point 2, "Not where a sandboxed command writes by default").
   - Where the run command cannot write such a folder, as from inside a sandbox on Linux, it refuses the run (ADR-066 point 7, "Where it cannot"). The review command then refuses the review, and names a review started at the person's own terminal as the way out.
