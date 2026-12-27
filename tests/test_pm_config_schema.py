@@ -405,6 +405,19 @@ def test_the_schema_reads_a_projects_list_as_the_review_does(
     assert (not _errors(validator, _minimal() | {"review": {"agents": agents}})) is accepted
 
 
+@pytest.mark.parametrize(
+    ("focuses", "accepted"),
+    [(None, True), ({}, True), (5, False), ([], False), ("what breaks it", False)],
+)
+def test_the_schema_reads_the_lists_as_a_whole_as_the_review_does(
+    validator: Draft202012Validator, pre_check: ModuleType, focuses: object, accepted: bool
+) -> None:
+    agents = {"focuses": focuses}
+    read = pre_check.project_readings.read(agents, [], {"code-reviewer"})
+    assert (read.problems == ()) is accepted
+    assert (not _errors(validator, _minimal() | {"review": {"agents": agents}})) is accepted
+
+
 @pytest.mark.parametrize("setting", ["focuses", "readings"])
 @pytest.mark.parametrize("name", ["code-reviewer", "", "  ", 7, None])
 def test_the_schema_reads_a_reviewers_name_as_the_review_does(

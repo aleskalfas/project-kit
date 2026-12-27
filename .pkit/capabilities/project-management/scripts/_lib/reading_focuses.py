@@ -99,7 +99,7 @@ def _each(raw: Sequence[Any], read: _ReadItem) -> tuple[tuple[Focus, ...], list[
 def _own(number: int, item: Any) -> tuple[Focus | None, list[str]]:
     """A focus given by its name and its text."""
     name, text = (_text(item, key) for key in FOCUS_KEYS)
-    problems = [] if _one_line(name) else [f"must give focus {number} a `name` on one line"]
+    problems = _name_problems(number, item.get("name") if isinstance(item, dict) else None)
     if not text:
         problems.append(f"must give focus {number} a `text`")
     if isinstance(item, dict):
@@ -116,8 +116,8 @@ def _shipped(
 ) -> tuple[Focus | None, list[str]]:
     """The shipped focus `item` names."""
     name = item.strip()
-    if not _one_line(name):
-        return None, [f"must give focus {number} a name on one line"]
+    if problems := _name_problems(number, item):
+        return None, problems
     if shipped is None:
         return None, []
     texts = shipped.get(name, ())
@@ -135,8 +135,13 @@ def _shipped(
     ]
 
 
-def _one_line(name: str) -> bool:
-    return len(name.splitlines()) == 1
+def _name_problems(number: int, given: Any) -> list[str]:
+    """Why `given` is no name for focus `number`, if it is none."""
+    if isinstance(given, str) and not given.strip():
+        return [f"gives focus {number} an empty name"]
+    if not isinstance(given, str) or len(given.strip().splitlines()) != 1:
+        return [f"must give focus {number} a name on one line"]
+    return []
 
 
 def _text(item: Any, key: str) -> str:

@@ -7089,6 +7089,7 @@ def test_the_focuses_come_from_the_rule_whose_number_counts(readings, rules, tak
         "[{name: a, text: Look.}, {text: Look.}]",
         "[{name: a, text: Look.}, {name: b}]",
         '[{name: a, text: Look.}, {name: "b\\nc", text: Look.}]',
+        '[{name: a, text: Look.}, {name: "  ", text: Look.}]',
         "[{name: a, text: Look.}, {name: b, text: Look., txt: Look.}]",
         "[{name: a, text: Look.}, {name: a, text: Look again.}]",
         "[]",
@@ -7101,6 +7102,7 @@ def test_the_focuses_come_from_the_rule_whose_number_counts(readings, rules, tak
         "no-name",
         "no-text",
         "two-lines",
+        "blank-name",
         "unknown-key",
         "one-name-twice",
         "empty",
@@ -7274,10 +7276,78 @@ def test_a_list_broken_on_the_default_branch_stops_its_reviewer_alone(readings, 
     assert reading.briefs == []
     assert sorted(outcome.posted) == ["docs-reviewer", "reviewer", "security-reviewer"]
     assert list(outcome.failed) == ["code-reviewer"]
-    assert "project/config.yaml, as origin/main at " in outcome.failed["code-reviewer"]
+    said = outcome.failed["code-reviewer"]
+    assert ",:" not in said
+    assert "project/config.yaml (as origin/main at " in said
     override = ("--bypass-reviewer", "code-reviewer", "--bypass-reviewer-reason", "It mends it.")
     assert reading.run.land.done_work.main([str(ISSUE), *override, "--yes"]) == 0
     assert len(reading.run.github.merges) == 1
+
+
+_LIST_FOR_DOCS = _ALONE.replace("code-reviewer", "docs-reviewer")
+
+
+@pytest.mark.parametrize("held", ["5", "[code-reviewer]", "{7: [what breaks it]}"])
+@pytest.mark.parametrize(
+    ("mended", "stopped"),
+    [
+        (_LIST, ["code-reviewer"]),
+        ("", ["code-reviewer"]),
+        (_LIST_FOR_DOCS, ["code-reviewer", "docs-reviewer"]),
+    ],
+    ids=["listed", "removed", "listed-for-another"],
+)
+def test_lists_broken_as_a_whole_stop_the_reviewers_with_focuses(
+    readings, capsys, held, mended, stopped
+) -> None:
+    """The default branch's setting maps no reviewer. The change that mends it lands with
+    an override for each reviewer the capability or the change gives focuses, and the
+    others give their verdicts."""
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(mended, held=f"    focuses: {held}\n")
+    outcome = reading.review()
+    assert outcome.exit_code == 3
+    assert reading.briefs == []
+    panel = {"code-reviewer", "docs-reviewer", "reviewer", "security-reviewer"}
+    assert set(outcome.posted) == panel - set(stopped)
+    assert sorted(outcome.failed) == stopped
+    assert "`review.agents.focuses` in " in outcome.failed["code-reviewer"]
+    assert "[warn] `review.agents.focuses` in " in capsys.readouterr().err
+    override = [word for name in stopped for word in ("--bypass-reviewer", name)]
+    override += ["--bypass-reviewer-reason", "It mends the setting."]
+    assert reading.run.land.done_work.main([str(ISSUE), *override, "--yes"]) == 0
+    assert len(reading.run.github.merges) == 1
+
+
+def test_numbers_broken_as_a_whole_run_no_reviewer(readings, capsys) -> None:
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets("", held="    readings: 5\n")
+    assert reading.review().exit_code == 2
+    assert reading.briefs == reading.others == []
+    assert "`review.agents.readings` in " in capsys.readouterr().err
+
+
+def test_a_list_read_beside_an_entry_that_names_no_reviewer_counts(readings) -> None:
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(_ALONE, held=f"{_ALONE}      7: [what breaks it]\n")
+    outcome = reading.review()
+    assert outcome.exit_code == 0
+    assert [_WRONG_NUMBERS in brief for brief in reading.briefs] == [True]
+
+
+@pytest.mark.parametrize("listed", ['["  "]', '[{name: "  ", text: Look.}]'])
+def test_a_focus_whose_name_is_only_spaces_is_said_to_have_an_empty_name(
+    readings, capsys, listed
+) -> None:
+    reading = readings([], number=None)
+    _install_panel(reading.run)
+    reading.sets(f"    focuses:\n      code-reviewer: {listed}\n")
+    assert reading.review().exit_code == 2
+    assert reading.briefs == reading.others == []
+    assert "empty name" in capsys.readouterr().err
 
 
 def test_a_default_branch_that_cannot_be_read_runs_no_reviewer(
