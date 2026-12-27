@@ -16,7 +16,7 @@ where it lies.
 It refuses while version control does not leave that folder out, since the page holds the pictures.
 
 Exit codes:
-  0  built, a picture whose file is not in this checkout named in it as such
+  0  built, a picture removed, or whose file is not in this checkout, named in it as such
   1  refused, nothing written
   2  usage error"""
 
@@ -78,9 +78,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     kept = kept_pictures.of_report(ctx.root, found.held, report_id)
     _with_pictures(note, kept)
     part_pictures.refuse_unless_left_out(ctx.root)
-    page = pictures_page.of(note.data, kept, _pages(ctx.root, note))
-    part = part_pictures.PartPictures(ctx.root, report.exploration, report.slug)
-    rel = person_page.write(ctx.root, part.rel, report_id, page)
+    folder = part_pictures.PartPictures(ctx.root, report.exploration, report.slug).rel
+    page = pictures_page.of(note.data, kept, _pages(ctx.root, note), folder)
+    rel = person_page.write(ctx.root, folder, report_id, page)
     _say(ctx, report_id, rel, kept)
     person_page.hand_over(ctx, rel, opens=not args.no_open)
 

@@ -98,7 +98,7 @@ def _by_code(report: str, record: Record) -> dict[str, Mapping[str, Any]]:
     """The pictures of `record` by their codes. Raises Refused where one lacks what the commands
     read of it."""
     found: dict[str, Mapping[str, Any]] = {}
-    for picture in standing.entries(record):
+    for picture in notes.picture_entries(record.data):
         code = standing.code_of(report, picture)
         file = as_mapping(picture.get(field_pictures.FILE))
         rights = as_mapping(picture.get(field_pictures.RIGHTS))

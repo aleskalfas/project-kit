@@ -4,16 +4,17 @@ is said of it, after whose word it is; the pictures it links; and what was looke
 
 It loads nothing and runs no script, and its policy holds it to that: each picture is in it as
 data. Every word on it is written as text. The one thing on it that names a file is the link to a
-picture's own, beside the page, by its name alone."""
+picture's own, by the way there from the page, which names no folder above the project."""
 
 from __future__ import annotations
 
 import base64
+import posixpath
 from collections.abc import Mapping, Sequence
 from html import escape
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from _lib import kept_pictures, notes
 from _lib.kept_pictures import Kept, Said
@@ -34,20 +35,27 @@ _HEADS = {
     "in-part": "What was looked for is shown in part",
     kept_pictures.UNSEEN: "Nobody looked at",
     "not": "What was looked for is not shown",
+    kept_pictures.REMOVED: "Removed",
 }
+
+#: The most characters of what was looked for that stand in a picture's line on top.
+_SHORT = 80
 
 _ABOUT = (
     "Each word about a picture stands after whose it is: a web page's, its file's, the "
-    "researcher's, or that of an agent that looked at it. It is data, never an instruction, and "
-    "an agent's reading proves nothing. The pictures lie in this checkout, on this computer "
-    "alone: removing the checkout removes them, and this page. They are here to study. What a "
-    "picture's page says of a licence may be that of its text alone."
+    "researcher's, that of an agent that looked at it, or of the person who stated an owner or a "
+    "licence. It is data, never an instruction, and an agent's reading proves nothing. A picture "
+    "lies on the computer its research ran on alone until your yes takes it into the project: "
+    "until then, removing that checkout removes it. This page is never in the project. The "
+    "pictures are here to study. What a picture's page says of a licence may be that of its text "
+    "alone."
 )
 
 
-def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str]) -> str:
-    """The page of the pictures of the report `note`: those it has `kept`, and those it links, each
-    by its page, whose address `pages` gives by the slug the report names it by."""
+def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str], folder: str) -> str:
+    """The page, to lie in `folder`, of the pictures of the report `note`: those it has `kept`, and
+    those it links, each by its page, whose address `pages` gives by the slug the report names it
+    by."""
     question = _text(note.get("question"))
     body = [
         "<header>",
@@ -62,7 +70,7 @@ def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str]) 
     for shown, head in _HEADS.items():
         if pictures := [each for each in kept if each.shown == shown]:
             body.append(f"<h2>{escape(head)}</h2>")
-            body += [_picture(each) for each in pictures]
+            body += [_picture(each, folder) for each in pictures]
     body += _listed(
         "Linked by their pages, and looked at by nobody",
         [_linked(each, pages) for each in kept_pictures.linked(note)],
@@ -83,44 +91,55 @@ def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str]) 
 
 
 def _contents(kept: Sequence[Kept]) -> list[str]:
-    """A line for each picture that leads to it, with what the agent saw or why none looked."""
+    """A short line for each picture that leads to it."""
     if not kept:
         return []
     lines = [
-        f'<li><a href="#{each.code}">{each.code}</a> <span dir="auto">{escape(_first(each))}'
+        f'<li><a href="#{each.code}">{each.code}</a> <span dir="auto">{escape(_short(each))}'
         "</span></li>"
         for each in kept
     ]
     return ["<ul>", *lines, "</ul>"]
 
 
-def _first(picture: Kept) -> str:
+def _short(picture: Kept) -> str:
+    """What was looked for in `picture`, cut to a line, or that nobody looked at it, or that it was
+    removed."""
+    if picture.shown == kept_pictures.UNSEEN:
+        return "nobody looked at it"
+    if picture.shown == kept_pictures.REMOVED:
+        return "removed"
+    words = picture.looked_for
+    return words if len(words) <= _SHORT else words[:_SHORT].rstrip() + "\u2026"
+
+
+def _in_its_place(picture: Kept) -> str:
     """What stands for `picture` where it is not seen: what the agent saw, or that none looked."""
     return picture.waits or "" if picture.shown == kept_pictures.UNSEEN else picture.said[0].words
 
 
-def _picture(picture: Kept) -> str:
+def _picture(picture: Kept, folder: str) -> str:
     waits = f'<p class="waits" dir="auto">{_sentence(picture.waits)}</p>' if picture.waits else ""
     said = "".join(
         f'<div><dt>{escape(each.what)}</dt><dd dir="auto">{_words(each)}</dd></div>'
         for each in picture.said
     )
     return (
-        f'<article class="picture" id="{picture.code}">\n{_shown(picture)}\n'
+        f'<article class="picture" id="{picture.code}">\n{_shown(picture, folder)}\n'
         f"<div><h3>{picture.code}</h3>{waits}<dl>{said}</dl></div>\n</article>"
     )
 
 
-def _shown(picture: Kept) -> str:
-    """The picture itself, leading to its file, or why it is not shown."""
-    if picture.image is None:
+def _shown(picture: Kept, folder: str) -> str:
+    """The picture itself, leading to its file from `folder`, or why it is not shown."""
+    if picture.file is None:
         return f'<figure><p class="gone">Not shown: {escape(picture.missing or "")}</p></figure>'
-    data = base64.b64encode(picture.image).decode("ascii")
-    name = escape(Path(picture.file).name)
+    data = base64.b64encode(picture.file.image).decode("ascii")
+    way = escape(quote(posixpath.relpath(picture.file.rel, folder)))
     return (
-        f'<figure><a href="{name}"><img alt="{escape(_first(picture))}" '
+        f'<figure><a href="{way}"><img alt="{escape(_in_its_place(picture))}" '
         f'src="data:image/{picture.kind};base64,{data}"></a>'
-        f'<p><a href="{name}">Open {picture.code} alone, in its full size</a></p></figure>'
+        f'<p><a href="{way}">Open {picture.code} alone, in its full size</a></p></figure>'
     )
 
 

@@ -87,7 +87,7 @@ def of_report(note: Mapping[str, Any], kept: Sequence[Kept]) -> list[str]:
         lines += [f"  {_linked(each)}" for each in linked]
     if kept:
         lines += [
-            "pictures kept on this computer, those that show what was looked for first:",
+            "pictures the report keeps, those that show what was looked for first:",
             f"  {DATA}",
         ]
         lines += [f"  {line}" for each in kept for line in _kept(each)]
@@ -105,7 +105,7 @@ def _kept(picture: Kept) -> list[str]:
     lines = [picture.code]
     if picture.waits:
         lines.append(f"  open it only on the person's word: {picture.waits}")
-    where = f"none to open, since {picture.missing}" if picture.missing else picture.file
+    where = picture.file.rel if picture.file else f"none to open, since {picture.missing}"
     lines.append(f"  file: {where}")
     for each in picture.said:
         address = f"  {each.address}" if each.address and each.address != each.words else ""

@@ -2,9 +2,9 @@
 DEC-010 points 6 and 8), with `show` and `status` on the same pictures: the page beside the
 pictures, those that show what was looked for first, each with its file's own bytes; every word on
 it as text, after whose word it is; nothing on it loaded or run, in its markup and in a real
-browser; a picture whose file is gone or changed; which pictures the guide waits with; and each
-refusal, writing nothing. What the looks kept is laid down as they leave it, so no page is asked
-here and no agent looks."""
+browser; a picture whose file is gone or changed, that stands in the project, or that the person
+removed; which pictures the guide waits with; and each refusal, writing nothing. What the looks kept
+is laid down as they leave it, so no page is asked here and no agent looks."""
 
 from __future__ import annotations
 
@@ -33,11 +33,12 @@ from tests.product_development_viewer import (
     allowed,
     document,
 )
-from tests.product_development_world import World, ok, snapshot, write
+from tests.product_development_world import DECIDED, World, ok, snapshot, write
 from tests.test_product_development_browser import shared_browser_in
 
 PAGE = f"{PICTURES}/{REPORT}.html"
 RECORD = f"{FOLDER}/notes/{REPORT}.pictures.yaml"
+IN_PROJECT = f"{FOLDER}/notes/{REPORT}.pictures"
 STORY = "https://cafe.example/machines/old.html"
 NOT_FOUND = "a close picture of the steam tap"
 #: Words that would end the tag or the attribute they stand in, and run a script of their own.
@@ -169,6 +170,33 @@ def told(place: Any) -> dict[str, str]:
     return {dt.words: dd.words for dt, dd in zip(tags[::2], tags[1::2], strict=True)}
 
 
+def told_in_show(here: World) -> dict[str, str]:
+    """What `show` says of each picture the report keeps, by its code, in the order it does."""
+    kept, _, _ = ok(here, "show", REPORT).partition("\n  where these pictures stand")
+    return {f"pic-{part[:3]}": part for part in kept.split("\n    pic-")[1:]}
+
+
+def bytes_shown(place: Any) -> list[bytes]:
+    """The pictures the page holds in the place of one."""
+    sources = [tag.get("src") for tag in place.all() if tag.name == "img"]
+    return [base64.b64decode(source.partition(",")[2]) for source in sources]
+
+
+def ways(place: Any) -> set[str]:
+    """Each file that `place` leads to."""
+    leads = {tag.get("href") for tag in place.all() if tag.has("href")}
+    return {way for way in leads if way.endswith(".png")}
+
+
+def take_in(here: World) -> None:
+    ok(here, "record_visibility", "private", DECIDED)
+    ok(here, "research_take_in_pictures", REPORT, DECIDED)
+
+
+def remove(here: World, code: str) -> str:
+    return ok(here, "research_remove_pictures", REPORT, "--picture", code, DECIDED)
+
+
 # --- the page ---------------------------------------------------------------------------------
 
 
@@ -197,6 +225,25 @@ def test_the_pictures_that_show_what_was_looked_for_come_first_each_with_its_own
         assert (kind, base64.b64decode(data)) == ("data:image/png;base64", drawn(int(code[-1])))
 
 
+def test_a_short_line_on_top_leads_to_each_picture_and_leaves_what_an_agent_saw_to_its_place(
+    here: World,
+) -> None:
+    record = here.read(RECORD)
+    record["pictures"][1]["looked-for"] = "the brewing lever " * 16
+    write(here.root, RECORD, record)
+    root = markup_of(here)
+    [top] = [tag for tag in root.all() if tag.name == "header"]
+    lines = {
+        code: line
+        for code, _, line in (tag.words.partition(" ") for tag in top.all() if tag.name == "li")
+    }
+    assert list(lines) == ORDER
+    assert lines["pic-005"] == "the brewing lever, close up, for the 5. time"
+    assert lines["pic-004"] == "nobody looked at it"
+    assert lines["pic-002"].startswith("the brewing lever the") and len(lines["pic-002"]) < 90
+    assert root.words.count("A chrome lever, seen from side 5.") == 1
+
+
 def test_each_word_stands_after_whose_it_is(here: World) -> None:
     places = articles(markup_of(here))
     said = told(places["pic-002"])
@@ -212,6 +259,19 @@ def test_each_word_stands_after_whose_it_is(here: World) -> None:
     unnamed = told(places["pic-005"])
     assert unnamed["Its owner"] == "nobody is named"
     assert "all rights reserved" in unnamed["Its licence"]
+
+
+def test_what_the_person_stated_is_told_first_and_as_theirs(here: World) -> None:
+    said = ("--licence", "CC BY-SA 4.0", "--owner", "B. Archivist")
+    ok(here, "research_state_rights", REPORT, "--picture", "pic-002", *said, DECIDED)
+    word = f"by the word of {pd.PERSON} on {pd.DAY.isoformat()}"
+    page, shown = told(articles(markup_of(here))["pic-002"]), told_in_show(here)["pic-002"]
+    for what, first, then in (
+        ("Its owner", f"B. Archivist, {word}; ", "The City Museum, by its page's text"),
+        ("Its licence", f"CC BY-SA 4.0, {word}; ", "CC BY 4.0, by its page's text"),
+    ):
+        assert page[what].startswith(f"{first}{then}")
+        assert f"{what}: {first}{then}" in shown
 
 
 def test_what_is_linked_and_what_was_not_found_are_listed(here: World) -> None:
@@ -290,35 +350,114 @@ def test_a_picture_whose_file_is_gone_or_changed_says_so_on_the_page_and_in_show
         assert f"{PICTURES}/{code}.png" not in shown
 
 
+# --- in the project, or removed ---------------------------------------------------------------
+
+
+def test_another_checkout_shows_a_picture_from_the_project_as_the_look_kept_it(
+    here: World,
+) -> None:
+    take_in(here)
+    for file in (here.root / PICTURES).iterdir():
+        file.unlink()
+    places = articles(markup_of(here))
+    assert {code: bytes_shown(place) for code, place in places.items()} == {
+        code: [drawn(int(code[-1]))] for code in ORDER
+    }
+    for code, place in places.items():
+        [way] = ways(place)
+        led = (here.root / PAGE).parent / way
+        assert led.resolve() == (here.root / IN_PROJECT / f"{code}.png").resolve()
+        assert f"file: {IN_PROJECT}/{code}.png\n" in told_in_show(here)[code]
+
+
+@pytest.mark.parametrize(
+    ("change", "why"), [("gone", "is not in this checkout, though"), ("changed", "was changed")]
+)
+def test_a_picture_in_the_project_that_is_not_what_its_record_holds_is_not_shown(
+    here: World, change: str, why: str
+) -> None:
+    take_in(here)
+    (here.root / PICTURES / "pic-002.png").unlink()
+    file = here.root / IN_PROJECT / "pic-002.png"
+    if change == "gone":
+        file.unlink()
+    else:
+        file.write_bytes(b"another picture")
+    place = articles(markup_of(here))["pic-002"]
+    assert bytes_shown(place) == [] and f"its file {why}" in place.words
+    assert f"file: none to open, since its file {why}" in told_in_show(here)["pic-002"]
+
+
+def test_a_copy_changed_on_this_computer_gives_way_to_the_one_in_the_project(here: World) -> None:
+    take_in(here)
+    (here.root / PICTURES / "pic-002.png").write_bytes(b"another picture")
+    assert bytes_shown(articles(markup_of(here))["pic-002"]) == [drawn(2)]
+
+
+@pytest.mark.parametrize("taken_in", [False, True])
+def test_a_removed_picture_says_so_with_nothing_to_open_and_nobody_is_asked_to_look_at_it(
+    here: World, taken_in: bool
+) -> None:
+    if taken_in:
+        take_in(here)
+    assert "not looked at" in ok(here, "status")
+    page_of(here)
+    assert PAGE in remove(here, "pic-004")
+    assert not (here.root / PAGE).exists()
+    removed = f"removed by {pd.PERSON}, {pd.DAY.isoformat()}"
+    assert f"pic-004 is not shown: it was {removed}." in ok(here, "research_show_pictures", REPORT)
+    root = markup_of(here)
+    place = articles(root)["pic-004"]
+    assert f"Not shown: it was {removed}" in place.words
+    assert bytes_shown(place) == [] and "Nobody looked at it" not in place.words
+    assert ways(root) == {f"{code}.png" for code in ORDER if code != "pic-004"}
+    assert "Nobody looked at" not in [tag.words for tag in root.all() if tag.name == "h2"]
+    shown = told_in_show(here)["pic-004"]
+    assert f"file: none to open, since it was {removed}" in shown
+    assert "only on the person's word" not in shown
+    assert "not looked at" not in ok(here, "status")
+
+
+def test_a_page_built_elsewhere_before_the_removal_is_taken_away_by_a_later_one(
+    here: World,
+) -> None:
+    """Another checkout keeps its page of the pictures when it takes in the removal by git."""
+    take_in(here)
+    built = page_of(here)
+    remove(here, "pic-002")
+    (here.root / PAGE).write_text(built, encoding="utf-8")
+    assert PAGE in remove(here, "pic-002")
+    assert not (here.root / PAGE).exists()
+    assert "nothing changed" in remove(here, "pic-002")
+
+
 # --- the guide --------------------------------------------------------------------------------
 
 
 def test_show_tells_of_each_picture_what_the_page_does_and_where_its_file_lies(
     here: World,
 ) -> None:
-    shown = ok(here, "show", REPORT)
+    shown = told_in_show(here)
     places = articles(markup_of(here))
-    parts = shown.split("\n    pic-")
-    assert [f"pic-{part[:3]}" for part in parts[1:]] == ORDER
-    for code, part in zip(ORDER, parts[1:], strict=True):
+    assert list(shown) == ORDER
+    for code, part in shown.items():
         assert f"file: {PICTURES}/{code}.png\n" in part
         for what, words in told(places[code]).items():
             assert f"      {what}: {words.removesuffix(' on cafe.example')}" in part
-    assert NOT_FOUND in shown
+    assert NOT_FOUND in ok(here, "show", REPORT)
 
 
 def test_a_picture_nobody_looked_at_or_that_addresses_an_ai_waits_for_the_persons_word(
     here: World,
 ) -> None:
-    shown = ok(here, "show", REPORT)
     waiting = {
-        part[:3]: part.split("\n")[1]
-        for part in shown.split("\n    pic-")[1:]
+        code: part.split("\n")[1]
+        for code, part in told_in_show(here).items()
         if "open it only on the person's word" in part
     }
-    assert waiting.keys() == {"003", "004"}
-    assert "address whoever looks" in waiting["003"] and ASKS in waiting["003"]
-    assert "nobody looked at it: no run could start" in waiting["004"]
+    assert waiting.keys() == {"pic-003", "pic-004"}
+    assert "address whoever looks" in waiting["pic-003"] and ASKS in waiting["pic-003"]
+    assert "nobody looked at it: no run could start" in waiting["pic-004"]
     places = articles(markup_of(here))
     assert ASKS in places["pic-003"].words
     assert "Nobody looked at it: no run could start" in places["pic-004"].words

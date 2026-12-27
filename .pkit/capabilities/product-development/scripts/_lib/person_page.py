@@ -14,12 +14,17 @@ from _lib.acting import Context
 from _lib.writes import Refused
 
 
+def lies_at(folder_rel: str, name: str) -> str:
+    """Where the page `name` of the folder `folder_rel` lies, both relative to the project."""
+    return f"{folder_rel}/{name}.html"
+
+
 def write(root: Path, folder_rel: str, name: str, page: str) -> str:
-    """Write `page`, whole, as `<name>.html` in the folder `folder_rel` of the project at `root`,
+    """Write `page`, whole, as the page `name` of the folder `folder_rel` of the project at `root`,
     and give its path relative to the project. Raises Refused where it cannot be written, or where
     a link leads out of the folder."""
     folder = root.resolve() / folder_rel
-    rel = f"{folder_rel}/{name}.html"
+    rel = lies_at(folder_rel, name)
     try:
         folder.mkdir(parents=True, exist_ok=True)
         if folder.resolve() != folder:

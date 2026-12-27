@@ -45,6 +45,11 @@ class Waiting:
     on: str
 
 
+def picture_entries(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The pictures that `data`, a report or its record of them, holds."""
+    return [as_mapping(each) for each in as_list(data.get(PICTURES))]
+
+
 def cited(note: Mapping[str, Any]) -> list[str]:
     """Each slug the note cites, in its question and its findings, then each its pictures' pages
     name, in the order first cited, each once."""

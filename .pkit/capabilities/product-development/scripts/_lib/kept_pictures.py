@@ -1,8 +1,9 @@
 """The pictures a report keeps, read back for the person and the guide (DEC-010 points 1, 6 and 8):
 each with all that is said of it, after whose word it is; how it shows what was looked for, by which
 they are ordered; why the guide waits for the person's word before it opens it; and its file, where
-this checkout holds it as the look kept it. The page of a report's pictures and `show` both tell it
-from here, so they say the same. It writes nothing."""
+this checkout holds it as the look kept it, on this computer or in the project. One the person
+removed has none. The page of a report's pictures and `show` both tell it from here, so they say the
+same. It writes nothing."""
 
 from __future__ import annotations
 
@@ -11,20 +12,22 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import field_pictures, ids, notes
+from _lib import field_pictures, ids, notes, project_pictures
 from _lib import picture_description as form
-from _lib.model import Holdings
+from _lib.model import Holdings, Record
 from _lib.note_document import CODE
 from _lib.part_pictures import PartPictures
 from _lib.plain_text import one_line
-from _lib.reading import as_list, as_mapping
 from _lib.writes import Refused
 
 #: What a picture nobody looked at has in place of how it shows what was looked for.
 UNSEEN = "unseen"
 
+#: What one the person removed has there, whatever it showed.
+REMOVED = "removed"
+
 #: How a picture may show what was looked for, in the order the pictures are told in.
-SHOWN = ("clearly", "in-part", UNSEEN, "not")
+SHOWN = ("clearly", "in-part", UNSEEN, "not", REMOVED)
 
 _KNOWN = {
     "seen": "seen",
@@ -55,19 +58,28 @@ class Said:
 
 
 @dataclass(frozen=True)
+class File:
+    """A picture's file, as the look kept it: where it lies, relative to the project root, and its
+    bytes."""
+
+    rel: str
+    image: bytes
+
+
+@dataclass(frozen=True)
 class Kept:
     """A picture a report keeps: its code; the kind of its file; how it shows what was looked for,
-    one of `SHOWN`; all that is said of it; why the guide waits for the person's word before it
-    opens it, None where it need not; where its file lies, relative to the project root; and the
-    file's bytes, or why there are none."""
+    one of `SHOWN`; what was looked for; all that is said of it; why the guide waits for the
+    person's word before it opens it, None where it need not; and its file, or why there is none to
+    open."""
 
     code: str
     kind: str
     shown: str
+    looked_for: str
     said: tuple[Said, ...]
     waits: str | None
-    file: str
-    image: bytes | None
+    file: File | None
     missing: str | None
 
 
@@ -81,7 +93,7 @@ def of_report(root: Path, held: Holdings, report_id: str) -> tuple[Kept, ...]:
         return ()
     part = PartPictures(root, report.exploration, report.slug)
     try:
-        found = [_kept(part, report_id, picture) for picture in record.data[notes.PICTURES]]
+        found = [_kept(part, record, report_id, picture) for picture in record.data[notes.PICTURES]]
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise Refused(
             f"`{record.rel}` is not of its schema's shape: `pkit validate` says where"
@@ -91,19 +103,21 @@ def of_report(root: Path, held: Holdings, report_id: str) -> tuple[Kept, ...]:
 
 def linked(note: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """The pictures the report `note` links by their pages, of which nothing is kept."""
-    return [each for each in _entries(note) if CODE not in each]
+    return [each for each in notes.picture_entries(note) if CODE not in each]
 
 
 def without_a_record(note: Mapping[str, Any], kept: Sequence[Kept]) -> list[Mapping[str, Any]]:
     """The pictures the report `note` names by their codes that are not among the `kept`, since its
     record of them does not hold them."""
     codes = {each.code for each in kept}
-    return [each for each in _entries(note) if CODE in each and each[CODE] not in codes]
+    return [
+        each for each in notes.picture_entries(note) if CODE in each and each[CODE] not in codes
+    ]
 
 
 def not_looked_at(held: Holdings, exploration_id: str) -> dict[str, list[str]]:
     """The codes of the pictures nobody looked at, by each report on `exploration_id` that keeps
-    any."""
+    any. One the person removed is none of them."""
     found: dict[str, list[str]] = {}
     for report_id in notes.reports_of(held, exploration_id):
         record = held.pictures.get(report_id)
@@ -111,20 +125,15 @@ def not_looked_at(held: Holdings, exploration_id: str) -> dict[str, list[str]]:
             continue
         codes = [
             str(picture.get(field_pictures.ID, "")).removeprefix(ids.picture_id(report_id, ""))
-            for picture in _entries(record.data)
-            if field_pictures.NOT_LOOKED_AT in picture
+            for picture in notes.picture_entries(record.data)
+            if field_pictures.NOT_LOOKED_AT in picture and not project_pictures.removal(picture)
         ]
         if codes:
             found[report_id] = codes
     return found
 
 
-def _entries(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    """The entries under `pictures` of a report, or of its record of them."""
-    return [as_mapping(each) for each in as_list(data.get(notes.PICTURES))]
-
-
-def _kept(part: PartPictures, report_id: str, picture: Mapping[str, Any]) -> Kept:
+def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[str, Any]) -> Kept:
     code = picture[field_pictures.ID].removeprefix(ids.picture_id(report_id, ""))
     seen = picture.get(field_pictures.DESCRIPTION)
     if seen is None:
@@ -136,16 +145,18 @@ def _kept(part: PartPictures, report_id: str, picture: Mapping[str, Any]) -> Kep
         waits = _addressed(seen[form.TO_THE_VIEWER])
     if not ids.is_picture_code(code) or shown not in SHOWN:
         raise ValueError(f"{code}, {shown}")
-    path = part.file(code, picture)
-    image, missing = _image(path, picture[field_pictures.FILE][field_pictures.SHA256])
+    if removed := project_pictures.removal(picture):
+        shown, waits, file, missing = REMOVED, None, None, f"it was {removed}"
+    else:
+        file, missing = _file(part, record, code, picture)
     return Kept(
         code=code,
         kind=picture[field_pictures.FILE][field_pictures.KIND],
         shown=shown,
+        looked_for=one_line(picture[field_pictures.LOOKED_FOR]),
         said=(*(_seen(seen) if seen else ()), *_found(picture)),
         waits=waits,
-        file=f"{part.rel}/{path.name}",
-        image=image,
+        file=file,
         missing=missing,
     )
 
@@ -160,19 +171,35 @@ def _addressed(viewer: Mapping[str, Any]) -> str | None:
     )
 
 
-def _image(path: Path, digest: str) -> tuple[bytes | None, str | None]:
-    """The bytes of the file at `path`, where they are those the look kept, or why there are
-    none."""
-    try:
-        image = path.read_bytes()
-    except OSError:
-        return None, (
-            "its file is not in this checkout, since a report's pictures lie only in the one its "
-            "research ran in"
-        )
-    if field_pictures.digest(image) != digest:
+def _file(
+    part: PartPictures, record: Record, code: str, picture: Mapping[str, Any]
+) -> tuple[File | None, str | None]:
+    """The file of `picture` that holds what the look kept: its copy on this computer, or else the
+    one in the project, where its record places it there. Where neither does, why."""
+    in_project = picture[field_pictures.IN_PROJECT] is True
+    places = [f"{part.rel}/{part.file(code, picture).name}"]
+    if in_project:
+        places.append(project_pictures.file_of(record, code, picture))
+    changed = False
+    for rel in places:
+        try:
+            image = (part.root / rel).read_bytes()
+        except OSError:
+            continue
+        if field_pictures.digest(image) == picture[field_pictures.FILE][field_pictures.SHA256]:
+            return File(rel, image), None
+        changed = True
+    if changed:
         return None, "its file was changed since the look kept it"
-    return image, None
+    if in_project:
+        return None, (
+            "its file is not in this checkout, though its record places it in the project: restore "
+            "it from version control"
+        )
+    return None, (
+        "its file is not in this checkout, since a picture lies only in the one its research ran "
+        "in until it is taken into the project"
+    )
 
 
 def _seen(seen: Mapping[str, Any]) -> list[Said]:
@@ -224,8 +251,12 @@ def _found(picture: Mapping[str, Any]) -> list[Said]:
 
 def _named(names: Sequence[Mapping[str, Any]], unknown: str) -> str:
     """The names given, each with where it came from, or `unknown`."""
-    given = [
-        f"{one_line(each[field_pictures.NAME])}, {_FROM[each[field_pictures.FROM]]}"
-        for each in names
-    ]
+    given = [f"{one_line(each[field_pictures.NAME])}, {_whose(each)}" for each in names]
     return "; ".join(given) or unknown
+
+
+def _whose(name: Mapping[str, Any]) -> str:
+    """Whose word a name is."""
+    if name[field_pictures.FROM] == field_pictures.FROM_PERSON:
+        return f"by the word of {one_line(name['by'])} on {name['on']}"
+    return _FROM[name[field_pictures.FROM]]

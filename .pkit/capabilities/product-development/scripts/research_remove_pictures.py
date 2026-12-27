@@ -10,8 +10,8 @@ remove-pictures <report> --picture <code>... [--person-decided]`: remove picture
 the person's word (DEC-010 point 6): each one's file in the project, its copy on this computer, and
 the page built to look through the report's pictures, which holds copies too. The report's record
 keeps what is said of each, marks who removed it and the day, and never takes it in again; its
-number is never given to another. A removed picture whose file still lies here, as after a merge,
-is taken away again.
+number is never given to another. A removed picture whose file or whose page still lies here, as in
+another checkout, is taken away again.
 
 It says that history keeps what was committed: a file taken away stays in every earlier commit.
 
@@ -28,9 +28,8 @@ from __future__ import annotations
 import argparse
 import sys
 from datetime import date
-from pathlib import Path
 
-from _lib import acting, field_pictures, picture_acts, project_pictures
+from _lib import acting, field_pictures, person_page, picture_acts, project_pictures
 from _lib.acting import Context
 from _lib.picture_acts import Acted, quoted
 
@@ -63,7 +62,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     with picture_acts.acting_on(ctx.root, str(args.report)) as acted:
         codes = acted.named(args.codes)
         kept = [code for code in codes if not acted.pictures[code].get(field_pictures.REMOVED)]
-        files = _files(acted, codes, pages=bool(kept))
+        files = _files(acted, codes)
         if not kept and not files:
             ctx.say(f"{quoted(codes)} of `{acted.report}` is removed already; nothing changed.")
             return
@@ -91,16 +90,20 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         )
 
 
-def _files(acted: Acted, codes: list[str], *, pages: bool) -> list[str]:
-    """Each file that holds one of the pictures `codes` names, in the project and on this computer:
-    its own, and, where `pages` or a copy is left here, each page built from the part's
-    pictures."""
+def _files(acted: Acted, codes: list[str]) -> list[str]:
+    """Each file that may hold one of the pictures `codes` names, in the project and on this
+    computer: its own, and the page built to look through the report's pictures, which holds a copy
+    of each it was built with."""
     root = acted.files.root
-    copies = [acted.part.file(code, acted.pictures[code]) for code in codes]
-    held: list[Path] = [*(root / acted.file(code) for code in codes), *copies]
-    if pages or any(path.is_file() for path in copies):
-        held += sorted(acted.part.folder.glob("*.html"))
-    return [path.relative_to(root).as_posix() for path in held if path.is_file()]
+    held = [
+        *(acted.file(code) for code in codes),
+        *(
+            acted.part.file(code, acted.pictures[code]).relative_to(root).as_posix()
+            for code in codes
+        ),
+        person_page.lies_at(acted.part.rel, acted.report),
+    ]
+    return [rel for rel in held if (root / rel).is_file()]
 
 
 def _gone(files: list[str]) -> str:

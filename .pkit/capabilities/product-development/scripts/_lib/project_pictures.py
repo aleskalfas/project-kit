@@ -11,7 +11,7 @@ from typing import Any
 
 from _lib import field_pictures, ids, layout, notes, picture_rights
 from _lib.model import Holdings, Record
-from _lib.reading import as_list, as_mapping, as_text
+from _lib.reading import as_mapping, as_text
 
 #: The key a record of pictures keeps each yes under that took some in, or none, by their codes.
 GIVEN = "given"
@@ -35,11 +35,6 @@ class Standing:
     there: bool
 
 
-def entries(record: Record) -> list[Mapping[str, Any]]:
-    """The pictures the record of pictures `record` holds."""
-    return [as_mapping(each) for each in as_list(record.data.get(notes.PICTURES))]
-
-
 def code_of(report: str, picture: Mapping[str, Any]) -> str | None:
     """The code of `picture` in `report`, or None where its id is no picture's of that report."""
     code = (as_text(picture.get(field_pictures.ID)) or "").removeprefix(ids.picture_id(report, ""))
@@ -53,13 +48,19 @@ def file_of(record: Record, code: str, picture: Mapping[str, Any]) -> str:
     return f"{layout.pictures_folder(record.rel)}/{field_pictures.file_name(code, kind)}"
 
 
+def removal(picture: Mapping[str, Any]) -> str | None:
+    """That the person removed `picture`, with who did and the day, or None where nobody did."""
+    removed = as_mapping(picture.get(field_pictures.REMOVED))
+    return f"removed by {removed.get('by', '')}, {removed.get('on', '')}" if removed else None
+
+
 def standing(held: Holdings) -> list[Standing]:
     """Each picture a record places in the project, in the order of the records and of each. One of
     another shape than its schema's is the data validation's to find, and is passed over."""
     there = set(held.picture_files)
     found: list[Standing] = []
     for report, record in sorted(held.pictures.items()):
-        for index, picture in enumerate(entries(record)):
+        for index, picture in enumerate(notes.picture_entries(record.data)):
             code = code_of(report, picture)
             kind = as_mapping(picture.get(field_pictures.FILE)).get(field_pictures.KIND)
             if picture.get(field_pictures.IN_PROJECT) is not True or code is None:

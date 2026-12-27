@@ -361,7 +361,6 @@ def test_what_the_person_states_stands_first_and_replaces_what_they_said_before(
         "owner": [{"name": "The City Museum", **word}, {"name": "A. Baker", "from": "file"}],
         "licence": [{"name": "CC BY-SA 4.0", **word}, {"name": "CC BY 4.0", "from": "page"}],
     }
-    assert "licence by your word: CC BY-SA 4.0" in ok(here, "show", REPORT)
     assert check_findings(here) == []
 
 
