@@ -162,15 +162,16 @@ def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[s
     else:
         shown = seen[form.LOOKED_FOR][form.SHOWN]
         waits = _addressed(seen[form.TO_THE_VIEWER])
-    if not ids.is_picture_code(code) or shown not in SHOWN:
-        raise ValueError(f"{code}, {shown}")
+    kind = picture[field_pictures.FILE][field_pictures.KIND]
+    if not ids.is_picture_code(code) or shown not in SHOWN or kind not in field_pictures.SUFFIXES:
+        raise ValueError(f"{code}, {shown}, {kind}")
     if removed := project_pictures.removal(picture):
         shown, waits, file, missing = REMOVED, None, None, f"it was {removed}"
     else:
         file, missing = _file(part, record, code, picture)
     return Kept(
         code=code,
-        kind=picture[field_pictures.FILE][field_pictures.KIND],
+        kind=kind,
         shown=shown,
         looked_for=one_line(picture[field_pictures.LOOKED_FOR]),
         seen=tuple(_seen(seen)) if seen else (),
