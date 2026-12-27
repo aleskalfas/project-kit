@@ -1,5 +1,5 @@
-"""The command's interpreter: the project's own packages as `uv.lock` and their files give them,
-and the members of the workspace they form.
+"""The command's interpreter: the project's own packages as `uv.lock` and their files give
+them.
 """
 
 from __future__ import annotations
@@ -7,7 +7,6 @@ from __future__ import annotations
 import posixpath
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from fnmatch import fnmatchcase
 from typing import Any
 
 from _lib import tables, versions
@@ -38,6 +37,10 @@ class Project:
         return tables.table(self.document, "tool", "uv")
 
     @property
+    def managed(self) -> bool:
+        return self.uv.get("managed") is not False
+
+    @property
     def requires_python(self) -> frozenset[versions.Clause]:
         said = tables.optional_text(tables.table(self.document, "project"), "requires-python")
         return versions.clauses(said or "")
@@ -64,34 +67,3 @@ def grouped(holder: Mapping[str, Any], key: str) -> list[Mapping[str, Any]]:
     """The requirements of every group of the table `key`."""
     groups = tables.table(holder, key)
     return [entry for group in groups for entry in tables.tables(groups, group)]
-
-
-def members(root: Project, documents: Mapping[str, Mapping[str, Any]]) -> set[str]:
-    """The packages of the workspace that `root` gives, itself among them."""
-    workspace = tables.table(root.uv, "workspace")
-    among = [posixpath.normpath(str(p)).split("/") for p in tables.items(workspace, "members")]
-    without = [posixpath.normpath(str(p)) for p in tables.items(workspace, "exclude")]
-    found = {root.name} if root.name else set()
-    for file, document in documents.items():
-        if posixpath.basename(file) != PROJECT:
-            continue
-        project = Project(posixpath.dirname(file), document, [])
-        folder = posixpath.relpath(project.folder or ".", root.folder or ".")
-        if any(fnmatchcase(folder, pattern) for pattern in without):
-            continue
-        if project.name and project.uv.get("managed") is not False:
-            if any(_holds(pattern, folder.split("/")) for pattern in among):
-                found.add(project.name)
-    return found
-
-
-def _holds(pattern: list[str], folder: list[str]) -> bool:
-    """Whether the pattern names the folder, both given part by part. A `**` is any parts, and at
-    the pattern's end at least one."""
-    if not pattern:
-        return not folder
-    if pattern == ["**"]:
-        return bool(folder)
-    if pattern[0] == "**":
-        return any(_holds(pattern[1:], folder[start:]) for start in range(len(folder) + 1))
-    return bool(folder) and fnmatchcase(folder[0], pattern[0]) and _holds(pattern[1:], folder[1:])

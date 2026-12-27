@@ -9,6 +9,7 @@ never takes a list for whole that is not.
 
 from __future__ import annotations
 
+import os
 import posixpath
 import re
 from collections.abc import Mapping
@@ -112,7 +113,7 @@ def answer(data: Mapping[str, Any], located: tools.Located) -> dict[str, Any]:
             "unread": sorted(read.unread, key=lambda u: (u["file"], u["why"])),
             "direct": direct,
             "locked": [entry for lock in read.locks for entry in _locked(lock, read)],
-            "stale": _stale(parsed, read),
+            "stale": _stale(parsed, read, tree),
             "names": [{"name": n, "package": normal(n)} for n in data.get("names") or []],
             "plugins": plugins.declared(packages or [], tree),
             "plugins_unknown": plugins.unknown(pinned, unpinned, packages),
@@ -181,11 +182,23 @@ def _read_documents(parsed: dict[str, dict[str, Any]], read: _Read) -> None:
             read.fail(file, f"it holds a form this command does not read: {exc}")
 
 
-def _stale(parsed: dict[str, dict[str, Any]], read: _Read) -> list[dict[str, str]]:
+def _stale(parsed: dict[str, dict[str, Any]], read: _Read, tree: Path) -> list[dict[str, str]]:
     """Each lock that no longer fits what the files ask for, with why."""
     documents = {file: found["document"] for file, found in parsed.items() if "document" in found}
+    documents |= _linked(documents, read, tree)
     why = {lock.path: lock_fit.why_stale(lock, documents) for lock in read.locks}
     return [{"file": file, "why": said} for file, said in sorted(why.items()) if said]
+
+
+def _linked(documents: dict[str, Any], read: _Read, tree: Path) -> dict[str, Any]:
+    """The document of each package that a lock names in a linked folder, where the tree holds
+    the file itself elsewhere."""
+    root = os.path.realpath(tree)
+    named = {
+        posixpath.normpath(posixpath.join(f, PROJECT)) for k in read.locks for f in k.own.values()
+    }
+    held = {file: os.path.relpath(os.path.realpath(tree / file), root) for file in named}
+    return {file: documents[real] for file, real in held.items() if real in documents}
 
 
 # --- the packages ---------------------------------------------------------------------------

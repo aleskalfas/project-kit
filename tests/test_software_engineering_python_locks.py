@@ -13,19 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.in_process import load
-
-
-def _stale(tree: Path, files: dict[str, str]) -> dict[str, str]:
-    """Each lock of the tree that does not fit, with why."""
-    dependencies, tools = load("software-engineering-python", "dependencies", "tools")
-    for name, text in files.items():
-        (tree / name).parent.mkdir(parents=True, exist_ok=True)
-        (tree / name).write_text(text, encoding="utf-8")
-    data = {"tree": str(tree), "checkouts": [], "environment": None}
-    found = dependencies.answer(data, tools.located(data, tree))["dependencies"]
-    return {entry["file"]: entry["why"] for entry in found["stale"]}
-
+from tests.software_engineering_python_support import stale
 
 # --- uv -------------------------------------------------------------------------------------
 
@@ -163,7 +151,7 @@ def _changed(files: dict[str, str], file: str, was: str, now: str) -> dict[str, 
 def test_a_lock_made_for_what_the_files_still_ask_for_fits(
     tmp_path: Path, file: str, was: str, now: str
 ) -> None:
-    assert _stale(tmp_path, _changed(UV, file, was, now)) == {}
+    assert stale(tmp_path, _changed(UV, file, was, now)) == {}
 
 
 @pytest.mark.parametrize(
@@ -201,7 +189,7 @@ def test_a_lock_made_for_what_the_files_still_ask_for_fits(
 def test_a_lock_uv_would_make_again_is_named(
     tmp_path: Path, file: str, was: str, now: str, named: str
 ) -> None:
-    found = _stale(tmp_path, _changed(UV, file, was, now))
+    found = stale(tmp_path, _changed(UV, file, was, now))
     assert list(found) == ["uv.lock"]
     assert named in found["uv.lock"]
 
@@ -212,8 +200,8 @@ def test_a_lock_of_a_workspace_with_no_project_at_its_root_is_held_to_its_groups
     pyproject = '[dependency-groups]\ndev = ["attrs>=23"]\n[tool.uv.workspace]\nmembers = []\n'
     groups = '[manifest.dependency-groups]\ndev = [{ name = "attrs", specifier = ">=23" }]\n'
     files = {"pyproject.toml": pyproject, "uv.lock": f"version = 1\n\n{groups}"}
-    assert _stale(tmp_path, files) == {}
-    assert list(_stale(tmp_path, _changed(files, "pyproject.toml", ">=23", ">=24"))) == ["uv.lock"]
+    assert stale(tmp_path, files) == {}
+    assert list(stale(tmp_path, _changed(files, "pyproject.toml", ">=23", ">=24"))) == ["uv.lock"]
 
 
 def test_a_build_that_gives_the_requirements_leaves_only_the_files_own_to_compare(
@@ -229,14 +217,14 @@ def test_a_build_that_gives_the_requirements_leaves_only_the_files_own_to_compar
         '[package.metadata.requires-dev]\ndev = [{ name = "attrs" }]\n'
     )
     files = {"pyproject.toml": pyproject, "uv.lock": lock}
-    assert _stale(tmp_path, files) == {}
-    assert list(_stale(tmp_path, _changed(files, "pyproject.toml", "attrs", "attrs>1"))) == [
+    assert stale(tmp_path, files) == {}
+    assert list(stale(tmp_path, _changed(files, "pyproject.toml", "attrs", "attrs>1"))) == [
         "uv.lock"
     ]
 
 
 def test_a_lock_beside_no_projects_file_is_held_to_none(tmp_path: Path) -> None:
-    assert _stale(tmp_path, {"uv.lock": UV_LOCK}) == {}
+    assert stale(tmp_path, {"uv.lock": UV_LOCK}) == {}
 
 
 def _small(
@@ -282,7 +270,7 @@ def _small_lock(
 def test_a_lock_fits_the_versions_of_python_however_uv_writes_them(
     tmp_path: Path, python: str, held: str
 ) -> None:
-    assert _stale(tmp_path, {**_small(python), **_small_lock(held)}) == {}
+    assert stale(tmp_path, {**_small(python), **_small_lock(held)}) == {}
 
 
 @pytest.mark.parametrize(
@@ -300,7 +288,7 @@ def test_a_lock_fits_the_versions_of_python_however_uv_writes_them(
 def test_a_lock_made_for_other_versions_of_python_is_named(
     tmp_path: Path, python: str, held: str
 ) -> None:
-    found = _stale(tmp_path, {**_small(python), **_small_lock(held)})
+    found = stale(tmp_path, {**_small(python), **_small_lock(held)})
     assert found == {"uv.lock": f"it was made for Python {held}"}
 
 
@@ -322,7 +310,7 @@ def test_a_lock_made_for_other_versions_of_python_is_named(
 def test_a_lock_fits_a_requirement_whatever_the_spelling_of_its_versions(
     tmp_path: Path, asked: str, held: str
 ) -> None:
-    assert _stale(tmp_path, {**_small(six=f"six{asked}"), **_small_lock(six=held)}) == {}
+    assert stale(tmp_path, {**_small(six=f"six{asked}"), **_small_lock(six=held)}) == {}
 
 
 @pytest.mark.parametrize(
@@ -342,7 +330,7 @@ def test_a_lock_fits_a_requirement_whatever_the_spelling_of_its_versions(
 def test_a_lock_made_for_other_versions_of_a_requirement_is_named(
     tmp_path: Path, asked: str, held: str
 ) -> None:
-    assert _stale(tmp_path, {**_small(six=f"six{asked}"), **_small_lock(six=held)})
+    assert stale(tmp_path, {**_small(six=f"six{asked}"), **_small_lock(six=held)})
 
 
 LINUX = "sys_platform == 'linux'"
@@ -418,11 +406,11 @@ SETTINGS = [
 def test_a_lock_fits_only_the_setting_it_was_made_under(
     tmp_path: Path, key: str, pyproject: dict[str, str], lock: dict[str, str]
 ) -> None:
-    assert _stale(tmp_path, {**pyproject, **lock}) == {}
+    assert stale(tmp_path, {**pyproject, **lock}) == {}
     why = {"uv.lock": f"it was not made under the `{key}` of [tool.uv]"}
     grouped = GROUPS if key == "conflicts" else ""
-    assert _stale(tmp_path, {**_small(tables=grouped), **lock}) == why
-    assert _stale(tmp_path, {**pyproject, **_small_lock()}) == why
+    assert stale(tmp_path, {**_small(tables=grouped), **lock}) == why
+    assert stale(tmp_path, {**pyproject, **_small_lock()}) == why
 
 
 def test_a_group_that_no_longer_includes_a_side_of_a_conflict_is_named(tmp_path: Path) -> None:
@@ -432,19 +420,19 @@ def test_a_group_that_no_longer_includes_a_side_of_a_conflict_is_named(tmp_path:
         **_small(settings=settings, tables=without),
         **_small_lock(beside=_conflicts("ab", "bc", "bd")),
     }
-    assert "conflicts" in _stale(tmp_path, files)["uv.lock"]
+    assert "conflicts" in stale(tmp_path, files)["uv.lock"]
 
 
 def test_an_environment_every_version_of_python_meets_is_held_as_an_empty_list(
     tmp_path: Path,
 ) -> None:
     pyproject = _small(settings="environments = [\"python_version >= '3.8'\"]")
-    assert _stale(tmp_path, {**pyproject, **_small_lock(beside="supported-markers = []")}) == {}
+    assert stale(tmp_path, {**pyproject, **_small_lock(beside="supported-markers = []")}) == {}
 
 
 def test_metadata_of_a_package_the_lock_does_not_hold_changes_nothing(tmp_path: Path) -> None:
     pyproject = _small(tables="[[tool.uv.dependency-metadata]]\n" + METADATA.format("idna", "3"))
-    assert _stale(tmp_path, {**pyproject, **_small_lock()}) == {}
+    assert stale(tmp_path, {**pyproject, **_small_lock()}) == {}
 
 
 @pytest.mark.parametrize(
@@ -460,7 +448,7 @@ def test_a_lock_from_an_index_is_named_only_where_the_files_give_others(
     tmp_path: Path, settings: str, fits: bool
 ) -> None:
     lock = _changed(_small_lock(), "uv.lock", "pypi.org", "mirror.example")
-    assert (_stale(tmp_path, {**_small(settings=settings), **lock}) == {}) is fits
+    assert (stale(tmp_path, {**_small(settings=settings), **lock}) == {}) is fits
 
 
 @pytest.mark.parametrize(
@@ -483,9 +471,9 @@ def test_a_lock_fits_only_the_members_the_workspace_has(
     projects["p/not/pyproject.toml"] = '[project]\nname = "un"\n[tool.uv]\nmanaged = false\n'
     root = _small(tables=f"[tool.uv.workspace]\n{workspace}")
     lock = _small_lock(manifest=f"members = {held}".replace("'", '"') if held else "")
-    assert _stale(tmp_path, {**root, **projects, **lock}) == {}
+    assert stale(tmp_path, {**root, **projects, **lock}) == {}
     fewer = _small_lock(manifest=f"members = {[*held, 'gone']}".replace("'", '"'))
-    assert "gone" in _stale(tmp_path, {**root, **projects, **fewer})["uv.lock"]
+    assert "gone" in stale(tmp_path, {**root, **projects, **fewer})["uv.lock"]
 
 
 # --- Poetry and PDM, by the hash each version of the tool wrote ------------------------------
@@ -596,6 +584,6 @@ def test_a_lock_fits_by_the_hash_of_what_it_was_made_for(
     tmp_path: Path, lock: str, pyproject: str, text: str
 ) -> None:
     files = {"pyproject.toml": pyproject, lock: text}
-    assert _stale(tmp_path, files) == {}
-    assert list(_stale(tmp_path, _changed(files, "pyproject.toml", "idna", "idnaa"))) == [lock]
-    assert list(_stale(tmp_path, _changed(files, lock, "hash", "hash-of-none"))) == [lock]
+    assert stale(tmp_path, files) == {}
+    assert list(stale(tmp_path, _changed(files, "pyproject.toml", "idna", "idnaa"))) == [lock]
+    assert list(stale(tmp_path, _changed(files, lock, "hash", "hash-of-none"))) == [lock]

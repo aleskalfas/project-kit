@@ -8,7 +8,7 @@ is not what the lock pins. What the README names as not compared is left aside h
 from __future__ import annotations
 
 import posixpath
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from _lib import tables, uv_project, uv_settings, versions
@@ -17,6 +17,7 @@ from _lib.locks import Lock
 from _lib.names import normal
 from _lib.uv_project import Project
 from _lib.uv_sources import Asked, Given, Sources, index_address, recorded
+from _lib.uv_workspace import READINGS, Workspaces
 
 #: Each list of `[tool.uv]` that bounds every package, by the lock's key for it.
 _BOUNDS = {
@@ -31,9 +32,19 @@ _Where = tuple[str, str]
 
 def differences(
     lock: Lock, made: Mapping[str, Any], documents: Mapping[str, Mapping[str, Any]]
-) -> Iterator[str]:
+) -> list[str]:
     """Each way the lock, whose document is `made`, does not fit the files, by path, in
-    `documents`."""
+    `documents`. It fits where it does as any release of uv reads the workspaces."""
+    found: list[list[str]] = []
+    for reading in READINGS:
+        found.append(list(_differences(lock, made, Workspaces(documents, reading))))
+        if not found[-1]:
+            return []
+    return found[0]
+
+
+def _differences(lock: Lock, made: Mapping[str, Any], workspaces: Workspaces) -> Iterator[str]:
+    documents = workspaces.documents
     root = documents.get(posixpath.join(lock.folder, PROJECT), {})
     named = tables.optional_text(tables.table(root, "project"), "name")
     if named is not None and normal(named) not in lock.own:
@@ -47,12 +58,11 @@ def differences(
     own = Project(lock.folder, root, [])
     # The lock lists the members only where there are more than the root.
     workspace = {normal(str(name)) for name in tables.items(manifest, "members")}
-    joined = uv_project.members(own, documents) ^ (workspace or {own.name} - {""})
+    joined = workspaces.members(own) ^ (workspace or {own.name} - {""})
     if joined:
         yield f"it was not made for the workspace's members now: {', '.join(sorted(joined))}"
     for project in projects:
-        # A member of the workspace takes the root's sources, its own over them.
-        sources = _sources([own, project] if project.name in workspace else [project], lock)
+        sources = _sources(workspaces.givers(project), lock)
         packages = _differing(project, sources, lock.folder)
         if packages:
             yield f"it was not made for what {project.file} asks of {', '.join(packages)}"
@@ -61,7 +71,8 @@ def differences(
     yield from _python(sharing, made)
     for key in uv_settings.differing(own, sharing, lock, made):
         yield f"it was not made under the `{key}` of [tool.uv]"
-    taken = uv_settings.elsewhere(own, projects, lock)
+    givers = [giver for project in projects for giver in workspaces.givers(project)]
+    taken = uv_settings.elsewhere(own, givers, lock)
     if taken is not None:
         yield f"it takes {taken}, where the files do not have uv look"
 
@@ -79,7 +90,7 @@ def _sources(projects: list[Project], lock: Lock) -> Sources:
         for index in tables.tables(project.uv, "index"):
             if "name" in index:
                 indexes[tables.text(index, "name")] = index_address(tables.text(index, "url"))
-    return Sources(given, indexes, lock.own)
+    return Sources(given, indexes, lock.own, lock.folder)
 
 
 def _asks(project: Project) -> Iterator[tuple[str, _Where | None]]:
@@ -122,8 +133,14 @@ def _unlike(
         must |= needed
         may |= allowed
     held = set(made_for)
-    unlike = (must - held) | (held - must - may if whole else set())
-    return sorted({asked.package for asked in unlike})
+    missing = _unmatched(must - held, held)
+    beyond = _unmatched(held - must - may, must | may) if whole else set[Asked]()
+    return sorted({asked.package for asked in missing | beyond})
+
+
+def _unmatched(some: set[Asked], others: Iterable[Asked]) -> set[Asked]:
+    """Those of `some` that none of `others` asks for in another form."""
+    return {asked for asked in some if not any(asked.matches(other) for other in others)}
 
 
 def _bounds(root: Project, sources: Sources, manifest: Mapping[str, Any]) -> Iterator[str]:

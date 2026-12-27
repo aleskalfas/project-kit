@@ -12,7 +12,7 @@ from _lib import requirements, tables, versions
 from _lib.locks import PYPI, REGISTRY, Lock
 from _lib.names import normal
 from _lib.uv_project import Project
-from _lib.uv_sources import index_address
+from _lib.uv_sources import index_address, same_place
 
 #: Each mode, with the lock's key for it and the one in force unsaid.
 _MODES = {
@@ -165,16 +165,17 @@ def _including(groups: Mapping[str, Any]) -> dict[str, set[str]]:
 # --- indexes --------------------------------------------------------------------------------
 
 
-def elsewhere(root: Project, projects: Collection[Project], lock: Lock) -> str | None:
+def elsewhere(root: Project, givers: Collection[Project], lock: Lock) -> str | None:
     """A package the lock takes from an index uv would not look for it in, with that index:
-    PyPI, where the root replaces it, or one the files do not name. Where the root names
-    none, uv keeps whichever the lock holds."""
+    PyPI, where the root replaces it, or one that neither the root nor the `givers`, whose
+    sources its packages take, name. Where the root names none, uv keeps whichever the lock
+    holds."""
     if not any(root.uv.get(key) for key in ("index", "index-url", *_LISTS)):
         return None
     known = set() if _replaces_pypi(root.uv) else {PYPI}
     explicit: set[str] = set()
     placed: set[str] = set()
-    for uv in (project.uv for project in [root, *projects]):
+    for uv in (project.uv for project in [root, *givers]):
         for index in tables.tables(uv, "index"):
             only = index.get("explicit") is True
             (explicit if only else known).add(index_address(tables.text(index, "url")))
@@ -184,12 +185,16 @@ def elsewhere(root: Project, projects: Collection[Project], lock: Lock) -> str |
         placed.update(normal(name) for name in tables.table(uv, "sources"))
     for p in lock.pinned:
         address = index_address(p.address or "")
-        if p.kind != REGISTRY or address in known:
+        if p.kind != REGISTRY or _among(address, known):
             continue
         # uv looks in an explicit index only for a package whose source names it.
-        if address not in explicit or p.package not in placed:
+        if not _among(address, explicit) or p.package not in placed:
             return f"{p.package} from {address}"
     return None
+
+
+def _among(address: str, indexes: set[str]) -> bool:
+    return any(same_place(address, index) for index in indexes)
 
 
 def _replaces_pypi(uv: Mapping[str, Any]) -> bool:

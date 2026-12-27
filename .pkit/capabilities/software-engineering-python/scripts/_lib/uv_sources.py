@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import posixpath
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import unquote, urlsplit, urlunsplit
 
@@ -22,6 +22,9 @@ _STATE = ("rev", "tag", "branch", "subdirectory")
 #: The keys of a lock's requirement that name a place on the machine's own disk.
 _LOCAL = (PATH, "directory", "editable", "virtual")
 
+#: What uv puts the lock's folder in place of, in an address.
+_LOCK_FOLDER = "${PROJECT_ROOT}"
+
 
 @dataclass(frozen=True)
 class Asked:
@@ -35,10 +38,31 @@ class Asked:
     state: frozenset[str] = frozenset()
     versions: frozenset[versions.Clause] = frozenset()
 
+    def matches(self, other: Asked) -> bool:
+        """Whether both ask for one thing, though they may give its place on the disk in two
+        forms."""
+        if self.kind not in (PATH, REGISTRY) or self.address is None or other.address is None:
+            return self == other
+        alike = replace(self, address=other.address) == other
+        return alike and same_place(self.address, other.address)
+
 
 def index_address(url: str) -> str:
-    """An index's address, less the user it may name and the slash at its end."""
-    return _address(url)[0].rstrip("/")
+    """An index's address, less the user it may name and the slash at its end. uv takes one
+    that is a path from the lock's folder, whichever file gives it."""
+    address = _address(url)[0].rstrip("/")
+    return address if "://" in address else posixpath.normpath(address)
+
+
+def same_place(one: str, other: str) -> bool:
+    """Whether two addresses are one place. A whole path is another on each machine, so where
+    one of two places on the disk is given by it, only the names of the two are compared."""
+    if one == other:
+        return True
+    if any("://" in place and not place.startswith("file:") for place in (one, other)):
+        return False
+    whole = any(place.startswith(("/", "file:")) for place in (one, other))
+    return whole and unquote(posixpath.basename(one)) == unquote(posixpath.basename(other))
 
 
 def _address(url: str) -> tuple[str, frozenset[str]]:
@@ -93,18 +117,20 @@ Given = tuple[str, Mapping[str, Any]]
 class Sources:
     """What the files say of where one project's packages are taken from: `given`, the sources
     of each package, each with the folder of the file that gives it; `indexes`, each index's
-    address by its name; and `members`, the folder of each of the lock's own packages."""
+    address by its name; `members`, the folder of each of the lock's own packages; and
+    `folder`, the lock's."""
 
     given: Mapping[str, list[Given]]
     indexes: Mapping[str, str]
     members: Mapping[str, str]
+    folder: str
 
     def asked(self, text: str, where: tuple[str, str] | None) -> tuple[set[Asked], set[Asked]]:
         """What a lock made for the requirement `text` must hold, and what it may hold.
         `where` is the extra or the group that asks for it, as `("extra", "excel")`."""
         requirement = requirements.read(text)
         if requirement.address is not None:
-            must = {_direct(requirement, requirement.address)}
+            must = {_direct(requirement, requirement.address, self.folder)}
             return must, must
         given = self.given.get(requirement.package, [])
         plain = {_plain(requirement)}
@@ -141,8 +167,21 @@ def _applies(source: Mapping[str, Any], where: tuple[str, str] | None) -> bool:
     return not named or where in named
 
 
-def _direct(requirement: Requirement, address: str) -> Asked:
+def _on_disk(address: str) -> str | None:
+    """The path of an address on the machine's own disk, from the lock's folder where it names
+    that, and otherwise whole. None for any other address."""
+    if "://" in address and not address.startswith("file:"):
+        return None
+    _, named, rest = address.partition(_LOCK_FOLDER)
+    path = unquote(urlsplit(rest if named else address).path)
+    return path.lstrip("/") if named else path
+
+
+def _direct(requirement: Requirement, address: str, folder: str) -> Asked:
     """A requirement that gives its own address, a git one's state after its `@`."""
+    path = _on_disk(address)
+    if path is not None:
+        return _local(requirement, folder, path)
     if not address.startswith("git+"):
         return _remote(requirement, URL, address, {})
     parts = urlsplit(address[len("git+") :])
