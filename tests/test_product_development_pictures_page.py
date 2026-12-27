@@ -149,6 +149,7 @@ def here(bare: World) -> World:
 def page_of(here: World) -> str:
     """The page the command builds."""
     ok(here, "research_show_pictures", REPORT, "--no-open")
+    assert (here.root / PAGE).is_file(), f"`{PAGE}` was not written"
     return (here.root / PAGE).read_text(encoding="utf-8")
 
 
@@ -330,7 +331,8 @@ def test_status_lists_the_pictures_nobody_looked_at_under_their_exploration(here
     assert line in ok(here, "status")
 
 
-def test_status_lists_none_where_each_was_looked_at(here: World) -> None:
+def test_status_stops_listing_them_once_none_is_kept(here: World) -> None:
+    assert "not looked at" in ok(here, "status")
     record = here.read(RECORD)
     record["pictures"] = [each for each in record["pictures"] if "description" in each]
     write(here.root, RECORD, record)
