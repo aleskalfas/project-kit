@@ -32,16 +32,23 @@ WORDS = (
     *("--purpose", "To decide how the counter looks"),
 )
 
-#: What the viewer says of a picture that shows what was looked for.
+#: What a look keeps of a picture that shows what was looked for.
 SEEN: dict[str, Any] = {
+    "title": "Chrome lever with a wooden handle",
     "visible": "A chrome lever with a wooden handle, close up.",
     "lettering": "SHUT THE STEAM FIRST",
     "to-the-viewer": {"any": False, "asks": None},
     "kind": "photograph",
-    "things": [{"name": "brewing lever", "known": "seen", "sure": "sure"}],
+    "things": [{"name": "Brewing lever", "known": "seen", "sure": "sure", "at": [[420, 380]]}],
     "against-caption": {"fit": "fits", "why": "The lever is the main thing."},
     "against-looked-for": {"shown": "clearly", "why": "The whole handle is in view."},
 }
+
+#: The width and the height, in pixels, of each picture the site gives.
+SIZE = (60, 40)
+
+#: What the viewer answers for that of a picture of this size, its point in pixels.
+SAID: dict[str, Any] = {**SEEN, "things": [{**SEEN["things"][0], "at": [[25.2, 15.2]]}]}
 
 #: How the backbone says that a looking run finished with nothing held against it.
 FINISHED: dict[str, Any] = {
@@ -90,8 +97,8 @@ class Viewer:
 
 
 def finished(**changed: Any) -> dict[str, Any]:
-    """A run that finished with the viewer's answer `SEEN`, some of it `changed`."""
-    return {**FINISHED, "output": json.dumps({**SEEN, **changed})}
+    """A run that finished with the viewer's answer `SAID`, some of it `changed`."""
+    return {**FINISHED, "output": json.dumps({**SAID, **changed})}
 
 
 @pd.set_up_once

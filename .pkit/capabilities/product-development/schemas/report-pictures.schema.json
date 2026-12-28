@@ -288,6 +288,13 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "title": {
+          "description": "A few words that say which picture this is (DEC-013 point 1). One kept before that record has none.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "\\S"
+        },
         "visible": {
           "description": "What is visible, in plain words.",
           "type": "string",
@@ -345,7 +352,7 @@
           ]
         },
         "things": {
-          "description": "What it shows: each thing named, with how the viewer knows it, and how sure it is.",
+          "description": "What it shows: each thing named, with how the viewer knows it, how sure it is, and where it lies.",
           "type": "array",
           "maxItems": 12,
           "items": {
@@ -377,6 +384,21 @@
                   "fairly",
                   "guess"
                 ]
+              },
+              "at": {
+                "description": "Where it lies: a point on it for each place it is at, across and down, in thousandths of the picture from its left and its top edge (DEC-013 point 1). None where the viewer could not tell. Only an agent's pointing: nothing is measured from it.",
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  }
+                }
               }
             }
           }

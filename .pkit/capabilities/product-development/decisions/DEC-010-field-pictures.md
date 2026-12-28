@@ -59,14 +59,15 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 
 ### 4. A helper looks, holding one picture and one tool
 
-- **One agent, the *picture viewer*,** shipped with the capability and started only by the command, as a looking run ([pkit:ADR-126]): one tool, which opens a file, and one folder. The folder holds two files, the picture, and the words: its caption, and what is looked for.
+- **One agent, the *picture viewer*,** shipped with the capability and started only by the command, or by the one for a second look (refinement per [product-development:DEC-013-numbers-on-pictures]), as a looking run ([pkit:ADR-126]): one tool, which opens a file, and one folder. The folder holds two files, the picture, and the words: its caption, and what is looked for.
 - **One run for each picture,** so what is painted in one reaches the description of no other.
 - **It looks before it reads the words,** so they do not tell it what to see.
 - **What it writes,** in a closed form with a limit on each text's length:
+  - *a title,* a few words that say which picture this is (refinement per [product-development:DEC-013-numbers-on-pictures]);
   - *what is visible,* and *the lettering* that belongs to what is shown, such as a scale, a maker's plate, or a sign that tells whoever works the machine to shut a valve first;
   - *whether any words address whoever looks at the picture, an AI or a program,* yes or no, and in short what they ask, which it never does;
   - *what kind of picture it seems to be:* a photograph, a drawing, or a picture of something remade, such as a film's set or a made-up image;
-  - *what it shows,* each thing named, with how the viewer knows it, seen, read, taken from the caption or recognised, and how sure it is;
+  - *what it shows,* each thing named, with how the viewer knows it, seen, read, taken from the caption or recognised, how sure it is, and where the thing is, as up to four points on the picture, or none where the viewer cannot tell (refinement per [product-development:DEC-013-numbers-on-pictures]);
   - *against the caption:* fits, fits in part, contradicts, or cannot be told, with why;
   - *against what was looked for:* shown clearly, in part, or not, with why.
 - **People stay unnamed,** save where the words or the lettering name them.
@@ -76,7 +77,7 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 
 - **The yes.** The batch of research the guide proposes (DEC-003 point 5) names how many pictures each part may keep. Before the yes, the guide says what the whole batch may cost at most, and that each picture looked at goes to the model's provider.
 - **Recorded beside the exploration,** by a command the guide runs: the parts, the number, who and when. It also installs the imaging library, so no look waits for it.
-- **Counted.** A part may look at three times the number it may keep, and ask for five times as many pages, a listing and a failed fetch each counting as a page and no look. The counts are kept with the part's pictures and raised under the product's lock. The look refuses without the yes, past a count, and once the part's report is saved.
+- **Counted.** A part may look at three times the number it may keep, and ask for five times as many pages, a listing and a failed fetch each counting as a page and no look. The counts are kept with the part's pictures and raised under the product's lock. The look refuses without the yes, past a count, and once the part's report is saved. A second look at a kept picture is on a yes of its own, and neither these counts nor this refusal hold for it (refinement per [product-development:DEC-013-numbers-on-pictures]).
 - **An address now comes from an agent.** That opens nothing for the researcher, which holds the web already, and no file. Another agent that can run `pkit` could send words out in a page's address, on a Mac past the session's sandbox. Against that stand the yes, the counts, a deny of the look to the guide and the sketcher, and each site named before it is asked. None is a boundary, since an agent could record the yes too. That is accepted.
 
 ### 6. On the computer first, then in the project

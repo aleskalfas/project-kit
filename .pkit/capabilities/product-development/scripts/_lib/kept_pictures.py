@@ -8,15 +8,16 @@ same. It writes nothing."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from _lib import field_pictures, ids, notes, project_pictures
+from _lib import field_pictures, ids, notes, picture_things, project_pictures
 from _lib import picture_description as form
 from _lib.model import Holdings, Record
 from _lib.note_document import CODE
 from _lib.part_pictures import PartPictures
+from _lib.picture_things import Thing
 from _lib.plain_text import one_line
 from _lib.writes import Refused
 
@@ -29,13 +30,9 @@ REMOVED = "removed"
 #: How a picture may show what was looked for, in the order the pictures are told in.
 SHOWN = ("clearly", "in-part", UNSEEN, "not", REMOVED)
 
-_KNOWN = {
-    "seen": "seen",
-    "read": "read on it",
-    "caption": "taken from the caption",
-    "recognised": "recognised",
-}
-_SURE = {"sure": "sure", "fairly": "fairly sure", "guess": "a guess"}
+#: What stands before the things an agent named in a picture.
+_NAMES = "The agent names in it"
+
 _KIND = {
     "photograph": "a photograph",
     "drawing": "a drawing",
@@ -58,17 +55,6 @@ class Said:
 
 
 @dataclass(frozen=True)
-class Thing:
-    """One thing the agent that looked names in a picture: its name; how the agent knows it and how
-    sure it is, where that is not simply that it saw it, empty where it is; and whether it is
-    clearly there. What only the caption tells, and a guess, are not."""
-
-    name: str
-    how: str
-    clear: bool
-
-
-@dataclass(frozen=True)
 class Against:
     """A picture against what was looked for, by the agent that looked: how it shows it, which
     stands whatever became of the picture since, and why."""
@@ -79,11 +65,13 @@ class Against:
 
 @dataclass(frozen=True)
 class File:
-    """A picture's file, as the look kept it: where it lies, relative to the project root, and its
-    bytes."""
+    """A picture's file, as the look kept it: where it lies, relative to the project root, its
+    bytes, and how wide and how high it is, in pixels."""
 
     rel: str
     image: bytes
+    width: int
+    height: int
 
 
 @dataclass(frozen=True)
@@ -93,7 +81,9 @@ class Kept:
     else that is said of it; why the guide waits for the person's word before it opens it, None
     where it need not; and its file, or why there is none to open. Some of what is said stands
     apart too: the things in it and how it stands against what was looked for, none where nobody
-    looked, and its caption, its page, its licence and its owner."""
+    looked, the title the agent that looked gave it, None where it gave none, and its caption, its
+    page, its licence and its owner. What was `seen` holds no thing's number, since it may be
+    written down."""
 
     code: str
     kind: str
@@ -104,6 +94,7 @@ class Kept:
     waits: str | None
     file: File | None
     missing: str | None
+    title: str | None
     things: tuple[Thing, ...]
     against: Against | None
     caption: Said
@@ -113,8 +104,12 @@ class Kept:
 
     @property
     def said(self) -> tuple[Said, ...]:
-        """All that is said of it."""
-        return (*self.seen, *self.found)
+        """All that is said of it, each thing an agent named after its number, where it has one."""
+        numbered = picture_things.told(self.things, numbered=True)
+        seen = (
+            replace(each, words=numbered) if each.what == _NAMES else each for each in self.seen
+        )
+        return (*seen, *self.found)
 
 
 def of_report(root: Path, held: Holdings, report_id: str) -> tuple[Kept, ...]:
@@ -197,18 +192,21 @@ def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[s
         shown, waits, file, missing = REMOVED, None, None, f"it was {removed}"
     else:
         file, missing = _file(part, record, code, picture)
+    title = seen.get(form.TITLE) if seen else None
+    things = picture_things.of(seen) if seen else ()
     caption, page, licence = _caption(picture), _page(picture), _licence(picture)
     return Kept(
         code=code,
         kind=kind,
         shown=shown,
         looked_for=one_line(picture[field_pictures.LOOKED_FOR]),
-        seen=tuple(_seen(seen)) if seen else (),
+        seen=tuple(_seen(seen, things)) if seen else (),
         found=tuple(_found(picture, caption, page, licence)),
         waits=waits,
         file=file,
         missing=missing,
-        things=tuple(_thing(each) for each in seen[form.THINGS]) if seen else (),
+        title=one_line(title) if title else None,
+        things=things,
         against=_against(seen[form.LOOKED_FOR]) if seen else None,
         caption=caption,
         page=page,
@@ -242,8 +240,9 @@ def _file(
             image = (part.root / rel).read_bytes()
         except OSError:
             continue
-        if field_pictures.digest(image) == picture[field_pictures.FILE][field_pictures.SHA256]:
-            return File(rel, image), None
+        kept = picture[field_pictures.FILE]
+        if field_pictures.digest(image) == kept[field_pictures.SHA256]:
+            return File(rel, image, int(kept["width"]), int(kept["height"])), None
         changed = True
     if changed:
         return None, "its file was changed since the look kept it"
@@ -258,16 +257,14 @@ def _file(
     )
 
 
-def _seen(seen: Mapping[str, Any]) -> list[Said]:
+def _seen(seen: Mapping[str, Any], things: Sequence[Thing]) -> list[Said]:
     """What the agent that looked says of the picture."""
     looked_for, caption = seen[form.LOOKED_FOR], seen[form.CAPTION]
     said = [Said("An agent saw", one_line(seen[form.VISIBLE]))]
-    if things := seen[form.THINGS]:
-        named = "; ".join(
-            f"{one_line(each[form.NAME])} ({_KNOWN[each[form.KNOWN]]}, {_SURE[each[form.SURE]]})"
-            for each in things
-        )
-        said.append(Said("The agent names in it", named))
+    if title := seen.get(form.TITLE):
+        said.append(Said("The agent's title for it", one_line(title)))
+    if things:
+        said.append(Said(_NAMES, picture_things.told(things, numbered=False)))
     if lettering := seen[form.LETTERING]:
         said.append(Said("The agent read on it", one_line(lettering)))
     return [
@@ -282,15 +279,6 @@ def _seen(seen: Mapping[str, Any]) -> list[Said]:
         ),
         Said("The agent takes it for", _KIND[seen[form.KIND]]),
     ]
-
-
-def _thing(thing: Mapping[str, Any]) -> Thing:
-    known, sure = thing[form.KNOWN], thing[form.SURE]
-    how = [_KNOWN[known]] if known != "seen" else []
-    if sure != "sure":
-        how.append(_SURE[sure])
-    clear = known != "caption" and sure != "guess"
-    return Thing(one_line(thing[form.NAME]), ", ".join(how), clear)
 
 
 def _against(looked_for: Mapping[str, Any]) -> Against:

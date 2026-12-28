@@ -27,9 +27,11 @@ _ABOUT = (
     "the computer its research ran on, where removing that checkout removes it, and in any "
     "conversation it or this page was sent to. This page is never in the project. The "
     "pictures are here to study. What a picture's page says of a licence may be that of its text "
-    "alone. A picture's short name is the start of what an agent saw in it or, where nobody "
-    "looked, of its page's words."
+    "alone. A picture's title is by the agent that looked at it or, where it gave none, the start "
+    "of what it saw or, where nobody looked, of its page's words. A number stands where that agent "
+    "pointed. It says where to look, and nothing is measured from it."
 )
+_NUMBERS = " Tap a number to find its line, or a line to find its number."
 
 
 def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str], folder: str) -> str:
@@ -41,7 +43,7 @@ def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str], 
         f'<p class="soft">The pictures of the report {text(note.get("id"))}, saved on '
         f"{text(note.get('on'))}</p>",
         f'<h1 dir="auto">{question}</h1>',
-        f'<p class="soft">{_counted(kept)}{_DATA}</p>',
+        f'<p class="soft">{_counted(kept)}{_DATA}{_numbers(kept)}</p>',
         f'<details class="soft"><summary>{_FOLDED}</summary><p>{escape(_ABOUT)}</p></details>',
     ]
     main: list[str] = []
@@ -64,6 +66,12 @@ def _counted(kept: Sequence[Kept]) -> str:
         return ""
     many = "1 picture" if len(kept) == 1 else f"{len(kept)} pictures"
     return f"{many}, each with how far it shows what was looked for. "
+
+
+def _numbers(kept: Sequence[Kept]) -> str:
+    """What the numbers are for, where a picture shows any."""
+    shown = any(thing.number for each in kept if each.file for thing in each.things)
+    return _NUMBERS if shown else ""
 
 
 def _told(note: Mapping[str, Any], picture: Kept, pages: Mapping[str, str]) -> list[str]:

@@ -59,8 +59,10 @@ class LookLimits:
     asks for, how many a listing of a page holds, and with how many characters of each one's words;
     how long a look has, in seconds, the least it is started with, how much of the call's time is
     kept for its ending, and how long past the call's time it is still waited for; what one costs at
-    most, in US cents; the longer side, in pixels, up to which a picture is `small`; and the most
-    characters of each text of a description, by its key, and the most things it names."""
+    most, in US cents; the longer side, in pixels, up to which a picture is `small`; the longer side
+    and the number of pixels up to which a picture is shown to the viewer as it is; and the most
+    characters of each text of a description, by its key, the most things it names, and the most
+    points each is given."""
 
     looks: int
     pages: int
@@ -73,14 +75,20 @@ class LookLimits:
     late: int
     cents: float
     small: int
+    shown_side: int
+    shown_pixels: int
     texts: Mapping[str, int]
     things: int
+    points: int
 
 
 def read_looks() -> LookLimits:
     """The limits of a look as the capability ships them."""
     data = as_mapping(read_yaml(LIMITS))
-    counted, look, described = (as_mapping(data[key]) for key in ("counted", "look", "description"))
+    counted, look, shown, described = (
+        as_mapping(data[key]) for key in ("counted", "look", "shown", "description")
+    )
+    counts = {key: int(described[key]) for key in ("things", "points")}
     return LookLimits(
         looks=int(counted["looks-for-each-kept"]),
         pages=int(counted["pages-for-each-kept"]),
@@ -93,6 +101,8 @@ def read_looks() -> LookLimits:
         late=int(look["late-seconds"]),
         cents=float(look["cents"]),
         small=int(look["small-side"]),
-        texts={key: int(most) for key, most in described.items() if key != "things"},
-        things=int(described["things"]),
+        shown_side=int(shown["longer-side"]),
+        shown_pixels=round(shown["megapixels"] * _MILLION),
+        texts={key: int(most) for key, most in described.items() if key not in counts},
+        **counts,
     )

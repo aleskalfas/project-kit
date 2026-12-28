@@ -31,7 +31,8 @@ details p{max-width:90ch;margin-top:8px}
 .picture:target{border-color:var(--accent)}
 .picture header p{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:4px}
 .picture figure{margin:0 -16px}
-.picture figure img{display:block;width:100%;max-height:94vh;object-fit:contain}
+.shown{position:relative;isolation:isolate;width:min(100%,calc(94vh*var(--width)/var(--height)));margin:0 auto}
+.shown img{display:block;width:100%;height:auto}
 .picture figure p{margin:6px 16px 0;font-size:14px}
 .gone{padding:40px 24px;background:#f1f1ee;color:var(--warn);text-align:center}
 .picture .waits{display:block;margin-top:12px;padding:8px 12px;border-left:4px solid var(--warn);color:var(--warn)}
@@ -43,6 +44,28 @@ details p{max-width:90ch;margin-top:8px}
 .things li+li{border-top:1px solid #eceef1}
 .things b{display:block;font-weight:600}
 .things span{color:var(--soft);font-size:15px}
+.numbered li{padding:0}
+.row{display:flex;gap:10px;padding:9px 0;color:inherit;text-decoration:none}
+.words{min-width:0}
+.things .row,.things .words{color:inherit;font-size:inherit}
+.number,.no-number{flex:none;width:1.9em;height:1.9em;font-size:14px}
+.number{display:flex;align-items:center;justify-content:center;border:2px solid #fff;border-radius:50%;background:var(--accent);font-weight:700;line-height:1}
+.number,.things .number{color:#fff}
+.things .number,.things .no-number{font-size:14px}
+.number.unsure{background:var(--part)}
+.numbered li:target{background:#fff3c4;box-shadow:0 0 0 6px #fff3c4;border-radius:4px;scroll-margin-top:16px}
+
+/* The numbers over a picture. Each place's part covers the picture, so a line that leads to it
+brings the whole picture into view. A finger has more room than a number shows, under every number,
+so that no number loses its middle to the room of the next. */
+.shown img{position:relative;z-index:-2}
+.places{position:absolute;inset:0;scroll-margin-top:16px;pointer-events:none}
+.places .number{position:absolute;left:clamp(1em,var(--across),100% - 1em);top:clamp(1em,var(--down),100% - 1em);margin:-.95em 0 0 -.95em;box-shadow:0 0 0 1px #0006;text-decoration:none;pointer-events:auto}
+.places .unsure{border-style:dashed}
+.places .number::after{content:"";position:absolute;inset:-11px;z-index:-1}
+.places:target .number{z-index:1;background:#ffd400;color:#000;transform:scale(1.35)}
+.places:target .number::after{content:none}
+
 .said details{font-size:15px}
 .said>details{padding-top:12px;border-top:1px solid var(--line)}
 .told+details .told{margin-top:8px}
@@ -55,5 +78,7 @@ main>h2+ul{padding-left:20px}
 .picture{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);column-gap:28px;padding:22px;align-items:start}
 .picture header{grid-column:1/-1}
 .picture figure{margin:0}
+.picture figure.numbered{position:sticky;top:16px}
+.numbered li:target{scroll-margin-top:40vh}
 .picture figure p{margin-left:0}
 }

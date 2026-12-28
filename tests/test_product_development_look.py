@@ -27,6 +27,7 @@ from tests.product_development_viewer import (
     PART,
     PICTURES,
     REPORT,
+    SEEN,
     YES,
     Handed,
     Viewer,
@@ -134,7 +135,7 @@ def test_a_picture_is_taken_and_looked_at_and_kept_under_a_code(
 ) -> None:
     done = look(here, pictures=[wanted()])
     assert done.code == 0, done.err
-    for said in ("pic-001: what was looked for is shown clearly", "brewing lever (seen, sure)"):
+    for said in ("pic-001: what was looked for is shown clearly", "Brewing lever (seen, sure)"):
         assert said in done.out
     assert "visible: A chrome lever with a wooden handle" in done.out
     assert "it fits its caption" in done.out
@@ -144,6 +145,8 @@ def test_a_picture_is_taken_and_looked_at_and_kept_under_a_code(
     assert handed.argv[-2:] == ["--", "product-picture-viewer"]
     assert kept_files(here) == ["pic-001.png"]
     assert (here.root / PICTURES / "pic-001.png").read_bytes() == handed.files["picture.png"]
+    assert "60 pixels wide and 40 high" in handed.brief
+    assert ledger(here)["pictures"]["pic-001"]["description"] == SEEN
     assert not (here.root / DOCUMENTS / "look.yaml").exists()
 
 
@@ -559,7 +562,7 @@ def test_the_yes_is_the_persons_and_says_what_it_may_cost(here: World) -> None:
     more = ("research_allow_pictures", EXPLORATION, "--part", "sold", "--part", "worked")
     asked = here.run(*more, "--keep", "20")
     assert asked.code == 3
-    assert "at most 120 looks in all, about 9.60 US dollars" in asked.out
+    assert "at most 120 looks in all, about 13.20 US dollars" in asked.out
     assert "may at most double that" in asked.out
     assert "goes to the model's provider" in asked.out
     assert here.run(*more, "--keep", "20", terminal=True, answers=[False]).code == 1
