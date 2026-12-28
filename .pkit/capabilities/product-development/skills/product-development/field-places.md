@@ -32,6 +32,7 @@ Go through each report's findings, one after another. For each record a finding 
 **For each statement, ask whether somebody who reads the passage alone would say it.** Where they would not, it is no statement.
 
 - **Its words** are yours, a sentence or two, no surer and no wider than the passage. Where the passage speaks of one machine or one period, say so in `holds-for`.
+- **For someone who does not know the trade.** A name such as "manometer" tells the person nothing. Write what the thing did in words anyone knows, as "It showed how strong the steam in the boiler was", and keep the trade's word in the thing's name. Where no passage says what it did, that is a question like any other.
 - **A name can say the purpose.** A "boiler pressure gauge" showed the boiler's pressure. A "pressure gauge" showed a pressure, and which one is a question.
 - **Where two passages disagree,** both statements stand, each with its source. Choose neither.
 - **Where a finding says more than its passage,** write no statement of it. Keep a question, with what the finding says under `claimed`, naming the report.
