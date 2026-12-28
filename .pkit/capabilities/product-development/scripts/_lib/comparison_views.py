@@ -14,15 +14,18 @@ from _lib import (
     control_section,
     field_places,
     model_section,
-    still_page,
+    page_base,
     thing_markup,
 )
 from _lib.field_comparison import Comparison, Control
 from _lib.field_places import FieldPlace
-from _lib.page_text import line, text
+from _lib.page_text import line
 from _lib.place_pictures import Placed
 
-_BACK = '<p class="up"><a href="#known">Back to the table</a></p>'
+_BACK = f'<div class="places-after">{page_base.way("#known", "Back to the table")}</div>'
+
+#: The views, by the name each has on the page: these two, and the places under them.
+_VIEWS = {"by-control": "By control", "by-model": "By model", "by-place": "By place"}
 
 #: What the words of the views say, for the lines the page folds away on top.
 ABOUT = (
@@ -52,29 +55,32 @@ def of(comparison: Comparison, pictures: Mapping[str, Placed]) -> list[str]:
         f'{model_section.of(each, comparison, pictures)}\n<div class="{each.look}">{_BACK}</div>'
         for each in compared
     ]
+    ways = [page_base.way(f"#{at}", said) for at, said in _VIEWS.items()]
     return [
-        '<nav class="ways" aria-label="The page"><a href="#by-control">By control</a>'
-        '<a href="#by-model">By model</a><a href="#by-place">By place</a></nav>',
-        '<div class="views">',
+        f'<nav class="places-ways" aria-label="The page">{"".join(ways)}</nav>',
+        "<div>",  # The line of the model shown alone stays in sight as far as this goes.
         *compared_models.alone(
             compared,
             [
                 comparison_table.of(comparison, compared),
-                '<h2 class="view" id="by-control">By control</h2>',
+                _head("by-control"),
                 *(controls or ["<p>No used thing is kept yet.</p>"]),
-                '<h2 class="view" id="by-model">By model</h2>',
+                _head("by-model"),
                 *models,
             ],
         ),
         "</div>",
-        '<h2 class="view" id="by-place">By place</h2>',
+        _head("by-place"),
     ]
 
 
+def _head(view: str) -> str:
+    return f'<h2 class="places-view" id="{view}">{_VIEWS[view]}</h2>'
+
+
 def style(comparison: Comparison) -> str:
-    """The style of the views, empty where there are none."""
-    compared = compared_models.of(comparison.models)
-    return still_page.look("models.css") + compared_models.style(compared) if compared else ""
+    """The style that follows the choice of one model alone, empty where there is none."""
+    return compared_models.style(compared_models.of(comparison.models))
 
 
 def at_cards(comparison: Comparison, places: Sequence[FieldPlace]) -> dict[str, str]:
@@ -100,9 +106,11 @@ def at_cards(comparison: Comparison, places: Sequence[FieldPlace]) -> dict[str, 
 
 def _explained(told: str) -> str:
     what = line(field_places.SAID[field_places.WORKED_TOGETHER])
-    return f"<dl><div><dt>{what}</dt><dd>{told}</dd></div></dl>"
+    return page_base.facts([page_base.fact(what, told)])
 
 
 def _way(control: Control) -> str:
-    where, name = text(comparison_table.anchor(control)), line(control.whole.thing.name)
-    return f'<p class="up"><a href="#{where}">In every model: <bdi>{name}</bdi></a></p>'
+    name = line(control.whole.thing.name)
+    return page_base.way(
+        f"#{comparison_table.anchor(control)}", f"In every model: <bdi>{name}</bdi>"
+    )

@@ -1,0 +1,303 @@
+"""The base product-development's pages for a person stand on (`_lib/page_base.py`, ADR-128): its
+outer page in two kinds, each under its own policy and with every shared look; that each look
+stays in its block or its page (point 5), and each block is written only where it is made (point 4);
+and that both pages that only show work on a phone, as far as the base holds them (point 6).
+
+A style is held to point 5 once it stands in `pages/`, and so is each style a command makes: moving
+a page's own style there is all it takes to have it held too. Only the last test needs a browser."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests import product_development_world as pd
+from tests.in_process import load
+from tests.product_development_pages import PRESSED, WINDOWS, amiss
+from tests.product_development_pages import pages as build
+from tests.test_product_development_browser import shared_browser_in
+
+page_base, sketch_page, stylesheet, view_names, markup = load(
+    "product-development", "page_base", "sketch_page", "stylesheet", "sketch_view_names", "markup"
+)
+
+FOLDER = pd.CAPABILITY / "pages"
+BLOCKS = {_file.stem: _file for _file in sorted((FOLDER / "blocks").glob("*.css"))}
+#: Each style the base puts into every page, by what its names begin with.
+SHARED = {"base": FOLDER / "base.css"} | {
+    module.replace("_", "-"): file for module, file in BLOCKS.items()
+}
+#: Each page's own style that has moved, by what its names begin with.
+OWN = {file.stem: file for file in sorted(FOLDER.glob("*.css")) if file.stem != "base"}
+CODES = {**SHARED, **OWN}
+PAGES = ("pictures", "places")
+
+_NAME = re.compile(r"[.#](-?[A-Za-z_][\w-]*)")
+_BRACKETS = re.compile(r"\[[^\]]*\]")
+
+
+@pytest.fixture(scope="module")
+def pages(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
+    """Both pages that only show, by the name each one's own style has."""
+    return build(tmp_path_factory.mktemp("pages"))
+
+
+def begins(name: str, code: str) -> bool:
+    return name == code or name.startswith(f"{code}-")
+
+
+def named(sheet: Any) -> set[str]:
+    """Each class and id the rules of `sheet` name."""
+    selectors = (_BRACKETS.sub("", each) for rule in sheet.rules for each in rule.selectors)
+    return {name for each in selectors for name in _NAME.findall(each)}
+
+
+def made_by_the_command(page: str) -> str:
+    """The style on `page` that stands in none of the capability's files."""
+    [style] = [tag for tag in markup.read(page).root.all() if tag.name == "style"]
+    made = style.code.lstrip("\n")
+    for file in sorted(pd.CAPABILITY.glob("**/*.css")):
+        made = made.replace(_read(file), "")
+    return made
+
+
+# --- the outer page ---------------------------------------------------------------------------
+
+
+def head(page: str) -> Any:
+    [found] = [tag for tag in markup.read(page).root.all() if tag.name == "head"]
+    return found
+
+
+def looks(page: str) -> str:
+    [style] = [tag for tag in head(page).tags if tag.name == "style"]
+    return style.code
+
+
+def policy(page: str) -> dict[str, str]:
+    """What the policy of `page` says, which stands before all else it holds."""
+    first = head(page).tags[0]
+    assert first.get("http-equiv") == "Content-Security-Policy"
+    parts = (each.strip().partition(" ") for each in str(first.get("content")).split(";"))
+    return {what: held for what, _, held in parts}
+
+
+def test_a_page_that_only_shows_runs_no_script_and_one_that_works_only_what_it_holds() -> None:
+    shows = page_base.shows("Bicycles", ["<h1>Bicycles</h1>"], ["<p>A bell.</p>"], "")
+    works = page_base.works("Bicycles", "<main></main>", "document.title = 'Bells';\n", "")
+    assert "script-src" not in policy(shows)
+    assert policy(works).get("script-src") == "'unsafe-inline'"
+    for page in (shows, works):
+        held = policy(page)
+        assert (held["default-src"], held["img-src"]) == ("'none'", "data:")
+        assert (held["form-action"], held["base-uri"]) == ("'none'", "'none'")
+    tags = {tag.name for tag in markup.read(shows).root.all()}
+    assert {"header", "main"} <= tags and "script" not in tags
+    [script] = [tag for tag in markup.read(works).root.all() if tag.name == "script"]
+    assert "document.title = 'Bells';" in script.code
+
+
+def test_a_page_that_works_is_held_as_the_saved_sketches_that_play_in_it_are() -> None:
+    assert sketch_page.POLICY == page_base.WORKS
+
+
+def test_every_page_holds_every_shared_look_the_bases_first_and_its_own_last() -> None:
+    own = ".bicycles-bell{color:#000}\n"
+    for page in (page_base.shows("B", [], [], own), page_base.works("B", "", "", own)):
+        style, shared = looks(page), [_read(file) for file in SHARED.values()]
+        assert len(shared) > 3 and all(shared)
+        places = [style.find(each) for each in shared]
+        assert -1 not in places
+        assert places[0] == min(places) and style.endswith(own)
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_both_pages_that_only_show_stand_on_the_base(pages: dict[str, str], name: str) -> None:
+    held = looks(pages[name])
+    assert all(_read(file) in held for file in SHARED.values())
+    assert policy(pages[name]) == policy(page_base.shows("", [], [], ""))
+    shown = {begun for tag in pieces(pages[name]) for begun in owners(tag, name)}
+    assert shown == {*SHARED, name}
+
+
+@pytest.mark.parametrize("name", ["pictures"])
+def test_a_page_that_has_moved_holds_no_look_but_the_shared_ones_and_its_own(
+    pages: dict[str, str], name: str
+) -> None:
+    assert name in OWN
+    held = "".join(_read(file) for file in (*SHARED.values(), OWN[name]))
+    assert looks(pages[name]).lstrip("\n") == held
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_each_photos_data_stands_in_a_page_twice_at_the_most(
+    pages: dict[str, str], name: str
+) -> None:
+    photos = re.findall(r"data:image/\w+;base64,([\w+/=]+)", pages[name])
+    assert len(set(photos)) > 1
+    assert all(photos.count(each) <= 2 for each in set(photos))
+
+
+# --- a look stays in its block ----------------------------------------------------------------
+
+
+def test_no_name_belongs_to_two_styles() -> None:
+    codes = [*CODES, *(each for each in PAGES if each not in CODES)]
+    assert not [(one, two) for one in codes for two in codes if one != two and begins(one, two)]
+
+
+def faults(text: str, code: str) -> Iterator[str]:
+    """What of the style `text`, whose names begin with `code`, reaches past its own block or
+    page."""
+    sheet = stylesheet.read(text)
+    if code == "base":  # Which alone styles plain things.
+        yield from (f"names `{name}`" for name in named(sheet) if not begins(name, code))
+    else:
+        yield from view_names.in_style(sheet, code)
+    yield from (f"names the id `{name}`" for name in named(sheet) if not begins(name, code))
+    for rule in sheet.rules:
+        for name, value in rule.declarations:
+            if name.startswith("--") and not begins(name[2:], code):
+                yield f"gives the value `{name}`"
+            for used in re.findall(r"var\(--([\w-]+)", value):
+                if not (begins(used, code) or begins(used, "base")):
+                    yield f"takes the value `--{used}`"
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_a_style_names_and_styles_only_what_is_its_own(code: str) -> None:
+    text = _read(CODES[code])
+    assert named(stylesheet.read(text))
+    assert list(faults(text, code)) == []
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_so_does_a_style_a_command_makes(pages: dict[str, str], name: str) -> None:
+    made = made_by_the_command(pages[name])
+    assert bool(named(stylesheet.read(made))) == (name == "places")
+    assert list(faults(made, name)) == []
+
+
+@pytest.mark.parametrize(
+    "leaks",
+    [
+        ".bell{color:#000}",
+        ".places-bell p{color:#000}",
+        ".places-bell .base-note{color:#000}",
+        "#bell:checked~.places-bell{color:#000}",
+        ".places-bell{--bell:1}",
+        ".places-bell{color:var(--picture-frame-bell)}",
+        "@media (min-width:900px){h2{color:#000}}",
+    ],
+)
+def test_a_style_that_reaches_further_is_found(leaks: str) -> None:
+    assert list(faults(leaks, "places"))
+    assert not list(faults(".places-bell,.places-bell:not(.places-rung){color:#000}", "places"))
+
+
+def pieces(page: str) -> list[Any]:
+    return [tag for tag in markup.read(page).root.all() if tag.classes]
+
+
+def owner(name: str, page: str) -> str:
+    """What the names of the style that `name` belongs to begin with. One of no moved style is the
+    page's own."""
+    return next((code for code in CODES if begins(name, code)), page)
+
+
+def owners(tag: Any, page: str) -> set[str]:
+    return {owner(name, page) for name in tag.classes}
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_a_piece_of_a_page_carries_the_names_of_one_style(pages: dict[str, str], name: str) -> None:
+    for tag in pieces(pages[name]):
+        [code] = owners(tag, name)
+        given = [each for each, _ in stylesheet.declared(tag.get("style") or "")]
+        if code in CODES:
+            loose = [each for each in tag.classes if not begins(each, code)]
+            assert not loose, f"`{tag.get('class')}` holds {loose}"
+            assert all(begins(each[2:], code) for each in given if each.startswith("--")), given
+
+
+def block(name: str) -> str:
+    """The block the shared `name` belongs to: each plain block of the base is one."""
+    code = next(code for code in SHARED if begins(name, code))
+    return "-".join(name.split("-")[:2]) if code == "base" else code
+
+
+def test_a_block_sets_no_space_around_itself(pages: dict[str, str]) -> None:
+    outer = {
+        name
+        for page in PAGES
+        for tag in pieces(pages[page])
+        if owners(tag, page) <= SHARED.keys()
+        for name in tag.classes
+        if tag.holder is None or block(name) not in _blocks_of(tag.holder, page)
+    }
+    assert {"base-fold", "base-list", "picture-numbers-shown", "statement-markup-list"} <= outer
+    found = []
+    for file in SHARED.values():
+        for rule in stylesheet.read(_read(file)).rules:
+            spaced = [
+                f"{name}:{value}"
+                for name, value in rule.declarations
+                if name.startswith("margin") and set(value.split()) - {"0", "auto"}
+            ]
+            last = {each: re.split(r"[\s>+~]+", each)[-1] for each in rule.selectors}
+            found += [
+                (selector, spaced)
+                for selector, styled in last.items()
+                if spaced and outer & set(_NAME.findall(styled))
+            ]
+    assert found == []
+
+
+def _blocks_of(tag: Any, page: str) -> set[str]:
+    return {block(name) for name in tag.classes if owner(name, page) in SHARED}
+
+
+@pytest.mark.parametrize("code", SHARED)
+def test_a_block_is_written_only_where_it_is_made(code: str) -> None:
+    makes = {"base": "page_base"}.get(code, code.replace("-", "_"))
+    file = SHARED[code]
+    names = "|".join(map(re.escape, named(stylesheet.read(_read(file)))))
+    written = re.compile(rf"(?<![\w-])(?:{names})(?![\w-])")
+    texts = [
+        each
+        for kind in ("py", "js", "css", "html")
+        for each in pd.CAPABILITY.glob(f"**/*.{kind}")
+        if each != file and "__pycache__" not in each.parts
+    ]
+    found = {each.name: sorted(set(written.findall(_read(each)))) for each in texts}
+    assert found.pop(f"{makes}.py", [])
+    assert {name: words for name, words in found.items() if words} == {}
+
+
+def _read(file: Path) -> str:
+    return file.read_text(encoding="utf-8")
+
+
+# --- on a phone -------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def shared(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
+    """A real browser that works here, for the whole module, since its start is slow."""
+    with shared_browser_in(tmp_path_factory.mktemp("project"), pd.LIB["browser"]) as browser:
+        yield browser
+
+
+@pytest.mark.parametrize("window", WINDOWS.values(), ids=WINDOWS)
+@pytest.mark.parametrize("name", PAGES)
+def test_nothing_runs_off_the_side_and_a_finger_has_room_on_all_that_has_moved(
+    pages: dict[str, str], shared: Any, name: str, window: Any
+) -> None:
+    """Until a page's own style has moved, what is its own is asked for no room for a finger."""
+    of_the_blocks = "summary, a[class^='base-'], :is(a, label)[class^='picture-numbers-']"
+    pressed = PRESSED if name in OWN else of_the_blocks
+    assert amiss(shared, pages[name], window, pressed) == []

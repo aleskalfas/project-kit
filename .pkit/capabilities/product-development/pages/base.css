@@ -1,0 +1,80 @@
+/* The look every page built for a person stands on (ADR-128), written by `_lib/page_base.py`.
+
+   For whoever adds a page or a block:
+   - Share a thing once a second page needs it, and never before. A page never restyles a block:
+     where it needs another look, the block gains one, named for the look and never for the page.
+   - A block's markup and its look stand in one place: here and in `page_base.py`, or in
+     `blocks/<module>.css` and that module. Its names are written nowhere else.
+   - Every name in a style, a value's too, begins with its block's or its page's, and a rule styles
+     only what carries such a name. This file alone styles plain things, such as every link.
+   - A piece of a page carries the names of one style. What needs two is two pieces, one in the other.
+   - A block sets no space around itself. What holds it does, and passes it lettering and colour.
+   - Down to 360 pixels wide nothing runs off the side, below 900 columns stand one under another,
+     and where a finger points, what it presses has 44 pixels each way. */
+:root{color-scheme:light;-webkit-text-size-adjust:100%;text-size-adjust:100%;--base-ink:#1c2430;--base-soft:#5b6472;--base-line:#dcdfe3;--base-faint:#eceef1;--base-ground:#f3f4f6;--base-paper:#fff;--base-accent:#0b57c4;--base-doubt:#8a5a00;--base-warn:#8a2f2f;--base-box-room:16px;--base-press-room:8px}
+/* What a finger presses is a line of text with room above and below it, 44 pixels in all. */
+@media (pointer:coarse){:root{--base-press-room:calc(22px - .725em)}}
+
+/* The basics: plain things, as they stand on every page. */
+*{box-sizing:border-box}
+body{margin:0;background:var(--base-ground);color:var(--base-ink);font:17px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-wrap:anywhere}
+h1,h2,h3,h4,h5,p,ul,ol,dl,dd,figure,blockquote{margin:0;padding:0}
+h1{font-size:24px;line-height:1.2}
+h2{font-size:21px;line-height:1.25}
+h3{font-size:15px;color:var(--base-soft)}
+h4{font-size:19px;line-height:1.25}
+a,summary{color:var(--base-accent)}
+summary{cursor:pointer}
+:focus-visible{outline:2px solid var(--base-accent);outline-offset:2px}
+
+/* The page that only shows. */
+.base-shows{scroll-behavior:smooth}
+.base-page{max-width:1180px;margin:0 auto;padding:0 16px}
+.base-page-head{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-top:20px}
+.base-page-main{padding-bottom:60px}
+
+/* Quiet words, words that warn, and words that stand apart: `note`, `warning` and `notice`.
+   <p class="base-note">, <p class="base-warning">, <p class="base-notice base-notice-doubt"> */
+.base-note{color:var(--base-soft);font-size:14px}
+.base-warning{color:var(--base-warn);font-size:14px;font-weight:600}
+.base-notice{padding:8px 12px;border-left:4px solid}
+.base-notice-know{border-color:var(--base-accent)}
+.base-notice-doubt{border-color:var(--base-doubt)}
+.base-notice-warn{border-color:var(--base-warn);color:var(--base-warn)}
+
+/* A link alone on its line: `way`. <a class="base-way">, or <a class="base-way base-way-as-held">
+   where what holds it gives the size and the colour of its letters. */
+.base-way{display:block;width:fit-content;min-width:44px;max-width:100%;padding:var(--base-press-room) 0;font-size:15px;line-height:1.45}
+.base-way-as-held{color:inherit;font-size:inherit}
+
+/* A list: `listed`.
+   <ul class="base-list base-list-dots"><li class="base-list-entry"></li></ul> */
+.base-list{list-style:none}
+.base-list-dots>.base-list-entry{position:relative;padding-inline-start:18px}
+.base-list-dots>.base-list-entry::before{content:"";position:absolute;inset-inline-start:3px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--base-ink)}
+.base-list-dots>.base-list-entry+.base-list-entry{margin-top:6px}
+.base-list-lines>.base-list-entry{padding:7px 0}
+.base-list-lines>.base-list-entry+.base-list-entry{border-top:1px solid var(--base-line)}
+.base-list-room>.base-list-entry+.base-list-entry{margin-top:10px}
+
+/* What is folded away until it is opened: `fold`.
+   <details class="base-fold"><summary class="base-fold-says"></summary>
+   <div class="base-fold-held"></div></details> */
+.base-fold{font-size:15px}
+.base-fold-says{padding:var(--base-press-room) 0;line-height:1.45}
+.base-fold-quiet>.base-fold-says{color:var(--base-soft)}
+.base-fold-held{max-width:90ch;padding-bottom:8px}
+
+/* A box, which a link to it lights: `box`. <div class="base-box"> */
+.base-box{min-width:0;padding:var(--base-box-room);background:var(--base-paper);border:1px solid var(--base-line);border-radius:10px;scroll-margin-top:12px}
+.base-box:target{border-color:var(--base-accent);box-shadow:0 0 0 2px var(--base-accent)}
+
+/* Facts, each under its name, or beside it where it is short: `facts` and `fact`.
+   <dl class="base-facts"><div class="base-fact"><dt class="base-fact-name"></dt>
+   <dd class="base-fact-held"></dd></div></dl> */
+.base-facts{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.base-fact{min-width:0}
+.base-fact-name{margin-bottom:3px;color:var(--base-soft);font-size:14px}
+.base-fact-held{min-width:0}
+.base-fact-short{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.base-fact-short>.base-fact-name{margin-bottom:0}
