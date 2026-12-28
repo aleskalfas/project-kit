@@ -583,9 +583,8 @@ def _with_long_names(here: World) -> None:
 
 def _with_twelve_controls_and_six_models(here: World) -> None:
     listed = models()
-    listed["models"].append(
-        {**listed["models"][0], "id": f"{PRODUCT}--mo-008-pump-machines", "name": "Pump machines"}
-    )
+    semiautomatic = {"id": f"{PRODUCT}--mo-008-semiautomatic", "name": "Semiautomatic machines"}
+    listed["models"].append({**listed["models"][0], **semiautomatic})
     for each in listed["models"]:
         each["compared"] = True
     write(here.root, LIST_FILE, listed)
