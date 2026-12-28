@@ -41,6 +41,7 @@ pkit:
         - COR-050
         - COR-064
         - COR-070
+        - COR-072
         - ADR-052
       artefact:
         - ACT-developer
@@ -399,7 +400,9 @@ Decide each in these steps:
 3. **Write each one you accept,** yourself or through an agent you direct. A revalidation is written with `pkit friction revalidate`, as [the second fence above](#what-software-engineering-does-instead) shows. The CLI reference gives the writers of a deferral ([“friction defer”](../../../.pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run)) and of a revisit entry ([“friction revisit”](../../../.pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run)). A reason for having no anchors goes in the document's own front matter, as the same fence shows.
 4. **Say who decided each.** The `docs-reviewer` checks each such answer against what it answers, and blocks on one that does not hold. It cannot tell who decided one, so it names each in an `[advisory]` finding ([the reference](../../../.pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers)). Say in the pull request who decided it.
 
-Your default branch's configuration may name a delegate, `friction.delegate`. That agent then decides in your place each such answer another agent drafted, where a reviewer checks these answers. It may refer any of them to you, and you are told afterwards what it decided (COR-064). Never name the `docs-reviewer`, which checks these answers.
+Your default branch's delegation setting may name a delegate, `delegation.declaration.delegate`. That agent then decides in your place each such answer another agent drafted, on a document whose level is `answer` or higher. It does so only where a reviewer checks these answers.
+
+It may refer any of them to you, and you are told afterwards what it decided (COR-064, COR-072). Never name the `docs-reviewer`, which checks these answers.
 
 ## Have the change reviewed, and land it
 
