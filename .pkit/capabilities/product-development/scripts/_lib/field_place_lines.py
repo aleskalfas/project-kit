@@ -160,33 +160,53 @@ def _thing(thing: UsedThing, indent: str) -> list[str]:
     """A used thing's lines. One set aside has no more to be written, so only what it holds is
     told."""
     due = thing.unwritten if thing.set_aside is None else ()
-    told = [part for part in thing.all_parts if part.written or part in due]
     return [
         f"{indent}{thing.id}  {one_line(thing.name)}{aside(thing.set_aside)}",
-        *beside_parts(thing, f"{indent}  "),
-        *(line for part in told for line in part_lines(part, f"{indent}  ")),
+        *whole_lines(thing, due, f"{indent}  "),
         *given(thing.given, f"{indent}  "),
     ]
 
 
-def beside_parts(thing: UsedThing, indent: str) -> list[str]:
-    """The lines of what a used thing keeps beside its parts, none where it keeps none of it: its
-    other names, the used things it was made of, and how those worked together."""
-    lines: list[str] = []
-    if thing.other_names:
-        lines.append(f"{indent}{field_places.SAID[field_places.OTHER_NAMES]}:")
-        lines += [line for each in thing.other_names for line in _other_name(each, f"{indent}  ")]
-    if thing.pieces:
-        lines.append(f"{indent}{field_places.SAID[field_places.PIECES]}, in the order they worked:")
-        lines += [f"{indent}  {_with_id(each)}" for each in thing.pieces]
-    if thing.worked_together:
-        said = field_places.SAID[field_places.WORKED_TOGETHER]
-        lines.append(f"{indent}{said}, in the guide's words, with no source of its own:")
-        lines += [
-            f"{indent}  {number}. {one_line(each)}"
-            for number, each in enumerate(thing.worked_together, 1)
-        ]
-    return lines
+def whole_lines(
+    thing: UsedThing, due: Sequence[Part[Statement] | Part[Shown]], indent: str
+) -> list[str]:
+    """The lines of all a used thing says, with those of its parts `due` that are still to be
+    written. The others of one made of pieces are said at its pieces."""
+    told = [part for part in thing.all_parts if part.written or part in due]
+    return [
+        *(line for key in field_places.BESIDE for line in beside_lines(thing, key, indent)),
+        *(line for part in told for line in part_lines(part, indent)),
+    ]
+
+
+#: How the head of what a used thing keeps beside its parts goes on.
+_BESIDE_HEADS = {
+    field_places.OTHER_NAMES: "",
+    field_places.PIECES: ", in the order they worked",
+    field_places.WORKED_TOGETHER: ", in the guide's words, with no source of its own",
+}
+
+
+def beside_lines(thing: UsedThing, key: str, indent: str) -> list[str]:
+    """The lines of what a used thing keeps under `key` beside its parts, none where it keeps
+    nothing there."""
+    held = beside_held(thing, key, f"{indent}  ")
+    return [beside_head(key, indent), *held] if held else []
+
+
+def beside_head(key: str, indent: str) -> str:
+    return f"{indent}{field_places.SAID[key]}{_BESIDE_HEADS[key]}:"
+
+
+def beside_held(thing: UsedThing, key: str, indent: str) -> list[str]:
+    """The lines of each other name of a used thing, of each used thing it was made of, or of each
+    step of how those worked together, as `key` says."""
+    if key == field_places.OTHER_NAMES:
+        return [line for each in thing.other_names for line in _other_name(each, indent)]
+    if key == field_places.PIECES:
+        return [f"{indent}{_with_id(each)}" for each in thing.pieces]
+    steps = enumerate(thing.worked_together, 1)
+    return [f"{indent}{number}. {one_line(each)}" for number, each in steps]
 
 
 def _other_name(other: OtherName, indent: str) -> list[str]:

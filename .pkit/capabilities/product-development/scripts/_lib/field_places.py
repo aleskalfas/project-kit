@@ -11,7 +11,7 @@ as holding nothing there, and the backbone's data validation says so."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Generic, TypeVar
@@ -54,6 +54,7 @@ THING_PARTS = (PURPOSE, HOW_WORKED, ACTED_ON, SHOWED_EFFECT, WENT_WRONG)
 PIECES = "pieces"
 WORKED_TOGETHER = "worked-together"
 OTHER_NAMES = "other-names"
+BESIDE = (OTHER_NAMES, PIECES, WORKED_TOGETHER)
 
 #: The parts still to be written of a used thing made of pieces. The others are said at its pieces.
 WHOLE_PARTS = (PURPOSE, WENT_WRONG)
@@ -334,6 +335,14 @@ class FieldPlace:
     def parts(self) -> tuple[Part[Any], ...]:
         """Every part of its account and of its used things, those set aside among them."""
         return *self.account.parts, *(part for each in self.used_things for part in each.all_parts)
+
+    def models_named(self, things: Iterable[UsedThing]) -> list[Mention]:
+        """Each model that its account, and `things`, used things of it, name."""
+        things = tuple(things)
+        parts = [*self.account.parts, *(part for each in things for part in each.all_parts)]
+        said = [each.of for part in parts for each in (*statements_of(part), *part.marked)]
+        said += [name.of for each in things for name in each.other_names]
+        return [named for of in said if of is not None for named in of.models]
 
     @property
     def unasked(self) -> tuple[int, int]:

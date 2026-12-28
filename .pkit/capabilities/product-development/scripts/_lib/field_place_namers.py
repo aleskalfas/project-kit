@@ -1,0 +1,59 @@
+"""What still names a used thing once it, or its place, is set aside (product-development DEC-014
+point 3): each step of how the work ran, at whatever place of the product, and each used thing that
+is made of it, until the person writes them anew. What is itself set aside is not named, since
+nothing more is written of it."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator, Mapping
+
+from _lib.field_places import FieldPlace, UsedThing
+from _lib.plain_text import one_line
+
+
+def lines(places: Iterable[FieldPlace], place: FieldPlace, thing: UsedThing | None) -> list[str]:
+    """A sentence for each place whose steps still name `thing`, a used thing of `place`, and for
+    each used thing still made of it, among `places`, the product's; or, where `thing` is None and
+    the whole place is set aside, for those that name one of its own."""
+    gone = (
+        {thing.id: "it"}
+        if thing is not None
+        else {each.id: one_line(each.name) for each in place.in_use}
+    )
+    told: list[str] = []
+    for each in places:
+        if each.set_aside is not None or (thing is None and each.id == place.id):
+            continue
+        here = "there" if each.id == place.id else f"at {one_line(each.name)} (`{each.id}`)"
+        told += [*_steps(each, gone, here), *_made_of(each, gone)]
+    return told
+
+
+def _steps(place: FieldPlace, gone: Mapping[str, str], here: str) -> Iterator[str]:
+    """The sentence for the steps of `place`, `here`, that name any of `gone`, each by what it is
+    called."""
+    named = {
+        order: found
+        for order, step in enumerate(place.account.steps.holds, 1)
+        if (found := [gone[each.id] for each in step.used_things if each.id in gone])
+    }
+    if not named:
+        return
+    one = len(named) == 1
+    steps = f"Step{'' if one else 's'} {', '.join(map(str, named))}"
+    what = ", ".join(dict.fromkeys(each for found in named.values() for each in found))
+    yield (
+        f"{steps} of how the work ran {here} still name{'s' if one else ''} {what}, until you "
+        f"write the steps anew."
+    )
+
+
+def _made_of(place: FieldPlace, gone: Mapping[str, str]) -> Iterator[str]:
+    """The sentence for each used thing of `place` that is made of any of `gone`."""
+    for each in place.in_use:
+        found = [gone[piece.id] for piece in each.pieces if piece.id in gone]
+        if found:
+            yield (
+                f"{one_line(each.name)} (`{each.id}`) is still made of {', '.join(found)}, until "
+                f"you write its pieces anew."
+            )

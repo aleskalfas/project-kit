@@ -12,12 +12,13 @@ and the moment kept with the place, each used thing and each question it writes.
 person's word it shows the draft again and writes nothing.
 
 What it writes is exactly what was shown. The draft is worked out again over the files as they now
-stand, and where that would show anything else, since the place, a passage or the numbers given
-changed meanwhile, the write is refused and the draft is to be shown again. Once written, the draft
-is removed.
+stand, and where that would show anything else, since the place, a passage, the numbers given or the
+name of a model or a piece changed meanwhile, the write is refused and the draft is to be shown
+again. What else is said of a piece elsewhere refuses nothing. Once written, the draft is removed.
 
 It says so where the place names a picture or a source of a report whose pictures wait for the
-person's second yes, since the place is then committed no earlier than they are.
+person's second yes, or a model, or a used thing at another place, not committed yet, since the
+place is then committed no earlier than they are.
 
 Refused, writing nothing: a place no draft waits for in this checkout, a draft that no longer reads
 as it was shown, and whatever would leave the check with an error.
@@ -36,6 +37,7 @@ from datetime import date, datetime
 
 from _lib import (
     acting,
+    field_place_commits,
     field_place_document,
     field_place_draft_lines,
     field_place_drafts,
@@ -79,15 +81,19 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         if field_place_drafts.digest(shown) != kept.shown:
             raise _shown_otherwise(place_id)
         whole = "\n".join(shown)
+        waits = [
+            *field_place_waiting.lines(held, planned.product, planned.after),
+            *field_place_commits.lines(ctx.root, held, planned.product, planned.after),
+        ]
         acting.act(
             ctx,
             files,
             f"Wrote the field place `{place_id}`: `{planned.record.rel}`.",
-            question=f"{whole}\n\nWrite this? {field_place_draft_lines.YES_SAYS}",
+            question=f"{whole}\n\nWrite this? {field_place_draft_lines.yes_says(planned)}",
             decided=args.person_decided,
         )
         field_place_drafts.remove(ctx.root, place_id)
-        for line in field_place_waiting.lines(held, planned.product, planned.after):
+        for line in waits:
             ctx.say(line)
 
 
