@@ -93,7 +93,18 @@ class Explorer(Shown):
         self.press_in(LARGE, what)
 
     def press_in(self, frame: str, what: str) -> None:
-        """Tap, or click with a mouse, the middle of the first thing `what` selects in `frame`."""
+        """Tap, or click with a mouse, the middle of the first thing `what` selects in `frame`, once
+        it stands still: a slow computer may still be opening or scrolling to it."""
+        at = self._middle(frame, what)
+        for _ in range(20):
+            self.wait(0.1)
+            before, at = at, self._middle(frame, what)
+            if at == before:
+                break
+        (self.tap if self._window.touched else self.click)(*at)
+
+    def _middle(self, frame: str, what: str) -> tuple[float, float]:
+        """Where in the window the middle of the first thing `what` selects in `frame` stands."""
         x, y = self.in_frame(
             frame,
             f"() => {{ const q = document.querySelector({what!r}).getBoundingClientRect(); "
@@ -104,7 +115,7 @@ class Explorer(Shown):
             "return [q.left, q.top]; }",
             frame,
         )
-        (self.tap if self._window.touched else self.click)(x + left, y + top)
+        return x + left, y + top
 
     def click(self, x: float, y: float) -> None:
         for kind in ("mousePressed", "mouseReleased"):
@@ -349,8 +360,12 @@ def picks(explorer: Explorer, frame: str, number: str) -> None:
 
 
 def opens_its_page(explorer: Explorer, frame: str) -> None:
-    """Press the one button the picked part shows, which a finger can hit."""
-    shown = explorer.in_frame(frame, PAGE_BUTTONS)
+    """Press the one button the picked part shows, which a finger can hit, once a slow computer
+    has shown it."""
+    for _ in range(20):
+        if shown := explorer.in_frame(frame, PAGE_BUTTONS):
+            break
+        explorer.wait(0.25)
     assert [words for words, _ in shown] == ["Open its page"]
     assert shown[0][1] >= FINGER
     explorer.press_in(frame, PAGE_BUTTON)
