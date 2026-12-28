@@ -1,4 +1,4 @@
-"""The looking form of the runner (`run-agent.py`), whole (ADR-126).
+"""The looking form of the runner (`run-agent.py`), whole (ADR-130).
 
 A looking run opens the files a command handed over, and nothing else. It starts on any
 release of the harness, so what the harness reported of that one run decides whether its
@@ -113,12 +113,12 @@ def definition_problem(definition: dict[str, Any]) -> str | None:
         return None
     return (
         f"the agent's definition does not grant exactly one tool, {TOOL}, which is all a "
-        "looking run holds (ADR-126 point 2)"
+        "looking run holds (ADR-130 point 2)"
     )
 
 
 def settings(env: dict[str, str], tree: Path, version: tuple[int, int, int]) -> dict[str, Any]:
-    """A looking run's settings (ADR-126 point 2): the fixed values, the denies of each
+    """A looking run's settings (ADR-130 point 2): the fixed values, the denies of each
     settings file it leaves out, the project's in *tree* among them, those of the
     harness's sign-in files and of the folder the platform shows its processes in, and
     each plugin built into the harness's *version* switched off. Refused where they fail
@@ -138,7 +138,7 @@ def settings(env: dict[str, str], tree: Path, version: tuple[int, int, int]) -> 
 
 
 def environment(env: dict[str, str], harness: str) -> dict[str, str]:
-    """The harness's environment in a looking run (ADR-126 point 2): the person's
+    """The harness's environment in a looking run (ADR-130 point 2): the person's
     variables a confined run keeps, the harness's folder and the system's on PATH, and
     the marker. The run starts no process, so it takes no `pkit`, git, temp folder or
     offline marker."""
@@ -234,7 +234,7 @@ class Look(Stream):
         return super().output() if self.withheld() is None else ""
 
     def withheld(self) -> str | None:
-        """Why the run's answer is not handed back, or None (ADR-126 point 3)."""
+        """Why the run's answer is not handed back, or None (ADR-130 point 3)."""
         if self._departures:
             return self._departures[0]
         if self._outside:
@@ -245,7 +245,7 @@ class Look(Stream):
         if self._error == NOT_SIGNED_IN:
             return (
                 "the harness was not signed in. A looking run leaves out CLAUDE_CONFIG_DIR, "
-                "so it finds no sign-in kept in a folder that variable names (ADR-126 point 2)"
+                "so it finds no sign-in kept in a folder that variable names (ADR-130 point 2)"
             )
         if self.result is None:
             return "the harness reported no end of the run"

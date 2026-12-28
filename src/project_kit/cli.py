@@ -24,6 +24,7 @@ import click
 # What every start runs in: the root group, how output renders, and where the
 # project is. The modules that run the commands load when a command uses them.
 from project_kit import __version__, cli_render, router
+from project_kit.delegation.commands import delegation
 from project_kit.dispatcher import CapabilityDispatchGroup
 from project_kit.install import (
     InitTargetReason,
@@ -795,7 +796,7 @@ def agents_run(
       file. The run has one tool, which opens a file, and a fresh folder that
       holds copies of those files. The agent's definition grants that tool
       alone. The output is empty, and `withheld` says why, where the harness's
-      report does not show that the run did nothing but open them (ADR-126).
+      report does not show that the run did nothing but open them (ADR-130).
 
     With --lock, in every form, the command holds the lock its caller passes
     until it ends, so a later command can tell that the run goes on where it
@@ -1107,6 +1108,9 @@ def config_set(key: str, value: str, yes: bool) -> None:
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
+    refusal = project_config.delegation_refusal(key)
+    if refusal is not None:
+        raise project_config.ConsentRefused(refusal)
     try:
         schema = project_config.load_config_schema(target_root)
     except backbone_schemas.BackboneSchemaMissing as exc:
@@ -1332,6 +1336,9 @@ def _settled_base(
         raise click.ClickException(found.problem or f"the base {found.ref!r} cannot be compared.")
     _warn_settled(settled)
     return found
+
+
+main.add_command(delegation)
 
 
 @main.group("workspace")

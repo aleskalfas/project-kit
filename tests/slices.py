@@ -7,7 +7,7 @@ module does the rest.
 - **The cut.** The tests left once the `serial` mark's filter has run, in the
   order pytest collects them, are cut into N runs of consecutive tests. A test
   weighs its time in the table of test times, `tests/test_times.json`. A test
-  the table lacks weighs the median of the table's times for the tests
+  the table lacks weighs the mean of the table's times for the tests
   collected, and an entry no test bears is ignored. Each test lies in the share
   where the middle of its weight falls, so a share misses its Nth of the total
   by at most one test's time.
@@ -56,7 +56,6 @@ import hashlib
 import json
 import os
 import re
-import statistics
 import subprocess
 import sys
 import tempfile
@@ -152,12 +151,13 @@ def table_document(times: Mapping[str, float], source: Mapping[str, str]) -> dic
 
 
 def weights(ids: Sequence[str], table: Mapping[str, int]) -> list[int]:
-    """Each test's weight in milliseconds: its time in the table, or the median of the
-    times the table holds for the tests collected where the table lacks it. An entry
-    no test bears weighs in nothing. Every test weighs at least one millisecond."""
+    """Each test's weight in milliseconds: its time in the table, or the mean of the
+    times the table holds for the tests collected where the table lacks it: most tests
+    are quick, so the median would weigh a new module of slow tests as almost nothing.
+    An entry no test bears weighs in nothing. Every test weighs at least one millisecond."""
     listed = [table[test] for test in ids if test in table]
-    median = statistics.median_low(listed) if listed else 1
-    return [max(1, table.get(test, median)) for test in ids]
+    mean = sum(listed) // len(listed) if listed else 1
+    return [max(1, table.get(test, mean)) for test in ids]
 
 
 def assign(ids: Sequence[str], table: Mapping[str, int], count: int) -> list[int]:

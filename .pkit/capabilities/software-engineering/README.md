@@ -56,6 +56,8 @@ pkit:
         - "COR-064#1"
         - "COR-064#2"
         - "COR-064#4"
+        - "COR-072#8"
+        - "COR-072#10"
         - COR-075
         - "COR-077#1"
         - "COR-081#1"
@@ -523,7 +525,7 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
   - an entry the change writes with a new reason that does not hold against the change, or a `deferred` one that names no open follow-up
 - **A revisit by change.** A target the change revisited by changing it, where the target contradicts what the trigger fields the change modified now say. An example is a test that still checks the value the change replaced.
 - **A check it cannot run.** It cannot run the change check, so the answers would go unchecked.
-- **Itself as the delegate.** The base's configuration names `docs-reviewer` as the delegate, so it would check answers it may have decided (COR-064 point 4).
+- **Itself as the delegate.** The delegation setting names `docs-reviewer` as the delegate, so it would check answers it may have decided (COR-064 point 4).
 
 **How a sentence is read.** `docs-reviewer` reads the section of sentences as the project-management commands read it. The description carries no list of the answers ([project-management:DEC-065] point 1). The commands read a sentence only from an item that opens with the document in a code span, as ``- `path`: sentence``. An item they cannot read, such as one naming the document in bold, gives no sentence, and the finding gives the form it needs.
 

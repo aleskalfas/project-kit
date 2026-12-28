@@ -4,7 +4,7 @@ custom:
   category: Added
 requires_backbone: release
 body: >
-  The agent runner takes a looking run (ADR-126): it starts Claude Code in the
+  The agent runner takes a looking run (ADR-130): it starts Claude Code in the
   folder the backbone made, in its restricted mode, with `Read` as its one
   tool and no settings file, server, plugin, skill, hook or memory, and
   refuses an agent whose definition grants anything else. It starts on any
