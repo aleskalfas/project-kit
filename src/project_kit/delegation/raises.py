@@ -113,3 +113,34 @@ def _only_adds(was: Collection[object] | None, now: Collection[object] | None) -
     if was is None or now is None:
         return was is now
     return set(was) <= set(now)
+
+
+def lacks(raises: Collection[Raise], setting: Setting) -> tuple[str, ...]:
+    """What a raised setting must state and does not, for each level the raises let a file
+    take: what a level below needs may come later (COR-072 point 8). A raise that bears on
+    whatever is handed on needs what the highest level in the setting does."""
+    highest = max([setting.level, *(area.level for area in setting.areas)])
+    levels = {highest if each.level is None else each.level for each in raises}
+    found: list[str] = []
+    if Level.ANSWER in levels and setting.declaration.delegate is None:
+        found.append("answer needs a delegate, in `declaration.delegate`")
+    if Level.LAND in levels:
+        found += _land_lacks(setting)
+    return tuple(found)
+
+
+def _land_lacks(setting: Setting) -> Iterator[str]:
+    declared = setting.declaration
+    if not set(declared.merge_reviewers) - {declared.delegate}:
+        yield (
+            "land needs a merge reviewer other than the delegate, in `declaration.reviewers.merge`"
+        )
+    if declared.merge_publishes is None or declared.merge_publishes is True:
+        yield (
+            "land needs `declaration.merge-publishes`, as `false` or the files a merge must "
+            "alter to release or publish"
+        )
+    if setting.tests is None:
+        yield "land needs `tests`, the project's test files, or an empty list"
+    if setting.packages is None:
+        yield "land needs `packages`, the files that name its packages, or an empty list"

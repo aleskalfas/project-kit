@@ -198,6 +198,11 @@ _STOPS: Mapping[Stops, str] = {
 # --- showing them ----------------------------------------------------------------------
 
 
+def of(reading: Reading) -> tuple[str, ...]:
+    """The words of a setting, shown to nobody and marked nowhere."""
+    return _words(_Stated.of(reading), reading)
+
+
 def show(started_in: Path, reading: Reading) -> Shown:
     """The words, with the mark that they were shown left in the clone of `started_in`, the
     checkout the run was started in. Raises `NoAnswer` where the default branch cannot be
