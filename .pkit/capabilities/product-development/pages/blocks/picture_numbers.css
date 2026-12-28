@@ -1,0 +1,53 @@
+/* A picture with a number for each thing an agent named in it, and the list of those things. */
+.picture-numbers-shown{position:relative;isolation:isolate;width:min(100%,calc(94vh*var(--picture-numbers-width)/var(--picture-numbers-height)));margin:0 auto}
+.picture-numbers-image{display:block;width:100%;height:auto}
+
+/* The numbers stand beside the picture, in a strip above it and one below, each there where its
+   value is 1. Each thing's part covers the picture and holds its number, its lines and its rings,
+   so a line that leads to it lights them all and brings the picture into view. The least width
+   leaves seven numbers room in one strip. */
+.picture-numbers-numbered{--picture-numbers-strip:44px;width:min(100%,max(240px,calc((94vh - var(--picture-numbers-strip)*(1 + var(--picture-numbers-above) + var(--picture-numbers-below)))*var(--picture-numbers-width)/var(--picture-numbers-height))));padding:calc(var(--picture-numbers-strip)*var(--picture-numbers-above)) 0 calc(var(--picture-numbers-strip)*var(--picture-numbers-below));background:#e9edf3}
+.picture-numbers-place{position:absolute;inset:calc(var(--picture-numbers-strip)*var(--picture-numbers-above)) 0 calc(var(--picture-numbers-strip)*var(--picture-numbers-below));scroll-margin-top:calc(var(--picture-numbers-strip)*var(--picture-numbers-above) + 16px);pointer-events:none}
+.picture-numbers-place>.picture-numbers-number{position:absolute;margin-left:-14px;text-decoration:none;pointer-events:auto}
+.picture-numbers-over>.picture-numbers-number{bottom:calc(100% + 8px)}
+.picture-numbers-under>.picture-numbers-number{top:calc(100% + 8px)}
+.picture-numbers-place>.picture-numbers-number::after{content:"";position:absolute;inset:-8px -3px}
+.picture-numbers-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round}
+.picture-numbers-under>.picture-numbers-lines{top:100%}
+.picture-numbers-edge{stroke:#000a;stroke-width:3.6}
+.picture-numbers-unsure .picture-numbers-inner{stroke-dasharray:4 5;stroke-linecap:butt}
+.picture-numbers-ring{stroke-dasharray:none}
+.picture-numbers-place:target{z-index:1}
+.picture-numbers-place:target>.picture-numbers-number{background:#ffd400;color:#000;box-shadow:0 0 0 3px #000}
+.picture-numbers-place:target>.picture-numbers-lines{stroke:#ffd400;stroke-width:3}
+.picture-numbers-place:target .picture-numbers-edge{stroke:#000;stroke-width:6}
+.picture-numbers-place:target .picture-numbers-ring{r:8px}
+
+/* The switch that hides all that stands beside the picture. */
+.picture-numbers-hides{position:absolute;opacity:0}
+.picture-numbers-switch{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--base-box-room);color:var(--base-accent);font-size:15px;text-decoration:underline;cursor:pointer}
+.picture-numbers-hides:focus-visible+.picture-numbers-switch{outline:2px solid var(--base-accent);outline-offset:-2px}
+.picture-numbers-hides:not(:checked)+.picture-numbers-switch>.picture-numbers-show,.picture-numbers-hides:checked+.picture-numbers-switch>.picture-numbers-hide{display:none}
+.picture-numbers-hides:checked~.picture-numbers-shown{--picture-numbers-above:0!important;--picture-numbers-below:0!important}
+.picture-numbers-hides:checked~.picture-numbers-shown :is(.picture-numbers-number,.picture-numbers-lines){display:none}
+
+/* A number, beside the picture and on its line. */
+.picture-numbers-number,.picture-numbers-blank{flex:none;width:28px;height:28px;font-size:14px}
+.picture-numbers-number{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--base-accent);color:#fff;font-weight:700;line-height:1}
+.picture-numbers-guessed{background:var(--base-doubt)}
+
+/* The list of the things, a line each. */
+.picture-numbers-things{list-style:none}
+.picture-numbers-thing+.picture-numbers-thing{border-top:1px solid var(--base-faint)}
+.picture-numbers-thing:target{background:#fff3c4;box-shadow:0 0 0 6px #fff3c4;border-radius:4px;scroll-margin-top:16px}
+.picture-numbers-row{display:flex;gap:10px;padding:9px 0;color:inherit;text-decoration:none}
+.picture-numbers-words{min-width:0}
+.picture-numbers-name{display:block;font-weight:600}
+.picture-numbers-how{color:var(--base-soft);font-size:15px}
+.picture-numbers-beside{margin-top:-4px;padding-bottom:10px}
+.picture-numbers-row-numbered+.picture-numbers-beside{padding-inline-start:38px}
+
+@media (min-width:900px){
+.picture-numbers-switch{padding:0}
+.picture-numbers-thing:target{scroll-margin-top:40vh}
+}

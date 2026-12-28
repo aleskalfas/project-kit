@@ -54,7 +54,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -64,10 +63,8 @@ sys.path.insert(0, str(_HERE))
 from _lib import bundles as bundles_mod
 from _lib import change, contract, copy_step, floor_file, judge, origins, patterns, reach
 from _lib import report as rep
+from _lib.connections import PointUnreadable
 from _lib.workspace import Workspace
-
-#: The variable that names the environment a run has active.
-ACTIVE_ENVIRONMENT = "VIRTUAL_ENV"
 
 
 def main() -> int:
@@ -121,7 +118,7 @@ def run_check(start: Path, base_ref: str | None, head_named: str | None) -> rep.
     touched = _within_reach(report, floor, touched)
     try:
         point = bundles_mod.read_point()
-    except bundles_mod.PointUnreadable as exc:
+    except PointUnreadable as exc:
         report.findings.append(rep.Finding(rep.NEW, rep.UNREADABLE, str(exc)))
         _report_uncovered(report, touched, [])
         return report
@@ -197,12 +194,7 @@ def _read_floor(
 ) -> judge.Floors:
     """The floor's project file at the head and at the base. One the head cannot read fails
     the check, and is read as holding nothing; one the base cannot read holds nothing."""
-    if head.commit is None:
-        path = root / floor_file.PATH
-        text = path.read_text(encoding="utf-8") if path.is_file() else None
-    else:
-        text = change.show(root, head.commit, floor_file.PATH)
-    at_head = floor_file.parse(text)
+    at_head = floor_file.parse(change.text_at(root, head, floor_file.PATH))
     if at_head.problem is not None:
         report.findings.append(rep.Finding(rep.NEW, rep.UNREADABLE, at_head.problem))
         at_head = floor_file.Floor()
@@ -252,7 +244,8 @@ def _run_bundles(
         texts = _read(scope, head_tree, base_tree, {*head_environment, *base_environment})
         traced = origins.trace(texts.head, texts.base, scope.renamed)
         change.overlay(base_tree, head_tree, head_environment, base_environment)
-        sides = contract.Sides(root, head_tree, base_tree, checkouts, _active_environment())
+        active = bundles_mod.active_environment()
+        sides = contract.Sides(root, head_tree, base_tree, checkouts, active)
         copying = copy_step.Context(sides, scope, texts, traced, floor, workspace)
         for plan in running:
             judge.run_plan(report, plan, sides, traced, floors, workspace, base_commit, copying)
@@ -281,10 +274,6 @@ def _read(
         base={path: change.read_lines(base_tree, path) for path in scope.base},
         replaced=frozenset(replaced),
     )
-
-
-def _active_environment() -> str | None:
-    return os.environ.get(ACTIVE_ENVIRONMENT) or None
 
 
 def _report_uncovered(

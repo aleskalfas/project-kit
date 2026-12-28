@@ -21,8 +21,9 @@ the request it makes, and joins the parts of the full answer that each tool's mo
 - **`ask: "formatted"`:** the files asked, as ruff's formatter writes them
   (`_lib.formatting`).
 - **`ask: "copies"`:** the finder alone, and its copy findings (`_lib.finder_run`).
-- **`ask: "dependencies"`:** the packages the project's files name and lock, and the plugins
-  its check tools would load (`_lib.dependencies`), which the check of libraries asks.
+- **`ask: "dependencies"`:** the packages the project's files name and lock, the locks that no
+  longer fit those files, and the plugins its check tools would load (`_lib.dependencies`),
+  which the check of libraries asks.
 
 It installs nothing, never runs a tool through `uv run`, reaches no network and writes no
 cache. Standard library only, on Python 3.9; it reaches `_lib` from its own folder, which
@@ -83,6 +84,9 @@ def _input_problem(data: Any) -> str | None:
     files = data.get("files")
     if not isinstance(files, list) or not all(isinstance(f, str) for f in files):
         return "names no list of files"
+    names = data.get("names", [])
+    if not isinstance(names, list) or not all(isinstance(n, str) and n for n in names):
+        return "names no list of names to give in Python's form"
     if data.get("ask") not in ANSWERS:
         return f"asks for {data.get('ask')!r}, which the command does not answer"
     return None

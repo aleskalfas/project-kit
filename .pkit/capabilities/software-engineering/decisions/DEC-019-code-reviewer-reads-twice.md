@@ -24,7 +24,7 @@ The test is small: four changes to one command-line tool, built without this met
 
 **The panel's contribution asks for two readings of each change by the `code-reviewer`. The `security-reviewer` and the `docs-reviewer` read once.** Each reading has a focus of its own (refinement per [software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 1).
 
-A project sets another number in its own configuration ([project-management:DEC-106-readings-of-one-reviewer] point 1).
+A project sets another number in its own configuration ([project-management:DEC-106-readings-of-one-reviewer] point 1). It may list focuses instead (refinement per [project-management:DEC-108-project-sets-the-focuses]).
 
 ## Rationale
 

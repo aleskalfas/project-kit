@@ -6,6 +6,8 @@ date: 2026-12-26
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [project-management:DEC-108].** The review command now says what the other reading looks for and asks for anything else found. Overturned: the first and the last sentence of each focus's text in point 1, and "These are the words tested". A project may list other focuses.
+
 **In plain terms:** the `code-reviewer` reads each change twice. The first reading checks that the change does what its task says. The second tries to break it with odd input. Each still reports anything else it finds. Where the change is shown not to do what the task says, that blocks.
 
 Say a task adds a command that scores a folder of notes and promises to name every bad file. The first reading tries that promise, and may find that one broken folder hides the other bad files. The second leaves a page out of the list, and may find its quotes counted as wrong without a word.

@@ -1,13 +1,14 @@
 """What a part of a field place holds, as each page that shows one writes it (DEC-012 points 2 and
 6): a statement with those it holds for, which models it is of and how many sources it has, their
-passages folded away; and the mark of a part that holds nothing."""
+passages folded away; and the mark of a part that holds nothing. Their look is
+`pages/blocks/statement_markup.css`."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from _lib import field_models, field_places, note_document
+from _lib import field_models, field_places, note_document, page_base
 from _lib.cited import Cited
 from _lib.field_models import Of
 from _lib.field_places import Marked, Part, Statement
@@ -22,25 +23,23 @@ _LOOKS = {
 }
 
 
-def look(missing: str | None) -> str:
-    """What the word `missing`, which says why a part holds nothing, looks like in the style."""
-    return f"mark {_LOOKS.get(missing or '', 'not-written')}"
+def mark(missing: str, tag: str = "p") -> str:
+    """The word `missing`, which says why a part holds nothing, as a line of its own or, by the
+    `tag` `span`, in one."""
+    look = _LOOKS.get(missing, "not-written")
+    return f'<{tag} class="statement-markup-mark statement-markup-{look}">{line(missing)}</{tag}>'
 
 
 def marked(marks: Sequence[Marked]) -> str:
     """Each mark that names its models, which stands beside what the part holds of others."""
-    return "".join(
-        f'<p class="{look(said)}">{line(said)}</p>{which(each.of)}'
-        for each in marks
-        for said in [field_places.MARKS[each.mark]]
-    )
+    return "".join(f"{mark(field_places.MARKS[each.mark])}{which(each.of)}" for each in marks)
 
 
 def held(part: Part[Any], told: str) -> str:
     """What `part` holds, which `told` writes, with each mark beside it, or why it holds nothing."""
     if part.missing is None:
         return f"{told}{marked(part.marked)}"
-    return f'<p class="{look(part.missing)}">{line(part.missing)}</p>'
+    return mark(part.missing)
 
 
 def words(statement: Statement) -> str:
@@ -51,12 +50,8 @@ def words(statement: Statement) -> str:
 
 def bare(statement: Statement) -> str:
     """`words`, where which models it is of stands beside them already."""
-    only = (
-        f'<p class="only" dir="auto">Only for: {line(statement.holds_for)}</p>'
-        if statement.holds_for
-        else ""
-    )
-    return f'<p dir="auto">{line(statement.words)}</p>{only}'
+    only = _only(f"Only for: {line(statement.holds_for)}") if statement.holds_for else ""
+    return f'<p class="statement-markup-words" dir="auto">{line(statement.words)}</p>{only}'
 
 
 def which(of: Of | None) -> str:
@@ -64,9 +59,14 @@ def which(of: Of | None) -> str:
     if of is None:
         return ""
     if of.missing == field_models.SAID_NONE:
-        return f'<p class="soft">{line(of.missing)}</p>'
+        return page_base.note(line(of.missing))
     named = "; ".join(map(line, of.names))
-    return f'<p class="only" dir="auto">Which model: {named or of.missing}</p>'
+    return _only(f"Which model: {named or of.missing}")
+
+
+def _only(said: str) -> str:
+    """What bounds a statement, under its words."""
+    return f'<p class="statement-markup-only" dir="auto">{said}</p>'
 
 
 def statements(of: Iterable[Statement]) -> str:
@@ -76,11 +76,21 @@ def statements(of: Iterable[Statement]) -> str:
 
 def entry(said: str, cited: Sequence[Cited]) -> str:
     """What is `said` as one of a list, with the sources `cited` for it."""
-    return f"<li>{said}{sources(cited)}</li>"
+    return _entry(f"{said}{sources(cited)}")
+
+
+def counted_entry(statement: Statement) -> str:
+    """The statement as one of a list on a page that opens no passage, with how many sources it
+    has."""
+    return _entry(f"{words(statement)}{page_base.note(counted(statement.sources))}")
+
+
+def _entry(held: str) -> str:
+    return f'<li class="statement-markup-entry">{held}</li>'
 
 
 def listed(entries: Iterable[str]) -> str:
-    return f'<ul class="statements">{"".join(entries)}</ul>'
+    return f'<ul class="statement-markup-list">{"".join(entries)}</ul>'
 
 
 def sources(cited: Sequence[Cited]) -> str:
@@ -88,36 +98,40 @@ def sources(cited: Sequence[Cited]) -> str:
     many = counted(cited)
     if not cited:
         return f"<p>{many}</p>"
-    passages = "".join(map(passage, cited))
-    return f"<details><summary>{many}</summary>{passages}</details>"
+    return page_base.fold(many, passages(cited))
 
 
 def counted(cited: Sequence[Cited]) -> str:
     """How many sources a statement has. One with no passage is counted apart, since nothing then
     stands behind it."""
     if not cited:
-        return '<span class="state warn">No source</span>'
+        return page_base.warning("No source", "span")
     without = sum(not each.passage for each in cited)
-    warned = f' <span class="state warn">{without} with no passage</span>' if without else ""
+    warned = f" {page_base.warning(f'{without} with no passage', 'span')}" if without else ""
     return f"{count(len(cited), 'source', 'sources')}{warned}"
 
 
-def passage(source: Cited) -> str:
-    """The passage of `source`, with the page it was read on and the day."""
+def passages(cited: Iterable[Cited]) -> str:
+    """The passage of each source `cited`, with the page it was read on and the day."""
+    told = "".join(
+        f'<div class="statement-markup-passage">{_passage(each)}</div>' for each in cited
+    )
+    return f'<div class="statement-markup-passages">{told}</div>'
+
+
+def _passage(source: Cited) -> str:
     if source.passage is None:
-        return (
-            f'<p class="state warn">The product\'s evidence file holds no record '
-            f"{text(source.slug)}, so there is no passage.</p>"
+        return page_base.warning(
+            f"The product's evidence file holds no record {text(source.slug)}, so there is no "
+            "passage."
         )
     quoted = (
-        f'<blockquote dir="auto">{text(source.passage)}</blockquote>'
+        f'<blockquote class="statement-markup-quote" dir="auto">{text(source.passage)}</blockquote>'
         if source.passage
-        else '<p class="state warn">Its record quotes no passage.</p>'
+        else page_base.warning("Its record quotes no passage.")
     )
     own = source.note and source.note != note_document.QUOTED
     note = f" {line(source.note)}" if own else ""
     page = link(source.address, source.title or source.address or source.slug)
-    return (
-        f'{quoted}<p class="soft" dir="auto">{page}, read on '
-        f'<span class="day">{text(source.on)}</span>.{note}</p>'
-    )
+    day = f'<span class="statement-markup-day">{text(source.on)}</span>'
+    return quoted + page_base.note(f"{page}, read on {day}.{note}")

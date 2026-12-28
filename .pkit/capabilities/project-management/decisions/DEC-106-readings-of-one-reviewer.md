@@ -6,7 +6,7 @@ date: 2026-12-26
 author: Aleš Kalfas
 ---
 
-> **Partially superseded by [project-management:DEC-107-focus-of-each-reading].** Where a rule names focuses, a reading is told that another exists and what it looks for. Overturned there: point 2's "In that run it is told nothing of another reading"; and "Each reading has the brief and the head a single review has", for the focus added to it. Each passage stays as it stood. The rest stands.
+> **Partially superseded by [project-management:DEC-107-focus-of-each-reading].** Where a rule or a project names focuses (refinement per [project-management:DEC-108-project-sets-the-focuses]), a reading is told that another exists and what it looks for. Overturned there: point 2's "In that run it is told nothing of another reading"; and "Each reading has the brief and the head a single review has", for the focus added to it. Each passage stays as it stood. The rest stands.
 
 **In plain terms:** one run of a reviewer misses faults another run of the same reviewer finds. So a capability that brings a reviewer may ask for two or more readings of each change. They run side by side and don't see each other. The pull request still gets one verdict from that reviewer, holding the findings of every reading, and it asks for changes where any reading does. A project may set the number itself, 1 among them.
 
@@ -23,7 +23,7 @@ Say a change loses data when a file is empty. The first reading approves, the se
 ### 1. The number of readings
 
 - **The capability's.** A rule of the reviewer contribution (DEC-032 D2) takes an optional whole number of 1 or more, the *readings* its reviewer takes. Left out, it is 1. Where several rules require one reviewer of a change, the highest among them counts.
-- **The project's.** The project's configuration may name a number for any reviewer, a baseline one among them. It wins, whether it is higher or lower.
+- **The project's.** The project's configuration may name a number for any reviewer, a baseline one among them. It wins, whether it is higher or lower. The number counts as the default branch holds it, and a project may list focuses instead, which give the number (refinement per [project-management:DEC-108-project-sets-the-focuses] points 2 and 3).
 - **A number that cannot be read** fails the review, naming the file and the reviewer. It is never read as 1. A project's number for a reviewer nothing registers is reported by `pre-check`.
 
 ### 2. Each reading is a review of its own

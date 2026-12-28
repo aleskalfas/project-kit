@@ -54,7 +54,7 @@ def faults(marked: Marks) -> Iterator[Fault]:
 
 
 def _wrong(view: Tag, code: str) -> Iterator[tuple[Tag, str]]:
-    begins = f"which does not begin with its code, `{code}`"
+    begins = _begins(code)
     for tag in marks.drawn_by(view):
         for name in tag.classes:
             if not _own(name, code):
@@ -63,7 +63,7 @@ def _wrong(view: Tag, code: str) -> Iterator[tuple[Tag, str]]:
             if not _own(name, code):
                 yield tag, f"uses the animation `{name}`, {begins}"
         if tag.name == "style":
-            for said in _in_style(stylesheet.read(tag.code), code, begins):
+            for said in in_style(stylesheet.read(tag.code), code):
                 yield tag, said
         if tag.name == "script":
             named = [
@@ -74,7 +74,9 @@ def _wrong(view: Tag, code: str) -> Iterator[tuple[Tag, str]]:
                     yield tag, f"names the class `{name}` in its script, {begins}"
 
 
-def _in_style(sheet: stylesheet.Sheet, code: str, begins: str) -> Iterator[str]:
+def in_style(sheet: stylesheet.Sheet, code: str) -> Iterator[str]:
+    """What of the style `sheet`, whose code is `code`, names or styles something not its own."""
+    begins = _begins(code)
     names = [name for rule in sheet.rules for each in rule.selectors for name in _classes(each)]
     for name in dict.fromkeys(names):
         if not _own(name, code):
@@ -87,6 +89,10 @@ def _in_style(sheet: stylesheet.Sheet, code: str, begins: str) -> Iterator[str]:
         for selector in rule.selectors:
             if not _ends_on_own(selector, code):
                 yield f"has the rule `{selector}`, which does not end on one of its own classes"
+
+
+def _begins(code: str) -> str:
+    return f"which does not begin with its code, `{code}`"
 
 
 def _own(name: str, code: str) -> bool:

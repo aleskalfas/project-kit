@@ -1,0 +1,14 @@
+component: software-engineering-python
+kind: minor
+custom:
+  category: Changed
+requires_backbone: release
+body: >
+  The answers about a project's packages hold more firmly (#4126). With neither
+  a lock nor an environment, the packages declared for the project's code and its
+  checks are named as ones whose plugins are unknown. Each declaration gives what
+  its file asks for, and from where. A service's answer is limited to 64 MiB, and
+  its vulnerabilities to ten pages, and one in an unknown form ends with one line
+  that says so. The files of an environment, or of git's own folder, are read
+  neither for packages nor by the checks that read the whole program, and an
+  environment the commit holds is named.

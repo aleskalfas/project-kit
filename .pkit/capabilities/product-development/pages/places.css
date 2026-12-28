@@ -1,0 +1,133 @@
+/* What the page of a product's field places has of its own, over the base and the blocks. */
+
+/* What stands one under another, and in columns where there is room for the least width of one. */
+.places-jump,.places-used,.places-cells,.places-gallery,.places-cards,.places-thing,.places-account,.places-together,.places-board-top,.places-piece,.places-cell,.places-gaps,.places-apart,.places-by-control,.places-missing,.places-missing-parts{display:grid;grid-template-columns:minmax(0,1fr)}
+
+/* The places, each leading to its section. */
+.places-jump{--places-least:300px;gap:10px;margin:18px 0 8px;list-style:none}
+.places-jump-way{display:grid;align-content:start;height:100%;padding:12px 14px;background:var(--base-paper);border:1px solid var(--base-line);border-radius:8px;text-decoration:none}
+
+/* One place, and the pictures: a heading, and what stands under it. */
+.places-section{padding-top:26px}
+.places-section-head{margin-bottom:12px}
+.places-head{margin:26px 0 12px}
+.places-cards{gap:24px;margin-bottom:24px}
+.places-after{margin-top:16px}
+.places-account{gap:14px}
+
+/* The things used there, each in a box. */
+.places-used{--places-least:340px;gap:14px;align-items:start}
+.places-thing{gap:12px}
+.places-thing-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px}
+.places-also{color:var(--base-soft);font-size:15px}
+.places-together{gap:8px}
+.places-made-of{padding-left:22px}
+
+/* What went on step by step, and the ways to the things used in a step. */
+.places-steps{counter-reset:places-step;list-style:none}
+.places-step{position:relative;min-height:30px;padding-left:40px;counter-increment:places-step}
+.places-step+.places-step{margin-top:14px}
+.places-step::before{content:counter(places-step);position:absolute;left:0;top:-1px;width:28px;height:28px;border-radius:50%;background:var(--base-ink);color:#fff;font-size:15px;font-weight:600;line-height:28px;text-align:center}
+.places-with{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 2px;list-style:none}
+.places-with-way{display:block;min-width:44px;padding:var(--base-press-room) 12px;border:1px solid var(--base-accent);border-radius:22px;font-size:15px;line-height:1.45;text-decoration:none}
+
+/* A picture small beside what it shows, and smaller where models stand beside one another. */
+.places-small{display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none}
+.places-small-title{color:var(--base-accent);font-weight:600}
+.places-small-says{display:grid;min-width:0}
+.places-thumb{flex:none;width:96px;height:72px;border:1px solid var(--base-line);border-radius:6px;background:#f1f1ee center/cover no-repeat}
+.places-thumb-none{display:flex;align-items:center;justify-content:center;color:var(--base-warn);font-size:13px}
+.places-small-less{align-items:flex-start}
+.places-small-less .places-small-title{font-size:15px;line-height:1.3}
+.places-small-less>.places-thumb{width:72px;height:54px}
+
+/* A guess, or what a finding claims, beside the question it is about. */
+.places-guess{margin-top:10px;padding:8px 12px;border-left:4px dashed var(--base-doubt)}
+.places-guess-head{color:var(--base-doubt);font-size:14px}
+
+/* The colour of each compared model. */
+.places-tint-1{--places-tint:#0b57c5}
+.places-tint-2{--places-tint:#a3341f}
+.places-tint-3{--places-tint:#0f6b3c}
+.places-tint-4{--places-tint:#6b3fa0}
+.places-tint-5{--places-tint:#8a5a00}
+.places-tint-6{--places-tint:#0b6b7a}
+.places-tint-7{--places-tint:#a0246e}
+.places-tint-8{--places-tint:#46536a}
+
+/* The ways to each view, and its heading. */
+.places-ways{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:10px}
+.places-view{margin:40px 0 12px;font-size:25px}
+
+/* The choice of one model alone, whose line stays in sight above what a link leads to. */
+.places-only{position:fixed;top:0;left:0;opacity:0;pointer-events:none}
+.places-choose{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.places-choose-says{width:100%;color:var(--base-soft);font-size:15px}
+.places-way{min-width:44px;max-width:100%;padding:var(--base-press-room) 14px;border:1px solid var(--base-accent);border-radius:23px;background:var(--base-paper);color:var(--base-accent);font-size:15px;line-height:1.45;cursor:pointer}
+.places-chosen{display:none;position:sticky;top:0;z-index:3;margin:10px -16px 0;padding:12px 16px;background:var(--base-ink);color:#fff;font-size:15px;cursor:pointer}
+
+/* What holds one part of the views in a box: the table, a control or a model. */
+.places-board{margin-top:14px;scroll-margin-top:60px}
+.places-board-tinted{padding-left:4px;border-radius:10px;background:linear-gradient(90deg,var(--places-tint) 14px,transparent 0)}
+.places-board-top{gap:4px}
+.places-board-name{color:var(--base-ink);font-size:22px;line-height:1.25}
+.places-board-model{color:var(--places-tint)}
+.places-board-head{margin:20px 0 6px;color:var(--base-soft);font-size:15px}
+.places-piece{gap:10px;margin-top:26px;padding-top:20px;border-top:1px solid var(--base-line)}
+.places-part{color:var(--base-ink);font-size:18px}
+.places-part-leads{color:var(--base-accent)}
+
+/* The table of what is known. It alone scrolls to the side, and keeps the names of its lines. */
+.places-legend{display:flex;flex-wrap:wrap;gap:2px 16px;margin:4px 0 10px;color:var(--base-soft);font-size:14px;list-style:none}
+.places-legend-colour{display:inline-block;width:14px;height:14px;margin-right:6px;border:1px solid #0002;border-radius:4px;vertical-align:-2px}
+.places-known-all{background:#d3efdb}
+.places-known-some{background:#fdeec8}
+.places-known-none{background:#f4dcdc}
+.places-known-no-row{background:#eef0f3}
+.places-scroll{position:relative;margin:0 -8px;overflow-x:auto;overflow-wrap:break-word}
+.places-table{width:100%;border-collapse:separate;border-spacing:4px}
+.places-table-edge{padding:0;text-align:left;font-size:15px;line-height:1.25}
+.places-table-line{position:sticky;left:0;z-index:1;background:var(--base-paper)}
+.places-table-model{vertical-align:bottom;border-bottom:3px solid var(--places-tint);color:var(--places-tint)}
+.places-table-way{display:block;min-width:76px;max-width:min(38vw,240px);padding:var(--base-press-room) 4px}
+.places-table-model>.places-table-way{color:inherit}
+.places-table-cell{height:1px;padding:0;border-radius:8px;text-align:center}
+.places-table-count{display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;height:100%;min-width:76px;min-height:44px;padding:6px 4px;color:var(--base-ink);font-size:15px;line-height:1.25;text-decoration:none}
+.places-table-tied{width:100%;font-size:13px}
+
+/* The models beside one another. */
+.places-cells{--places-least:230px;gap:10px}
+.places-cell{align-content:start;gap:8px;min-width:0;padding:2px 12px 12px;border:1px solid var(--base-line);border-left:5px solid var(--places-tint);border-radius:8px}
+.places-name{color:var(--places-tint);font-weight:600}
+.places-tied{display:block;margin-top:2px;color:var(--base-doubt);font-size:14px}
+.places-gaps{gap:8px}
+.places-lacks{color:var(--base-soft);font-size:15px}
+.places-why{margin-top:10px;padding-left:12px;border-left:3px solid var(--places-tint)}
+
+/* A picture whole, at what it shows. */
+.places-gallery{--places-least:240px;gap:10px;align-items:start}
+.places-figure{overflow:hidden;border:1px solid var(--base-line);border-radius:8px}
+.places-figure-way{display:block;background:#f1f1ee}
+.places-whole{display:block;width:min(100%,calc(56vh*var(--places-ratio)));margin:0 auto;aspect-ratio:var(--places-ratio);background:center/100% 100% no-repeat}
+.places-figure-gone{display:block;padding:24px 12px;color:var(--base-warn);text-align:center}
+.places-figure-says{display:grid;grid-template-columns:minmax(0,1fr);padding:8px 10px 0;font-size:15px;line-height:1.35}
+
+/* What is of no compared model. */
+.places-apart{gap:12px;margin-top:26px;padding:14px;border:1px dashed #9aa3af;border-radius:8px}
+.places-apart-head{font-size:16px}
+
+/* What is known of one model, control by control, and what is still missing. */
+.places-by-control{gap:8px;margin-top:20px;padding-top:6px;border-top:1px solid var(--base-line)}
+.places-by-control-piece{margin-top:6px;font-size:16px}
+.places-missing{gap:4px;padding-left:20px}
+.places-missing-parts{gap:12px;list-style:none}
+
+@media (pointer:coarse){
+.places-table-way{min-height:44px}
+}
+@media (min-width:900px){
+.places-jump,.places-used,.places-gallery{grid-template-columns:repeat(auto-fill,minmax(var(--places-least),1fr))}
+.places-cells{grid-template-columns:repeat(auto-fit,minmax(var(--places-least),1fr))}
+.places-account{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:18px 32px;align-items:start}
+.places-account-steps{grid-column:2;grid-row:1/4}
+}

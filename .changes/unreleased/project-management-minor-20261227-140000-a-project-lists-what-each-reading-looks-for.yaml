@@ -1,0 +1,20 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  A project may list what each reading of a reviewer looks for first (DEC-108), in a
+  new key of the project configuration, `review.agents.focuses`. An entry is a focus an
+  installed capability ships, by its name, or one of the project's own, with a `name`
+  and a `text`. The list replaces the capability's whole and gives the number of
+  readings, one for each focus, and one focus gives one reading, which the verdict
+  names. A list that cannot be read stops the review, naming the file and the reviewer,
+  and `pre-check` fails on it. The list and the number under `review.agents.readings`
+  both count as the default branch holds them, so a change's own setting does not count
+  in its own review, and a review stops where the default branch cannot be read. A
+  setting broken on the default branch alone stops its reviewer, and the others run. The
+  review command now tells each reading that others read the change and what they look
+  for, and after a focus to report whatever else it finds. A capability's list with two
+  focuses of one name, or with a key no focus has, now stops the review too. A key of
+  `review.agents` or of a capability's rule that means nothing, such as a misspelt
+  `focusses`, draws a warning. A project that sets nothing keeps the shipped focuses.

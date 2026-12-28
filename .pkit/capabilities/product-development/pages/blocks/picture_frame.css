@@ -1,0 +1,18 @@
+/* The frame of a picture's card: its title, the picture, and what is said of it beside or under it.
+   On a narrow screen the picture reaches the edges of the box the frame stands in. */
+.picture-frame{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.picture-frame-head{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.picture-frame-title{color:var(--base-ink);font-size:21px;line-height:1.25}
+.picture-frame-waits{margin-top:8px}
+.picture-frame-picture{margin:0 calc(-1*var(--base-box-room))}
+.picture-frame-beneath{padding:0 var(--base-box-room)}
+.picture-frame-gone{padding:40px 24px;background:#f1f1ee;color:var(--base-warn);font-size:14px;text-align:center}
+.picture-frame-said{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;min-width:0}
+
+@media (min-width:900px){
+.picture-frame{grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);column-gap:28px;align-items:start}
+.picture-frame-head{grid-column:1/-1}
+.picture-frame-picture{margin:0}
+.picture-frame-stays{position:sticky;top:16px}
+.picture-frame-beneath{padding:0}
+}

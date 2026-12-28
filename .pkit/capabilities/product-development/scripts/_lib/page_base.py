@@ -1,0 +1,147 @@
+"""The base each page a command builds for a person stands on (ADR-128): the outer page, in two
+kinds, and the plain blocks, such as a list or a fold, whose look is `pages/base.css`. It knows no
+product.
+
+Each page is one file that loads nothing, and the policy here holds it to that. Every shared look is
+in each page, used or not, so that no page can forget one: the base's first, then that of each
+subject block, which is a file in `pages/blocks/` named as the module that writes the block.
+
+What a block is given to hold is markup, every word of it already written as text (`page_text`), and
+an address is given as it is. A block sets no space around itself: what holds it does. Words may be
+of any language, so each block that holds some lets them run their own way."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from html import escape
+from pathlib import Path
+
+_CAPABILITY = Path(__file__).resolve().parents[2]
+_BLOCKS = _CAPABILITY / "pages" / "blocks"
+
+#: What the browser holds a page that only shows to: it runs no script, and a picture on it is there
+#: as data (DEC-010 point 6; DEC-012 point 6).
+SHOWS = (
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; "
+    "base-uri 'none'"
+)
+
+#: What it holds a page that works to, by the capability's own scripts. A sketch plays inside such a
+#: page, so this is the policy of a saved sketch's page (`sketch_page`).
+WORKS = (
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; "
+    "font-src data:; form-action 'none'; base-uri 'none'"
+)
+
+#: The looks of a list: a dot before each entry, a line between two, or room alone.
+DOTS, LINES, ROOM = "base-list-dots", "base-list-lines", "base-list-room"
+
+#: The looks of a notice, by how much it matters: something to know, a doubt, or a warning.
+KNOW, DOUBT, WARN = "base-notice-know", "base-notice-doubt", "base-notice-warn"
+
+
+# --- the outer page ---------------------------------------------------------------------------
+
+
+def shows(title: str, header: Sequence[str], main: Sequence[str], style: str) -> str:
+    """The page named `title` that only shows, with the markup of its `header` and of its `main`
+    part, and the `style` that is its own."""
+    body = [
+        '<header class="base-page base-page-head">',
+        *header,
+        "</header>",
+        '<main class="base-page base-page-main">',
+        *main,
+        "</main>",
+    ]
+    return _page(title, SHOWS, "\n".join(body), style, ' class="base-shows"')
+
+
+def works(title: str, body: str, script: str, style: str) -> str:
+    """The page named `title` that works: the markup of its `body`, the `script` of the capability's
+    own that runs over it, and the `style` that is its own."""
+    ran = f"<script>\n(() => {{\n'use strict';\n{script}}})();\n</script>"
+    return _page(title, WORKS, f"{body}\n{ran}", style)
+
+
+def look(name: str) -> str:
+    """The style the capability's file `name` holds."""
+    return (_CAPABILITY / name).read_text(encoding="utf-8")
+
+
+def _page(title: str, policy: str, body: str, style: str, kind: str = "") -> str:
+    return (
+        f'<!DOCTYPE html>\n<html lang="en"{kind}>\n<head>\n'
+        f'<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
+        '<meta charset="utf-8">\n<meta name="referrer" content="no-referrer">\n'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        f"<title>{title}</title>\n<style>\n{_shared_looks()}{style}</style>\n</head>\n"
+        f"<body>\n{body}\n</body>\n</html>\n"
+    )
+
+
+def _shared_looks() -> str:
+    blocks = sorted(_BLOCKS.glob("*.css"))
+    return look("pages/base.css") + "".join(each.read_text(encoding="utf-8") for each in blocks)
+
+
+# --- the plain blocks -------------------------------------------------------------------------
+
+
+def note(words: str, tag: str = "p") -> str:
+    """Quiet words beside what matters more, as a line of their own or, by the `tag` `span`, in
+    one."""
+    return f'<{tag} class="base-note" dir="auto">{words}</{tag}>'
+
+
+def warning(words: str, tag: str = "p") -> str:
+    """Words that warn, as a line of their own or, by the `tag` `span`, in one."""
+    return f'<{tag} class="base-warning" dir="auto">{words}</{tag}>'
+
+
+def notice(words: str, look: str) -> str:
+    """Words that stand apart, by one of the looks of a notice."""
+    return f'<p class="base-notice {look}" dir="auto">{words}</p>'
+
+
+def way(address: str, words: str, *, as_held: bool = False) -> str:
+    """A link alone on its line. Where it is `as_held`, as in a heading, what holds it gives its
+    letters their size and colour."""
+    look = "base-way base-way-as-held" if as_held else "base-way"
+    return f'<a class="{look}" href="{escape(address)}" dir="auto">{words}</a>'
+
+
+def listed(entries: Iterable[str], look: str) -> str:
+    """The `entries` one under another, by one of the looks of a list."""
+    held = "".join(f'<li class="base-list-entry" dir="auto">{each}</li>' for each in entries)
+    return f'<ul class="base-list {look}">{held}</ul>'
+
+
+def fold(says: str, held: str, *, quiet: bool = False) -> str:
+    """What is `held` folded away under the line that `says` what it is, until the person opens
+    it. A `quiet` one draws less notice."""
+    look = "base-fold base-fold-quiet" if quiet else "base-fold"
+    return (
+        f'<details class="{look}"><summary class="base-fold-says">{says}</summary>'
+        f'<div class="base-fold-held">{held}</div></details>'
+    )
+
+
+def box(held: str, tag: str = "div", anchor: str = "") -> str:
+    """What is `held` in a box of its own, which a link to `anchor` leads to and lights."""
+    named = f' id="{escape(anchor)}"' if anchor else ""
+    return f'<{tag} class="base-box"{named}>{held}</{tag}>'
+
+
+def facts(rows: Iterable[str]) -> str:
+    """The `rows` that `fact` gives, one under another."""
+    return f'<dl class="base-facts">{"".join(rows)}</dl>'
+
+
+def fact(name: str, held: str, *, short: bool = False) -> str:
+    """One fact, what is `held` under its name or, where that is `short`, beside it."""
+    look = "base-fact base-fact-short" if short else "base-fact"
+    return (
+        f'<div class="{look}"><dt class="base-fact-name">{name}</dt>'
+        f'<dd class="base-fact-held" dir="auto">{held}</dd></div>'
+    )

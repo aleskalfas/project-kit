@@ -604,6 +604,37 @@ def test_a_change_that_breaks_an_untouched_caller_fails(
 
 @pytest.mark.process(PROCESS)
 @pytest.mark.usefixtures("pkit_on_path")
+@pytest.mark.parametrize("committed", [False, True], ids=["working-tree", "commit"])
+def test_a_marker_of_an_environment_beside_the_code_hides_none_of_it(
+    make_adopter_repo: MakeAdopterRepo, environment: Path, committed: bool
+) -> None:
+    """A change that adds a `pyvenv.cfg` beside the project's own code, breaks a caller there
+    that it does not touch, and copies code from there."""
+    body = "".join(f"value_{n} = str({n})\n" for n in range(8))
+    shapes = "def area(w: int, h: int) -> int:\n    return w * h\n"
+    caller = "from shapes import area\n\nprint(area(2, 3))\n"
+    files = {"src/shapes.py": shapes, "src/main.py": caller, "src/values.py": body}
+    repo = _project(make_adopter_repo, files)
+    base = repo.head()
+    change = {
+        "src/pyvenv.cfg": "home = /usr/bin\n",
+        "src/shapes.py": "def area(w: int) -> int:\n    return w * w\n",
+        "src/again.py": body,
+    }
+    args = ["--base", base]
+    if committed:
+        args += ["--head", repo.commit("change", change)]
+    else:
+        repo.write(change)
+    code, document, _ = run_check(repo, *args, environment=environment)
+    assert code == 1
+    assert _typed(document) == [("reportCallIssue", "src/main.py", 3, "new")]
+    copies = [f["file"] for f in document["findings"] if f["rule"] == "duplicate-code"]
+    assert "src/again.py" in copies
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
 def test_a_change_to_the_environment_holds_what_it_newly_reports_in_old_code(
     make_adopter_repo: MakeAdopterRepo, environment: Path
 ) -> None:

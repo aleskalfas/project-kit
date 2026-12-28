@@ -15,27 +15,21 @@ means ([software-engineering:DEC-005-floor-of-checks] points 4 to 6; COR-052 poi
 
 from __future__ import annotations
 
-import json
-import subprocess
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
-from _lib import backbone, connections, contract
-from _lib.connections import PointUnreadable
+from _lib import backbone, connections, contract, entry_runs
+from _lib.connections import Runner
 
 POINT = "pkit::code-checks:bundles"
-
-#: The version of the envelope of the backbone's means this reading understands.
-ENVELOPE_VERSION = 1
 
 #: The prefix of every project's bundle, and no capability's (DEC-005 point 4).
 PROJECT_PREFIX = "project."
 
-#: How a resolution ends where no filler is declared and the point has no default.
-UNFILLED = "unfilled"
-
-Runner = Callable[..., "subprocess.CompletedProcess[Any]"]
+#: The variable that names the environment a run has active.
+ACTIVE_ENVIRONMENT = "VIRTUAL_ENV"
 
 
 @dataclass(frozen=True)
@@ -88,25 +82,17 @@ class Point:
 def read_point(run: Runner = backbone.run) -> Point:
     """The point, through `pkit connections resolve --json`. A point that does not resolve,
     for any reason but that nothing fills it, raises `PointUnreadable` with why."""
-    document = connections.resolve(POINT, run)
-    command = connections.command(POINT)
-    if document.get("resolved") is not True:
-        if document.get("defined") is True and document.get("outcome") == UNFILLED:
-            return Point()
-        raise PointUnreadable(
-            f"{POINT} does not resolve: {document.get('why') or 'no reason given'}"
-        )
-    bundles: list[Bundle] = []
-    for entry in connections.objects(document, "entries", command):
-        entry_id, value = entry.get("id"), entry.get("value")
-        if not isinstance(entry_id, str) or not isinstance(value, Mapping):
-            raise PointUnreadable(f"{command} answered an entry without its id or its value")
-        bundles.append(Bundle(entry_id, str(entry.get("origin", "")), value))
+    held = connections.entries(POINT, run)
     return Point(
-        bundles=bundles,
-        removals=connections.objects(document, "removals", command),
-        set_aside=connections.objects(document, "set_aside", command, required=False),
+        bundles=[Bundle(entry.id, entry.origin, entry.value) for entry in held.entries],
+        removals=held.removals,
+        set_aside=held.set_aside,
     )
+
+
+def active_environment() -> str | None:
+    """The environment the run has active, which each bundle's call is given."""
+    return os.environ.get(ACTIVE_ENVIRONMENT) or None
 
 
 def run_bundle(
@@ -117,33 +103,8 @@ def run_bundle(
     run: Runner = backbone.run,
 ) -> Mapping[str, Any]:
     """The envelope the means answers for one call of the bundle's command, with `data`
-    on its standard input. No envelope it can read is returned as one that gave no
-    answer, with why, so the caller reads every call alike."""
-    argv = ["pkit", "connections", "run", POINT, bundle_id]
-    if bound is not None:
-        argv.extend(["--bound", f"{bound:g}"])
-    try:
-        proc = run(argv, input=json.dumps(data), capture_output=True, text=True, check=False)
-    except FileNotFoundError:
-        return {"ending": "not-started", "why": "`pkit` is not on PATH"}
-    try:
-        envelope = json.loads(proc.stdout or "")
-    except ValueError:
-        envelope = None
-    if not isinstance(envelope, Mapping):
-        detail = (proc.stderr or "").strip().splitlines()
-        return {
-            "ending": "no-envelope",
-            "why": f"`{' '.join(argv)}` exited {proc.returncode} without its envelope"
-            + (f": {detail[-1]}" if detail else ""),
-        }
-    if envelope.get("schema_version") != ENVELOPE_VERSION:
-        return {
-            "ending": "no-envelope",
-            "why": f"the means answered envelope version {envelope.get('schema_version')!r}; "
-            f"this check reads {ENVELOPE_VERSION}",
-        }
-    return envelope
+    on its standard input (`_lib.entry_runs`)."""
+    return entry_runs.run_entry(POINT, bundle_id, data, bound=bound, run=run)
 
 
 def call(
