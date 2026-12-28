@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 778" role="img" aria-labelledby="name">
+  <title id="name">Eight main folders as boxes in a stack. Each may use those below it, never one above: pages, the last in the order, then across, sketches, real_use, pictures, research, records, and common, the first. Beside a box stand the names of its inner folders: five in pages, five in sketches, and two each in real_use, pictures and records.</title>
+  <style>
+    text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
+    .name { font-size: 18px; font-weight: 600; fill: #16191f; }
+    .inner { text-anchor: start; }
+    .box { fill: #ffffff; stroke: #16191f; stroke-width: 1.5; }
+    .main { fill: #e8f0fc; stroke: #1f5fbf; stroke-width: 2.5; }
+    .line { fill: none; stroke: #16191f; stroke-width: 1.5; marker-end: url(#arrow); }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16191f"/>
+    </marker>
+  </defs>
+  <rect width="760" height="778" fill="#ffffff"/>
+
+  <text x="190" y="26">main folders</text>
+  <text class="inner" x="385" y="26">folders inside</text>
+
+  <!-- The last folder, which may use all the others -->
+  <rect class="main" x="15" y="40" width="350" height="64" rx="8"/>
+  <text class="name" x="190" y="67">pages</text>
+  <text x="190" y="90">last: each page a person opens</text>
+  <text class="inner" x="385" y="78">base, blocks, pictures, places, explorer</text>
+  <line class="line" x1="190" y1="104" x2="190" y2="130"/>
+  <text x="228" y="123">may use</text>
+
+  <rect class="box" x="15" y="134" width="350" height="64" rx="8"/>
+  <text class="name" x="190" y="161">across</text>
+  <text x="190" y="184">not about sketches, yet needs them</text>
+  <line class="line" x1="190" y1="198" x2="190" y2="224"/>
+  <text x="228" y="217">may use</text>
+
+  <rect class="box" x="15" y="228" width="350" height="64" rx="8"/>
+  <text class="name" x="190" y="255">sketches</text>
+  <text x="190" y="278">asking for a sketch, checking, saving</text>
+  <text class="inner" x="385" y="266">requests, saving, kept_views, checks, opening</text>
+  <line class="line" x1="190" y1="292" x2="190" y2="318"/>
+  <text x="228" y="311">may use</text>
+
+  <rect class="box" x="15" y="322" width="350" height="64" rx="8"/>
+  <text class="name" x="190" y="349">real_use</text>
+  <text x="190" y="372">where things are used, and the models</text>
+  <text class="inner" x="385" y="360">places, models</text>
+  <line class="line" x1="190" y1="386" x2="190" y2="412"/>
+  <text x="228" y="405">may use</text>
+
+  <rect class="box" x="15" y="416" width="350" height="64" rx="8"/>
+  <text class="name" x="190" y="443">pictures</text>
+  <text x="190" y="466">finding a picture and looking at it</text>
+  <text class="inner" x="385" y="454">taking, looking</text>
+  <line class="line" x1="190" y1="480" x2="190" y2="506"/>
+  <text x="228" y="499">may use</text>
+
+  <rect class="box" x="15" y="510" width="350" height="64" rx="8"/>
+  <text class="name" x="190" y="537">research</text>
+  <text x="190" y="560">research notes and reports</text>
+  <line class="line" x1="190" y1="574" x2="190" y2="600"/>
+  <text x="228" y="593">may use</text>
+
+  <rect class="box" x="15" y="604" width="350" height="64" rx="8"/>
+  <text class="name" x="190" y="631">records</text>
+  <text x="190" y="654">what a person writes down</text>
+  <text class="inner" x="385" y="642">shaping, elements</text>
+  <line class="line" x1="190" y1="668" x2="190" y2="694"/>
+  <text x="228" y="687">may use</text>
+
+  <!-- The first folder, which uses none -->
+  <rect class="box" x="15" y="698" width="350" height="64" rx="8"/>
+  <text class="name" x="190" y="725">common</text>
+  <text x="190" y="748">first: reads, writes, numbers files</text>
+</svg>
