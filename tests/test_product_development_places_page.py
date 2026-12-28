@@ -312,11 +312,15 @@ def test_a_picture_stands_with_whose_it_is_and_leads_back_to_each_thing_it_shows
     assert told["Its owner"].startswith("The City Museum, by its page's text")
     assert "all rights reserved" in told["Its licence"]
     assert told["Its page, as read on 2026-12-11"] == "Old machines on cafe.example"
-    shows = leads(parts(bar)["What it shows"])
-    assert shows == {"Brewing lever": f"#{LEVER}", "Boiler pressure gauge": f"#{GAUGE}"}
+    assert leads(parts(bar)["Clearly in the picture, by the agent that looked"]) == {
+        "What it was for, at \u201cThe barista's side\u201d": f"#{LEVER}",
+        "What it was for, as \u201cBoiler pressure gauge\u201d at \u201cThe barista's side\u201d": (
+            f"#{GAUGE}"
+        ),
+    }
     gauge = parts(at(root, GAUGE))["Field pictures that show it"]
     assert set(leads(gauge).values()) == {f"#{BOILER}", f"#{BAR}"}
-    assert "An agent named there: drip tray" in gauge.words
+    assert "An agent named there: Drip tray" in gauge.words
 
 
 def test_a_warning_stands_in_the_open_beside_the_thing_and_on_the_card(here: World) -> None:

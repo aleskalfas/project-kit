@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import TypeVar
 
-from _lib import field_places, note_document, place_pictures
+from _lib import field_places, note_document, place_pictures, statement_markup
 from _lib.field_places import (
     Cited,
     FieldPlace,
@@ -23,9 +23,6 @@ from _lib.field_places import (
 from _lib.page_text import line, link, text
 from _lib.place_pictures import Placed
 from _lib.record_lines import count
-
-#: What each part that holds nothing looks like in the style, by the mark it carries.
-_LOOKS = {field_places.NOT_FOUND: "not-found", field_places.DOES_NOT_APPLY: "does-not-apply"}
 
 T = TypeVar("T")
 
@@ -84,10 +81,8 @@ def _part(part: Part[T], told: Callable[[Sequence[T]], str]) -> str:
     what = line(field_places.SAID[part.key])
     if part.missing is None:
         return f"<div><dt>{what}</dt><dd>{told(part.holds)}</dd></div>"
-    look = _LOOKS.get(part.mark or "", "not-written")
-    return (
-        f'<div class="gap"><dt>{what}</dt><dd class="mark {look}">{line(part.missing)}</dd></div>'
-    )
+    look = statement_markup.look(part)
+    return f'<div class="gap"><dt>{what}</dt><dd class="{look}">{line(part.missing)}</dd></div>'
 
 
 def _statements(statements: Sequence[Statement]) -> str:
@@ -95,24 +90,16 @@ def _statements(statements: Sequence[Statement]) -> str:
 
 
 def _statement(statement: Statement) -> str:
-    only = (
-        f'<p class="only" dir="auto">Only for: {line(statement.holds_for)}</p>'
-        if statement.holds_for
-        else ""
-    )
-    return f'<li><p dir="auto">{line(statement.words)}</p>{only}{_sources(statement.sources)}</li>'
+    return f"<li>{statement_markup.words(statement)}{_sources(statement.sources)}</li>"
 
 
 def _sources(sources: Sequence[Cited]) -> str:
-    """How many sources a statement has, and their passages, folded away. A source with no passage
-    is counted in the open, since nothing then stands behind it."""
+    """How many sources a statement has, and their passages, folded away."""
+    many = statement_markup.counted(sources)
     if not sources:
-        return '<p class="state warn">No source</p>'
-    many = count(len(sources), "source", "sources")
-    without = sum(not each.passage for each in sources)
-    warned = f' <span class="state warn">{without} with no passage</span>' if without else ""
+        return f"<p>{many}</p>"
     passages = "".join(_passage(each) for each in sources)
-    return f"<details><summary>{many}{warned}</summary>{passages}</details>"
+    return f"<details><summary>{many}</summary>{passages}</details>"
 
 
 def _passage(source: Cited) -> str:

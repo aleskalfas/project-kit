@@ -40,11 +40,11 @@ details p{max-width:90ch;margin-top:8px}
 .told,.things{list-style:none}
 .told li{position:relative;margin-bottom:6px;padding-left:18px}
 .told li::before{content:"";position:absolute;left:3px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--ink)}
-.things li{padding:9px 0}
-.things li+li{border-top:1px solid #eceef1}
+.things>li{padding:9px 0}
+.things>li+li{border-top:1px solid #eceef1}
 .things b{display:block;font-weight:600}
 .things span{color:var(--soft);font-size:15px}
-.numbered li{padding:0}
+.numbered>li{padding:0}
 .row{display:flex;gap:10px;padding:9px 0;color:inherit;text-decoration:none}
 .words{min-width:0}
 .things .row,.things .words{color:inherit;font-size:inherit}
@@ -53,7 +53,7 @@ details p{max-width:90ch;margin-top:8px}
 .number,.things .number{color:#fff}
 .things .number,.things .no-number{font-size:14px}
 .number.unsure{background:var(--part)}
-.numbered li:target{background:#fff3c4;box-shadow:0 0 0 6px #fff3c4;border-radius:4px;scroll-margin-top:16px}
+.numbered>li:target{background:#fff3c4;box-shadow:0 0 0 6px #fff3c4;border-radius:4px;scroll-margin-top:16px}
 
 /* The numbers over a picture. Each place's part covers the picture, so a line that leads to it
 brings the whole picture into view. A finger has more room than a number shows, under every number,
@@ -65,6 +65,23 @@ so that no number loses its middle to the room of the next. */
 .places .number::after{content:"";position:absolute;inset:-11px;z-index:-1}
 .places:target .number{z-index:1;background:#ffd400;color:#000;transform:scale(1.35)}
 .places:target .number::after{content:none}
+
+/* What a part of a field place holds, on each page that shows one. */
+.statements{list-style:none}
+.statements li+li{margin-top:10px;padding-top:10px;border-top:1px solid #eceef1}
+.statements p{max-width:70ch}
+.only{color:var(--part);font-size:15px}
+.mark{display:inline-block;padding:2px 10px;border:1px solid;border-radius:6px;font-size:15px}
+.mark.not-found{border-style:solid;background:#fdf4e3;color:var(--part);font-weight:600}
+.mark.does-not-apply{color:var(--soft)}
+.mark.not-written{border-style:dashed;color:var(--soft)}
+
+/* What a thing in a picture was for, under its line, and the way to it on the page of field places. */
+.purpose,.back{margin-top:4px}
+.purpose .statements{margin-top:2px}
+.numbered .purpose,.numbered .back{margin:-4px 0 0;padding:0 0 10px calc(14px*1.9 + 10px)}
+.purpose p{font-size:15px}
+.purpose p.soft,.back{font-size:14px}
 
 .said details{font-size:15px}
 .said>details{padding-top:12px;border-top:1px solid var(--line)}
@@ -79,6 +96,6 @@ main>h2+ul{padding-left:20px}
 .picture header{grid-column:1/-1}
 .picture figure{margin:0}
 .picture figure.numbered{position:sticky;top:16px}
-.numbered li:target{scroll-margin-top:40vh}
+.numbered>li:target{scroll-margin-top:40vh}
 .picture figure p{margin-left:0}
 }

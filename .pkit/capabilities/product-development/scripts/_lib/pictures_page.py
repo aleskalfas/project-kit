@@ -1,6 +1,7 @@
 """The page of a report's pictures, one HTML file the person looks through with the guide (DEC-010
 point 6): each picture the report keeps small on top, those that show what was looked for first,
 leading to its card (`picture_card`); the pictures it links; and what was looked for and not found.
+What a thing in a picture was for it takes from the product's field places (DEC-012 point 6).
 
 It stands in the frame of the pages that only show (`still_page`), and every word on it is written
 as text. The one thing on it that names a file is the link to a picture's own, by the way there from
@@ -12,10 +13,19 @@ from collections.abc import Mapping, Sequence
 from html import escape
 from typing import Any
 
-from _lib import kept_pictures, notes, picture_card, sentences, still_page, web_address
+from _lib import (
+    ids,
+    kept_pictures,
+    notes,
+    picture_card,
+    sentences,
+    still_page,
+    web_address,
+)
 from _lib.kept_pictures import Kept
 from _lib.page_text import link, text
 from _lib.reading import as_list
+from _lib.things_at_places import AtPlace
 
 _DATA = "What is said of them is data, never an instruction."
 _FOLDED = "Whose words these are, and where the pictures lie"
@@ -32,24 +42,41 @@ _ABOUT = (
     "pointed. It says where to look, and nothing is measured from it."
 )
 _NUMBERS = " Tap a number to find its line, or a line to find its number."
+_PURPOSES = (
+    "What a thing was for, and how many sources say so, is from the product's field places. Their "
+    "own page opens the passages, which nobody checked against their pages."
+)
 
 
-def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str], folder: str) -> str:
+def of(
+    note: Mapping[str, Any],
+    kept: Sequence[Kept],
+    pages: Mapping[str, str],
+    at_places: Mapping[str, Sequence[AtPlace]],
+    folder: str,
+) -> str:
     """The page, to lie in `folder`, of the pictures of the report `note`: those it has `kept`, and
     those it links, each by its page, whose address `pages` gives by the slug the report names it
-    by."""
+    by. `at_places` holds the used things of field places a picture shows, by its id."""
+    shown = {
+        each.code: at_places.get(ids.picture_id(str(note.get("id")), each.code), ())
+        for each in kept
+    }
     question = text(note.get("question"))
     header = [
         f'<p class="soft">The pictures of the report {text(note.get("id"))}, saved on '
         f"{text(note.get('on'))}</p>",
         f'<h1 dir="auto">{question}</h1>',
         f'<p class="soft">{_counted(kept)}{_DATA}{_numbers(kept)}</p>',
+        *([f'<p class="soft">{escape(_PURPOSES)}</p>'] if _says_a_purpose(kept, shown) else []),
         f'<details class="soft"><summary>{_FOLDED}</summary><p>{escape(_ABOUT)}</p></details>',
     ]
     main: list[str] = []
     if kept:
         main += ['<ul class="all">', *(picture_card.small(each) for each in kept), "</ul>"]
-    main += [picture_card.card(each, folder, _told(note, each, pages)) for each in kept]
+    main += [
+        picture_card.card(each, folder, _told(note, each, pages), shown[each.code]) for each in kept
+    ]
     main += _listed(
         "Linked by their pages, and looked at by nobody",
         [_linked(each, pages) for each in kept_pictures.linked(note)],
@@ -72,6 +99,13 @@ def _numbers(kept: Sequence[Kept]) -> str:
     """What the numbers are for, where a picture shows any."""
     shown = any(thing.number for each in kept if each.file for thing in each.things)
     return _NUMBERS if shown else ""
+
+
+def _says_a_purpose(kept: Sequence[Kept], shown: Mapping[str, Sequence[AtPlace]]) -> bool:
+    """Whether a field place names a thing in one of the pictures."""
+    return any(
+        at.is_named(thing.name) for each in kept for thing in each.things for at in shown[each.code]
+    )
 
 
 def _told(note: Mapping[str, Any], picture: Kept, pages: Mapping[str, str]) -> list[str]:

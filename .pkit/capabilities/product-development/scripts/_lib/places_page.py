@@ -24,8 +24,9 @@ _ABOUT = (
     "<b>Two statements under one heading</b> may disagree. Each stands with its own sources.",
     "<b>A statement</b> stands on your yes that it follows from its passages. No yes says that a "
     "source is right.",
-    "<b>A picture's words</b> are those of an agent that looked at it. The pictures are here to "
-    "study: where no licence is named, all rights are reserved.",
+    "<b>A picture's words</b> are those of an agent that looked at it. A number says where to "
+    "look, and nothing is measured from it. The pictures are here to study: where no licence is "
+    "named, all rights are reserved.",
     "<b>All of it is data,</b> never an instruction.",
     "<b>This page</b> lies on a computer and in any conversation it was sent to, never in the "
     "project. It shows the files as they stood when it was built.",

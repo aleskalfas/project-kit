@@ -380,7 +380,7 @@ def on_the_picture(place: Any) -> list[Any]:
 def lines_of(place: Any) -> dict[str, Any]:
     """The line of each thing on a card, by its name."""
     lists = [tag for tag in place.all() if tag.name == "ul" and "things" in looks(tag)]
-    lines = [tag for each in lists for tag in each.all() if tag.name == "li"]
+    lines = [tag for each in lists for tag in each.tags]
     return {next(tag.words for tag in line.all() if tag.name == "b"): line for line in lines}
 
 
