@@ -11,13 +11,13 @@ function forgetFrames() { for (const each of watchers) each.disconnect(); told =
 
 const pageOf = id => data.frames[id].join(data.shipped);
 function closed(title, page) {
-  const made = h('iframe', { sandbox: 'allow-scripts', title });
+  const made = h('iframe', { class: 'explorer-drawing', sandbox: 'allow-scripts', title });
   made.srcdoc = page;
   return made;
 }
 /* `page` gives the text of what it shows, and `opened` is told of the frame, each time it is there */
 function frame(title, ratio, page, opened) {
-  const box = h('div', { class: 'frame', style: `--ratio:${ratio}` });
+  const box = h('div', { class: 'explorer-frame', style: `--explorer-ratio:${ratio}` });
   let made = null;
   box.addEventListener('near', () => {
     if (made) return;
@@ -30,14 +30,14 @@ function frame(title, ratio, page, opened) {
   return box;
 }
 const WIDE = 16 / 9;
-const lacking = text => h('div', { class: 'frame lacking', style: `--ratio:${WIDE}` }, text);
+const lacking = text => h('div', { class: 'explorer-frame explorer-frame-lacking', style: `--explorer-ratio:${WIDE}` }, text);
 
 /* a view, with a button for each state it declares */
 function viewFrame(id) {
   const view = views[id];
   if (!held(data.frames, id)) return lacking('No page that holds this view can be read.');
   let state = view.state || view.states[0], picked = null, opened = null;
-  const buttons = view.states.map(each => h('button', { type: 'button', onclick: () => pick(each) }, plain(each)));
+  const buttons = view.states.map(each => h('button', { class: 'explorer-state', type: 'button', onclick: () => pick(each) }, plain(each)));
   const press = () => buttons.forEach((button, at) => button.setAttribute('aria-pressed', view.states[at] === state));
   const tell = () => opened.contentWindow.postMessage({ state: picked }, '*');
   const pick = each => { state = picked = each; press(); if (opened) tell(); };
@@ -57,5 +57,5 @@ function viewFrame(id) {
   });
   box.addEventListener('far', () => { opened = null; });
   press();
-  return h('div', { class: 'live' }, box, buttons.length > 0 && h('div', { class: 'states', role: 'group', 'aria-label': 'Show it' }, h('span', {}, 'Show it'), buttons));
+  return h('div', { class: 'explorer-live' }, box, buttons.length > 0 && h('div', { class: 'explorer-states', role: 'group', 'aria-label': 'Show it' }, note('Show it'), buttons));
 }

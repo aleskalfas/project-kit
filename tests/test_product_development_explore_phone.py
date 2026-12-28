@@ -35,9 +35,13 @@ SMALL = Window(360, 740, True, 1)
 SIDEWAYS = Window(780, 340, True, 0.55)
 COMPUTER = Window(1400, 900, False, 1)
 
-PREVIEW, OPENS, CLOSE = ".preview .frame", ".preview button", ".large button"
-LARGE, IN_PLACE = ".large iframe", "main > div > .frame iframe"
-IS_LARGE = "() => document.querySelector('.large').open"
+PREVIEW, OPENS, CLOSE = (
+    ".explorer-preview .explorer-frame",
+    ".explorer-preview button",
+    ".explorer-large button",
+)
+LARGE, IN_PLACE = ".explorer-large iframe", "main > div > .explorer-frame iframe"
+IS_LARGE = "() => document.querySelector('.explorer-large').open"
 FOCUSED = "() => document.activeElement.textContent"
 STANDS = "() => [location.hash, scrollY]"
 
@@ -173,15 +177,19 @@ def test_a_sketch_on_the_page_is_a_preview_that_opens_large(
     )
     previews = explorer.in_frames(shown)
     assert previews and all(each == ["svg"] for each in previews)
-    assert explorer.ask("() => document.querySelector('.preview button').offsetHeight") >= FINGER
+    assert (
+        explorer.ask("() => document.querySelector('.explorer-preview button').offsetHeight")
+        >= FINGER
+    )
 
     explorer.press(pressed)
     assert explorer.ask(IS_LARGE)
-    assert explorer.ask("() => document.querySelector('.large h2').textContent").startswith(
-        "First coffee"
-    )
+    assert explorer.ask(
+        "() => document.querySelector('.explorer-large h2').textContent"
+    ).startswith("First coffee")
     left, top, right, bottom, held = explorer.ask(
-        "() => { const e = document.querySelector('.large iframe'), q = e.getBoundingClientRect(); "
+        "() => { const e = document.querySelector('.explorer-large iframe'); "
+        "const q = e.getBoundingClientRect(); "
         "return [q.left, q.top, q.right, q.bottom, e.getAttribute('sandbox')]; }"
     )
     assert (left, right, bottom, held) == (0, window.width, window.height, "allow-scripts")
@@ -273,7 +281,7 @@ def test_each_way_back_returns_to_the_same_place(
         assert explorer.ask(STANDS) == before
         assert explorer.ask(FOCUSED) == "Open large"
         places.append(explorer.ask("() => history.length"))
-        assert explorer.ask("() => document.querySelectorAll('.large iframe').length") == 0
+        assert explorer.ask("() => document.querySelectorAll('.explorer-large iframe').length") == 0
 
     assert places[0] == places[1]  # Each way back leaves the place it had in the window's history.
     explorer.ask("() => { history.forward(); }")
@@ -288,8 +296,8 @@ def test_each_way_back_returns_to_the_same_place(
 
 
 def test_in_a_wide_window_a_sketch_works_in_its_place(explores: Explores) -> None:
-    explorer = explores(COMPUTER, ".frame")
-    count = "() => document.querySelectorAll('.preview').length"
+    explorer = explores(COMPUTER, ".explorer-frame")
+    count = "() => document.querySelectorAll('.explorer-preview').length"
     assert explorer.ask(count) == 0
     buttons = f"() => document.querySelector('{BUTTON}').getClientRects().length"
     shown = explorer.in_frames(buttons)
@@ -308,7 +316,7 @@ def test_in_a_wide_window_a_sketch_works_in_its_place(explores: Explores) -> Non
 # --- a part picked in the outline leads to the page of its element --------------------------------
 
 FOLD = "main details"
-NOW = f"{FOLD} figure:last-child .frame"
+NOW = f"{FOLD} figure:last-child .explorer-frame"
 #: Whether the fold is open, and where in the window the frame in it stands.
 STANDS_IN_FOLD = (
     "what => { const e = document.querySelector(what); "
@@ -388,7 +396,7 @@ def test_large_a_picked_part_leads_to_its_page_and_the_way_back_to_the_sketch(
 
 
 def test_in_a_wide_window_a_picked_part_leads_to_its_page_and_back(explores: Explores) -> None:
-    explorer = explores(COMPUTER, ".frame")
+    explorer = explores(COMPUTER, ".explorer-frame")
     explorer.press_in(IN_PLACE, BUTTON)
     picks(explorer, IN_PLACE, "el-003")
     before = explorer.ask(STANDS)
@@ -401,7 +409,7 @@ def test_in_a_wide_window_a_picked_part_leads_to_its_page_and_back(explores: Exp
 
 @pytest.mark.parametrize("number", ["el-003", "el-002"], ids=["another-page", "the-page-shown"])
 def test_the_way_back_leads_to_a_sketch_in_an_opened_fold(explores: Explores, number: str) -> None:
-    explorer = explores(COMPUTER, ".frame")
+    explorer = explores(COMPUTER, ".explorer-frame")
     explorer.ask("at => { location.hash = at; }", cart.STAND)
     explorer.wait(0.5)
     explorer.ask("what => document.querySelector(what).scrollIntoView({ block: 'center' })", FOLD)
@@ -439,11 +447,12 @@ def test_a_part_of_the_element_whose_page_is_shown_leads_to_its_top_and_back(
     explorer.wait(0.5)
     explorer.ask("() => { document.querySelector('main details').open = true; }")
     explorer.ask(
-        "() => document.querySelector('main details .preview').scrollIntoView({ block: 'center' })"
+        "() => document.querySelector('main details .explorer-preview')"
+        ".scrollIntoView({ block: 'center' })"
     )
     before = explorer.ask(STANDS)
     assert before[1] > 0
-    explorer.press("main details .preview button")
+    explorer.press("main details .explorer-preview button")
     explorer.press_in_large(BUTTON)
     picks(explorer, LARGE, "el-002")
     opens_its_page(explorer, LARGE)
@@ -473,7 +482,7 @@ def test_a_part_with_no_page_of_its_own_shows_no_button(explores: Explores, here
 def test_a_word_from_a_sketch_leads_only_to_an_element_the_page_holds(
     explores: Explores, window: Window
 ) -> None:
-    explorer = explores(window, PREVIEW if window is SMALL else ".frame")
+    explorer = explores(window, PREVIEW if window is SMALL else ".explorer-frame")
     if window is SMALL:
         explorer.press(OPENS)
     frame = LARGE if window is SMALL else IN_PLACE

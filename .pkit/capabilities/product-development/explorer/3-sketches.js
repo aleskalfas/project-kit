@@ -10,7 +10,7 @@ const DRAWING_ALONE = '<style>.sketch-outline-button,.sketch-steps{display:none!
 function preview(id) {
   const box = frame(sketchTitle(id), WIDE, () => pageOf(id) + DRAWING_ALONE);
   box.inert = true;
-  return h('div', { class: 'preview', style: `--ratio:${WIDE}` }, box, h('button', { type: 'button', class: 'act', 'aria-label': `Open large: ${label(id)}`, onclick: event => openLarge(id, event.currentTarget) }, 'Open large'));
+  return h('div', { class: 'explorer-preview', style: `--explorer-ratio:${WIDE}` }, box, h('button', { type: 'button', class: 'explorer-act', 'aria-label': `Open large: ${label(id)}`, onclick: event => openLarge(id, event.currentTarget) }, 'Open large'));
 }
 
 /* a saved version of a sketch, whose picked parts lead to their pages, or on a phone a preview that opens it large */
@@ -23,22 +23,25 @@ function sketchFrame(id) {
 /* a version of a sketch beside the one before it */
 function beside(id) {
   const { sketch, at } = versions.get(id), all = sketches[sketch].versions;
-  const side = (each, title) => h('figure', {}, h('figcaption', {}, h('b', {}, title), ' ', link(each)), sketchFrame(each));
-  return h('div', { class: 'pair' }, side(all[at - 1].id, 'Before'), side(id, at === all.length - 1 ? 'Now' : 'After'));
+  const side = (each, title) => h('figure', {}, h('figcaption', { class: 'explorer-pair-says' }, h('b', {}, title), ' ', link(each)), sketchFrame(each));
+  return h('div', { class: 'explorer-pair' }, side(all[at - 1].id, 'Before'), side(id, at === all.length - 1 ? 'Now' : 'After'));
 }
 
 /* ---- large ---- */
-const large = document.querySelector('.large'), largeName = large.querySelector('h2');
+const large = document.querySelector('.explorer-large'), largeName = large.querySelector('h2');
 let shownLarge = null, openedFrom = null;
 /* Runs in the sketch's own page, whose keys the page around it cannot hear. An Escape a script of
    the sketch's took for itself stays there. */
 const tellEscape = () => addEventListener('keydown', event => { if (event.key === 'Escape' && !event.defaultPrevented) parent.postMessage({ escape: true }, '*'); });
 
+/* whether the page under it is kept from scrolling */
+const pageStill = still => document.documentElement.classList.toggle('explorer-still', still);
 function showLarge(id) {
   largeName.textContent = capital(label(id));
   shownLarge = closed(sketchTitle(id), `${pageOf(id)}${OFFERS_PAGES}<script>(${tellEscape})()<\/script>`);
   large.append(shownLarge);
   large.showModal();
+  pageStill(true);
 }
 /* it has a place of its own in the window's history, so that the phone's way back leaves it and not the page */
 function openLarge(id, from) {
@@ -49,6 +52,7 @@ function openLarge(id, from) {
 }
 /* every way out of it ends here */
 large.addEventListener('close', () => {
+  pageStill(false);
   shownLarge.remove();
   shownLarge = null;
   (openedFrom?.isConnected ? openedFrom : main).focus({ preventScroll: true });
