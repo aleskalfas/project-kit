@@ -24,6 +24,7 @@ import click
 # What every start runs in: the root group, how output renders, and where the
 # project is. The modules that run the commands load when a command uses them.
 from project_kit import __version__, cli_render, router
+from project_kit.delegation.commands import delegation
 from project_kit.dispatcher import CapabilityDispatchGroup
 from project_kit.install import (
     InitTargetReason,
@@ -1053,6 +1054,9 @@ def config_set(key: str, value: str, yes: bool) -> None:
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
+    refusal = project_config.delegation_refusal(key)
+    if refusal is not None:
+        raise project_config.ConsentRefused(refusal)
     try:
         schema = project_config.load_config_schema(target_root)
     except backbone_schemas.BackboneSchemaMissing as exc:
@@ -1278,6 +1282,9 @@ def _settled_base(
         raise click.ClickException(found.problem or f"the base {found.ref!r} cannot be compared.")
     _warn_settled(settled)
     return found
+
+
+main.add_command(delegation)
 
 
 @main.group("workspace")
