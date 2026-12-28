@@ -48,6 +48,7 @@ function pageAt(at) {
 }
 function show(moved) {
   forgetFrames();
+  if (moved) closeList();
   const at = keyOf(address()), [shown, name] = pageAt(at), here = `#${versions.get(at)?.sketch || at}`;
   main.replaceChildren(h('div', { class: 'explorer-page' }, shown));
   document.title = `${capital(name)} · Sketch explorer`;
@@ -62,11 +63,13 @@ function show(moved) {
 const RESTS = 200;
 window.history.scrollRestoration = 'manual';
 const folds = () => [...main.querySelectorAll('details')];
-const keepPlace = () => window.history.replaceState({ ...window.history.state, y: scrollY, folds: folds().map(each => each.open) }, '');
+/* measured from the page's own top, since the list above it may be open or closed by then */
+const scrolled = () => scrollY - main.offsetTop;
+const keepPlace = () => window.history.replaceState({ ...window.history.state, y: scrolled(), folds: folds().map(each => each.open) }, '');
 function toPlace() {
   const kept = window.history.state;
   if (kept?.folds) folds().forEach((each, at) => { each.open = kept.folds[at]; });
-  scrollTo(0, kept?.y || 0);
+  scrollTo(0, kept?.y === undefined ? 0 : kept.y + main.offsetTop);
 }
 let resting;
 function keepOnceResting() { clearTimeout(resting); resting = setTimeout(keepPlace, RESTS); }

@@ -9,7 +9,7 @@ and skipped where that is."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -92,13 +92,25 @@ class Explorer(Shown):
         """Tap the middle of the first thing `what` selects in the sketch that is open large."""
         self.press_in(LARGE, what)
 
+    def press(self, what: str) -> None:
+        """Tap, or click with a mouse, the middle of the first thing `what` selects."""
+        middle = (
+            "what => { const q = document.querySelector(what).getBoundingClientRect(); "
+            "return [q.x + q.width / 2, q.y + q.height / 2]; }"
+        )
+        self._press_once_still(lambda: self.ask(middle, what))
+
     def press_in(self, frame: str, what: str) -> None:
-        """Tap, or click with a mouse, the middle of the first thing `what` selects in `frame`, once
-        it stands still: a slow computer may still be opening or scrolling to it."""
-        at = self._middle(frame, what)
+        """Tap, or click with a mouse, the middle of the first thing `what` selects in `frame`."""
+        self._press_once_still(lambda: self._middle(frame, what))
+
+    def _press_once_still(self, where: Callable[[], Sequence[float]]) -> None:
+        """Press where `where` says, once that stands still: a slow computer may still be opening
+        or scrolling to it."""
+        at = where()
         for _ in range(20):
             self.wait(0.1)
-            before, at = at, self._middle(frame, what)
+            before, at = at, where()
             if at == before:
                 break
         (self.tap if self._window.touched else self.click)(*at)
