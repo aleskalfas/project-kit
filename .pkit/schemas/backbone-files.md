@@ -8,6 +8,7 @@ pkit:
         - .pkit/schemas/backbone/**
         - src/project_kit/backbone_schemas.py
         - src/project_kit/config_validate.py
+        - src/project_kit/delegation/**
         - src/project_kit/package_validate.py
         - src/project_kit/data_points.py
         - src/project_kit/data_validate.py
