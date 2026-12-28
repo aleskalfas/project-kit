@@ -9,6 +9,7 @@ no model, nothing of all this."""
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -18,13 +19,22 @@ import pytest
 from tests import product_development_world as pd
 from tests.adopter_repo import GitRepo
 from tests.in_process import route_pkit
-from tests.product_development_field_place import LEVER, PLACE, PLACE_FILE, lay, with_a_report
+from tests.product_development_field_place import (
+    EVIDENCE,
+    LEVER,
+    PLACE,
+    PLACE_FILE,
+    lay,
+    with_a_place,
+    with_a_report,
+)
 from tests.product_development_models import (
     FAEMA,
     GAGGIA,
     LIST_FILE,
     MOVED,
     MUSEUM,
+    PASSAGES,
     PRESSING,
     PUMP,
     SHORT,
@@ -218,6 +228,37 @@ def test_the_draft_the_help_gives_is_one_the_command_takes(here: World) -> None:
     done = here.run("place_draft", PRODUCT, "--slug", "bar", given=handed)
     assert done.code == 0, done.err
     assert "- not found  (of: Faema E61)" in said(done.out)
+
+
+def test_the_drafts_the_skill_gives_for_models_are_taken_whole_one_after_the_other(
+    bare: World,
+) -> None:
+    """The guide copies their form from there: first the models, and then a control at a place
+    written before there were any, which names those the first draft gave."""
+    with_a_place(bare)
+    evidence = read(bare.root, EVIDENCE)
+    evidence["records"] += [
+        {
+            "id": slug,
+            "source_url": f"https://cafe.example/{slug}",
+            "fetched_at": "2026-12-11",
+            "excerpt": f"{passage}\n",
+        }
+        for slug, passage in PASSAGES.items()
+    ]
+    write(bare.root, EVIDENCE, evidence)
+    steps = pd.CAPABILITY / "skills/product-development/field-models.md"
+    of_models, of_control = re.findall(
+        r"<<'DRAFT'\n(.*?\n)DRAFT", steps.read_text(encoding="utf-8"), re.S
+    )
+    first = bare.run("models_draft", PRODUCT, given=of_models)
+    assert first.code == 0, first.err
+    ok(bare, "models_write", PRODUCT, DECIDED)
+    then = bare.run("place_draft", PLACE, given=of_control)
+    assert then.code == 0, then.err
+    assert "perhaps said twice" not in then.out
+    ok(bare, "place_write", PLACE, DECIDED)
+    assert errors(bare) == []
 
 
 # --- a change ------------------------------------------------------------------------------------

@@ -94,7 +94,7 @@ Give `--part` once for each part. It records the yes beside the exploration, and
 
 Give each researcher, in the background, the exploration's id, its task as `pkit product show <id> --task` prints it, and the part it answers: its slug and its question, in the person's words; and, where the person said yes to pictures, how many the part may keep, such as "at most 20 pictures". Give it nothing else of the product, and never the purpose: that command prints none of it. Say what a search reveals, and that a prompt may come, as step 1 says.
 
-**One more part, later.** A part may be added once the first ones have reported, such as the questions a field place leaves open (`field-places.md`, step 6). It is proposed, and started on the person's yes, as any other.
+**One more part, later.** A part may be added once the first ones have reported, such as the questions a field place leaves open (`field-places.md`, step 6), or what is still missing of one model (`field-models.md`, step 6). It is proposed, and started on the person's yes, as any other.
 
 The save numbers each part within its exploration as its report arrives, so a report's id is the exploration's, the part's number and its slug, such as `bike-repair--ex-002-battery-failures--01-roadside-repairs`. A part whose researcher saved nothing leaves no trace in the files: report it to the person, with what its researcher's final message gave as the reason.
 
@@ -116,6 +116,7 @@ Report the batch at a pause, as step 3 says. `pkit product status` lists each re
 - **A narrower exploration from a lead,** as step 5 says, with `--follows` and `--lead`.
 - **A factor or a principle to write,** as `context-and-experience.md` or `principles.md` says. A report's sources lie in the product's evidence file, so the person may give a verdict on one for a factor of the product with no new search, through `judge-study` as step 4 says. A principle's studies lie in the principles' own evidence file, so a source a principle rests on is added there first, with `pkit evidence add`.
 - **A field place to keep,** where the report quotes how people worked, such as what a barista did at a lever machine: how the work ran at one place, and what each thing there was for. You draft it from the passages the report quotes, with no new search, as `field-places.md` says ([product-development:DEC-012-field-places]).
+- **One control compared across models,** where the reports tell of more than one, such as how the water was pressed on two makers' machines, as `field-models.md` says ([product-development:DEC-014-models-of-a-field]). It comes before the places, since each statement then says which model it is of.
 - **An idea to take on,** in the person's words.
 
 Once the person has read a report, it waits on nothing. Set it aside on their word, as "Asking a judgement" says, from its step 4:
@@ -162,6 +163,8 @@ A report whose pictures were looked at is gone through on one page, which you an
 
    It changes the report, its Markdown copy and its record of pictures. Build the page again, since the one before shows them as waiting.
 6. **Then commit** as step 9 says: where the report's pictures still wait for the person's yes, with that yes, and where they had it before, the three files this changed, as "Committing as you go" in `product-development.md` says.
+
+**Which model each picture shows** is asked only where the product lists models, once a control is written that the pictures show (`field-models.md`, step 4). It may come before or after the yes of step 9.
 
 Once the person has looked through them, go on with step 9.
 

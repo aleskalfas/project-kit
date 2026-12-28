@@ -10,12 +10,14 @@ A field place backs nothing, and moves no support (point 4). Where the product c
 - **When the person asks,** as in "let us write down how the bar worked", or "what was that lever for?".
 - **From what the reports quote already.** It needs no new search. Where the product has no report yet, explore the field first, as `research.md` says from its step 5.
 
+- **Where the reports tell of several models,** such as two makers' machines, and the person wants to see one beside another or to make one again, begin with `field-models.md`. It lists the models first, then has each statement say which it is of.
+
 ## How to talk about it
 
 The person may be reading on a phone, and wants to know how things worked, not how the record is made.
 
 - **One place at a time, and one question a turn,** with a small example, such as "say the till: there they took the money and called the order across".
-- **Plain words.** Say "what the lever was for", and "nothing I read says it". Leave the names of parts, files and ids to the commands, unless the person asks.
+- **Plain words.** Say "what the lever was for", and "nothing I read says it". Say the trade's word once, beside the plain one. Leave the names of parts, files and ids to the commands, unless the person asks.
 - **Lists as lists,** one statement a line, each line short.
 - **The page before long text.** Once a place is written, send or open its page (step 5), and say in the conversation only what they asked about.
 
@@ -31,7 +33,7 @@ Go through each report's findings, one after another. For each record a finding 
 
 **For each statement, ask whether somebody who reads the passage alone would say it.** Where they would not, it is no statement.
 
-- **Its words** are yours, a sentence or two, no surer and no wider than the passage. Where the passage speaks of one machine or one period, say so in `holds-for`.
+- **Its words** are yours, a sentence or two, no surer and no wider than the passage. Where the passage speaks of one machine or one period, say so in `holds-for`. Where the product has models, a machine is named under `models` instead, and every statement and mark names its models, as `field-models.md` says in its step 2.
 - **For someone who does not know the trade.** A name such as "manometer" tells the person nothing. Write what the thing did in words anyone knows, as "It showed how strong the steam in the boiler was", and keep the trade's word in the thing's name. Where no passage says what it did, that is a question like any other.
 - **A name can say the purpose.** A "boiler pressure gauge" showed the boiler's pressure. A "pressure gauge" showed a pressure, and which one is a question.
 - **Where two passages disagree,** both statements stand, each with its source. Choose neither.
@@ -39,7 +41,7 @@ Go through each report's findings, one after another. For each record a finding 
 - **What no passage says is `not-found`,** once you went through every report for it. Give each part a statement or a mark, so that the person sees that you looked. `does-not-apply` is for a part that makes no sense there, as what a gauge acted on.
 - **A guess is never a statement,** yours or the person's. It stands in a question, with its reason. Say the person tells you "the second lever let the steam out, everybody knows that". Look for a passage that says it. Where one does, cite it. Where none does, say so, ask what makes them think it, and keep the question "What was the second lever for?" with their words as the guess.
 
-**The things used.** A row is anything people worked with or went by: a control, a gauge, a tool, a paper, a spoken order. Two things that stood at a place together are two, even where they served one purpose. The same thing in another make or period is one, and `holds-for` limits the statement. Where you cannot tell, ask the person: which things are one is theirs to say.
+**The things used.** A row is anything people worked with or went by: a control, a gauge, a tool, a paper, a spoken order. Two things that stood at a place together are two, even where they served one purpose. The same thing in another make or period is one, and its `models`, or `holds-for`, limit the statement. Where you cannot tell, ask the person: which things are one is theirs to say.
 
 **The pictures.** Name a picture beside a thing only where what the agent that looked names in it is plainly that thing, by the name `pkit product show <report>` gives. Where that is in doubt, as with two slim levers that may be valves, ask the person, with the picture. A picture shows that a thing was there. It is no source of what the thing was for.
 
@@ -61,7 +63,7 @@ It writes nothing of the product. It shows each statement with its passage, each
 
 ## 4. Show it all, and take one yes
 
-Take the yes as "Asking a judgement" in `product-development.md` says, from its step 4. Run the command without the flag before you show anything. It prints the same draft, with its question, so the person reads it once and answers once:
+Take the yes as "Asking a judgement" in `product-development.md` says, from its step 4. Run the command without the flag before you show anything. It prints the same draft, with its question, so the person reads it once and answers once. Draft nothing more until they have answered: a new draft takes this one's place, and their yes would write what they never saw.
 
 ```
 pkit product place write <place>
@@ -95,7 +97,7 @@ pkit product place show <product> --no-open
 
 Send it as "Sending the person a page" in `product-development.md` says, or leave out `--no-open` where they sit at the computer. Then say in a line what to look at first. On it, each statement opens its passages, and what was not found stands in the open. It shows the places as they stood when it was built, so build it again after a change.
 
-**The commit waits with the reports.** Where the place names a picture or a source of a report whose pictures wait for the person's second yes, `place write` says so. Commit neither the place nor the report before that yes (`research.md`, step 9), and then both. Otherwise commit it as "Committing as you go" in `product-development.md` says.
+**The commit may wait.** `place write` says so, and you tell the person in one line. Where the place names a picture or a source of a report whose pictures wait for the person's second yes, commit neither the place nor the report before that yes (`research.md`, step 9), and then both. Where it names a model, or a thing at another place, that no commit holds yet, commit the two files together, such as "the barista's side goes in together with the list of machines". Otherwise commit it as "Committing as you go" in `product-development.md` says.
 
 ## 6. Gather the questions into one more part of the research
 
