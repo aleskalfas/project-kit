@@ -25,6 +25,10 @@ starts the harness (ADR-066 point 1). This module is that command's work:
   asked to stop, so it ends the harness it started, and is killed after
   `END_GRACE_SECONDS`. A run inside a command the backbone runs is refused:
   that run's kill asks nothing first, so the harness would escape it.
+- **Holding its caller's lock** (ADR-125 point 1). Where the caller passes the
+  lock of its entry in the register of the clone's runs, the command holds it
+  from before it looks for a runner until it ends, and passes it to nothing it
+  starts (`run_lock`). A lock that cannot be held refuses the run.
 - **Reading its answer.** The runner answers with one JSON document
   (`ANSWER_VERSION`): how the run ended, the harness's exit, the agent's
   output, the harness's diagnostics and a reason, and the calls the harness
@@ -89,6 +93,7 @@ from project_kit import (
     carried_rules,
     command_runner,
     review_clones,
+    run_lock,
     validators,
 )
 from project_kit.agent_confinement import CHECK_NOT_RUN, Check, Confinement
@@ -169,7 +174,11 @@ class Request:
     A run in a reviewer's clone names none of these, and names instead the
     clone (`review`, ADR-102). A confined run names neither, and names instead
     the `commit`, the command whose run rules hold it (`rules_of`, as
-    `<capability>:<command>`) and the folder its files go to (`files_to`)."""
+    `<capability>:<command>`) and the folder its files go to (`files_to`).
+
+    In each form the caller may pass the `lock` of its entry in the register of
+    the clone's runs, by the descriptor this process inherited (ADR-125 point 1).
+    It is this process's to hold, so no runner's request names it."""
 
     agent: str
     brief: str
@@ -181,6 +190,7 @@ class Request:
     files_to: Path | None = None
     local_settings_from: Path | None = None
     review: ReviewerClone | None = None
+    lock: int | None = None
 
     @property
     def confined(self) -> bool:
@@ -401,7 +411,7 @@ def run_agent(target_root: Path, request: Request) -> AgentRun:
 
     Never raises for what the runner or the harness did: every ending is in
     the run's document. A request with a problem is refused before any runner
-    is looked for.
+    is looked for, and so is one whose caller's lock cannot be held.
 
     A run inside an agent run is refused before anything else (`inside_a_run`).
     So is a run inside a command the backbone runs. That command's run bounds
@@ -425,6 +435,11 @@ def run_agent(target_root: Path, request: Request) -> AgentRun:
     problem = request.problem(target_root)
     if problem is not None:
         return _refused(request, problem)
+    if request.lock is not None:
+        try:
+            run_lock.hold(request.lock)
+        except run_lock.CannotHold as cannot:
+            return _refused(request, f"the caller's lock cannot be held: {cannot}")
     if request.review is not None:
         return _run_in_review_clone(target_root, request, request.review)
     if request.confined:
