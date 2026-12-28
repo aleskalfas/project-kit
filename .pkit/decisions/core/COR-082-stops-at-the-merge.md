@@ -43,7 +43,7 @@ Rewording that asks no less loosens nothing, nor does a test brought in line wit
   - the check of packages below;
   - how the person is told;
   - that nothing reaches the default branch past the merging component.
-- **Releasing and publishing,** as COR-072 point 7 has it.
+- **Releasing and publishing,** as COR-072 point 7 has it. A project where only some merges do either may name, in the person's declaration, the files a merge must alter to do so. A change that alters one waits at every step, and for any other change the declaration says that its merge does neither.
 - **A consent** that a record has the person keep in a file, such as one to an unattended cleanup or the choice of which agent an agent may start: a change that gives, changes or withdraws it. So is the target of a version transition ([COR-059](COR-059-version-transition.md) point 4). An ordinary value in a configuration file is no consent, and a permission or a tool given to an agent is none here: it loosens.
 - **A question only someone's account can settle,** as COR-072 point 7 has it.
 - **A decision:** a record or a rule that a person must accept, any other change to a rule set, a raise of a rules file's budget, and an edit to an accepted record that COR-072 point 5 holds. A record the delegate accepted, at COR-072's level accept, is not held for being one.
@@ -84,6 +84,8 @@ Full is few, with the floor of COR-072 point 7 as that record decides it, the fi
 
 **Why the guard holds at off too.** Off merges what loosens. Were the code that holds a raise of this setting among it, one change could drop that hold and the next raise the setting, and nobody would be asked. The same goes for a way past the merging component and for the check of packages. A change to the guard's code that loosens nothing merges as any other does.
 
+**Why a project may name the files that make a release.** COR-072 hands no merge on in a project whose merges release. Where only one kind of merge does, such as one that moves the version, that would keep every other merge with the person too.
+
 **Why code from outside waits at every step.** It runs on a person's computer once installed, a reviewer sees its name and not its content, and no revert recalls what it ran.
 
 **Why a changed check judges itself.** A project's host runs a change's own workflow and checks. Asked to pass the base's instead, no change to a check could merge without a person, and mending one is ordinary work.
@@ -107,9 +109,11 @@ Each edit to an accepted record is made once this one is accepted (COR-066 point
   - *at every step, that a reviewer withholds its approval of a change of a held kind: the Terms' "A reviewer holds a change by withholding its approval", point 7's "each reviewer the merge waits for, with the acceptance reviewer, withholds its approval", point 13's third item and the Implications' "each reviewer a merge waits for withholds its approval of a change of a held kind". The acceptance reviewer withholds as before;*
   - *at every step, that the base's code judges a change to a check: point 5's "What judges the change, the checks' code and the reviewers' definitions among it, is that state's", as to the checks' code;*
   - *at few and off, the floor: point 1's "the files it adds to the floor"; point 5's "alters no file on its floor" and "the files on the floor it touches"; point 6's "Its change then waits at the merge for a person"; and point 7 from "A change that alters a file on the floor waits at its merge for a person at every level, whatever it means" to "take none away";*
+  - *at every step, in a project whose declaration names the files a merge must alter to release or publish: point 5's "that a merge neither releases nor publishes", point 7's "where it does, land hands nothing on" and point 8's "a statement that a merge neither releases nor publishes";*
   - *at every step, the rejected alternative "A floor the person may narrow"."*
 - **COR-072, refined in place,** each *(refinement per COR-082)*:
   - **point 1:** the setting also holds the stops (COR-082 point 1).
+  - **point 8:** the declaration says whether a merge into the default branch releases or publishes, or which files a merge must alter to do so (COR-082 point 2).
   - **point 5:** a merge also needs what COR-082 points 2 to 4 ask.
   - **points 3 and 9:** a change of the stops towards off is a raise, and one towards full a lowering (COR-082 point 5). Validation also warns of a file added to the floor at few or off (COR-082 point 6).
   - **point 11:** the words also say the stops, and what no longer stops.
