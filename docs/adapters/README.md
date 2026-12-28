@@ -45,6 +45,7 @@ pkit:
         - .pkit/adapters/README.md#primitives-the-lifecycle-calls
         - .pkit/adapters/README.md#what-an-adapter-declares-as-data
         - .pkit/adapters/README.md#the-declaration-of-tool-access
+        - .pkit/adapters/README.md#the-description-of-a-harnesss-permissions
         - .pkit/adapters/README.md#how-a-capabilitys-rules-reach-a-session
         - .pkit/adapters/README.md#the-agent-runner
         - .pkit/adapters/README.md#harness-requirements

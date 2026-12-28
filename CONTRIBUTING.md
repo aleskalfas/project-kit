@@ -50,6 +50,7 @@ pkit:
         - ADR-078
         - "ADR-080#5"
         - ADR-114
+        - "ADR-126#6"
         - "project-management:DEC-053"
         - "project-management:DEC-065"
         - "software-engineering:DEC-002#1"

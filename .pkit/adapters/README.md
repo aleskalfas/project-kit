@@ -78,6 +78,7 @@ pkit:
         - .pkit/adapters/claude-code/README.md#the-agent-runner-run-agentpy
         - .pkit/adapters/claude-code/README.md#harness-support-harness-supportyaml
         - .pkit/adapters/claude-code/README.md#permission-enforcementyaml
+        - .pkit/adapters/claude-code/README.md#the-files-claude-code-takes-permissions-from-harness-permissionsjson
         - .pkit/lifecycle/manifest.md#how-a-registered-command-is-run
         - .pkit/capabilities/project-management/README.md#starting-the-fixers--fix-drift
 ---
@@ -215,7 +216,7 @@ What the Claude Code adapter declares, and what it refuses, are in [its README](
 
 ### The description of a harness's permissions
 
-A person may let a change merge without asking them ([COR-072](../decisions/core/COR-072-delegation-levels.md)). A program must then see where a change lets the harness allow more, and the backbone knows no harness. So an adapter describes, in `harness-permissions.json`, the committed files its harness takes permissions from, the deployed agents' among them. For example, Claude Code's description says that an item added under `permissions.allow` of `.claude/settings.json` allows more.
+An adapter describes, in `harness-permissions.json`, the committed files its harness takes permissions from, the deployed agents' among them. For example, [Claude Code's description](claude-code/README.md#the-files-claude-code-takes-permissions-from-harness-permissionsjson) says that an item added under `permissions.allow` of `.claude/settings.json` allows more. A person may let a change merge without asking them ([COR-072](../decisions/core/COR-072-delegation-levels.md)). A program must then see where a change lets the harness allow more, and the backbone knows no harness.
 
 - **Which adapter ships it:** each one. Where a registered adapter ships none, or one not in its shape, nobody can tell what a change allows, so a person decides each merge.
 - **Its format:** JSON. Its shape is `.pkit/schemas/harness-permissions.schema.json`, and `.pkit/schemas/harness-permissions.yaml` says what each field holds. `pkit validate` fails one that does not fit it.
@@ -232,7 +233,7 @@ Its fields:
 
 A part is names joined by dots, such as `permissions.allow`, with `*` for any name or list item.
 
-**Who reads it.** `pkit delegation levels` reads it for a change ([the command reference, "The signs in a change"](../cli/README.md#delegation-levels-path----base-ref---head-rev-options---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It reads the description twice: at the default branch's tip, and at what the change's merge would leave ([ADR-126](../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md) point 5). A change that takes a part out of a description, or alters one, waits for a person too. It would hide what a later change does.
+**Who reads it.** `pkit delegation levels` reads it for a change ([the CLI reference, "The signs in a change"](../cli/README.md#delegation-levels-path----base-ref---head-rev-options---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It reads the description twice: at the default branch's tip, and at what the change's merge would leave. A change that takes a part out of a description, or alters one, waits for a person too. It would hide what a later change does.
 
 ### The declaration of a session
 

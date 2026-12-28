@@ -57,6 +57,7 @@ pkit:
         - "ADR-068#1"
         - "ADR-112#1"
         - "ADR-112#2"
+        - "ADR-126#5"
       artefact:
         - .pkit/cli/README.md#configuration-file
         - .pkit/cli/README.md#validate
@@ -170,7 +171,7 @@ The backbone configuration file, at the fixed path the CLI reference's "Configur
 
 It refuses unknown keys at every level the backbone owns, and takes no version key.
 
-- **The mark of a key a person sees.** A key whose every change a person sees, such as a consent, holds `"x-pkit-person-sees": true` ([ADR-126](../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md) point 5). `pkit delegation levels` holds the merge of a change to a marked key's value, and of one that takes a mark away. A record that adds such a key marks it. Marked today are `cleanup.standing-consents`, `cleanup.space-limit`, `decisions.refuse-proposals` and `friction.delegate`.
+- **The mark of a key a person sees.** A key whose every change a person sees, such as a consent, holds `"x-pkit-person-sees": true`. `pkit delegation levels` holds the merge of a change to a marked key's value, and of one that takes a mark away. A record that adds such a key marks it. Marked today are `cleanup.standing-consents`, `cleanup.space-limit`, `decisions.refuse-proposals` and `friction.delegate`.
 
 - **What applies it:** `pkit validate`'s configuration pass, `project_kit.config_validate`, with the repository checks the owning records ask for.
 - **Every key** is documented in the CLI reference's "Configuration file".

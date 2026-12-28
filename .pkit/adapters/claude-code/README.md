@@ -21,6 +21,7 @@ pkit:
         - src/project_kit/permissions.py
         - .pkit/rules/core.md
         - .pkit/schemas/harness-requirements.yaml
+        - .pkit/schemas/harness-permissions.schema.json
         - .pkit/agents/tool_access.py
         - .pkit/agents/definition_source.py
         - .pkit/agents/overlay_values.py
@@ -74,6 +75,7 @@ pkit:
         - ADR-123
         - "ADR-125#1"
         - "ADR-125#2"
+        - "ADR-126#5"
         - "project-management:DEC-029"
         - "project-management:DEC-030"
         - "project-management:DEC-068"
@@ -936,8 +938,8 @@ The adapter's description of its harness's permission files ([the adapters READM
 - **Its settings:** `.claude/settings.json`, and `.claude/settings.local.json` where a project commits one. Their `permissions` lists allow, ask and deny, and every other part counts, such as `hooks`, `sandbox` or `defaultMode`.
 - **What the merge writes into them:** the adapter's own `settings/core/settings.json` and `settings/project/settings.json`, read alike, and each capability's active overlay, every part of which counts.
 - **Its MCP servers:** `.mcp.json`, every part of it.
-- **The deployed agents,** `.claude/agents/`: `tools` allows and `disallowedTools` denies. An agent that names no `tools` may use every one. `permissionMode`, `mcpServers`, `hooks` and `memory` count too, since each gives an agent more than its tools say.
-- **Its skills and commands,** `.claude/skills/` and `.claude/commands/`: `allowed-tools` lets a skill use a tool without asking, and `disallowed-tools` denies one. `hooks` counts. A deployed skill is a link, which is followed to the skill's own file.
+- **The deployed agents,** `.claude/agents/`: `tools` allows and `disallowedTools` denies. An agent that names no `tools` may use every one. `permissionMode`, `mcpServers`, `hooks` and `memory` count too.
+- **Its skills and commands,** `.claude/skills/` and `.claude/commands/`: `allowed-tools` lets a skill use a tool without asking, and `disallowed-tools` denies one. `hooks` counts. A deployed skill is a link to the skill's own file.
 
 A new skill's entry in `.claude/settings.json`, which the deploy adds, counts as any other does.
 
