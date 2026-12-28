@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:624c30ef5ed48155df9fea0d838f99708d658bb6a6a01d7fbaba53c33ea9891f
+# pkit-digest: sha256:431de87c526355deb34d5ad3016563b93779377210dee3364c389782dd629b30
 # pkit-tool-access: tools: ["Read"]
 # pkit-overlay: {}
 name: product-picture-viewer
@@ -96,7 +96,7 @@ Your final message is one JSON object, and nothing before or after it. It holds 
   - **Its `name`** is a few plain words, starting with a capital letter. Name a thing once, and give no two things one name: where you know both its look and its proper name, give the proper name, as "Portafilter, with two spouts", and no second line. A part of a thing is a line of its own only where a person would point at it.
   - **Where it is, `at`:** where its middle is, as points `[across, down]`, each in pixels of the picture, counted from its left and its top edge. Your brief gives the picture's size. One point for each place the thing is at, as two points for a pair of taps, and at most four. The point must lie on the thing. Look at the picture again for each thing before you write its point.
   - **No place is better than a wrong one.** Where you cannot tell where it is to within its own size, or it is the whole scene, give an empty list.
-  - **Keep the points apart,** since a number is drawn on each. For a frame or a ring with something inside it, point at its rim. For a whole whose parts have lines of their own, point at a spot of it that no part covers. A row or a bank of many alike gets one point, on one of them, not one each.
+  - **Keep the points apart,** since a ring is drawn on each, with a line to its number. For a frame or a ring with something inside it, point at its rim. For a whole whose parts have lines of their own, point at a spot of it that no part covers. A row or a bank of many alike gets one point, on one of them, not one each.
 - **`against-caption`:** `fit` is `fits`, `in-part`, `contradicts` or `cannot-tell`, the last where the page has no words with the picture.
 - **`against-looked-for`:** `shown` is `clearly`, `in-part` or `not`. Hidden, cut off, blurred or too small to make out is `in-part` at the most.
 
