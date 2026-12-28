@@ -107,6 +107,7 @@ COMMANDS = (
     "shaping_variation_split_off",
     "shaping_variation_try_again",
     "show",
+    "show_places",
     "sketch_add",
     "sketch_check",
     "sketch_note_set_aside",

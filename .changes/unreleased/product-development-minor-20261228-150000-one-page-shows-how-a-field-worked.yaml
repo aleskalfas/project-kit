@@ -1,0 +1,18 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  One page shows how a field a product explored worked (#4193, DEC-012).
+  `pkit product show-places [<product>]` builds it, and opens it in the
+  browser or, with `--no-open`, says where it lies. It reads on a phone as on
+  a wide screen: the places as a list that leads to each, then each place
+  with its account, the work as numbered steps, its things, each a card, and
+  its open questions. *Not found*, *does not apply* and *not written yet*
+  stand in the open, and so do two statements that disagree and a guess, marked
+  as one. Each statement shows how many sources it has and opens their
+  passages, and the page says once that nobody checked them. Each field
+  picture stands with its owner, its licence and any warning, or says why it
+  is not shown. The page lies in the agent workspace, loads nothing and runs
+  no script. `research remove-pictures` now takes this page away too, since it
+  holds copies of the pictures.

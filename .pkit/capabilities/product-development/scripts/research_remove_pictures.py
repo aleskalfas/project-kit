@@ -8,10 +8,10 @@
 """product-development capability — research remove-pictures, `pkit product research
 remove-pictures <report> --picture <code>... [--person-decided]`: remove pictures a report keeps, on
 the person's word (DEC-010 point 6): each one's file in the project, its copy on this computer, and
-the page built to look through the report's pictures, which holds copies too. The report's record
-keeps what is said of each, marks who removed it and the day, and never takes it in again; its
-number is never given to another. A removed picture whose file or whose page still lies here, as in
-another checkout, is taken away again.
+the pages built to look through the report's pictures and the product's field places, which hold
+copies too. The report's record keeps what is said of each, marks who removed it and the day, and
+never takes it in again; its number is never given to another. A removed picture whose file or whose
+page still lies here, as in another checkout, is taken away again.
 
 It says that history keeps what was committed: a file taken away stays in every earlier commit.
 
@@ -29,7 +29,15 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, field_pictures, person_page, picture_acts, project_pictures
+from _lib import (
+    acting,
+    field_pictures,
+    ids,
+    person_page,
+    picture_acts,
+    places_page,
+    project_pictures,
+)
 from _lib.acting import Context
 from _lib.picture_acts import Acted, quoted
 
@@ -92,9 +100,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 def _files(acted: Acted, codes: list[str]) -> list[str]:
     """Each file that may hold one of the pictures `codes` names, in the project and on this
-    computer: its own, and the page built to look through the report's pictures, which holds a copy
-    of each it was built with."""
+    computer: its own, and the pages built to look through the report's pictures and through the
+    product's field places, each with a copy of those it was built with."""
     root = acted.files.root
+    named = ids.named(acted.part.exploration)
+    products = [named.product] if named is not None and named.product else []
     held = [
         *(acted.file(code) for code in codes),
         *(
@@ -102,6 +112,7 @@ def _files(acted: Acted, codes: list[str]) -> list[str]:
             for code in codes
         ),
         person_page.lies_at(acted.part.rel, acted.report),
+        *(person_page.lies_at(places_page.WORKSPACE, product) for product in products),
     ]
     return [rel for rel in held if (root / rel).is_file()]
 

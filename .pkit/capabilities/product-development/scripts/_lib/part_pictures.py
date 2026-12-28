@@ -37,15 +37,15 @@ _VERSION = 1
 _PICTURE_FILE = re.compile(rf"{ids.PICTURE_CODE}\.(?:jpg|png)")
 
 
-def refuse_unless_left_out(root: Path) -> None:
-    """Raise Refused where version control would take the pictures in."""
+def refuse_unless_left_out(root: Path, folder: str = WORKSPACE) -> None:
+    """Raise Refused where version control would take in the pictures `folder` holds."""
     try:
-        left_out = listing.left_out(root, f"{WORKSPACE}/{LEDGER}")
+        left_out = listing.left_out(root, f"{folder}/{LEDGER}")
     except listing.ListingFailed as exc:
         raise Refused(f"it cannot be told whether git leaves the pictures out: {exc}") from exc
     if not left_out:
         raise Refused(
-            f"git does not leave `{WORKSPACE}/` out, so a commit could take in "
+            f"git does not leave `{folder}/` out, so a commit could take in "
             f"pictures the person has not seen: `pkit sync` leaves the agent workspace out"
         )
 

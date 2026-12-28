@@ -93,7 +93,7 @@ class Kept:
     else that is said of it; why the guide waits for the person's word before it opens it, None
     where it need not; and its file, or why there is none to open. Some of what is said stands
     apart too: the things in it and how it stands against what was looked for, none where nobody
-    looked, and its caption, its page and its licence."""
+    looked, and its caption, its page, its licence and its owner."""
 
     code: str
     kind: str
@@ -109,6 +109,7 @@ class Kept:
     caption: Said
     page: Said
     licence: Said
+    owner: Said
 
     @property
     def said(self) -> tuple[Said, ...]:
@@ -212,6 +213,7 @@ def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[s
         caption=caption,
         page=page,
         licence=licence,
+        owner=_owner(picture),
     )
 
 
@@ -306,6 +308,11 @@ def _page(picture: Mapping[str, Any]) -> Said:
     return Said(f"Its page, as read on {day}", title, address)
 
 
+def _owner(picture: Mapping[str, Any]) -> Said:
+    named = picture[field_pictures.RIGHTS][field_pictures.OWNER]
+    return Said("Its owner", _named(named, "nobody is named"))
+
+
 def _licence(picture: Mapping[str, Any]) -> Said:
     named = picture[field_pictures.RIGHTS][field_pictures.LICENCE]
     return Said("Its licence", _named(named, "none is named: read it as all rights reserved"))
@@ -318,7 +325,7 @@ def _found(picture: Mapping[str, Any], caption: Said, page: Said, licence: Said)
         Said("The researcher looked for", one_line(picture[field_pictures.LOOKED_FOR])),
         caption,
         page,
-        Said("Its owner", _named(rights[field_pictures.OWNER], "nobody is named")),
+        _owner(picture),
         licence,
     ]
     if notice := rights.get(field_pictures.NOTICE):
