@@ -74,7 +74,7 @@ Exports (the types #145/#146/#147 import):
                               (re-exported from contribution_collector)
     ContributionRule        — frozen dataclass: capability, predicate,
                               reviewer, floor, deployed, resolution_error,
-                              readings
+                              readings, focuses
     ContributionCollection  — frozen dataclass: rules + errors + walked,
                               with `ok` / `has_blocking_errors` /
                               `reviewers_for` / `reviewers_for_issues` /
@@ -115,8 +115,9 @@ except ImportError:  # pragma: no cover - exercised via spec-loaded fallback
     from agents import agent_is_deployed as _default_agent_is_deployed  # type: ignore[no-redef]
 
 try:
-    from _lib import reading_numbers
+    from _lib import reading_focuses, reading_numbers
 except ImportError:  # pragma: no cover - exercised via spec-loaded fallback
+    import reading_focuses  # type: ignore[no-redef]
     import reading_numbers  # type: ignore[no-redef]
 
 
@@ -233,6 +234,8 @@ class ContributionRule:
 
     `readings` is how many times the reviewer reads each change, 1 where the rule
     names none ([project-management:DEC-106-readings-of-one-reviewer] point 1).
+    `focuses` is what each of them looks for first, in their order, empty where the
+    rule names none ([project-management:DEC-107-focus-of-each-reading] point 1).
     """
 
     capability: str
@@ -242,16 +245,18 @@ class ContributionRule:
     deployed: bool = True
     resolution_error: ContributionError | None = None
     readings: int = 1
+    focuses: tuple[reading_focuses.Focus, ...] = ()
 
 
 def one_rule_per_reviewer(rules: Iterable[ContributionRule]) -> tuple[ContributionRule, ...]:
     """`rules` with one for each reviewer: the first that names it, in the order given,
-    with the highest number of readings among them (DEC-106 point 1)."""
+    with the highest number of readings among them (DEC-106 point 1), and the focuses
+    of the rule that number is from, the first of them on a tie (DEC-107 point 1)."""
     kept: dict[str, ContributionRule] = {}
     for rule in rules:
         first = kept.setdefault(rule.reviewer, rule)
         if rule.readings > first.readings:
-            kept[rule.reviewer] = replace(first, readings=rule.readings)
+            kept[rule.reviewer] = replace(first, readings=rule.readings, focuses=rule.focuses)
     return tuple(kept.values())
 
 
@@ -406,13 +411,15 @@ def parse_contributions(
 
     `data` is expected to be a mapping shaped
     `{schema_version: int, contributions: [ {match: {...}, floor: str, reviewer: str,
-    readings: int}, ... ]}`.
+    readings: int, focuses: [...]}, ... ]}`.
     Each `match.<axis>` value may be a scalar string, the `"*"` wildcard
     (axis-present — matches every value of that axis), OR a list of strings
     (OR within the axis). A rule may carry a classification `match`, a
     diff-property `floor` (a non-empty name: one of `SUPPORTED_FLOORS`, or one
     this pm does not know, kept), or both — but at least
-    one of the two. Its `readings`, optional, is a whole number of 1 or more.
+    one of the two. Its `readings`, optional, is a whole number of 1 or more,
+    and its `focuses`, optional, a list with one for each of them
+    (`_lib.reading_focuses`).
     `None` (absent/empty file) yields no rules and no errors — a capability that
     ships no declaration contributes nothing, which is not an error.
 
@@ -497,6 +504,15 @@ def _parse_rule(
             )
         )
 
+    focuses, focus_problems = _parse_focuses(item, readings)
+    errors.extend(
+        malformed(
+            f"{where}.{reading_focuses.FOCUSES_KEY}, for reviewer `{reviewer}`, {problem} "
+            f"(.pkit/capabilities/{capability}/{CONTRIBUTIONS_FILENAME})"
+        )
+        for problem in focus_problems
+    )
+
     # A well-formed rule needs a usable requirement to key on: a non-empty
     # classification predicate OR a floor. Only emit when fully well-formed; a
     # partially broken entry surfaces its errors and contributes no silent rule.
@@ -511,9 +527,20 @@ def _parse_rule(
             reviewer=reviewer,
             floor=floor_kind,
             readings=readings,
+            focuses=focuses,
         ),
         errors,
     )
+
+
+def _parse_focuses(
+    item: dict[str, Any], readings: int | None
+) -> tuple[tuple[reading_focuses.Focus, ...], list[str]]:
+    """A rule's focuses for its `readings`, or what is wrong with them. A rule that
+    names none has none."""
+    if reading_focuses.FOCUSES_KEY not in item:
+        return (), []
+    return reading_focuses.parse(item[reading_focuses.FOCUSES_KEY], readings)
 
 
 def _parse_match(

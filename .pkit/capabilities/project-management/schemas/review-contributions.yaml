@@ -86,6 +86,20 @@ schema_version: 1
 # reviewer of a change, the highest number counts. The project's own
 # number, `review.agents.readings` in its pm `project/config.yaml`, wins.
 #
+# Beside `readings`, a rule may carry `focuses`, a list with one focus for
+# each reading ([project-management:DEC-107-focus-of-each-reading]): what
+# that reading looks for first. Each has a `name` of a few words on one
+# line, which heads the reading's part of the verdict, and a `text`, which
+# is added to that reading's brief and asks for anything else found too.
+# The first reading takes the first focus. A list longer or shorter than
+# `readings`, or a focus without its name or its text, fails the review.
+#   * Where several rules require one reviewer, the focuses come from the
+#     rule whose number counts, the first of them on a tie. A rule required
+#     by its `match` comes before one required only by its `floor`.
+#   * No reading takes one where the reviewer reads once, or fewer times
+#     than there are focuses, as where the project sets `1`. Readings past
+#     the list take none.
+#
 # Activation is install-driven (DEC-032 D5): the mere presence of this
 # file under a manifest-registered capability activates its rules. An
 # empty list — `contributions: []` — is VALID and contributes nothing
@@ -132,10 +146,19 @@ contributions:
   # gate-escape — a code-touching PR filed against a `type:docs` issue (or
   # an unclassified sub-task) still pulls in the reviewer. A rule may carry
   # a `floor`, a `match`, or both.
-  # Its two readings of each change make one verdict.
+  # Its two readings of each change make one verdict, and each has a focus.
   - floor: touches-code
     reviewer: code-reviewer
     readings: 2
+    focuses:
+      - name: what the change promises
+        text: >-
+          Another run of you looks for what breaks the change. Your focus is
+          whether it does what it promises. Report anything else you find too.
+      - name: what breaks it
+        text: >-
+          Another run of you checks what the change promises. Your focus is
+          breaking it. Report anything else you find too.
 
   # Diff-property FLOOR on ruled artefacts: require `rule-set-reviewer`
   # whenever the change alters a document an accepted rule binds on, or

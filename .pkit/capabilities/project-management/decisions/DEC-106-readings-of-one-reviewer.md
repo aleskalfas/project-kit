@@ -6,6 +6,8 @@ date: 2026-12-26
 author: Aleš Kalfas
 ---
 
+> **Partially superseded by [project-management:DEC-107-focus-of-each-reading].** Where a rule names focuses, a reading is told that another exists and what it looks for. Overturned there: point 2's "In that run it is told nothing of another reading"; and "Each reading has the brief and the head a single review has", for the focus added to it. Each passage stays as it stood. The rest stands.
+
 **In plain terms:** one run of a reviewer misses faults another run of the same reviewer finds. So a capability that brings a reviewer may ask for two or more readings of each change. They run side by side and don't see each other. The pull request still gets one verdict from that reviewer, holding the findings of every reading, and it asks for changes where any reading does. A project may set the number itself, 1 among them.
 
 Say a change loses data when a file is empty. The first reading approves, the second blocks on it. The one verdict posted asks for changes, names the lost data, and shows what each reading said.
@@ -31,7 +33,7 @@ Each reading has the brief and the head a single review has, and a folder of its
 ### 3. The readings make one verdict
 
 - **It approves only where every reading approved.** Where any reading asks for changes, it asks for changes.
-- **It keeps every finding.** One comment, under the reviewer's one verdict line, holds each reading's verdict and its findings word for word. The join closes whatever a reading's text leaves open, so the comment read whole gives the same findings as each reading read alone. A `[block]` binds, a judged block may be contested and a `[person]` finding holds a merge, whichever reading made it. A judged block two readings give with the same judged line and the same first line of the finding counts once for a contest and its ruling. One they word differently is contested in each.
+- **It keeps every finding.** One comment, under the reviewer's one verdict line, holds each reading's verdict and its findings word for word. Each reading's part of the comment is headed by its number and, where it has one, its focus's name (refinement per [project-management:DEC-107-focus-of-each-reading] point 3). The join closes whatever a reading's text leaves open, so the comment read whole gives the same findings as each reading read alone. A `[block]` binds, a judged block may be contested and a `[person]` finding holds a merge, whichever reading made it. A judged block two readings give with the same judged line and the same first line of the finding counts once for a contest and its ruling. One they word differently is contested in each.
 - **An incomplete verdict.** A reading that gave no verdict, or could not review, makes the reviewer's verdict incomplete, and an incomplete verdict never approves.
   - Where a finished reading asks for changes, the verdict is posted, with a `[block]` line the command writes for each missing reading. Nobody may contest that line, so a ruling on another block never lets the change pass without the missing reading.
   - Where every finished reading approved, nothing is posted. The run prints what they found.
