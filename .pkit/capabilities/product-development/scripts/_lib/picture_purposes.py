@@ -23,4 +23,4 @@ def _purpose(name: str, at: AtPlace) -> str:
     part = at.thing.parts[PURPOSE]
     told = statement_markup.listed(map(statement_markup.counted_entry, part.holds))
     said = statement_markup.held(part, told if part.holds else "")
-    return f'<div class="purpose">{page_base.note(line(at.asks(name)))}{said}</div>'
+    return f'<div class="pictures-purpose">{page_base.note(line(at.asks(name)))}{said}</div>'

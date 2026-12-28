@@ -15,9 +15,16 @@ from tests import test_product_development_picture_purposes as purposes
 from tests import test_product_development_pictures_page as pictures
 from tests.in_process import route_pkit
 from tests.product_development_field_place import BAR, data, lay
-from tests.product_development_models import PICTURES_FILE, side, with_models
-from tests.product_development_viewer import Viewer
-from tests.product_development_world import World, write
+from tests.product_development_models import (
+    GAGGIA,
+    LIST_FILE,
+    PICTURES_FILE,
+    models,
+    side,
+    with_models,
+)
+from tests.product_development_viewer import REPORT, Viewer
+from tests.product_development_world import DECIDED, World, ok, write
 from tests.test_product_development_sketch_page_sizes import FINGER, Shown, Window
 
 #: The windows each page is held to (ADR-128 point 6): a small phone held upright and sideways, and
@@ -30,6 +37,9 @@ WINDOWS = {
 
 #: Words no line of a phone holds.
 LONG = "lever-" * 30
+
+#: On whose word a picture shows a model, and the day.
+SAID = {"by": pd.PERSON, "on": "2026-12-12"}
 
 
 def pages(root: Path) -> dict[str, str]:
@@ -50,16 +60,31 @@ def _world(root: Path, patch: pytest.MonkeyPatch) -> World:
 
 
 def _page_of_pictures(here: World) -> str:
-    """Numbers and none, what a thing was for, a warning, more sentences of the report than stand
-    open, a picture nobody looked at, one linked, and one with no file here."""
+    """Numbers and none, what a thing was for, which models a picture shows, a warning, more
+    sentences of the report than stand open, a new description that waits, a picture nobody looked
+    at, one linked, and one with no file here."""
     pictures.with_places(here)
-    lay(here, data())
+    place = data()
+    place["name"] = LONG
+    lay(here, place)
+    named = models()
+    named["models"][1]["name"] = LONG
+    write(here.root, LIST_FILE, named)
     pictures.report_says(
         here, " ".join(f"{LONG} {number} was long {{story}}." for number in range(1, 6))
     )
+    note = here.read(pictures.NOTE)
+    note |= {"question": LONG, "not-found": [LONG]}
+    note["pictures"][-1]["caption"] = LONG
+    write(here.root, pictures.NOTE, note)
     record = here.read(pictures.RECORD)
-    record["pictures"][1]["page"]["title"] = record["pictures"][1]["description"]["title"] = LONG
+    shown = record["pictures"][1]
+    shown["page"]["title"] = shown["description"]["title"] = LONG
+    shown["description"]["things"][0]["name"] = LONG
+    shown["models"] = {"shows": [{"model": GAGGIA, "from": "page"}]} | SAID
+    record["pictures"][2]["models"] = {"shows": "not-said"} | SAID
     write(here.root, pictures.RECORD, record)
+    ok(here, "research_look_again", f"{REPORT}--pic-005", DECIDED)
     (here.root / pictures.PICTURES / "pic-005.png").unlink()
     return pictures.page_of(here)
 
