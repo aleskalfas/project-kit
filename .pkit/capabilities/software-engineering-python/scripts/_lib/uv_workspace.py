@@ -27,6 +27,21 @@ def _of_0_9(pattern: str) -> str:
 READINGS: tuple[Callable[[str], str], ...] = (posixpath.normpath, _of_0_9, str)
 
 
+def check(document: Mapping[str, Any]) -> None:
+    """Raise `FormError` where a file gives its workspace in a form uv does not take."""
+    for key in ("members", "exclude"):
+        _patterns(Project("", document, []), key, str)
+
+
+def givers_as_read(documents: Mapping[str, Mapping[str, Any]], file: str) -> list[list[Project]]:
+    """The projects whose `[tool.uv]` says where the packages of `file` are taken from, a later
+    one over an earlier, as each release of uv reads the workspaces. A script is in none."""
+    project = Project(posixpath.dirname(file), documents[file], [])
+    if posixpath.basename(file) != PROJECT:
+        return [[project]]
+    return [Workspaces(documents, reading).givers(project) for reading in READINGS]
+
+
 @dataclass(frozen=True)
 class Workspaces:
     """The workspaces of `documents`, each file's document by its path, as the release of uv
@@ -84,13 +99,20 @@ def _patterns(root: Project, key: str, reading: Callable[[str], str]) -> list[st
 def _holds(pattern: list[str], folder: list[str]) -> bool:
     """Whether the pattern names the folder, both given part by part. A `**` is any parts, and at
     the pattern's end at least one. Only a `..` names the folder above."""
-    if not pattern:
-        return not folder
-    if pattern == ["**"]:
-        return bool(folder) and ".." not in folder
-    if pattern[0] == "**":
-        below = [n for n in range(len(folder) + 1) if ".." not in folder[:n]]
-        return any(_holds(pattern[1:], folder[n:]) for n in below)
-    if not folder or (folder[0] == ".." and pattern[0] != ".."):
-        return False
-    return fnmatchcase(folder[0], pattern[0]) and _holds(pattern[1:], folder[1:])
+    # How many of the folder's parts the pattern, as far as it is read, may stand for. Each part
+    # is read once, so a pattern with many `**` takes no longer than its length asks.
+    reached = {0}
+    for n, part in enumerate(pattern, start=1):
+        if part == "**":
+            more: set[int] = set()
+            for at, name in enumerate(folder):
+                if name != ".." and (at in reached or at in more):
+                    more.add(at + 1)
+            reached = more if n == len(pattern) else reached | more
+        else:
+            reached = {at + 1 for at in reached if at < len(folder) and _names(part, folder[at])}
+    return len(folder) in reached
+
+
+def _names(part: str, name: str) -> bool:
+    return (name != ".." or part == "..") and fnmatchcase(name, part)

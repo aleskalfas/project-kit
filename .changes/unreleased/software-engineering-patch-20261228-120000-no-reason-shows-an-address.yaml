@@ -1,0 +1,8 @@
+component: software-engineering
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The check of libraries leaves every address out of the reason why a file was
+  not read, or why a bundle gave no answer, since an address may hold a password
+  or a token (#4183).

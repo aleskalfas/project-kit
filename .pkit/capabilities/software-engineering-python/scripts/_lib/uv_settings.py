@@ -134,18 +134,18 @@ def _following(given: set[frozenset[_Side]], root: Project) -> set[frozenset[_Si
     for package, kind, name in sorted(side for sides in given for side in sides):
         if kind == "group":
             of_package.setdefault(name, package)
-    including = _including(tables.table(root.document, "dependency-groups"))
+    includers = including(tables.table(root.document, "dependency-groups"))
 
     def in_place(side: _Side) -> list[_Side]:
         package, kind, name = side
         if kind != "group" or of_package[name] != package:
             return [side]
-        return [(of_package.get(g, root.name), kind, g) for g in including.get(name, {name})]
+        return [(of_package.get(g, root.name), kind, g) for g in includers.get(name, {name})]
 
     return {frozenset(s) for sides in given for s in product(*(in_place(one) for one in sides))}
 
 
-def _including(groups: Mapping[str, Any]) -> dict[str, set[str]]:
+def including(groups: Mapping[str, Any]) -> dict[str, set[str]]:
     """Each group, with itself and those that include it, directly or through others."""
     includes = {
         normal(name): {

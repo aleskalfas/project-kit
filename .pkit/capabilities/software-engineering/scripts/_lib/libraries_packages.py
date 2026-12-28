@@ -4,6 +4,7 @@ Anything else is no answer, which fails the check of libraries."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -18,6 +19,10 @@ DEPENDENCIES = "dependencies"
 #: bundle's command says that it does not answer the request.
 EXITED = "exited"
 REFUSED = 2
+
+#: An address in a reason, all but the scheme before it and what closes a quotation after it.
+#: It ends past the last `@`, since a secret in a malformed one may hold any character.
+_ADDRESS = re.compile(r"//(?:.*@)?\S*?(?=[`'\")\]}]*(?:\s|$))", re.DOTALL)
 
 #: The kind of source that is a registry.
 REGISTRY = "registry"
@@ -87,7 +92,7 @@ def read(envelope: Mapping[str, Any], names: Sequence[str] = ()) -> Packages | s
     there is none."""
     document = entry_runs.printed(envelope)
     if isinstance(document, str):
-        return document
+        return _without_addresses(document)
     try:
         return _packages(document[DEPENDENCIES], names)
     except (KeyError, TypeError, AttributeError) as exc:
@@ -98,7 +103,7 @@ def _packages(found: Mapping[str, Any], names: Sequence[str]) -> Packages:
     forms = {text(n["name"]): text(n["package"]) for n in found["names"]}
     return Packages(
         files=tuple(text(f) for f in found["files"]),
-        unread=_with_why(found["unread"]),
+        unread=tuple((file, _without_addresses(why)) for file, why in _with_why(found["unread"])),
         stale=_with_why(found["stale"]),
         direct=tuple(_direct(d) for d in found["direct"]),
         locked=tuple(_locked(p) for p in found["locked"]),
@@ -116,6 +121,12 @@ def _packages(found: Mapping[str, Any], names: Sequence[str]) -> Packages:
 
 def _with_why(files: Sequence[Mapping[str, Any]]) -> tuple[tuple[str, str], ...]:
     return tuple((text(f["file"]), text(f["why"])) for f in files)
+
+
+def _without_addresses(why: str) -> str:
+    """Why something was not read, with no address in it, which may name a user and a secret in
+    any of its parts."""
+    return _ADDRESS.sub("//...", why)
 
 
 def _direct(entry: Mapping[str, Any]) -> Direct:

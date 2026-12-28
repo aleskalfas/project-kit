@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 from _lib import tables
@@ -46,18 +46,6 @@ _DEVELOPMENT = frozenset(
     ]
 )
 
-#: The keys of `[tool.uv]` that say, for every package, where it is taken from or at which
-#: version, so what an unlocked package resolves to changes with them.
-_UV_RESOLUTION = (
-    "build-constraint-dependencies",
-    "constraint-dependencies",
-    "extra-index-url",
-    "find-links",
-    "index",
-    "index-url",
-    "override-dependencies",
-)
-
 #: The block in which a script names its own packages, as PEP 723 gives its pattern.
 _SCRIPT_BLOCK = re.compile(r"^# /// script$\s(?P<content>(?:^#(?:| .*)$\s)+)^# ///$", re.MULTILINE)
 
@@ -65,11 +53,12 @@ _SCRIPT_BLOCK = re.compile(r"^# /// script$\s(?P<content>(?:^#(?:| .*)$\s)+)^# /
 @dataclass(frozen=True)
 class Declared:
     """One package a file declares: its name as the file writes it, what for, and what the
-    file asks for: the requirement, with what the file says of where it is taken from."""
+    file asks for. One that is `keyed` stands in a table of Poetry's, by its name."""
 
     name: str
     purpose: str
     requirement: str
+    keyed: bool = False
 
     @property
     def package(self) -> str:
@@ -81,25 +70,7 @@ def by_project(document: Mapping[str, Any]) -> list[Declared]:
     the project itself, which one of its groups may name."""
     own = {normal(name) for name in _own_names(document)}
     found = dict.fromkeys([*_standard(document), *_of_managers(document)])
-    return [_placed(d, document) for d in found if d.package not in own]
-
-
-def _placed(declared: Declared, document: Mapping[str, Any]) -> Declared:
-    """`declared` with what the file's managers say beside it of where its package, or any
-    package, is taken from and at which versions."""
-    tool = tables.table(document, "tool")
-    uv = tables.table(tool, "uv")
-    said: dict[str, Any] = {key: uv[key] for key in _UV_RESOLUTION if key in uv}
-    sources = tables.table(uv, "sources")
-    said.update({f"sources.{n}": sources[n] for n in sources if normal(n) == declared.package})
-    for manager in ("poetry", "pdm"):
-        of_manager = tables.table(tool, manager)
-        if "source" in of_manager:
-            said[f"{manager}.source"] = of_manager["source"]
-    if not said:
-        return declared
-    beside = json.dumps(said, sort_keys=True, default=str)
-    return replace(declared, requirement=f"{declared.requirement}, under {beside}")
+    return [d for d in found if d.package not in own]
 
 
 def _own_names(document: Mapping[str, Any]) -> Iterator[str]:
@@ -134,12 +105,18 @@ def _of_managers(document: Mapping[str, Any]) -> Iterator[Declared]:
     of_pdm = tables.table(tool, "pdm", "dev-dependencies")
     for group in of_pdm:
         yield from _all(tables.items(of_pdm, group), CHECKS)
-    poetry = tables.table(tool, "poetry")
-    yield from _keys(tables.table(poetry, "dependencies"), CODE)
-    yield from _keys(tables.table(poetry, "dev-dependencies"), CHECKS)
+    for held, purpose in poetry_tables(document):
+        yield from _keys(held, purpose)
+
+
+def poetry_tables(document: Mapping[str, Any]) -> Iterator[tuple[Mapping[str, Any], str]]:
+    """Each table in which Poetry keys packages by their names, with what they are for."""
+    poetry = tables.table(document, "tool", "poetry")
+    yield tables.table(poetry, "dependencies"), CODE
+    yield tables.table(poetry, "dev-dependencies"), CHECKS
     groups = tables.table(poetry, "group")
     for group in groups:
-        yield from _keys(tables.table(groups, group, "dependencies"), CHECKS)
+        yield tables.table(groups, group, "dependencies"), CHECKS
 
 
 def _all(requirements: list[Any], purpose: str) -> Iterator[Declared]:
@@ -151,11 +128,10 @@ def _all(requirements: list[Any], purpose: str) -> Iterator[Declared]:
 
 def _keys(named: Mapping[str, Any], purpose: str) -> Iterator[Declared]:
     """Poetry's form: a table keyed by the package's name, and `python` for the language."""
-    return (
-        Declared(name, purpose, f"{name} = {json.dumps(named[name], sort_keys=True, default=str)}")
-        for name in named
-        if normal(name) != "python"
-    )
+    for name in named:
+        if normal(name) != "python":
+            asked = json.dumps(named[name], sort_keys=True, default=str)
+            yield Declared(name, purpose, f"{name} = {asked}", keyed=True)
 
 
 def gaps(document: Mapping[str, Any]) -> list[str]:
@@ -186,5 +162,4 @@ def script_block(text: str) -> str | None:
 
 def by_script(document: Mapping[str, Any]) -> list[Declared]:
     """The packages a script's block declares."""
-    found = dict.fromkeys(_all(tables.items(document, "dependencies"), SCRIPT))
-    return [_placed(declared, document) for declared in found]
+    return list(dict.fromkeys(_all(tables.items(document, "dependencies"), SCRIPT)))
