@@ -1,6 +1,7 @@
 """The command's interpreter: the answer to the request for the packages the project's files name
-and lock, those its check tools and tests run, and the plugins those tools would load
-([software-engineering:DEC-016-technology-choices] point 3).
+and lock, the locks that no longer fit those files, the packages its check tools and tests run,
+and the plugins those tools would load ([software-engineering:DEC-016-technology-choices]
+point 3).
 
 What it cannot read it names, under `unread` or `plugins_unknown`, so the check of libraries
 never takes a list for whole that is not.
@@ -8,6 +9,7 @@ never takes a list for whole that is not.
 
 from __future__ import annotations
 
+import os
 import posixpath
 import re
 from collections.abc import Mapping
@@ -16,12 +18,23 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from _lib import declared, locks, plugins, program, toml_texts, tools
-from _lib.declared import Declared
+from _lib import (
+    declared,
+    lock_fit,
+    locks,
+    own_packages,
+    plugins,
+    program,
+    taken_from,
+    toml_texts,
+    tools,
+)
+from _lib.declared import PROJECT, Declared
 from _lib.locks import Lock
-from _lib.names import FormError
+from _lib.names import FormError, normal
 
-PROJECT = "pyproject.toml"
+#: What a package installed in the project's environment is declared for.
+_INSTALLED = (declared.CODE, declared.CHECKS)
 
 #: The bundle's entry that reads TOML on the project's interpreter.
 TOML_ENTRY = "toml"
@@ -75,6 +88,9 @@ class _Read:
     """What the tree's files hold, as they are read."""
 
     declared: dict[str, list[Declared]] = field(default_factory=dict)
+    #: The document of each file of `declared`, and of each `uv.toml`, by its path.
+    documents: dict[str, dict[str, Any]] = field(default_factory=dict)
+    settings: dict[str, dict[str, Any]] = field(default_factory=dict)
     locks: list[Lock] = field(default_factory=list)
     unread: list[dict[str, str]] = field(default_factory=list)
     #: Each `pyproject.toml` none of whose packages were read.
@@ -95,17 +111,25 @@ def answer(data: Mapping[str, Any], located: tools.Located) -> dict[str, Any]:
     checkouts = [str(c) for c in data.get("checkouts") or []]
     read = _Read()
     texts = _texts(tree, checkouts, read)
-    _read_documents(_parsed(texts, located, tree), read)
+    parsed = _parsed(texts, located, tree)
+    _read_documents(parsed, read)
+    for marker in program.environments(tree, checkouts):
+        read.leave(marker, "it marks an environment, whose files this command does not read")
     packages = plugins.installed(located, tree)
     pinned = [p for lock in read.locks for p in lock.pinned]
+    direct = _direct(read)
+    # A build and a script run in environments of their own, beside no check tool.
+    unpinned = [d["package"] for d in direct if d["lock"] is None and d["purpose"] in _INSTALLED]
     return {
         "dependencies": {
             "files": sorted([*read.declared, *(lock.path for lock in read.locks)]),
             "unread": sorted(read.unread, key=lambda u: (u["file"], u["why"])),
-            "direct": _direct(read),
+            "direct": direct,
             "locked": [entry for lock in read.locks for entry in _locked(lock, read)],
+            "stale": _stale(parsed, read, tree),
+            "names": [{"name": n, "package": normal(n)} for n in data.get("names") or []],
             "plugins": plugins.declared(packages or [], tree),
-            "plugins_unknown": plugins.unknown(pinned, packages),
+            "plugins_unknown": plugins.unknown(pinned, unpinned, packages),
         }
     }
 
@@ -117,9 +141,9 @@ def _texts(tree: Path, checkouts: list[str], read: _Read) -> dict[str, str]:
     """The TOML of each file that names or pins packages, a script's its block, and in `read`
     each that does so in a form this command does not read."""
     texts: dict[str, str] = {}
-    for file in program.files(tree, checkouts, ("",)):
+    for file in program.outside_environments(tree, program.files(tree, checkouts, ("",))):
         name = posixpath.basename(file)
-        whole = name == PROJECT or name in locks.READERS
+        whole = name in (PROJECT, taken_from.UV_SETTINGS) or name in locks.READERS
         patterns = [words for pattern, words in UNREAD if fnmatch(name, pattern)]
         if not (whole or patterns or name.endswith(program.SUFFIX)):
             continue
@@ -156,19 +180,57 @@ def _read_documents(parsed: dict[str, dict[str, Any]], read: _Read) -> None:
             read.fail(file, found["problem"])
             continue
         document = found["document"]
+        name = posixpath.basename(file)
         try:
-            if posixpath.basename(file) in locks.READERS:
+            if name in locks.READERS:
                 beside = posixpath.join(posixpath.dirname(file), PROJECT)
                 project = parsed.get(beside, {}).get("document", {})
                 read.locks.append(locks.read(file, document, project))
-            elif posixpath.basename(file) == PROJECT:
-                read.declared[file] = declared.by_project(document)
-                for why in declared.gaps(document):
-                    read.leave(file, why)
+            elif name == taken_from.UV_SETTINGS:
+                _read_settings(file, document, read)
             else:
-                read.declared[file] = declared.by_script(document)
+                taken_from.check(document)
+                is_project = name == PROJECT
+                by = declared.by_project if is_project else declared.by_script
+                read.declared[file] = by(document)
+                read.documents[file] = document
+                for why in declared.gaps(document) if is_project else []:
+                    read.leave(file, why)
         except FormError as exc:
             read.fail(file, f"it holds a form this command does not read: {exc}")
+
+
+def _read_settings(file: str, document: dict[str, Any], read: _Read) -> None:
+    """uv's settings in a file of their own. No lock is compared with them, so one that says
+    where packages are taken from is named."""
+    named = taken_from.named_in(document)
+    read.settings[file] = document
+    if named:
+        said = ", ".join(f"`{key}`" for key in named)
+        read.leave(
+            file,
+            f"its {said} says where uv takes packages from, which this command does not "
+            "compare with a lock file",
+        )
+
+
+def _stale(parsed: dict[str, dict[str, Any]], read: _Read, tree: Path) -> list[dict[str, str]]:
+    """Each lock that no longer fits what the files ask for, with why."""
+    documents = {file: found["document"] for file, found in parsed.items() if "document" in found}
+    documents |= _linked(documents, read, tree)
+    why = {lock.path: lock_fit.why_stale(lock, documents) for lock in read.locks}
+    return [{"file": file, "why": said} for file, said in sorted(why.items()) if said]
+
+
+def _linked(documents: dict[str, Any], read: _Read, tree: Path) -> dict[str, Any]:
+    """The document of each package that a lock names in a linked folder, where the tree holds
+    the file itself elsewhere."""
+    root = os.path.realpath(tree)
+    named = {
+        posixpath.normpath(posixpath.join(f, PROJECT)) for k in read.locks for f in k.own.values()
+    }
+    held = {file: os.path.relpath(os.path.realpath(tree / file), root) for file in named}
+    return {file: documents[real] for file, real in held.items() if real in documents}
 
 
 # --- the packages ---------------------------------------------------------------------------
@@ -185,19 +247,20 @@ def _governing(file: str, read: _Read) -> list[Lock]:
 
 def _direct(read: _Read) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
+    files = taken_from.Files(read.documents, read.settings)
     for file, found in sorted(read.declared.items()):
         governing = _governing(file, read)
-        for d in found:
-            if any(d.package in lock.own for lock in governing):
-                continue
+        others = [d for d in found if not own_packages.is_own(d, file, governing, read.documents)]
+        for d in taken_from.placed(others, file, files):
             # A build and a script each install their own packages, whatever the lock pins.
-            pinning = governing if d.purpose in (declared.CODE, declared.CHECKS) else []
+            pinning = governing if d.purpose in _INSTALLED else []
             entries.append(
                 {
                     "package": d.package,
                     "name": d.name,
                     "file": file,
                     "purpose": d.purpose,
+                    "requirement": d.requirement,
                     "lock": next((lk.path for lk in pinning if lk.pins(d.package)), None),
                 }
             )

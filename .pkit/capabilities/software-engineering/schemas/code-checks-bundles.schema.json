@@ -192,8 +192,13 @@
           "type": ["string", "null"]
         },
         "ask": {
-          "description": "What the call asks beside the full run; absent, it asks the full run. The floor's check asks only a capability's bundle whose entry names a formatter, and only where its answer at the head holds a copy finding (DEC-012 point 3). `formatted`: the files to check as its formatter writes them, answered in the form `formatted-answer`. `copies`: its copy findings alone, its duplicate-code check run and none of its other tools, answered as `findings` alone, each a copy finding. `dependencies`: the packages the files in `tree` name and lock, answered in the form `dependencies-answer`; the check of libraries asks it, never the floor's check, and only of a bundle whose id is an entry's in `pkit::code-checks:registries`, so a bundle that does not answer it works as before (DEC-016 point 3).",
+          "description": "What the call asks beside the full run; absent, it asks the full run. The floor's check asks only a capability's bundle whose entry names a formatter, and only where its answer at the head holds a copy finding (DEC-012 point 3). `formatted`: the files to check as its formatter writes them, answered in the form `formatted-answer`. `copies`: its copy findings alone, its duplicate-code check run and none of its other tools, answered as `findings` alone, each a copy finding. `dependencies`: the packages the files in `tree` name and lock, answered in the form `dependencies-answer`; the check of libraries asks it, never the floor's check, and of every capability's bundle (DEC-016 point 3). A bundle that does not answer it works as before: its command ends with exit code 2, as on any input it does not read, or prints its answer with no `dependencies`. One that ends any other way without its answer fails that check.",
           "enum": ["formatted", "copies", "dependencies"]
+        },
+        "names": {
+          "description": "Asked for `dependencies`: names of packages from elsewhere, such as the lines of the project's table of libraries, which the answer gives in the language's one form. Absent, there are none.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" }
         }
       }
     },
@@ -428,7 +433,7 @@
         "dependencies": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["files", "unread", "direct", "locked", "plugins", "plugins_unknown"],
+          "required": ["files", "unread", "stale", "names", "direct", "locked", "plugins", "plugins_unknown"],
           "properties": {
             "files": {
               "description": "Each file the answer was read from, relative to `tree`: those that declare the language's packages and those that lock them.",
@@ -436,7 +441,7 @@
               "items": { "$ref": "#/$defs/path" }
             },
             "unread": {
-              "description": "Each file of `tree` that names packages the answer does not hold, whole or in part, with why, such as a lock file in a form the command does not know. A change to one is a change the answer does not show, so the check cannot pass it.",
+              "description": "Each file of `tree` that names packages the answer does not hold, whole or in part, with why, such as a lock file in a form the command does not know, or the file that marks a folder of the commit as an environment, whose files are left out. A change to one is a change the answer does not show, so the check cannot pass it.",
               "type": "array",
               "items": {
                 "type": "object",
@@ -448,8 +453,34 @@
                 }
               }
             },
+            "stale": {
+              "description": "Each lock file that no longer fits what the project's files ask for, with why, by what the lock says that it was made for. An install makes such a lock again, so what it pins is not what the install takes. A command that cannot tell names the lock here.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["file", "why"],
+                "properties": {
+                  "file": { "$ref": "#/$defs/path" },
+                  "why": { "$ref": "#/$defs/text" }
+                }
+              }
+            },
+            "names": {
+              "description": "Each of the input's `names`, with its `package`, the one form its registry compares names by.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "package"],
+                "properties": {
+                  "name": { "description": "The name as asked.", "$ref": "#/$defs/text" },
+                  "package": { "$ref": "#/$defs/text" }
+                }
+              }
+            },
             "direct": {
-              "description": "Each package a file declares, once for each file and purpose. A package kept in the project's own repository is none (DEC-016 point 1).",
+              "description": "Each package a file declares, once for each file, purpose and requirement. A package kept in the project's own repository is none (DEC-016 point 1), while the file takes it from there: once a change has the file take it from elsewhere, it is one, though the lock left behind still holds it as the project's own.",
               "type": "array",
               "items": { "$ref": "#/$defs/direct" }
             },
@@ -464,7 +495,7 @@
               "items": { "$ref": "#/$defs/plugin" }
             },
             "plugins_unknown": {
-              "description": "Each locked package whose plugins the environment does not tell, with why, such as one not installed at its locked version. It may declare one, so the check cannot pass it.",
+              "description": "Each locked package whose plugins the environment does not tell, with why, such as one not installed at its locked version; and, with a null version, each such package declared for the project's code or its checks that no lock file pins. It may declare one, so the check cannot pass it.",
               "type": "array",
               "items": {
                 "type": "object",
@@ -484,7 +515,7 @@
     "direct": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["package", "name", "file", "purpose", "lock"],
+      "required": ["package", "name", "file", "purpose", "requirement", "lock"],
       "properties": {
         "package": {
           "description": "The package's name in the one form its registry compares names by, the same in every list of the answer and in the registries' answer.",
@@ -495,6 +526,10 @@
         "purpose": {
           "description": "What the file declares it for: `code`, the project's own code; `checks`, running its checks or its tests, or any other work of its development; `build`, building the project; `script`, one script that names its own packages.",
           "enum": ["code", "checks", "build", "script"]
+        },
+        "requirement": {
+          "description": "What the file asks for, as it writes it, such as `pendulum>=3`, with what it says beside it of where the package is taken from and at which versions. Where no lock pins the package, or a lock is left behind, a change to it is all that shows the package may move.",
+          "$ref": "#/$defs/text"
         },
         "lock": {
           "description": "The lock file that pins it for this declaration, or null where none does.",

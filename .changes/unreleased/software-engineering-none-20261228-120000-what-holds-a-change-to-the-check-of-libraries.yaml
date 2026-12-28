@@ -1,0 +1,7 @@
+component: software-engineering
+kind: none
+body: >
+  Internal. DEC-016 names COR-082, no longer the floor of COR-072, as why a
+  change waits for a person where it adds vendored code or loosens the check
+  of libraries. The table and the check stay as they were, and nothing you
+  run changes.

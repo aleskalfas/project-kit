@@ -13,88 +13,53 @@ import io
 import json
 import sys
 from collections.abc import Callable, Iterator
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from types import ModuleType
 from typing import Any
 
 import pytest
 from jsonschema import Draft202012Validator
 
 from tests.in_process import load, run_main
+from tests.software_engineering_registry_support import (
+    MODULES,
+    Sources,
+    pypi_file,
+    pypi_version,
+    read_from,
+    serving,
+)
 
 SCHEMA = (
     Path(__file__).resolve().parent.parent
     / ".pkit/capabilities/software-engineering/schemas/code-checks-registries.schema.json"
 )
 
+#: A file of a version, and a package's count, as PyPI and the dataset give them.
+FILE = pypi_file("2024-01-01", "a")
+COUNT = {"project": "a", "download_count": 1}
+
 #: Asks the command, and gives its exit code, its document or None, and its standard error.
 Ask = Callable[..., tuple[int, Any, str]]
 
 
-class Sources:
-    """The sources' documents by path, each a document, a status, or a list of either that
-    answers one call after another; and the questions asked of them."""
-
-    def __init__(self) -> None:
-        self.held: dict[str, Any] = {}
-        self.asked: list[tuple[str, Any]] = []
-
-    def answer(self, path: str, body: Any) -> Any:
-        self.asked.append((path, body))
-        held = self.held.get(path, 404)
-        return held.pop(0) if isinstance(held, list) else held
-
-
 @pytest.fixture
 def sources() -> Iterator[tuple[Sources, str]]:
-    held = Sources()
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:
-            self._answer(None)
-
-        def do_POST(self) -> None:
-            self._answer(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-
-        def _answer(self, body: Any) -> None:
-            answer = held.answer(self.path, body)
-            elsewhere = isinstance(answer, str)
-            self.send_response(answer if isinstance(answer, int) else 302 if elsewhere else 200)
-            if elsewhere:
-                self.send_header("Location", answer)
-            self.end_headers()
-            if not isinstance(answer, int | str):
-                self.wfile.write(
-                    answer if isinstance(answer, bytes) else json.dumps(answer).encode()
-                )
-
-        def log_message(self, format: str, *args: Any) -> None:
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = Thread(target=server.serve_forever)
-    thread.start()
-    try:
-        yield held, f"http://127.0.0.1:{server.server_port}"
-    finally:
-        server.shutdown()
-        thread.join()
-        server.server_close()
+    with serving() as served:
+        yield served
 
 
 @pytest.fixture
-def ask(sources: tuple[Sources, str], monkeypatch: pytest.MonkeyPatch) -> Ask:
-    _, address = sources
-    # The loopback server is asked directly, whatever proxy this machine names.
-    monkeypatch.setenv("no_proxy", "*")
-    script, pypi, osv, downloads, web = load(
-        "software-engineering-python", "read-registry.py", "pypi", "osv", "downloads", "web"
-    )
-    monkeypatch.setattr(pypi, "ADDRESS", f"{address}/pypi")
-    monkeypatch.setattr(osv, "QUERY", f"{address}/osv")
-    monkeypatch.setattr(downloads, "DATASET", f"{address}/downloads")
-    monkeypatch.setattr(web, "PAUSES", (0.0, 0.0))
+def reader(sources: tuple[Sources, str], monkeypatch: pytest.MonkeyPatch) -> dict[str, ModuleType]:
+    """The command's script and its modules, by name, pointed at the sources."""
+    script, *modules = load("software-engineering-python", "read-registry.py", *MODULES)
+    read_from(sources[1], tuple(modules), monkeypatch)
+    return {"script": script, **dict(zip(MODULES, modules, strict=True))}
+
+
+@pytest.fixture
+def ask(reader: dict[str, ModuleType], monkeypatch: pytest.MonkeyPatch) -> Ask:
+    script = reader["script"]
 
     def asked(*packages: tuple[str, str | None], counts: bool = False) -> tuple[int, Any, str]:
         document = {
@@ -116,26 +81,13 @@ def ask(sources: tuple[Sources, str], monkeypatch: pytest.MonkeyPatch) -> Ask:
     return asked
 
 
-def _file(day: str, digest: str, *, yanked: bool = False) -> dict[str, Any]:
-    return {
-        "upload_time_iso_8601": f"{day}T10:00:00.000001Z",
-        "digests": {"sha256": digest, "md5": "m"},
-        "yanked": yanked,
-    }
-
-
-def _version(name: str, *files: dict[str, Any], **info: Any) -> dict[str, Any]:
-    stated = {"name": name, "license_expression": None, "license": None, "classifiers": []}
-    return {"info": {**stated, **info}, "urls": list(files)}
-
-
 def test_a_version_is_answered_with_its_date_digests_licence_and_vulnerabilities(
     sources: tuple[Sources, str], ask: Ask
 ) -> None:
     held, _ = sources
     # A file added later, as to an old version, makes the version as young as that file.
-    files = [_file("2023-12-16", "b"), _file("2026-12-20", "a")]
-    held.held["/pypi/ruamel-yaml/0.18.6/json"] = _version(
+    files = [pypi_file("2023-12-16", "b"), pypi_file("2026-12-20", "a")]
+    held.held["/pypi/ruamel-yaml/0.18.6/json"] = pypi_version(
         "ruamel.yaml", *files, license_expression="MIT"
     )
     first = {"id": "GHSA-1", "aliases": ["PYSEC-1", "CVE-1"]}
@@ -149,6 +101,7 @@ def test_a_version_is_answered_with_its_date_digests_licence_and_vulnerabilities
         "packages": [
             {
                 "name": "ruamel.yaml",
+                "package": "ruamel-yaml",
                 "version": "0.18.6",
                 "exists": True,
                 "published": {"value": "2026-12-20T10:00:00.000001Z"},
@@ -171,12 +124,12 @@ def test_a_version_is_answered_with_its_date_digests_licence_and_vulnerabilities
 def test_a_name_alone_is_answered_with_its_versions(sources: tuple[Sources, str], ask: Ask) -> None:
     held, _ = sources
     held.held["/pypi/pendulum/json"] = {
-        **_version("pendulum"),
+        **pypi_version("pendulum"),
         "releases": {
-            "2.0": [_file("2020-01-01", "a")],
-            "3.0.post1": [_file("2024-01-01", "b"), _file("2024-02-01", "c", yanked=True)],
-            "3.1": [_file("2025-01-01", "d", yanked=True)],
-            "3.2rc1": [_file("2026-01-01", "e")],
+            "2.0": [pypi_file("2020-01-01", "a")],
+            "3.0.post1": [pypi_file("2024-01-01", "b"), pypi_file("2024-02-01", "c", yanked=True)],
+            "3.1": [pypi_file("2025-01-01", "d", yanked=True)],
+            "3.2rc1": [pypi_file("2026-01-01", "e")],
             "3.3": [],
         },
     }
@@ -193,7 +146,7 @@ def test_what_pypi_does_not_hold_is_unavailable_never_clean(
     sources: tuple[Sources, str], ask: Ask
 ) -> None:
     held, _ = sources
-    held.held["/pypi/pendulum/json"] = {**_version("pendulum"), "releases": {}}
+    held.held["/pypi/pendulum/json"] = {**pypi_version("pendulum"), "releases": {}}
     _, printed, _ = ask(
         ("pendulum", "9"), ("penduluum", "1"), ("../simple", "1"), ("pendulum", "..")
     )
@@ -229,7 +182,7 @@ def test_a_licence_is_given_only_where_its_words_are_read(
     sources: tuple[Sources, str], ask: Ask, info: dict[str, Any], licences: list[str] | None
 ) -> None:
     held, _ = sources
-    held.held["/pypi/a/1/json"] = _version("a", _file("2024-01-01", "a"), **info)
+    held.held["/pypi/a/1/json"] = pypi_version("a", pypi_file("2024-01-01", "a"), **info)
     held.held["/osv"] = {}
     _, printed, _ = ask(("a", "1"))
     (package,) = printed["packages"]
@@ -272,13 +225,24 @@ def test_a_source_that_answers_on_a_repeat_is_read(sources: tuple[Sources, str],
         ("/pypi/a/1/json", 403),
         ("/pypi/a/1/json", b"<html>"),
         ("/pypi/a/1/json", {"info": {"name": "a"}}),
-        ("/pypi/a/1/json", _version("another", _file("2024-01-01", "a"))),
+        ("/pypi/a/1/json", pypi_version("another", pypi_file("2024-01-01", "a"))),
         # A redirect to another host is not followed.
         ("/pypi/a/1/json", "http://localhost.example/pypi/a/1/json"),
         ("/osv", 404),
         ("/osv", 500),
         ("/downloads", 404),
         ("/downloads", {"last_update": "2026-12-01", "rows": []}),
+        # Each of these is of a form nobody knows, in a part the command reads.
+        pytest.param("/pypi/a/1/json", b"[" * 200_000, id="nested-without-end"),
+        ("/pypi/a/1/json", b"[]"),
+        ("/pypi/a/1/json", pypi_version("a", pypi_file("2024", "a"))),
+        ("/pypi/a/1/json", pypi_version("a", {**FILE, "upload_time_iso_8601": None})),
+        ("/pypi/a/1/json", pypi_version("a", {**FILE, "digests": {"sha256": None}})),
+        ("/osv", {"vulns": None}),
+        ("/osv", {"vulns": [{"id": None}]}),
+        ("/downloads", {"last_update": None, "rows": [COUNT]}),
+        ("/downloads", {"last_update": "yesterday", "rows": [COUNT]}),
+        ("/downloads", {"last_update": "2026-12-01", "rows": [{**COUNT, "download_count": "x"}]}),
     ],
 )
 def test_a_source_that_fails_is_no_answer(
@@ -287,7 +251,7 @@ def test_a_source_that_fails_is_no_answer(
     held, _ = sources
     held.held.update(
         {
-            "/pypi/a/1/json": _version("a", _file("2024-01-01", "a")),
+            "/pypi/a/1/json": pypi_version("a", pypi_file("2024-01-01", "a")),
             "/osv": {},
             "/downloads": {
                 "last_update": "2026-12-01",
@@ -300,6 +264,39 @@ def test_a_source_that_fails_is_no_answer(
     code, printed, said = ask(("a", "1"), counts=True)
     assert (code, printed) == (1, None)
     assert said.startswith("error: ")
+    assert len(said.splitlines()) == 1
+
+
+def test_an_answer_past_its_limit_is_no_answer(
+    sources: tuple[Sources, str],
+    reader: dict[str, ModuleType],
+    ask: Ask,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    held, address = sources
+    held.held["/downloads"] = {"last_update": "2026-12-01", "rows": [COUNT]}
+    size = len(json.dumps(held.held["/downloads"]))
+    monkeypatch.setattr(reader["web"], "LIMIT", size, raising=False)
+    assert ask(counts=True)[0] == 0
+    monkeypatch.setattr(reader["web"], "LIMIT", size - 1, raising=False)
+    ended = ask(counts=True)
+    said = f"error: {address}/downloads answered with more than {size - 1} bytes\n"
+    assert ended == (1, None, said)
+
+
+def test_an_answer_of_more_pages_than_its_limit_is_no_answer(
+    sources: tuple[Sources, str],
+    reader: dict[str, ModuleType],
+    ask: Ask,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    held, _ = sources
+    held.held["/pypi/a/1/json"] = pypi_version("a", FILE)
+    # Pages with no end, but for one a reader with no limit would stop at.
+    held.held["/osv"] = [*[{"vulns": [], "next_page_token": "more"}] * 5, {}]
+    monkeypatch.setattr(reader["osv"], "PAGES", 3, raising=False)
+    ended = ask(("a", "1"))
+    assert ended == (1, None, "error: OSV answered for a with more than 3 pages\n")
 
 
 @pytest.mark.parametrize(
