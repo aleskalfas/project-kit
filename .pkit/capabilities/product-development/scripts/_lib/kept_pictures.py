@@ -22,7 +22,7 @@ from _lib import (
     project_pictures,
 )
 from _lib import picture_description as form
-from _lib.field_models import FieldModels
+from _lib.field_models import FieldModels, Of
 from _lib.model import Holdings, Record
 from _lib.note_document import CODE
 from _lib.part_pictures import PartPictures
@@ -90,9 +90,10 @@ class Kept:
     else that is said of it; why the guide waits for the person's word before it opens it, None
     where it need not; and its file, or why there is none to open. Some of what is said stands
     apart too: the things in it and how it stands against what was looked for, none where nobody
-    looked, the title the agent that looked gave it, None where it gave none, and its caption, its
-    page, its licence and its owner. What was `seen` holds no thing's number, since it may be
-    written down.
+    looked, the title the agent that looked gave it, None where it gave none, its caption, its page,
+    its licence and its owner, and which models it shows, as the person said it, and by their names
+    alone in `of`, both None where its product has none. What was `seen` holds no thing's number,
+    since it may be written down.
     Where it `awaits_yes`, all this is by a new description that waits for the person's yes."""
 
     code: str
@@ -111,6 +112,8 @@ class Kept:
     page: Said
     licence: Said
     owner: Said
+    models: Said | None
+    of: Of | None
     awaits_yes: bool = False
 
     @property
@@ -233,17 +236,20 @@ def _kept(
     else:
         file, missing = _file(part, record, code, picture)
     caption, page, licence = _caption(picture), _page(picture), _licence(picture)
+    shows = _shows(picture, models)
     return Kept(
         code=code,
         kind=kind,
         looked_for=one_line(picture[field_pictures.LOOKED_FOR]),
-        found=(*_found(picture, caption, page, licence), *_shows(picture, models)),
+        found=(*_found(picture, caption, page, licence), *([shows] if shows else [])),
         file=file,
         missing=missing,
         caption=caption,
         page=page,
         licence=licence,
         owner=_owner(picture),
+        models=shows,
+        of=picture_models.of(models, picture),
         **told,
     )
 
@@ -389,10 +395,10 @@ def _found(picture: Mapping[str, Any], caption: Said, page: Said, licence: Said)
     return said
 
 
-def _shows(picture: Mapping[str, Any], models: FieldModels) -> list[Said]:
+def _shows(picture: Mapping[str, Any], models: FieldModels) -> Said | None:
     """Which models the picture shows, where its product has any (DEC-014 point 2)."""
     told = picture_models.told(models, picture)
-    return [Said("Which model it shows", told)] if told is not None else []
+    return Said("Which model it shows", told) if told is not None else None
 
 
 def _named(names: Sequence[Mapping[str, Any]], unknown: str) -> str:

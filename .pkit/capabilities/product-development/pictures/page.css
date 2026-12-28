@@ -26,6 +26,10 @@ details p{max-width:90ch;margin-top:8px}
 .state.full{color:var(--full)}
 .state.part{color:var(--part)}
 .state.warn{color:var(--warn);font-weight:600}
+.which{color:var(--ink);font-size:15px}
+.which b{font-weight:600}
+.all .which{display:block;margin-top:6px;font-size:13px}
+.all .which.none{color:var(--soft)}
 .state.new{color:var(--accent);font-weight:600}
 .awaits{margin-top:12px;padding:8px 12px;border-left:4px solid var(--accent)}
 

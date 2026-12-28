@@ -1,11 +1,11 @@
 """The field pictures on the page of a product's field places (DEC-012 point 6): small beside each
-used thing it shows, leading to its card; and its card, once on the page however many things it
-shows, with the things in it, each after the number the page of its report's pictures gives it,
-its owner, its licence and any warning, leading back to each used thing. One that was removed, or
-whose file is not in this checkout, says so on both.
+used thing it shows, or whole where that is compared across models, leading to its card; and its
+card, once on the page however many things it shows, with the things in it, each after the number
+the page of its report's pictures gives it, its owner, its licence and any warning, leading back to
+each used thing. One that was removed, or whose file is not in this checkout, says so on each.
 
 A picture may show many things, and a page is sent to a phone, so each picture's bytes stand on the
-page twice at the most: in the style, which every small one takes them from, and in its card."""
+page twice at the most: in the style, which all but its card take them from, and in its card."""
 
 from __future__ import annotations
 
@@ -71,22 +71,43 @@ def style(pictures: Iterable[Placed]) -> str:
     )
 
 
-def small(picture: Placed, shown: Shown) -> str:
+def small(picture: Placed, shown: Shown, whose: str = "") -> str:
     """The picture small beside a used thing, with what the agent that looked named in it that is
-    that thing, as `shown` says."""
+    that thing, as `shown` says, and the markup that says `whose` it is, where that needs saying."""
     there = picture.kept is not None and picture.kept.file is not None
     image = (
         f'<span class="thumb {_look(picture)}"></span>'
         if there
         else '<span class="thumb none">Not shown</span>'
     )
-    called = "; ".join(text(_called(picture.kept, each)) for each in shown.things)
-    warned = "".join(f'<span class="state warn">{each}</span>' for each in _warnings(picture.kept))
     return (
         f'<li><a class="small" href="#{text(picture.id)}">{image}<span class="about">'
         f'<b dir="auto">See {text(picture.title)}</b>'
-        f'<span class="soft" dir="auto">An agent named there: {called}</span>'
-        f"{warned}</span></a></li>"
+        f"{_named_there(picture, shown)}{_warned(picture)}{whose}</span></a></li>"
+    )
+
+
+def whole(picture: Placed, shown: Shown, what: str, whose: str = "") -> str:
+    """The picture whole at the used thing named `what`, leading to its card, with what `small`
+    says, and whose the picture is, folded away."""
+    kept = picture.kept
+    if kept is None or kept.file is None:
+        image = f'<span class="gone">Not shown: {text(_why_not_shown(kept))}</span>'
+    else:
+        ratio = f"{kept.file.width}/{kept.file.height}"
+        image = (
+            f'<span class="whole {_look(picture)}" role="img" aria-label="{text(picture.title)}" '
+            f'style="--ratio:{ratio}"></span>'
+        )
+    rights = (
+        f"<details><summary>About this picture</summary><dl>{_rights(kept)}</dl></details>"
+        if kept is not None
+        else ""
+    )
+    return (
+        f'<figure class="shows"><a href="#{text(picture.id)}">{image}</a><figcaption>'
+        f'<b dir="auto">{line(what)}</b><span dir="auto">{text(picture.title)}</span>'
+        f"{_named_there(picture, shown)}{_warned(picture)}{whose}{rights}</figcaption></figure>"
     )
 
 
@@ -103,6 +124,15 @@ def card(picture: Placed) -> str:
         f"{_large(picture)}\n"
         f"<dl>{told}{_unnamed(picture)}{_rights(kept) if kept is not None else ''}</dl>\n</article>"
     )
+
+
+def _named_there(picture: Placed, shown: Shown) -> str:
+    called = "; ".join(text(_called(picture.kept, each)) for each in shown.things)
+    return f'<span class="soft" dir="auto">An agent named there: {called}</span>'
+
+
+def _warned(picture: Placed) -> str:
+    return "".join(f'<span class="state warn">{each}</span>' for each in _warnings(picture.kept))
 
 
 def _called(kept: Kept | None, name: str) -> str:
@@ -179,8 +209,7 @@ def _large(picture: Placed) -> str:
     not shown."""
     kept = picture.kept
     if kept is None or kept.file is None:
-        why = "no record holds it" if kept is None else kept.missing
-        return f'<figure><p class="gone">Not shown: {text(why)}</p></figure>'
+        return f'<figure><p class="gone">Not shown: {text(_why_not_shown(kept))}</p></figure>'
     in_its_place = text(kept.seen[0].words if kept.seen else kept.waits)
     address = picture_address(kept.kind, kept.file.image)
     image = f'<img alt="{in_its_place}" src="{address}">'
@@ -189,10 +218,16 @@ def _large(picture: Placed) -> str:
     return f"<figure{look}>{framed}</figure>"
 
 
+def _why_not_shown(kept: Kept | None) -> str:
+    return "no record holds it" if kept is None else kept.missing or ""
+
+
 def _rights(kept: Kept) -> str:
-    """Whose the picture is, and the page it is from."""
+    """Which models the picture shows, where its product has any, whose it is, and the page it is
+    from."""
     page = kept.page
     told = (
+        *([(kept.models.what, line(kept.models.words))] if kept.models is not None else []),
         (kept.owner.what, line(kept.owner.words)),
         (kept.licence.what, line(kept.licence.words)),
         (page.what, link(page.address or "", page.words)),

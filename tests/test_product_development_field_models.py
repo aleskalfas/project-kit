@@ -520,7 +520,7 @@ def test_the_page_never_shows_a_statement_or_a_mark_of_one_model_as_every_ones(
     words = pd.LIB["markup"].read(_page(here)).root.words
     assert "A switch was turned.Which model: Faema E61" in words
     assert "Not foundWhich model: Gaggia Classica" in words
-    assert "It pressed the water through the coffee.Which model: model not said" in words
+    assert "It pressed the water through the coffee.Model not said" in words
 
 
 # --- a product with no models ---------------------------------------------------------------------
