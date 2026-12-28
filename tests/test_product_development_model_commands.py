@@ -34,7 +34,7 @@ from tests.product_development_models import (
     with_models,
 )
 from tests.product_development_viewer import PRODUCT, REPORT, Viewer
-from tests.product_development_world import DECIDED, NUMBERING, World, ok, read, started, write
+from tests.product_development_world import DECIDED, NUMBERING, World, ok, started, write
 from tests.test_product_development_pictures_page import STORY
 
 DRAFT_FILE = f".agent-workspace/product-development/models/{LIST}.json"
@@ -207,6 +207,7 @@ def test_a_list_waits_for_nothing_once_the_person_looked_or_where_it_names_no_so
     ok(bare, "research_take_in_pictures", REPORT, DECIDED)
     shown(bare, FIRST[1])
     assert WAITS not in ok(bare, "models_write", PRODUCT, DECIDED)
+    assert len(pd.kept(bare, LIST_FILE)["models"]) == 2
 
 
 # --- a change ------------------------------------------------------------------------------------
@@ -245,8 +246,8 @@ def test_a_change_keeps_what_the_yes_wrote_anew_and_leaves_the_rest(here: World)
     done = here.run("models_write", PRODUCT, DECIDED, who=pd.OTHER)
     assert done.code == 0, done.err
     now = here.read(LIST_FILE)["models"]
-    [entry] = model_of(here, FAEMA)["history"]
-    assert (entry["changed"], entry["by"]) == (["name", "compared"], pd.OTHER)
+    history = model_of(here, FAEMA).get("history", [])
+    assert [(each["changed"], each["by"]) for each in history] == [(["name", "compared"], pd.OTHER)]
     assert [each for each in now if each["id"] != FAEMA] == [
         each for each in stood if each["id"] != FAEMA
     ]
@@ -563,7 +564,8 @@ def test_a_picture_answered_alike_keeps_whose_word_it_was(here: World) -> None:
 
 def test_a_second_look_leaves_what_a_picture_shows_as_the_person_said_it(here: World) -> None:
     ok(here, *ANSWER, DECIDED)
-    said = {code: each["models"] for code, each in pictures(here).items()}
+    said = {code: each.get("models") for code, each in pictures(here).items()}
+    assert said["pic-003"] is not None
     for place in (TILL_FILE, TILL_FILE.replace("002-the-till", "001-baristas-side")):
         (here.root / place).unlink()
     ok(here, "research_look_again", BAR, PUMP_PICTURE, DECIDED)
@@ -662,6 +664,6 @@ def test_a_picture_that_names_a_model_of_a_list_that_waits_waits_with_it(here: W
 def test_a_list_written_by_the_commands_is_laid_out_in_the_order_it_reads(bare: World) -> None:
     shown(bare, *FIRST)
     ok(bare, "models_write", PRODUCT, DECIDED)
-    museum = read(bare.root, LIST_FILE)["models"][1]
+    museum = pd.kept(bare, LIST_FILE)["models"][1]
     assert list(museum) == ["id", "name", "kind", "compared", "ties", "states"]
     assert list(museum["ties"][0]) == ["number", "tie", "model", "sources", "states"]
