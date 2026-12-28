@@ -1,0 +1,591 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "field-place.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "A field place — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--fp-<NNN>-<slug>.yaml` (product-development DEC-012 points 1 to 3): a place or a role in the field where people worked, with its account, what it was for, how the work ran there in ordered steps, and what it received from other places and passed on to them; the things used there, each a row with a number that is never given again; and its questions. Each part of the account and of a row holds statements, each citing its sources by their slugs in the product's evidence file, or one of two marks, `not-found` or `does-not-apply`. A part left out is not written yet, which is no error. Where sources disagree, each statement stands with its own source. What the person said yes to keeps who and the moment. It backs nothing, and nothing rests on it (point 4). That a picture, a thing in it, a source, a step's used thing and what takes the place of one set aside are there, that they are the product's own, that no two rows and no two questions share a number, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `field-place` namespace, each field place one entry named by its `id`, which `[field-place:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "name",
+    "states"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:field-place`.",
+      "const": "product-development:field-place"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The field place's id, its product's, `fp`, its number within the product and a slug naming the place, such as `cafe--fp-001-baristas-side`. It never changes.",
+      "$ref": "product-shapes.schema.json#/$defs/field-place-id"
+    },
+    "name": {
+      "description": "The place's or the role's name, in the person's words, such as the barista's side. It may change, and the slug stays.",
+      "$ref": "product-shapes.schema.json#/$defs/text"
+    },
+    "account": {
+      "description": "Its account. A part left out is not written yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {
+          "description": "What the place was for.",
+          "$ref": "#/$defs/part"
+        },
+        "steps": {
+          "description": "How the work ran, in order, or a mark.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/mark"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/step"
+              }
+            }
+          ]
+        },
+        "received": {
+          "description": "What it received from other places.",
+          "$ref": "#/$defs/part"
+        },
+        "passed-on": {
+          "description": "What it passed on to other places.",
+          "$ref": "#/$defs/part"
+        }
+      },
+      "minProperties": 1
+    },
+    "used-things": {
+      "description": "The things used there, in the order they were written, those set aside among them. Things that stood there together are two, even where they served one purpose; the same thing in another make, period or shape is one.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/used-thing"
+      }
+    },
+    "questions": {
+      "description": "Its questions, in the order they were asked, those answered or dropped among them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/question"
+      }
+    },
+    "states": {
+      "description": "Its states, in the order they were set; the latest is its state.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "Active: written, on the person's yes.",
+            "type": "object",
+            "required": [
+              "state",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "active"
+              },
+              "by": {
+                "description": "Who said so.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they said so.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          },
+          {
+            "description": "Set aside, found wrong or double. It stays, and every reference to it resolves.",
+            "type": "object",
+            "required": [
+              "state",
+              "why",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "set-aside"
+              },
+              "replaced-by": {
+                "description": "The field place that takes its place, `[field-place:<id>]`; left out where none does.",
+                "$ref": "product-shapes.schema.json#/$defs/field-place-ref"
+              },
+              "why": {
+                "description": "Why it is set aside.",
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "by": {
+                "description": "Who said so.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they said so.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "history": {
+      "description": "Each later yes to the place's name or its account, in order.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "changed",
+          "by",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "description": "What the yes wrote anew.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "name",
+                "purpose",
+                "steps",
+                "received",
+                "passed-on"
+              ]
+            }
+          },
+          "by": {
+            "description": "Who said yes.",
+            "$ref": "product-shapes.schema.json#/$defs/person"
+          },
+          "at": {
+            "description": "The moment they said yes.",
+            "$ref": "product-shapes.schema.json#/$defs/moment"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "mark": {
+      "description": "What a part holds in place of statements: `not-found`, where no passage kept for the product says it, or, for the pictures, no field picture kept for it shows the thing; or `does-not-apply`, as what a gauge acted on.",
+      "enum": [
+        "not-found",
+        "does-not-apply"
+      ]
+    },
+    "statements": {
+      "description": "The statements of one part. Where sources disagree, both stand.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/statement"
+      }
+    },
+    "part": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/mark"
+        },
+        {
+          "$ref": "#/$defs/statements"
+        }
+      ]
+    },
+    "statement": {
+      "description": "One statement. A guess is never one: it stands as a question.",
+      "type": "object",
+      "required": [
+        "words",
+        "sources"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "words": {
+          "description": "What it says, in a sentence or two, following from the passages it cites.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "holds-for": {
+          "description": "Where it holds only for some, for which period or kind, such as machines with a hand lever.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "sources": {
+          "description": "The sources it cites, each by the slug of its record in the product's evidence file, whose excerpt is the passage.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/study-slug"
+          }
+        }
+      }
+    },
+    "step": {
+      "description": "One step of how the work ran.",
+      "type": "object",
+      "required": [
+        "statements"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "statements": {
+          "description": "What was done in this step.",
+          "$ref": "#/$defs/statements"
+        },
+        "used-things": {
+          "description": "The things used in it, by their numbers.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "description": "The used thing's number within the place.",
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "used-thing": {
+      "description": "A used thing: anything people worked with or went by there, such as a control, a gauge, a tool, a paper or a spoken order. A part left out is not written yet.",
+      "type": "object",
+      "required": [
+        "number",
+        "name",
+        "states"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "description": "Its number within the place, never given again. Its id is the place's, `--ut-` and this number, such as `cafe--fp-001-baristas-side--ut-003`.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "description": "What it was called, such as the brewing lever.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "purpose": {
+          "description": "What it was for.",
+          "$ref": "#/$defs/part"
+        },
+        "how-worked": {
+          "description": "How it was worked.",
+          "$ref": "#/$defs/part"
+        },
+        "acted-on": {
+          "description": "What it acted on.",
+          "$ref": "#/$defs/part"
+        },
+        "showed-effect": {
+          "description": "What showed the effect.",
+          "$ref": "#/$defs/part"
+        },
+        "went-wrong": {
+          "description": "What went wrong.",
+          "$ref": "#/$defs/part"
+        },
+        "field-pictures": {
+          "description": "The field pictures that show it, or a mark.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/mark"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "picture",
+                  "things"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "picture": {
+                    "description": "The picture, by its id.",
+                    "$ref": "product-shapes.schema.json#/$defs/field-picture-id"
+                  },
+                  "things": {
+                    "description": "What the viewer named in the picture that is this thing, each by the name its description gives.",
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "product-shapes.schema.json#/$defs/text"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "states": {
+          "description": "Its states, in the order they were set; the latest is its state.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "description": "Active: written, on the person's yes.",
+                "type": "object",
+                "required": [
+                  "state",
+                  "by",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "const": "active"
+                  },
+                  "by": {
+                    "description": "Who said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/person"
+                  },
+                  "at": {
+                    "description": "The moment they said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/moment"
+                  }
+                }
+              },
+              {
+                "description": "Set aside, found wrong or double. Its number is never given again.",
+                "type": "object",
+                "required": [
+                  "state",
+                  "why",
+                  "by",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "const": "set-aside"
+                  },
+                  "replaced-by": {
+                    "description": "The used thing of the product that takes its place, by its id, at this place or another; left out where none does.",
+                    "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+                  },
+                  "why": {
+                    "description": "Why it is set aside.",
+                    "$ref": "product-shapes.schema.json#/$defs/text"
+                  },
+                  "by": {
+                    "description": "Who said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/person"
+                  },
+                  "at": {
+                    "description": "The moment they said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/moment"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "history": {
+          "description": "Each later yes to its name or its parts, in order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "changed",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "changed": {
+                "description": "What the yes wrote anew.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "name",
+                    "purpose",
+                    "how-worked",
+                    "acted-on",
+                    "showed-effect",
+                    "went-wrong",
+                    "field-pictures"
+                  ]
+                }
+              },
+              "by": {
+                "description": "Who said yes.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they said yes.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "question": {
+      "description": "A question at the place.",
+      "type": "object",
+      "required": [
+        "number",
+        "question",
+        "states"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "description": "Its number within the place.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "question": {
+          "description": "The question as research may be given it, with no guess in it.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "guess": {
+          "description": "A guess at the answer, never given to research.",
+          "type": "object",
+          "required": [
+            "words",
+            "why"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "words": {
+              "description": "The guess, such as that it was for the steam.",
+              "$ref": "product-shapes.schema.json#/$defs/text"
+            },
+            "why": {
+              "description": "Its reason, such as that it sits by the boiler.",
+              "$ref": "product-shapes.schema.json#/$defs/text"
+            }
+          }
+        },
+        "claimed": {
+          "description": "For a finding that says more than its passage, what it claims and where.",
+          "type": "object",
+          "required": [
+            "report",
+            "words"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "report": {
+              "description": "The report whose finding claims it, `[research-note:<id>]`.",
+              "$ref": "product-shapes.schema.json#/$defs/report-ref"
+            },
+            "words": {
+              "description": "What the finding claims.",
+              "$ref": "product-shapes.schema.json#/$defs/text"
+            }
+          }
+        },
+        "states": {
+          "description": "Its states, in the order they were set; the latest is its state.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "description": "Open: kept, on the person's word.",
+                "type": "object",
+                "required": [
+                  "state",
+                  "by",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "const": "open"
+                  },
+                  "by": {
+                    "description": "Who said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/person"
+                  },
+                  "at": {
+                    "description": "The moment they said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/moment"
+                  }
+                }
+              },
+              {
+                "description": "Answered: what its sources say stands as statements in the parts it was asked about.",
+                "type": "object",
+                "required": [
+                  "state",
+                  "by",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "const": "answered"
+                  },
+                  "by": {
+                    "description": "Who said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/person"
+                  },
+                  "at": {
+                    "description": "The moment they said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/moment"
+                  }
+                }
+              },
+              {
+                "description": "Dropped, with why.",
+                "type": "object",
+                "required": [
+                  "state",
+                  "why",
+                  "by",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "const": "dropped"
+                  },
+                  "why": {
+                    "description": "Why it is dropped.",
+                    "$ref": "product-shapes.schema.json#/$defs/text"
+                  },
+                  "by": {
+                    "description": "Who said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/person"
+                  },
+                  "at": {
+                    "description": "The moment they said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/moment"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

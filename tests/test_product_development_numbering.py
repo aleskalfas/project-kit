@@ -116,6 +116,11 @@ def test_the_ids_patterns_are_the_schemas_own() -> None:
     assert defs["picture-code"]["pattern"] == f"^{ids.PICTURE_CODE}$(?!\\n)"
     report = defs["research-report-id"]["pattern"].removesuffix("$(?!\\n)")
     assert defs["field-picture-id"]["pattern"] == f"{report}--{ids.PICTURE_CODE}$(?!\\n)"
+    number = f"[0-9]{{{ids.DIGITS},}}"
+    place = f"^{ids.SEGMENT}--{ids.FIELD_PLACE_KIND}-{number}-{ids.SEGMENT}"
+    assert defs.get("field-place-id", {}).get("pattern") == f"{place}$(?!\\n)"
+    used = f"{place}--{ids.USED_THING_KIND}-{number}$(?!\\n)"
+    assert defs.get("used-thing-id", {}).get("pattern") == used
 
 
 @pytest.mark.parametrize(

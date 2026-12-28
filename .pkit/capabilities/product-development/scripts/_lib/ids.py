@@ -23,7 +23,9 @@ after its id (DEC-007 points 2, 4 and 6). A sketch's page names an element witho
 DEC-008 point 1). A view the person kept has an id made of its element's, its code's request number
 and letter, and a short name, `<product>--el-<number>-<name>--vw-<request>-<letter>-<short name>`:
 both names may change, so its numbers and its letter alone say which view is meant. A field
-picture's id is its report's and its number there, `<report>--pic-<number>` (DEC-010 point 1). Each
+picture's id is its report's and its number there, `<report>--pic-<number>` (DEC-010 point 1). A
+field place is numbered and named as a shaping point is, `<product>--fp-<number>-<slug>`, and a used
+thing of it by the place's id and its number there, `<place>--ut-<number>` (DEC-012 point 1). Each
 number of a record has three digits or more, a part's two or more, and the part of an id before its
 number names its numbering. The kinds' names are also the namespaces a reference names. The schemas'
 shared shapes hold the same patterns, and a test holds the two equal."""
@@ -55,6 +57,7 @@ ELEMENT_NAMESPACE = "element"
 SKETCH_REQUEST_NAMESPACE = "sketch-request"
 SKETCH_NAMESPACE = "sketch"
 VIEW_NAMESPACE = "view"
+FIELD_PLACE_NAMESPACE = "field-place"
 
 #: How prose names a kind whose namespace is not its name in the capability's words.
 _SPOKEN = {
@@ -78,12 +81,16 @@ ELEMENT_KIND = "el"
 SKETCH_REQUEST_KIND = "rq"
 SKETCH_KIND = "sk"
 STORYBOARD_KIND = "sb"
+FIELD_PLACE_KIND = "fp"
+
+#: What numbers a used thing within its field place (DEC-012 point 1).
+USED_THING_KIND = "ut"
 
 #: What opens a view's code (DEC-008 point 1).
 VIEW_KIND = "vw"
 
 #: The namespace of each kind of a product's records numbered and named by a slug after their
-#: number (DEC-005 point 1; DEC-006 points 2 and 4; DEC-007 points 5 to 7).
+#: number (DEC-005 point 1; DEC-006 points 2 and 4; DEC-007 points 5 to 7; DEC-012 point 1).
 SLUGGED_KINDS = {
     EXPLORATION_KIND: EXPLORATION_NAMESPACE,
     SHAPING_POINT_KIND: SHAPING_POINT_NAMESPACE,
@@ -91,6 +98,7 @@ SLUGGED_KINDS = {
     SKETCH_REQUEST_KIND: SKETCH_REQUEST_NAMESPACE,
     SKETCH_KIND: SKETCH_NAMESPACE,
     STORYBOARD_KIND: SKETCH_NAMESPACE,
+    FIELD_PLACE_KIND: FIELD_PLACE_NAMESPACE,
 }
 
 #: The numbered kinds of a product's records, by the namespace each is.
@@ -149,6 +157,10 @@ _KEPT = re.compile(
 _DRAWN = re.compile(rf"{DRAWN}\Z")
 _VIEW = re.compile(rf"{VIEW}\Z")
 _PICTURE_CODE = re.compile(rf"{PICTURE_CODE}\Z")
+_USED_THING = re.compile(
+    rf"(?P<place>(?P<product>{SEGMENT})--{FIELD_PLACE_KIND}-[0-9]{{{DIGITS},}}-{SEGMENT})"
+    rf"--{USED_THING_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z"
+)
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
 _SPLIT_FROM = re.compile(rf"(?P<product>{SEGMENT})--{SPLIT_FROM_NAMESPACE}\Z")
 _REFERENCE = re.compile(rf"\[(?P<namespace>{SEGMENT}):(?P<id>[a-z0-9-]+)\]\Z")
@@ -180,6 +192,16 @@ class FieldPicture:
     product: str
     report: str
     code: str
+
+
+@dataclass(frozen=True)
+class UsedThing:
+    """A used thing's id read as the product it belongs to, its field place's id and its number
+    there."""
+
+    product: str
+    place: str
+    number: int
 
 
 @dataclass(frozen=True)
@@ -242,14 +264,14 @@ def exploration_id(product: str, number: int, slug: str) -> str:
 
 def slugged_id(product: str, kind: str, number: int, slug: str) -> str:
     """The id of `product`'s record of `kind`, numbered `number` and named by `slug`: an
-    exploration's, a shaping point's, a variation's, a sketch request's, a sketch's or an
-    element's."""
+    exploration's, a shaping point's, a variation's, a sketch request's, a sketch's, a field
+    place's or an element's."""
     return f"{numbered_id(product, kind, number)}-{slug}"
 
 
 def slug_of(text: object) -> str | None:
     """The slug that names the record whose id is `text`, an exploration, a shaping point, a
-    variation, a sketch request or a sketch, or None where it is none of them."""
+    variation, a sketch request, a sketch or a field place, or None where it is none of them."""
     if not isinstance(text, str):
         return None
     found = _SLUGGED.match(text)
@@ -408,6 +430,19 @@ def read_picture(text: object) -> FieldPicture | None:
     return FieldPicture(owner.product, report_id, code)
 
 
+def used_thing_id(place: str, number: int) -> str:
+    """The id of the used thing numbered `number` in the field place whose id is `place`."""
+    return numbered_id(place, USED_THING_KIND, number)
+
+
+def read_used_thing(text: object) -> UsedThing | None:
+    """`text` read as a used thing's id, or None where it is none."""
+    found = _USED_THING.match(text) if isinstance(text, str) else None
+    if found is None:
+        return None
+    return UsedThing(found["product"], found["place"], int(found["number"]))
+
+
 def experience_id(product: str) -> str:
     """The id of `product`'s intended experience."""
     return f"{product}--{EXPERIENCE_NAMESPACE}"
@@ -415,9 +450,9 @@ def experience_id(product: str) -> str:
 
 def read_numbered(text: object) -> Numbered | None:
     """`text` read as the id of a numbered record, a principle, one of a product's numbered records,
-    a research note, an exploration, a shaping point, a variation, a sketch request, a sketch, an
-    element or a report, or None. A report's numbering is its exploration's id, and its number its
-    part's."""
+    a research note, an exploration, a shaping point, a variation, a sketch request, a sketch, a
+    field place, a used thing, an element or a report, or None. A report's numbering is its
+    exploration's id, and its number its part's."""
     if not isinstance(text, str):
         return None
     found = _PRINCIPLE.match(text)
@@ -438,6 +473,9 @@ def read_numbered(text: object) -> Numbered | None:
     found = _REPORT.match(text)
     if found is not None:
         return Numbered(found["exploration"], int(found["part"]))
+    used = read_used_thing(text)
+    if used is not None:
+        return Numbered(numbering_of(used.place, USED_THING_KIND), used.number)
     return None
 
 

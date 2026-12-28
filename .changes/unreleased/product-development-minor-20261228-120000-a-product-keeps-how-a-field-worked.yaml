@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A product can keep how a field it explored worked, place by place (#4191,
+  DEC-012). A *field place*, such as the barista's side of a café of the
+  1950s, holds its account, what it was for and how the work ran there step
+  by step, and each thing used there with a number that is never given again:
+  what it was for, how it was worked, what it acted on, what showed the
+  effect, what went wrong and the field pictures that show it. Each statement
+  cites its sources in the product's evidence file, or the part says *not
+  found* or *does not apply*; a part with neither reads *not written yet*,
+  which is no error. Questions, with a guess and its reason, stand apart.
+  `show` on a place, or on one used thing, gives each statement beside the
+  passage it rests on, `show` on a product lists its places, and `status`
+  names each with its open questions. The check reports a place that cites a
+  source the product's evidence file does not hold, names a field picture, a
+  thing in one, a step's used thing or a replacement that is not there, or
+  gives one number twice, under `study`, `refers`, `product` and the new
+  label `number`. A product split off takes no field place. New schema,
+  format 1: `product-development:field-place`, owning its namespace. Files
+  written before stay valid. No command writes a field place yet.
