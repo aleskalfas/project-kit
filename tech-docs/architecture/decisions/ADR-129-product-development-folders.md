@@ -9,13 +9,13 @@ nothing-to-carry-out:
   "8": "It names what is left out and commits nothing to build."
 ---
 
-**In plain terms:** product-development's commands help a person shape a product. The code they share is 200 files in one folder, and the looks of its pages lie in others. This work sorts it all into folders by what it is for, with folders inside them. It is for whoever builds or reviews the capability. Nothing changes for the person who uses it.
+**In plain terms:** product-development's commands help a person shape a product. The code they share is 200 files in one folder, and the looks of its pages lie in others. This work sorts it all into folders by what it is for. It is for whoever builds or reviews the capability. Nothing changes for the person who uses it.
 
-![Eight boxes in a stack, each using only those below it: pages on top, the last in the order, then across, sketches, real_use, pictures, research and records, and common, the first, at the bottom. Beside six of them stand the names of the folders inside.](ADR-129-product-development-folders-system.svg)
+![Eight boxes in a stack, each using only those below it: pages on top, the last in the order, then application, sketches, real_use, pictures, research and records, and common, the first, at the bottom. Beside six of them stand the names of the folders inside.](ADR-129-product-development-folders-system.svg)
 
 Blue marks the pages, whose place matters most (point 3).
 
-- **Eight main folders in one order,** each using only itself and those before it, so a change to a page cannot break how a sketch is saved.
+- **Eight main folders in one order,** by two known strategies: package by feature, and layered architecture, where each layer uses only those below it. So a change to a page cannot break how a sketch is saved.
 - **Folders inside them, by what each group of files does,** such as asking for a sketch or saving it. They are for finding things: they may need each other, except in `pages/`.
 - **Code that joins two parts lies in the later folder,** so no two main folders need each other.
 - **A page's code lies in `pages/`, last,** since pages show things from every other folder. It only draws, so a page can be drawn anew elsewhere.
@@ -30,7 +30,7 @@ Accepted by the person alone ([software-engineering:DEC-020] point 5).
 
 A *module* is one file of code, and it *uses* another when it calls on it. Two things are wrong today:
 
-- **One part lies in several places.** Pictures have their code in one folder, the look of their page in a second and their limits, such as the largest size, in a third.
+- **One part lies in several places.** Pictures have their code in one folder, the look of their page in a second and their limits in a third.
 - **Nothing says what may use what.** So basic parts already lean on later ones: the code that saves any record knows every check there is.
 
 ## Decision
@@ -56,19 +56,21 @@ Say the page of real use should tell when a café's espresso machine was last re
 | `pictures/` | finding a picture, looking at it, and its rights | `taking/`, `looking/` |
 | `real_use/` | places where things are used, and the models found there | `places/`, `models/` |
 | `sketches/` | asking for a sketch, checking and saving it, and the drawings kept from it | `requests/`, `saving/`, `kept_views/`, `checks/`, `opening/` |
-| `across/` | what is not about sketches alone yet needs them, such as the full check and the explorer's data | `explorer/` |
+| `application/` | what combines several parts, sketches among them, to do one job, such as the full check, and builds no page a person opens | `status/`, `second_look/`, `explorer/` |
 | `pages/` | each page a person opens | `base/`, `blocks/`, `pictures/`, `places/`, `explorer/` |
 
-**Inside a main folder,** files that do one job together get a folder, and what the whole part needs lies directly in it. Inner folders may use each other, as shaping and elements do. Only `pages/` holds an order inside too.
+`pages/` is the presentation layer, `application/` the application layer, the features between are the domain, and `common/` what all share.
 
-**`common/` knows only a record's name, its place and which others it names,** never what it says. Help that knows more lies in the first folder that needs it.
+**Inside a main folder,** files that do one job together get a folder, and what all its folders need lies directly in it. So does a single file until a second joins. Inner folders may use each other, as shaping and elements do, except in `pages/`.
+
+**`common/` knows only a record's name, its place and which others it names.** Help that knows more lies in the first folder that needs it.
 
 Chosen over folders by kind of code, such as all checks, where one change crosses every folder.
 
 ### 2. Code that joins two parts lies in the later folder
 
 - **Which models a picture shows** joins pictures and models, so it lies in `real_use/`, as does reading back a report's pictures.
-- **Which pictures may be looked at again** asks the sketches too, since one may rest on a picture. So it lies in `across/`.
+- **Which pictures may be looked at again** asks the sketches too, since one may rest on a picture. So it lies in `application/`.
 - **Whether a record changed since a person judged it** is worked out in one place, which reads shaping and elements too. So both lie in `records/`.
 
 Chosen over letting two folders use each other, where a change to either may break both.
@@ -86,24 +88,24 @@ Chosen over a page beside its subject. The page of pictures says what a lever wa
 **A style, a script, a list of limits or a sample drawing lies beside the module it serves.** So the capability's top folders `pages/`, `explorer/` and `sketching/` go. What is found from outside by its place stays: the commands, data shapes, skills, agents and permissions.
 
 - **One exception:** `base/` reads the style of every block in `blocks/`, a later folder, so that no page forgets one (ADR-128).
-- **`redraw.py` stays in the top folder `pictures/`.** The library it needs may be kept on a person's computer under that path, so moving it could ask them to install it again.
+- **`redraw.py` stays in the top folder `pictures/`.** Moving it could ask a person to install its library again.
 
 Chosen over folders of the same names beside the code, which keep each part in two places.
 
 ### 5. Names and commands stay
 
-- **A module keeps its name,** so `sketches/checks/` holds `sketch_checks.py`. Several files called `checks.py` would be hard to tell apart in a search or an error.
+- **A module keeps its name,** so `sketches/checks/` holds `sketch_checks.py`. Several files called `checks.py` would be hard to tell apart.
 - **The commands stay in one folder,** since each is started alone.
 
 ### 6. A test holds the order
 
-It reads what each module uses. It fails where one uses a later main folder or another page's, lies in no folder, or shares a name, and where a page reads the person's files. The commands may use every folder.
+It fails where a module uses a later main folder or another page's, lies in no folder, or shares a name, and where a page reads the person's files. The commands may use every folder.
 
 Chosen over a written rule alone, which nobody notices breaking.
 
 ### 7. Two steps
 
-1. **Eleven repairs, nothing moved yet.** Most turn round a wrong use. Today the code that saves a record starts the full check itself. After its repair, the command hands it the check, and nothing is saved without one.
+1. **Eleven repairs, nothing moved yet.** Most turn round a wrong use. For one, the command will hand the full check to the code that saves a record, and nothing is saved without one.
 2. **One move,** by a small program that changes only the lines naming a module or a file.
 
 Both wait until the changes already open to these files have landed.
@@ -121,7 +123,7 @@ Chosen over one folder at a time, which edits the same lines again and again, an
 **The risks:**
 
 - **The move breaks something unseen.** All tests run before and after, and each page built from samples must stay the same.
-- **`common/` or `across/` becomes a new heap.** Point 1 says what may enter each, and a reviewer judges it.
+- **`common/` or `application/` becomes a new heap.** Point 1 says what may enter each, and a reviewer judges it.
 - **A new part fits no place in the order.** Then this record is edited first.
 
 ## Implications
@@ -133,18 +135,19 @@ Chosen over one folder at a time, which edits the same lines again and again, an
   - The bullet on point 5 says that `sketch_view_names.py` lies in `sketches/checks/`, in place of "where it stands".
   - The bullet on the capability's README says that it names the folders of the shared code, in place of the folder `pages/`.
 - **All eight main folders lie in the capability's `scripts/_lib/`.** Directly in it stay only its `__init__.py`, which names the folders in their order, and `backbone.py`. The test helpers all capabilities share find that module by its exact name, so point 6's test lets these two lie outside a folder.
-- **Each folder has an `__init__.py` of its own,** which the test does not count as a shared name. A folder may carry a module's name, as `sketches/` holds `sketches.py`, `kept_views/` holds `kept_views.py`, and `across/checks.py` stands beside `sketches/checks/`.
+- **Each folder has an `__init__.py` of its own,** which the test does not count as a shared name. A folder may carry a module's name, as `sketches/` holds `sketches.py`, `kept_views/` holds `kept_views.py`, and `application/checks.py` stands beside `sketches/checks/`.
 - **What lies where, beyond the table:**
   - What the check finds broken in a record lies with that record, as `sketch_request_checks.py` in `requests/`, `kept_view_checks.py` in `kept_views/` and `sketch_saved_checks.py` in `saving/`. The folder `sketches/checks/` holds one job, judging a page a sketcher hands in, and `opening/` opens that page in a browser.
   - `pictures/taking/` gets a picture from the web, and `pictures/looking/` has an agent look at it. The limits of both lie directly in `pictures/`.
-  - `across/explorer/` collects what the explorer shows and hands it over as one document: `explorer_document.py`, `explorer_sketches.py`, `explorer_history.py`, `explorer_views.py`, `explorer_names.py` and `explorer_frames.py`. It lies in `across/`, since it also tells what needs a look anywhere. The small page a view plays in is of a sketch's kind, so it is made here and handed over with the rest. Only `explorer_page.py` and `explorer_parts.py`, which draw, lie in `pages/explorer/`.
+  - `application/status/` works out where a person stands and what needs a look: `looks.py` and `record_lines.py`. `application/second_look/` says which pictures may be looked at once more, and keeps their new words until the person's yes: `second_looks.py` and `waiting_descriptions.py`. Directly in `application/` lie `checks.py`, `splitting.py`, which works out what a variation takes along as it becomes a product of its own, and the new module that starts each command.
+  - `application/explorer/` collects what the explorer shows and hands it over as one document: `explorer_document.py`, `explorer_sketches.py`, `explorer_history.py`, `explorer_views.py`, `explorer_names.py` and `explorer_frames.py`. It lies in `application/`, since it also tells what needs a look anywhere. The small page a view plays in is of a sketch's kind, so it is made here and handed over with the rest. Only `explorer_page.py` and `explorer_parts.py`, which draw, lie in `pages/explorer/`.
   - A new kind of record adds its name and its place in `common/`, so such a change always edits `ids.py` and `layout.py`.
 - **The eleven repairs,** each with what settles it:
-  - *Saving a record knows the full check.* What a command runs with, `Context`, gains the check as a field that is required and has no default. So a command that lacks it fails as it starts, and no write skips the check, as none can today. A new module in `across/` starts each command and hands the check in. This is the widest repair: it changes the last line of every command but the check's own. It also changes `models_draft.py` and `place_draft.py`, which hold a draft to the check with no context today, and the two test files that build a context by hand, `product_development_world.py` and `test_product_development_check.py`. A test shows that a write without the check is refused.
+  - *Saving a record knows the full check.* What a command runs with, `Context`, gains the check as a field that is required and has no default. So a command that lacks it fails as it starts, and no write skips the check, as none can today. A new module in `application/` starts each command and hands the check in. This is the widest repair: it changes the last line of every command but the check's own. It also changes `models_draft.py` and `place_draft.py`, which hold a draft to the check with no context today, and the two test files that build a context by hand, `product_development_world.py` and `test_product_development_check.py`. A test shows that a write without the check is refused.
   - *Saving a record knows the readable copy of a report.* That half moves to the copies in `research/`, and the half for shaping stays in `records/`.
   - *A fingerprint, which tells that a record changed, knows kept drawings.* What it covers of one moves beside what it covers of the other records.
   - *The check of shaping asks the research notes* whether a report answers one of the product's explorations. That question is only about which record names which, so it moves to `model.py` in `common/`, which reads the person's files.
-  - *The lines on a shaping point ask what needs a look anywhere.* The half that concerns a written record moves to `records/`, and the half on drawings stays in `across/`.
+  - *The lines on a shaping point ask what needs a look anywhere.* The half that concerns a written record moves to `records/`, and the half on drawings stays in `application/`.
   - *Seven modules take one counting helper from the lists of everything.* It moves to `common/`.
   - *Three modules take the helpers that tidy a line of text from the copies of reports.* They move to `common/`, beside the counting one.
   - *The lines on an element list its sketch requests.* Those lines move to `sketches/`, and the command that shows an element puts them in the same place.
