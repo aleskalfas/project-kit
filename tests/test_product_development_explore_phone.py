@@ -374,10 +374,12 @@ def picks(explorer: Explorer, frame: str, number: str) -> None:
 def opens_its_page(explorer: Explorer, frame: str) -> None:
     """Press the one button the picked part shows, which a finger can hit, once a slow computer
     has shown it."""
+    shown = explorer.in_frame(frame, PAGE_BUTTONS)
     for _ in range(20):
-        if shown := explorer.in_frame(frame, PAGE_BUTTONS):
+        if shown:
             break
         explorer.wait(0.25)
+        shown = explorer.in_frame(frame, PAGE_BUTTONS)
     assert [words for words, _ in shown] == ["Open its page"]
     assert shown[0][1] >= FINGER
     explorer.press_in(frame, PAGE_BUTTON)
