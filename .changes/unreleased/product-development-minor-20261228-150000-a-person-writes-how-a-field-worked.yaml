@@ -1,0 +1,21 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A person writes down how a field worked, and sees each statement beside its
+  passage before they say yes (#4192, DEC-012). `pkit product place draft`
+  takes a whole field place, or a change to one, as one YAML document on
+  standard input, and shows it in full: each statement with the passage its
+  sources quote and its page, each mark, each part not written yet, and for a
+  change what stood before. `pkit product place write` then writes exactly
+  what was shown, on the person's yes, and refuses where the files changed
+  meanwhile. A draft also keeps a question, with its guess and reason or what
+  a finding claims, answers one in parts that hold statements, or drops one
+  with why. `pkit product place set-aside` sets a place or a used thing aside,
+  with why and what takes its place. A statement without a source in the
+  product's evidence file is refused, as is a mark beside statements, a thing
+  in a picture its description does not name, and a step naming a used thing
+  the place lacks. Each write keeps who said yes and when, and says where the
+  place waits with a report whose pictures wait for the person's yes. A YAML
+  file or document that does not parse is refused with the line it breaks in.

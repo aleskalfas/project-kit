@@ -1,22 +1,27 @@
 """One picture on the page of a report's pictures (DEC-010 point 6): small on top, leading to its
 card; and its card, which tells at a glance what the picture shows and folds away all that is said
-of it, word for word. A number stands on each thing the agent that looked pointed at, and on its
-line (`picture_numbers`). Whose word a text is stands with it, and a warning stands in the open on
-both."""
+of it, word for word. Each thing the agent that looked pointed at has a number beside the picture
+and on its line, and what a field place says it was for stands under that (`picture_purposes`).
+Whose word a text is stands with it, and a warning stands in the open on both."""
 
 from __future__ import annotations
 
-import base64
 import posixpath
 from collections.abc import Iterable, Sequence
 from html import escape
 from urllib.parse import quote
 
-from _lib import kept_pictures, picture_numbers, sentences
-from _lib.kept_pictures import File, Kept, Said
-from _lib.page_text import link, text
-from _lib.picture_things import Thing
+from _lib import (
+    kept_pictures,
+    picture_numbers,
+    picture_purposes,
+    picture_thing_lines,
+    sentences,
+)
+from _lib.kept_pictures import Kept, Said
+from _lib.page_text import link, picture_address, text
 from _lib.plain_text import capital
+from _lib.things_at_places import AtPlace
 
 #: How a picture is said to show what was looked for, and the name its look has in the style.
 _STATES = {
@@ -42,7 +47,7 @@ _AWAITS = '<span class="state new">New description, waiting for your yes</span>'
 def small(picture: Kept) -> str:
     """The picture small, leading to its card, with its name, its warning and its code."""
     shown = (
-        f'<img alt="" src="{_data(picture.file, picture.kind)}">'
+        f'<img alt="" src="{picture_address(picture.kind, picture.file.image)}">'
         if picture.file
         else '<span class="gone">Not shown</span>'
     )
@@ -59,9 +64,9 @@ def small(picture: Kept) -> str:
     )
 
 
-def card(picture: Kept, folder: str, told: Sequence[str]) -> str:
+def card(picture: Kept, folder: str, told: Sequence[str], shown: Sequence[AtPlace]) -> str:
     """The card of `picture` on a page that lies in `folder`; the report's sentences that cite its
-    page are `told`."""
+    page are `told`, and the used things of field places it shows are `shown`."""
     by = "named from what an agent saw" if picture.seen else "named from its page's words"
     named = "named by the agent that looked" if picture.title else by
     waits = (
@@ -73,7 +78,7 @@ def card(picture: Kept, folder: str, told: Sequence[str]) -> str:
         f'<p><span class="code">{picture.code}</span>{_state(picture)}'
         f'{_awaits(picture)}<span class="soft">{named}</span></p>{waits}</header>\n'
         f'{_large(picture, folder)}\n<div class="said">'
-        f"{_told(told)}{_things(picture)}{_against(picture)}"
+        f"{_told(told)}{_things(picture, shown)}{_against(picture)}"
         f'<p class="soft" dir="auto">From {_words(picture.page)}. '
         f"{escape(picture.licence.what)}: {_words(picture.licence)}.</p>"
         f"{_all(picture.said)}</div>\n</article>"
@@ -106,26 +111,21 @@ def _awaits(picture: Kept) -> str:
 
 def _large(picture: Kept, folder: str) -> str:
     """The picture itself with a link to its file from `folder`, or why it is not shown. One with
-    numbers on it leads nowhere itself, so that a finger beside a number opens no file."""
+    numbers leads nowhere itself, so that a finger beside a number opens no file."""
     if picture.file is None:
         return f'<figure><p class="gone">Not shown: {escape(picture.missing or "")}</p></figure>'
     way = escape(quote(posixpath.relpath(picture.file.rel, folder)))
     in_its_place = escape(picture.seen[0].words if picture.seen else picture.waits or "")
-    data = _data(picture.file, picture.kind)
+    data = picture_address(picture.kind, picture.file.image)
     image = f'<img alt="{in_its_place}" src="{data}">'
-    numbers = picture_numbers.on_picture(picture.code, picture.things)
-    shown = f"{image}{numbers}" if numbers else f'<a href="{way}">{image}</a>'
-    look = ' class="numbered"' if numbers else ""
-    size = f"--width:{picture.file.width};--height:{picture.file.height}"
+    numbered = picture_numbers.any_of(picture.things)
+    shown = image if numbered else f'<a href="{way}">{image}</a>'
+    look = ' class="numbered"' if numbered else ""
+    framed = picture_numbers.framed(picture.code, picture.file, picture.things, shown)
     return (
-        f'<figure{look}><div class="shown" style="{size}">{shown}</div>'
+        f"<figure{look}>{framed}"
         f'<p><a href="{way}">Open {picture.code} alone, in its full size</a></p></figure>'
     )
-
-
-def _data(file: File, kind: str) -> str:
-    """The bytes of a picture, as an address that loads nothing."""
-    return f"data:image/{kind};base64,{base64.b64encode(file.image).decode('ascii')}"
 
 
 def _told(told: Sequence[str]) -> str:
@@ -146,29 +146,12 @@ def _told(told: Sequence[str]) -> str:
     )
 
 
-def _things(picture: Kept) -> str:
-    """The things in the picture, those clearly there apart from the less sure."""
-    numbered = any(each.number for each in picture.things)
-    sure, less = [], []
-    for each in picture.things:
-        line = (
-            picture_numbers.line(picture.code, each, leads=picture.file is not None)
-            if numbered
-            else _plain_line(each)
-        )
-        (sure if each.clear else less).append(line)
-    look = "things numbered" if numbered else "things"
-    return "".join(
-        _section(head, _AGENT, f'<ul class="{look}">{"".join(lines)}</ul>')
-        for head, lines in (("Clearly in the picture", sure), ("Less sure", less))
-        if lines
+def _things(picture: Kept, shown: Sequence[AtPlace]) -> str:
+    """The things in the picture, each with what it was for where a field place says so."""
+    lists = picture_thing_lines.of(
+        picture.code, picture, lambda thing: picture_purposes.of(thing.name, shown)
     )
-
-
-def _plain_line(thing: Thing) -> str:
-    """The line of `thing` in a picture none of whose things has a number."""
-    how = f" <span>{escape(thing.how)}</span>" if thing.how else ""
-    return f'<li dir="auto"><b>{escape(thing.name)}</b>{how}</li>'
+    return "".join(_section(head, _AGENT, things) for head, things in lists)
 
 
 def _against(picture: Kept) -> str:

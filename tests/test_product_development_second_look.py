@@ -49,10 +49,10 @@ from tests.test_product_development_pictures_page import (
     NOTE,
     RECORD,
     articles,
+    beside_the_picture,
     drawn,
     lines_of,
     markup_of,
-    on_the_picture,
     picture,
     remove,
     save,
@@ -370,14 +370,14 @@ def test_the_page_tells_what_waits_marked_so_with_its_numbers_and_what_the_repor
     cards, tops = articles(root), small(root)
     for code in (PLAIN, UNSEEN):
         assert MARK in cards[code].words and MARK in tops[code].words
-        assert [tag.words for tag in on_the_picture(cards[code])] == ["1"]
+        assert [tag.words for tag in beside_the_picture(cards[code])] == ["1"]
         [line] = lines_of(cards[code]).values()
         assert line.words.startswith("1")
     assert SEEN["title"] in tops[PLAIN].words
     assert told(cards[PLAIN])["The report still says of it"].endswith("side 2.")
     assert "nobody looked" in told(cards[UNSEEN])["The report still says of it"]
     assert "Nobody looked" not in tops[UNSEEN].words
-    assert MARK not in cards[OTHER].words and on_the_picture(cards[OTHER]) == []
+    assert MARK not in cards[OTHER].words and beside_the_picture(cards[OTHER]) == []
 
 
 def test_show_tells_what_waits_with_the_pages_numbers(here: World) -> None:

@@ -82,7 +82,8 @@ class Kept:
     where it need not; and its file, or why there is none to open. Some of what is said stands
     apart too: the things in it and how it stands against what was looked for, none where nobody
     looked, the title the agent that looked gave it, None where it gave none, and its caption, its
-    page and its licence. What was `seen` holds no thing's number, since it may be written down.
+    page, its licence and its owner. What was `seen` holds no thing's number, since it may be
+    written down.
     Where it `awaits_yes`, all this is by a new description that waits for the person's yes."""
 
     code: str
@@ -100,6 +101,7 @@ class Kept:
     caption: Said
     page: Said
     licence: Said
+    owner: Said
     awaits_yes: bool = False
 
     @property
@@ -220,6 +222,7 @@ def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[s
         caption=caption,
         page=page,
         licence=licence,
+        owner=_owner(picture),
         **told,
     )
 
@@ -333,6 +336,11 @@ def _page(picture: Mapping[str, Any]) -> Said:
     return Said(f"Its page, as read on {day}", title, address)
 
 
+def _owner(picture: Mapping[str, Any]) -> Said:
+    named = picture[field_pictures.RIGHTS][field_pictures.OWNER]
+    return Said("Its owner", _named(named, "nobody is named"))
+
+
 def _licence(picture: Mapping[str, Any]) -> Said:
     named = picture[field_pictures.RIGHTS][field_pictures.LICENCE]
     return Said("Its licence", _named(named, "none is named: read it as all rights reserved"))
@@ -345,7 +353,7 @@ def _found(picture: Mapping[str, Any], caption: Said, page: Said, licence: Said)
         Said("The researcher looked for", one_line(picture[field_pictures.LOOKED_FOR])),
         caption,
         page,
-        Said("Its owner", _named(rights[field_pictures.OWNER], "nobody is named")),
+        _owner(picture),
         licence,
     ]
     if notice := rights.get(field_pictures.NOTICE):

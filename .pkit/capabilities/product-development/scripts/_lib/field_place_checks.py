@@ -14,12 +14,12 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib import field_pictures, field_places, ids, model, notes, project_pictures
+from _lib import field_pictures, field_places, ids, model, notes, picture_things, project_pictures
 from _lib import picture_description as form
-from _lib.field_places import FieldPlace, Part, Shown, Statement
+from _lib.field_places import FieldPlace, Shown
 from _lib.findings import ERROR, Finding
 from _lib.model import Holdings
-from _lib.reading import as_list, as_mapping
+from _lib.reading import as_list, as_mapping, as_text
 
 
 def findings(root: Path, held: Holdings) -> list[Finding]:
@@ -67,7 +67,7 @@ class _Checking:
         return Finding(ERROR, f"{self.place.rel}#{at}", said, label)
 
     def _sources(self) -> Iterator[Finding]:
-        for statement in _statements(self.place):
+        for statement in self.place.statements:
             for index, source in enumerate(statement.sources):
                 if source.passage is not None:
                     continue
@@ -99,9 +99,12 @@ class _Checking:
             yield self._found(at, f"{names}, which no record of pictures holds", "refers")
             return
         seen = as_mapping(picture.get(field_pictures.DESCRIPTION))
-        things = {as_mapping(each).get(form.NAME) for each in as_list(seen.get(form.THINGS))}
+        things = {
+            picture_things.called(as_text(as_mapping(each).get(form.NAME)) or "")
+            for each in as_list(seen.get(form.THINGS))
+        }
         for index, name in enumerate(shown.things):
-            if name not in things:
+            if picture_things.called(name) not in things:
                 message = f"{names} for `{name}` in it, which its description does not name"
                 yield self._found(f"{shown.at}/{field_places.THINGS}/{index}", message, "refers")
 
@@ -157,14 +160,3 @@ class _Checking:
                 )
                 yield self._found(f"{each.at}/{field_places.NUMBER}", message, "number")
             seen.add(each.number)
-
-
-def _statements(place: FieldPlace) -> Iterator[Statement]:
-    """Every statement of `place`, of its account and of its used things."""
-    account = place.account
-    parts: list[Part[Statement]] = [account.purpose, account.received, account.passed_on]
-    parts += [part for thing in place.used_things for part in thing.parts.values()]
-    for part in parts:
-        yield from part.holds
-    for step in account.steps.holds:
-        yield from step.statements

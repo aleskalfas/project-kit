@@ -8,11 +8,12 @@
 """product-development capability — research show-pictures, `pkit product research show-pictures
 <report>`: the page of a report's pictures, which the person looks through with the guide (DEC-010
 points 6 and 8): each picture the report keeps, those that show what was looked for first, with what
-an agent saw in it, its page, its owner and its licence, each after whose word it is; and what was
-looked for and not found. A picture whose new description waits for the person's yes is told by that
-one, marked so (DEC-013 point 3). It writes the page beside the pictures, in the agent workspace,
-and nothing into the product's folder, and opens it in the browser the person uses for pages, or
-says where it lies.
+an agent saw in it, what a thing in it was for where a field place of the product says so (DEC-012
+point 6), its page, its owner and its licence, each after whose word it is; and what was looked for
+and not found. A picture whose new description waits for the person's yes is told by that one,
+marked so (DEC-013 point 3). It writes the page beside the pictures, in the agent workspace, and
+nothing into the product's folder, and opens it in the browser the person uses for pages, or says
+where it lies.
 
 It refuses while version control does not leave that folder out, since the page holds the pictures.
 
@@ -32,6 +33,7 @@ from typing import Any
 
 from _lib import (
     acting,
+    field_places,
     ids,
     kept_pictures,
     layout,
@@ -41,6 +43,7 @@ from _lib import (
     person_page,
     pictures_page,
     record_lines,
+    things_at_places,
     waiting_descriptions,
 )
 from _lib.acting import Context
@@ -81,7 +84,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     _with_pictures(note, kept)
     part_pictures.refuse_unless_left_out(ctx.root)
     folder = part_pictures.PartPictures(ctx.root, report.exploration, report.slug).rel
-    page = pictures_page.of(note.data, kept, _pages(ctx.root, note), folder)
+    named = ids.named(report.exploration)
+    product = named.product if named is not None and named.product else ""
+    places = field_places.of_product(ctx.root, found.held, product)
+    at_places = things_at_places.by_picture(places)
+    page = pictures_page.of(note.data, kept, _pages(ctx.root, note), at_places, folder)
     rel = person_page.write(ctx.root, folder, report_id, page)
     _say(ctx, report_id, rel, kept)
     person_page.hand_over(ctx, rel, opens=not args.no_open)

@@ -1,0 +1,179 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#   "ruamel.yaml==0.19.1",
+# ]
+# ///
+"""product-development capability — place draft, `pkit product place draft <product> --slug <slug>`
+and `pkit product place draft <place>`, the draft on standard input: show a draft of how a field
+worked, a new field place of a product or a change to one, in full, before the person says yes to it
+(product-development DEC-012 points 1 to 3). Each statement stands with the passage its sources
+quote and its page, each mark and each part not written yet in the open, and for a change what stood
+there before. `pkit product place write` then writes exactly what was shown, on the person's yes.
+
+The draft is one YAML document that names its parts as a place's file does (`_lib/
+field_place_document.py` gives its form), so a whole place, or a change to several of its parts, is
+handed over in one go. It writes nothing of the product: the draft waits in the agent workspace,
+`.agent-workspace/product-development/places/`, one for each place, a new one taking an earlier
+one's place.
+
+Refused, keeping no draft: a document of another form, a statement that names no source, and a mark
+beside statements; a product or a place the location does not hold, a place or a used thing set
+aside, and a slug of another form; a step or an answer that names a used thing the place lacks; an
+answer in a part that holds no statement, and a question answered or dropped already; and whatever
+would leave the check with an error, such as a source the product's evidence file does not hold, or
+a thing in a picture its description does not name.
+
+Exit codes:
+  0  shown, or nothing in it would change
+  1  refused, no draft kept
+  2  usage error"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date, datetime
+
+from _lib import (
+    acting,
+    field_place_document,
+    field_place_draft_lines,
+    field_place_drafts,
+    field_place_writes,
+    ids,
+    numbering,
+    recording,
+    writes,
+)
+from _lib.acting import Context
+from _lib.writes import Refused
+
+EXAMPLE = """Example, a first draft of the barista's side of a café of the 1950s:
+
+pkit product place draft cafe --slug baristas-side <<'DRAFT'
+name: The barista's side
+account:
+  purpose:
+    - words: Coffee was made there, one cup at a time.
+      sources: [barista-memoir]
+  steps:
+    - statements:
+        - words: The barista pulled the lever down.
+          holds-for: Machines with a spring
+          sources: [lever-manual]
+      used-things: [Brewing lever]
+  passed-on: not-found
+used-things:
+  - name: Brewing lever
+    purpose:
+      - words: It pressed the water through the coffee.
+        sources: [lever-manual]
+    acted-on: does-not-apply
+    field-pictures:
+      - picture: cafe--ex-001-espresso-machines--01-lever-machines--pic-003
+        things: [brewing lever]
+questions:
+  - question: What was the second lever for?
+    guess:
+      words: It let the steam out
+      why: It sits by the boiler
+DRAFT
+
+A change names only what it writes anew, each part whole, a used thing there already by its
+`number`. A question there already is ended by its `number`, with `answered-in`, a list of the parts
+its answer stands in, each a `part` and, for a used thing's, the `used-thing`, or with `dropped`,
+why. What a finding claims beyond its passage stands in a question under `claimed`, with the
+`report` and its `words`."""
+
+
+def parser() -> argparse.ArgumentParser:
+    made = argparse.ArgumentParser(
+        prog="pkit product place draft",
+        description="Show a draft of a field place, how people worked at one place of a field, or "
+        "of a change to\none, each statement with its passage, before you say yes to it. The draft "
+        "is a YAML document on\nstandard input. Writes nothing of the product.",
+        epilog=EXAMPLE,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    made.add_argument(
+        "id",
+        help="The product's id, such as `cafe`, for a new place, or the id of the place to change, "
+        "such as `cafe--fp-001-baristas-side`.",
+    )
+    made.add_argument(
+        "--slug",
+        help="For a new place, the slug that names it in its id, lower-case words joined by single "
+        "hyphens, such as `baristas-side`. It never changes, though the place's name may.",
+    )
+    return made
+
+
+def run(args: argparse.Namespace, ctx: Context) -> None:
+    target, slug = str(args.id), args.slug
+    named = ids.named(target)
+    is_place = named is not None and named.kind == ids.FIELD_PLACE_NAMESPACE
+    _slug_fits(slug, is_place=is_place)
+    handed = _handed(ctx)
+    document = field_place_document.read(handed)
+    with numbering.locked(ctx.root):
+        files = writes.Files(ctx.root, writes.for_writing(ctx.root))
+        held = recording.held(files)
+        if is_place:
+            record = recording.found(held, target, [ids.FIELD_PLACE_NAMESPACE]).record
+            planned = field_place_writes.changed(ctx, files, held, record, document)
+        else:
+            planned = field_place_writes.new(ctx, files, held, target, slug, document)
+        if planned is None:
+            field_place_drafts.remove(ctx.root, target)
+            ctx.say(f"The field place `{target}` says that already: there is nothing to write.")
+            return
+        acting.without_errors(files)
+        shown = field_place_draft_lines.lines(planned)
+        field_place_drafts.keep(ctx.root, planned.after.id, handed, shown)
+    for line in shown:
+        ctx.say(line)
+    ctx.say()
+    ctx.say(
+        f"Nothing is written yet. {field_place_draft_lines.YES_SAYS} Then `pkit product place "
+        f"write {planned.after.id}` writes exactly this."
+    )
+
+
+def _slug_fits(slug: str | None, *, is_place: bool) -> None:
+    """Refuse a slug beside a place's id, and a new place without one, or with one of another
+    form."""
+    if is_place:
+        if slug is not None:
+            raise Refused("`--slug` names a new place, and a place's slug never changes")
+        return
+    if slug is None:
+        raise Refused(
+            "a new field place takes a slug, `--slug`, such as `baristas-side`; to change one, "
+            "give its id, such as `cafe--fp-001-baristas-side`"
+        )
+    if not ids.is_segment(slug):
+        raise Refused(
+            f"`{slug}` is no slug: lower-case words of letters and digits, the first beginning "
+            f"with a letter, joined by single hyphens, such as `baristas-side`"
+        )
+
+
+def _handed(ctx: Context) -> str:
+    """The draft on standard input. Raises Refused where there is none."""
+    handed = "" if ctx.terminal else ctx.given()
+    if not handed.strip():
+        raise Refused(
+            "nothing is on standard input: hand the draft over there, as `pkit product place draft "
+            "--help` shows"
+        )
+    return handed
+
+
+def main() -> int:
+    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

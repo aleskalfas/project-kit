@@ -22,7 +22,6 @@ from datetime import date
 
 from _lib import acting, explorer_document, explorer_page, person_page, record_lines
 from _lib.acting import Context
-from _lib.model import Holdings
 from _lib.writes import Refused
 
 #: The folder of the pages, a file for each product, relative to the project root.
@@ -52,24 +51,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     found = record_lines.seen(ctx.root)
     if found is None or not found.held.products:
         raise Refused("the location holds no product: `pkit product new-product <id>` starts one")
-    product = _product(found.held, args.product)
+    product = record_lines.product_asked(found.held, args.product)
     document = explorer_document.of(ctx.root, found.held, product)
     rel = person_page.write(ctx.root, WORKSPACE, product, explorer_page.of(document))
     ctx.say(f"Built the page that shows `{product}`, as its files now stand: `{rel}`.")
     person_page.hand_over(ctx, rel, opens=not args.no_open)
-
-
-def _product(held: Holdings, asked: str | None) -> str:
-    """The product to show: the one `asked` for, or the only one `held`."""
-    products = sorted(held.products)
-    named = ", ".join(f"`{each}`" for each in products)
-    if asked is not None:
-        if asked not in held.products:
-            raise Refused(f"`{held.location}/` holds no product `{asked}`; it holds {named}")
-        return asked
-    if len(products) > 1:
-        raise Refused(f"name the product to show: `{held.location}/` holds {named}")
-    return products[0]
 
 
 def main() -> int:

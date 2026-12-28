@@ -3,13 +3,15 @@ kind: minor
 custom:
   category: Added
 body: >
-  The page of a report's pictures shows a number on each thing the agent that
-  looked named, the same number as on its line, and a tap on one leads to the
-  other (#4187, DEC-013). Say a line reads "2 Pressure gauge": a 2 stands on
-  the gauge, and the guide, whose `pkit product show <report>` gives the same
-  numbers, knows what you mean by "number 2". A guess, and what only the
-  caption tells, looks different from what was seen clearly. For this the
-  agent now also gives each picture a short title, names each thing once, and
+  The page of a report's pictures shows a number for each thing the agent that
+  looked named, the same number as in the list of things, and a tap on one
+  leads to the other (#4187, DEC-013). Say the list reads "2 Pressure gauge": a
+  2 stands above or below the picture, with a thin line to a small ring on the
+  gauge, so no number covers what the picture shows. "Hide the numbers", over
+  the picture, leaves it alone. The guide, whose `pkit product show <report>`
+  gives the same numbers, knows what you mean by "number 2". A guess, and what
+  only the caption tells, looks different from what was seen clearly. For this
+  the agent now also gives each picture a short title, names each thing once, and
   says where it lies by up to four points, or by none where it cannot tell. It
   sees a large picture in a smaller copy, which the imaging library makes, so
   such a one asked for again needs that library too. A look cost up to 11 US

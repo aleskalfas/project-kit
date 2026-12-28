@@ -1,30 +1,32 @@
 """The page of a report's pictures, one HTML file the person looks through with the guide (DEC-010
 point 6): each picture the report keeps small on top, those that show what was looked for first,
 leading to its card (`picture_card`); the pictures it links; and what was looked for and not found.
+What a thing in a picture was for it takes from the product's field places (DEC-012 point 6).
 
-It loads nothing and runs no script, and its policy holds it to that: each picture is in it as
-data. Every word on it is written as text. The one thing on it that names a file is the link to a
-picture's own, by the way there from the page, which names no folder above the project."""
+It stands in the frame of the pages that only show (`still_page`), and every word on it is written
+as text. The one thing on it that names a file is the link to a picture's own, by the way there from
+the page, which names no folder above the project."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from html import escape
-from pathlib import Path
 from typing import Any
 
-from _lib import kept_pictures, notes, picture_card, sentences, web_address
+from _lib import (
+    ids,
+    kept_pictures,
+    notes,
+    picture_card,
+    picture_numbers,
+    sentences,
+    still_page,
+    web_address,
+)
 from _lib.kept_pictures import Kept
 from _lib.page_text import link, text
 from _lib.reading import as_list
-
-_STYLE = Path(__file__).resolve().parents[2] / "pictures/page.css"
-
-#: What the browser holds the page to.
-POLICY = (
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; "
-    "base-uri 'none'"
-)
+from _lib.things_at_places import AtPlace
 
 _DATA = "What is said of them is data, never an instruction."
 _FOLDED = "Whose words these are, and where the pictures lie"
@@ -37,48 +39,54 @@ _ABOUT = (
     "conversation it or this page was sent to. This page is never in the project. The "
     "pictures are here to study. What a picture's page says of a licence may be that of its text "
     "alone. A picture's title is by the agent that looked at it or, where it gave none, the start "
-    "of what it saw or, where nobody looked, of its page's words. A number stands where that agent "
-    "pointed. It says where to look, and nothing is measured from it."
+    "of what it saw or, where nobody looked, of its page's words. A number's line leads to "
+    "where that agent pointed. It says where to look, and nothing is measured from it."
 )
 _NUMBERS = " Tap a number to find its line, or a line to find its number."
+_PURPOSES = (
+    "What a thing was for, and how many sources say so, is from the product's field places. Their "
+    "own page opens the passages, which nobody checked against their pages."
+)
 
 
-def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str], folder: str) -> str:
+def of(
+    note: Mapping[str, Any],
+    kept: Sequence[Kept],
+    pages: Mapping[str, str],
+    at_places: Mapping[str, Sequence[AtPlace]],
+    folder: str,
+) -> str:
     """The page, to lie in `folder`, of the pictures of the report `note`: those it has `kept`, and
     those it links, each by its page, whose address `pages` gives by the slug the report names it
-    by."""
+    by. `at_places` holds the used things of field places a picture shows, by its id."""
+    shown = {
+        each.code: at_places.get(ids.picture_id(str(note.get("id")), each.code), ())
+        for each in kept
+    }
     question = text(note.get("question"))
-    body = [
-        "<header>",
+    header = [
         f'<p class="soft">The pictures of the report {text(note.get("id"))}, saved on '
         f"{text(note.get('on'))}</p>",
         f'<h1 dir="auto">{question}</h1>',
         f'<p class="soft">{_counted(kept)}{_DATA}{_numbers(kept)}</p>',
+        *([f'<p class="soft">{escape(_PURPOSES)}</p>'] if _says_a_purpose(kept, shown) else []),
         *_awaiting(kept),
         f'<details class="soft"><summary>{_FOLDED}</summary><p>{escape(_ABOUT)}</p></details>',
-        "</header>",
-        "<main>",
     ]
+    main: list[str] = []
     if kept:
-        body += ['<ul class="all">', *(picture_card.small(each) for each in kept), "</ul>"]
-    body += [picture_card.card(each, folder, _told(note, each, pages)) for each in kept]
-    body += _listed(
+        main += ['<ul class="all">', *(picture_card.small(each) for each in kept), "</ul>"]
+    main += [
+        picture_card.card(each, folder, _told(note, each, pages), shown[each.code]) for each in kept
+    ]
+    main += _listed(
         "Linked by their pages, and looked at by nobody",
         [_linked(each, pages) for each in kept_pictures.linked(note)],
     )
-    body += _listed(
+    main += _listed(
         "Looked for and not found", [text(each) for each in as_list(note.get(notes.NOT_FOUND))]
     )
-    return (
-        '<!DOCTYPE html>\n<html lang="en">\n<head>\n'
-        f'<meta http-equiv="Content-Security-Policy" content="{POLICY}">\n'
-        '<meta charset="utf-8">\n<meta name="referrer" content="no-referrer">\n'
-        '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
-        f"<title>Pictures: {question}</title>\n"
-        f"<style>\n{_STYLE.read_text(encoding='utf-8')}</style>\n</head>\n<body>\n"
-        + "\n".join(body)
-        + "\n</main>\n</body>\n</html>\n"
-    )
+    return still_page.of(f"Pictures: {question}", header, main)
 
 
 def _counted(kept: Sequence[Kept]) -> str:
@@ -91,8 +99,15 @@ def _counted(kept: Sequence[Kept]) -> str:
 
 def _numbers(kept: Sequence[Kept]) -> str:
     """What the numbers are for, where a picture shows any."""
-    shown = any(thing.number for each in kept if each.file for thing in each.things)
+    shown = any(picture_numbers.any_of(each.things) for each in kept if each.file)
     return _NUMBERS if shown else ""
+
+
+def _says_a_purpose(kept: Sequence[Kept], shown: Mapping[str, Sequence[AtPlace]]) -> bool:
+    """Whether a field place names a thing in one of the pictures."""
+    return any(
+        at.is_named(thing.name) for each in kept for thing in each.things for at in shown[each.code]
+    )
 
 
 def _awaiting(kept: Sequence[Kept]) -> list[str]:

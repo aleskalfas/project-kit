@@ -43,7 +43,9 @@ def load_yaml(text: str, source: str = "") -> Any:
     except (YAMLError, ValueError) as exc:
         said = str(exc).strip().splitlines()
         where = f"{source}: " if source else ""
-        raise ReadError(f"{where}does not parse as YAML: {said[0] if said else exc}") from exc
+        mark = getattr(exc, "problem_mark", None)
+        line = f", in line {mark.line + 1}" if mark is not None else ""
+        raise ReadError(f"{where}does not parse as YAML: {said[0] if said else exc}{line}") from exc
 
 
 def read_yaml(path: Path, source: str = "") -> Any:
