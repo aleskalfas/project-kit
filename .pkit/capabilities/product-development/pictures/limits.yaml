@@ -34,6 +34,13 @@ kept:
   longer-side: 2000
   megabytes: 1
 
+# How large a picture the agent that looks is handed at most: its longer side in pixels, and all its
+# pixels. A larger one is handed over as a smaller copy. The agent gives each point in pixels, and
+# up to this size no one resizes a picture on its way to the agent, which would move them.
+shown:
+  longer-side: 1400
+  megapixels: 1.1
+
 # How much one part of an exploration may look at, for each picture the person lets it keep, and how
 # much one call may ask for. A look that ended by time, or whose run could not start, gives its count
 # back, once for each picture, and for no more pictures of a part than it may look at.
@@ -46,7 +53,8 @@ counted:
   words-listed: 160
 
 # The look at one picture, a run of the capability's picture viewer. The looks of one call run at
-# once, once its pictures are taken.
+# once, once its pictures are taken. A second look at kept pictures takes as many at once as a call
+# may ask for, and the next as one ends, while the time of a whole look is left.
 look:
   # How long one has, and the least a look is started with.
   seconds: 45
@@ -58,17 +66,20 @@ look:
   late-seconds: 10
   # What one cost at most where it was tried, in US cents, from which the highest cost is worked out
   # that the person is told before their yes.
-  cents: 8
+  cents: 11
   # The longer side, in pixels, up to which the researcher is told a picture's size, since one so
   # small seldom shows a control.
   small-side: 250
 
-# The most characters of each text of a description, and the most things it names. A longer text is
-# cut.
+# The most characters of each text of a description, the most things it names, and the most points it
+# gives for one. A longer text is cut. A record written before descriptions had a title may hold a
+# longer name, so the record's schema allows one.
 description:
+  title: 60
   visible: 700
   lettering: 400
   asks: 200
   why: 250
-  name: 80
+  name: 60
   things: 12
+  points: 4

@@ -17,7 +17,7 @@ from _lib.fetching import Turn
 from _lib.look_document import Wanted
 from _lib.picture_limits import LookLimits
 from _lib.picture_taking import NotTaken, Taken
-from _lib.picture_viewer import NotLooked, ToLookAt
+from _lib.picture_viewer import NotLooked
 
 
 @dataclass(frozen=True)
@@ -82,12 +82,9 @@ class Looking:
         return field_pictures.looked_at(picture, self._seen(picture, code))
 
     def _seen(self, picture: Mapping[str, Any], code: str) -> dict[str, Any] | NotLooked:
-        kind, caption = picture[field_pictures.FILE][field_pictures.KIND], field_pictures.CAPTION
-        shown = ToLookAt(
-            self.folder / field_pictures.file_name(code, kind),
-            kind,
-            "" if picture[caption] == field_pictures.NO_WORDS else picture[caption],
-            picture[field_pictures.LOOKED_FOR],
+        kind = picture[field_pictures.FILE][field_pictures.KIND]
+        shown = field_pictures.to_look_at(
+            picture, self.folder / field_pictures.file_name(code, kind)
         )
         try:
             return picture_viewer.look(self.root, shown, self.by, self.limits)

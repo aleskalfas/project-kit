@@ -4,7 +4,9 @@ pictures, those that show what was looked for first, each with its file's own by
 it as text, after whose word it is; nothing on it loaded or run, in its markup and in a real
 browser; a picture whose file is gone or changed, that stands in the project, or that the person
 removed; which pictures the guide waits with; and each refusal, writing nothing. On top each picture
-is small and leads to its card, which tells at a glance what it shows and folds the rest away. What
+is small and leads to its card, which tells at a glance what it shows and folds the rest away. A
+number stands on each thing the agent pointed at and on its line, each leading to the other, and
+`show` gives it too (DEC-013 point 2); a picture kept without places shows as it did. What
 the looks kept is laid down as they leave it, so no page is asked here and no agent looks."""
 
 from __future__ import annotations
@@ -84,10 +86,21 @@ def picture(number: int, shown: str | None) -> dict[str, Any]:
         words = "no run could start to look at it"
         told = "no harness in /home/someone"
         return {**kept, "not-looked-at": {"why": "no-run", "words": words, "told": told}}
-    seen = copy.deepcopy(SEEN)
+    seen = without_places(SEEN)
     seen["visible"] = f"A chrome lever, seen from side {number}."
     seen["against-looked-for"]["shown"] = shown
     return {**kept, "description": seen}
+
+
+def without_places(seen: dict[str, Any]) -> dict[str, Any]:
+    """The description `seen` as one kept before DEC-013 is: with no title and no place, a name as
+    the viewer then wrote it."""
+    older = copy.deepcopy(seen)
+    del older["title"]
+    for thing in older["things"]:
+        del thing["at"]
+        thing["name"] = thing["name"].lower()
+    return older
 
 
 @pd.set_up_once
@@ -302,19 +315,146 @@ def test_a_card_lists_what_is_clearly_there_apart_from_the_less_sure_and_then_wh
     under = headed(places["pic-003"])
     agent = "by the agent that looked"
     assert under[f"Clearly in the picture {agent}"] == [
-        "a lever",
-        "a gauge fairly sure",
-        "a maker's plate read on it",
+        "A lever",
+        "A gauge fairly sure",
+        "A maker's plate read on it",
     ]
     assert under[f"Less sure {agent}"] == [
-        "a Fortuna taken from the caption",
-        "a steam tap a guess",
+        "A Fortuna taken from the caption",
+        "A steam tap a guess",
     ]
     assert under[f"What is missing {agent}"] == ["The handle is cut off."]
     clearly = headed(places["pic-002"])
     assert f"Less sure {agent}" not in clearly and f"What is missing {agent}" not in clearly
     assert clearly[f"How it shows what was looked for {agent}"] == ["The whole handle is in view."]
     assert headed(places["pic-004"]) == {}
+
+
+# --- numbers on a picture ------------------------------------------------------------------------
+
+#: The things of a picture that says where they lie, as its description has them: a guess first, one
+#: with no place, one at both edges, and one the caption alone tells.
+PLACED = [
+    {"name": "Steam tap", "known": "seen", "sure": "guess", "at": [[900, 450]]},
+    {"name": "Smell of coffee", "known": "seen", "sure": "sure", "at": []},
+    {"name": "Brewing lever", "known": "seen", "sure": "sure", "at": [[0, 0], [1000, 1000]]},
+    {"name": "Machine of the 1950s", "known": "caption", "sure": "sure", "at": [[500, 700]]},
+    {"name": "Pressure gauge", "known": "read", "sure": "fairly", "at": [[425, 380]]},
+]
+NUMBERED = {"Brewing lever": "1", "Pressure gauge": "2", "Steam tap": "3"} | {
+    "Machine of the 1950s": "4"
+}
+UNSURE = {"3", "4"}
+
+
+@pd.set_up_once
+def with_places(here: World) -> None:
+    """`with_a_report`, `pic-002` with a title and places."""
+    with_a_report(here)
+    record = here.read(RECORD)
+    seen = record["pictures"][1]["description"]
+    record["pictures"][1]["description"] = {
+        **seen,
+        "title": "Lever machine, Milan",
+        "things": PLACED,
+    }
+    write(here.root, RECORD, record)
+
+
+@pytest.fixture
+def placed(bare: World) -> World:
+    with_places(bare)
+    return bare
+
+
+def looks(tag: Any) -> set[str]:
+    return set((tag.get("class") or "").split())
+
+
+def on_the_picture(place: Any) -> list[Any]:
+    """The numbers that stand on the picture of a card, in the page's order."""
+    [figure] = [tag for tag in place.all() if tag.name == "figure"]
+    return [tag for tag in figure.all() if "number" in looks(tag)]
+
+
+def lines_of(place: Any) -> dict[str, Any]:
+    """The line of each thing on a card, by its name."""
+    lists = [tag for tag in place.all() if tag.name == "ul" and "things" in looks(tag)]
+    lines = [tag for each in lists for tag in each.all() if tag.name == "li"]
+    return {next(tag.words for tag in line.all() if tag.name == "b"): line for line in lines}
+
+
+def test_a_number_stands_on_each_place_and_on_its_line_and_each_leads_to_the_other(
+    placed: World,
+) -> None:
+    root = markup_of(placed)
+    held = {tag.get("id"): tag for tag in root.all() if tag.has("id")}
+    place = articles(root)["pic-002"]
+    lines = lines_of(place)
+    assert [tag.words for tag in on_the_picture(place)] == ["1", "1", "2", "3", "4"]
+    for number in on_the_picture(place):
+        line = held[number.get("href").removeprefix("#")]
+        [back] = [tag for tag in line.all() if tag.name == "a"]
+        led = held[back.get("href").removeprefix("#")]
+        assert number.words in [tag.words for tag in led.all()]
+        name = next(name for name, each in NUMBERED.items() if each == number.words)
+        assert line is lines[name] and line.words.startswith(f"{number.words} {name}")
+        assert name in number.get("aria-label")
+    assert lines["Smell of coffee"].words == "Smell of coffee"
+    assert not [tag for tag in lines["Smell of coffee"].all() if tag.name == "a"]
+
+
+def test_what_is_less_sure_looks_different_on_the_picture_and_on_its_line(placed: World) -> None:
+    place = articles(markup_of(placed))["pic-002"]
+    every = [tag for tag in place.all() if "number" in looks(tag)]
+    assert {tag.words for tag in every if "unsure" in looks(tag)} == UNSURE
+    assert {tag.words for tag in every if "unsure" not in looks(tag)} == {"1", "2"}
+
+
+def test_the_guide_has_the_same_number_for_each_thing_as_the_page(placed: World) -> None:
+    shown = told_in_show(placed)["pic-002"]
+    said = told(articles(markup_of(placed))["pic-002"])["The agent names in it"]
+    assert f"The agent names in it: {said}\n" in shown
+    for name, number in NUMBERED.items():
+        assert f"{number} {name} (" in said
+    assert "; Smell of coffee (" in said
+    assert "write down the thing's name, never its number" in ok(placed, "show", REPORT)
+
+
+def test_a_title_the_agent_gave_heads_the_picture(placed: World) -> None:
+    root = markup_of(placed)
+    assert "Lever machine, Milan" in small(root)["pic-002"].words
+    [head] = [tag for tag in articles(root)["pic-002"].all() if tag.name == "h2"]
+    assert head.words == "Lever machine, Milan"
+    assert "Lever machine, Milan" in told_in_show(placed)["pic-002"]
+
+
+def test_a_picture_kept_without_places_shows_no_number(here: World) -> None:
+    root = markup_of(here)
+    assert not [tag for tag in root.all() if "number" in looks(tag)]
+    assert "Tap a number" not in root.words
+    assert "A number before" not in ok(here, "show", REPORT)
+
+
+def test_a_picture_with_no_file_here_keeps_the_numbers_on_its_lines_leading_nowhere(
+    placed: World,
+) -> None:
+    (placed.root / PICTURES / "pic-002.png").unlink()
+    place = articles(markup_of(placed))["pic-002"]
+    assert on_the_picture(place) == []
+    lines = lines_of(place)
+    assert {name: lines[name].words.split()[0] for name in NUMBERED} == NUMBERED
+    assert not [tag for line in lines.values() for tag in line.all() if tag.name == "a"]
+
+
+@pytest.mark.parametrize(
+    "at", [[[420, "0%;background:url(https://x.example)"]], [[420]], [[420, 1001]], "x", 3]
+)
+def test_a_place_of_another_shape_is_refused(placed: World, at: object) -> None:
+    record = placed.read(RECORD)
+    record["pictures"][1]["description"]["things"][0]["at"] = at
+    write(placed.root, RECORD, record)
+    assert "is not of its schema's shape" in refused(placed, REPORT)
 
 
 SAYS = "What it tells you from the report, citing this picture's page"
@@ -369,7 +509,7 @@ def test_each_word_stands_after_whose_it_is(here: World) -> None:
     places = articles(markup_of(here))
     said = told(places["pic-002"])
     assert said["An agent saw"] == "A chrome lever, seen from side 2."
-    assert said["The agent names in it"] == "brewing lever (seen, sure)"
+    assert said["The agent names in it"] == "Brewing lever (seen, sure)"
     assert said["The agent read on it"] == "SHUT THE STEAM FIRST"
     assert said["The researcher looked for"] == "the brewing lever, close up, for the 2. time"
     assert said["Its page says with it"] == "The lever, from side 2"
@@ -460,6 +600,79 @@ def test_the_page_reads_on_a_phone_with_no_scrolling_to_the_side(here: World, sh
         " return document.documentElement.scrollWidth }"
     )
     assert wide <= 360
+
+
+#: Where the middle of each number lies on its picture, in thousandths, by the number.
+MIDDLES = """() => {
+    const shown = document.querySelector('#pic-002 figure img').getBoundingClientRect();
+    return [...document.querySelectorAll('#pic-002 .shown .number')].map(each => {
+        const at = each.getBoundingClientRect();
+        return [
+            each.textContent,
+            (at.x + at.width / 2 - shown.x) / shown.width * 1000,
+            (at.y + at.height / 2 - shown.y) / shown.height * 1000,
+        ];
+    });
+}"""
+
+
+@pytest.mark.parametrize("size", [(360, 740), (1200, 800), (1200, 300)])
+def test_each_number_stands_on_its_place_however_the_picture_is_fitted(
+    placed: World, shared: Any, size: tuple[int, int]
+) -> None:
+    """In the lowest window the picture is held to its height, and is narrower than its card."""
+    page = shared.open(page_of(placed), size)
+    middles = {number: (across, down) for number, across, down in page.ask(MIDDLES)}
+    assert middles.keys() == set(NUMBERED.values())
+    assert middles["2"] == pytest.approx((425, 380), abs=4)
+    assert middles["3"] == pytest.approx((900, 450), abs=4)
+    inside = page.ask(
+        "() => { const shown = document.querySelector('#pic-002 .shown').getBoundingClientRect();"
+        " return [...document.querySelectorAll('#pic-002 .shown .number')].every(each => {"
+        " const at = each.getBoundingClientRect(); return at.left >= shown.left - 1 &&"
+        " at.right <= shown.right + 1 && at.top >= shown.top - 1 && at.bottom <= shown.bottom + 1"
+        " }) }"
+    )
+    assert inside
+    assert page.ask("() => document.documentElement.scrollWidth") <= size[0]
+
+
+@pytest.mark.parametrize("size", [(360, 740), (1200, 800)])
+def test_a_tap_on_a_number_lights_its_line_and_one_on_a_line_its_number(
+    placed: World, shared: Any, size: tuple[int, int]
+) -> None:
+    page = shared.open(page_of(placed), size)
+    tap = """([from, to]) => {
+        const colour = () => getComputedStyle(document.querySelector(to)).backgroundColor;
+        document.documentElement.style.scrollBehavior = 'auto';
+        if (!document.querySelector(from) || !document.querySelector(to)) return 'not there';
+        const before = colour();
+        document.querySelector(from).click();
+        const at = document.querySelector(to).getBoundingClientRect();
+        return [before !== colour(), at.top >= 0 && at.bottom <= innerHeight];
+    }"""
+    number = "#pic-002 .shown [aria-label^='2:']"
+    line = "#pic-002-line-2"
+    assert page.ask(tap, [number, line]) == [True, True]
+    assert page.ask(tap, [f"{line} a", number]) == [True, True]
+    assert {each.address.partition("#")[0] for each in page.tried} == {"page.html"}
+
+
+def test_a_finger_beside_a_number_still_finds_it_and_no_file(placed: World, shared: Any) -> None:
+    page = shared.open(page_of(placed), (360, 740))
+    found = page.ask(
+        "() => { document.documentElement.style.scrollBehavior = 'auto';"
+        " const number = document.querySelector(\"#pic-002 .shown [aria-label^='2:']\");"
+        " if (!number) return 'not there';"
+        " number.scrollIntoView({block: 'center'}); const at = number.getBoundingClientRect();"
+        " return [[-8, 0], [8, 0], [0, -8], [0, 8]].map(([across, down]) => {"
+        " const x = across < 0 ? at.left : across > 0 ? at.right : at.left + at.width / 2;"
+        " const y = down < 0 ? at.top : down > 0 ? at.bottom : at.top + at.height / 2;"
+        " return document.elementFromPoint(x + across, y + down) === number }) }"
+    )
+    assert found == [True] * 4
+    [figure] = [tag for tag in articles(markup_of(placed))["pic-002"].all() if tag.name == "figure"]
+    assert len([tag for tag in figure.all() if (tag.get("href") or "").endswith(".png")]) == 1
 
 
 # --- a file that is not here ------------------------------------------------------------------

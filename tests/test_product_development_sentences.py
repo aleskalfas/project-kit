@@ -33,3 +33,34 @@ def test_the_sentences_that_cite_a_page_are_told_whole_and_without_their_citatio
 ) -> None:
     whole = [prose.replace(f" {A}", "")]
     assert pd.LIB["sentences"].citing(prose, {"lever-page"}) == (whole if told is None else told)
+
+
+@pytest.mark.parametrize(
+    ("prose", "told"),
+    [
+        (f"Two levers stood left. They were long {A}.", ["Two levers stood left. They were long."]),
+        (
+            f"Two levers stood left {A}. They were long {A}. Its grip was wood {A}.",
+            ["Two levers stood left. They were long. Its grip was wood."],
+        ),
+        (f"The bar was high {B}. “This” helped {A}.", ["The bar was high. “This” helped."]),
+        (
+            f"Two levers stood left.\n\nThey were long {A}.",
+            ["Two levers stood left. They were long."],
+        ),
+        (f"Both were found:\n- They were long {A}.", ["Both were found: They were long."]),
+        (f"- A lever stood left.\n- It was long {A}.", ["It was long."]),
+        (f"- A lever stood left. It was long {A}.", ["A lever stood left. It was long."]),
+        (f"- A lever stood left.\n\nThey were long {A}.", ["They were long."]),
+        (f"The bar was high.\n\n## Two levers\n\nThey were long {A}.", ["They were long."]),
+        (f"## Two levers\nThey were long {A}.", ["They were long."]),
+        (f"**Two levers**\n\nThey were long {A}.", ["They were long."]),
+        (f"They were long {A}.", ["They were long."]),
+        (f"The bar was high. Italy made it {A}.", ["Italy made it."]),
+        (f"The bar - it was high - stood left {A}.", ["The bar - it was high - stood left."]),
+    ],
+)
+def test_a_sentence_that_points_back_stands_with_the_one_before_it(
+    prose: str, told: list[str]
+) -> None:
+    assert pd.LIB["sentences"].citing(prose, {"lever-page"}) == told

@@ -68,8 +68,21 @@ LOOKS = (
     f"{LOOK} 2>&1",
 )
 
+#: The second look at a kept picture, and the taking in of what came of it, the guide alone runs
+#: (DEC-013 point 3).
+PICTURE = "cafe--ex-001-espresso-machines--01-lever-machines--pic-003"
+SECOND_LOOKS = (
+    f"pkit product research look-again {PICTURE}",
+    f"pkit product research look-again {PICTURE} {PICTURE[:-1]}4 --person-decided",
+    f"pkit product-development research look-again {PICTURE} --person-decided",
+    ".pkit/capabilities/product-development/scripts/research_look_again.py x --person-decided",
+    f"pkit product research take-in-descriptions {PICTURE[:-9]} --leave-out pic-003 "
+    "--person-decided",
+)
+
 #: Every other command, and the save with another word.
 OTHERS = (
+    *SECOND_LOOKS,
     "ls",
     "cat .pkit/capabilities/product-development/project/config.yaml",
     "curl https://example.com",
@@ -183,7 +196,7 @@ def test_the_deny_binds_on_none_of_the_researcher_s_saves_and_looks(command: str
     assert decision != "deny", reason
 
 
-@pytest.mark.parametrize("command", [OTHERS[0], OTHERS[4], REDIRECTIONS[0]])
+@pytest.mark.parametrize("command", ["ls", "pkit product status", REDIRECTIONS[0]])
 def test_the_deny_binds_on_no_other_subject(command: str) -> None:
     decision, reason = agents.answered("product-guide", command)
     # An allow's reason lists every privilege the command matches, this one
@@ -237,10 +250,15 @@ def test_the_guide_is_denied_the_look(command: str) -> None:
         "pkit product research allow-pictures cafe--ex-001-espresso-machines --part lever-machines "
         "--keep 20 --person-decided",
         "pkit product research set-aside habits-lab--rn-001 --person-decided",
+        *SECOND_LOOKS,
         "pkit product shaping point new cafe --slug look --question 'How does research look?'",
         "git log",
     ],
 )
-def test_the_guide_keeps_its_own_commands(command: str) -> None:
+def test_the_guide_keeps_its_own_commands_the_second_look_among_them(command: str) -> None:
     decision, reason = agents.answered("product-guide", command)
     assert decision != "deny", reason
+
+
+def test_the_picture_viewer_has_no_shell_to_run_a_look_with() -> None:
+    assert agents.lacks("product-picture-viewer", "Bash")

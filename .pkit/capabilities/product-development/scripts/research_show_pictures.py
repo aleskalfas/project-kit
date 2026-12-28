@@ -9,9 +9,10 @@
 <report>`: the page of a report's pictures, which the person looks through with the guide (DEC-010
 points 6 and 8): each picture the report keeps, those that show what was looked for first, with what
 an agent saw in it, its page, its owner and its licence, each after whose word it is; and what was
-looked for and not found. It writes the page beside the pictures, in the agent workspace, and
-nothing into the product's folder, and opens it in the browser the person uses for pages, or says
-where it lies.
+looked for and not found. A picture whose new description waits for the person's yes is told by that
+one, marked so (DEC-013 point 3). It writes the page beside the pictures, in the agent workspace,
+and nothing into the product's folder, and opens it in the browser the person uses for pages, or
+says where it lies.
 
 It refuses while version control does not leave that folder out, since the page holds the pictures.
 
@@ -40,6 +41,7 @@ from _lib import (
     person_page,
     pictures_page,
     record_lines,
+    waiting_descriptions,
 )
 from _lib.acting import Context
 from _lib.kept_pictures import Kept
@@ -75,7 +77,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     if found is None or report is None or note is None:
         where = f"`{found.where.path}/`" if found is not None else "the location"
         raise Refused(f"{where} holds no report `{report_id}`")
-    kept = kept_pictures.of_report(ctx.root, found.held, report_id)
+    kept = waiting_descriptions.shown(ctx.root, found.held, report_id)
     _with_pictures(note, kept)
     part_pictures.refuse_unless_left_out(ctx.root)
     folder = part_pictures.PartPictures(ctx.root, report.exploration, report.slug).rel
