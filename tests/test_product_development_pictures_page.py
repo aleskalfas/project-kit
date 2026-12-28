@@ -183,7 +183,7 @@ def articles(root: Any) -> dict[str, Any]:
 def small(root: Any) -> dict[str, Any]:
     """Each kept picture as it stands small on top, by the code of the card it leads to, in the
     page's order."""
-    [top] = [tag for tag in root.all() if tag.name == "ul" and tag.get("class") == "all"]
+    [top] = [tag for tag in root.all() if tag.name == "ul" and tag.get("class") == "pictures-tiles"]
     return {tag.get("href").removeprefix("#"): tag for tag in top.all() if tag.name == "a"}
 
 

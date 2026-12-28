@@ -124,6 +124,15 @@ def test_both_pages_that_only_show_stand_on_the_base(pages: dict[str, str], name
     assert shown == {*SHARED, name}
 
 
+@pytest.mark.parametrize("name", ["pictures"])
+def test_a_page_that_has_moved_holds_no_look_but_the_shared_ones_and_its_own(
+    pages: dict[str, str], name: str
+) -> None:
+    assert name in OWN
+    held = "".join(_read(file) for file in (*SHARED.values(), OWN[name]))
+    assert looks(pages[name]).lstrip("\n") == held
+
+
 @pytest.mark.parametrize("name", PAGES)
 def test_each_photos_data_stands_in_a_page_twice_at_the_most(
     pages: dict[str, str], name: str

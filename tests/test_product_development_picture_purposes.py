@@ -102,7 +102,7 @@ def purposes(line: Any) -> list[list[str]]:
     return [
         [each.words for each in tag.all() if each.name == "p"]
         for tag in line.all()
-        if "purpose" in looks(tag)
+        if "pictures-purpose" in looks(tag)
     ]
 
 
@@ -157,7 +157,7 @@ def test_what_a_thing_was_for_leads_nowhere_and_the_page_says_once_where_the_pas
     leads = {
         tag.get("href")
         for block in root.all()
-        if "purpose" in looks(block)
+        if "pictures-purpose" in looks(block)
         for tag in block.all()
         if tag.has("href")
     }

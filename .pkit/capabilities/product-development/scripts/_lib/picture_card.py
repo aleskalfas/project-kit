@@ -25,14 +25,23 @@ from _lib.page_text import link, picture_address, text
 from _lib.plain_text import capital
 from _lib.things_at_places import AtPlace
 
-#: How a picture is said to show what was looked for, and the name its look has in the style.
+
+def _state(words: str, look: str) -> str:
+    """The `words` in the page's own `look` for them."""
+    return f'<span class="pictures-state pictures-state-{look}">{words}</span>'
+
+
+#: How a picture is said to show what was looked for, or that nobody looked.
 _STATES = {
-    "clearly": ("Shows it clearly", "full"),
-    "in-part": ("Shows part of it", "part"),
-    kept_pictures.UNSEEN: ("Nobody looked at it", "warn"),
-    "not": ("Does not show it", "none"),
-    kept_pictures.REMOVED: ("Removed", "none"),
+    "clearly": _state("Shows it clearly", "full"),
+    "in-part": _state("Shows part of it", "part"),
+    kept_pictures.UNSEEN: page_base.warning("Nobody looked at it", "span"),
+    "not": page_base.note("Does not show it", "span"),
+    kept_pictures.REMOVED: page_base.note("Removed", "span"),
 }
+
+#: That what is told of a picture is by a new description, which waits.
+_AWAITS = _state("New description, waiting for your yes", "new")
 
 #: The most characters of a picture's short name.
 _NAMED = 60
@@ -42,27 +51,26 @@ _OPEN = 3
 
 _AGENT = "by the agent that looked"
 
-#: That what is told of a picture is by a new description, which waits.
-_AWAITS = '<span class="state new">New description, waiting for your yes</span>'
-
 
 def small(picture: Kept) -> str:
     """The picture small, leading to its card, with its name, its warning and its code."""
     shown = (
-        f'<img alt="" src="{picture_address(picture.kind, picture.file.image)}">'
+        '<img class="pictures-tile-image" alt="" '
+        f'src="{picture_address(picture.kind, picture.file.image)}">'
         if picture.file
-        else '<span class="gone">Not shown</span>'
+        else '<span class="pictures-tile-image pictures-tile-gone">Not shown</span>'
     )
     warned = (
-        '<span class="state warn">Words in it address whoever looks</span>'
+        page_base.warning("Words in it address whoever looks", "span")
         if picture.waits and picture.shown != kept_pictures.UNSEEN
         else ""
     )
     return (
-        f'<li><a href="#{picture.code}">{shown}<span class="about">'
-        f'<b dir="auto">{escape(_name(picture))}</b>{_state(picture)}{warned}'
-        f"{_awaits(picture)}{_which(picture)}"
-        f'<span class="code">{picture.code}</span></span></a></li>'
+        f'<li><a class="pictures-tile" href="#{picture.code}">{shown}'
+        '<span class="pictures-tile-about">'
+        f'<b class="pictures-tile-name" dir="auto">{escape(_name(picture))}</b>'
+        f"{_STATES[picture.shown]}{warned}{_awaits(picture)}{_which(picture)}"
+        f"{page_base.note(picture.code, 'span')}</span></a></li>"
     )
 
 
@@ -72,15 +80,16 @@ def card(picture: Kept, folder: str, told: Sequence[str], shown: Sequence[AtPlac
     by = "named from what an agent saw" if picture.seen else "named from its page's words"
     named = "named by the agent that looked" if picture.title else by
     under = (
-        f'<p class="states"><span class="code">{picture.code}</span>{_state(picture)}'
-        f"{_awaits(picture)}{page_base.note(named, 'span')}</p>{_shows(picture)}"
+        f'<p class="pictures-states">{page_base.note(picture.code, "span")}'
+        f"{_STATES[picture.shown]}{_awaits(picture)}{page_base.note(named, 'span')}</p>"
+        f"{_shows(picture)}"
     )
     source = page_base.note(
         f"From {_words(picture.page)}. {escape(picture.licence.what)}: {_words(picture.licence)}."
     )
     said = (
         f"{_told(told)}{_things(picture, shown)}{_against(picture)}{source}"
-        f'<div class="all-said">{_all(picture.said)}</div>'
+        f'<div class="pictures-details">{_all(picture.said)}</div>'
     )
     way = quote(posixpath.relpath(picture.file.rel, folder)) if picture.file else ""
     return picture_frame.of(
@@ -109,21 +118,16 @@ def _name(picture: Kept) -> str:
     return cut.rstrip(" ,;:.") + "\u2026"
 
 
-def _state(picture: Kept) -> str:
-    """How it shows what was looked for, or that nobody looked."""
-    words, look = _STATES[picture.shown]
-    return f'<span class="state {look}">{words}</span>'
-
-
 def _which(picture: Kept) -> str:
     """The models it shows by their names alone, or that they are not said, or nobody was asked,
     where its product has any."""
     if picture.of is None:
         return ""
-    asked = "which model: " if not picture.of.asked else ""
-    words = picture.of.missing or "; ".join(picture.of.names)
-    look = " none" if picture.of.missing else ""
-    return f'<span class="which{look}" dir="auto">{escape(capital(asked + words))}</span>'
+    if picture.of.missing:
+        asked = "" if picture.of.asked else "which model: "
+        return page_base.note(escape(capital(asked + picture.of.missing)), "span")
+    words = escape(capital("; ".join(picture.of.names)))
+    return f'<span class="pictures-tile-models" dir="auto">{words}</span>'
 
 
 def _shows(picture: Kept) -> str:
@@ -131,7 +135,10 @@ def _shows(picture: Kept) -> str:
     if picture.models is None:
         return ""
     what, words = picture.models.what, picture.models.words
-    return f'<p class="which" dir="auto"><b>{escape(what)}:</b> {escape(words)}</p>'
+    return (
+        '<p class="pictures-models" dir="auto">'
+        f'<b class="pictures-models-what">{escape(what)}:</b> {escape(words)}</p>'
+    )
 
 
 def _awaits(picture: Kept) -> str:
@@ -175,7 +182,10 @@ def _against(picture: Kept) -> str:
 
 
 def _section(head: str, whose: str, body: str) -> str:
-    return f'<section><h3>{head} <span class="whose">{whose}</span></h3>{body}</section>'
+    return (
+        f'<section><h3 class="pictures-part-head">{head} '
+        f'<span class="pictures-whose">{whose}</span></h3>{body}</section>'
+    )
 
 
 def _all(said: Iterable[Said]) -> str:

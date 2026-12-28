@@ -83,6 +83,29 @@ def test_the_modules_the_base_of_the_pages_took_in_are_removed_where_they_are_th
         assert left == {"page_base.py", *(old if theirs else ())}
 
 
+@pytest.mark.parametrize(
+    ("opens", "stays"),
+    [
+        (":root{color-scheme:light;--ink:#1c2430;--soft:#5b6472}\n", False),
+        ("/* What the page of a report's pictures has of its own, over the base. */\n", False),
+        ("/* another's */\n", True),
+    ],
+)
+def test_the_old_style_of_the_page_of_pictures_is_removed_where_it_is_the_capabilitys(
+    tmp_path: Path, opens: str, stays: bool
+) -> None:
+    folder = tmp_path / ".pkit/capabilities/product-development/pictures"
+    folder.mkdir(parents=True)
+    for name in ("page.css", "places.css"):
+        (folder / name).write_text(f"{opens}.all{{color:#000}}\n", encoding="utf-8")
+
+    for _ in range(2):
+        upgraded(tmp_path, "0.2.0/004-the-page-of-pictures-moves-its-style.sh")
+
+        assert (folder / "page.css").exists() is stays
+        assert (folder / "places.css").exists()
+
+
 @pytest.mark.parametrize("theirs", [False, True])
 def test_the_old_styles_of_the_page_of_field_places_are_removed_where_they_are_the_capabilitys(
     tmp_path: Path, theirs: bool

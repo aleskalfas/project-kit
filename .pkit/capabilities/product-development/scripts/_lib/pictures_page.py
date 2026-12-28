@@ -76,9 +76,11 @@ def of(
     ]
     main: list[str] = []
     if kept:
-        main += ['<ul class="all">', *(picture_card.small(each) for each in kept), "</ul>"]
         main += [
-            '<div class="cards">',
+            '<ul class="pictures-tiles">',
+            *(picture_card.small(each) for each in kept),
+            "</ul>",
+            '<div class="pictures-cards">',
             *(
                 picture_card.card(each, folder, _told(note, each, pages), shown[each.code])
                 for each in kept
@@ -93,7 +95,7 @@ def of(
         "Looked for and not found", [text(each) for each in as_list(note.get(notes.NOT_FOUND))]
     )
     return page_base.shows(
-        f"Pictures: {question}", header, main, page_base.look("pictures/page.css")
+        f"Pictures: {question}", header, main, page_base.look("pages/pictures.css")
     )
 
 
@@ -153,7 +155,8 @@ def _spelled(address: str) -> str | None:
 def _listed(head: str, lines: Sequence[str]) -> list[str]:
     if not lines:
         return []
-    return [f"<h2>{head}</h2>", page_base.listed(lines, page_base.DOTS)]
+    held = page_base.listed(lines, page_base.DOTS)
+    return [f'<section class="pictures-after"><h2>{head}</h2>\n{held}</section>']
 
 
 def _linked(picture: Mapping[str, Any], pages: Mapping[str, str]) -> str:
