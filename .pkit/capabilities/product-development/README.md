@@ -137,6 +137,7 @@ pkit:
         - product-development:DEC-014#2
         - product-development:DEC-014#3
         - product-development:DEC-014#4
+        - product-development:DEC-014#5
         - COR-016
       artefact:
         - .pkit/cli/README.md#agent-runs
