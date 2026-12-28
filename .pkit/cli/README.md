@@ -31,6 +31,8 @@ pkit:
         - src/project_kit/settings_consolidate.py
         - src/project_kit/workspace.py
         - src/project_kit/workspace_remove.py
+        - src/project_kit/workspace_add.py
+        - src/project_kit/local_folder.py
         - src/project_kit/visibility.py
         - src/project_kit/versioning.py
         - src/project_kit/status.py
@@ -243,6 +245,7 @@ pkit:
         - "ADR-116#6"
         - COR-078
         - ADR-121
+        - "ADR-127#4"
       artefact:
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#an-undefined-category
@@ -453,6 +456,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   # or: brew install uv
 | `scratchpad reported <slug> <ref>...` | manually stamp an active note as sent through the report channel: move to lazily-created `reported/`, append `reported`/`reported_to`/`reported_hash` frontmatter (per COR-043; the automatic stamp happens on a successful `report` post — this gesture covers URL-first posts and retroactive marking). Refs are `owner/repo#N` or GitHub issue URLs (normalised) | yes | yes — appends refs to an already-reported note; duplicate refs are a no-op |
 | `scratchpad list` | list notes by state; reported notes resolve their refs' upstream state **live** via `gh` (pull-only, never stored; offline degrades to `state unknown`), flag divergence from the stamped hash (`modified since reported`), and print a retire prompt when every ref is closed — never auto-retiring (per COR-043) | no | yes (read-only) |
 | `workspace remove <path>... [--dry-run]` | remove each path from the agent workspace, `.agent-workspace/` at the checkout's root: a file, a link, or a folder with everything in it. Every path is tested first, and one refused path refuses the call, which then removes nothing (ADR-060 point 10; see "Workspace commands") | yes (`--dry-run`: no) | yes — a path already gone refuses nothing |
+| `workspace add <name> [--path <path>] [--json]` | make a Task's working tree at the default branch's tip, detached, in `.pkit-local/trees/<name>` of the main checkout or at `--path`, after the clone's unattended cleanup (ADR-127 point 4; see "Workspace commands") | yes | no — it refuses a place that is taken |
 | `workspace usage [--json]` | what the clone's worktrees and agent workspaces take, largest first: each worktree with its branch, the branch's state, size, age, whether its work merged and what keeps it; each workspace entry; each parked copy; the total against `cleanup.space-limit`; the consents and the clone's mark (ADR-121 point 1; see "Workspace commands") | no — it records the listing and the measurement in the common git directory | yes |
 | `workspace clean [<item> [--set-aside <keep>]...]... [--delete-branch <branch>]... [--unattended] [--json]` | remove finished worktrees, worktrees untouched for 14 days and workspace entries untouched for 14 days: with no item, list them and remove nothing; with items, remove each as named; with `--unattended`, what the project's standing consents cover. A worktree is parked in git first (ADR-121 points 5 to 9; see "Workspace commands") | yes | yes — a run removes only what still qualifies |
 | `workspace restore <name> [--at <time>] [--path <path>] [--json]` | bring back a removed worktree from its parked copy, its staged and unstaged work and its parked runtime files with it (ADR-121 point 11) | yes | no — it refuses a path that is taken |
@@ -602,7 +606,8 @@ Runs first install in this order, inside the backbone's two recorded states, the
 2. **Seed** — every seed path is written with its template content ([the lifecycle reference's upgrade flow, "Seed paths"](../lifecycle/upgrade-flow.md#seed-paths)).
 3. **Merge** — every declared merge target is merged with its core baseline (per COR-002's two-tier contract).
 4. **Agent workspace** — creates `.agent-workspace/` at the project root and adds the line `/.agent-workspace/` to the repository's local exclude file, `<git common dir>/info/exclude`, so the intermediate files agents keep there never reach a commit (the workspace rule in `rules/core.md`; the permission model grants the folder to every agent — see `.pkit/permissions/README.md`, "The agent workspace"). The exclude file belongs to the clone and is never committed, so it is not one of the merged fixed-path files of COR-002: the entry is appended directly, no other line is touched, and a line already naming the folder (with or without the leading `/` or trailing `/`) counts as present. Because the entry goes in the *common* git directory, one line covers every worktree of the clone, each at its own root. Outside a git repository the folder is created and the exclusion skipped with a note. A symlink where the folder belongs is refused, never adopted: the permission grant would follow it to wherever it points. The local exclude covers this clone only. The project's committed `.gitignore` is the adopter's file, which pkit never writes (ADR-009; `rules/core.md`, the rule that fixed-path config files change only through the merge primitive), so `init`'s closing next steps recommend adding `/.agent-workspace/` there — the line that covers every clone, including one that never runs `init` or `sync`; skip it when keeping pkit private (`pkit visibility private`).
-5. **Query-command environments** — for every command a registered component declares with `query-contract: true` whose script carries inline script metadata, resolves the script's environment once, online, into uv's cache (`uv sync --script`, which never runs the script), so the command answers when `pkit validate` runs it offline. One line per command: `provisioned`, `unchanged … already provisioned`, `skipped … nothing to provision`, or `warning … not provisioned` with uv's reason — a warning, never a failure, so `init` and `sync` work offline. The lifecycle reference's manifest schema, "How dependencies are provisioned before an offline run" is the reference.
+5. **Local folder** — creates `.pkit-local/` in the clone's main checkout, with a `.gitignore` of its own that ignores everything in it, itself included. It holds the working trees `workspace add` makes ([ADR-127](../../tech-docs/architecture/decisions/ADR-127-cleanup-and-trees.md) point 4). The step refuses the folder where it is a link, git tracks any of it, or another account can write it: a `refused` line says what to mend, nothing is written there, and the install goes on. From a linked worktree, and around a bare repository, it creates none and says so.
+6. **Query-command environments** — for every command a registered component declares with `query-contract: true` whose script carries inline script metadata, resolves the script's environment once, online, into uv's cache (`uv sync --script`, which never runs the script), so the command answers when `pkit validate` runs it offline. One line per command: `provisioned`, `unchanged … already provisioned`, `skipped … nothing to provision`, or `warning … not provisioned` with uv's reason — a warning, never a failure, so `init` and `sync` work offline. The lifecycle reference's manifest schema, "How dependencies are provisioned before an offline run" is the reference.
 
 **Announce-and-confirm gate (issue #780).** `init` does not install silently at whatever the resolver picks — the target can be a git root or install-marked ancestor well above where you are standing. Before installing it:
 
@@ -645,7 +650,9 @@ Reconciles your project at the release it records, and moves no version ([COR-05
 
 **Agent workspace.** Sync runs the same workspace step as `init` (step 4 above) — self-host included — so a project installed before the workspace existed, or one whose folder or exclude entry has gone missing, gets them back. It creates only what is missing and reports each part `unchanged` otherwise.
 
-**Query-command environments.** Sync runs the same provisioning step as `init` (step 5 above) — self-host included, after the copy — so a fresh clone, a CI runner, or a project whose capability just gained a query command is ready for an offline `pkit validate`. A command that already resolves offline is reported `unchanged … already provisioned` and nothing is fetched; one that cannot be provisioned is a warning and the sync still completes. Run `pkit sync` on checkout in a pipeline, before its gate, with the pkit the project records ("In a pipeline" below).
+**Local folder.** Sync runs the same step for `.pkit-local/` as `init` (step 5 above), self-host included, and puts its `.gitignore` right where it was changed.
+
+**Query-command environments.** Sync runs the same provisioning step as `init` (step 6 above) — self-host included, after the copy — so a fresh clone, a CI runner, or a project whose capability just gained a query command is ready for an offline `pkit validate`. A command that already resolves offline is reported `unchanged … already provisioned` and nothing is fetched; one that cannot be provisioned is a warning and the sync still completes. Run `pkit sync` on checkout in a pipeline, before its gate, with the pkit the project records ("In a pipeline" below).
 
 **Capabilities.** Sync copies a capability only where the running pkit ships it at the version your project records, and reads every capability's record before it copies anything ([the lifecycle README, "The downgrade guard on capability refresh"](../lifecycle/README.md#the-downgrade-guard-on-capability-refresh) and ["Where a capability's manifest lives"](../lifecycle/manifest.md#where-a-capabilitys-manifest-lives)). Each capability prints one line:
 
@@ -1671,6 +1678,21 @@ Removes each path from the agent workspace: a file, a link, or a folder with eve
 - **Exit status:** `0` when every path given is gone, `1` when the call is refused or a removal stopped partway, `2` on a usage error. An I/O error partway through a folder can leave it partly removed, and the command says so.
 
 The permission model decides it as it decides every `pkit` command. It runs with no prompt wherever a profile grants the `kit` privilege, and `read-only` denies it. The workspace privilege covers no shell command, this one included.
+
+### `workspace add <name> [--path <path>] [--json]`
+
+Makes a Task's working tree, such as `pkit workspace add 412`, in `.pkit-local/trees/412` ([ADR-127](../../tech-docs/architecture/decisions/ADR-127-cleanup-and-trees.md) point 4). A session that starts several Tasks at once makes one for each.
+
+- **In order:** it runs the unattended cleanup, as `workspace clean --unattended` does; it fetches the default branch from the remote it is read from; and it makes the tree at the commit fetched, with no branch checked out. A cleanup that fails, or removes nothing, is said and stops nothing.
+- **The tip is the host's.** Where the fetch fails, or does not end within 5 minutes, it makes no tree. A clone with no remote gets the tree at its own default branch, and is told so.
+- **Where the tree lies:** in the main checkout's `.pkit-local/trees/`, whichever checkout the command runs in, or at `--path`, read against the directory it runs in. A place already taken is refused. Around a bare repository, or from a linked worktree of a clone whose git folder lies apart from its checkout, there is no main checkout to hold it, so it asks for `--path`.
+- **The name** is one folder's name: letters, digits, `.`, `_` and `-`, starting with a letter or a digit. The cleanup lists the tree by the name git registers, the last part of its path. Where another tree holds that name, git picks a new one, and the command says which.
+- **`.pkit-local/`** is completed where it is missing, and refused where it, its `trees/` or its `.gitignore` is a link, git tracks any of it, or another account can write it.
+- **Inside a Linux sandbox** it refuses, and names the command to run in your own terminal. There the cleanup could not see the programs that work in other trees, and git could not write the whole clone. It tells a sandbox by the variable `SANDBOX_RUNTIME`, which the sandbox Claude Code uses sets, or by `bwrap` as the first process.
+- **Output:** the cleanup's lines and the warnings go to standard error, and the tree's place and commit to standard output. With `--json`, one document: `schema_version`, `added` (the tree's path), `commit`, `tip_of` and `registered`; or, when refused, `added: null` and `refused`, why.
+- **Exit status:** `0` when made; `1` when refused, with no tree made; `2` on a usage error.
+
+The cross-repository guard runs before the command changes anything, and takes no confirmation with the call.
 
 ### `workspace usage [--json]`
 
