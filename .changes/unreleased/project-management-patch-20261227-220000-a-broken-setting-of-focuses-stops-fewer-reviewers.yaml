@@ -1,0 +1,13 @@
+component: project-management
+kind: patch
+custom:
+  category: Fixed
+body: >
+  Where the default branch's `review.agents.focuses` as a whole cannot be read, such as
+  `focuses: 5`, `review-pr` no longer stops every reviewer. A reviewer that has focuses
+  from its capability, or in the change's own list, does not run, and the others give
+  their verdicts, with a warning that names the setting. So the change that mends it
+  lands with an override for those reviewers alone. The configuration's schema now
+  accepts an empty `focuses:`, which the review already read as nothing set. The
+  messages about the default branch's copy lose a stray comma, and a focus whose name is
+  only spaces is said to have an empty name.

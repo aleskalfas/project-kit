@@ -1,0 +1,7 @@
+component: visual-communication
+kind: none
+body: >
+  Internal. DEC-070 and DEC-079 say, as COR-082 decides, that a change that
+  widens what an agent may run or write waits for a person at its merge, save
+  where the person's stops are off. Nothing reads that setting yet, and
+  nothing you run changes.

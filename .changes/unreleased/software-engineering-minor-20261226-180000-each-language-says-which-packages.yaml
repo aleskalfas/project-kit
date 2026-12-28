@@ -4,7 +4,7 @@ custom:
   category: Added
 requires_backbone: release
 body: >
-  The two things the coming check of libraries asks have their forms (DEC-016
+  The two things the check of libraries asks have their forms (DEC-016
   point 3, #4137). A bundle of `pkit::code-checks:bundles` may answer a new
   request, `ask: dependencies`, with no network: the packages the project's
   files declare and lock, where each comes from, those its check tools and tests
@@ -12,6 +12,5 @@ body: >
   floor's check never makes it, so no bundle changes. A new slot,
   `pkit::code-checks:registries`, takes a command for each language that reads
   registries, download counts and lists of known vulnerabilities over the
-  network. It refuses an entry that names a project's own file. Nothing asks
-  either yet. The slot needs the backbone this release ships, which reads a
+  network. It refuses an entry that names a project's own file. The slot needs the backbone this release ships, which reads a
   slot's acceptance of commands that read over the network.

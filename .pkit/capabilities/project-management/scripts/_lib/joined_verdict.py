@@ -16,7 +16,9 @@ reading's verdict and its findings word for word, under a heading of its own
     - [block] …
 
 The heading names the reading's focus, where it has one
-([project-management:DEC-107-focus-of-each-reading] point 3).
+([project-management:DEC-107-focus-of-each-reading] point 3). A reviewer's only reading
+takes a heading too where it has a focus, and is otherwise posted as it stands
+([project-management:DEC-108-project-sets-the-focuses] point 4).
 
 What a reading's text leaves open, such as a fenced block, is closed after it, so the
 comment read whole gives the findings each reading read alone gives.
@@ -90,9 +92,9 @@ class Joined:
 
 def join(readings: Sequence[Given]) -> Joined:
     """The one verdict `readings`, a reviewer's readings in order, make. A single
-    reading's is its own, as it gave it."""
+    reading's is its own, as it gave it, under the name of its focus if it has one."""
     if len(readings) == 1:
-        return Joined(readings[0].token, readings[0].text)
+        return _alone(readings[0])
     of = len(readings)
     missing = [str(number) for number, one in enumerate(readings, 1) if one.missing]
     parts = [f"The reviewer read this change {of} times, no reading shown another's findings."]
@@ -108,6 +110,14 @@ def join(readings: Sequence[Given]) -> Joined:
         parts.append(INCOMPLETE_MARKER)
         return Joined(CHANGES_REQUESTED, "\n\n".join(parts), incomplete)
     return Joined(None, "\n\n".join(parts), incomplete)
+
+
+def _alone(one: Given) -> Joined:
+    """The verdict of a reviewer's only reading."""
+    if one.token is None or not one.focus:
+        return Joined(one.token, one.text)
+    heading = reading_heading(1, 1, one.token, one.focus)
+    return Joined(one.token, f"{heading}\n\n{one.text.strip()}")
 
 
 def _section(number: int, of: int, one: Given) -> list[str]:

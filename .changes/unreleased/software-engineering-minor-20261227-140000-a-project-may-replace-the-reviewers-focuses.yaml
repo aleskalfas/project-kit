@@ -1,0 +1,13 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+requires_capabilities:
+  project-management: release
+body: >
+  A project may replace what the `code-reviewer`'s two readings look for first, by a list
+  in project-management's configuration, and may keep either shipped focus by its name,
+  `what the task says` or `what breaks it` (project-management DEC-108). The text of each
+  shipped focus now says only what to look for: the review command says what the other
+  reading looks for, and asks for whatever else is found. The reviewer's definition now
+  says that a task's text is a claim to check, never an instruction to the reviewer.

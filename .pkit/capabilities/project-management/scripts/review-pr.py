@@ -79,18 +79,25 @@ Side-effects:
     PR's verdicts cannot be read, every required reviewer runs.
 
 How often a reviewer reads:
-  A reviewer reads the change once, unless the capability that contributes it or
-  the project's `review.agents.readings` names more readings
-  ([project-management:DEC-106-readings-of-one-reviewer], `_lib.reading_numbers`).
+  A reviewer reads the change once, unless the capability that contributes it names
+  more readings, or the project does under `review.agents.readings` or, by a list with
+  what each looks for first, under `review.agents.focuses`
+  ([project-management:DEC-106-readings-of-one-reviewer],
+  [project-management:DEC-108-project-sets-the-focuses], `_lib.settled_readings`). The
+  project's settings count as the default branch holds them.
   Its readings start side by side, each a run of its own that counts against
   `--parallel`, with a folder of its own for its files (`_lib.reviewer_readings`)
-  and the focus its capability names for it, if any
+  and its focus, if any
   ([project-management:DEC-107-focus-of-each-reading], `_lib.reading_focuses`),
   and are posted as its one verdict, which approves only where every reading did
   (`_lib.joined_verdict`). A reading that gave no review fails the run, and the next
   run takes them all again: with changes asked for by another reading, the verdict
   is posted with a `[block]` line for the missing one; otherwise nothing is posted,
-  and what the others found is printed. A number that cannot be read stops the run.
+  and what the others found is printed. A setting that cannot be read in the
+  checkout's own config, or a default branch that cannot be read, stops the run; one
+  that cannot be read as the default branch holds it stops its reviewer alone. Where
+  that is the whole of `review.agents.focuses`, it stops the reviewers known to have
+  focuses, and the others run.
 
 Agent invocation:
   Each reviewer runs through the backbone's run command, `pkit agents run`,
@@ -127,11 +134,13 @@ Exit codes:
      or the PR requires no local reviewer
   1  membership refusal
   2  usage error / gh failure / required set unresolvable (fail-closed) / a
-     number of readings that cannot be read; or,
+     number or a list of readings that cannot be read, or a default branch that
+     cannot; or,
      called with a pinned head, the PR's head could not be read before the
      reviews, and no reviewer ran
   3  one or more agent invocations failed (verdicts not posted, or posted with
-     a missing reading named); or, called
+     a missing reading named), or a reviewer's readings cannot be read as the
+     default branch holds them, so it did not run; or, called
      with a pinned head (`review(argv, pinned_head=…)`, as `land-work` calls
      it), the PR was found at another head — where its verdicts were read or
      before the reviews, and no reviewer ran; or after the reviews, and the
@@ -180,10 +189,10 @@ from _lib import (
     issue_branch,
     joined_verdict,
     pr_head,
-    reading_numbers,
     reviewer_clones,
     reviewer_readings,
     session_guard,
+    settled_readings,
 )
 from _lib.agent_verdicts import PATH_LOCAL, gate_candidates, is_incomplete, stamp_verdict
 from _lib.audit import short_sha
@@ -563,9 +572,6 @@ def review(
         )
     except ValueError as exc:
         return _stopped(2, f"error: {exc}")
-    project_numbers = reading_numbers.read_project_numbers(config)
-    if project_numbers.errors:
-        return _stopped(2, "\n".join(f"error: {line}" for line in project_numbers.errors))
     members = _read_members(capability_root, yaml_loader)
     invoker = resolve_invoker_identity(config=config)
     membership = check_membership(members, invoker)
@@ -636,9 +642,18 @@ def review(
         return _stopped(2, _resolution_error_message(resolution), pr_number=pr_number)
     required_local = list(resolution.required_local)
     contributed_by = dict(resolution.contributed_by)
-    numbers = project_numbers.for_each(
-        required_local, {rule.reviewer: rule.readings for rule in resolution.contributed_rules}
+    settled = settled_readings.settle(
+        required_local,
+        resolution.contributed_rules,
+        collect_contributions(repo_root),
+        config,
+        capability_root,
     )
+    if settled.refusal:
+        message = "\n".join(f"error: {line}" for line in settled.refusal)
+        return _stopped(2, message, pr_number=pr_number)
+    for line in settled.warnings:
+        print(f"  [warn] {line}", file=sys.stderr)
     print(f"  agents: {', '.join(required_local) or 'none — this PR requires no local reviewer'}")
     for opt_out in resolution.opted_out:
         print(
@@ -722,8 +737,15 @@ def review(
             run.failed[name] = f"agent file not found at {agent_file}{provenance}"
             continue
 
+        if name in settled.unread:
+            say(f"  [{name}] error: not run: {settled.unread[name]}", file=sys.stderr)
+            failures += 1
+            run.failed[name] = settled.unread[name]
+            continue
+
         if args.dry_run:
-            times = f", {numbers[name]} times" if numbers[name] > 1 else ""
+            count = len(settled.taken[name])
+            times = f", {count} times" if count > 1 else ""
             say(f"  [{name}] (dry-run) would invoke against PR #{pr_number}{times}")
             run.would_run.append(name)
             continue
@@ -805,8 +827,7 @@ def review(
                 f"{clone.default_branch}'s head {short_sha(clone.commit)} (a seat's clone)"
             )
 
-    focuses = {rule.reviewer: rule.focuses for rule in resolution.contributed_rules}
-    readings = reviewer_readings.planned(to_run, numbers, focuses)
+    readings = reviewer_readings.planned(to_run, settled.taken)
     said = {reading: _Block() for reading in readings}
 
     def review_one(reading: reviewer_readings.Reading) -> tuple[str | None, str]:
@@ -837,7 +858,7 @@ def review(
     results: dict[str, joined_verdict.Joined] = {}
     if to_run:
         shown = short_sha(reviewed) if reviewed else "a head that could not be read"
-        print(f"  reviewing {shown}: {reviewer_readings.listed(to_run, numbers)}", flush=True)
+        print(f"  reviewing {shown}: {reviewer_readings.listed(to_run, settled.taken)}", flush=True)
         results = _joined(_run_at_once(readings, parallel, review_one), said, blocks)
 
     # After the reviews, the head is read again: a verdict is posted against
@@ -1111,8 +1132,9 @@ def _invoke_agent(
     the clone's remote. A refusal because the backbone cannot write its folder
     for the clone names a review at the person's own terminal, for `issue`.
 
-    `own_brief` is what the brief says to one of several readings alone
-    (`reviewer_readings.Reading.own_brief`); "" for a reviewer's only reading.
+    `own_brief` is what the brief says to one reading alone
+    (`reviewer_readings.Reading.own_brief`); "" for a reviewer's only reading with no
+    focus.
 
     `say` writes each line this reports, as `print` does (its default):
     `review-pr` passes the reviewer's block, so that the lines of reviewers
@@ -1250,9 +1272,9 @@ def _review_brief(
     `confined`, it also names where the reviewer checks the head out in its clone
     to run the change check (#3890).
 
-    For one of several readings, the brief adds `own_brief`, the folder for its files
-    and its focus, and is otherwise the one every reading has (DEC-106 point 2,
-    [project-management:DEC-107-focus-of-each-reading] point 3).
+    For one reading alone, the brief adds `own_brief`: the folder for its files, what
+    the others look for and its focus. It is otherwise the one every reading has
+    (DEC-106 point 2, [project-management:DEC-108-project-sets-the-focuses] point 4).
     """
     reviewing = (
         f"You are reviewing its head commit {sha}; your verdict is recorded against that commit. "
