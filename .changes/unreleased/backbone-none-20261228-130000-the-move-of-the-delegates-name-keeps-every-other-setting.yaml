@@ -1,0 +1,7 @@
+component: backbone
+kind: none
+body: >
+  Internal. The 3.0.0 upgrade's move of the delegate's name, which no release
+  has shipped yet, takes out the whole `friction` block only where the name is
+  all it holds. Where no exact edit fits, it writes nothing and names the edit
+  to make by hand (#4231).
