@@ -211,8 +211,10 @@ def test_a_model_replaced_is_told_as_what_takes_its_place_and_one_gone_is_pointe
 
 def test_the_draft_the_help_gives_is_one_the_command_takes(here: World) -> None:
     given = pd.SCRIPT["place_draft"].parser().epilog
-    start = given.index("used-things:\n  - name: Pressing the water")
-    handed = "name: The bar\n" + given[start : given.index("\n\nAnother name")]
+    _, found, rest = given.partition("used-things:\n  - name: Pressing the water")
+    assert found, "the help shows a control with its pieces"
+    shown_there, _, _ = rest.partition("\n\n")
+    handed = f"name: The bar\n{found}{shown_there}\n"
     done = here.run("place_draft", PRODUCT, "--slug", "bar", given=handed)
     assert done.code == 0, done.err
     assert "- not found  (of: Faema E61)" in said(done.out)
@@ -330,8 +332,10 @@ def test_a_piece_that_says_what_its_control_at_another_place_says_is_pointed_out
 ) -> None:
     pressed = said_of("It pressed the water through the coffee.", "e61-manual", FAEMA)
     done = drafted(here, {"used-things": [{"number": 1, "purpose": [pressed]}]}, TILL)
-    [told] = _twice(done.out)
-    assert "of Pressing the water, and what it was for, of its piece The pump" in told
+    alike = (
+        "perhaps said twice: what it was for, of Pressing the water, and what it was for, of its"
+    )
+    assert [line.startswith(f"{alike} piece The pump.") for line in _twice(done.out)] == [True]
 
 
 # --- refused -------------------------------------------------------------------------------------
@@ -468,8 +472,8 @@ def test_a_thing_set_aside_for_one_not_committed_says_that_its_place_waits(here:
     GitRepo.init(here.root)
     words = ("--why", "It is the pump", "--replaced-by", PUMP)
     out = ok(here, "place_set_aside", LEVER, *words, DECIDED)
-    [line] = [each for each in said(out) if f"together with `{TILL_FILE}`" in each]
-    assert line.endswith("The pump.")
+    waits = f"Not to commit yet, or only together with `{TILL_FILE}`: `{PLACE_FILE}`"
+    assert f"{waits}, which names what no commit holds yet: The pump." in said(out)
 
 
 # --- a product without models --------------------------------------------------------------------
