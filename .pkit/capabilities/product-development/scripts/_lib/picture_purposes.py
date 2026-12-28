@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from _lib import statement_markup
+from _lib import page_base, statement_markup
 from _lib.field_places import PURPOSE
 from _lib.page_text import line
 from _lib.things_at_places import AtPlace
@@ -21,11 +21,6 @@ def of(name: str, shown: Sequence[AtPlace]) -> str:
 
 def _purpose(name: str, at: AtPlace) -> str:
     part = at.thing.parts[PURPOSE]
-    told = statement_markup.listed(
-        f"<li>{statement_markup.words(each)}"
-        f'<p class="soft">{statement_markup.counted(each.sources)}</p></li>'
-        for each in part.holds
-    )
+    told = statement_markup.listed(map(statement_markup.counted_entry, part.holds))
     said = statement_markup.held(part, told if part.holds else "")
-    asked = line(at.asks(name))
-    return f'<div class="purpose"><p class="soft" dir="auto">{asked}</p>{said}</div>'
+    return f'<div class="purpose">{page_base.note(line(at.asks(name)))}{said}</div>'

@@ -61,3 +61,23 @@ def test_the_module_that_wrote_the_explorers_page_is_removed_where_it_is_the_cap
 
         assert (lib / "explorer_file.py").exists() is stays
         assert (lib / "person_page.py").exists()
+
+
+@pytest.mark.parametrize("theirs", [False, True])
+def test_the_modules_the_base_of_the_pages_took_in_are_removed_where_they_are_the_capabilitys(
+    tmp_path: Path, theirs: bool
+) -> None:
+    lib = library(tmp_path)
+    old = {
+        "still_page.py": '"""A page built for the person that only shows (DEC-010 point 6)."""\n',
+        "picture_thing_lines.py": '"""The things an agent named in a field picture."""\n',
+    }
+    for name, held in old.items():
+        (lib / name).write_text("# another's\n" if theirs else held, encoding="utf-8")
+    (lib / "page_base.py").write_text("# the new one\n", encoding="utf-8")
+
+    for _ in range(2):
+        upgraded(tmp_path, "0.2.0/003-one-base-for-the-pages.sh")
+
+        left = {each.name for each in lib.iterdir()}
+        assert left == {"page_base.py", *(old if theirs else ())}

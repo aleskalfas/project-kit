@@ -11,6 +11,7 @@ from _lib import (
     field_places,
     models_beside,
     of_no_compared_model,
+    page_base,
     statement_markup,
     thing_markup,
 )
@@ -45,9 +46,8 @@ def of(control: Control, compared: Sequence[Compared], pictures: Mapping[str, Pl
 
 def _kept_at(thing: ThingCompared) -> str:
     """The way to the card of the thing at its place."""
-    return (
-        f'<p class="soft">At <a href="#{text(thing.thing.id)}"><bdi>{line(thing.place.name)}</bdi>'
-        "</a></p>"
+    return page_base.note(
+        f'At <a href="#{text(thing.thing.id)}"><bdi>{line(thing.place.name)}</bdi></a>'
     )
 
 
@@ -75,7 +75,7 @@ def _piece(
             if piece.gone == SET_ASIDE
             else "The product does not hold it, so nothing is known of it."
         )
-        return f'<div class="piece">{head}<p class="state warn">{why}</p></div>'
+        return f'<div class="piece">{head}{page_base.warning(why)}</div>'
     elsewhere = _kept_at(found) if found.place.id != control.whole.place.id else ""
     return (
         f'<div class="piece">{head}{elsewhere}{thing_markup.names(found.thing)}{_general(found)}'
@@ -94,7 +94,7 @@ def _general(piece: ThingCompared) -> str:
         of_none = (*purpose.said.not_said, *purpose.said.not_asked, *others)
         said = statement_markup.statements(of_none) if of_none else ""
     what = line(field_places.SAID[_PURPOSE])
-    return f"<dl><div><dt>{what}</dt><dd>{said}</dd></div></dl>" if said else ""
+    return page_base.facts([page_base.fact(what, said)]) if said else ""
 
 
 def _whole(control: Control, compared: Sequence[Compared], pictures: Mapping[str, Placed]) -> str:
@@ -126,5 +126,5 @@ def _beside(
     shown = thing.thing.pictures
     needs_one = thing is not control.whole or not control.pieces
     none_at_all = needs_one and not shown.holds and shown.mark != field_places.DOES_NOT_APPLY
-    no_picture = f'<p class="soft">{_NO_PICTURE}</p>' if none_at_all else ""
+    no_picture = page_base.note(_NO_PICTURE) if none_at_all else ""
     return models_beside.of(thing, control, compared, pictures, keys) + no_picture

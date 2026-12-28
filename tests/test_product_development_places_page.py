@@ -252,8 +252,10 @@ def test_a_statement_counts_its_sources_and_those_with_no_passage_in_the_open(he
 
 def test_an_open_question_marks_its_guess_and_what_a_finding_claims(here: World) -> None:
     place = at(markup_of(here), PLACE)
-    [asked] = [tag for tag in those(place, "ul") if "questions" in tag.classes]
-    second, cup = (read(each) for each in asked.tags)
+    questions = [
+        tag for tag in those(place, "li") if read(tag).startswith(("What was", "How long"))
+    ]
+    second, cup = map(read, questions)
     assert second.startswith("What was the second lever for? A guess, nobody's statement")
     assert "It let the steam out Why: It sits by the boiler" in second
     assert cup.startswith("How long did one cup take? A finding claims it")
@@ -278,7 +280,7 @@ def test_what_is_set_aside_or_closed_is_folded_away_with_what_takes_its_place(he
         },
     )
     root = markup_of(here)
-    [of_the_place] = [tag for tag in those(at(root, PLACE), "details") if "past" in tag.classes]
+    [of_the_place] = [tag for tag in those(at(root, PLACE), "details") if "Set aside" in read(tag)]
     assert "The long handle Set aside: It is the brewing lever." in read(of_the_place)
     assert leads(of_the_place) == {"Brewing lever": f"#{LEVER}"}
     assert "Who called the orders? Answered" in read(of_the_place)

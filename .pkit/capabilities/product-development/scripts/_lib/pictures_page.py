@@ -3,7 +3,7 @@ point 6): each picture the report keeps small on top, those that show what was l
 leading to its card (`picture_card`); the pictures it links; and what was looked for and not found.
 What a thing in a picture was for it takes from the product's field places (DEC-012 point 6).
 
-It stands in the frame of the pages that only show (`still_page`), and every word on it is written
+It stands on the base as a page that only shows (`page_base`), and every word on it is written
 as text. The one thing on it that names a file is the link to a picture's own, by the way there from
 the page, which names no folder above the project."""
 
@@ -17,10 +17,10 @@ from _lib import (
     ids,
     kept_pictures,
     notes,
+    page_base,
     picture_card,
     picture_numbers,
     sentences,
-    still_page,
     web_address,
 )
 from _lib.kept_pictures import Kept
@@ -65,20 +65,26 @@ def of(
     }
     question = text(note.get("question"))
     header = [
-        f'<p class="soft">The pictures of the report {text(note.get("id"))}, saved on '
-        f"{text(note.get('on'))}</p>",
+        page_base.note(
+            f"The pictures of the report {text(note.get('id'))}, saved on {text(note.get('on'))}"
+        ),
         f'<h1 dir="auto">{question}</h1>',
-        f'<p class="soft">{_counted(kept)}{_DATA}{_numbers(kept)}</p>',
-        *([f'<p class="soft">{escape(_PURPOSES)}</p>'] if _says_a_purpose(kept, shown) else []),
+        page_base.note(f"{_counted(kept)}{_DATA}{_numbers(kept)}"),
+        *([page_base.note(escape(_PURPOSES))] if _says_a_purpose(kept, shown) else []),
         *_awaiting(kept),
-        f'<details class="soft"><summary>{_FOLDED}</summary><p>{escape(_ABOUT)}</p></details>',
+        page_base.fold(_FOLDED, page_base.note(escape(_ABOUT))),
     ]
     main: list[str] = []
     if kept:
         main += ['<ul class="all">', *(picture_card.small(each) for each in kept), "</ul>"]
-    main += [
-        picture_card.card(each, folder, _told(note, each, pages), shown[each.code]) for each in kept
-    ]
+        main += [
+            '<div class="cards">',
+            *(
+                picture_card.card(each, folder, _told(note, each, pages), shown[each.code])
+                for each in kept
+            ),
+            "</div>",
+        ]
     main += _listed(
         "Linked by their pages, and looked at by nobody",
         [_linked(each, pages) for each in kept_pictures.linked(note)],
@@ -86,7 +92,9 @@ def of(
     main += _listed(
         "Looked for and not found", [text(each) for each in as_list(note.get(notes.NOT_FOUND))]
     )
-    return still_page.of(f"Pictures: {question}", header, main)
+    return page_base.shows(
+        f"Pictures: {question}", header, main, page_base.look("pictures/page.css")
+    )
 
 
 def _counted(kept: Sequence[Kept]) -> str:
@@ -117,9 +125,12 @@ def _awaiting(kept: Sequence[Kept]) -> list[str]:
         return []
     which = "1 picture was" if many == 1 else f"{many} pictures were"
     return [
-        f'<p class="awaits">{which} looked at once more. What is said here of each so marked is '
-        f"new, and waits for your yes. Until then the report keeps what it said, which stands "
-        f"under its details.</p>"
+        page_base.notice(
+            f"{which} looked at once more. What is said here of each so marked is new, and waits "
+            "for your yes. Until then the report keeps what it said, which stands under its "
+            "details.",
+            page_base.KNOW,
+        )
     ]
 
 
@@ -142,7 +153,7 @@ def _spelled(address: str) -> str | None:
 def _listed(head: str, lines: Sequence[str]) -> list[str]:
     if not lines:
         return []
-    return [f"<h2>{head}</h2>", "<ul>", *(f'<li dir="auto">{line}</li>' for line in lines), "</ul>"]
+    return [f"<h2>{head}</h2>", page_base.listed(lines, page_base.DOTS)]
 
 
 def _linked(picture: Mapping[str, Any], pages: Mapping[str, str]) -> str:

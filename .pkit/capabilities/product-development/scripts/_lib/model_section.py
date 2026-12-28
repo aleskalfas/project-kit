@@ -13,6 +13,7 @@ from _lib import (
     field_models,
     field_places,
     known_at_model,
+    page_base,
     statement_markup,
 )
 from _lib.compared_models import Compared
@@ -34,12 +35,12 @@ def of(each: Compared, comparison: Comparison, pictures: Mapping[str, Placed]) -
         known_at_model.gaps,
     )
     known = f"<h4>Known only of related models</h4>{related}" if related else ""
+    kind = line(field_models.KINDS.get(model.kind, model.kind))
     none = "<p>Nothing else.</p>" if related else "<p>Nothing.</p>"
     return (
         f'<section class="board cell {each.look}" id="{text(each.id)}">'
         f'<h3 dir="auto">{line(model.name)}</h3>'
-        f'<p class="soft">{line(field_models.KINDS.get(model.kind, model.kind))}. '
-        f"Known over all controls: {comparison.counted(each.id)}.</p>"
+        f"{page_base.note(f'{kind}. Known over all controls: {comparison.counted(each.id)}.')}"
         f"{_ties(comparison.models, model)}{controls}"
         f"{known}<h4>Still missing, to build this model</h4>{missing or none}</section>"
     )
@@ -48,7 +49,7 @@ def of(each: Compared, comparison: Comparison, pictures: Mapping[str, Placed]) -
 def _ties(models: FieldModels, model: Model) -> str:
     """How it belongs with other models, whichever of the two the tie is kept at, with the
     sources."""
-    said = "".join(
+    said = [
         statement_markup.entry(
             f"<p><bdi>{line(one.name)}</bdi> {field_models.SAID_TIES.get(tie.tie, tie.tie)} "
             f"<bdi>{line(other.name)}</bdi>.</p>",
@@ -56,8 +57,8 @@ def _ties(models: FieldModels, model: Model) -> str:
         )
         for one, tie, other in _every_tie(models)
         if model.id in (one.id, other.id) and one.id != other.id
-    )
-    return f'<h4>How it belongs with others</h4><ul class="statements">{said}</ul>' if said else ""
+    ]
+    return f"<h4>How it belongs with others</h4>{statement_markup.listed(said)}" if said else ""
 
 
 def _every_tie(models: FieldModels) -> Iterator[tuple[Model, Tie, Model]]:
@@ -79,7 +80,7 @@ def _control(control: Control, each: Compared, pictures: Mapping[str, Placed]) -
             known += f"<h5>{number}. <bdi>{name}</bdi></h5>{said}" if said else ""
     return (
         f'<div class="by-control"><h4 class="part">{_way(control)}</h4>'
-        f'<p class="soft">{control.counted(each.id)}</p>'
+        f"{page_base.note(str(control.counted(each.id)))}"
         f"{known or '<p>Nothing is said of it here.</p>'}</div>"
     )
 

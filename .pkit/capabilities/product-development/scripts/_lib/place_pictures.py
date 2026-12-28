@@ -15,8 +15,9 @@ from dataclasses import dataclass
 from _lib import (
     ids,
     kept_pictures,
+    page_base,
+    picture_frame,
     picture_numbers,
-    picture_thing_lines,
     picture_things,
     things_at_places,
 )
@@ -24,6 +25,7 @@ from _lib.field_places import FieldPlace, Shown
 from _lib.kept_pictures import Kept
 from _lib.page_text import line, link, picture_address, text
 from _lib.picture_things import Thing
+from _lib.plain_text import capital
 from _lib.things_at_places import AtPlace
 
 
@@ -92,7 +94,7 @@ def whole(picture: Placed, shown: Shown, what: str, whose: str = "") -> str:
     says, and whose the picture is, folded away."""
     kept = picture.kept
     if kept is None or kept.file is None:
-        image = f'<span class="gone">Not shown: {text(_why_not_shown(kept))}</span>'
+        image = f'<span class="gone">Not shown: {text(picture_frame.why_not_shown(kept))}</span>'
     else:
         ratio = f"{kept.file.width}/{kept.file.height}"
         image = (
@@ -100,7 +102,7 @@ def whole(picture: Placed, shown: Shown, what: str, whose: str = "") -> str:
             f'style="--ratio:{ratio}"></span>'
         )
     rights = (
-        f"<details><summary>About this picture</summary><dl>{_rights(kept)}</dl></details>"
+        page_base.fold("About this picture", page_base.facts(_rights(kept)))
         if kept is not None
         else ""
     )
@@ -115,24 +117,29 @@ def card(picture: Placed) -> str:
     """The card of the picture, with the way back to each used thing it shows: from the line of what
     the agent named, or, where no line names it, from a list of its own."""
     kept = picture.kept
-    waits = f'<p class="waits" dir="auto">{line(kept.waits)}</p>' if kept and kept.waits else ""
     things = _things(picture, kept) if kept is not None else []
-    told = "".join(_told(f"{head}, by the agent that looked", held) for head, held in things)
-    return (
-        f'<article class="picture" id="{text(picture.id)}">\n'
-        f'<header><h3 dir="auto">{line(picture.title)}</h3>{_whence(picture)}{waits}</header>\n'
-        f"{_large(picture)}\n"
-        f"<dl>{told}{_unnamed(picture)}{_rights(kept) if kept is not None else ''}</dl>\n</article>"
+    told = [
+        *(page_base.fact(f"{head}, by the agent that looked", held) for head, held in things),
+        *_unnamed(picture),
+        *(_rights(kept) if kept is not None else ()),
+    ]
+    return picture_frame.of(
+        picture.id,
+        kept,
+        capital(picture.title),
+        page_base.facts(told),
+        level=3,
+        under=_whence(picture),
     )
 
 
 def _named_there(picture: Placed, shown: Shown) -> str:
     called = "; ".join(text(_called(picture.kept, each)) for each in shown.things)
-    return f'<span class="soft" dir="auto">An agent named there: {called}</span>'
+    return page_base.note(f"An agent named there: {called}", "span")
 
 
 def _warned(picture: Placed) -> str:
-    return "".join(f'<span class="state warn">{each}</span>' for each in _warnings(picture.kept))
+    return "".join(page_base.warning(each, "span") for each in _warnings(picture.kept))
 
 
 def _called(kept: Kept | None, name: str) -> str:
@@ -150,39 +157,36 @@ def _called(kept: Kept | None, name: str) -> str:
 def _things(picture: Placed, kept: Kept) -> list[tuple[str, str]]:
     """The things the agent named in what is `kept` of the picture, each leading back to the used
     thing it is."""
-    return picture_thing_lines.of(picture.id, kept, lambda each: _back(picture, each))
+    return picture_numbers.lists(picture.id, kept, lambda each: _back(picture, each))
 
 
 def _back(picture: Placed, thing: Thing) -> str:
     """The way from the line of `thing` to each used thing it is."""
     return "".join(
-        f'<p class="back" dir="auto"><a href="#{text(each.thing.id)}">'
-        f"{line(each.asks(thing.name))}</a></p>"
+        page_base.way(f"#{each.thing.id}", line(each.asks(thing.name)))
         for each in picture.shows
         if each.is_named(thing.name)
     )
 
 
-def _unnamed(picture: Placed) -> str:
+def _unnamed(picture: Placed) -> list[str]:
     """The used things the picture shows that no line on its card names, since no record holds it,
     nobody looked at it, or what the agent named there is not what the place says."""
     named = {each.name for each in picture.kept.things} if picture.kept is not None else set()
-    shows = "".join(
-        f'<li><a href="#{text(each.thing.id)}" dir="auto">{line(each.thing.name)}</a> '
-        f'<span class="soft" dir="auto">{line(each.place.name)}</span></li>'
+    shows = [
+        page_base.way(f"#{each.thing.id}", line(each.thing.name))
+        + page_base.note(line(each.place.name))
         for each in picture.shows
         if named.isdisjoint(each.names)
-    )
-    return _told("What it shows", f'<ul class="lines">{shows}</ul>') if shows else ""
-
-
-def _told(what: str, held: str) -> str:
-    return f"<div><dt>{what}</dt><dd>{held}</dd></div>"
+    ]
+    if not shows:
+        return []
+    return [page_base.fact("What it shows", page_base.listed(shows, page_base.LINES))]
 
 
 def _look(picture: Placed) -> str:
     """The name the picture's bytes have in the style."""
-    return f"shows-{picture.number}"
+    return f"places-shows-{picture.number}"
 
 
 def _warnings(kept: Kept | None) -> Sequence[str]:
@@ -201,28 +205,10 @@ def _whence(picture: Placed) -> str:
     """The picture's code and the report that keeps it, since each report numbers its own."""
     read = ids.read_picture(picture.id)
     of = f", of the report {text(read.report)}" if read is not None else ""
-    return f'<p class="soft">{text(picture.code)}{of}</p>'
+    return page_base.note(f"{text(picture.code)}{of}")
 
 
-def _large(picture: Placed) -> str:
-    """The picture itself, with a number for each thing whose place the agent gave, or why it is
-    not shown."""
-    kept = picture.kept
-    if kept is None or kept.file is None:
-        return f'<figure><p class="gone">Not shown: {text(_why_not_shown(kept))}</p></figure>'
-    in_its_place = text(kept.seen[0].words if kept.seen else kept.waits)
-    address = picture_address(kept.kind, kept.file.image)
-    image = f'<img alt="{in_its_place}" src="{address}">'
-    look = ' class="numbered"' if picture_numbers.any_of(kept.things) else ""
-    framed = picture_numbers.framed(picture.id, kept.file, kept.things, image)
-    return f"<figure{look}>{framed}</figure>"
-
-
-def _why_not_shown(kept: Kept | None) -> str:
-    return "no record holds it" if kept is None else kept.missing or ""
-
-
-def _rights(kept: Kept) -> str:
+def _rights(kept: Kept) -> list[str]:
     """Which models the picture shows, where its product has any, whose it is, and the page it is
     from."""
     page = kept.page
@@ -232,6 +218,4 @@ def _rights(kept: Kept) -> str:
         (kept.licence.what, line(kept.licence.words)),
         (page.what, link(page.address or "", page.words)),
     )
-    return "".join(
-        f'<div><dt>{text(what)}</dt><dd dir="auto">{words}</dd></div>' for what, words in told
-    )
+    return [page_base.fact(text(what), words) for what, words in told]

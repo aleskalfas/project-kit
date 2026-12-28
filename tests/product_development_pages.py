@@ -1,0 +1,126 @@
+"""The pages product-development builds for a person, as the tests of their shared base find them
+(ADR-128): both pages that only show, built from the café, with all that stands on them at once;
+the windows each page is held to; and what of a page falls short of a small screen there."""
+
+from __future__ import annotations
+
+import webbrowser
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests import product_development_world as pd
+from tests import test_product_development_picture_purposes as purposes
+from tests import test_product_development_pictures_page as pictures
+from tests.in_process import route_pkit
+from tests.product_development_field_place import BAR, data, lay
+from tests.product_development_models import PICTURES_FILE, side, with_models
+from tests.product_development_viewer import Viewer
+from tests.product_development_world import World, write
+from tests.test_product_development_sketch_page_sizes import FINGER, Shown, Window
+
+#: The windows each page is held to (ADR-128 point 6): a small phone held upright and sideways, and
+#: a wide one a mouse points in. A sketch's share of the window is not asked here.
+WINDOWS = {
+    "phone": Window(360, 740, True, 0),
+    "phone-sideways": Window(780, 340, True, 0),
+    "wide": Window(1200, 800, False, 0),
+}
+
+#: Words no line of a phone holds.
+LONG = "lever-" * 30
+
+
+def pages(root: Path) -> dict[str, str]:
+    """Each page that only shows, by the name its own style has, built in projects under `root`."""
+    with pytest.MonkeyPatch.context() as patch:
+        of_a_report = _page_of_pictures(_world(root / "pictures", patch))
+    with pytest.MonkeyPatch.context() as patch:
+        of_places = _page_of_places(_world(root / "places", patch))
+    return {"pictures": of_a_report, "places": of_places}
+
+
+def _world(root: Path, patch: pytest.MonkeyPatch) -> World:
+    patch.setattr(pd.LIB["redrawing"], "INSTALL", ("true",))
+    patch.setattr(webbrowser, "open", lambda _: True)
+    pd.project(root)
+    patch.chdir(root)
+    return World(root, route_pkit(patch, pd.LIB["backbone"], Viewer()))
+
+
+def _page_of_pictures(here: World) -> str:
+    """Numbers and none, what a thing was for, a warning, more sentences of the report than stand
+    open, a picture nobody looked at, one linked, and one with no file here."""
+    pictures.with_places(here)
+    lay(here, data())
+    pictures.report_says(
+        here, " ".join(f"{LONG} {number} was long {{story}}." for number in range(1, 6))
+    )
+    record = here.read(pictures.RECORD)
+    record["pictures"][1]["page"]["title"] = record["pictures"][1]["description"]["title"] = LONG
+    write(here.root, pictures.RECORD, record)
+    (here.root / pictures.PICTURES / "pic-005.png").unlink()
+    return pictures.page_of(here)
+
+
+def _page_of_places(here: World) -> str:
+    """The models compared, numbers on a picture, a warning, a source with no passage, and words
+    written anew."""
+    with_models(here)
+    record = here.read(PICTURES_FILE)
+    bar, boiler = (each["description"] for each in record["pictures"][:2])
+    bar |= {"title": LONG, "things": purposes.IN_THE_BAR}
+    boiler["to-the-viewer"] = {"any": True, "asks": LONG}
+    write(here.root, PICTURES_FILE, record)
+    place = side()
+    lever, gauge, *_ = things = place["used-things"]
+    lever["name"] = LONG
+    lever["purpose"][0] |= {"words": LONG, "sources": ["lever-manual", "lost-page"]}
+    lever["field-pictures"] = [{"picture": BAR, "things": ["Brewing lever"]}]
+    gauge["field-pictures"] = [{"picture": BAR, "things": ["Steam tap"]}]
+    changed = {"changed": ["how-worked"], "by": pd.PERSON, "at": "2026-12-14T10:00:00+01:00"}
+    things[5]["history"] = [changed]
+    lay(here, place)
+    return purposes.places_page(here)
+
+
+#: With every fold open, each thing that `held` selects and that reaches past the window, and each
+#: that `pressed` selects and that has less than `least` pixels each way for a finger, with how much
+#: it has. A link within a sentence is asked for none, and a number beside a picture for 34 across,
+#: since up to seven stand in a row.
+_AMISS = """(held, pressed, least) => {
+  document.querySelectorAll('details').forEach(each => { each.open = true });
+  const laid = what => [...document.querySelectorAll(what)].filter(e => e.getClientRects().length);
+  const named = each => `${each.localName}.${each.className.baseVal ?? each.className}`;
+  const wide = document.documentElement.clientWidth;
+  const past = laid(held).filter(each => !each.closest('.scroll *'))
+    .filter(each => {
+      const { left, right } = each.getBoundingClientRect(); return left < -1 || right > wide + 1; })
+    .map(each => `${named(each)} reaches past the window`);
+  const room = each => {
+    const box = each.getBoundingClientRect(), after = getComputedStyle(each, '::after');
+    const more = after.position === 'absolute' ? after : { width: 0, height: 0 };
+    return [Math.max(box.width, parseFloat(more.width)), Math.max(box.height, parseFloat(more.height))];
+  };
+  const sentence = each => each.localName === 'a' && getComputedStyle(each).display === 'inline'
+    && each.parentElement.textContent.trim() !== each.textContent.trim();
+  const small = laid(pressed).filter(each => !sentence(each)).flatMap(each => {
+    const [across, down] = room(each);
+    const enough = each.closest('.picture-numbers-place') ? 34 : least;
+    return across >= enough - 0.5 && down >= least - 0.5 ? []
+      : [`${named(each)} has ${Math.round(across)} by ${Math.round(down)}`];
+  });
+  return [...new Set([...past, ...small])];
+}"""  # noqa: E501 - each line is one step
+
+#: Whatever a person presses. What stands unseen is pressed by its label.
+PRESSED = "a, summary, button, label, input:not([type=radio], [type=checkbox])"
+
+
+def amiss(browser: Any, text: str, window: Window, pressed: str = PRESSED) -> list[str]:
+    """What of the page `text` falls short of ADR-128 point 6 in `window`, of all that is on it and
+    of what `pressed` selects among what a person presses. Nothing is asked of what a mouse
+    presses."""
+    shown = Shown(browser.open(text, (window.width, window.height)), window)
+    return shown.ask(_AMISS, "body *", pressed, FINGER if window.touched else 0)

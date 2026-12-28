@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from _lib import field_places, statement_markup
+from _lib import field_places, page_base, statement_markup
 from _lib.field_comparison import WrittenSince
 from _lib.field_models import Mention
 from _lib.field_places import OtherName, UsedThing
@@ -23,13 +23,12 @@ def names(thing: UsedThing) -> str:
         return ""
     said = "; ".join(f"<bdi>{line(each.name)}</bdi> ({_whose(each)})" for each in thing.other_names)
     whence = "".join(
-        f'<p dir="auto"><b>{line(each.name)}</b></p>'
-        + "".join(map(statement_markup.passage, each.sources))
+        f'<p dir="auto"><b>{line(each.name)}</b></p>' + statement_markup.passages(each.sources)
         for each in thing.other_names
     )
     return (
         f'<div class="also"><p>Also called: {said}</p>'
-        f"<details><summary>Where these names are from</summary>{whence}</details></div>"
+        f"{page_base.fold('Where these names are from', whence)}</div>"
     )
 
 
@@ -48,10 +47,12 @@ def made_of(pieces: Sequence[Mention], names: Mapping[str, str]) -> str:
 def together(thing: UsedThing, since: Sequence[WrittenSince]) -> str:
     """How the pieces of the thing worked together, and what of it was written anew `since`."""
     if not thing.worked_together:
-        missing = field_places.NOT_WRITTEN
-        return f'<p class="{statement_markup.look(missing)}">{line(missing)}</p>'
+        return statement_markup.mark(field_places.NOT_WRITTEN)
     steps = "".join(f'<li><p dir="auto">{line(each)}</p></li>' for each in thing.worked_together)
-    return f'<ol class="steps">{steps}</ol><p class="soft">{_GUIDES}</p>{_anew(since)}'
+    return (
+        f'<div class="together"><ol class="steps">{steps}</ol>{page_base.note(_GUIDES)}'
+        f"{_anew(since)}</div>"
+    )
 
 
 def _whose(name: OtherName) -> str:
@@ -74,7 +75,6 @@ def _anew(since: Sequence[WrittenSince]) -> str:
         f"<bdi>{line(each.of.name or each.of.id)}</bdi>"
         for each in since
     )
-    return (
-        f'<p class="anew">Written anew since this was explained, so it may no longer hold: '
-        f"{what}.</p>"
+    return page_base.notice(
+        f"Written anew since this was explained, so it may no longer hold: {what}.", page_base.WARN
     )

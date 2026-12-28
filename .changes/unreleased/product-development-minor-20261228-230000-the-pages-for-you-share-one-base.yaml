@@ -1,0 +1,15 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  The page of a report's pictures and the page of a product's field places
+  now stand on one shared base (#4220, ADR-128), so a list, a fold or a
+  numbered picture looks the same on both. Every word on them stays. On a
+  phone, each line that folds something away, and each link alone on its
+  line, is now 44 pixels high, as large as a finger needs. On the page of
+  pictures, labels and folded text grow a little, and on the page of field
+  places, the title of a picture's card, the notice on top that nobody checked
+  the passages, and small spaces change. An upgrade removes two modules an
+  earlier candidate may have left, `still_page.py` and
+  `picture_thing_lines.py`. Build a page again to see it so.

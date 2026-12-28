@@ -2,15 +2,15 @@
 (DEC-012 point 6): where the person chose models to compare, each control across them and each model
 with all its controls (`comparison_views`); the places as a short list that leads to each; each
 place (`place_section`); and the field pictures their things name (`place_pictures`). It says once,
-on top, that nobody checked the passages. It stands in the frame of the pages that only show
-(`still_page`), and every word on it is written as text."""
+on top, that nobody checked the passages. It stands on the base as a page that only shows
+(`page_base`), and every word on it is written as text."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import date
 
-from _lib import comparison_views, field_places, place_pictures, place_section, still_page
+from _lib import comparison_views, field_places, page_base, place_pictures, place_section
 from _lib.field_comparison import Comparison
 from _lib.field_places import FieldPlace
 from _lib.kept_pictures import Kept
@@ -20,7 +20,7 @@ from _lib.record_lines import count
 #: What the page is called, for any product, and what it says of itself.
 _TITLE = "How it worked in real life"
 _WHAT = "The real {} your product draws on, put together from your research reports."
-_BACK = '<p class="up"><a href="#places">Back to the places</a></p>'
+_BACK = f'<div class="up">{page_base.way("#places", "Back to the places")}</div>'
 _FOLDED = "What the marks say, and whose words these are"
 _ABOUT = (
     "<b>Not found:</b> no passage kept for the product says it.",
@@ -63,12 +63,11 @@ def of(
     about = (*comparison_views.ABOUT, *_ABOUT) if views else _ABOUT
     title = f"{_TITLE}: {text(product)}"
     header = [
-        f'<p class="soft">For {text(product)}, as of {on.isoformat()}</p>',
+        page_base.note(f"For {text(product)}, as of {on.isoformat()}"),
         f"<h1>{_TITLE}</h1>",
         f"<p>{_WHAT.format('places, controls and models' if views else 'places and things')}</p>",
-        f'<p class="unchecked">{text(field_places.UNCHECKED)}</p>',
-        f'<details class="soft"><summary>{_FOLDED}</summary>'
-        f'<ul class="lines">{"".join(f"<li>{each}</li>" for each in about)}</ul></details>',
+        page_base.notice(text(field_places.UNCHECKED), page_base.DOUBT),
+        page_base.fold(_FOLDED, page_base.listed(map(page_base.note, about), page_base.LINES)),
     ]
     main = [
         *views,
@@ -80,9 +79,9 @@ def of(
         *_pictures(list(pictures.values())),
         *_set_aside(places, names),
     ]
-    looks = still_page.look("places.css") + comparison_views.style(comparison)
+    looks = page_base.look("pictures/places.css") + comparison_views.style(comparison)
     style = looks + place_pictures.style(pictures.values())
-    return still_page.of(title, header, main, style)
+    return page_base.shows(title, header, main, style)
 
 
 def _in_use(places: Sequence[FieldPlace]) -> list[FieldPlace]:
@@ -98,7 +97,7 @@ def _listed(places: Sequence[FieldPlace], pictures: int) -> str:
         return '<p id="places">No field place is in use.</p>'
     led = "".join(
         f'<li><a href="#{text(where)}"><b dir="auto">{name}</b>'
-        f'<span class="soft">{beside}</span></a></li>'
+        f"{page_base.note(beside, 'span')}</a></li>"
         for where, name, beside in lines
     )
     return f'<nav id="places" aria-label="The places"><ul class="jump">{led}</ul></nav>'
@@ -108,7 +107,11 @@ def _pictures(pictures: Sequence[place_pictures.Placed]) -> list[str]:
     if not pictures:
         return []
     cards = "\n".join(place_pictures.card(each) for each in pictures)
-    return [f'<section id="pictures">\n<h2>The pictures</h2>\n{cards}\n</section>', _BACK]
+    return [
+        f'<section id="pictures">\n<h2>The pictures</h2>\n<div class="cards">{cards}</div>\n'
+        "</section>",
+        _BACK,
+    ]
 
 
 def _set_aside(places: Sequence[FieldPlace], names: Mapping[str, str]) -> list[str]:
@@ -122,6 +125,5 @@ def _set_aside(places: Sequence[FieldPlace], names: Mapping[str, str]) -> list[s
         return []
     many = count(len(aside), "place set aside", "places set aside")
     return [
-        f'<details class="past"><summary>{many}</summary>'
-        f'<ul class="lines">{"".join(aside)}</ul></details>'
+        f'<div class="past">{page_base.fold(many, page_base.listed(aside, page_base.LINES))}</div>'
     ]

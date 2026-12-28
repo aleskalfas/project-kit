@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from typing import TypeVar
 
-from _lib import field_places, place_pictures, statement_markup, thing_markup
+from _lib import field_places, page_base, place_pictures, statement_markup, thing_markup
 from _lib.field_places import (
     FieldPlace,
     Part,
@@ -44,13 +44,14 @@ def section(
     ]
     things = "\n".join(_thing(each, place, names, pictures, at_cards) for each in place.in_use)
     used = f'<div class="used">{things}</div>' if things else "<p>None yet.</p>"
-    questions = "".join(_question(each) for each in place.open_questions)
-    asked = f'<ul class="questions">{questions}</ul>' if questions else "<p>None.</p>"
+    questions = [page_base.box(_question(each)) for each in place.open_questions]
+    asked = page_base.listed(questions, page_base.ROOM) if questions else "<p>None.</p>"
+    held = page_base.box(f'<dl class="account">{"".join(told)}</dl>')
     code = place.id.partition("--")[2]
     return (
         f'<section class="place" id="{text(place.id)}">\n'
-        f'<header><h2 dir="auto">{line(place.name)}</h2><p class="code">{text(code)}</p></header>\n'
-        f'<dl class="account">{"".join(told)}</dl>\n'
+        f'<header><h2 dir="auto">{line(place.name)}</h2>{page_base.note(text(code))}</header>\n'
+        f"{held}\n"
         f"<h3>The things used there</h3>\n{used}\n"
         f"<h3>Open questions</h3>\n{asked}\n"
         f"{_past(place, names)}</section>"
@@ -65,7 +66,7 @@ def counted(place: FieldPlace) -> str:
 
 
 def set_aside(what: SetAside, name: str, names: Mapping[str, str]) -> str:
-    """The line of what is set aside, named `name`: why, and what takes its place."""
+    """What a list says of what is set aside, named `name`: why, and what takes its place."""
     instead = ""
     if what.replaced_by:
         other = names.get(what.replaced_by)
@@ -74,11 +75,8 @@ def set_aside(what: SetAside, name: str, names: Mapping[str, str]) -> str:
             if other is not None
             else text(what.replaced_by)
         )
-        instead = f'<span class="soft">In its place: {takes}</span>'
-    return (
-        f'<li dir="auto"><b>{line(name)}</b><span class="soft">Set aside: {line(what.why)}</span>'
-        f"{instead}</li>"
-    )
+        instead = page_base.note(f"In its place: {takes}")
+    return f"<b>{line(name)}</b>{page_base.note(f'Set aside: {line(what.why)}')}{instead}"
 
 
 def _part(part: Part[T], told: Callable[[Sequence[T]], str]) -> str:
@@ -86,9 +84,8 @@ def _part(part: Part[T], told: Callable[[Sequence[T]], str]) -> str:
     what = line(field_places.SAID[part.key])
     if part.missing is None:
         held = statement_markup.held(part, told(part.holds) if part.holds else "")
-        return f"<div><dt>{what}</dt><dd>{held}</dd></div>"
-    look = statement_markup.look(part.missing)
-    return f'<div class="gap"><dt>{what}</dt><dd class="{look}">{line(part.missing)}</dd></div>'
+        return page_base.fact(what, held)
+    return page_base.fact(what, statement_markup.mark(part.missing, "span"), short=True)
 
 
 def _steps(steps: Sequence[Step], names: Mapping[str, str]) -> str:
@@ -105,11 +102,10 @@ def _used(step: Step, names: Mapping[str, str]) -> str:
     said = []
     for used in step.used_things:
         if used.name is None:
-            said.append(
-                f'<li class="state warn">{text(used.id)}, which the product does not hold</li>'
-            )
+            gone = page_base.warning(f"{text(used.id)}, which the product does not hold")
+            said.append(f"<li>{gone}</li>")
         elif used.id not in names:
-            said.append(f'<li class="soft" dir="auto">{line(used.name)}, set aside</li>')
+            said.append(f"<li>{page_base.note(f'{line(used.name)}, set aside')}</li>")
         else:
             said.append(f'<li><a href="#{text(used.id)}" dir="auto">{line(used.name)}</a></li>')
     return f'<ul class="with">{"".join(said)}</ul>' if said else ""
@@ -123,24 +119,26 @@ def _thing(
     at_cards: Mapping[str, str],
 ) -> str:
     due = thing.unwritten
-    parts = "".join(
+    parts = [
         _part(each, statement_markup.statements)
         for each in thing.parts.values()
         if each.written or each in due
-    )
+    ]
     if thing.pieces:
         made_of = thing_markup.made_of(thing.pieces, names)
         what = line(field_places.SAID[field_places.PIECES])
-        parts += f"<div><dt>{what}</dt><dd>{made_of}</dd></div>"
+        parts.append(page_base.fact(what, made_of))
     if thing.pictures.written or thing.pictures in due:
-        parts += _part(thing.pictures, lambda held: _shown(held, pictures))
+        parts.append(_part(thing.pictures, lambda held: _shown(held, pictures)))
     code = thing.id.removeprefix(f"{place.id}--")
-    return (
-        f'<article class="thing" id="{text(thing.id)}">'
-        f'<header><h4 dir="auto">{line(thing.name)}</h4><p class="code">{text(code)}</p></header>'
-        f"{thing_markup.names(thing)}<dl>{parts}</dl>"
-        f"{at_cards.get(thing.id, '')}</article>"
+    way = at_cards.get(thing.id, "")
+    beneath = f'<div class="at-card">{way}</div>' if way else ""
+    held = (
+        f'<header class="thing"><h4 dir="auto">{line(thing.name)}</h4>'
+        f"{page_base.note(text(code))}</header>"
+        f"{thing_markup.names(thing)}{page_base.facts(parts)}{beneath}"
     )
+    return page_base.box(held, tag="article", anchor=thing.id)
 
 
 def _shown(shown: Sequence[Shown], pictures: Mapping[str, Placed]) -> str:
@@ -154,15 +152,16 @@ def _question(question: Question) -> str:
     if guess is not None:
         beside += (
             f'<div class="guess"><b>A guess, nobody\'s statement</b><p dir="auto">'
-            f'{line(guess.words)}</p><p class="soft" dir="auto">Why: {line(guess.why)}</p></div>'
+            f"{line(guess.words)}</p>{page_base.note(f'Why: {line(guess.why)}')}</div>"
         )
     if claimed is not None:
+        report = text(claimed.report or "that is not named")
         beside += (
             '<div class="guess"><b>A finding claims it, and its passage does not say it</b>'
-            f'<p dir="auto">{line(claimed.words)}</p>'
-            f'<p class="soft">In the report {text(claimed.report or "that is not named")}</p></div>'
+            f'<p dir="auto">{line(claimed.words)}</p>{page_base.note(f"In the report {report}")}'
+            "</div>"
         )
-    return f'<li><p dir="auto">{line(question.words)}</p>{beside}</li>'
+    return f'<p dir="auto">{line(question.words)}</p>{beside}'
 
 
 def _past(place: FieldPlace, names: Mapping[str, str]) -> str:
@@ -179,15 +178,11 @@ def _past(place: FieldPlace, names: Mapping[str, str]) -> str:
         *([f"{len(aside)} set aside"] if aside else []),
         *([count(len(closed), "question closed", "questions closed")] if closed else []),
     ]
-    return (
-        f'<details class="past"><summary>{", ".join(parts)}</summary>'
-        f'<ul class="lines">{"".join([*aside, *closed])}</ul></details>\n'
-    )
+    held = page_base.listed([*aside, *closed], page_base.LINES)
+    return f'<div class="past">{page_base.fold(", ".join(parts), held)}</div>\n'
 
 
 def _closed(question: Question) -> str:
     why = f": {line(question.why)}" if question.why else ""
-    return (
-        f'<li dir="auto"><b>{line(question.words)}</b>'
-        f'<span class="soft">{line(question.state or "in no state")}{why}</span></li>'
-    )
+    state = page_base.note(f"{line(question.state or 'in no state')}{why}")
+    return f"<b>{line(question.words)}</b>{state}"

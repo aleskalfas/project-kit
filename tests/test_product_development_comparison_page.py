@@ -115,7 +115,7 @@ def cells(place: Any) -> dict[str, Any]:
 
 def apart(place: Any) -> dict[str, Any]:
     """What is of no compared model, by the reason."""
-    return {read(those(each, "h4")[0]): each for each in classed(place, "apart")}
+    return {read(those(each, "h4")[0]): each for each in classed(place, "places-apart")}
 
 
 # --- the table --------------------------------------------------------------------------------
@@ -508,7 +508,7 @@ SEEN = """() => {
            sections: own.map(each => each.id),
            nothing: [...new Set(nothing.map(each => each.innerText.trim()))].sort(),
            columns: [...document.querySelectorAll('thead a')].filter(seen).length,
-           apart: [...document.querySelectorAll('.apart')].some(seen),
+           apart: [...document.querySelectorAll('.places-apart')].some(seen),
            controls: [...document.querySelectorAll('.control')].filter(seen).length };
 }"""
 
@@ -612,7 +612,8 @@ AMISS = """() => {
   document.querySelectorAll('details').forEach(each => { each.open = true });
   const found = [];
   const box = (each) => each.getBoundingClientRect();
-  for (const row of document.querySelectorAll('.cells, .choose, .board, .cell, .control, tr')) {
+  const rows = '.cells, .places-choose, .board, .cell, .control, tr';
+  for (const row of document.querySelectorAll(rows)) {
     const inside = [...row.children].filter(each => each.getClientRects().length);
     inside.forEach((one, at) => inside.slice(at + 1).forEach(other => {
       const [a, b] = [box(one), box(other)];

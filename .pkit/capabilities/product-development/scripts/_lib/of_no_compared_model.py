@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TypeVar
 
-from _lib import field_models, field_places, place_pictures, statement_markup
+from _lib import field_models, field_places, page_base, place_pictures, statement_markup
 from _lib.field_comparison import Control, Spread, ThingCompared
 from _lib.field_places import Shown, Statement
 from _lib.page_text import line
@@ -95,9 +95,9 @@ def _group(
     )
     if not (said or marks or figures or above):
         return ""
-    lines = f"<dl>{said}{marks}</dl>" if said or marks else ""
+    lines = page_base.facts([said, marks]) if said or marks else ""
     shown = f'<div class="gallery">{figures}</div>' if figures else ""
-    return f'<div class="apart"><h4>{group.head}</h4>{above}{lines}{shown}</div>'
+    return f'<div class="places-apart"><h4>{group.head}</h4>{above}{lines}{shown}</div>'
 
 
 def _marks(things: Sequence[ThingCompared]) -> str:
@@ -112,8 +112,7 @@ def _marks(things: Sequence[ThingCompared]) -> str:
 
 def _under(thing: ThingCompared, key: str, held: str) -> str:
     """What is `held` in one part, under the thing's name and the part's."""
-    what = field_places.SAID[key]
-    return f"<div><dt><bdi>{line(thing.thing.name)}</bdi>: {what}</dt><dd>{held}</dd></div>"
+    return page_base.fact(f"<bdi>{line(thing.thing.name)}</bdi>: {field_places.SAID[key]}", held)
 
 
 def _shows(picture: Placed) -> str:
@@ -136,9 +135,7 @@ def _stand_above(things: Sequence[ThingCompared]) -> str:
     ]
     if not many:
         return ""
-    return (
-        f'<p class="soft">Above already, at the models they belong with: {" and ".join(many)}.</p>'
-    )
+    return page_base.note(f"Above already, at the models they belong with: {' and '.join(many)}.")
 
 
 def _shown(spread: Spread[T]) -> int:

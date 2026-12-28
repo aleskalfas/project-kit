@@ -368,6 +368,11 @@ def placed(bare: World) -> World:
     return bare
 
 
+#: What a number carries for the style, beside the picture and on its line, and that of a thing less
+#: sure.
+NUMBER, GUESSED = "picture-numbers-number", "picture-numbers-guessed"
+
+
 def looks(tag: Any) -> set[str]:
     return set((tag.get("class") or "").split())
 
@@ -375,12 +380,14 @@ def looks(tag: Any) -> set[str]:
 def beside_the_picture(place: Any) -> list[Any]:
     """The numbers that stand beside the picture of a card, in the page's order."""
     [figure] = [tag for tag in place.all() if tag.name == "figure"]
-    return [tag for tag in figure.all() if "number" in looks(tag)]
+    return [tag for tag in figure.all() if NUMBER in looks(tag)]
 
 
 def lines_of(place: Any) -> dict[str, Any]:
     """The line of each thing on a card, by its name."""
-    lists = [tag for tag in place.all() if tag.name == "ul" and "things" in looks(tag)]
+    lists = [
+        tag for tag in place.all() if tag.name == "ul" and "picture-numbers-things" in looks(tag)
+    ]
     lines = [tag for each in lists for tag in each.tags]
     return {next(tag.words for tag in line.all() if tag.name == "b"): line for line in lines}
 
@@ -409,9 +416,9 @@ def test_what_is_less_sure_looks_different_beside_the_picture_and_on_its_line(
     placed: World,
 ) -> None:
     place = articles(markup_of(placed))["pic-002"]
-    every = [tag for tag in place.all() if "number" in looks(tag)]
-    assert {tag.words for tag in every if "unsure" in looks(tag)} == UNSURE
-    assert {tag.words for tag in every if "unsure" not in looks(tag)} == {"1", "2"}
+    every = [tag for tag in place.all() if NUMBER in looks(tag)]
+    assert {tag.words for tag in every if GUESSED in looks(tag)} == UNSURE
+    assert {tag.words for tag in every if GUESSED not in looks(tag)} == {"1", "2"}
 
 
 def test_the_guide_has_the_same_number_for_each_thing_as_the_page(placed: World) -> None:
@@ -434,7 +441,7 @@ def test_a_title_the_agent_gave_heads_the_picture(placed: World) -> None:
 
 def test_a_picture_kept_without_places_shows_no_number(here: World) -> None:
     root = markup_of(here)
-    assert not [tag for tag in root.all() if "number" in looks(tag) or tag.name == "input"]
+    assert not [tag for tag in root.all() if NUMBER in looks(tag) or tag.name == "input"]
     assert "Tap a number" not in root.words
     assert "A number before" not in ok(here, "show", REPORT)
 
@@ -445,7 +452,9 @@ def test_a_picture_with_no_file_here_keeps_the_numbers_on_its_lines_leading_nowh
     (placed.root / PICTURES / "pic-002.png").unlink()
     place = articles(markup_of(placed))["pic-002"]
     assert beside_the_picture(place) == []
-    assert not [tag for tag in place.all() if "places" in looks(tag) or tag.name == "input"]
+    assert not [
+        tag for tag in place.all() if "picture-numbers-place" in looks(tag) or tag.name == "input"
+    ]
     lines = lines_of(place)
     assert {name: lines[name].words.split()[0] for name in NUMBERED} == NUMBERED
     assert not [tag for line in lines.values() for tag in line.all() if tag.name == "a"]
@@ -610,15 +619,17 @@ def test_the_page_reads_on_a_phone_with_no_scrolling_to_the_side(here: World, sh
 #: how large it is, whether its frame lies in the window, and, of each number, by it, the box it
 #: stands in, the ends of each piece of its lines, and the middle of each ring.
 DRAWN = """(figure) => {
-    const img = document.querySelector(`${figure} .shown img`).getBoundingClientRect();
-    const frame = document.querySelector(`${figure} .shown`).getBoundingClientRect();
+    const shown = document.querySelector(`${figure} .picture-numbers-shown`);
+    const img = shown.querySelector('img').getBoundingClientRect();
+    const frame = shown.getBoundingClientRect();
     const numbers = {};
-    for (const part of document.querySelectorAll(`${figure} .places`)) {
+    for (const part of document.querySelectorAll(`${figure} .picture-numbers-place`)) {
         const svg = part.querySelector('svg'), to = svg.getScreenCTM();
         const at = (x, y) => [
             x.baseVal.value * to.a + to.e - img.x, y.baseVal.value * to.d + to.f - img.y];
-        const plain = svg.querySelector('g:not(.edge)');
-        const number = part.querySelector('.number'), box = number.getBoundingClientRect();
+        const plain = svg.querySelector('.picture-numbers-inner');
+        const number = part.querySelector('.picture-numbers-number');
+        const box = number.getBoundingClientRect();
         numbers[number.textContent] = {
             box: [box.left - img.x, box.top - img.y, box.right - img.x, box.bottom - img.y],
             lines: [...plain.querySelectorAll('line')].map(
@@ -720,9 +731,10 @@ def test_twelve_numbers_touch_neither_each_other_nor_the_picture(
 def test_the_way_to_a_guess_is_a_broken_line(placed: World, shared: Any) -> None:
     page = shared.open(page_of(placed), (360, 740))
     broken = page.ask(
-        "() => [...document.querySelectorAll('#pic-002 .places')].filter(each =>"
-        " getComputedStyle(each.querySelector('g:not(.edge) line')).strokeDasharray !== 'none')"
-        ".map(each => each.querySelector('.number').textContent)"
+        "() => [...document.querySelectorAll('#pic-002 .picture-numbers-place')].filter(each =>"
+        " getComputedStyle(each.querySelector('.picture-numbers-inner line'))"
+        ".strokeDasharray !== 'none')"
+        ".map(each => each.querySelector('.picture-numbers-number').textContent)"
     )
     assert set(broken) == UNSURE
 
@@ -733,11 +745,10 @@ def test_a_tap_on_a_number_lights_its_line_and_one_on_a_line_its_number_and_the_
 ) -> None:
     page = shared.open(page_of(placed), size)
     tap = """(from, to, lit) => {
-        const looks = () => [...document.querySelectorAll('#pic-002 .shown a, #pic-002 li, ' +
-            '#pic-002 .shown line, #pic-002 .shown circle')].map(each => {
+        const all = [...document.querySelectorAll('#pic-002 li, ' +
+            '#pic-002 .picture-numbers-shown :is(a, line, circle)')];
+        const looks = () => all.map(each => {
             const look = getComputedStyle(each); return look.backgroundColor + look.stroke; });
-        const all = [...document.querySelectorAll('#pic-002 .shown a, #pic-002 li, ' +
-            '#pic-002 .shown line, #pic-002 .shown circle')];
         document.documentElement.style.scrollBehavior = 'auto';
         location.hash = '';
         const before = looks();
@@ -748,7 +759,7 @@ def test_a_tap_on_a_number_lights_its_line_and_one_on_a_line_its_number_and_the_
         return [wanted.length > 0 && wanted.every(each => changed.includes(each)),
             changed.every(each => wanted.includes(each)), at.top >= 0 && at.bottom <= innerHeight];
     }"""
-    number, line = "#pic-002 .shown [aria-label^='2:']", "#pic-002-line-2"
+    number, line = "#pic-002 .picture-numbers-shown [aria-label^='2:']", "#pic-002-line-2"
     part = "#pic-002-place-2"
     lit = f"{part} a, {part} line, {part} circle"
     assert page.ask(tap, number, line, line) == [True] * 3
@@ -760,7 +771,8 @@ def test_a_finger_beside_a_number_still_finds_it_and_no_file(placed: World, shar
     page = shared.open(page_of(placed), (360, 740))
     found = page.ask(
         "() => { document.documentElement.style.scrollBehavior = 'auto';"
-        " const number = document.querySelector(\"#pic-002 .shown [aria-label^='2:']\");"
+        ' const number = document.querySelector("#pic-002 .picture-numbers-shown " +'
+        " \"[aria-label^='2:']\");"
         " if (!number) return 'not there';"
         " number.scrollIntoView({block: 'center'}); const at = number.getBoundingClientRect();"
         " return [[-2, 0], [2, 0], [0, -7], [0, 7]].map(([across, down]) => {"
@@ -777,12 +789,13 @@ def test_a_finger_beside_a_number_still_finds_it_and_no_file(placed: World, shar
 BESIDE = """() => {
     const seen = each => each.getClientRects().length > 0;
     const card = document.querySelector('#pic-002');
-    const [img, frame] = ['.shown img', '.shown'].map(
+    const [img, frame] = ['.picture-numbers-shown img', '.picture-numbers-shown'].map(
         each => card.querySelector(each).getBoundingClientRect());
-    return [card.querySelector('.hides + label').innerText.trim(),
-        [...card.querySelectorAll('.shown a, .shown line, .shown circle')].filter(seen).length > 0,
+    return [card.querySelector('.picture-numbers-switch').innerText.trim(),
+        [...card.querySelectorAll('.picture-numbers-place a, .picture-numbers-place line, ' +
+            '.picture-numbers-place circle')].filter(seen).length > 0,
         Math.round(frame.height - img.height),
-        [...document.querySelectorAll('#pic-001 .shown img')].every(seen)];
+        [...document.querySelectorAll('#pic-001 .picture-numbers-shown img')].every(seen)];
 }"""
 
 
@@ -790,14 +803,15 @@ def test_a_switch_hides_the_numbers_of_its_picture_and_shows_them_again(
     placed: World, shared: Any
 ) -> None:
     page = shared.open(page_of(placed), (360, 740))
-    press = "() => { document.querySelector('#pic-002 .hides + label').click() }"
+    press = "() => { document.querySelector('#pic-002 .picture-numbers-switch').click() }"
     assert page.ask(BESIDE) == ["Hide the numbers", True, 88, True]
     page.ask(press)
     assert page.ask(BESIDE) == ["Show the numbers", False, 0, True]
     in_view = page.ask(
         "() => { document.documentElement.style.scrollBehavior = 'auto';"
         " document.querySelector('#pic-002-line-2 a').click();"
-        " const at = document.querySelector('#pic-002 .shown img').getBoundingClientRect();"
+        " const shown = document.querySelector('#pic-002 .picture-numbers-shown img');"
+        " const at = shown.getBoundingClientRect();"
         " return at.top >= 0 && at.bottom <= innerHeight }"
     )
     assert in_view
@@ -808,7 +822,8 @@ def test_a_switch_hides_the_numbers_of_its_picture_and_shows_them_again(
 def test_the_keyboard_reaches_the_switch(placed: World, shared: Any) -> None:
     page = shared.open(page_of(placed), (360, 740))
     reached = page.ask(
-        "() => { const hides = document.querySelector('#pic-002 .hides'); hides.focus();"
+        "() => { const hides = document.querySelector('#pic-002 .picture-numbers-hides');"
+        " hides.focus();"
         " return [document.activeElement === hides, hides.tabIndex, hides.labels.length] }"
     )
     assert reached == [True, 0, 1]

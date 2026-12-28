@@ -1,122 +1,29 @@
-:root{color-scheme:light;--ink:#1c2430;--soft:#5b6472;--line:#dcdfe3;--accent:#0b57c4;--part:#8a5a00;--full:#17693a;--warn:#8a2f2f}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:#f3f4f6;color:var(--ink);font:17px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-wrap:anywhere}
-a,summary{color:var(--accent)}
-summary{cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}
-body>header,main{max-width:1180px;margin:0 auto;padding:0 16px}
-body>header{padding-top:20px}
-main{padding-bottom:60px}
-h1{margin:6px 0;font-size:24px;line-height:1.2}
-h2{font-size:21px;line-height:1.25}
-h3{margin-bottom:8px;font-size:15px;color:var(--soft)}
-.whose{font-weight:400}
-.soft,.code,.state{color:var(--soft);font-size:14px}
-body>header .soft{margin-top:8px}
-details p{max-width:90ch;margin-top:8px}
-
+/* What the page of a report's pictures has of its own, over the base and the blocks (`pages/`). */
 .all{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:18px 0 28px;list-style:none}
-.all a{display:block;height:100%;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none}
+.all a{display:block;height:100%;overflow:hidden;background:var(--base-paper);border:1px solid var(--base-line);border-radius:8px;color:inherit;text-decoration:none}
 .all img,.all .gone{display:block;width:100%;height:104px;object-fit:cover}
+.all .gone{padding:40px 24px;background:#f1f1ee;color:var(--base-warn);text-align:center}
 .all .about{display:block;padding:8px 10px 10px}
 .all b{display:block;font-size:14px;line-height:1.3;font-weight:600}
-.all .state,.all .code{display:block;margin-top:6px;font-size:13px}
-.state.full{color:var(--full)}
-.state.part{color:var(--part)}
-.state.warn{color:var(--warn);font-weight:600}
-.which{color:var(--ink);font-size:15px}
+.all .state,.all .code,.all .which{display:block;margin-top:6px;font-size:13px}
+
+.code,.state{color:var(--base-soft);font-size:14px}
+.state.full{color:#17693a}
+.state.part{color:var(--base-doubt)}
+.state.warn{color:var(--base-warn);font-weight:600}
+.state.new{color:var(--base-accent);font-weight:600}
+.which{color:var(--base-ink);font-size:15px}
 .which b{font-weight:600}
-.all .which{display:block;margin-top:6px;font-size:13px}
-.all .which.none{color:var(--soft)}
-.state.new{color:var(--accent);font-weight:600}
-.awaits{margin-top:12px;padding:8px 12px;border-left:4px solid var(--accent)}
+.which.none{color:var(--base-soft)}
 
-.picture{display:flex;flex-direction:column;gap:18px;margin-bottom:24px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:10px}
-.picture:target{border-color:var(--accent)}
-.picture header p{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:4px}
-.picture figure{margin:0 -16px}
-.shown{position:relative;isolation:isolate;width:min(100%,calc(94vh*var(--width)/var(--height)));margin:0 auto}
-.shown img{display:block;width:100%;height:auto}
-.picture figure p{margin:6px 16px 0;font-size:14px}
-.gone{padding:40px 24px;background:#f1f1ee;color:var(--warn);text-align:center}
-.picture .waits{display:block;margin-top:12px;padding:8px 12px;border-left:4px solid var(--warn);color:var(--warn)}
-.said{display:flex;flex-direction:column;gap:18px;min-width:0}
-.told,.things{list-style:none}
-.told li{position:relative;margin-bottom:6px;padding-left:18px}
-.told li::before{content:"";position:absolute;left:3px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--ink)}
-.things>li{padding:9px 0}
-.things>li+li{border-top:1px solid #eceef1}
-.things b{display:block;font-weight:600}
-.things span{color:var(--soft);font-size:15px}
-.numbered>li{padding:0}
-.row{display:flex;gap:10px;padding:9px 0;color:inherit;text-decoration:none}
-.words{min-width:0}
-.things .row,.things .words{color:inherit;font-size:inherit}
-.number,.no-number{flex:none;width:28px;height:28px;font-size:14px}
-.number{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--accent);font-weight:700;line-height:1}
-.number,.things .number{color:#fff}
-.things .number,.things .no-number{font-size:14px}
-.number.unsure{background:var(--part)}
-.numbered>li:target{background:#fff3c4;box-shadow:0 0 0 6px #fff3c4;border-radius:4px;scroll-margin-top:16px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-bottom:24px}
+.states{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}
+section>h3{margin-bottom:8px}
+.whose{font-weight:400}
+.all-said{padding-top:4px;border-top:1px solid var(--base-line)}
 
-/* The numbers beside a picture, in a strip above it and one below, each there where --above or --below
-is 1. Each thing's part covers the picture and holds its number, its lines and its rings, so a line
-that leads to it lights them all and brings the picture into view. The least width leaves seven
-numbers room in one strip. */
-.numbered .shown{--strip:44px;width:min(100%,max(240px,calc((94vh - var(--strip)*(1 + var(--above) + var(--below)))*var(--width)/var(--height))));padding:calc(var(--strip)*var(--above)) 0 calc(var(--strip)*var(--below));background:#e9edf3}
-.places{position:absolute;inset:calc(var(--strip)*var(--above)) 0 calc(var(--strip)*var(--below));scroll-margin-top:calc(var(--strip)*var(--above) + 16px);pointer-events:none}
-.places .number{position:absolute;margin-left:-14px;text-decoration:none;pointer-events:auto}
-.places.above .number{bottom:calc(100% + 8px)}
-.places.below .number{top:calc(100% + 8px)}
-.places .number::after{content:"";position:absolute;inset:-8px -3px}
-.places svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round}
-.places.below svg{top:100%}
-.places .edge{stroke:#000a;stroke-width:3.6}
-.places.unsure g:not(.edge) line{stroke-dasharray:4 5;stroke-linecap:butt}
-.places:target{z-index:1}
-.places:target .number{background:#ffd400;color:#000;box-shadow:0 0 0 3px #000}
-.places:target svg{stroke:#ffd400;stroke-width:3}
-.places:target .edge{stroke:#000;stroke-width:6}
-.places:target circle{r:8px}
-.hides{position:absolute;opacity:0}
-.hides+label{display:inline-flex;align-items:center;min-height:44px;margin:0 16px;color:var(--accent);font-size:15px;text-decoration:underline;cursor:pointer}
-.hides:focus-visible+label{outline:2px solid var(--accent);outline-offset:-2px}
-.hides:not(:checked)+label span+span,.hides:checked+label span:first-child{display:none}
-.hides:checked~.shown{--above:0!important;--below:0!important}
-.hides:checked~.shown .places>*{display:none}
-
-/* What a part of a field place holds, on each page that shows one. */
-.statements{list-style:none}
-.statements li+li{margin-top:10px;padding-top:10px;border-top:1px solid #eceef1}
-.statements p{max-width:70ch}
-.only{color:var(--part);font-size:15px}
-.mark{display:inline-block;padding:2px 10px;border:1px solid;border-radius:6px;font-size:15px}
-.mark.not-found{border-style:solid;background:#fdf4e3;color:var(--part);font-weight:600}
-.mark.does-not-apply{color:var(--soft)}
-.mark.not-written{border-style:dashed;color:var(--soft)}
-
-/* What a thing in a picture was for, under its line, and the way to it on the page of field places. */
-.purpose,.back{margin-top:4px}
-.purpose .statements{margin-top:2px}
-.numbered .purpose,.numbered .back{margin:-4px 0 0;padding:0 0 10px 38px}
-.purpose p{font-size:15px}
-.purpose p.soft,.back{font-size:14px}
-
-.said details{font-size:15px}
-.said>details{padding-top:12px;border-top:1px solid var(--line)}
-.told+details .told{margin-top:8px}
-dt{margin-top:10px;font-size:13px;color:var(--soft)}
+/* What a thing in a picture was for, under its line. */
+.purpose{font-size:15px}
+.purpose+.purpose{margin-top:4px}
 
 main>h2{margin:28px 0 12px}
-main>h2+ul{padding-left:20px}
-
-@media (min-width:900px){
-.picture{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);column-gap:28px;padding:22px;align-items:start}
-.picture header{grid-column:1/-1}
-.picture figure{margin:0}
-.picture figure.numbered{position:sticky;top:16px}
-.numbered>li:target{scroll-margin-top:40vh}
-.picture figure p,.hides+label{margin-left:0}
-}

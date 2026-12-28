@@ -2,6 +2,7 @@
 card; and its card, which tells at a glance what the picture shows and folds away all that is said
 of it, word for word. Each thing the agent that looked pointed at has a number beside the picture
 and on its line, and what a field place says it was for stands under that (`picture_purposes`).
+The card's frame, with the picture in it, is `picture_frame`'s.
 Whose word a text is stands with it, and a warning stands in the open on both."""
 
 from __future__ import annotations
@@ -13,9 +14,10 @@ from urllib.parse import quote
 
 from _lib import (
     kept_pictures,
+    page_base,
+    picture_frame,
     picture_numbers,
     picture_purposes,
-    picture_thing_lines,
     sentences,
 )
 from _lib.kept_pictures import Kept, Said
@@ -69,20 +71,27 @@ def card(picture: Kept, folder: str, told: Sequence[str], shown: Sequence[AtPlac
     page are `told`, and the used things of field places it shows are `shown`."""
     by = "named from what an agent saw" if picture.seen else "named from its page's words"
     named = "named by the agent that looked" if picture.title else by
-    waits = (
-        f'<p class="waits" dir="auto">{escape(capital(picture.waits))}</p>' if picture.waits else ""
+    under = (
+        f'<p class="states"><span class="code">{picture.code}</span>{_state(picture)}'
+        f"{_awaits(picture)}{page_base.note(named, 'span')}</p>{_shows(picture)}"
     )
-    return (
-        f'<article class="picture" id="{picture.code}">\n'
-        f'<header><h2 dir="auto">{escape(_name(picture))}</h2>'
-        f'<p><span class="code">{picture.code}</span>{_state(picture)}'
-        f'{_awaits(picture)}<span class="soft">{named}</span></p>'
-        f"{_shows(picture)}{waits}</header>\n"
-        f'{_large(picture, folder)}\n<div class="said">'
-        f"{_told(told)}{_things(picture, shown)}{_against(picture)}"
-        f'<p class="soft" dir="auto">From {_words(picture.page)}. '
-        f"{escape(picture.licence.what)}: {_words(picture.licence)}.</p>"
-        f"{_all(picture.said)}</div>\n</article>"
+    source = page_base.note(
+        f"From {_words(picture.page)}. {escape(picture.licence.what)}: {_words(picture.licence)}."
+    )
+    said = (
+        f"{_told(told)}{_things(picture, shown)}{_against(picture)}{source}"
+        f'<div class="all-said">{_all(picture.said)}</div>'
+    )
+    way = quote(posixpath.relpath(picture.file.rel, folder)) if picture.file else ""
+    return picture_frame.of(
+        picture.code,
+        picture,
+        _name(picture),
+        said,
+        level=2,
+        under=under,
+        opens=way,
+        beneath=page_base.way(way, f"Open {picture.code} alone, in its full size"),
     )
 
 
@@ -129,46 +138,28 @@ def _awaits(picture: Kept) -> str:
     return _AWAITS if picture.awaits_yes else ""
 
 
-def _large(picture: Kept, folder: str) -> str:
-    """The picture itself with a link to its file from `folder`, or why it is not shown. One with
-    numbers leads nowhere itself, so that a finger beside a number opens no file."""
-    if picture.file is None:
-        return f'<figure><p class="gone">Not shown: {escape(picture.missing or "")}</p></figure>'
-    way = escape(quote(posixpath.relpath(picture.file.rel, folder)))
-    in_its_place = escape(picture.seen[0].words if picture.seen else picture.waits or "")
-    data = picture_address(picture.kind, picture.file.image)
-    image = f'<img alt="{in_its_place}" src="{data}">'
-    numbered = picture_numbers.any_of(picture.things)
-    shown = image if numbered else f'<a href="{way}">{image}</a>'
-    look = ' class="numbered"' if numbered else ""
-    framed = picture_numbers.framed(picture.code, picture.file, picture.things, shown)
-    return (
-        f"<figure{look}>{framed}"
-        f'<p><a href="{way}">Open {picture.code} alone, in its full size</a></p></figure>'
-    )
-
-
 def _told(told: Sequence[str]) -> str:
     """What the report says, citing the picture's page, the first few sentences open."""
     if not told:
         return ""
-    lines = [f'<li dir="auto">{escape(each)}</li>' for each in told]
+    lines = [escape(each) for each in told]
     more = (
-        f"<details><summary>{len(lines) - _OPEN} more</summary>"
-        f'<ul class="told">{"".join(lines[_OPEN:])}</ul></details>'
+        page_base.fold(
+            f"{len(lines) - _OPEN} more", page_base.listed(lines[_OPEN:], page_base.DOTS)
+        )
         if len(lines) > _OPEN
         else ""
     )
     return _section(
         "What it tells you",
         "from the report, citing this picture's page",
-        f'<ul class="told">{"".join(lines[:_OPEN])}</ul>{more}',
+        f"{page_base.listed(lines[:_OPEN], page_base.DOTS)}{more}",
     )
 
 
 def _things(picture: Kept, shown: Sequence[AtPlace]) -> str:
     """The things in the picture, each with what it was for where a field place says so."""
-    lists = picture_thing_lines.of(
+    lists = picture_numbers.lists(
         picture.code, picture, lambda thing: picture_purposes.of(thing.name, shown)
     )
     return "".join(_section(head, _AGENT, things) for head, things in lists)
@@ -189,11 +180,10 @@ def _section(head: str, whose: str, body: str) -> str:
 
 def _all(said: Iterable[Said]) -> str:
     """All that is said of the picture, each after whose word it is, folded away."""
-    lines = "".join(
-        f'<div><dt>{escape(each.what)}</dt><dd dir="auto">{_words(each)}</dd></div>'
-        for each in said
+    return page_base.fold(
+        "All details",
+        page_base.facts(page_base.fact(escape(each.what), _words(each)) for each in said),
     )
-    return f"<details><summary>All details</summary><dl>{lines}</dl></details>"
 
 
 def _words(said: Said) -> str:

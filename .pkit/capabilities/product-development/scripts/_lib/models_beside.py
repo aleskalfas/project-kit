@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from _lib import compared_models, field_places, known_at_model, place_pictures
+from _lib import compared_models, field_places, known_at_model, page_base, place_pictures
 from _lib.compared_models import Compared, named
 from _lib.field_comparison import Control, Missing, ThingCompared
 from _lib.page_text import line
@@ -91,13 +91,12 @@ def _missing(thing: ThingCompared, control: Control, each: Compared) -> list[Mis
 def _still_missing(missing: Sequence[Missing], unseen: bool) -> str:
     """What is missing beside what is known, folded into one line; and that no picture shows the
     thing in the model, where `unseen` says so."""
-    none = f'<p class="soft">{_NONE_OF_IT}</p>' if unseen else ""
+    none = page_base.note(_NONE_OF_IT) if unseen else ""
     if not missing:
         return none
     many = count(len(missing), "thing", "things")
-    return (
-        f'<details class="missed"><summary>Still missing: {many}</summary>'
-        f"{known_at_model.gaps(missing)}{none}</details>"
+    return page_base.fold(
+        f"Still missing: {many}", f"{known_at_model.gaps(missing)}{none}", quiet=True
     )
 
 
@@ -110,16 +109,17 @@ def _nothing(
     names = compared_models.BETWEEN.join(
         f'<span class="{each.look}"><bdi>{line(each.model.name)}</bdi></span>' for each in unknown
     )
-    why = "".join(
+    why = [
         f'<div class="{each.look}">{named(each)}'
         f"{known_at_model.gaps(_missing(thing, control, each), known_at_model.not_applying(parts))}"
         "</div>"
         for each in unknown
         for parts in [thing.parts_at(each.id, keys)]
-    )
+    ]
+    opened = f'<div class="why">{"".join(why)}</div>'
     return (
-        f'<details class="missed nothing {compared_models.shared(unknown)}">'
-        f"<summary>Nothing known yet: {names}</summary>{why}</details>"
+        f'<div class="nothing {compared_models.shared(unknown)}">'
+        f"{page_base.fold(f'Nothing known yet: {names}', opened, quiet=True)}</div>"
     )
 
 

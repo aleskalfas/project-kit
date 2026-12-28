@@ -29,6 +29,8 @@ from tests.product_development_world import World, ok, write
 from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_pictures_page import (
     DRAWN,
+    GUESSED,
+    NUMBER,
     articles,
     beside_the_picture,
     holds,
@@ -144,8 +146,8 @@ def test_a_thing_says_what_it_was_for_at_which_place_with_its_sources_or_its_mar
 def test_a_guess_keeps_saying_so_beside_what_the_thing_was_for(here: World) -> None:
     line = lines_of(bar_of(here))["Steam tap"]
     assert line.words.startswith("3 Steam tap a guess") and purposes(line)
-    [number] = [tag for tag in line.all() if "number" in looks(tag)]
-    assert "unsure" in looks(number)
+    [number] = [tag for tag in line.all() if NUMBER in looks(tag)]
+    assert GUESSED in looks(number)
 
 
 def test_what_a_thing_was_for_leads_nowhere_and_the_page_says_once_where_the_passages_are(
@@ -285,5 +287,5 @@ def test_a_browser_shows_both_pages_whole_with_a_line_from_each_number_to_its_pl
     lay(here, place)
     page = shared.open(page_of(here), (wide, 740))
     assert page.ask("() => document.documentElement.scrollWidth") <= wide
-    holds(page.ask(DRAWN, "figure.numbered"), IN_THE_BAR, NUMBERS)
+    holds(page.ask(DRAWN, "figure"), IN_THE_BAR, NUMBERS)
     assert page.tried == [] and page.messages == []

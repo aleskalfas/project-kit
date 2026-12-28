@@ -7,10 +7,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from _lib import field_places
+from _lib import field_places, page_base
 from _lib.compared_models import Compared
 from _lib.field_comparison import Comparison, Control, Counted
 from _lib.page_text import line, text
+
+_HOW = "Tap a control or a model to open it. Each colour says what is known of the model itself:"
 
 #: What a colour says, by the name it has in the style.
 _LEGEND = (
@@ -35,8 +37,7 @@ def of(comparison: Comparison, compared: Sequence[Compared]) -> str:
     legend = "".join(f'<li><span class="{look}"></span>{said}</li>' for look, said in _LEGEND)
     return (
         '<section class="board" id="known"><h2>What is known, control by control</h2>'
-        '<p class="soft">Tap a control or a model to open it. Each colour says what is known of '
-        f'the model itself:</p><ul class="legend">{legend}</ul>'
+        f'{page_base.note(_HOW)}<ul class="legend">{legend}</ul>'
         '<div class="scroll" tabindex="0" role="region" aria-label="What is known, as a table">'
         f"<table><thead><tr><td></td>{heads}</tr></thead><tbody>{lines}</tbody></table></div>"
         "</section>"
