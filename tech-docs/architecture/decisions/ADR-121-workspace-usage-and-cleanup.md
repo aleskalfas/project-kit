@@ -6,6 +6,16 @@ date: 2026-12-02
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [ADR-127](ADR-127-cleanup-and-trees.md).** Overturned:
+> - of a tree, each "14 days", the Rationale's "Why 14 days, counted on the calendar", and point 8's "What each covers", which size widens;
+> - of a finished tree, the Summary's "nothing in it changed for two hours" and "so it stays until the 14:00 landing", point 3's "Anything in it changed within the last two hours" and the Rationale's "Why a two-hour activity window";
+> - of an unfinished tree's workspace, the Summary's "Its workspace and caches", point 3's "deleted, whatever their age" and "entries as old as point 4 deletes", point 8's "a removed worktree's workspace", point 10's "Its workspace's entries are as old as point 4 deletes", point 11's "No other ignored file is parked" and the Rationale's "Its workspace's scratch is as old as the third kind deletes";
+> - of what ADR-127 point 2 lets go, point 3's "It holds another checkout", point 4's "A name decides it, whatever the entry holds", point 5's "A refusal of any other keeps the worktree" and the Rationale's "A nested checkout" among what "each keep it too" and "Why another checkout keeps a worktree";
+> - point 1's "covers them all", for an unattended removal outside the project's folder;
+> - point 8's "`false` where absent", save for `old-workspace-entries`;
+> - point 9's "then worktrees, then workspace entries", which removals by size follow;
+> - for a removal, point 12's "Since it removes nothing, the limit is read from the working tree's configuration", "a fault reads as the default" and "It counts the clone's linked worktrees whole, and the main checkout's agent workspace", the Rationale's "so the warning comes early, never late", and the rejected "Read the limit only at the default branch".
+
 ## Summary
 
 **In plain terms:** agents leave leftovers in a clone: worktrees whose work has merged, worktrees nobody came back to, and agent-workspace files nobody touches. Nothing removes them, and they can fill a disk within days. The backbone gains commands that show the space each leftover takes, remove it, and bring a removed worktree back. Three kinds of removal, each consented to apart:

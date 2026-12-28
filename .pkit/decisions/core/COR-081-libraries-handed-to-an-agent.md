@@ -62,7 +62,7 @@ It fails where it cannot read a package, or a source it reads, such as a registr
 
 ### 6. The person is told, and may overrule
 
-Each library the chooser approves is recorded by its line (point 3), and each merge point 5 lets through as COR-072 point 12 records a merge. The words COR-072 point 11 shows once on each machine name the chooser, its bounds and the parts point 5 frees. The person may overrule a library, which becomes work to replace it, narrow the bounds, or remove the chooser.
+Each library the chooser approves is recorded by its line (point 3), and each merge point 5 lets through as COR-072 point 12 records a merge. The words COR-072 point 11 shows once in each clone (refinement per COR-084) name the chooser, its bounds and the parts point 5 frees. The person may overrule a library, which becomes work to replace it, narrow the bounds, or remove the chooser.
 
 ## Rationale
 
