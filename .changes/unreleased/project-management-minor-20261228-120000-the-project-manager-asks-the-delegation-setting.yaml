@@ -9,5 +9,6 @@ body: >
   levels` with the files the answers are on, in place of reading
   `friction.delegate` itself. It runs `pkit delegation words` first: in each
   clone, the first run shows you what the setting hands on, and decides
-  nothing. Its definition declares that it reads COR-072. It needs the backbone
-  this release ships, whose upgrade moves the delegate's name into the setting.
+  nothing. The skill's procedure for the fixers' proposals does the same. Its
+  definition declares that it reads COR-072. It needs the backbone this release
+  ships, whose upgrade moves the delegate's name into the setting.
