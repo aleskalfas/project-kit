@@ -1,0 +1,14 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The pages of good practice gain three advisory lines (#4239). The general
+  page says when a feature's files get a folder of their own: once five source
+  files, lying among others in one folder, share the first word of their names,
+  save files the language or a tool ties to their place. It binds on every
+  project's code. The web frontend's page says how pages are put together: one
+  shared base that says nothing of the subject, a component for each kind of
+  thing shown, and a page that only chooses and arranges them, with each style
+  outside the base applying to one component and lying beside its code. It binds
+  where a project declares the kind `web-frontend`. No line blocks.

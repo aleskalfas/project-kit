@@ -164,7 +164,7 @@ The conventions corpus is the project's own coding standards, kept where the pro
 
 [`good-practice.md`](good-practice.md) is the capability's page of good practice ([software-engineering:DEC-007-page-of-good-practice]). It is the standard code is built to and reviewed by wherever the project's own conventions say nothing.
 
-- **What it holds.** It opens with the bar the code meets and where the codebase's own patterns rank among its lines. A checklist of established principles of modular code that holds up in use follows, from modules and boundaries to building a piece of work.
+- **What it holds.** It opens with the bar the code meets and where the codebase's own patterns rank among its lines. A checklist of established principles of modular code that holds up in use follows, from modules and boundaries to building a piece of work. One line holds a number, so a builder and a reviewer count the same. Five source files among others in one folder, whose names share their first word, get a folder of their own.
 - **Each line's name.** Each line ends with its name in brackets. That is the practice's common name where it has one, and otherwise a short name no other line of the page uses. A language's page names a line of this page by that name ([software-engineering:DEC-007-page-of-good-practice] points 1 and 5). `tests/test_software_engineering_page.py` fails on a line that ends with no name, and on two lines that share one.
 - **Each line's mark.** `[block]` marks a line a reviewer blocks on, and `[advisory]` marks the rest. The Security section is the exception: every line is `[block]`, and the security-reviewer's definition decides which breaks block. No block there rests on a judgement ([software-engineering:DEC-009-structure-lines-block]).
   - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. How the builder may contest such a block is under "How a finding is tagged" below. No change adds work to code already doing several jobs.
@@ -176,7 +176,7 @@ The conventions corpus is the project's own coding standards, kept where the pro
 
 - **`command-line-tool`:** a program run as a command, by people and by scripts. Its page is [`good-practice/command-line-tool.md`](good-practice/command-line-tool.md).
 - **`library`:** code that other code imports and calls. Its page is [`good-practice/library.md`](good-practice/library.md).
-- **`web-frontend`:** code that runs in a browser, for a person. Its page is [`good-practice/web-frontend.md`](good-practice/web-frontend.md).
+- **`web-frontend`:** code that runs in a browser, for a person. Its page is [`good-practice/web-frontend.md`](good-practice/web-frontend.md). It also says how pages are put together, from one shared base, components and styles that reach only their own component.
 
 ### The point of pages
 

@@ -1,8 +1,13 @@
 # Good practice for a web frontend
 
-**The bar.** A web frontend lets a person do what they came for in the browser they have, by pointer, keyboard or screen reader, on a small screen or a slow network: it always shows what it is doing and what went wrong, keeps what they typed and where they were, and is built knowing that whoever holds the browser can read and change everything sent to it.
+**The bar.** A web frontend lets a person do what they came for in the browser they have, by pointer, keyboard or screen reader, on a small screen or a slow network: it always shows what it is doing and what went wrong, keeps what they typed and where they were, looks alike from page to page, and is built knowing that whoever holds the browser can read and change everything sent to it.
 
-This page holds only what a web frontend adds to software-engineering's general page: what those who use a page in a browser rely on in it. It binds on the files the project declares a web frontend's, whatever language they are written in. What it holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s, [software-engineering:DEC-008-senior-engineer-method]'s and [software-engineering:DEC-013-pages-by-kind-of-software]'s. Each line ends with its name in brackets, which no other line of this page uses.
+This page holds only what a web frontend adds to software-engineering's general page: what those who use a page in a browser rely on in it, and how its pages are put together. It binds on the files the project declares a web frontend's, whatever language they are written in. What it holds, and what each line's mark means, is [software-engineering:DEC-007-page-of-good-practice]'s, [software-engineering:DEC-008-senior-engineer-method]'s and [software-engineering:DEC-013-pages-by-kind-of-software]'s. Each line ends with its name in brackets, which no other line of this page uses.
+
+## How pages are put together
+
+- `[advisory]` What several pages show alike, such as the outer frame, the colours, the text sizes and lists, lives in one shared base that says nothing of the subject, each kind of thing shown is a component of its own, and a page only chooses and arranges them (component-based design).
+- `[advisory]` A style outside the shared base applies to one component only and lies beside that component's code, so no page restyles a component and no style is written to undo another (scoped styles).
 
 ## Elements and access
 

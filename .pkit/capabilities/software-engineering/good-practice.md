@@ -19,6 +19,7 @@ What this page holds, and what each line's mark means, is [software-engineering:
 - `[block]` A function is never copied whole from one module into another: the second imports it from the first, or both from a module they share, and a block names both copies; where the language's floor holds a check for duplicated code, this case is the floor's (one home for a helper).
 - `[block]` A module reaches another by its name, never by loading the other's file from its path (import by name).
 - `[advisory]` A file is split by its jobs as it grows, not only once it reaches the floor's limit (split files by job).
+- `[advisory]` A feature's files get a folder of their own once five source files, lying among others in one folder, share the first word of their names, not counting a word a tool asks for, such as `test`: what only that feature uses, such as its styles, lies there too, and a file the language or a tool ties to its place, such as a command started by its path, stays where it is (package by feature).
 
 ## Abstraction and change
 
