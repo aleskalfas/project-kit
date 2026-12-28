@@ -8,7 +8,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 ## Summary
 
-**In plain terms:** a person says in one block of the project's configuration, `delegation`, how much agents decide without asking, and how often a merge still stops for them. The backbone reads that block as the default branch holds it, and where it cannot read it, everything counts as *ask*. For a change, one command says whether it may merge without a person, and what in it still waits for one or loosens a guard. Nothing is decided in a person's place on a machine before a run there has shown the setting's words.
+**In plain terms:** a person says in one block of the project's configuration, `delegation`, how much agents decide without asking, and how often a merge still stops for them. The backbone reads that block as the default branch holds it, and where it cannot read it, everything counts as *ask*. For a change, one command says whether it may merge without a person, and what in it still waits for one or loosens a guard. Nothing is decided in a person's place in a clone before a run there has shown the setting's words.
 
 This first build gives ask, answer and land, with few and off. Nothing merges on land until the merging component's own record applies it. Until later records build them, full merges nothing without the person, and accept is refused.
 
@@ -124,7 +124,7 @@ Each sign compares the tip with the landing state, from git. The places to look 
 | A permission was added | The permission model's grants, profiles, privileges, run rules and settings, the project's and each component's |
 | The harness allows more | The files each installed adapter describes. Unread where one ships no description |
 
-- **The marks** are in the configuration's schema, on each key whose every change a person sees. Such are a consent, the delegate's name while the friction key holds it, and the refusal of proposals ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 4). A record that adds such a key marks it.
+- **The marks** are in the configuration's schema, on each key whose every change a person sees. Such are a consent, the cleanup's size limit, the delegate's name while the friction key holds it, and the refusal of proposals ([COR-066](../../../.pkit/decisions/core/COR-066-accepted-before-landing.md) point 4). A record that adds such a key marks it.
 - **Parts of a file** are read by its format alone, JSON, TOML, YAML or a Markdown file's front matter. The backbone cannot tell a package added from one removed, so any difference counts, at the cost of a needless question.
 - **Permissions, by what narrows.** In the permission files and the adapter's, every difference counts, a new skill's own entry among them, save a deny or an ask added, an allow without a scope removed, and a description's text. An allow with a scope also denies outside it, so removing one counts.
 - **The adapter's description** is `harness-permissions.json` in the adapter's folder, whose schema is the backbone's. It names each committed file its harness takes permissions from, the deployed agents' among them, and which parts allow, ask, deny or otherwise count, or says that there is none.
@@ -146,11 +146,11 @@ Removing the whole block is a raise only where it held a role (COR-072 point 3).
 - **Validation of the tree** fails every fault of point 2, an area that matches no file, a role that names no agent, and `friction.delegate` while it stands. For `accept` it says "not built yet, use land". It warns of a reviewer that is the delegate, a delegate whose definition does not declare that it reads COR-072, and an entry of `tests` or `packages`, a file or one of its `keys`, that finds nothing. It fails an entry of `merge-publishes` that matches no file.
 - **Who writes it.** A person's change. `pkit config set` refuses the block, and says so.
 
-### 7. Each machine shows the words once
+### 7. Each clone shows the words once
 
 - **The words** say what COR-072 point 11 and COR-082 point 5 ask, the files `merge-publishes` names among it. Where answers are handed on, they say that these rest on the reviewer the project chose. At off, they say that undoing a change does not undo what ran meanwhile.
 - **One command.** `pkit delegation words` shows the words, leaves the mark, and says that it did. Each agent and merging component runs it before it decides in a person's place. A run that meets no mark of the current version shows the words and stops, and a later run decides.
-- **The mark** is a file of the backbone's own in the person's configuration folder, `$XDG_CONFIG_HOME/pkit/` or else `~/.config/pkit/`. There is one for each project, which holds the version of the words shown, known by its `origin` address without any credential, or else by its git folder. `XDG_CONFIG_HOME` counts only as a whole path.
+- **The mark** is `pkit-delegation.json` in the common git folder of the clone the run was started in, which every checkout of that clone shares. It holds the version of the words shown.
 - **The version** is the values the words state, defaults written out, with a number raised by hand when the wording changes what it says. It is never the rendered text, nor a list the words do not state, such as `packages`, so neither a mended phrase nor a new package file stops anybody.
 - **No mark, no decision.** Where a sandbox blocks the write, the command says so, and the person runs the same command. In continuous integration, where `CI` is set, it leaves no mark, and the run decides nothing.
 - **A forged mark** skips a notice and raises nothing, since only what the default branch holds is handed on.
@@ -174,7 +174,7 @@ It keeps every other byte, or writes nothing and says what to move by hand, and 
 
 **What gets past it:** a merge sent past the merging component; a component that names a tip it did not ask the host for, or runs other code than point 4 says; and what point 5 says no sign sees.
 
-**Why the mark lies in the person's configuration folder.** COR-072 point 11 asks for it there, one mark serves every clone, and the backbone's state folder is kept for what the permission hook must trust.
+**Why the mark lies in the clone's git folder.** COR-072 point 11 asks for it there (COR-084).
 
 **Not taken:** asking each language's capability which packages moved, since the backbone would run a capability's code, which [COR-081](../../../.pkit/decisions/core/COR-081-libraries-handed-to-an-agent.md) rejects.
 
@@ -187,4 +187,5 @@ It keeps every other byte, or writes nothing and says what to move by hand, and 
   - **ADR-057 point 2,** a new home: *"**The delegation setting, and the signs in a change** — one module. It reads the `delegation` block at a state, and gives each path's level, what the setting hands on, whether a change raises it, each sign ADR-126 point 5 names, and the words with their version and mark. What another home computes, it takes from there. No other module reads the block."*
   - **[ADR-087](ADR-087-agent-definition-picker.md) point 2,** after "For the deploy and the command, that is the project's working tree.": *"For the delegation reading, it is a stand-in root that holds the registry, the components' manifests and the agents' definitions as the state it reads holds them."*
 - **The build ships together:** the schema with its marks, the module, its commands, the Claude Code adapter's description and the migration. With them, each agent, skill and document that sends a delegate to `friction.delegate` takes the answer from `pkit delegation levels`, and runs `pkit delegation words` first. The delegate's definition says that it reads COR-072. project-kit runs no migration on itself, so the same change moves its own delegate's name by hand.
+- **Rests on COR-084,** which moves the mark into each clone.
 - **Left to later work:** a review by a person as a merge reviewer; merges on the setting, which wait for project-management's record; the floor, for full ([project-kit#3389](https://github.com/aleskalfas/project-kit/issues/3389)); accept; the chooser of libraries ([project-kit#4124](https://github.com/aleskalfas/project-kit/issues/4124)), until which every sign of a package waits; a command that writes the declaration, and the field by which a component offers its delegate; where the report of decisions lives, with project-management's record; and merges through a queue or into another branch.

@@ -152,7 +152,7 @@ def _report(root: Path, delegate: str) -> tuple[str, ...]:
     lines = [
         "Its answers rest on the reviewer the project chose for them, which validation does "
         "not check.",
-        "It shows the setting's words once on each machine before it decides there, by `pkit "
+        "It shows the setting's words once in each clone before it decides there, by `pkit "
         "delegation words`, and decides nothing where no mark of that can be kept.",
     ]
     unfilled = unfilled_in(root, [delegate])[delegate]

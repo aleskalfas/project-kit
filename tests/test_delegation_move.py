@@ -64,7 +64,7 @@ def test_the_report_says_what_the_move_brings_and_how_to_undo_it(tmp_path: Path)
     for part in (
         "level answer",
         "rest on the reviewer the project chose",
-        "once on each machine",
+        "once in each clone",
         "declares that it reads COR-072",
         "The level land",
         "To lower the level",

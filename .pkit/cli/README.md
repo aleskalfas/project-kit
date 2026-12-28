@@ -108,6 +108,7 @@ pkit:
         - src/project_kit/artefact_parts.py
         - src/project_kit/workspace_usage.py
         - src/project_kit/workspace_cleanup.py
+        - src/project_kit/clone_files.py
         - src/project_kit/workspace_statistics.py
         - src/project_kit/worktree_parking.py
         - src/project_kit/merged_heads.py
@@ -471,7 +472,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   # or: brew install uv
 | `workspace remove <path>... [--dry-run]` | remove each path from the agent workspace, `.agent-workspace/` at the checkout's root: a file, a link, or a folder with everything in it. Every path is tested first, and one refused path refuses the call, which then removes nothing (ADR-060 point 10; see "Workspace commands") | yes (`--dry-run`: no) | yes — a path already gone refuses nothing |
 | `delegation levels <path>... [--started-in <dir>] [--lower <word>]... [--json]` | what agents may decide in a person's place: each file's level, and whether the delegate decides an answer on it that no change owes (COR-072). |
 | `delegation levels --base <ref> --head <rev> [--host-tip <commit>] [--started-in <dir>] [--lower <word>]... [--json]` | whether a change's merge is handed on, and each reason it is not, with each altered file's level. |
-| `delegation words [--json]` | show the setting's words, and leave the mark that this machine showed them. An agent runs it before it decides anything in a person's place. |
+| `delegation words [--started-in <dir>] [--json]` | show the setting's words, and leave the mark that this clone showed them. An agent runs it before it decides anything in a person's place. |
 | `delegation move-plan [--json]` | plan the upgrade's move of the delegate's name out of `friction.delegate`. It writes nothing. |
 | `workspace usage [--json]` | what the clone's worktrees and agent workspaces take, largest first: each worktree with its branch, the branch's state, size, age, whether its work merged and what keeps it; each workspace entry; each parked copy; the total against `cleanup.space-limit`; the consents and the clone's mark (ADR-121 point 1; see "Workspace commands") | no — it records the listing and the measurement in the common git directory | yes |
 | `workspace clean [<item> [--set-aside <keep>]...]... [--delete-branch <branch>]... [--unattended] [--json]` | remove finished worktrees, worktrees untouched for 14 days and workspace entries untouched for 14 days: with no item, list them and remove nothing; with items, remove each as named; with `--unattended`, what the project's standing consents cover. A worktree is parked in git first (ADR-121 points 5 to 9; see "Workspace commands") | yes | yes — a run removes only what still qualifies |
@@ -1831,21 +1832,22 @@ A component that merges makes a clean checkout of the tip for each run, and runs
   - `holds`: each sign that waits for a person, or could not be read: `{sign, read, says}`. `sign` is `null` where the signs as a whole could not be read, which is every answer until [#4196](https://github.com/aleskalfas/project-kit/issues/4196) is built. `says` is one sentence a stop can show.
   - `marked`: each sign that does not hold the merge and goes into the report, in the same form. Empty for now.
 
-### `delegation words [--json]`
+### `delegation words [--started-in <dir>] [--json]`
 
-Shows, in plain words, what the setting hands on, to whom, what stays a person's and how to lower it, and leaves the mark that this machine showed them. Each agent and merging component runs it before it decides anything in a person's place (COR-072 point 11).
+Shows, in plain words, what the setting hands on, to whom, what stays a person's and how to lower it, and leaves the mark that this clone showed them. Each agent and merging component runs it before it decides anything in a person's place (COR-072 point 11).
 
-- **The first run on a machine** shows the words, leaves the mark and decides nothing. A later run may decide. The last line says which this run is.
+- **The first run in a clone** shows the words, leaves the mark and decides nothing. A later run may decide. The last line says which this run is.
 - **New words show again.** The mark names the version of the words: the values they state, such as the level, the areas and the roles. A value they do not state, such as `packages`, changes nothing. A lowering for one run does not either.
-- **The mark** is a file for each project under `pkit/delegation/` in the person's configuration folder: `$XDG_CONFIG_HOME` where that is a whole path, else `~/.config`. The project is known by its `origin` address, without any credential, so one mark serves every clone. With no such address, or one relative to the clone, it is known by its git folder.
+- **The mark** is `pkit-delegation.json` in the clone's common git directory, which every checkout of the clone shares. Another clone of the project shows the words again.
+- **`--started-in <dir>`** is the checkout the run was started in, where a component judges in another clone. The mark is kept in the clone of `<dir>`, never in the one that judges.
 - **No mark, no decision.** Where a sandbox blocks the write, the command says so, and the person runs it themselves in a terminal. In continuous integration, where `CI` is set, it leaves no mark, and the run decides nothing.
 
 | Exit | Meaning |
 |---|---|
-| 0 | The mark of these words is on the machine, whether or not this run may decide. |
-| 3 | No mark is kept, or the default branch cannot be read. Nothing is decided in a person's place. |
+| 0 | The mark of these words is in the clone, whether or not this run may decide. |
+| 3 | No mark is kept, `--started-in` is in no checkout, or the default branch cannot be read. Nothing is decided in a person's place. |
 
-**The document.** Its `schema_version` is `1` and its own. Where the default branch cannot be read it holds only `schema_version` and `problem`.
+**The document.** Its `schema_version` is `1` and its own. Where `--started-in` is in no checkout or the default branch cannot be read, it holds only `schema_version` and `problem`.
 
 - `problem`: else `null`. `words`: the words, one sentence or more each. `version`: their version.
 - `decides`: whether this run may decide in the person's place what the words hand on. `why`: why not, else `null`.

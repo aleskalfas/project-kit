@@ -12,8 +12,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from tests.adopter_repo import GitRepo
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -60,13 +58,6 @@ FILES = {
     "pyproject.toml": '[project]\ndependencies = ["click"]\n',
     "VERSION": "1.0.0\n",
 }
-
-
-def on_this_machine(monkeypatch: pytest.MonkeyPatch, folder: Path) -> Path:
-    """A person's configuration folder of the test's own, outside any pipeline."""
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(folder))
-    monkeypatch.delenv("CI", raising=False)
-    return folder / "pkit" / "delegation"
 
 
 def project(folder: Path, config: str | None, *, remote: bool = True) -> GitRepo:

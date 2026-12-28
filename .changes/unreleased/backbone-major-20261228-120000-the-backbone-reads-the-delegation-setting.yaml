@@ -11,7 +11,7 @@ body: >
   answers no change owes. No merge is handed on yet: `land`, the stops and the
   rest of the block are read and checked, and wait for later work.
   `pkit delegation levels` says who decides, for files or for a change, and
-  `pkit delegation words` shows the setting's words once on each machine
+  `pkit delegation words` shows the setting's words once in each clone
   before anything is decided in your place. `pkit validate` checks the block.
   `pkit config set` refuses it, since only you write it, in a change you
   authorise. `friction.delegate` no longer names the delegate, and validation

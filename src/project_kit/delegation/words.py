@@ -1,4 +1,4 @@
-"""The setting's words, shown once on each machine before a run decides in a person's
+"""The setting's words, shown once in each clone before a run decides in a person's
 place, and the mark that they were (ADR-126 point 7)."""
 
 from __future__ import annotations
@@ -6,26 +6,27 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
-import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from project_kit import session_guard, workspace
+from project_kit.clone_files import read_json, write_json
 from project_kit.decisions_landing import NoAnswer
 from project_kit.delegation.reading import Reading, said
 from project_kit.delegation.setting import Level, Stops
 from project_kit.friction_check import printable
 from project_kit.project_config import PROJECT_CONFIG_RELPATH
-from project_kit.workspace_usage import git
+from project_kit.workspace_usage import common_dir
 
 #: Raised by hand when the wording changes what it says, never for a mended phrase.
 WORDS_VERSION = 1
 
 #: The version of the document, as `levels.SCHEMA_VERSION` is.
 SCHEMA_VERSION = 1
+
+#: The mark's file in the clone's common git directory, beside the cleanup's own.
+MARK = "pkit-delegation.json"
 
 #: The version of a mark's file. A mark of another version counts as none.
 MARK_VERSION = 1
@@ -35,7 +36,7 @@ MARK_VERSION = 1
 class Shown:
     """What showing the words came to: `decides` says whether this run may decide in the
     person's place what the words hand on, and `why` why not. `kept` says whether the mark
-    of these words is on the machine now."""
+    of these words is in the clone now."""
 
     words: tuple[str, ...]
     version: str
@@ -180,9 +181,10 @@ _STOPS: Mapping[Stops, str] = {
 # --- showing them ----------------------------------------------------------------------
 
 
-def show(root: Path, reading: Reading) -> Shown:
-    """The words, with the mark that they were shown left on this machine. Raises
-    `NoAnswer` where the default branch cannot be read, so no words are known."""
+def show(started_in: Path, reading: Reading) -> Shown:
+    """The words, with the mark that they were shown left in the clone of `started_in`, the
+    checkout the run was started in. Raises `NoAnswer` where the default branch cannot be
+    read, so no words are known, or where `started_in` lies in no clone."""
     if reading.tip is None:
         raise NoAnswer(reading.branch.problem or "the default branch resolves to no commit.")
     stated = _Stated.of(reading)
@@ -190,60 +192,29 @@ def show(root: Path, reading: Reading) -> Shown:
     if os.environ.get("CI"):
         why = "this runs in continuous integration (`CI` is set), which keeps no mark"
         return Shown(words, version, False, False, why, None)
-    mark = _mark_of(root)
-    if isinstance(mark, str):
-        return Shown(words, version, False, False, mark, None)
+    common = common_dir(started_in)
+    if common is None:
+        raise NoAnswer(f"{started_in} is in no git repository, so no clone can hold the mark.")
+    mark = common / MARK
     if _marked(mark) == version:
         why = None if stated.hands_on else "the setting hands nothing on"
         return Shown(words, version, True, stated.hands_on, why, mark)
     try:
-        _leave(mark, version)
+        write_json(mark, {"schema_version": MARK_VERSION, "words": version})
     except OSError as exc:
         why = (
             f"the mark cannot be written to {mark} ({exc.strerror or exc}): run `pkit delegation "
-            "words` yourself, in a terminal, and a later run may decide"
+            "words` yourself, in a terminal in this clone, and a later run may decide"
         )
         return Shown(words, version, False, False, why, mark)
-    why = "this machine had not shown these words: this run stops here, and a later one decides"
+    why = "this clone had not shown these words: this run stops here, and a later one decides"
     return Shown(words, version, True, False, why, mark)
-
-
-def _mark_of(root: Path) -> Path | str:
-    """Where this project's mark lies on this machine, or why it can have none."""
-    configured = os.environ.get("XDG_CONFIG_HOME", "")
-    try:
-        home = Path(configured) if os.path.isabs(configured) else Path.home() / ".config"
-    except RuntimeError as exc:
-        return f"no home folder can hold the mark ({exc})"
-    known_by = _identity(root)
-    if known_by is None:
-        return "git names neither the project's origin nor its folder, so no mark is its own"
-    name = re.sub(r"[^A-Za-z0-9._-]", "-", known_by.rstrip("/").rpartition("/")[2]).lstrip(".")
-    digest = hashlib.sha256(known_by.encode()).hexdigest()[:16]
-    return home / "pkit" / "delegation" / f"{name or 'project'}-{digest}.json"
-
-
-#: An address that names a place from where it is read, so it tells no two projects apart.
-_RELATIVE = re.compile(r"\.{1,2}(/|$)")
-#: A URL's user part, which may hold a credential.
-_USER = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*://)[^/]*@")
-
-
-def _identity(root: Path) -> str | None:
-    """The project's `origin` address in the one form every clone shares, its user part
-    and any query left out, so no credential is in it, or else its git folder. The address
-    is read as it is configured, before a rewrite of the person's own adds a token."""
-    origin = git(root, "config", "--get", "remote.origin.url").stdout.strip()
-    if origin and not _RELATIVE.match(origin):
-        return session_guard.normalize_origin_url(_USER.sub(r"\1", origin.partition("?")[0]))
-    common = workspace.common_git_dir(root)
-    return None if common is None else common.as_posix()
 
 
 def _marked(mark: Path) -> str | None:
     """The version of the words the mark names, or `None` where it names none that reads."""
     try:
-        found: Any = json.loads(mark.read_text(encoding="utf-8"))
+        found: Any = read_json(mark)
     except (OSError, ValueError):
         return None
     if not isinstance(found, dict):
@@ -252,18 +223,6 @@ def _marked(mark: Path) -> str | None:
     version = held.get("words")
     known = held.get("schema_version") == MARK_VERSION and isinstance(version, str)
     return version if known else None
-
-
-def _leave(mark: Path, version: str) -> None:
-    mark.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps({"schema_version": MARK_VERSION, "words": version}, sort_keys=True) + "\n"
-    descriptor, temporary = tempfile.mkstemp(dir=mark.parent, prefix=f".{mark.name}.")
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            stream.write(text)
-        os.replace(temporary, mark)
-    finally:
-        Path(temporary).unlink(missing_ok=True)
 
 
 # --- the document and the human view ---------------------------------------------------
@@ -287,9 +246,9 @@ def render_human(shown: Shown) -> str:
     lines += [f"- {line}" for line in shown.words]
     lines.append("")
     if shown.kept:
-        lines.append(f"These words are marked as shown on this machine, in {shown.mark}.")
+        lines.append(f"These words are marked as shown in this clone, in {shown.mark}.")
     else:
-        lines.append("These words are not marked as shown on this machine.")
+        lines.append("These words are not marked as shown in this clone.")
     lines.append(
         "This run may decide what they hand on."
         if shown.decides

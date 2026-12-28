@@ -14,7 +14,7 @@ from project_kit.delegation import levels, move
 from project_kit.delegation.setting import Level, Stops
 from tests.adopter_repo import GitRepo
 from tests.backbone_documents import JSON_OPTION, document_of, invoke
-from tests.delegation_project import CONFIG, LAND, on_this_machine, project
+from tests.delegation_project import CONFIG, LAND, project
 from tests.document_contracts import Contract, Form, check
 
 _ROLE = Form(keys={"name": "str", "fills": "bool", "why": "str|null"})
@@ -176,7 +176,7 @@ CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitRepo:
-    on_this_machine(monkeypatch, tmp_path / "person")
+    monkeypatch.delenv("CI", raising=False)
     made = project(tmp_path, LAND)
     monkeypatch.chdir(made.root)
     return made

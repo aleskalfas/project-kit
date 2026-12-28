@@ -126,14 +126,20 @@ def levels_command(
 
 
 @delegation.command("words")
+@click.option(
+    "--started-in",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="The checkout the run was started in, where that is not this one. Its clone keeps "
+    "the mark.",
+)
 @click.option("--json", "as_json", is_flag=True, default=False, help=_JSON_HELP)
-def words_command(as_json: bool) -> None:
-    """Show the setting's words, and leave the mark that this machine showed them.
+def words_command(started_in: Path | None, as_json: bool) -> None:
+    """Show the setting's words, and leave the mark that this clone showed them.
 
-    An agent runs it before it decides anything in a person's place. The first run on a
-    machine shows the words and decides nothing. A later run may decide, until the words
-    change. The mark lies in the person's own configuration folder, `$XDG_CONFIG_HOME/pkit`
-    or `~/.config/pkit`.
+    An agent runs it before it decides anything in a person's place. The first run in a
+    clone shows the words and decides nothing. A later run may decide, until the words
+    change. The mark is `pkit-delegation.json` in the clone's common git directory, which
+    every checkout of the clone shares.
 
     Exits 0 where the mark is kept, whether or not this run may decide, which the last
     line says, and 3 where no mark can be kept or the setting's branch cannot be read,
@@ -146,7 +152,7 @@ def words_command(as_json: bool) -> None:
     if root is None:
         _no_answer("not in a project tree.", as_json)
     try:
-        shown = words.show(root, reading.read(root))
+        shown = words.show(started_in or root, reading.read(root, started_in=started_in))
     except NoAnswer as exc:
         _no_answer(exc.problem, as_json)
     _print(words.document(shown), words.render_human(shown), as_json)

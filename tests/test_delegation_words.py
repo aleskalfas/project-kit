@@ -1,4 +1,4 @@
-"""The setting's words, shown once on each machine, and the mark that they were (ADR-126
+"""The setting's words, shown once in each clone, and the mark that they were (ADR-126
 point 7)."""
 
 from __future__ import annotations
@@ -12,26 +12,37 @@ import pytest
 
 from tests.adopter_repo import GitRepo
 from tests.backbone_documents import document_of, invoke
-from tests.delegation_project import CONFIG, LAND, on_this_machine, project, push
+from tests.delegation_project import CONFIG, LAND, project, push, worktree
 
 NO_ANSWER = 3
 
 
-@pytest.fixture
-def marks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Where this test's machine keeps its marks."""
-    return on_this_machine(monkeypatch, tmp_path / "person")
+@pytest.fixture(autouse=True)
+def outside_a_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CI", raising=False)
 
 
 @pytest.fixture
-def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, marks: Path) -> GitRepo:
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitRepo:
     made = project(tmp_path, LAND)
     monkeypatch.chdir(made.root)
     return made
 
 
-def _run(exit_code: int = 0) -> dict[str, Any]:
-    result = invoke("delegation", "words", "--json")
+def _mark(main_checkout: Path) -> Path:
+    """Where the clone of this main checkout keeps its mark."""
+    return (main_checkout / ".git" / "pkit-delegation.json").resolve()
+
+
+def _clone(tmp_path: Path) -> Path:
+    """Another clone of the project `repo` holds."""
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", str(tmp_path / "origin.git"), str(clone)], check=True)
+    return clone
+
+
+def _run(exit_code: int = 0, *options: str) -> dict[str, Any]:
+    result = invoke("delegation", "words", "--json", *options)
     assert result.exit_code == exit_code, result.output
     return document_of(result)
 
@@ -40,12 +51,11 @@ def _said() -> str:
     return "\n".join(_run()["words"])
 
 
-def test_the_first_run_shows_the_words_and_stops_and_a_later_one_decides(
-    repo: GitRepo, marks: Path
-) -> None:
+def test_the_first_run_shows_the_words_and_stops_and_a_later_one_decides(repo: GitRepo) -> None:
     first = _run()
     assert (first["mark_kept"], first["decides"]) == (True, False)
-    assert [mark.as_posix() for mark in marks.iterdir()] == [first["mark"]]
+    assert first["mark"] == _mark(repo.root).as_posix()
+    assert _mark(repo.root).is_file()
     second = _run()
     assert (second["mark_kept"], second["decides"], second["why"]) == (True, True, None)
     assert second["words"] == first["words"]
@@ -113,7 +123,7 @@ def test_a_lowering_for_one_run_shows_no_words_again(repo: GitRepo) -> None:
 
 
 def test_a_setting_that_hands_nothing_on_decides_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, marks: Path
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(project(tmp_path, None).root)
     assert "Nothing is handed on" in _said()
@@ -121,12 +131,12 @@ def test_a_setting_that_hands_nothing_on_decides_nothing(
 
 
 def test_in_continuous_integration_no_mark_is_left_and_nothing_decided(
-    repo: GitRepo, marks: Path, monkeypatch: pytest.MonkeyPatch
+    repo: GitRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("CI", "true")
     found = _run(NO_ANSWER)
     assert (found["mark_kept"], found["decides"]) == (False, False)
-    assert not marks.exists()
+    assert not _mark(repo.root).exists()
     monkeypatch.delenv("CI")
     _run()
     monkeypatch.setenv("CI", "true")
@@ -134,14 +144,14 @@ def test_in_continuous_integration_no_mark_is_left_and_nothing_decided(
 
 
 def test_a_mark_that_cannot_be_written_decides_nothing_and_says_what_to_run(
-    repo: GitRepo, marks: Path
+    repo: GitRepo,
 ) -> None:
-    marks.parent.parent.mkdir()
-    marks.parent.write_text("a file where the folder would be", encoding="utf-8")
+    _mark(repo.root).mkdir()  # a folder where the file would be
     for _again in range(2):
         found = _run(NO_ANSWER)
         assert (found["mark_kept"], found["decides"]) == (False, False)
         assert "run `pkit delegation words` yourself" in found["why"]
+    assert not list(_mark(repo.root).parent.glob(".pkit-delegation*"))
 
 
 @pytest.mark.parametrize(
@@ -154,55 +164,64 @@ def test_a_mark_that_does_not_read_counts_as_none(repo: GitRepo, held: str) -> N
     assert _run()["decides"]
 
 
-def test_the_configuration_folder_counts_only_as_a_whole_path(
+def test_every_checkout_of_a_clone_shares_one_mark(
+    repo: GitRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(worktree(repo, "linked").root)
+    first = _run()
+    assert (first["mark"], first["decides"]) == (_mark(repo.root).as_posix(), False)
+    monkeypatch.chdir(repo.root)
+    assert _run()["decides"]
+
+
+def test_each_clone_of_a_project_shows_the_words_itself(
     repo: GitRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("XDG_CONFIG_HOME", "relative")
-    mark = Path(_run()["mark"])
-    assert mark.parent == tmp_path / "home" / ".config" / "pkit" / "delegation"
-    assert not (repo.root / "relative").exists()
+    _run()
+    assert _run()["decides"]
+    monkeypatch.chdir(_clone(tmp_path))
+    assert not _run()["decides"]
+    assert _run()["decides"]
 
 
-def test_one_mark_serves_every_clone_and_holds_no_credential(
-    repo: GitRepo, marks: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_component_that_judges_in_a_clone_of_its_own_marks_the_one_the_run_started_in(
+    repo: GitRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    clone = tmp_path / "clone"
-    subprocess.run(["git", "clone", "-q", str(tmp_path / "origin.git"), str(clone)], check=True)
-    addresses = {
-        repo.root: "https://ann:s3cret@host.example/team/tool.git?token=s3cret",
-        clone: "git@host.example:team/tool.git",
-    }
-    decided: list[bool] = []
-    for root, address in addresses.items():
-        subprocess.run(["git", "config", "remote.origin.url", address], cwd=root, check=True)
-        monkeypatch.chdir(root)
-        decided.append(_run()["decides"])
-    assert decided == [False, True]
-    (mark,) = marks.iterdir()
-    assert "s3cret" not in mark.name + mark.read_text(encoding="utf-8")
+    judging = _clone(tmp_path)
+    monkeypatch.chdir(judging)
+    started_in = ("--started-in", str(worktree(repo, "started").root))
+    first = _run(0, *started_in)
+    assert (first["mark"], first["decides"]) == (_mark(repo.root).as_posix(), False)
+    assert _run(0, *started_in)["decides"]
+    assert not _mark(judging).exists()
 
 
-def test_two_projects_never_share_a_mark_by_an_address_relative_to_each(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, marks: Path
+def test_a_run_started_in_no_checkout_gets_no_answer(repo: GitRepo, tmp_path: Path) -> None:
+    (tmp_path / "plain").mkdir()
+    found = _run(NO_ANSWER, "--started-in", str(tmp_path / "plain"))
+    assert "no git checkout" in found["problem"]
+    assert not _mark(repo.root).exists()
+
+
+def test_nothing_is_written_to_the_persons_own_folders(
+    repo: GitRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for name in ("one", "two"):
-        (tmp_path / name).mkdir()
-        made = project(tmp_path / name, LAND)
-        made.git("config", "remote.origin.url", "../origin.git")
-        monkeypatch.chdir(made.root)
-        assert not _run()["decides"]
-    assert len(list(marks.iterdir())) == 2
+    person = tmp_path / "person"
+    person.mkdir()
+    monkeypatch.setenv("HOME", str(person))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(person / "config"))
+    assert _run()["mark_kept"]
+    assert list(person.iterdir()) == []
 
 
 def test_with_no_default_branch_to_read_there_is_no_answer(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, marks: Path
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     made = project(tmp_path, LAND, remote=False)
     made.git("remote", "add", "origin", str(tmp_path / "gone.git"))
     monkeypatch.chdir(made.root)
     assert "problem" in _run(NO_ANSWER)
-    assert not marks.exists()
+    assert not _mark(made.root).exists()
 
 
 def test_the_view_for_a_person_ends_with_what_this_run_may_do(repo: GitRepo) -> None:
