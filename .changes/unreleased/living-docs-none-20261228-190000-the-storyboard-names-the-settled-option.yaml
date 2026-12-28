@@ -1,0 +1,8 @@
+component: living-docs
+kind: none
+body: >
+  The `living-docs` agent's storyboard and the capability's README say that a
+  deferral stays until a revalidation names it with `--settled`, and the agent
+  page's anchor follows the renamed heading of the CLI reference (COR-085,
+  #4219). The agent's own instructions
+  and behaviour stay as they were, so no surface moves.

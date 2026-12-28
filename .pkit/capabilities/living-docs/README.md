@@ -213,7 +213,7 @@ value:
 
 **Contributes to `pkit::work-tracking:doc-check`**, the documentation check of a work-tracking capability such as project-management ([project-management:DEC-053-doc-check-slot]). Its command, `fill-doc-check`, reads the core's whole-repository friction check at HEAD (`pkit friction check --all --json`), and prints obligations with the source `friction`:
 
-- **`page-stale`:** one per page the check reports stale, naming the page as `document`. The page's answer in the pull request's diff meets it. A deferred page gives none, since its deferral is the answer ([project-management:DEC-053-doc-check-slot] point 4), and `pkit friction debt` keeps reporting it until someone revalidates the page.
+- **`page-stale`:** one per page the check reports stale, naming the page as `document`. The page's answer in the pull request's diff meets it. A deferred page gives none, since its deferral is the answer ([project-management:DEC-053-doc-check-slot] point 4). `pkit friction debt` keeps reporting it until a revalidation of the page names it settled.
 - **`code-undocumented`:** one per path of the declared surface that nothing anchors, naming the code as `path` and no `document`. No page's change meets it, only a page anchoring the path. The command reads HEAD, so the obligation leaves the point once a page on the branch anchors the code. Until then the check reports it unmet, with the fix: anchor the path from a page.
 
 **What it reads.** It declares that it reads history, `reads: [history]` on its `commands:` entry, so `pkit validate` and `pkit status` name the commit it read HEAD at. It reads no base: the base a pull request is compared with bounds the work-tracking check's diff, never this command.

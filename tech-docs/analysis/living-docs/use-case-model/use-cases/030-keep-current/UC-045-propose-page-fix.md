@@ -109,7 +109,7 @@ pkit:
 > [!WARNING]
 > **Not built yet:** the agent has no instruction to hold such a page, and judges it as any other. DEC-002 point 5 decides that the agent holds a page flagged through its capture script, and #1812 tracks it.
 
-- **4d.** The page is deferred. The proposal answers the change the [deferral](../../../../core/glossary.md#term-deferral--deferral) put off, and the answer it names keeps no deferral.
+- **4d.** The page is deferred. The proposal answers the change the [deferral](../../../../core/glossary.md#term-deferral--deferral) put off, and the answer it names leaves that deferral out, with `--settled`.
 - **4e.** A statement rests on console output that only a new run of its fence can tell. The agent runs nothing, and holds the page with one question for the developer ([DEC-002 point 6](../../../../../../.pkit/capabilities/living-docs/decisions/DEC-002-visual-elements.md#6-console-output)).
 
 > [!WARNING]
