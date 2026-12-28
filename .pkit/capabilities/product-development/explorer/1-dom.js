@@ -10,9 +10,22 @@ const h = (tag, given, ...inside) => {
   return made;
 };
 const section = (title, ...inside) => h('section', {}, h('h2', {}, title), ...inside);
-const list = (items, cls = 'plain') => h('ul', { class: cls }, items.map(each => h('li', {}, each)));
 const joined = (items, between = ', ') => items.flatMap((each, at) => (at ? [between, each] : [each]));
 const none = text => h('p', { class: 'note' }, text);
+
+/* the one form of a thing in a list: its short name, which leads `to` its page from anywhere on the
+   item, with its `marks`; its code; and below them, quiet, what more to know, a line for each */
+const item = ({ to, before, name, marks, code: known }, ...lines) => h('div', { class: 'item' },
+  h('p', { class: 'name' }, before, to !== undefined ? h('a', { href: `#${to}` }, h('b', {}, name), marks) : [h('b', {}, name), marks]),
+  lines, known);
+const line = (...inside) => h('p', { class: 'line' }, inside);
+const cut = text => text && h('p', { class: 'line cut' }, text);         // where the whole stands on the thing's own page
+const whole = text => h('p', { class: 'whole' }, text);
+const items = made => h('ul', { class: 'items' }, made.map(each => h('li', {}, each)));
+const group = (title, inside) => h('div', { class: 'group' }, h('h3', {}, title), inside);
+/* things that contain each other, each `made` by its id over those inside it */
+const nested = (tree, made) => items(tree.map(({ id, inside }) => [made(id), inside.length > 0 && nested(inside, made)]));
+
 /* a list of facts, each a name and what it holds; one that holds nothing is left out */
 const facts = pairs => h('dl', { class: 'facts' }, pairs.filter(([, held]) => held && held.length !== 0).map(([name, held]) => h('div', {}, h('dt', {}, name), h('dd', {}, held))));
 

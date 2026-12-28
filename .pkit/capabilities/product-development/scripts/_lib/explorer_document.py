@@ -23,6 +23,7 @@ from typing import Any
 from _lib import (
     elements,
     explorer_history,
+    explorer_names,
     explorer_sketches,
     explorer_views,
     ids,
@@ -288,8 +289,8 @@ def _others(
     needing: Iterable[Mapping[str, Any]],
 ) -> dict[str, dict[str, Any]]:
     """Each record that is no element, request, sketch or view and that one of them, or what needs a
-    look, names: its kind, the words the page names it by, its state, and the elements it
-    concerns."""
+    look, names: its kind, the words the page names it by, whole and cut to a name, its
+    state, and the elements it concerns."""
     named = [
         *(each for element in every.values() for each in element["named_by"]),
         *(element["stands_for_id"] for element in every.values()),
@@ -307,10 +308,11 @@ def _others(
             continue
         data = hit.record.data
         state = shaping.latest(data)
-        words = (as_text(data.get(key)) for key in _NAMED_BY)
+        words = next((each for key in _NAMED_BY if (each := as_text(data.get(key)))), None)
         found[record_id] = {
             "kind": ids.spoken(hit.kind),
-            "words": next((each for each in words if each), None),
+            "words": words,
+            "name": explorer_names.of_sentence(words),
             "state": shaping.called(state.name) if state is not None else None,
             "concerns": _present(held, kinds.CONCERNS.ids(data)),
         }
