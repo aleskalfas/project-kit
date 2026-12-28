@@ -61,7 +61,7 @@
 .explorer-list .explorer-group-head{margin:0 8px 2px;color:var(--base-ink);font-size:14px}
 .explorer-list .explorer-group+.explorer-group{margin-top:10px;padding-top:8px;border-top:1px solid #c4c4be}
 .explorer-item-old .explorer-name-words{color:var(--base-soft);text-decoration:line-through;text-decoration-color:#9aa1ab}
-.explorer-finding .explorer-item:not(.explorer-item-found) .explorer-name-words{color:#767e8a}
+.explorer-finding .explorer-item:not(.explorer-item-found) .explorer-name-words{color:var(--base-soft)}
 .explorer-finding .explorer-group+.explorer-group{margin-top:0;padding-top:0;border-top:0}
 .explorer-dot{position:relative;z-index:1;display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--base-accent);vertical-align:1px}
 

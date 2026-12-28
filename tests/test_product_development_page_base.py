@@ -339,6 +339,16 @@ def test_nothing_runs_off_the_side_and_a_finger_has_room_on_all_that_has_moved(
     assert amiss(shared, pages[name], window, pressed) == []
 
 
+@pytest.mark.parametrize(("asked", "scrolls"), [("no-preference", "smooth"), ("reduce", "auto")])
+def test_a_page_scrolls_smoothly_only_where_the_persons_system_asks_for_no_less_motion(
+    shared: Any, monkeypatch: pytest.MonkeyPatch, asked: str, scrolls: str
+) -> None:
+    monkeypatch.setitem(pd.LIB["browser"].READER, "prefers-reduced-motion", asked)
+    page = shared.open(page_base.shows("Bicycles", [], [], ""))
+    how = "() => getComputedStyle(document.documentElement).scrollBehavior"
+    assert page.ask(how) == scrolls
+
+
 #: Each class on what the page holds, its frames' own pages left out, a list for each piece.
 NAMES = "() => [...document.querySelectorAll('[class]')].map(each => [...each.classList])"
 
