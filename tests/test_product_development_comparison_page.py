@@ -686,16 +686,15 @@ def pictures_page(here: World) -> Any:
 
 def test_the_page_of_a_reports_pictures_says_which_model_each_shows(here: World) -> None:
     root = pictures_page(here)
-    small = {
-        each.get("href"): read(classed(each, "which")[0])
-        for each in those(root, "a")
-        if classed(each, "which")
-    }
-    assert small == {
+    [tiles] = classed(root, "pictures-tiles")
+    small = {each.get("href"): read(each) for each in those(tiles, "a")}
+    models = {
         "#pic-001": "Gaggia Classica; Faema E61",
         "#pic-002": "Model not said",
         "#pic-003": "Which model: not asked yet",
     }
+    assert small.keys() == models.keys()
+    assert all(models[picture] in words for picture, words in small.items()), small
     headers = {
         each.get("id"): in_the_open(those(each, "header")[0]) for each in those(root, "article")
     }
@@ -710,4 +709,4 @@ def test_the_page_of_a_reports_pictures_says_which_model_each_shows(here: World)
 def test_the_page_of_pictures_asks_of_no_model_where_the_product_has_none(bare: World) -> None:
     with_a_place(bare)
     root = pictures_page(bare)
-    assert classed(root, "which") == [] and "Which model" not in read(root)
+    assert "Which model" not in read(root) and "Model not said" not in read(root)
