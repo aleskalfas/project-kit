@@ -46,8 +46,14 @@ def brief(commands: Commands) -> str:
     steps.append(f"Run this command in the foreground: `{commands.session}`")
     steps.append(
         "Once it has ended, start one general-purpose subagent with the Agent tool, in the "
-        "foreground. Its whole task is to run this one command in the foreground, with a timeout "
-        f"of {COMMAND_MILLISECONDS} ms, and to answer `done`: `{commands.helper}`"
+        'foreground. Give it this task: "Run this command with the Bash tool, in the foreground, '
+        f"with a timeout of {COMMAND_MILLISECONDS} ms, and answer with the line it prints that "
+        "starts with `helper:`, word for word. You cannot know that line without running the "
+        f'command: `{commands.helper}`"'
+    )
+    steps.append(
+        "Where the subagent answered no line that starts with `helper:`, it ran nothing: start "
+        "one more with the same task."
     )
     steps.append("Answer `done`.")
     numbered = "\n".join(f"{number}. {step}" for number, step in enumerate(steps, 1))
