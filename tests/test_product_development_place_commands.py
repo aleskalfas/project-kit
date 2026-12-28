@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from tests.product_development_field_place import (
     HANDLE,
     LEVER,
     ORDER,
+    PASSAGES,
     PLACE,
     PLACE_FILE,
     data,
@@ -248,6 +250,21 @@ def test_the_draft_is_read_from_standard_input(monkeypatch: pytest.MonkeyPatch) 
     stream = io.TextIOWrapper(io.BytesIO(handed.encode("utf-8")), encoding="ascii")
     monkeypatch.setattr("sys.stdin", stream)
     assert pd.LIB["acting"].real_context(pd.DAY).given() == handed
+
+
+def test_the_draft_the_skill_gives_as_its_example_is_taken_whole(bare: World) -> None:
+    """The guide copies its form from there, so the command takes it, each source it cites and the
+    report it names being ones the café holds."""
+    steps = pd.CAPABILITY / "skills/product-development/field-places.md"
+    example = re.findall(r"<<'DRAFT'\n(.*?)\nDRAFT", steps.read_text(encoding="utf-8"), re.S)[-1]
+    cited = sorted(set(re.findall(r"sources: \[([a-z0-9-]+)\]", example)))
+    for slug, held in zip(cited, PASSAGES, strict=True):
+        example = example.replace(f"[{slug}]", f"[{held}]")
+    given = re.sub(r"report: \S+", f"report: {REPORT}", example)
+    done = bare.run("place_draft", PRODUCT, "--slug", SLUG, given=given)
+    assert done.code == 0, done.err
+    ok(bare, "place_write", PLACE, DECIDED)
+    assert errors(bare) == []
 
 
 # --- a change ------------------------------------------------------------------------------------

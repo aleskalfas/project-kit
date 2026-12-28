@@ -1,0 +1,20 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The guide writes down with a person how a field worked, from the reports
+  they have (#4194, DEC-012). Say a report on old espresso machines is read,
+  and the person says "let us write down how the bar worked". The guide goes
+  through the passages the report quotes, drafts the barista's side, and shows
+  each statement with its passage before the yes. What no passage says it
+  marks *not found*. A finding that says more than its passage, and every
+  guess, the person's too, becomes a question. It then opens or sends the page
+  of the product's field places, and on the person's yes gives the open
+  questions to research as one more part of the exploration, without the
+  guesses. A place waits with its reports for the commit. The skill has these
+  steps in a file of their own, `field-places.md`. The researcher now looks,
+  for each thing people used, for what it was for, how it was worked, what it
+  acted on, what showed the effect and what went wrong, and quotes the passage
+  that says it. The guide's tools and the researcher's stay as they were. The
+  next `pkit sync` deploys both agents.
