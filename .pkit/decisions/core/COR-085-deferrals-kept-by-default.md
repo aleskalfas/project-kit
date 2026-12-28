@@ -1,7 +1,7 @@
 ---
 id: COR-085
 title: A revalidation keeps each deferral not named as settled
-status: proposed
+status: accepted
 date: 2026-12-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
