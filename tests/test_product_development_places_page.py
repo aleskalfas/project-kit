@@ -206,7 +206,7 @@ def test_each_thing_in_use_is_a_card_with_its_parts_in_their_order(here: World) 
         "What it acted on",
         "What showed the effect",
         "What went wrong",
-        "Field pictures that show it",
+        "Pictures of the real thing",
     ]
     assert statements(lever["What it was for"]) == [
         ("It pressed the water through the coffee.", "1 source")
@@ -318,7 +318,7 @@ def test_a_picture_stands_with_whose_it_is_and_leads_back_to_each_thing_it_shows
             f"#{GAUGE}"
         ),
     }
-    gauge = parts(at(root, GAUGE))["Field pictures that show it"]
+    gauge = parts(at(root, GAUGE))["Pictures of the real thing"]
     assert set(leads(gauge).values()) == {f"#{BOILER}", f"#{BAR}"}
     assert "An agent named there: Drip tray" in gauge.words
 
@@ -420,7 +420,7 @@ def test_a_browser_shows_the_page_whole_at_a_phones_width_and_a_wide_one(
         "() => getComputedStyle(document.querySelector('.small .thumb')).backgroundImage"
     )
     assert base64.b64encode(drawn(1)).decode() in small
-    assert page.ask("() => document.title") == f"How the field worked: {PRODUCT}"
+    assert page.ask("() => document.title") == f"How it worked in real life: {PRODUCT}"
     beside = page.ask(
         "() => new Set([...document.querySelectorAll('.used')[0].children]"
         ".map(each => Math.round(each.getBoundingClientRect().left))).size"

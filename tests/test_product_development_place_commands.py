@@ -159,7 +159,7 @@ def test_a_draft_shows_the_whole_place_and_writes_nothing_of_the_product(bare: W
     lines = said(done.out)
     assert "what it passed on to other places: not found" in lines
     assert "what it received from other places: not written yet" in lines
-    assert "field pictures that show it: does not apply" in lines
+    assert "pictures of the real thing: does not apply" in lines
     assert "- It pressed the water through the coffee.  (holds for: Machines with a spring)" in (
         lines
     )

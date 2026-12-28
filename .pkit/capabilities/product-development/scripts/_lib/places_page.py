@@ -17,6 +17,9 @@ from _lib.kept_pictures import Kept
 from _lib.page_text import line, text
 from _lib.record_lines import count
 
+#: What the page is called, for any product, and what it says of itself.
+_TITLE = "How it worked in real life"
+_WHAT = "The real {} your product draws on, put together from your research reports."
 _BACK = '<p class="up"><a href="#places">Back to the places</a></p>'
 _FOLDED = "What the marks say, and whose words these are"
 _ABOUT = (
@@ -58,10 +61,11 @@ def of(
     views = comparison_views.of(comparison, pictures)
     at_cards = comparison_views.at_cards(comparison, in_use)
     about = (*comparison_views.ABOUT, *_ABOUT) if views else _ABOUT
-    title = f"How the field worked: {text(product)}"
+    title = f"{_TITLE}: {text(product)}"
     header = [
-        f'<p class="soft">The field places of {text(product)}, on {on.isoformat()}</p>',
-        "<h1>How the field worked</h1>",
+        f'<p class="soft">For {text(product)}, as of {on.isoformat()}</p>',
+        f"<h1>{_TITLE}</h1>",
+        f"<p>{_WHAT.format('places, controls and models' if views else 'places and things')}</p>",
         f'<p class="unchecked">{text(field_places.UNCHECKED)}</p>',
         f'<details class="soft"><summary>{_FOLDED}</summary>'
         f'<ul class="lines">{"".join(f"<li>{each}</li>" for each in about)}</ul></details>',
