@@ -147,7 +147,10 @@ class _Checking:
                     yield self._found(at, f"names {wrong.said}", wrong.label)
 
     def _marks(self) -> Iterator[Finding]:
-        """Each mark that names a model its part also holds a statement of."""
+        """Each mark that names a model its part also holds a statement of, both by the ids the
+        file gives. A model set aside is not read here as the one that takes its place: two found to
+        be one may hold a mark and a statement between them, and an error there would refuse the
+        very draft that makes them one."""
         for part in self.place.parts:
             said = {
                 named.id
