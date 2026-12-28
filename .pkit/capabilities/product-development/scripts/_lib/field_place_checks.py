@@ -1,12 +1,15 @@
 """What the check finds broken in a field place, as errors, whether a command or a hand edit wrote
 it (product-development DEC-002 point 11; DEC-012 points 1 to 3): a source the product's evidence
 file does not hold; a field picture no record holds, or another product's, and a thing the picture's
-description does not name; a step naming a used thing its place lacks; a used thing set aside for
-one the product does not hold; a question naming a report that is none of the product's; and a
-number two used things, or two questions, of a place share, so neither can be told by it. A place
-set aside for another product's is found with every record that names others, and one set aside for
-a place nobody holds is the core's data validation's. A part not written yet is no error. Each
-finding's label is listed in the README's "The check"."""
+description does not name; a step naming a used thing its place lacks, or, at another place, one the
+product lacks; a model the product's list does not hold, a part marked for a model it also holds a
+statement of, and a used thing made of itself, of one that is itself made of others, or of one the
+product lacks (DEC-014); a used thing set aside for one the product does not hold; a question naming
+a report that is none of the product's; and a number two used things, or two questions, of a place
+share, so neither can be told by it. A place set aside for another product's is found with every
+record that names others, and one set aside for a place nobody holds is the core's data
+validation's. A part not written yet is no error. Each finding's label is listed in the README's
+"The check"."""
 
 from __future__ import annotations
 
@@ -14,9 +17,19 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib import field_pictures, field_places, ids, model, notes, picture_things, project_pictures
+from _lib import (
+    field_model_checks,
+    field_pictures,
+    field_places,
+    ids,
+    layout,
+    model,
+    notes,
+    picture_things,
+    project_pictures,
+)
 from _lib import picture_description as form
-from _lib.field_places import FieldPlace, Shown
+from _lib.field_places import Around, FieldPlace, Shown, UsedThing
 from _lib.findings import ERROR, Finding
 from _lib.model import Holdings
 from _lib.reading import as_list, as_mapping, as_text
@@ -24,39 +37,37 @@ from _lib.reading import as_list, as_mapping, as_text
 
 def findings(root: Path, held: Holdings) -> list[Finding]:
     """Every finding of the location's field places."""
-    places = {
-        place_id: field_places.read(root, held, record)
-        for place_id, record in held.of_kind(ids.FIELD_PLACE_NAMESPACE).items()
-    }
-    used = {thing.id for place in places.values() for thing in place.used_things}
     found: list[Finding] = []
-    for place_id, place in places.items():
-        named = ids.named(place_id)
-        if named is None or named.product is None:
-            continue
-        evidence = field_places.evidence_of(held, held.of_kind(ids.FIELD_PLACE_NAMESPACE)[place_id])
+    records = held.of_kind(ids.FIELD_PLACE_NAMESPACE).values()
+    products = dict.fromkeys(field_places.product_of(record) for record in records)
+    for product in filter(None, products):
+        evidence = layout.evidence_of(held.location, product)
+        around = field_places.around(root, held, product)
         unread = model.evidence_slugs(root, evidence) is None
-        checking = _Checking(held, named.product, place, evidence, unread, used)
-        found += checking.findings()
+        for place in field_places.of_product(root, held, product):
+            found += _Checking(held, product, place, evidence, unread, around).findings()
     return found
 
 
 @dataclass(frozen=True)
 class _Checking:
     """A field place under the check: the product it belongs to, that product's evidence file and
-    whether it cannot be read, and the id of every used thing the location holds."""
+    whether it cannot be read, and what else the product holds that the place may name."""
 
     held: Holdings
     product: str
     place: FieldPlace
     evidence: str
     unread: bool
-    used: set[str]
+    around: Around
 
     def findings(self) -> Iterator[Finding]:
         yield from self._sources()
         yield from self._pictures()
         yield from self._steps()
+        yield from self._models()
+        yield from self._marks()
+        yield from self._pieces()
         yield from self._replacements()
         yield from self._claims()
         yield from self._shared("used things", self.place.used_things)
@@ -67,8 +78,8 @@ class _Checking:
         return Finding(ERROR, f"{self.place.rel}#{at}", said, label)
 
     def _sources(self) -> Iterator[Finding]:
-        for statement in self.place.statements:
-            for index, source in enumerate(statement.sources):
+        for each in self.place.cites:
+            for index, source in enumerate(each.sources):
                 if source.passage is not None:
                     continue
                 why = "cannot be read" if self.unread else "holds no such record"
@@ -76,9 +87,7 @@ class _Checking:
                     f"cites `{source.slug}`, and `{self.evidence}` {why}: add the source with "
                     f"`pkit evidence add`, or take it out"
                 )
-                yield self._found(
-                    f"{statement.at}/{field_places.SOURCES}/{index}", message, "study"
-                )
+                yield self._found(f"{each.at}/{field_places.SOURCES}/{index}", message, "study")
 
     def _pictures(self) -> Iterator[Finding]:
         for thing in self.place.used_things:
@@ -109,13 +118,69 @@ class _Checking:
                 yield self._found(f"{shown.at}/{field_places.THINGS}/{index}", message, "refers")
 
     def _steps(self) -> Iterator[Finding]:
-        numbers = {each.number for each in self.place.used_things}
         for order, step in enumerate(self.place.account.steps.holds, 1):
-            for index, number in enumerate(step.used_things):
-                if number not in numbers:
-                    message = f"names the used thing {number} in its step {order}, and lacks it"
-                    at = f"{step.at}/{field_places.USED_THINGS}/{index}"
-                    yield self._found(at, message, "refers")
+            for index, used in enumerate(step.used_things):
+                at = f"{step.at}/{field_places.USED_THINGS}/{index}"
+                yield from self._used_thing(used.id, at, f"names `{used.id}` in its step {order}")
+
+    def _used_thing(self, used_id: str, at: str, says: str) -> Iterator[Finding]:
+        """Why the used thing `used_id`, which the place names at `at`, as `says` tells, is none the
+        product holds, where it is none."""
+        used = ids.read_used_thing(used_id)
+        if used is None:
+            return
+        if used.product != self.product:
+            message = f"{says}, of the product `{used.product}`: name one of its own"
+            yield self._found(at, message, "product")
+        elif used_id not in self.around.things:
+            lacks = "and lacks it" if used.place == self.place.id else "which the product lacks"
+            yield self._found(at, f"{says}, {lacks}", "refers")
+
+    def _models(self) -> Iterator[Finding]:
+        """Each model a statement, a mark or another name names that the product's list lacks."""
+        marked = (each for part in self.place.parts for each in part.marked)
+        for each in (*self.place.cites, *marked):
+            for index, named in enumerate(each.of.models if each.of is not None else ()):
+                wrong = field_model_checks.wrong(self.around.models, self.product, named.id)
+                if wrong is not None:
+                    at = f"{each.at}/{field_places.MODELS}/{index}"
+                    yield self._found(at, f"names {wrong.said}", wrong.label)
+
+    def _marks(self) -> Iterator[Finding]:
+        """Each mark that names a model its part also holds a statement of."""
+        for part in self.place.parts:
+            said = {
+                named.id
+                for each in field_places.statements_of(part)
+                for named in (each.of.models if each.of is not None else ())
+            }
+            for marked in part.marked:
+                for index, named in enumerate(marked.of.models):
+                    if named.id not in said:
+                        continue
+                    message = (
+                        f"marks {field_places.SAID[part.key]} as "
+                        f"{field_places.MARKS[marked.mark]} for the model `{named.id}`, and holds "
+                        f"a statement of it there: take one of the two out"
+                    )
+                    yield self._found(
+                        f"{marked.at}/{field_places.MODELS}/{index}", message, "marked"
+                    )
+
+    def _pieces(self) -> Iterator[Finding]:
+        for thing in self.place.used_things:
+            for index, piece in enumerate(thing.pieces):
+                yield from self._piece(thing, piece.id, f"{thing.at}/{field_places.PIECES}/{index}")
+
+    def _piece(self, thing: UsedThing, piece_id: str, at: str) -> Iterator[Finding]:
+        says = f"has `{thing.id}` made of `{piece_id}`"
+        if piece_id == thing.id:
+            yield self._found(at, f"{says}, itself: name what it was made of", "made-of")
+        elif piece_id in self.around.made_of_others:
+            message = f"{says}, which is itself made of others: a piece has no pieces of its own"
+            yield self._found(at, message, "made-of")
+        else:
+            yield from self._used_thing(piece_id, at, says)
 
     def _replacements(self) -> Iterator[Finding]:
         for thing in self.place.used_things:
@@ -128,7 +193,7 @@ class _Checking:
             if instead.product != self.product:
                 message = f"{says}, of the product `{instead.product}`: name one of its own"
                 yield self._found(at, message, "product")
-            elif ids.used_thing_id(instead.place, instead.number) not in self.used:
+            elif aside.replaced_by not in self.around.things:
                 yield self._found(at, f"{says}, which the product does not hold", "refers")
 
     def _claims(self) -> Iterator[Finding]:

@@ -121,6 +121,10 @@ def test_the_ids_patterns_are_the_schemas_own() -> None:
     assert defs.get("field-place-id", {}).get("pattern") == f"{place}$(?!\\n)"
     used = f"{place}--{ids.USED_THING_KIND}-{number}$(?!\\n)"
     assert defs.get("used-thing-id", {}).get("pattern") == used
+    model = f"^{ids.SEGMENT}--{ids.MODEL_KIND}-{number}-{ids.SEGMENT}$(?!\\n)"
+    assert defs.get("model-id", {}).get("pattern") == model
+    models = f"^{ids.SEGMENT}--{ids.FIELD_MODELS_NAMESPACE}$(?!\\n)"
+    assert defs.get("field-models-id", {}).get("pattern") == models
 
 
 @pytest.mark.parametrize(

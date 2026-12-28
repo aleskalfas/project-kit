@@ -11,7 +11,8 @@ reads as what is kept:
   `number` with why.
 
 A part is a mark, or its statements, each with its `sources`, and replaces the part whole. A step
-and an answer name a used thing by its number or its name, since a new thing has no number yet.
+and an answer name a used thing by its id, or, at this place, by its name, since a new thing has no
+id yet; a step may name one at another place, by its id.
 
 What is wrong in the document alone is refused here, in words that say where. Whether what it names
 is there, such as a source or a picture, the check says of the place as it would stand. Words are
@@ -46,9 +47,6 @@ ACCOUNT_PARTS = (
     field_places.PASSED_ON,
 )
 
-#: A used thing, as a step or an answer names it: its number, or its name.
-Named = int | str
-
 T = TypeVar("T")
 
 
@@ -65,10 +63,10 @@ class Thing:
 @dataclass(frozen=True)
 class AnswerPart:
     """A part an answer stands in: its key, and the used thing it is a part of, None for the
-    account."""
+    account, by its id or its name."""
 
     part: str
-    thing: Named | None
+    thing: str | None
 
 
 @dataclass(frozen=True)
@@ -90,7 +88,7 @@ class Dropped:
 @dataclass(frozen=True)
 class Document:
     """What a draft says: the name, None where it stays; each part of the account it writes, as the
-    file holds it, a step naming its used things by number or by name; the used things; and the
+    file holds it, a step naming its used things by id or by name; the used things; and the
     questions to keep, as the file holds each, those answered and those dropped."""
 
     name: str | None
@@ -326,11 +324,14 @@ def _number(value: object, at: str) -> int:
     return value
 
 
-def _named(value: object, at: str) -> Named:
-    """A used thing, by its number or its name."""
+def _named(value: object, at: str) -> str:
+    """A used thing, by its id or its name."""
     if isinstance(value, str) and one_line(value):
         return one_line(value)
-    return _number(value, at)
+    raise Refused(
+        f"{at}: `{value}` names no used thing: give its id, such as "
+        f"`cafe--fp-001-baristas-side--ut-003`, or, at this place, its name"
+    )
 
 
 def _each_once(numbers: list[int], what: str) -> None:

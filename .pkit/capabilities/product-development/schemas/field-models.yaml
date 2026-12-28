@@ -1,0 +1,70 @@
+# The models of a product's field (product-development DEC-014 point 1): what the statements of its
+# field places and its field pictures are said to be of.
+#
+# - `id` — the product's id and `field-models`, `<product>--field-models`, which the file's name
+#   repeats: `<location>/products/<product>/<id>.yaml`. A product keeps one list.
+# - `models` — each with its `id`, `<product>--mo-<number>-<slug>`, never given again; its `name`,
+#   which may change; its `kind`: a `type`, a `group` of types, one `single` thing, or a `device`
+#   built into others; and whether it is `compared`.
+# - `ties` — of a model to others, each with its `number` among that model's ties; which `tie` it is,
+#   `is-one-of` or `was-built-into`; the other `model`, by its id; and its `sources`, by their slugs
+#   in the product's evidence file.
+# - `states` — of each model and of each tie: `active`, or `set-aside`, with `why` and what it is
+#   `replaced-by`, where something takes its place: a model by its id, a tie of the same model by its
+#   number.
+# - `history` — of each model: each later yes, with what `changed`.
+#
+# Each state and each change keeps who said yes and the moment, under `by` and `at`. The body below
+# is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:field-models
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: cafe--field-models
+models:
+  - id: cafe--mo-001-faema-e61
+    name: Faema E61
+    kind: type
+    compared: true
+    states:
+      - state: active
+        by: A. Person
+        at: "2026-12-28T10:15:00+01:00"
+    history:
+      - changed:
+          - compared
+        by: A. Person
+        at: "2026-12-28T10:20:00+01:00"
+  - id: cafe--mo-002-museum-e61
+    name: The E61 in the museum
+    kind: single
+    compared: false
+    ties:
+      - number: 1
+        tie: is-one-of
+        model: cafe--mo-001-faema-e61
+        sources:
+          - museum-page
+        states:
+          - state: active
+            by: A. Person
+            at: "2026-12-28T10:15:00+01:00"
+    states:
+      - state: active
+        by: A. Person
+        at: "2026-12-28T10:15:00+01:00"
+  - id: cafe--mo-003-e61
+    name: E61
+    kind: type
+    compared: false
+    states:
+      - state: active
+        by: A. Person
+        at: "2026-12-28T10:15:00+01:00"
+      - state: set-aside
+        replaced-by: cafe--mo-001-faema-e61
+        why: It is the Faema E61 under its short name
+        by: A. Person
+        at: "2026-12-28T10:25:00+01:00"

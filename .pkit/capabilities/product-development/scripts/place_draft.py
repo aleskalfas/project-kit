@@ -82,7 +82,9 @@ questions:
 DRAFT
 
 A change names only what it writes anew, each part whole, a used thing there already by its
-`number`. A question there already is ended by its `number`, with `answered-in`, a list of the parts
+`number`. A step, and an answer, names a used thing by its id, such as
+`cafe--fp-001-baristas-side--ut-003`, or, at this place, by its name; a step may name one at another
+place. A question there already is ended by its `number`, with `answered-in`, a list of the parts
 its answer stands in, each a `part` and, for a used thing's, the `used-thing`, or with `dropped`,
 why. What a finding claims beyond its passage stands in a question under `claimed`, with the
 `report` and its `words`."""

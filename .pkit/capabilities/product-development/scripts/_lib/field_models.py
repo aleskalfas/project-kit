@@ -1,0 +1,234 @@
+"""The models of the field a product draws on, read from the product's one list of them for all that
+tells of one or names one (product-development DEC-014 points 1 and 2): each with its kind, its ties
+to others, each tie with its sources, whether it is compared, and whether it is set aside; which
+model an id is read as, since one set aside is read as the one that takes its place; and at which
+models what is known of one is shown, across one tie and never two. A model that something names is
+told by its name here, for all that names one. A file edited by hand to another shape reads as
+holding nothing there, and the backbone's data validation says so."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from functools import cached_property
+from pathlib import Path
+from typing import Any
+
+from _lib import cited, ids, layout, model, persons_yes
+from _lib.cited import Cited, Evidence
+from _lib.model import Holdings
+from _lib.persons_yes import SetAside, Yes
+from _lib.reading import as_list, as_mapping, as_text
+
+#: The keys of the list, of a model and of a tie. What names its models keeps them under `MODELS`
+#: too.
+MODELS = model.MODELS
+ID = "id"
+NAME = "name"
+KIND = "kind"
+COMPARED = "compared"
+TIES = "ties"
+NUMBER = model.NUMBER
+TIE = "tie"
+MODEL = "model"
+SOURCES = cited.SOURCES
+REPLACED_BY = persons_yes.REPLACED_BY
+
+#: What a model is, as the file writes each, and how prose says it.
+KINDS = {
+    "type": "a type",
+    "group": "a group of types",
+    "single": "one single thing",
+    "device": "a device built into others",
+}
+
+#: The ties, as the file writes each, and how prose says it.
+IS_ONE_OF = "is-one-of"
+WAS_BUILT_INTO = "was-built-into"
+SAID_TIES = {IS_ONE_OF: "is one of", WAS_BUILT_INTO: "was built into"}
+
+#: What stands in place of models where a source names none, and how prose says that, and that the
+#: person was not asked yet.
+NOT_SAID = "not-said"
+SAID_NONE = "model not said"
+NOT_ASKED = "not asked yet"
+
+
+@dataclass(frozen=True)
+class Mention:
+    """An id a file names, with the name of what it is read as now, None where the product holds
+    nothing by that id. Two that name one id are the same, whatever that is called by now."""
+
+    id: str
+    name: str | None = field(compare=False)
+
+
+@dataclass(frozen=True)
+class Of:
+    """Which models something is of, as the file says it: the models; none, where its source names
+    none; or, where nobody asked the person yet, neither."""
+
+    models: tuple[Mention, ...]
+    asked: bool
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        """How prose names the models, each once, one the product does not hold by its id."""
+        return tuple(dict.fromkeys(each.name or each.id for each in self.models))
+
+    @property
+    def missing(self) -> str | None:
+        """How prose says that it names no model, or None where it names one."""
+        if self.models:
+            return None
+        return SAID_NONE if self.asked else NOT_ASKED
+
+
+@dataclass(frozen=True)
+class Tie:
+    """A tie of a model to another: its number among the model's ties, which of the two it is, the
+    other's id, its sources, each yes to it, and whether it is set aside, for which other of the
+    model's ties, by its number."""
+
+    at: str
+    number: int
+    tie: str
+    to: str
+    sources: tuple[Cited, ...]
+    given: tuple[Yes, ...]
+    set_aside: SetAside | None
+
+
+@dataclass(frozen=True)
+class Model:
+    """A model: its id, its name, its kind, whether the person chose it to be compared, its ties to
+    others, each yes to it, in order, and whether it is set aside."""
+
+    at: str
+    id: str
+    name: str
+    kind: str
+    chosen: bool
+    ties: tuple[Tie, ...]
+    given: tuple[Yes, ...]
+    set_aside: SetAside | None
+
+
+@dataclass(frozen=True)
+class FieldModels:
+    """A product's list of its field's models, as its file `rel` holds it; none, and no file, for a
+    product that keeps no list."""
+
+    rel: str | None
+    models: tuple[Model, ...]
+
+    @cached_property
+    def by_id(self) -> Mapping[str, Model]:
+        return {each.id: each for each in self.models}
+
+    @property
+    def in_use(self) -> tuple[Model, ...]:
+        """Its models but those set aside. Where there is none, nothing is asked of models (DEC-014
+        point 5)."""
+        return tuple(each for each in self.models if each.set_aside is None)
+
+    @property
+    def compared(self) -> tuple[Model, ...]:
+        """The models the person chose to be compared, in the list's order."""
+        return tuple(each for each in self.in_use if each.chosen)
+
+    def read_as(self, model_id: str | None) -> Model | None:
+        """The model `model_id` is read as: itself, or the one that takes its place where it is set
+        aside. None where nothing takes its place, or the list holds no such model."""
+        passed: set[str] = set()
+        while (found := self.by_id.get(model_id or "")) is not None:
+            if found.set_aside is None:
+                return found
+            if found.id in passed:
+                return None
+            passed.add(found.id)
+            model_id = found.set_aside.replaced_by
+        return None
+
+    @cached_property
+    def shown_at(self) -> Mapping[str, frozenset[str]]:
+        """For each model in use, by its id, the other models whose facts are shown at it, across
+        one tie (DEC-014 point 1): the one it is one of, those that are one of it, and each device
+        built into it."""
+        shown: dict[str, set[str]] = {each.id: set() for each in self.in_use}
+        for each in self.models:
+            here = self.read_as(each.id)
+            for tie in each.ties:
+                there = self.read_as(tie.to)
+                if tie.set_aside is not None or here is None or there is None:
+                    continue
+                if here.id == there.id:
+                    continue
+                shown[there.id].add(here.id)
+                if tie.tie == IS_ONE_OF:
+                    shown[here.id].add(there.id)
+        return {model_id: frozenset(others) for model_id, others in shown.items()}
+
+    def mention(self, model_id: str) -> Mention:
+        """The model `model_id` as something names it: by the name of the one it is read as, or by
+        its own where it is set aside and nothing takes its place."""
+        found = self.read_as(model_id) or self.by_id.get(model_id)
+        return Mention(model_id, found.name if found is not None else None)
+
+    def of(self, value: object) -> Of | None:
+        """Which models something is of, by the `value` it keeps for them. None where it keeps none
+        and the product has no models, so there is nothing to ask."""
+        if value == NOT_SAID:
+            return Of((), asked=True)
+        named = tuple(self.mention(str(each)) for each in as_list(value))
+        return Of(named, asked=bool(named)) if named or self.in_use else None
+
+
+#: What a product that keeps no list reads as.
+NONE = FieldModels(None, ())
+
+
+def of_product(root: Path, held: Holdings, product: str) -> FieldModels:
+    """The list of the field's models that `product` keeps, each tie with the passages its sources
+    quote."""
+    record = held.of_kind(ids.FIELD_MODELS_NAMESPACE).get(ids.field_models_id(product))
+    if record is None:
+        return NONE
+    evidence = model.evidence_records(root, layout.evidence_of(held.location, product)) or {}
+    return of_data(record.rel, record.data, evidence)
+
+
+def of_data(rel: str, data: Mapping[str, Any], evidence: Evidence) -> FieldModels:
+    """The list `data`, the content of the file `rel`, whose ties cite the records of `evidence`."""
+    entries = [as_mapping(each) for each in as_list(data.get(MODELS))]
+
+    def tie(entry: Mapping[str, Any], at: str) -> Tie:
+        number = entry.get(NUMBER)
+        return Tie(
+            at=at,
+            number=number if isinstance(number, int) else 0,
+            tie=as_text(entry.get(TIE)) or "",
+            to=as_text(entry.get(MODEL)) or "",
+            sources=cited.of(entry, evidence),
+            given=persons_yes.given(entry),
+            set_aside=persons_yes.set_aside(entry, at),
+        )
+
+    def one(entry: Mapping[str, Any], at: str) -> Model:
+        return Model(
+            at=at,
+            id=as_text(entry.get(ID)) or "",
+            name=as_text(entry.get(NAME)) or "",
+            kind=as_text(entry.get(KIND)) or "",
+            chosen=entry.get(COMPARED) is True,
+            ties=tuple(
+                tie(as_mapping(each), f"{at}/{TIES}/{index}")
+                for index, each in enumerate(as_list(entry.get(TIES)))
+            ),
+            given=persons_yes.given(entry),
+            set_aside=persons_yes.set_aside(entry, at),
+        )
+
+    return FieldModels(
+        rel, tuple(one(entry, f"/{MODELS}/{index}") for index, entry in enumerate(entries))
+    )

@@ -19,7 +19,7 @@ from _lib import (
     shaping_writes,
 )
 from _lib.acting import Context
-from _lib.field_place_document import Answered, AnswerPart, Document, Dropped, Named, Thing
+from _lib.field_place_document import Answered, AnswerPart, Document, Dropped, Thing
 from _lib.field_places import FieldPlace, Part, Statement, Step, UsedThing
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping
@@ -110,7 +110,7 @@ def _filled(
     started = str(data["id"]) not in held.of_kind(ids.FIELD_PLACE_NAMESPACE)
     things, numbers = _things(ctx, held, data, document.things)
     account = {
-        key: _steps(part, things) if key == field_places.STEPS else part
+        key: _steps(held, str(data["id"]), part, things) if key == field_places.STEPS else part
         for key, part in document.account.items()
     }
     questions = _questions(ctx, data, document)
@@ -178,26 +178,44 @@ def _place_of(things: Sequence[Mapping[str, Any]], number: int) -> int:
     raise Refused(f"the place holds no used thing {number}: a new one takes no `number`")
 
 
-def _steps(part: Any, things: Sequence[Mapping[str, Any]]) -> Any:
-    """How the work ran, `part`, a mark or its steps, each used thing a step names by the number it
-    has among `things`."""
+def _steps(held: Holdings, place_id: str, part: Any, things: Sequence[Mapping[str, Any]]) -> Any:
+    """How the work ran at the place `place_id`, `part`, a mark or its steps, each used thing a step
+    names, among `things` or at another place, by its id."""
     if isinstance(part, str):
         return part
     steps: list[dict[str, Any]] = []
     for order, step in enumerate(part, 1):
         named = step.get(field_places.USED_THINGS, [])
         where = f"step {order} of how the work ran"
-        numbers = list(dict.fromkeys(_numbered(things, each, where) for each in named))
-        steps.append({**step, **({field_places.USED_THINGS: numbers} if numbers else {})})
+        used = list(dict.fromkeys(_used(held, place_id, things, each, where) for each in named))
+        steps.append({**step, **({field_places.USED_THINGS: used} if used else {})})
     return steps
 
 
-def _numbered(things: Sequence[Mapping[str, Any]], named: Named, where: str) -> int:
-    """The number of the used thing `named`, by its number or its name, among those of `things` in
-    use. Raises Refused, saying `where` it is named, where none is it, or more than one has the
-    name."""
-    key = field_places.NUMBER if isinstance(named, int) else field_places.NAME
-    found = [each for each in things if each.get(key) == named]
+def _used(
+    held: Holdings, place_id: str, things: Sequence[Mapping[str, Any]], named: str, where: str
+) -> str:
+    """The id of the used thing `named`, by its id or its name, among the `things` of the place
+    `place_id`, or, by its id, at another place. Raises Refused as `_numbered` does."""
+    used = ids.read_used_thing(named)
+    if used is None or used.place == place_id:
+        return ids.used_thing_id(place_id, _numbered(things, named, where))
+    record = held.of_kind(ids.FIELD_PLACE_NAMESPACE).get(used.place)
+    if record is None:
+        raise Refused(f"{where} names the used thing `{named}`, and no field place `{used.place}`")
+    if _aside(record.data):
+        raise Refused(f"{where} names the used thing `{named}`, whose place is set aside")
+    others = [as_mapping(each) for each in as_list(record.data.get(field_places.USED_THINGS))]
+    return ids.used_thing_id(used.place, _numbered(others, named, where))
+
+
+def _numbered(things: Sequence[Mapping[str, Any]], named: str, where: str) -> int:
+    """The number of the used thing `named`, by its id or its name, among those of `things`, one
+    place's, in use. Raises Refused, saying `where` it is named, where none is it, or more than one
+    has the name."""
+    used = ids.read_used_thing(named)
+    key, wanted = (field_places.NAME, named) if used is None else (field_places.NUMBER, used.number)
+    found = [each for each in things if each.get(key) == wanted]
     in_use = [each[field_places.NUMBER] for each in found if not _aside(each)]
     if len(in_use) == 1:
         return in_use[0]
@@ -278,7 +296,11 @@ def _stands(
     if named.thing is None:
         part = next(each for each in after.account.parts if each.key == named.part)
     else:
-        number = _numbered(things, named.thing, f"the answer of question {question}")
+        where = f"the answer of question {question}"
+        used = ids.read_used_thing(named.thing)
+        if used is not None and used.place != after.id:
+            raise Refused(f"{where} is to stand at `{named.thing}`, which is at another place")
+        number = _numbered(things, named.thing, where)
         thing = next(each for each in after.used_things if each.number == number)
         part = thing.parts[named.part]
     if not part.holds:

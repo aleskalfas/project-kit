@@ -161,7 +161,7 @@ def _still_named(place: FieldPlace, thing: UsedThing | None) -> str:
     steps = [
         str(order)
         for order, step in enumerate(place.account.steps.holds, 1)
-        if thing.number in step.used_things
+        if thing.id in {each.id for each in step.used_things}
     ]
     if not steps:
         return ""

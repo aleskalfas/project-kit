@@ -1,21 +1,26 @@
 """A product's field places, read from their files in one way for all that tells of one, as `show`,
 the status and the check do (product-development DEC-012 points 1 and 2). A place is read into its
 account, its used things, each with its parts, and its questions; each part into what it holds, the
-mark it carries, or neither, which is not written yet; and each statement into its words and the
-passages its sources quote, by the product's evidence file. Whether something is set aside, and a
-question's state, are its latest state's. Everything read says where in the file it lies, as a JSON
-Pointer. A file edited by hand to another shape reads as holding nothing there, and the backbone's
-data validation says so."""
+mark it carries, or neither, which is not written yet; and each statement into its words, the
+passages its sources quote, by the product's evidence file, and the models it is of, by the
+product's list of them (DEC-014 point 2). A part may hold statements of some models and marks of
+others. A used thing that a step or another used thing names, here or at another place, is told by
+its name. Whether something is set aside, and a question's state, are its latest state's. Everything
+read says where in the file it lies, as a JSON Pointer. A file edited by hand to another shape reads
+as holding nothing there, and the backbone's data validation says so."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Generic, TypeVar
 
-from _lib import ids, layout, model, shaping
+from _lib import cited, field_models, ids, layout, model, persons_yes, shaping
+from _lib.cited import Cited, Evidence
+from _lib.field_models import FieldModels, Mention, Of
 from _lib.model import Holdings, Record
+from _lib.persons_yes import SetAside, Yes
 from _lib.reading import as_list, as_mapping, as_text
 from _lib.references import Reference, Refs, under
 
@@ -25,11 +30,11 @@ NUMBER = model.NUMBER
 ACCOUNT = "account"
 USED_THINGS = model.USED_THINGS
 QUESTIONS = "questions"
-STATES = shaping.STATES
-HISTORY = "history"
-CHANGED = "changed"
-BY = "by"
-AT = shaping.AT
+STATES = persons_yes.STATES
+HISTORY = persons_yes.HISTORY
+CHANGED = persons_yes.CHANGED
+BY = persons_yes.BY
+AT = persons_yes.AT
 
 #: The parts of a place's account (DEC-012 point 1), and of a used thing, those that hold
 #: statements in their order.
@@ -44,6 +49,15 @@ WENT_WRONG = "went-wrong"
 FIELD_PICTURES = "field-pictures"
 THING_PARTS = (PURPOSE, HOW_WORKED, ACTED_ON, SHOWED_EFFECT, WENT_WRONG)
 
+#: What else a used thing may keep (DEC-014 point 3): the used things it was made of, by their ids;
+#: how those worked together, in the guide's words; and other names for it, each with its source.
+PIECES = "pieces"
+WORKED_TOGETHER = "worked-together"
+OTHER_NAMES = "other-names"
+
+#: The parts still to be written of a used thing made of pieces. The others are said at its pieces.
+WHOLE_PARTS = (PURPOSE, WENT_WRONG)
+
 #: How prose names each part, whether the place's or a used thing's, and its name.
 SAID = {
     NAME: "its name",
@@ -56,10 +70,15 @@ SAID = {
     SHOWED_EFFECT: "what showed the effect",
     WENT_WRONG: "what went wrong",
     FIELD_PICTURES: "field pictures that show it",
+    PIECES: "what it was made of",
+    WORKED_TOGETHER: "how its pieces worked together",
+    OTHER_NAMES: "other names for it",
 }
 
-#: The marks a part may carry in place of what it holds, as the file writes each, and how prose says
-#: it; and how prose says that a part carries neither, and holds nothing (DEC-012 point 2).
+#: The marks a part may carry in place of what it holds, or, for the models a mark names, beside
+#: what it holds of others, under `MARK`; as the file writes each, and how prose says it; and how
+#: prose says that a part carries neither, and holds nothing (DEC-012 point 2).
+MARK = "mark"
 NOT_FOUND = "not-found"
 DOES_NOT_APPLY = "does-not-apply"
 MARKS = {NOT_FOUND: "not found", DOES_NOT_APPLY: "does not apply"}
@@ -69,7 +88,8 @@ NOT_WRITTEN = "not written yet"
 #: guess and of what a finding claimed.
 WORDS = "words"
 HOLDS_FOR = "holds-for"
-SOURCES = "sources"
+SOURCES = cited.SOURCES
+MODELS = field_models.MODELS
 STATEMENTS = "statements"
 PICTURE = "picture"
 THINGS = "things"
@@ -81,8 +101,8 @@ WHY = shaping.WHY
 
 #: The state that sets a place or a used thing aside, what it names in its place, and the state of a
 #: question that is kept.
-SET_ASIDE = shaping.SET_ASIDE
-REPLACED_BY = "replaced-by"
+SET_ASIDE = persons_yes.SET_ASIDE
+REPLACED_BY = persons_yes.REPLACED_BY
 OPEN = shaping.OPEN
 
 #: What is said once wherever passages are shown (DEC-012 point 6).
@@ -107,57 +127,82 @@ T = TypeVar("T")
 
 
 @dataclass(frozen=True)
-class Cited:
-    """An evidence record a statement cites: its slug, the passage it quotes, the page it was read
-    on, by address and title, the day, and the record's own note. The passage is None where the
-    product's evidence file holds no such record."""
+class Around:
+    """What a field place is read by, beside its own file: the records of its product's evidence
+    file, by their slugs, the models of the product's field, and the name of each used thing the
+    product's places hold, by its id, and which of them are made of others."""
 
-    slug: str
-    passage: str | None
-    address: str = ""
-    title: str = ""
-    on: str = ""
-    note: str = ""
+    evidence: Evidence
+    models: FieldModels
+    things: Mapping[str, str]
+    made_of_others: frozenset[str]
 
 
 @dataclass(frozen=True)
 class Statement:
-    """What a part says, with the records it cites, and, where it holds only for some, for which."""
+    """What a part says, with the records it cites, and, where it holds only for some, for which;
+    and the models it is of, None where the product has none to ask about."""
 
     at: str
     words: str
     holds_for: str | None
     sources: tuple[Cited, ...]
+    of: Of | None
+
+
+@dataclass(frozen=True)
+class Marked:
+    """A mark that names the models it is of, which stands beside what a part holds of others."""
+
+    at: str
+    mark: str
+    of: Of
 
 
 @dataclass(frozen=True)
 class Part(Generic[T]):
-    """A part of an account or of a used thing: what it holds, or, where it holds nothing, the mark
-    it carries, None for one not written yet."""
+    """A part of an account or of a used thing: what it holds, with each mark that names its models;
+    or, where it holds nothing, the one mark it carries, None for one not written yet. A mark that
+    names no model holds for every one, those added later too, but one that says *not found* is
+    `unasked` once the product has models, until the person said which it is of."""
 
     key: str
     holds: tuple[T, ...]
     mark: str | None
+    marked: tuple[Marked, ...] = ()
+    unasked: bool = False
 
     @property
     def written(self) -> bool:
-        return bool(self.holds) or self.mark is not None
+        return self.mark is not None or bool(self.holds or self.marked)
 
     @property
     def missing(self) -> str | None:
         """How prose says that it holds nothing, or None where it holds something."""
-        if self.holds:
+        if self.holds or self.marked:
             return None
         return MARKS[self.mark] if self.mark is not None else NOT_WRITTEN
 
 
 @dataclass(frozen=True)
 class Step:
-    """One step of how the work ran: its statements, and the numbers of the things used in it."""
+    """One step of how the work ran: its statements, and the things used in it, at this place or at
+    another."""
 
     at: str
     statements: tuple[Statement, ...]
-    used_things: tuple[int, ...]
+    used_things: tuple[Mention, ...]
+
+
+@dataclass(frozen=True)
+class OtherName:
+    """Another name for a used thing, with the records it cites: what the models it is `of` called
+    it, or, where that is None, the trade's word."""
+
+    at: str
+    name: str
+    sources: tuple[Cited, ...]
+    of: Of | None
 
 
 @dataclass(frozen=True)
@@ -186,32 +231,11 @@ class Shown:
 
 
 @dataclass(frozen=True)
-class Yes:
-    """A yes of the person's to a place or a used thing: what it wrote anew, by the keys of the
-    file, none for the yes that wrote it first, who said it and the moment."""
-
-    changed: tuple[str, ...]
-    by: str
-    moment: str
-
-
-@dataclass(frozen=True)
-class SetAside:
-    """That a place or a used thing is set aside: why, the id of the one that takes its place, None
-    where none does, who set it aside and the moment."""
-
-    at: str
-    why: str
-    replaced_by: str | None
-    by: str
-    moment: str
-
-
-@dataclass(frozen=True)
 class UsedThing:
     """A used thing: its number in its place, its id, its name, its parts that hold statements by
-    their keys, the pictures that show it, each yes to it, in order, and whether it is set
-    aside."""
+    their keys, the pictures that show it, the used things it was made of, in the order they worked,
+    how those worked together, step by step, other names for it, each yes to it, in order, and
+    whether it is set aside."""
 
     at: str
     number: int
@@ -219,6 +243,9 @@ class UsedThing:
     name: str
     parts: Mapping[str, Part[Statement]]
     pictures: Part[Shown]
+    pieces: tuple[Mention, ...]
+    worked_together: tuple[str, ...]
+    other_names: tuple[OtherName, ...]
     given: tuple[Yes, ...]
     set_aside: SetAside | None
 
@@ -226,6 +253,13 @@ class UsedThing:
     def all_parts(self) -> tuple[Part[Statement] | Part[Shown], ...]:
         """Its parts, in their order, the pictures that show it the last."""
         return *self.parts.values(), self.pictures
+
+    @property
+    def unwritten(self) -> tuple[Part[Statement] | Part[Shown], ...]:
+        """Its parts not written yet. What is said at a piece is not said again at what it is a
+        piece of (DEC-014 point 3), so of one with pieces only two are ever still to be written."""
+        due = self.all_parts if not self.pieces else tuple(self.parts[key] for key in WHOLE_PARTS)
+        return tuple(part for part in due if not part.written)
 
 
 @dataclass(frozen=True)
@@ -289,59 +323,96 @@ class FieldPlace:
     @property
     def statements(self) -> tuple[Statement, ...]:
         """Every statement of its account and of its used things, those set aside among them."""
-        account = self.account
-        parts = [account.purpose, account.received, account.passed_on]
-        parts += [part for thing in self.used_things for part in thing.parts.values()]
-        return (
-            *(each for part in parts for each in part.holds),
-            *(each for step in account.steps.holds for each in step.statements),
-        )
+        return tuple(said for part in self.parts for said in statements_of(part))
+
+    @property
+    def cites(self) -> tuple[Statement | OtherName, ...]:
+        """All in it that cites sources, what is said of a used thing set aside among it."""
+        return *self.statements, *(name for each in self.used_things for name in each.other_names)
+
+    @property
+    def parts(self) -> tuple[Part[Any], ...]:
+        """Every part of its account and of its used things, those set aside among them."""
+        return *self.account.parts, *(part for each in self.used_things for part in each.all_parts)
+
+    @property
+    def unasked(self) -> tuple[int, int]:
+        """How many statements, and how many marks, nobody was asked about, which models they are
+        of, but for those of a used thing set aside."""
+        parts = [*self.account.parts, *(part for each in self.in_use for part in each.all_parts)]
+        said = [each for part in parts for each in statements_of(part)]
+        statements = sum(each.of is not None and not each.of.asked for each in said)
+        return statements, sum(part.unasked for part in parts)
 
     @property
     def not_written(self) -> int:
         """How many parts of its account and of its used things, but those set aside, are not
         written yet."""
-        parts: list[Part[Any]] = [
-            *self.account.parts,
-            *(part for thing in self.in_use for part in thing.all_parts),
-        ]
-        return sum(not part.written for part in parts)
+        account = sum(not part.written for part in self.account.parts)
+        return account + sum(len(thing.unwritten) for thing in self.in_use)
 
 
 def read(root: Path, held: Holdings, record: Record) -> FieldPlace:
     """The field place `record`, each statement with the passages its sources quote."""
-    evidence = model.evidence_records(root, evidence_of(held, record))
-    return of_data(record.rel, record.data, evidence or {})
+    read_by = around(root, held, product_of(record))
+    return of_data(record.rel, record.data, read_by)
 
 
 def of_product(root: Path, held: Holdings, product: str) -> list[FieldPlace]:
     """The field places of `product`, those set aside among them, in id order."""
     records = held.of_product(product, ids.FIELD_PLACE_NAMESPACE).values()
-    return [read(root, held, record) for record in records]
+    read_by = around(root, held, product)
+    return [of_data(record.rel, record.data, read_by) for record in records]
 
 
-def evidence_of(held: Holdings, record: Record) -> str:
-    """The evidence file of the product the field place `record` belongs to, whose records its
-    statements cite."""
+def around(root: Path, held: Holdings, product: str) -> Around:
+    """What the field places of `product` are read by."""
+    evidence = model.evidence_records(root, layout.evidence_of(held.location, product))
+    places = held.of_product(product, ids.FIELD_PLACE_NAMESPACE).values()
+    things = {each: entry for place in places for each, entry in _entries(place.data).items()}
+    return Around(
+        evidence=evidence or {},
+        models=field_models.of_product(root, held, product),
+        things={each: as_text(entry.get(NAME)) or "" for each, entry in things.items()},
+        made_of_others=frozenset(each for each, entry in things.items() if entry.get(PIECES)),
+    )
+
+
+def product_of(record: Record) -> str:
+    """The product the field place `record` belongs to, empty where its id names none."""
     named = ids.named(record.data.get("id"))
-    product = named.product if named is not None and named.product else ""
-    return f"{layout.product_folder(held.location, product)}/{layout.EVIDENCE}"
+    return named.product if named is not None and named.product else ""
 
 
-def of_data(
-    rel: str, data: Mapping[str, Any], evidence: Mapping[str, Mapping[str, Any]]
-) -> FieldPlace:
-    """The field place `data`, the content of the file `rel`, whose statements cite the records of
-    `evidence`, by their slugs."""
+def of_data(rel: str, data: Mapping[str, Any], read_by: Around) -> FieldPlace:
+    """The field place `data`, the content of the file `rel`, read by what `read_by` holds."""
     place_id = as_text(data.get("id")) or ""
     account, at = as_mapping(data.get(ACCOUNT)), f"/{ACCOUNT}"
+    own = {each: as_text(entry.get(NAME)) or "" for each, entry in _entries(data).items()}
+    names = {**read_by.things, **own}
+    models = read_by.models
+
+    def mentions(value: object) -> tuple[Mention, ...]:
+        return tuple(Mention(str(each), names.get(str(each))) for each in as_list(value))
 
     def statement(entry: Mapping[str, Any], at: str) -> Statement:
-        return _statement(entry, at, evidence)
+        words, holds_for = as_text(entry.get(WORDS)) or "", as_text(entry.get(HOLDS_FOR))
+        sources = cited.of(entry, read_by.evidence)
+        return Statement(at, words, holds_for, sources, models.of(entry.get(MODELS)))
 
     def step(entry: Mapping[str, Any], at: str) -> Step:
-        used = tuple(_number(each) for each in as_list(entry.get(USED_THINGS)))
-        return Step(at, _each(entry, STATEMENTS, at, statement), used)
+        said = _each(entry, STATEMENTS, at, statement)
+        return Step(at, said, mentions(entry.get(USED_THINGS)))
+
+    def other_name(entry: Mapping[str, Any], at: str) -> OtherName:
+        of = models.of(entry[MODELS]) if MODELS in entry else None
+        sources = cited.of(entry, read_by.evidence)
+        return OtherName(at, as_text(entry.get(NAME)) or "", sources, of)
+
+    def part(
+        data: Mapping[str, Any], key: str, at: str, read_one: Callable[[Mapping[str, Any], str], T]
+    ) -> Part[T]:
+        return _part(data, key, at, read_one, models)
 
     def used_thing(entry: Mapping[str, Any], at: str) -> UsedThing:
         number = _number(entry.get(NUMBER))
@@ -350,9 +421,12 @@ def of_data(
             number=number,
             id=ids.used_thing_id(place_id, number),
             name=as_text(entry.get(NAME)) or "",
-            parts={key: _part(entry, key, at, statement) for key in THING_PARTS},
-            pictures=_part(entry, FIELD_PICTURES, at, _shown),
-            given=_given(entry),
+            parts={key: part(entry, key, at, statement) for key in THING_PARTS},
+            pictures=part(entry, FIELD_PICTURES, at, _shown),
+            pieces=mentions(entry.get(PIECES)),
+            worked_together=tuple(str(each) for each in as_list(entry.get(WORKED_TOGETHER))),
+            other_names=_each(entry, OTHER_NAMES, at, other_name),
+            given=persons_yes.given(entry),
             set_aside=_set_aside(entry, at),
         )
 
@@ -361,16 +435,28 @@ def of_data(
         rel=rel,
         name=as_text(data.get(NAME)) or "",
         account=Account(
-            purpose=_part(account, PURPOSE, at, statement),
-            steps=_part(account, STEPS, at, step),
-            received=_part(account, RECEIVED, at, statement),
-            passed_on=_part(account, PASSED_ON, at, statement),
+            purpose=part(account, PURPOSE, at, statement),
+            steps=part(account, STEPS, at, step),
+            received=part(account, RECEIVED, at, statement),
+            passed_on=part(account, PASSED_ON, at, statement),
         ),
         used_things=_each(data, USED_THINGS, "", used_thing),
         questions=_each(data, QUESTIONS, "", _question),
-        given=_given(data),
+        given=persons_yes.given(data),
         set_aside=_set_aside(data, ""),
     )
+
+
+def statements_of(part: Part[Any]) -> tuple[Statement, ...]:
+    """The statements `part` holds, those of its steps where it holds steps, and none where it holds
+    pictures."""
+    found: list[Statement] = []
+    for each in part.holds:
+        if isinstance(each, Statement):
+            found.append(each)
+        elif isinstance(each, Step):
+            found += each.statements
+    return tuple(found)
 
 
 def references(data: Mapping[str, Any]) -> list[Reference]:
@@ -395,33 +481,33 @@ def _each(
 
 
 def _part(
-    data: Mapping[str, Any], key: str, at: str, read_one: Callable[[Mapping[str, Any], str], T]
+    data: Mapping[str, Any],
+    key: str,
+    at: str,
+    read_one: Callable[[Mapping[str, Any], str], T],
+    models: FieldModels,
 ) -> Part[T]:
-    """The part `data`, which lies at `at`, keeps under `key`: its mark, or its entries, each read
-    by `read_one`."""
+    """The part `data`, which lies at `at`, keeps under `key`: its one mark, or its entries, each a
+    mark that names its models or what `read_one` reads."""
     mark = as_text(data.get(key))
-    return Part(key, _each(data, key, at, read_one), mark if mark in MARKS else None)
+    holds: list[T] = []
+    marked: list[Marked] = []
+    for index, each in enumerate(as_list(data.get(key))):
+        entry, lies = as_mapping(each), f"{at}/{key}/{index}"
+        if entry.get(MARK) in MARKS:
+            named = Of(tuple(map(models.mention, map(str, as_list(entry.get(MODELS))))), asked=True)
+            marked.append(Marked(lies, str(entry[MARK]), named))
+        else:
+            holds.append(read_one(entry, lies))
+    unasked = mark == NOT_FOUND and bool(models.in_use)
+    return Part(key, tuple(holds), mark if mark in MARKS else None, tuple(marked), unasked)
 
 
-def _statement(
-    entry: Mapping[str, Any], at: str, evidence: Mapping[str, Mapping[str, Any]]
-) -> Statement:
-    sources = tuple(_cited(str(slug), evidence) for slug in as_list(entry.get(SOURCES)))
-    return Statement(at, as_text(entry.get(WORDS)) or "", as_text(entry.get(HOLDS_FOR)), sources)
-
-
-def _cited(slug: str, evidence: Mapping[str, Mapping[str, Any]]) -> Cited:
-    record = evidence.get(slug)
-    if record is None:
-        return Cited(slug, None)
-    return Cited(
-        slug=slug,
-        passage=as_text(record.get("excerpt")) or "",
-        address=as_text(record.get("source_url")) or "",
-        title=as_text(record.get("title")) or "",
-        on=as_text(record.get("fetched_at")) or "",
-        note=as_text(record.get("note")) or "",
-    )
+def _entries(data: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+    """What the field place `data` holds of each of its used things, by the thing's id."""
+    place_id = as_text(data.get("id")) or ""
+    things = [as_mapping(each) for each in as_list(data.get(USED_THINGS))]
+    return {ids.used_thing_id(place_id, _number(each.get(NUMBER))): each for each in things}
 
 
 def _shown(entry: Mapping[str, Any], at: str) -> Shown:
@@ -458,39 +544,14 @@ def _claimed(entry: Mapping[str, Any], at: str) -> Claimed | None:
     return Claimed(at, report, as_text(entry.get(WORDS)) or "")
 
 
-def _given(data: Mapping[str, Any]) -> tuple[Yes, ...]:
-    """Each yes to the place or the used thing `data`: the one that wrote it first, then each of its
-    history."""
-    first = shaping.first(data)
-    entries = [
-        *([first.entry] if first is not None else []),
-        *(as_mapping(each) for each in as_list(data.get(HISTORY))),
-    ]
-    return tuple(
-        Yes(
-            changed=tuple(str(each) for each in as_list(entry.get(CHANGED))),
-            by=as_text(entry.get(BY)) or "",
-            moment=as_text(entry.get(AT)) or "",
-        )
-        for entry in entries
-    )
-
-
 def _set_aside(data: Mapping[str, Any], at: str) -> SetAside | None:
-    """That the place or the used thing `data`, which lies at `at`, is set aside, by its latest
-    state, or None where it is not."""
-    latest = shaping.latest(data)
-    if latest is None or latest.name != SET_ASIDE:
+    """That the place or the used thing `data`, which lies at `at`, is set aside, what takes its
+    place named by its id, or None where it is not."""
+    found = persons_yes.set_aside(data, at)
+    if found is None:
         return None
-    entry = latest.entry
-    replaced_by = as_text(entry.get(REPLACED_BY))
-    return SetAside(
-        at=f"{at}/{STATES}/{latest.index}",
-        why=as_text(entry.get(WHY)) or "",
-        replaced_by=ids.referred(replaced_by, ids.FIELD_PLACE_NAMESPACE) or replaced_by,
-        by=as_text(entry.get(BY)) or "",
-        moment=as_text(entry.get(AT)) or "",
-    )
+    place = ids.referred(found.replaced_by, ids.FIELD_PLACE_NAMESPACE)
+    return replace(found, replaced_by=place) if place is not None else found
 
 
 def _number(value: object) -> int:

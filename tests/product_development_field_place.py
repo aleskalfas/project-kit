@@ -40,6 +40,9 @@ NAMED = {
     "pic-002": ("boiler pressure gauge", "second lever"),
 }
 
+#: One more picture, for a test that asks for it by `with_a_report`: the pump, below the bar.
+PUMP_NAMED = {"pic-003": ("pump",)}
+
 #: The passages the place was drafted from, by their slugs.
 PASSAGES = {
     "lever-manual": "Pull the lever down to fill the chamber. The spring drives it back up and\n"
@@ -69,13 +72,13 @@ _DATA: dict[str, Any] = {
         "steps": [
             {
                 "statements": [_statement("The barista called the order back.", "bar-history")],
-                "used-things": [3],
+                "used-things": [ORDER],
             },
             {
                 "statements": [
                     _statement("The barista pulled the lever down.", "lever-manual"),
                 ],
-                "used-things": [1],
+                "used-things": [LEVER],
             },
         ],
         "received": [_statement("Each order, called from the till.", "bar-history")],
@@ -175,16 +178,21 @@ def data() -> dict[str, Any]:
 
 
 @pd.set_up_once
-def with_a_report(here: World) -> None:
-    """The café's report on its lever machines, with the two pictures and the evidence records."""
-    allowed(here)
+def with_a_report(here: World, *, pump: bool = False) -> None:
+    """The café's report on its lever machines, with the two pictures and the evidence records, and,
+    where `pump`, the picture of the pump."""
+    allowed(here, keep=3 if pump else 2)
     pictures: dict[str, Any] = {}
-    for code, names in NAMED.items():
+    for code, names in {**NAMED, **(PUMP_NAMED if pump else {})}.items():
         pictures[code] = picture(int(code[-1]), "clearly")
         things = [{"name": name, "known": "seen", "sure": "sure"} for name in names]
         pictures[code]["description"] = {**copy.deepcopy(SEEN), "things": things}
     part = pd.LIB["part_pictures"].PartPictures(here.root, EXPLORATION, PART)
-    part.write(pd.LIB["part_pictures"].Ledger(pages=2, looks=2, last=2, pictures=pictures))
+    part.write(
+        pd.LIB["part_pictures"].Ledger(
+            pages=2, looks=len(pictures), last=len(pictures), pictures=pictures
+        )
+    )
     for code in pictures:
         (part.folder / f"{code}.png").write_bytes(drawn(int(code[-1])))
     records = [
@@ -213,9 +221,9 @@ def with_a_report(here: World) -> None:
 
 
 @pd.set_up_once
-def with_a_place(here: World) -> None:
+def with_a_place(here: World, *, pump: bool = False) -> None:
     """`with_a_report`, and the barista's side, its numbers given."""
-    with_a_report(here)
+    with_a_report(here, pump=pump)
     lay(here, data())
     numbering = here.read(NUMBERING)
     numbering["highest"] |= {f"{PRODUCT}--fp": 1, f"{PLACE}--ut": 4}

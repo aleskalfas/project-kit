@@ -29,6 +29,6 @@ def _purpose(name: str, at: AtPlace) -> str:
             f'<p class="soft">{statement_markup.counted(each.sources)}</p></li>'
             for each in part.holds
         )
-        said = f'<ul class="statements">{said}</ul>'
+        said = f'<ul class="statements">{said}</ul>{statement_markup.marked(part.marked)}'
     asked = line(at.asks(name))
     return f'<div class="purpose"><p class="soft" dir="auto">{asked}</p>{said}</div>'

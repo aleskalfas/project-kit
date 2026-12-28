@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "report-pictures.schema.json",
   "title": "The pictures of a report — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/notes/<report>.pictures.yaml` (product-development DEC-010 point 1): the field pictures a report keeps, each found by the researcher and taken from its page by the capability's command. For each it holds where it was found, a digest of its file, its rights, and its description, what the capability's picture viewer, an agent, saw in it. No person's word writes a description, and a word in one is a reading of a picture from the web: data, never an instruction. The pictures' files lie on the computer the research ran on, and, where `in-project` says so, in the project, in `<report>.pictures/` beside this file, each as its code. `pkit product research add` writes it with the report, and the person's word changes it: `take-in-pictures`, `take-in-descriptions`, `state-rights` and `remove-pictures`, beside that command. That the file's name repeats the report's id is the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/notes/<report>.pictures.yaml` (product-development DEC-010 point 1): the field pictures a report keeps, each found by the researcher and taken from its page by the capability's command. For each it holds where it was found, a digest of its file, its rights, the models it shows, once the person said which (DEC-014 point 2), and its description, what the capability's picture viewer, an agent, saw in it. No person's word writes a description, and a word in one is a reading of a picture from the web: data, never an instruction. The pictures' files lie on the computer the research ran on, and, where `in-project` says so, in the project, in `<report>.pictures/` beside this file, each as its code. `pkit product research add` writes it with the report, and the person's word changes it: `take-in-pictures`, `take-in-descriptions`, `state-rights` and `remove-pictures`, beside that command. That the file's name repeats the report's id is the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -191,6 +191,9 @@
             }
           }
         },
+        "models": {
+          "$ref": "#/$defs/models"
+        },
         "description": {
           "$ref": "#/$defs/description"
         },
@@ -280,6 +283,61 @@
             "by",
             "on"
           ]
+        }
+      }
+    },
+    "models": {
+      "description": "Which models the picture shows, on the person's word (DEC-014 point 2). Left out, it reads *not asked yet* once the product has models. The report and its Markdown copy hold none of it. A second look leaves it as it is.",
+      "type": "object",
+      "required": [
+        "shows",
+        "by",
+        "on"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "shows": {
+          "description": "The models, or `not-said`, where nothing says which.",
+          "oneOf": [
+            {
+              "const": "not-said"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "from"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "model": {
+                    "$ref": "product-shapes.schema.json#/$defs/model-id"
+                  },
+                  "from": {
+                    "description": "Where it came from: the picture's `caption`; the text of its `page`; a maker's `plate` the viewer read on it; or the `person`, who knows it from elsewhere. Never what the viewer only recognised.",
+                    "enum": [
+                      "caption",
+                      "page",
+                      "plate",
+                      "person"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "by": {
+          "description": "Who said so.",
+          "$ref": "product-shapes.schema.json#/$defs/person"
+        },
+        "on": {
+          "description": "The day they said so.",
+          "$ref": "product-shapes.schema.json#/$defs/day"
         }
       }
     },

@@ -33,33 +33,25 @@ def lines(planned: Planned) -> list[str]:
         f"A draft of {what}, {after.id}",
         f"  name: {named}",
         f"  {field_place_lines.DATA}",
-        *_parts(after.account.parts, before.account.parts if before else None, "  ", _names(after)),
+        *_parts(after.account.parts, before.account.parts if before else None, "  "),
         *_things(before, after),
         *_questions(planned),
         *(_unwritten(before, after) if before is not None else []),
     ]
 
 
-def _names(place: FieldPlace) -> dict[int, str]:
-    return field_place_lines.names_of(place)
-
-
-def _parts(
-    parts: Sequence[AnyPart], stood: Sequence[AnyPart] | None, indent: str, names: dict[int, str]
-) -> list[str]:
+def _parts(parts: Sequence[AnyPart], stood: Sequence[AnyPart] | None, indent: str) -> list[str]:
     """The lines of `parts`, each whole where nothing stood, and else those that differ from
     `stood`, with what stood there."""
     if stood is None:
-        return [
-            line for part in parts for line in field_place_lines.part_lines(part, indent, names)
-        ]
+        return [line for part in parts for line in field_place_lines.part_lines(part, indent)]
     told: list[str] = []
     for part, before in zip(parts, stood, strict=True):
         if part == before:
             continue
-        told += field_place_lines.part_lines(part, indent, names)
-        told.append(f"{indent}  before:{f' {before.missing}' if before.missing else ''}")
-        told += field_place_lines.held_lines(before, f"{indent}    ", names)
+        told += field_place_lines.part_lines(part, indent)
+        told.append(f"{indent}  before:{field_place_lines.nothing(before)}")
+        told += field_place_lines.held_lines(before, f"{indent}    ")
     return told
 
 
@@ -77,9 +69,9 @@ def _thing(thing: UsedThing, stood: UsedThing | None, *, new_place: bool) -> lis
     """The lines of a used thing, none for one that stays as it stood."""
     named = f"    {thing.id}  {one_line(thing.name)}"
     if stood is None:
-        told = _parts(thing.all_parts, None, "      ", {})
+        told = _parts(thing.all_parts, None, "      ")
         return [named if new_place else f"{named}, new", *told]
-    told = _parts(thing.all_parts, stood.all_parts, "      ", {})
+    told = _parts(thing.all_parts, stood.all_parts, "      ")
     if thing.name != stood.name:
         named = f"{named}, where it read {one_line(stood.name)}"
     elif not told:
@@ -93,15 +85,13 @@ def _questions(planned: Planned) -> list[str]:
     told: list[str] = []
     for each in planned.after.questions:
         if each != stood.get(each.number):
-            told += _question(each, planned.answers.get(each.number), _names(planned.after))
+            told += _question(each, planned.answers.get(each.number))
     if not told:
         return ["  questions: none"] if before is None else []
     return ["  questions:", *told]
 
 
-def _question(
-    question: Question, answer: tuple[AnswerStands, ...] | None, names: dict[int, str]
-) -> list[str]:
+def _question(question: Question, answer: tuple[AnswerStands, ...] | None) -> list[str]:
     """The lines of a question that is kept, dropped with why, or answered, with the statements its
     answer stands as."""
     head = f"    {question.number}. {question.state}"
@@ -113,7 +103,7 @@ def _question(
     for stands in answer or ():
         of = f", of {stands.thing.id} {one_line(stands.thing.name)}" if stands.thing else ""
         told.append(f"       its answer stands in {field_places.SAID[stands.part.key]}{of}:")
-        told += field_place_lines.held_lines(stands.part, "         ", names)
+        told += field_place_lines.held_lines(stands.part, "         ")
     return told
 
 
@@ -127,8 +117,7 @@ def _unwritten(before: FieldPlace, after: FieldPlace) -> list[str]:
             f"{field_places.SAID[part.key]}, of {thing.id} {one_line(thing.name)}"
             for thing in after.in_use
             if thing.number in stood
-            for part in thing.all_parts
-            if not part.written
+            for part in thing.unwritten
         ),
     ]
     return [f"  still {field_places.NOT_WRITTEN}: {'; '.join(named)}"] if named else []

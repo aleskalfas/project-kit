@@ -5,22 +5,22 @@ passages; and a guess, or what a finding claims, stands apart from the question 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TypeVar
 
 from _lib import field_places, note_document, place_pictures, statement_markup
+from _lib.cited import Cited
 from _lib.field_places import (
-    Cited,
     FieldPlace,
     Part,
     Question,
-    SetAside,
     Shown,
     Statement,
     Step,
     UsedThing,
 )
 from _lib.page_text import line, link, text
+from _lib.persons_yes import SetAside
 from _lib.place_pictures import Placed
 from _lib.record_lines import count
 
@@ -29,11 +29,12 @@ T = TypeVar("T")
 
 def section(place: FieldPlace, names: Mapping[str, str], pictures: Mapping[str, Placed]) -> str:
     """The section of `place`. `names` holds the name of each field place and used thing on the
-    page, by its id, and `pictures` each picture on it, by its."""
+    page, by its id, and `pictures` each picture on it, by its. A used thing the product holds and
+    the page does not is set aside, or its place is."""
     account = place.account
     told = [
         _part(account.purpose, _statements),
-        _part(account.steps, lambda steps: _steps(steps, place)),
+        _part(account.steps, lambda steps: _steps(steps, names)),
         _part(account.received, _statements),
         _part(account.passed_on, _statements),
     ]
@@ -80,7 +81,8 @@ def _part(part: Part[T], told: Callable[[Sequence[T]], str]) -> str:
     """A part under what it is: what it holds, as `told` writes it, or why it holds nothing."""
     what = line(field_places.SAID[part.key])
     if part.missing is None:
-        return f"<div><dt>{what}</dt><dd>{told(part.holds)}</dd></div>"
+        held = f"{told(part.holds) if part.holds else ''}{statement_markup.marked(part.marked)}"
+        return f"<div><dt>{what}</dt><dd>{held}</dd></div>"
     look = statement_markup.look(part)
     return f'<div class="gap"><dt>{what}</dt><dd class="{look}">{line(part.missing)}</dd></div>'
 
@@ -122,28 +124,26 @@ def _passage(source: Cited) -> str:
     )
 
 
-def _steps(steps: Sequence[Step], place: FieldPlace) -> str:
-    things = {each.number: each for each in place.used_things}
+def _steps(steps: Sequence[Step], names: Mapping[str, str]) -> str:
     lines = "".join(
-        f"<li>{_statements(each.statements)}{_used(each.used_things, things)}</li>"
-        for each in steps
+        f"<li>{_statements(each.statements)}{_used(each, names)}</li>" for each in steps
     )
     return f'<ol class="steps">{lines}</ol>'
 
 
-def _used(numbers: Iterable[int], things: Mapping[int, UsedThing]) -> str:
-    """The things a step names, each leading to its card where it has one."""
+def _used(step: Step, names: Mapping[str, str]) -> str:
+    """The things a step names, each leading to its card where the page has one, at this place or at
+    another."""
     said = []
-    for number in numbers:
-        thing = things.get(number)
-        if thing is None:
+    for used in step.used_things:
+        if used.name is None:
             said.append(
-                f'<li class="state warn">Thing {number}, which the place does not hold</li>'
+                f'<li class="state warn">{text(used.id)}, which the product does not hold</li>'
             )
-        elif thing.set_aside is not None:
-            said.append(f'<li class="soft" dir="auto">{line(thing.name)}, set aside</li>')
+        elif used.id not in names:
+            said.append(f'<li class="soft" dir="auto">{line(used.name)}, set aside</li>')
         else:
-            said.append(f'<li><a href="#{text(thing.id)}" dir="auto">{line(thing.name)}</a></li>')
+            said.append(f'<li><a href="#{text(used.id)}" dir="auto">{line(used.name)}</a></li>')
     return f'<ul class="with">{"".join(said)}</ul>' if said else ""
 
 

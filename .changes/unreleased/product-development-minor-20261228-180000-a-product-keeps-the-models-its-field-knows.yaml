@@ -1,0 +1,25 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A product can keep the models its field knows, and each statement, mark and
+  field picture says which of them it is of (#4205, DEC-014). A model, such as
+  the Faema E61, is a type, a group of types, one single thing or a device
+  built into others, and two ties join them, each with its source: *is one of*
+  and *was built into*. A used thing may name the *pieces* it was made of, at
+  its place or another, how those worked together, and its other names. What a
+  source says of the machine in a museum is shown at the Faema E61 as the
+  museum's, and never counts as the type's own. `show` on a model tells its
+  ties with their passages, all that is known of it, control by control, what
+  comes through a tie and whose it is, and what is still missing. `show` on a
+  control says how much is known of each compared model, and on a product lists
+  its models. `status` counts the same, and names the statements, marks and
+  pictures nobody was asked about. The check finds a model or a used thing
+  named that is not there, a tie's source the evidence file does not hold, and,
+  under the new labels `marked` and `made-of`, a part marked for a model it also
+  holds a statement of, and a piece that is made of others. A step now names a
+  used thing by its full id, at its place or another, where it named a number.
+  New schema, format 1: `product-development:field-models`, owning its
+  namespace. In a product without models nothing changes. No command writes
+  models yet.
