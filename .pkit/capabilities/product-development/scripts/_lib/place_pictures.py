@@ -1,6 +1,6 @@
 """The field pictures on the page of a product's field places (DEC-012 point 6): small beside each
 used thing it shows, leading to its card; and its card, once on the page however many things it
-shows, with the things in it, each after the number the page of its report's pictures shows on it,
+shows, with the things in it, each after the number the page of its report's pictures gives it,
 its owner, its licence and any warning, leading back to each used thing. One that was removed, or
 whose file is not in this checkout, says so on both.
 
@@ -175,20 +175,18 @@ def _whence(picture: Placed) -> str:
 
 
 def _large(picture: Placed) -> str:
-    """The picture itself, a number on each thing whose place the agent gave, or why it is not
-    shown."""
+    """The picture itself, with a number for each thing whose place the agent gave, or why it is
+    not shown."""
     kept = picture.kept
     if kept is None or kept.file is None:
         why = "no record holds it" if kept is None else kept.missing
         return f'<figure><p class="gone">Not shown: {text(why)}</p></figure>'
     in_its_place = text(kept.seen[0].words if kept.seen else kept.waits)
     address = picture_address(kept.kind, kept.file.image)
-    numbers = picture_numbers.on_picture(picture.id, kept.things)
-    shown = picture_numbers.framed(
-        kept.file, f'<img alt="{in_its_place}" src="{address}">{numbers}'
-    )
-    look = ' class="numbered"' if numbers else ""
-    return f"<figure{look}>{shown}</figure>"
+    image = f'<img alt="{in_its_place}" src="{address}">'
+    look = ' class="numbered"' if picture_numbers.any_of(kept.things) else ""
+    framed = picture_numbers.framed(picture.id, kept.file, kept.things, image)
+    return f"<figure{look}>{framed}</figure>"
 
 
 def _rights(kept: Kept) -> str:

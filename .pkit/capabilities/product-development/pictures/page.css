@@ -26,6 +26,8 @@ details p{max-width:90ch;margin-top:8px}
 .state.full{color:var(--full)}
 .state.part{color:var(--part)}
 .state.warn{color:var(--warn);font-weight:600}
+.state.new{color:var(--accent);font-weight:600}
+.awaits{margin-top:12px;padding:8px 12px;border-left:4px solid var(--accent)}
 
 .picture{display:flex;flex-direction:column;gap:18px;margin-bottom:24px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:10px}
 .picture:target{border-color:var(--accent)}
@@ -48,23 +50,38 @@ details p{max-width:90ch;margin-top:8px}
 .row{display:flex;gap:10px;padding:9px 0;color:inherit;text-decoration:none}
 .words{min-width:0}
 .things .row,.things .words{color:inherit;font-size:inherit}
-.number,.no-number{flex:none;width:1.9em;height:1.9em;font-size:14px}
-.number{display:flex;align-items:center;justify-content:center;border:2px solid #fff;border-radius:50%;background:var(--accent);font-weight:700;line-height:1}
+.number,.no-number{flex:none;width:28px;height:28px;font-size:14px}
+.number{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--accent);font-weight:700;line-height:1}
 .number,.things .number{color:#fff}
 .things .number,.things .no-number{font-size:14px}
 .number.unsure{background:var(--part)}
 .numbered>li:target{background:#fff3c4;box-shadow:0 0 0 6px #fff3c4;border-radius:4px;scroll-margin-top:16px}
 
-/* The numbers over a picture. Each place's part covers the picture, so a line that leads to it
-brings the whole picture into view. A finger has more room than a number shows, under every number,
-so that no number loses its middle to the room of the next. */
-.shown img{position:relative;z-index:-2}
-.places{position:absolute;inset:0;scroll-margin-top:16px;pointer-events:none}
-.places .number{position:absolute;left:clamp(1em,var(--across),100% - 1em);top:clamp(1em,var(--down),100% - 1em);margin:-.95em 0 0 -.95em;box-shadow:0 0 0 1px #0006;text-decoration:none;pointer-events:auto}
-.places .unsure{border-style:dashed}
-.places .number::after{content:"";position:absolute;inset:-11px;z-index:-1}
-.places:target .number{z-index:1;background:#ffd400;color:#000;transform:scale(1.35)}
-.places:target .number::after{content:none}
+/* The numbers beside a picture, in a strip above it and one below, each there where --above or --below
+is 1. Each thing's part covers the picture and holds its number, its lines and its rings, so a line
+that leads to it lights them all and brings the picture into view. The least width leaves seven
+numbers room in one strip. */
+.numbered .shown{--strip:44px;width:min(100%,max(240px,calc((94vh - var(--strip)*(1 + var(--above) + var(--below)))*var(--width)/var(--height))));padding:calc(var(--strip)*var(--above)) 0 calc(var(--strip)*var(--below));background:#e9edf3}
+.places{position:absolute;inset:calc(var(--strip)*var(--above)) 0 calc(var(--strip)*var(--below));scroll-margin-top:calc(var(--strip)*var(--above) + 16px);pointer-events:none}
+.places .number{position:absolute;margin-left:-14px;text-decoration:none;pointer-events:auto}
+.places.above .number{bottom:calc(100% + 8px)}
+.places.below .number{top:calc(100% + 8px)}
+.places .number::after{content:"";position:absolute;inset:-8px -3px}
+.places svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round}
+.places.below svg{top:100%}
+.places .edge{stroke:#000a;stroke-width:3.6}
+.places.unsure g:not(.edge) line{stroke-dasharray:4 5;stroke-linecap:butt}
+.places:target{z-index:1}
+.places:target .number{background:#ffd400;color:#000;box-shadow:0 0 0 3px #000}
+.places:target svg{stroke:#ffd400;stroke-width:3}
+.places:target .edge{stroke:#000;stroke-width:6}
+.places:target circle{r:8px}
+.hides{position:absolute;opacity:0}
+.hides+label{display:inline-flex;align-items:center;min-height:44px;margin:0 16px;color:var(--accent);font-size:15px;text-decoration:underline;cursor:pointer}
+.hides:focus-visible+label{outline:2px solid var(--accent);outline-offset:-2px}
+.hides:not(:checked)+label span+span,.hides:checked+label span:first-child{display:none}
+.hides:checked~.shown{--above:0!important;--below:0!important}
+.hides:checked~.shown .places>*{display:none}
 
 /* What a part of a field place holds, on each page that shows one. */
 .statements{list-style:none}
@@ -79,7 +96,7 @@ so that no number loses its middle to the room of the next. */
 /* What a thing in a picture was for, under its line, and the way to it on the page of field places. */
 .purpose,.back{margin-top:4px}
 .purpose .statements{margin-top:2px}
-.numbered .purpose,.numbered .back{margin:-4px 0 0;padding:0 0 10px calc(14px*1.9 + 10px)}
+.numbered .purpose,.numbered .back{margin:-4px 0 0;padding:0 0 10px 38px}
 .purpose p{font-size:15px}
 .purpose p.soft,.back{font-size:14px}
 
@@ -97,5 +114,5 @@ main>h2+ul{padding-left:20px}
 .picture figure{margin:0}
 .picture figure.numbered{position:sticky;top:16px}
 .numbered>li:target{scroll-margin-top:40vh}
-.picture figure p{margin-left:0}
+.picture figure p,.hides+label{margin-left:0}
 }

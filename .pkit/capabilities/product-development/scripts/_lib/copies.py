@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import ids, kinds, layout, model, notes
+from _lib import field_pictures, ids, kinds, layout, model, notes
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
 
@@ -231,10 +231,18 @@ def _picture(picture: Mapping[str, Any], sources: Mapping[str, Mapping[str, Any]
     said = f" {'; '.join(rights)}, {line(_text(picture, 'rights-note'))}." if rights else ""
     lines.append(f"{code}*{_escaped(caption)}*, {shown}.{mark}{said}")
     if seen := line(_text(picture, "description")):
-        lines += ["", f"An agent saw: {_escaped(seen)}"]
+        lines += ["", f"An agent saw: {_escaped(seen)}{_second_look(picture)}"]
     if missing := line(_text(picture, "not-looked-at")):
         lines += ["", f"Not looked at: {_escaped(missing)}."]
     return lines
+
+
+def _second_look(picture: Mapping[str, Any]) -> str:
+    """That what an agent saw is a second look's, on whose yes it stands here and the day."""
+    yes = as_mapping(picture.get(field_pictures.SECOND_LOOK))
+    if not yes:
+        return ""
+    return f" (a second look, taken in by {_escaped(line(_text(yes, 'by')))} on {yes.get('on')})"
 
 
 def _beside(source: Record, target: Record) -> str:

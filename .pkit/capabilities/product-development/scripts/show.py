@@ -66,6 +66,7 @@ from _lib import (
     sketch_request_lines,
     support,
     uses,
+    waiting_descriptions,
 )
 from _lib.acting import Context
 from _lib.model import Holdings, Record
@@ -402,7 +403,7 @@ def _note(ctx: Context, held: Holdings, note: Record) -> None:
     kept: Sequence[kept_pictures.Kept] = ()
     untold: str | None = None
     try:
-        kept = kept_pictures.of_report(ctx.root, held, str(note.data.get("id", "")))
+        kept = waiting_descriptions.shown(ctx.root, held, str(note.data.get("id", "")))
     except Refused as exc:
         untold = str(exc)
     for line in field_picture_lines.of_report(note.data, kept, untold):

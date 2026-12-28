@@ -4,9 +4,10 @@ pictures, those that show what was looked for first, each with its file's own by
 it as text, after whose word it is; nothing on it loaded or run, in its markup and in a real
 browser; a picture whose file is gone or changed, that stands in the project, or that the person
 removed; which pictures the guide waits with; and each refusal, writing nothing. On top each picture
-is small and leads to its card, which tells at a glance what it shows and folds the rest away. A
-number stands on each thing the agent pointed at and on its line, each leading to the other, and
-`show` gives it too (DEC-013 point 2); a picture kept without places shows as it did. What
+is small and leads to its card, which tells at a glance what it shows and folds the rest away. Each
+thing the agent pointed at has a number beside the picture, with a line to each of its places, and
+the same on its line in the list, each leading to the other; a switch hides them, and `show` gives
+them too (DEC-013 point 2); a picture kept without places shows as it did. What
 the looks kept is laid down as they leave it, so no page is asked here and no agent looks."""
 
 from __future__ import annotations
@@ -371,8 +372,8 @@ def looks(tag: Any) -> set[str]:
     return set((tag.get("class") or "").split())
 
 
-def on_the_picture(place: Any) -> list[Any]:
-    """The numbers that stand on the picture of a card, in the page's order."""
+def beside_the_picture(place: Any) -> list[Any]:
+    """The numbers that stand beside the picture of a card, in the page's order."""
     [figure] = [tag for tag in place.all() if tag.name == "figure"]
     return [tag for tag in figure.all() if "number" in looks(tag)]
 
@@ -384,15 +385,15 @@ def lines_of(place: Any) -> dict[str, Any]:
     return {next(tag.words for tag in line.all() if tag.name == "b"): line for line in lines}
 
 
-def test_a_number_stands_on_each_place_and_on_its_line_and_each_leads_to_the_other(
+def test_a_number_stands_beside_the_picture_and_on_its_line_and_each_leads_to_the_other(
     placed: World,
 ) -> None:
     root = markup_of(placed)
     held = {tag.get("id"): tag for tag in root.all() if tag.has("id")}
     place = articles(root)["pic-002"]
     lines = lines_of(place)
-    assert [tag.words for tag in on_the_picture(place)] == ["1", "1", "2", "3", "4"]
-    for number in on_the_picture(place):
+    assert [tag.words for tag in beside_the_picture(place)] == ["1", "2", "3", "4"]
+    for number in beside_the_picture(place):
         line = held[number.get("href").removeprefix("#")]
         [back] = [tag for tag in line.all() if tag.name == "a"]
         led = held[back.get("href").removeprefix("#")]
@@ -404,7 +405,9 @@ def test_a_number_stands_on_each_place_and_on_its_line_and_each_leads_to_the_oth
     assert not [tag for tag in lines["Smell of coffee"].all() if tag.name == "a"]
 
 
-def test_what_is_less_sure_looks_different_on_the_picture_and_on_its_line(placed: World) -> None:
+def test_what_is_less_sure_looks_different_beside_the_picture_and_on_its_line(
+    placed: World,
+) -> None:
     place = articles(markup_of(placed))["pic-002"]
     every = [tag for tag in place.all() if "number" in looks(tag)]
     assert {tag.words for tag in every if "unsure" in looks(tag)} == UNSURE
@@ -431,7 +434,7 @@ def test_a_title_the_agent_gave_heads_the_picture(placed: World) -> None:
 
 def test_a_picture_kept_without_places_shows_no_number(here: World) -> None:
     root = markup_of(here)
-    assert not [tag for tag in root.all() if "number" in looks(tag)]
+    assert not [tag for tag in root.all() if "number" in looks(tag) or tag.name == "input"]
     assert "Tap a number" not in root.words
     assert "A number before" not in ok(here, "show", REPORT)
 
@@ -441,7 +444,8 @@ def test_a_picture_with_no_file_here_keeps_the_numbers_on_its_lines_leading_nowh
 ) -> None:
     (placed.root / PICTURES / "pic-002.png").unlink()
     place = articles(markup_of(placed))["pic-002"]
-    assert on_the_picture(place) == []
+    assert beside_the_picture(place) == []
+    assert not [tag for tag in place.all() if "places" in looks(tag) or tag.name == "input"]
     lines = lines_of(place)
     assert {name: lines[name].words.split()[0] for name in NUMBERED} == NUMBERED
     assert not [tag for line in lines.values() for tag in line.all() if tag.name == "a"]
@@ -602,59 +606,153 @@ def test_the_page_reads_on_a_phone_with_no_scrolling_to_the_side(here: World, sh
     assert wide <= 360
 
 
-#: Where the middle of each number lies on its picture, in thousandths, by the number.
-MIDDLES = """() => {
-    const shown = document.querySelector('#pic-002 figure img').getBoundingClientRect();
-    return [...document.querySelectorAll('#pic-002 .shown .number')].map(each => {
-        const at = each.getBoundingClientRect();
-        return [
-            each.textContent,
-            (at.x + at.width / 2 - shown.x) / shown.width * 1000,
-            (at.y + at.height / 2 - shown.y) / shown.height * 1000,
-        ];
-    });
+#: How the numbers of the picture in `figure` are drawn, all in pixels from the picture's corner:
+#: how large it is, whether its frame lies in the window, and, of each number, by it, the box it
+#: stands in, the ends of each piece of its lines, and the middle of each ring.
+DRAWN = """(figure) => {
+    const img = document.querySelector(`${figure} .shown img`).getBoundingClientRect();
+    const frame = document.querySelector(`${figure} .shown`).getBoundingClientRect();
+    const numbers = {};
+    for (const part of document.querySelectorAll(`${figure} .places`)) {
+        const svg = part.querySelector('svg'), to = svg.getScreenCTM();
+        const at = (x, y) => [
+            x.baseVal.value * to.a + to.e - img.x, y.baseVal.value * to.d + to.f - img.y];
+        const plain = svg.querySelector('g:not(.edge)');
+        const number = part.querySelector('.number'), box = number.getBoundingClientRect();
+        numbers[number.textContent] = {
+            box: [box.left - img.x, box.top - img.y, box.right - img.x, box.bottom - img.y],
+            lines: [...plain.querySelectorAll('line')].map(
+                each => [at(each.x1, each.y1), at(each.x2, each.y2)]),
+            rings: [...plain.querySelectorAll('circle')].map(each => at(each.cx, each.cy)),
+        };
+    }
+    return {size: [img.width, img.height],
+        inside: frame.left >= 0 && frame.right <= innerWidth, numbers};
 }"""
 
 
+def holds(drawn: Any, things: list[dict[str, Any]], numbers: dict[str, str]) -> None:
+    """Assert that what is `drawn` of a picture's `things`, whose `numbers` are by their names, is
+    whole: each number clear of the picture and of every other, inside the frame, and led by an
+    unbroken line to a ring on each of its places."""
+    wide, high = drawn["size"]
+    assert drawn["inside"]
+    assert drawn["numbers"].keys() == set(numbers.values())
+    boxes = [each["box"] for each in drawn["numbers"].values()]
+    for left, top, right, bottom in boxes:
+        assert (bottom < 0 or top > high) and left >= -0.5 and right <= wide + 0.5
+    for at, one in enumerate(boxes):
+        for two in boxes[at + 1 :]:
+            apart = max(two[0] - one[2], one[0] - two[2], two[1] - one[3], one[1] - two[3])
+            assert apart > 0
+    for thing in things:
+        if not thing["at"]:
+            continue
+        number = drawn["numbers"][numbers[thing["name"]]]
+        places = [(across * wide / 1000, down * high / 1000) for across, down in thing["at"]]
+        assert number["rings"] == [pytest.approx(place, abs=1) for place in places]
+        (start, turn), *on = number["lines"]
+        left, top, right, bottom = number["box"]
+        assert left < start[0] < right and top < start[1] < bottom
+        assert [first for first, _ in on] == [pytest.approx(turn, abs=0.5)] * len(places)
+        assert [end for _, end in on] == [pytest.approx(place, abs=1) for place in places]
+
+
+def strips(drawn: Any) -> tuple[list[str], list[str]]:
+    """The numbers above the picture and those below it, each from left to right."""
+    row = sorted(drawn["numbers"], key=lambda number: drawn["numbers"][number]["box"][0])
+    above = [number for number in row if drawn["numbers"][number]["box"][3] < 0]
+    return above, [number for number in row if number not in above]
+
+
 @pytest.mark.parametrize("size", [(360, 740), (1200, 800), (1200, 300)])
-def test_each_number_stands_on_its_place_however_the_picture_is_fitted(
+def test_a_line_leads_from_each_number_to_its_places_however_the_picture_is_fitted(
     placed: World, shared: Any, size: tuple[int, int]
 ) -> None:
     """In the lowest window the picture is held to its height, and is narrower than its card."""
     page = shared.open(page_of(placed), size)
-    middles = {number: (across, down) for number, across, down in page.ask(MIDDLES)}
-    assert middles.keys() == set(NUMBERED.values())
-    assert middles["2"] == pytest.approx((425, 380), abs=4)
-    assert middles["3"] == pytest.approx((900, 450), abs=4)
-    inside = page.ask(
-        "() => { const shown = document.querySelector('#pic-002 .shown').getBoundingClientRect();"
-        " return [...document.querySelectorAll('#pic-002 .shown .number')].every(each => {"
-        " const at = each.getBoundingClientRect(); return at.left >= shown.left - 1 &&"
-        " at.right <= shown.right + 1 && at.top >= shown.top - 1 && at.bottom <= shown.bottom + 1"
-        " }) }"
-    )
-    assert inside
+    drawn = page.ask(DRAWN, "#pic-002")
+    holds(drawn, PLACED, NUMBERED)
+    assert strips(drawn) == (["2", "3"], ["1", "4"])
     assert page.ask("() => document.documentElement.scrollWidth") <= size[0]
 
 
+#: Where twelve things of a crowded picture lie.
+CROWDS = {
+    "in one corner": [[[at, at]] for at in range(12)],
+    "in a row at the lower edge": [[[80 * at, 1000]] for at in range(12)],
+    "all at one place": [[[1000, 500]]] * 12,
+    "all over it": [
+        [[(at * 370) % 1000, (at * 230) % 1000], [(at * 610) % 1000, (at * 130) % 1000]]
+        for at in range(12)
+    ],
+}
+
+
+@pytest.mark.parametrize("shape", [(1200, 800), (300, 1500)], ids=["wide", "tall"])
 @pytest.mark.parametrize("size", [(360, 740), (1200, 800)])
-def test_a_tap_on_a_number_lights_its_line_and_one_on_a_line_its_number(
+@pytest.mark.parametrize("crowd", CROWDS)
+def test_twelve_numbers_touch_neither_each_other_nor_the_picture(
+    placed: World, shared: Any, crowd: str, size: tuple[int, int], shape: tuple[int, int]
+) -> None:
+    things = [
+        {"name": f"Thing {at}", "known": "seen", "sure": "sure", "at": places}
+        for at, places in enumerate(CROWDS[crowd], 1)
+    ]
+    made = io.BytesIO()
+    Image.new("RGB", shape, (90, 90, 60)).save(made, "PNG")
+    (placed.root / PICTURES / "pic-002.png").write_bytes(made.getvalue())
+    record = placed.read(RECORD)
+    record["pictures"][1]["description"]["things"] = things
+    record["pictures"][1]["file"] |= {
+        "sha256": pd.LIB["field_pictures"].digest(made.getvalue()),
+        "width": shape[0],
+        "height": shape[1],
+    }
+    write(placed.root, RECORD, record)
+    page = shared.open(page_of(placed), size)
+    drawn = page.ask(DRAWN, "#pic-002")
+    holds(drawn, things, {f"Thing {at}": str(at) for at in range(1, 13)})
+    assert max(map(len, strips(drawn))) <= 7
+    assert page.ask("() => document.documentElement.scrollWidth") <= size[0]
+
+
+def test_the_way_to_a_guess_is_a_broken_line(placed: World, shared: Any) -> None:
+    page = shared.open(page_of(placed), (360, 740))
+    broken = page.ask(
+        "() => [...document.querySelectorAll('#pic-002 .places')].filter(each =>"
+        " getComputedStyle(each.querySelector('g:not(.edge) line')).strokeDasharray !== 'none')"
+        ".map(each => each.querySelector('.number').textContent)"
+    )
+    assert set(broken) == UNSURE
+
+
+@pytest.mark.parametrize("size", [(360, 740), (1200, 800)])
+def test_a_tap_on_a_number_lights_its_line_and_one_on_a_line_its_number_and_the_way_to_its_places(
     placed: World, shared: Any, size: tuple[int, int]
 ) -> None:
     page = shared.open(page_of(placed), size)
-    tap = """([from, to]) => {
-        const colour = () => getComputedStyle(document.querySelector(to)).backgroundColor;
+    tap = """(from, to, lit) => {
+        const looks = () => [...document.querySelectorAll('#pic-002 .shown a, #pic-002 li, ' +
+            '#pic-002 .shown line, #pic-002 .shown circle')].map(each => {
+            const look = getComputedStyle(each); return look.backgroundColor + look.stroke; });
+        const all = [...document.querySelectorAll('#pic-002 .shown a, #pic-002 li, ' +
+            '#pic-002 .shown line, #pic-002 .shown circle')];
         document.documentElement.style.scrollBehavior = 'auto';
-        if (!document.querySelector(from) || !document.querySelector(to)) return 'not there';
-        const before = colour();
+        location.hash = '';
+        const before = looks();
         document.querySelector(from).click();
+        const now = looks(), changed = all.filter((_, at) => before[at] !== now[at]);
+        const wanted = [...document.querySelectorAll(lit)];
         const at = document.querySelector(to).getBoundingClientRect();
-        return [before !== colour(), at.top >= 0 && at.bottom <= innerHeight];
+        return [wanted.length > 0 && wanted.every(each => changed.includes(each)),
+            changed.every(each => wanted.includes(each)), at.top >= 0 && at.bottom <= innerHeight];
     }"""
-    number = "#pic-002 .shown [aria-label^='2:']"
-    line = "#pic-002-line-2"
-    assert page.ask(tap, [number, line]) == [True, True]
-    assert page.ask(tap, [f"{line} a", number]) == [True, True]
+    number, line = "#pic-002 .shown [aria-label^='2:']", "#pic-002-line-2"
+    part = "#pic-002-place-2"
+    lit = f"{part} a, {part} line, {part} circle"
+    assert page.ask(tap, number, line, line) == [True] * 3
+    assert page.ask(tap, f"{line} a", number, lit) == [True] * 3
     assert {each.address.partition("#")[0] for each in page.tried} == {"page.html"}
 
 
@@ -665,7 +763,7 @@ def test_a_finger_beside_a_number_still_finds_it_and_no_file(placed: World, shar
         " const number = document.querySelector(\"#pic-002 .shown [aria-label^='2:']\");"
         " if (!number) return 'not there';"
         " number.scrollIntoView({block: 'center'}); const at = number.getBoundingClientRect();"
-        " return [[-8, 0], [8, 0], [0, -8], [0, 8]].map(([across, down]) => {"
+        " return [[-2, 0], [2, 0], [0, -7], [0, 7]].map(([across, down]) => {"
         " const x = across < 0 ? at.left : across > 0 ? at.right : at.left + at.width / 2;"
         " const y = down < 0 ? at.top : down > 0 ? at.bottom : at.top + at.height / 2;"
         " return document.elementFromPoint(x + across, y + down) === number }) }"
@@ -673,6 +771,47 @@ def test_a_finger_beside_a_number_still_finds_it_and_no_file(placed: World, shar
     assert found == [True] * 4
     [figure] = [tag for tag in articles(markup_of(placed))["pic-002"].all() if tag.name == "figure"]
     assert len([tag for tag in figure.all() if (tag.get("href") or "").endswith(".png")]) == 1
+
+
+#: What the picture of `#pic-002` shows beside itself, and the words of its switch.
+BESIDE = """() => {
+    const seen = each => each.getClientRects().length > 0;
+    const card = document.querySelector('#pic-002');
+    const [img, frame] = ['.shown img', '.shown'].map(
+        each => card.querySelector(each).getBoundingClientRect());
+    return [card.querySelector('.hides + label').innerText.trim(),
+        [...card.querySelectorAll('.shown a, .shown line, .shown circle')].filter(seen).length > 0,
+        Math.round(frame.height - img.height),
+        [...document.querySelectorAll('#pic-001 .shown img')].every(seen)];
+}"""
+
+
+def test_a_switch_hides_the_numbers_of_its_picture_and_shows_them_again(
+    placed: World, shared: Any
+) -> None:
+    page = shared.open(page_of(placed), (360, 740))
+    press = "() => { document.querySelector('#pic-002 .hides + label').click() }"
+    assert page.ask(BESIDE) == ["Hide the numbers", True, 88, True]
+    page.ask(press)
+    assert page.ask(BESIDE) == ["Show the numbers", False, 0, True]
+    in_view = page.ask(
+        "() => { document.documentElement.style.scrollBehavior = 'auto';"
+        " document.querySelector('#pic-002-line-2 a').click();"
+        " const at = document.querySelector('#pic-002 .shown img').getBoundingClientRect();"
+        " return at.top >= 0 && at.bottom <= innerHeight }"
+    )
+    assert in_view
+    page.ask(press)
+    assert page.ask(BESIDE) == ["Hide the numbers", True, 88, True]
+
+
+def test_the_keyboard_reaches_the_switch(placed: World, shared: Any) -> None:
+    page = shared.open(page_of(placed), (360, 740))
+    reached = page.ask(
+        "() => { const hides = document.querySelector('#pic-002 .hides'); hides.focus();"
+        " return [document.activeElement === hides, hides.tabIndex, hides.labels.length] }"
+    )
+    assert reached == [True, 0, 1]
 
 
 # --- a file that is not here ------------------------------------------------------------------

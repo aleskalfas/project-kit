@@ -18,6 +18,7 @@ from _lib import (
     kept_pictures,
     notes,
     picture_card,
+    picture_numbers,
     sentences,
     still_page,
     web_address,
@@ -38,8 +39,8 @@ _ABOUT = (
     "conversation it or this page was sent to. This page is never in the project. The "
     "pictures are here to study. What a picture's page says of a licence may be that of its text "
     "alone. A picture's title is by the agent that looked at it or, where it gave none, the start "
-    "of what it saw or, where nobody looked, of its page's words. A number stands where that agent "
-    "pointed. It says where to look, and nothing is measured from it."
+    "of what it saw or, where nobody looked, of its page's words. A number's line leads to "
+    "where that agent pointed. It says where to look, and nothing is measured from it."
 )
 _NUMBERS = " Tap a number to find its line, or a line to find its number."
 _PURPOSES = (
@@ -69,6 +70,7 @@ def of(
         f'<h1 dir="auto">{question}</h1>',
         f'<p class="soft">{_counted(kept)}{_DATA}{_numbers(kept)}</p>',
         *([f'<p class="soft">{escape(_PURPOSES)}</p>'] if _says_a_purpose(kept, shown) else []),
+        *_awaiting(kept),
         f'<details class="soft"><summary>{_FOLDED}</summary><p>{escape(_ABOUT)}</p></details>',
     ]
     main: list[str] = []
@@ -97,7 +99,7 @@ def _counted(kept: Sequence[Kept]) -> str:
 
 def _numbers(kept: Sequence[Kept]) -> str:
     """What the numbers are for, where a picture shows any."""
-    shown = any(thing.number for each in kept if each.file for thing in each.things)
+    shown = any(picture_numbers.any_of(each.things) for each in kept if each.file)
     return _NUMBERS if shown else ""
 
 
@@ -106,6 +108,19 @@ def _says_a_purpose(kept: Sequence[Kept], shown: Mapping[str, Sequence[AtPlace]]
     return any(
         at.is_named(thing.name) for each in kept for thing in each.things for at in shown[each.code]
     )
+
+
+def _awaiting(kept: Sequence[Kept]) -> list[str]:
+    """That new descriptions wait for the person's yes, where any does."""
+    many = sum(each.awaits_yes for each in kept)
+    if not many:
+        return []
+    which = "1 picture was" if many == 1 else f"{many} pictures were"
+    return [
+        f'<p class="awaits">{which} looked at once more. What is said here of each so marked is '
+        f"new, and waits for your yes. Until then the report keeps what it said, which stands "
+        f"under its details.</p>"
+    ]
 
 
 def _told(note: Mapping[str, Any], picture: Kept, pages: Mapping[str, str]) -> list[str]:

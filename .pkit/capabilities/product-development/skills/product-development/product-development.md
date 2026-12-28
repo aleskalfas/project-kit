@@ -24,6 +24,8 @@ metadata:
     - pkit product confirm
     - pkit product research allow-pictures
     - pkit product research show-pictures
+    - pkit product research look-again
+    - pkit product research take-in-descriptions
     - pkit product research take-in-pictures
     - pkit product research state-rights
     - pkit product research remove-pictures
@@ -79,6 +81,7 @@ reads:
     - .pkit/capabilities/product-development/decisions/DEC-010-field-pictures.md
     - .pkit/capabilities/product-development/decisions/DEC-011-pages-sent.md
     - .pkit/capabilities/product-development/decisions/DEC-012-field-places.md
+    - .pkit/capabilities/product-development/decisions/DEC-013-numbers-on-pictures.md
     - .pkit/capabilities/product-development/README.md
 ---
 
@@ -142,6 +145,7 @@ It lists each principle with its support, and beside it the studies found to go 
 | Give a verdict on each study a research note cites, or set the note aside | `research.md` | `judge-study`, `research set-aside` |
 | Explore a field the product draws on: write an exploration, research its parts, read each report | `research.md`, from its step 5 | `new-exploration`, `show --task`, the researcher, `status`, `research set-aside` |
 | Go through the pictures a report keeps, and talk about what one shows | `research.md`, its step 8 | `show`, `research show-pictures` |
+| Have kept pictures that show no numbers looked at once more | `research.md`, the end of its step 8 | `research look-again`, `show-pictures`, `take-in-descriptions` |
 | Take a report's pictures into the project, state a licence or an owner, or remove a picture | `research.md`, its step 9 | `record-visibility`, `research take-in-pictures`, `state-rights`, `remove-pictures` |
 | Write down how a field worked, place by place, from what the reports quote, or change what is written | `field-places.md` | `place draft`, `place write`, `place set-aside`, `status`, `show` |
 | See how a field worked, on one page | `field-places.md`, its step 5 | `place show` |
@@ -159,7 +163,7 @@ Each command runs as `pkit product <command>`. Open the matching sub-procedure i
 Two kinds of command write the files, and you treat them differently.
 
 - **Content,** which the commands write without asking: a principle's and a quality's words, a factor's title and kind, a product choice's title and statement, and a product's id, through `new-principle`, `edit-principle`, `new-product`, `edit-factor`, `new-quality`, `edit-quality` and `edit-choice`, and the location, through `set-location`, where running it is the person's consent. Write these only as the person gave or agreed them (see "The person's words" below), then show them what the command wrote, through `pkit product show`.
-- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release they are a verdict on a study, through `judge-study`; a factor that bears on the product, and its statement, through `new-factor` and `edit-factor --statement`; the intended experience and what it answers, through `state-experience`; a principle use's argument, through `new-principle-use` and `edit-principle-use`; what a product choice rests on, through `new-choice` and `edit-choice --rests-on`; that a record or a verdict still holds, through `confirm`; an exploration's words, through `new-exploration`; how many pictures a part of one may keep, through `research allow-pictures`; a field place's statements and marks, which of its things are one, and its questions, through `place write`, and setting a place or one of its things aside, through `place set-aside`; whether others can read the project, through `record-visibility`; which pictures of a report go into the project, their owner or licence, and their removal, through `research take-in-pictures`, `state-rights` and `remove-pictures`; a shaping point's words, its states and what is added to it, through `shaping point new`, `settle`, `set-aside`, `reopen` and `add`; a variation's words and states, its fold-in and its split, through `shaping variation new`, `set-aside`, `try-again`, `fold-in` and `split-off`; which views of an element are kept, retired or taken up, and their words, through `view keep`, `view retire`, `view take-up` and `view correct`; that a change broke a drawing, through `mark-broken`; and setting a research note or a report aside, through `research set-aside`.
+- **The person's judgements,** which you never take on your own. Each command for one takes `--person-decided`, and records who decided and when. In this release they are a verdict on a study, through `judge-study`; a factor that bears on the product, and its statement, through `new-factor` and `edit-factor --statement`; the intended experience and what it answers, through `state-experience`; a principle use's argument, through `new-principle-use` and `edit-principle-use`; what a product choice rests on, through `new-choice` and `edit-choice --rests-on`; that a record or a verdict still holds, through `confirm`; an exploration's words, through `new-exploration`; how many pictures a part of one may keep, through `research allow-pictures`; which kept pictures are looked at once more, and whether what came of it holds, through `research look-again` and `research take-in-descriptions`; a field place's statements and marks, which of its things are one, and its questions, through `place write`, and setting a place or one of its things aside, through `place set-aside`; whether others can read the project, through `record-visibility`; which pictures of a report go into the project, their owner or licence, and their removal, through `research take-in-pictures`, `state-rights` and `remove-pictures`; a shaping point's words, its states and what is added to it, through `shaping point new`, `settle`, `set-aside`, `reopen` and `add`; a variation's words and states, its fold-in and its split, through `shaping variation new`, `set-aside`, `try-again`, `fold-in` and `split-off`; which views of an element are kept, retired or taken up, and their words, through `view keep`, `view retire`, `view take-up` and `view correct`; that a change broke a drawing, through `mark-broken`; and setting a research note or a report aside, through `research set-aside`.
 
 ### The person's words
 

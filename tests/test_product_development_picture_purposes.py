@@ -27,7 +27,14 @@ from tests.product_development_field_place import (
 from tests.product_development_viewer import FOLDER, PICTURES, PRODUCT, REPORT, Viewer
 from tests.product_development_world import World, ok, write
 from tests.test_product_development_browser import shared_browser_in
-from tests.test_product_development_pictures_page import articles, lines_of, looks, on_the_picture
+from tests.test_product_development_pictures_page import (
+    DRAWN,
+    articles,
+    beside_the_picture,
+    holds,
+    lines_of,
+    looks,
+)
 
 PICTURES_PAGE = f"{PICTURES}/{REPORT}.html"
 PLACES_PAGE = f".agent-workspace/product-development/places/{PRODUCT}.html"
@@ -196,8 +203,8 @@ def card(root: Any, picture: str) -> Any:
 
 
 def marks(place: Any) -> list[tuple[str, str]]:
-    """Each number on a picture, with where it stands."""
-    return [(tag.words, tag.get("style")) for tag in on_the_picture(place)]
+    """Each number beside a picture, with where it stands."""
+    return [(tag.words, tag.get("style")) for tag in beside_the_picture(place)]
 
 
 def test_a_picture_shows_the_same_numbers_as_on_the_page_of_its_report(here: World) -> None:
@@ -213,7 +220,7 @@ def test_each_number_leads_to_its_line_and_the_line_on_to_the_used_thing(here: W
     held = {tag.get("id"): tag for tag in root.all() if tag.has("id")}
     bar = card(root, BAR)
     lines = lines_of(bar)
-    for number in on_the_picture(bar):
+    for number in beside_the_picture(bar):
         line = held[number.get("href").removeprefix("#")]
         assert line is lines[next(n for n, each in NUMBERS.items() if each == number.words)]
     for name, thing in (("Brewing lever", LEVER), ("Steam tap", GAUGE)):
@@ -267,22 +274,9 @@ def shared(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
         yield started
 
 
-#: How far a number's middle lies from its place on the picture, in pixels, at the most.
-OFF = """() => {
-    const shown = document.querySelector('figure.numbered img').getBoundingClientRect();
-    return Math.max(...[...document.querySelectorAll('figure.numbered .number')].map(each => {
-        const at = each.getBoundingClientRect(), wants = getComputedStyle(each);
-        const across = parseFloat(wants.getPropertyValue('--across')) / 100 * shown.width;
-        const down = parseFloat(wants.getPropertyValue('--down')) / 100 * shown.height;
-        return Math.hypot(at.x + at.width / 2 - shown.x - across,
-            at.y + at.height / 2 - shown.y - down);
-    }));
-}"""
-
-
 @pytest.mark.parametrize("page_of", [pictures_page, places_page])
 @pytest.mark.parametrize("wide", [360, 1200])
-def test_a_browser_shows_both_pages_whole_with_each_number_on_its_place(
+def test_a_browser_shows_both_pages_whole_with_a_line_from_each_number_to_its_places(
     here: World, shared: Any, page_of: Any, wide: int
 ) -> None:
     place = here.read(f"{FOLDER}/{PLACE}.yaml")
@@ -291,5 +285,5 @@ def test_a_browser_shows_both_pages_whole_with_each_number_on_its_place(
     lay(here, place)
     page = shared.open(page_of(here), (wide, 740))
     assert page.ask("() => document.documentElement.scrollWidth") <= wide
-    assert page.ask(OFF) < 2
+    holds(page.ask(DRAWN, "figure.numbered"), IN_THE_BAR, NUMBERS)
     assert page.tried == [] and page.messages == []

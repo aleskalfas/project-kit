@@ -8,11 +8,12 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from _lib import ids
 from _lib.picture_taking import Taken
-from _lib.picture_viewer import NotLooked
+from _lib.picture_viewer import NotLooked, ToLookAt
 from _lib.reading import as_mapping, as_text
 
 #: The honest mark of what the command read in a page's markup, on the page's evidence record and on
@@ -48,6 +49,8 @@ TOLD = "told"
 IN_PROJECT = "in-project"
 #: Who removed the picture and the day, where the person did.
 REMOVED = "removed"
+#: Who said yes to a description of a second look, and the day (DEC-013 point 3).
+SECOND_LOOK = "second-look"
 
 #: Where an owner or a licence came from: the fields of the picture's file, the page's text, as the
 #: researcher's fetching tool gave it, or the person, who opened the page.
@@ -91,6 +94,18 @@ def looked_at(picture: Mapping[str, Any], seen: Mapping[str, Any] | NotLooked) -
     if isinstance(seen, NotLooked):
         return {**before, NOT_LOOKED_AT: {WHY: seen.why, WORDS: str(seen), TOLD: seen.told}}
     return {**before, DESCRIPTION: dict(seen)}
+
+
+def to_look_at(picture: Mapping[str, Any], file: Path) -> ToLookAt:
+    """`picture`, whose file lies at `file`, as the viewer is handed it."""
+    kept, caption = picture[FILE], picture[CAPTION]
+    return ToLookAt(
+        file,
+        kept[KIND],
+        (kept["width"], kept["height"]),
+        "" if caption == NO_WORDS else caption,
+        picture[LOOKED_FOR],
+    )
 
 
 def why_not_looked_at(picture: Mapping[str, Any]) -> str | None:

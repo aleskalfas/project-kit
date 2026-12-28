@@ -126,6 +126,31 @@ def _entry(
     return entry
 
 
+def with_second_looks(
+    note: Mapping[str, Any], pictures: Mapping[str, Mapping[str, Any]]
+) -> dict[str, Any]:
+    """The report `note` with what it says of each of `pictures`, by their codes, as the record now
+    holds them, each with the description of a second look."""
+    return {
+        **note,
+        notes.PICTURES: [
+            _seen_anew(each, pictures[each[CODE]]) if each.get(CODE) in pictures else each
+            for each in notes.picture_entries(note)
+        ],
+    }
+
+
+def _seen_anew(entry: Mapping[str, Any], picture: Mapping[str, Any]) -> dict[str, Any]:
+    kept = {key: said for key, said in entry.items() if key != field_pictures.NOT_LOOKED_AT}
+    return {
+        **kept,
+        field_pictures.DESCRIPTION: picture[field_pictures.DESCRIPTION][
+            picture_description.VISIBLE
+        ],
+        field_pictures.SECOND_LOOK: picture[field_pictures.SECOND_LOOK],
+    }
+
+
 # --- the record of a page ----------------------------------------------------------------------
 
 
