@@ -122,6 +122,9 @@ Translates kit content for the [Claude Code](https://docs.claude.com/en/docs/cla
 ├── _confined_probe_reader.py          # the part that probe copies into its run, which reads files by paths no command names
 ├── _probe_ending.py                   # the part that has that probe clear up as it ends, on a stop signal too
 ├── probe-run-lock.py                  # the probe of a run's lock and of the boot the backbone gives; a person runs it, and it starts no agent
+├── probe-session.py                   # the probe of the session a command runs in and of a recorded process; it starts a session only with `--start-claude`
+├── _session_probe_*.py                # the parts that probe is built from
+├── _probe_places.py                   # what the two probes above share: their commands' files, their calls of `pkit` and their table
 ├── probe-messaging.py                 # the probe of messaging between sessions; a person runs it, never a test
 ├── probe-reviewer-clone.py            # the probe of a reviewer's run in its own clone; a person runs it, never a test
 ├── probe-sign-in.py                   # the probe of how a run's programs reach the harness's sign-in; a person runs it, never a test
@@ -892,9 +895,58 @@ It starts no agent. `hold` starts a run that holds a lock and passes it to two r
 
 It exits 0 only when every fact was read and passes. A reading a watcher took from the wrong place, such as the terminal's from a session's shell, counts as not read. The results are kept in `results.md`, in a new folder under `.agent-workspace/run-lock-probe/`, the place `--root` changes. Each command waits up to fifteen minutes for the others, and `--patience` sets another time in seconds.
 
+### The probe of the session (`probe-session.py`)
+
+The register of a clone's runs is to count a run as the agent's where its command finds the session whose shell runs it, and to tell by a process's name when a run has ended ([ADR-100](../../../tech-docs/architecture/decisions/ADR-100-runs-in-seat-clone.md) points 6, 9 and 11). `probe-session.py` confirms on a platform what that rests on. Its results hold no path, no address and no sign-in.
+
+**A process's name.** One command, run anywhere, starts no agent:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py names
+```
+
+It names a process it starts, ends it, and starts others until one is given the ended one's id. The name must read as running, then as ended, and still as ended once the other process has the id. On macOS the search goes through every id, which takes a few minutes. On Linux it is immediate as root in a container that may set the last id, and otherwise may find none within `--seconds`, which counts as not read.
+
+**The session, in one you have open.** Three commands share the work, started in any order, from the same checkout. Have the session's agent run the first in the background, and a helper of it run the second. Run the third in a terminal of your own:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py read --as session
+```
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py read --as helper
+```
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py watch
+```
+
+With `--until-end`, the third also waits for you to end the session, and reads that its process ended. Without it, that fact counts as not read. Each waits up to fifteen minutes for the others, or the seconds `--patience` sets.
+
+**The session, in one the probe starts.** One command in a terminal of your own does all of it, the session's end included. It starts one headless session on the haiku model, which signs in and spends, and passes the harness a limit of $0.50. The results say what the harness counted:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py watch --start-claude
+```
+
+**On Linux** the methodology's command runs inside the harness's sandbox, so the session the probe starts has its shell there. The machine needs bubblewrap, socat, a machine id (`/etc/machine-id`), and a checkout with its `origin` remote and its environment built by `uv sync`. Claude Code is signed in there, or `CLAUDE_CODE_OAUTH_TOKEN` is set in the environment. `--run-lock` has the same session run the probe of a run's lock too:
+
+```sh
+python3 .pkit/adapters/claude-code/probe-session.py watch --start-claude --run-lock --pkit ".venv/bin/python -P -m project_kit"
+```
+
+It prints a verdict on each fact:
+
+- the session's shell and a helper's find one session, and the person's terminal finds none
+- the session's process reads as running while the session goes on, and as ended once it has ended
+- a process that goes on reads as running from the same process space, and as *cannot tell* from another, as from outside a sandbox on Linux
+- where the command shares the session's process space, it can show that the declared process is the session's by more than its id: it descends from that process, which runs the program `CLAUDE_CODE_EXECPATH` names ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) point 3). Elsewhere it takes no process for the session's. `session.yaml` does not declare that variable yet
+
+It exits 0 only when every fact was read and passes. A reading from the wrong place counts as not read. The results are kept under `.agent-workspace/session-probe/`, the place `--root` changes: `names.md`, and `results.md`, which lies in a new folder there for a session the probe starts.
+
 ### The declaration of a session (`session.yaml`)
 
-How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It rests on what the probe above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
+How a command finds the Claude Code session whose shell runs it, which the backbone reads as data and gives through `pkit harness session` ([the adapters README, "The declaration of a session"](../README.md#the-declaration-of-a-session) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It rests on what the probe of messaging above measured on macOS, with Claude Code 2.1.330 and 2.1.331, recorded on [#3461](https://github.com/aleskalfas/project-kit/issues/3461) <!-- unanchored: names the Task that records the results, a pointer and no statement of the system -->:
 
 - **The session's process** is the one `CLAUDE_PID` names in each command's environment: the process the session's shell runs under, which holds the session's messaging socket and ends when the session ends (DEC-084's Context, measurement 10).
 - **The messaging address** is the path `CLAUDE_CODE_MESSAGING_SOCKET` holds, a local socket named after that process, as `/tmp/cc-socks/<id>.sock`. Each message the session sends carries it as its reply address, `from="uds:<address>"` (measurement 9). The declaration admits only that form, so an address in a user's folder is not given and reaches no tracker.

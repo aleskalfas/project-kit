@@ -1,0 +1,12 @@
+component: claude-code
+kind: none
+body: >
+  Internal. The adapter ships `probe-session.py`, a script a person runs to
+  confirm on a platform what the register of a clone's runs is to rest on, as
+  ADR-100 point 11 asks: that a command finds the harness session whose shell
+  runs it from that shell and from a helper's, and none from a person's
+  terminal, that the session's process ends with the session, and that a
+  process's name tells it from one that ended, one that took its id and one in
+  another process space. It starts a session, which signs in and spends, only
+  when given `--start-claude`. Nothing the adapter runs on an adopter's behalf
+  changes.
