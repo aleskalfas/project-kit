@@ -490,6 +490,28 @@ def test_a_part_of_the_element_whose_page_is_shown_leads_to_its_top_and_back(
     assert not explorer.ask(IS_LARGE) and explorer.ask(STANDS) == before
 
 
+def test_a_part_of_the_element_whose_page_is_shown_closes_the_list_over_it(
+    explores: Explores,
+) -> None:
+    explorer = explores(SMALL)
+    explorer.ask("at => { location.hash = at; }", cart.STAND)
+    explorer.wait(0.5)
+    explorer.press(".explorer-list summary")
+    list_is_open = "() => document.querySelector('.explorer-list details').open"
+    assert explorer.ask(list_is_open)
+    explorer.ask("() => { document.querySelector('main details').open = true; }")
+    explorer.ask(
+        "() => document.querySelector('main details .explorer-preview')"
+        ".scrollIntoView({ block: 'center' })"
+    )
+    explorer.press("main details .explorer-preview button")
+    explorer.press_in_large(BUTTON)
+    picks(explorer, LARGE, "el-002")
+    opens_its_page(explorer, LARGE)
+    assert not explorer.ask(IS_LARGE) and explorer.ask(STANDS) == [f"#{cart.STAND}", 0]
+    assert not explorer.ask(list_is_open)
+
+
 def test_a_part_with_no_page_of_its_own_shows_no_button(explores: Explores, here: World) -> None:
     saved = here.root / cart.HOME / cart.SKETCH / f"{cart.SKETCH}.html"
     page = saved.read_text(encoding="utf-8")

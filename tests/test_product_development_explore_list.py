@@ -211,6 +211,41 @@ def test_a_window_made_wide_shows_the_list_and_keeps_what_was_typed(opens: Opens
     assert shown.messages() == []
 
 
+@pytest.mark.parametrize("opened", [False, True], ids=["list-folded", "list-open"])
+def test_the_page_stays_at_its_place_as_the_window_narrows_and_widens(
+    opens: Opens, opened: bool
+) -> None:
+    """Asked without the browser's own hold on what is in sight, which not every browser has."""
+    shown = opens(NARROW)
+    shown.ask("() => { document.documentElement.style.overflowAnchor = 'none'; }")
+    if opened:
+        shown.press(LINE)
+    shown.ask("() => scrollTo(0, 500)")
+    shown.wait(0.5)
+    where = "() => document.querySelector('main').getBoundingClientRect().top"
+    before = shown.ask(where)
+    assert before < 0
+    for window in (WIDE, NARROW):
+        turned(shown, window.width, window.height)
+        assert shown.ask(where) == pytest.approx(before, abs=1), window
+
+
+def test_whoever_types_in_the_list_still_sees_it_as_the_window_narrows(opens: Opens) -> None:
+    shown = opens(WIDE)
+    shown.ask("() => scrollTo(0, 500)")
+    shown.wait(0.5)
+    shown.press(FIND)
+    typed(shown, "barista")
+    turned(shown, NARROW.width, NARROW.height)
+    assert is_open(shown) and shown.ask(FOCUSED) == "search"
+    top, bottom = shown.ask(
+        "what => { const q = document.querySelector(what).getBoundingClientRect(); "
+        "return [q.top, q.bottom]; }",
+        FIND,
+    )
+    assert top >= 0 and bottom <= NARROW.height
+
+
 def test_the_keyboard_and_a_screen_reader_open_and_close_the_list(opens: Opens) -> None:
     shown = opens(NARROW)
 

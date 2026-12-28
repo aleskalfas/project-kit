@@ -82,6 +82,7 @@ function goTo(id) {
   keepPlace();
   if (keyOf(address()) !== id) { location.hash = id; return; }
   window.history.pushState(null, '');
+  closeList();
   toPlace();
 }
 document.querySelector('[data-skip]').addEventListener('click', event => { event.preventDefault(); main.focus(); });

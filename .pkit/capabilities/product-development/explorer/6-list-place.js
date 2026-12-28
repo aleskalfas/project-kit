@@ -15,7 +15,12 @@ function placeList() {
 }
 const closeList = () => { listFold.open = false; };
 
-isWide.addEventListener('change', placeList);
+/* the page is put back at its place, which moved with the list, unless the person is using the list */
+isWide.addEventListener('change', () => {
+  placeList();
+  if (isUsed() && !isWide.matches) listFold.scrollIntoView({ block: 'nearest' });
+  else toPlace();
+});
 /* it opens at its search box, which its line names first, wherever the page shown now stands in it */
 listFold.addEventListener('toggle', () => { if (listFold.open && !isUsed()) listHeld.scrollTop = 0; keepOnceResting(); });
 /* a pick of the page shown now changes no address, so nothing else would close the list over it */
