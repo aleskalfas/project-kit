@@ -9,6 +9,7 @@ lock again.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pytest
@@ -210,6 +211,34 @@ def test_a_pattern_leaves_out_a_member_at_any_depth_it_names(tmp_path: Path, pat
     assert stale(tmp_path, files) == {}
 
 
+@pytest.mark.parametrize(
+    ("pattern", "is_a_member"),
+    [("**/**/b", True), ("x/**/**", True), ("**/x/**/b/**/**", False), ("**/**/x", False)],
+)
+def test_a_pattern_may_hold_more_than_one_run_of_any_folders(
+    tmp_path: Path, pattern: str, is_a_member: bool
+) -> None:
+    app, b = _package("app", "."), _package("b", "x/y/b")
+    files = {
+        "pyproject.toml": _project("app", uv=_workspace(pattern)),
+        "x/y/b/pyproject.toml": _project("b"),
+        "uv.lock": _lock(app, b, members=("app", "b")) if is_a_member else _lock(app),
+    }
+    assert stale(tmp_path, files) == {}
+
+
+def test_a_pattern_with_many_runs_of_any_folders_is_read_at_once(tmp_path: Path) -> None:
+    files = {
+        "pyproject.toml": _project("app", uv=_workspace("**/" * 13 + "z")),
+        "a/" * 13 + "pyproject.toml": _project("a"),
+        "uv.lock": _lock(_package("app", ".")),
+    }
+    began = time.process_time()
+    assert stale(tmp_path, files) == {}
+    # Read one way after another, the runs can stand for these folders in 10,400,600 ways.
+    assert time.process_time() - began < 2
+
+
 # --- places on the disk ---------------------------------------------------------------------
 
 
@@ -300,3 +329,20 @@ def test_a_member_may_be_reached_through_a_link(tmp_path: Path) -> None:
     more = {"shared/a/pyproject.toml": _project("a", "six", "toml")}
     why = "it was not made for what libs/a/pyproject.toml asks of toml"
     assert stale(tmp_path, more) == {"uv.lock": why}
+
+
+# --- sources set aside ----------------------------------------------------------------------
+
+
+def test_a_lock_fits_where_the_settings_set_the_files_sources_aside(tmp_path: Path) -> None:
+    app = _project("app", "m", uv=_path("m", "m") + "[tool.uv]\nno-sources = true\n")
+    pinned = '[[package]]\nname = "m"\nsource = { registry = "https://pypi.org/simple" }\n'
+    files = {
+        "pyproject.toml": app,
+        "m/pyproject.toml": _project("m"),
+        "uv.lock": _lock(_package("app", ".", '{ name = "m" }'), pinned),
+    }
+    assert stale(tmp_path, files) == {}
+    by_path = {"pyproject.toml": app.replace("true", "false")}
+    why = "it was not made for what pyproject.toml asks of m"
+    assert stale(tmp_path, by_path) == {"uv.lock": why}

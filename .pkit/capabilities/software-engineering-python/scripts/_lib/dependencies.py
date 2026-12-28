@@ -18,7 +18,17 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from _lib import declared, lock_fit, locks, plugins, program, toml_texts, tools
+from _lib import (
+    declared,
+    lock_fit,
+    locks,
+    own_packages,
+    plugins,
+    program,
+    taken_from,
+    toml_texts,
+    tools,
+)
 from _lib.declared import PROJECT, Declared
 from _lib.locks import Lock
 from _lib.names import FormError, normal
@@ -78,6 +88,9 @@ class _Read:
     """What the tree's files hold, as they are read."""
 
     declared: dict[str, list[Declared]] = field(default_factory=dict)
+    #: The document of each file of `declared`, and of each `uv.toml`, by its path.
+    documents: dict[str, dict[str, Any]] = field(default_factory=dict)
+    settings: dict[str, dict[str, Any]] = field(default_factory=dict)
     locks: list[Lock] = field(default_factory=list)
     unread: list[dict[str, str]] = field(default_factory=list)
     #: Each `pyproject.toml` none of whose packages were read.
@@ -130,7 +143,7 @@ def _texts(tree: Path, checkouts: list[str], read: _Read) -> dict[str, str]:
     texts: dict[str, str] = {}
     for file in program.outside_environments(tree, program.files(tree, checkouts, ("",))):
         name = posixpath.basename(file)
-        whole = name == PROJECT or name in locks.READERS
+        whole = name in (PROJECT, taken_from.UV_SETTINGS) or name in locks.READERS
         patterns = [words for pattern, words in UNREAD if fnmatch(name, pattern)]
         if not (whole or patterns or name.endswith(program.SUFFIX)):
             continue
@@ -167,19 +180,38 @@ def _read_documents(parsed: dict[str, dict[str, Any]], read: _Read) -> None:
             read.fail(file, found["problem"])
             continue
         document = found["document"]
+        name = posixpath.basename(file)
         try:
-            if posixpath.basename(file) in locks.READERS:
+            if name in locks.READERS:
                 beside = posixpath.join(posixpath.dirname(file), PROJECT)
                 project = parsed.get(beside, {}).get("document", {})
                 read.locks.append(locks.read(file, document, project))
-            elif posixpath.basename(file) == PROJECT:
-                read.declared[file] = declared.by_project(document)
-                for why in declared.gaps(document):
-                    read.leave(file, why)
+            elif name == taken_from.UV_SETTINGS:
+                _read_settings(file, document, read)
             else:
-                read.declared[file] = declared.by_script(document)
+                taken_from.check(document)
+                is_project = name == PROJECT
+                by = declared.by_project if is_project else declared.by_script
+                read.declared[file] = by(document)
+                read.documents[file] = document
+                for why in declared.gaps(document) if is_project else []:
+                    read.leave(file, why)
         except FormError as exc:
             read.fail(file, f"it holds a form this command does not read: {exc}")
+
+
+def _read_settings(file: str, document: dict[str, Any], read: _Read) -> None:
+    """uv's settings in a file of their own. No lock is compared with them, so one that says
+    where packages are taken from is named."""
+    named = taken_from.named_in(document)
+    read.settings[file] = document
+    if named:
+        said = ", ".join(f"`{key}`" for key in named)
+        read.leave(
+            file,
+            f"its {said} says where uv takes packages from, which this command does not "
+            "compare with a lock file",
+        )
 
 
 def _stale(parsed: dict[str, dict[str, Any]], read: _Read, tree: Path) -> list[dict[str, str]]:
@@ -215,11 +247,11 @@ def _governing(file: str, read: _Read) -> list[Lock]:
 
 def _direct(read: _Read) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
+    files = taken_from.Files(read.documents, read.settings)
     for file, found in sorted(read.declared.items()):
         governing = _governing(file, read)
-        for d in found:
-            if any(d.package in lock.own for lock in governing):
-                continue
+        others = [d for d in found if not own_packages.is_own(d, file, governing, read.documents)]
+        for d in taken_from.placed(others, file, files):
             # A build and a script each install their own packages, whatever the lock pins.
             pinning = governing if d.purpose in _INSTALLED else []
             entries.append(
