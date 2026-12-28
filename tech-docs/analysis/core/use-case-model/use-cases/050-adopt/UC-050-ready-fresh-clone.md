@@ -26,6 +26,7 @@ pkit:
         - src/project_kit/treecopy.py
         - src/project_kit/provisioning.py
         - src/project_kit/workspace.py
+        - src/project_kit/local_folder.py
         - src/project_kit/session_guard.py
         - src/project_kit/router.py
         - .pkit/adapters/claude-code/merge-settings.sh
@@ -46,6 +47,7 @@ pkit:
         - ADR-092#7
         - ADR-122#1
         - ADR-122#5
+        - ADR-127#4
       artefact:
         - ACT-operator
         - REQ-002
@@ -67,7 +69,7 @@ pkit:
 
 **Assumptions:**
 
-- A fresh clone holds what the [project](../../../glossary.md#term-project--project) committed, and none of what each clone regenerates. That is the deployed [skills](../../../glossary.md#term-skill--skill) and [agent definitions](../../../glossary.md#term-agent-definition--agent-definition), the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace) and each [query command](../../../glossary.md#term-query-command--query-command)'s environment ([ADR-065 point 11](../../../../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#11-each-writer-of-a-project-owned-path-is-named-and-each-owner-of-derivable-state)).
+- A fresh clone holds what the [project](../../../glossary.md#term-project--project) committed, and none of what each clone regenerates. That is the deployed [skills](../../../glossary.md#term-skill--skill) and [agent definitions](../../../glossary.md#term-agent-definition--agent-definition), the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace), the folder `.pkit-local/` and each [query command](../../../glossary.md#term-query-command--query-command)'s environment ([ADR-065 point 11](../../../../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#11-each-writer-of-a-project-owned-path-is-named-and-each-owner-of-derivable-state)).
 
 **Trigger:** The operator clones the [project](../../../glossary.md#term-project--project)'s repository on a machine, or opens a clone whose regenerated state is missing.
 
@@ -86,6 +88,7 @@ pkit:
    - the deployed [skills](../../../glossary.md#term-skill--skill) and [agent definitions](../../../glossary.md#term-agent-definition--agent-definition)
    - `.pkit/.gitignore`, rendered from the [components](../../../glossary.md#term-component--component)' declarations
    - the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace), with its line in `.git/info/exclude`
+   - `.pkit-local/`, the folder for the linked worktrees the system makes, with a `.gitignore` of its own ([ADR-127 point 4](../../../../../architecture/decisions/ADR-127-cleanup-and-trees.md#4-pkit-workspace-add-name))
    - each registered [query command](../../../glossary.md#term-query-command--query-command)'s environment
 6. The system prints `Sync complete.`.
 
@@ -110,6 +113,7 @@ pkit:
 
 - the [skills](../../../glossary.md#term-skill--skill) and [agent definitions](../../../glossary.md#term-agent-definition--agent-definition) are deployed where the [harness](../../../glossary.md#term-harness--harness) reads them
 - the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace) exists
+- `.pkit-local/` exists, and git ignores all of it
 - each [query command](../../../glossary.md#term-query-command--query-command) runs with no dependency to fetch, and one that needs no network answers offline
 
 **Minimal guarantees:**

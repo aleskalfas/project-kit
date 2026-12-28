@@ -33,6 +33,7 @@ pkit:
         - src/project_kit/status.py
         - src/project_kit/provisioning.py
         - src/project_kit/workspace.py
+        - src/project_kit/local_folder.py
         - src/project_kit/loaded_rules.py
         - src/project_kit/session_guard.py
         - src/project_kit/candidates.py
@@ -55,6 +56,7 @@ pkit:
         - ADR-089#7
         - ADR-064#3
         - ADR-092#7
+        - ADR-127#4
       artefact:
         - ACT-adopter
         - ACT-operator
@@ -95,7 +97,7 @@ pkit:
 7. The system creates each [seed path](../../../glossary.md#term-seed-path--seed-path), such as each area's `project/` folder and the agents' [overlay](../../../glossary.md#term-overlay--overlay) (COR-001 and [ADR-065 point 11](../../../../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#11-each-writer-of-a-project-owned-path-is-named-and-each-owner-of-derivable-state)).
 8. The system registers each adapter it copied, at the version the adapter ships. Each adapter's scripts then run [merge delivery](../../../glossary.md#term-merge-delivery--merge-delivery) of the methodology's entries into the files its [harness](../../../glossary.md#term-harness--harness) reads, and deploy its [skills](../../../glossary.md#term-skill--skill) and [agent definitions](../../../glossary.md#term-agent-definition--agent-definition). For Claude Code those are `.claude/settings.json` and `CLAUDE.md` ([COR-002](../../../../../../.pkit/decisions/core/COR-002-merge-delivery.md) and [REQ-002](../../../requirements/functional/REQ-002-project-owned-writers.md)). `CLAUDE.md` gains three includes of [operational rules](../../../glossary.md#term-operational-rule--operational-rule): the backbone's, then the [capabilities](../../../glossary.md#term-capability--capability)' [rules index](../../../glossary.md#term-rules-index--rules-index), then the project's own ([COR-070 point 2](../../../../../../.pkit/decisions/core/COR-070-capability-loaded-rules.md#2-the-adapter-delivers-the-loaded-file-by-the-route-that-carries-cores-rules)).
 13. Before the adapters' scripts of step 8 run, the system renders the capabilities' rules index, `.pkit/rules/capabilities.md` ([ADR-076 point 2](../../../../../architecture/decisions/ADR-076-capability-rules-index.md#2-the-backbone-renders-an-index-and-claudemd-includes-it)). It lists the [loaded file](../../../glossary.md#term-loaded-file--loaded-file) of each capability installed, and none is installed yet. Installing one later adds its loaded file to the index ([UC-023](../020-set-up/UC-023-add-or-remove-capability.md)).
-9. The system renders `.pkit/.gitignore`, creates the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace), and provisions each registered [query command](../../../glossary.md#term-query-command--query-command) ([ADR-009 point 7](../../../../../architecture/decisions/ADR-009-git-footprint-visibility.md#7-runtime-local-ignore-lines-ship-through-a-pkit-owned-pkitgitignore-rendered-wholesale)).
+9. The system renders `.pkit/.gitignore`, creates the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace), and provisions each registered [query command](../../../glossary.md#term-query-command--query-command) ([ADR-009 point 7](../../../../../architecture/decisions/ADR-009-git-footprint-visibility.md#7-runtime-local-ignore-lines-ship-through-a-pkit-owned-pkitgitignore-rendered-wholesale)). It also makes `.pkit-local/`, the folder for the linked worktrees it makes, with a `.gitignore` of its own ([ADR-127 point 4](../../../../../architecture/decisions/ADR-127-cleanup-and-trees.md#4-pkit-workspace-add-name)).
 10. The system records `completed_version` last, and prints `Install complete. Recommended next steps:`. Where no installed `pkit` is on the `PATH`, the first step names the CLI's install of the highest [release](../../../glossary.md#term-release--release), through the tag `latest` ([REQ-031](../../../requirements/constraints/050-adopt/REQ-031-cli-from-distribution-url.md)). The others name the adapter's project settings file, and `.claude/settings.json` to review, with that file's backup only where variant 8a made one. Then come lines for `.gitignore`, which the system never writes ([ADR-009](../../../../../architecture/decisions/ADR-009-git-footprint-visibility.md)), and `pkit visibility private`.
 14. The system names, last, a new session at the project's root. A new session there loads the settings, agents and rules the install wrote.
 11. The adopter runs `pkit status`. The system shows how the methodology is wired into the project, and writes nothing ([REQ-005](../../../requirements/quality/REQ-005-reading-writes-nothing.md)). It shows the backbone's version, the agent workspace, the adapter, each capability, the [rule sets](../../../glossary.md#term-rule-set--rule-set) and the [connections](../../../glossary.md#term-connection--connection).
