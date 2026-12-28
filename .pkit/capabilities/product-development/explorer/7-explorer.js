@@ -58,13 +58,20 @@ function show(moved) {
   if (moved) main.focus({ preventScroll: true });
 }
 
-/* going back returns to where the page stood: its place is kept with the address, once scrolling rests */
+/* going back returns to where the page stood, its folds as they were: this place is kept with the address, once scrolling and folding rest */
 const RESTS = 200;
 window.history.scrollRestoration = 'manual';
-const keepPlace = () => window.history.replaceState({ ...window.history.state, y: scrollY }, '');
-const toPlace = () => scrollTo(0, window.history.state?.y || 0);
+const folds = () => [...main.querySelectorAll('details')];
+const keepPlace = () => window.history.replaceState({ ...window.history.state, y: scrollY, folds: folds().map(each => each.open) }, '');
+function toPlace() {
+  const kept = window.history.state;
+  if (kept?.folds) folds().forEach((each, at) => { each.open = kept.folds[at]; });
+  scrollTo(0, kept?.y || 0);
+}
 let resting;
-addEventListener('scroll', () => { clearTimeout(resting); resting = setTimeout(keepPlace, RESTS); });
+function keepOnceResting() { clearTimeout(resting); resting = setTimeout(keepPlace, RESTS); }
+addEventListener('scroll', keepOnceResting);
+main.addEventListener('toggle', keepOnceResting, true);                // a fold's own event does not bubble
 addEventListener('popstate', toPlace);                                 // a way back within one page changes no address
 addEventListener('hashchange', () => { clearTimeout(resting); show(true); });
 /* opens a page at its top, with a place of its own in the history even where it is the page shown now */

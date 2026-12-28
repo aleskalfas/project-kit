@@ -307,6 +307,13 @@ def test_in_a_wide_window_a_sketch_works_in_its_place(explores: Explores) -> Non
 
 # --- a part picked in the outline leads to the page of its element --------------------------------
 
+FOLD = "main details"
+NOW = f"{FOLD} figure:last-child .frame"
+#: Whether the fold is open, and where in the window the frame in it stands.
+STANDS_IN_FOLD = (
+    "what => { const e = document.querySelector(what); "
+    "return [location.hash, e.closest('details').open, e.getBoundingClientRect().top]; }"
+)
 PAGE_BUTTON = "[data-its] + div .sketch-outline-page"
 #: The buttons that show in the outline, each by its words and its height.
 PAGE_BUTTONS = (
@@ -389,6 +396,38 @@ def test_in_a_wide_window_a_picked_part_leads_to_its_page_and_back(explores: Exp
     assert explorer.ask(STANDS) == [f"#{cart.BARISTA}", 0]
     goes_back(explorer)
     assert explorer.ask(STANDS) == before
+    assert explorer.messages() == []
+
+
+@pytest.mark.parametrize("number", ["el-003", "el-002"], ids=["another-page", "the-page-shown"])
+def test_the_way_back_leads_to_a_sketch_in_an_opened_fold(explores: Explores, number: str) -> None:
+    explorer = explores(COMPUTER, ".frame")
+    explorer.ask("at => { location.hash = at; }", cart.STAND)
+    explorer.wait(0.5)
+    explorer.ask("what => document.querySelector(what).scrollIntoView({ block: 'center' })", FOLD)
+    explorer.press(f"{FOLD} summary")
+    explorer.wait(0.5)
+    # The two sides are one size, and `in_frame` tells a frame by its size.
+    explorer.ask("what => { document.querySelector(what).style.width = '440px'; }", NOW)
+    explorer.ask("what => document.querySelector(what).scrollIntoView({ block: 'center' })", NOW)
+    explorer.wait(0.5)
+    explorer.press_in(f"{NOW} iframe", BUTTON)
+    picks(explorer, f"{NOW} iframe", number)
+    before = explorer.ask(STANDS_IN_FOLD, NOW)
+    opens_its_page(explorer, f"{NOW} iframe")
+    assert explorer.ask("() => scrollY") == 0
+    if number == "el-002":  # Its page is the one shown, whose fold the person may close there.
+        explorer.ask("what => { document.querySelector(what).open = false; }", FOLD)
+        explorer.wait(0.5)
+    goes_back(explorer)
+    assert explorer.ask(STANDS_IN_FOLD, NOW) == before
+
+    explorer.ask("what => { document.querySelector(what).open = false; }", FOLD)
+    explorer.wait(0.5)
+    explorer.ask("() => { history.forward(); }")
+    explorer.wait(0.5)
+    goes_back(explorer)
+    assert not explorer.ask("what => document.querySelector(what).open", FOLD)  # As it was left.
     assert explorer.messages() == []
 
 
