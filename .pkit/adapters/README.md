@@ -65,7 +65,7 @@ pkit:
         - ADR-123
         - "ADR-125#1"
         - "ADR-125#2"
-        - ADR-126
+        - ADR-130
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships

@@ -1,4 +1,4 @@
-"""A looking run's folder and the word on its answer (ADR-126).
+"""A looking run's folder and the word on its answer (ADR-130).
 
 A command may need an agent's eyes on a file that came from a stranger, and nothing
 more. The backbone's run command (`agent_runs`) hands such a run one folder that holds

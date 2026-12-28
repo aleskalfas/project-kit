@@ -796,7 +796,7 @@ def agents_run(
       file. The run has one tool, which opens a file, and a fresh folder that
       holds copies of those files. The agent's definition grants that tool
       alone. The output is empty, and `withheld` says why, where the harness's
-      report does not show that the run did nothing but open them (ADR-126).
+      report does not show that the run did nothing but open them (ADR-130).
 
     With --lock, in every form, the command holds the lock its caller passes
     until it ends, so a later command can tell that the run goes on where it
