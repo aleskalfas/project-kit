@@ -1,7 +1,7 @@
 """The parts of the required check in CI, and the verdict of `checks` over them (ADR-078).
 
-`.github/workflows/checks.yml` runs a full run of the aggregator as four parts side
-by side, each a job of its own: two slices of the suite's parallel pass, the quick
+`.github/workflows/checks.yml` runs a full run of the aggregator as parts side by
+side, each a job of its own: the slices of the suite's parallel pass, the quick
 checks and the remainder. A job before them decides the form and pins the base. In
 the short form the remainder's job runs the short check beside the quick checks, and
 no slice starts. One job named `checks` runs last and judges them all.
@@ -45,8 +45,8 @@ tests collected the table lacks. It copies no part's failures. Where the decider
 no answer, it says that the run is full, and how the deciding step ended (ADR-067
 point 9).
 
-    python scripts/ci_parts.py run --shard 1/2
-    python scripts/ci_parts.py verdict full --slices 2
+    python scripts/ci_parts.py run --shard 1/3
+    python scripts/ci_parts.py verdict full --slices 3
 
 It needs only Python's standard library, so `checks` runs it with no project set up.
 """

@@ -111,11 +111,14 @@ pkit:
         - src/project_kit/artefact_parts.py
         - src/project_kit/workspace_usage.py
         - src/project_kit/workspace_cleanup.py
+        - src/project_kit/clone_files.py
         - src/project_kit/workspace_statistics.py
         - src/project_kit/worktree_parking.py
         - src/project_kit/merged_heads.py
+        - src/project_kit/delegation/**
         - .pkit/migrations/backbone/2.0.0/001-sync-force-ignored.sh
         - .pkit/migrations/backbone/2.0.0/002-move-answers-to-files.sh
+        - .pkit/migrations/backbone/3.0.0/002-move-delegate-name.sh
         - .pkit/adapters/claude-code/deploy-agents.sh
         - .pkit/capabilities/visual-communication/scripts/look.py
         - .pkit/capabilities/software-engineering/scripts/check.py
@@ -247,6 +250,20 @@ pkit:
         - "ADR-116#6"
         - COR-078
         - ADR-121
+        - "COR-072#3"
+        - "COR-072#8"
+        - "COR-072#9"
+        - "COR-072#10"
+        - "COR-072#11"
+        - "COR-082#1"
+        - "COR-082#2"
+        - "ADR-126#1"
+        - "ADR-126#2"
+        - "ADR-126#3"
+        - "ADR-126#4"
+        - "ADR-126#6"
+        - "ADR-126#7"
+        - "ADR-126#8"
         - "ADR-125#1"
         - "ADR-125#2"
       artefact:
@@ -459,6 +476,10 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   # or: brew install uv
 | `scratchpad reported <slug> <ref>...` | manually stamp an active note as sent through the report channel: move to lazily-created `reported/`, append `reported`/`reported_to`/`reported_hash` frontmatter (per COR-043; the automatic stamp happens on a successful `report` post — this gesture covers URL-first posts and retroactive marking). Refs are `owner/repo#N` or GitHub issue URLs (normalised) | yes | yes — appends refs to an already-reported note; duplicate refs are a no-op |
 | `scratchpad list` | list notes by state; reported notes resolve their refs' upstream state **live** via `gh` (pull-only, never stored; offline degrades to `state unknown`), flag divergence from the stamped hash (`modified since reported`), and print a retire prompt when every ref is closed — never auto-retiring (per COR-043) | no | yes (read-only) |
 | `workspace remove <path>... [--dry-run]` | remove each path from the agent workspace, `.agent-workspace/` at the checkout's root: a file, a link, or a folder with everything in it. Every path is tested first, and one refused path refuses the call, which then removes nothing (ADR-060 point 10; see "Workspace commands") | yes (`--dry-run`: no) | yes — a path already gone refuses nothing |
+| `delegation levels <path>... [--started-in <dir>] [--lower <word>]... [--json]` | what agents may decide in a person's place: each file's level, and whether the delegate decides an answer on it that no change owes (COR-072). |
+| `delegation levels --base <ref> --head <rev> [--host-tip <commit>] [--started-in <dir>] [--lower <word>]... [--json]` | whether a change's merge is handed on, and each reason it is not, with each altered file's level. |
+| `delegation words [--started-in <dir>] [--json]` | show the setting's words, and leave the mark that this clone showed them. An agent runs it before it decides anything in a person's place. |
+| `delegation move-plan [--json]` | plan the upgrade's move of the delegate's name out of `friction.delegate`. It writes nothing. |
 | `workspace usage [--json]` | what the clone's worktrees and agent workspaces take, largest first: each worktree with its branch, the branch's state, size, age, whether its work merged and what keeps it; each workspace entry; each parked copy; the total against `cleanup.space-limit`; the consents and the clone's mark (ADR-121 point 1; see "Workspace commands") | no — it records the listing and the measurement in the common git directory | yes |
 | `workspace clean [<item> [--set-aside <keep>]...]... [--delete-branch <branch>]... [--unattended] [--json]` | remove finished worktrees, worktrees untouched for 14 days and workspace entries untouched for 14 days: with no item, list them and remove nothing; with items, remove each as named; with `--unattended`, what the project's standing consents cover. A worktree is parked in git first (ADR-121 points 5 to 9; see "Workspace commands") | yes | yes — a run removes only what still qualifies |
 | `workspace restore <name> [--at <time>] [--path <path>] [--json]` | bring back a removed worktree from its parked copy, its staged and unstaged work and its parked runtime files with it (ADR-121 point 11) | yes | no — it refuses a path that is taken |
@@ -921,7 +942,8 @@ A project keeps its declarations to the backbone in **one project-owned file**: 
 | `friction.places` | The project's own anchored places: paths or globs, relative to the repository root, where the friction check looks for artefacts carrying the methodology's container. `**` spans folders. A place written as a bare path gives no type. One written `{path, type}` gives the artefacts in it that type: a bare type of the project's own, which the project declares by giving it, or an installed component's `<component>:<name>` whose type registry admits project places. A bare type never takes the name of a type the backbone or an installed component declares, and no place names one of the backbone's types. See "Artefact types" below. | none | COR-050 points 1 and 14; [COR-056](../decisions/core/COR-056-artefact-types.md) point 2 |
 | `friction.surface` | The project's declared surface: paths or globs that artefacts are expected to anchor to; the check reports the uncovered part. | none | COR-050 point 14 |
 | `friction.exclude` | Paths or globs the friction checks leave out. | none | COR-050 point 14 |
-| `friction.delegate` | The **delegate**: one agent, by its name, that a person who decides what reaches the default branch named to decide in a person's place the answers no change owes — an answer on an artefact a change was not asked about, a revisit entry the change check does not ask for, a reason for having no anchors. It counts where the default branch holds it, never decides an answer it drafted, and judges from what the files hold. A reviewer checks every such answer, whoever decided it. Validation fails a name no agent of the project carries: none the project, a capability or the methodology ships. It warns of an agent whose definition does not declare that it reads COR-064, since that agent says nothing of when it decides. Written only on that person's own word. | none — a person decides each such answer | [COR-064](../decisions/core/COR-064-answer-delegate.md) points 1 and 2 |
+| `friction.delegate` | Retired: the delegate's old place. A name here names nobody, and validation fails it while it stands. The 3.0.0 upgrade moves it into the setting below. | none | COR-072 point 10 |
+| `delegation` | The **delegation setting**: how much agents decide in a person's place, by area of work, and how often a merge without the person still stops. See "The `delegation` key" below. | absent: a person decides every question | [COR-072](../decisions/core/COR-072-delegation-levels.md) and [COR-082](../decisions/core/COR-082-stops-at-the-merge.md) (writer: a person, by an edit in a change they authorise. `pkit config set` refuses it, and no install writes it. The 3.0.0 migration only moves into it the name `friction.delegate` held) |
 | `connections.providers` | The **provider-selection key**: `<publisher>::<role>` → the installed capability that answers the role. | empty | [COR-053](../decisions/core/COR-053-connection-points.md) point 7 (writer: `pkit connections providers set`, "Connections commands") |
 | `connections.selections` | The **contributor-selection key**: `<publisher>::<role>:<point>` → the installed capability whose contribution wins a `single` data point. | empty | [COR-052](../decisions/core/COR-052-slots.md) point 4, COR-053 point 7 |
 | `process.journal.enabled` | Keep the process engine's per-subject journal — optional audit; no verdict reads it. Off: the engine writes and reads none, and `pkit process status` / `pm history` say "journal logging is not enabled for this project". | `false` | [COR-033](../decisions/core/COR-033-process-substrate.md) point 7 (writers: the project, and the 1.150.0 upgrade migration, which records `true` for a project it finds keeping journals) |
@@ -970,8 +992,11 @@ project:
 | error | A connection entry naming a capability that is not installed, with the fix (`pkit capabilities install <name>`, or remove the entry). |
 | error | A `connections.providers` entry naming an installed capability that does not provide the role — the message lists the roles it does provide and the installed providers to choose from (COR-053 point 7). |
 | error | A `connections.selections` entry naming no data point the active provider of its role defines (a point only an unselected provider declares is not defined in the project), a point that is not `single`, or a capability that declares no contribution to it — the message lists the point's installed contributors (COR-052 point 4). The point is read from the resolved wiring; while its role has no active provider, the role conflict or the provider selection is the finding and the contributor selection is not judged. |
+| error | A fault in the delegation setting, which makes the whole of it read `ask`: a key or value it does not take, or a top-level key near enough its name to be it misspelt (COR-072 point 9). The level `accept` says "not built yet, use `land`". |
+| error | An area of the delegation setting that matches no file, a role in it that names no agent of the project, an entry of `merge-publishes` that matches no file, and `friction.delegate` while it stands. |
+| warning | A merge reviewer that is the delegate, which counts as none. A delegate whose definition does not declare that it reads COR-072 (`reads.records`). An entry of `tests` or `packages`, a file or one of its `keys`, that finds nothing. |
 
-Only errors fail the command. The same repository state always yields the same findings in the same order: schema findings by position, then the repository checks in a fixed order — docs, friction, types, connections — each entry in written order. A tree recorded before the schema landed has no `config.schema.json`; the pass reports "no config schema present in this tree; skipped." rather than validating against a shape that tree never shipped (ADR-056 point 1).
+Only errors fail the command. The same repository state always yields the same findings in the same order: schema findings by position, then the delegation setting's, then the repository checks in a fixed order — docs, friction, types, connections — each entry in written order. A tree recorded before the schema landed has no `config.schema.json`; the pass reports "no config schema present in this tree; skipped." rather than validating against a shape that tree never shipped (ADR-056 point 1).
 
 **The `docs` key — documentation roots** ([COR-049](../decisions/core/COR-049-documentation-roots.md)). Two roots, one per audience, both defaulting to `docs/`; the two may be the same folder or one nested in the other. They describe *layout* only — whether a project separates its audiences is a documentation discipline's rule, not the backbone's.
 
@@ -997,6 +1022,34 @@ Only errors fail the command. The same repository state always yields the same f
 - **Nothing resolves** (point 4). The message names the references tried and the fixes — `git fetch <remote> <name>`, declare the right name, or name a base; a remote without its copy is never replaced by the local branch. Git may be unable to run, or to read the branches here, as outside a repository. Then the default branch's message says so in plain words, in place of the fixes, with git's own reason where git gives one. A comparison refuses (exit 1); one with nothing to compare reads no base.
 - **Reading is forgiving** (COR-048 point 4). A value that is not a branch name reads as `main`, with a `warning:` line from every reader; `pkit validate` fails on it.
 
+**The `delegation` key — what agents decide in your place** ([COR-072](../decisions/core/COR-072-delegation-levels.md), [COR-082](../decisions/core/COR-082-stops-at-the-merge.md); [ADR-126](../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md)). For example, this lets the project manager decide the answers no change owes, everywhere but under `src/payments/`:
+
+```yaml
+delegation:
+  level: answer
+  areas:
+    payments:
+      paths: ["src/payments/**"]
+      level: ask
+  declaration:
+    delegate: project-manager
+```
+
+- **`level`**, the project's: `ask`, a person decides every question; `answer`, the delegate decides the answers on artefacts that no change owes ([COR-064](../decisions/core/COR-064-answer-delegate.md) point 1); `land`, a change may also merge without asking. Absent: `ask`. Each level holds the ones below.
+- **`areas`**: by a name of yours, each with its `paths`, written as path anchors are, and its own `level`. A file takes the lowest level among the areas that match it, and the project's where none does.
+- **`declaration.delegate`**: the agent that decides those answers. None by default, and then a person decides each.
+- **What a merge without you needs**, beside `land` on every file it alters:
+  - `stops`: how often it still stops, `full`, `few` or `off`. Absent: `few`. `full` hands no merge on yet.
+  - `declaration.reviewers.merge`: the agents whose approval it rests on, at least one. The delegate counts as none.
+  - `declaration.merge-publishes`: `false` where no merge releases or publishes, `true` where any may, or the files a merge must alter to do so. `true`, or nothing said, hands no merge on.
+  - `tests`: the paths or patterns of the project's test files, `[]` where it has none.
+  - `packages`: the files that name the packages the project takes from outside, lock files among them, `[]` where there are none. Each entry is a `file`, and `keys` where only parts of the file name packages, such as `project.dependencies`. `*` stands for any name or list item.
+- **Not built yet:** no merge is handed on, whatever the setting says. The backbone does not read yet what in a change must wait for a person ([#4196](https://github.com/aleskalfas/project-kit/issues/4196)), and no component merges on the setting ([#3385](https://github.com/aleskalfas/project-kit/issues/3385)). The level `accept`, and a person's review as a merge reviewer, come later too.
+- **It counts as the default branch's tip holds it.** With a remote, that is the strict reading of the branch ([`repository base --strict`](#repository-base---base-ref---json)). With none, it is the local branch, only where the configuration at its tip declares that branch, or declares none and it is `main`. Then only answers are handed on, never a merge.
+- **A fault reads `ask`,** for the whole setting: a configuration that does not parse or repeats a key, any key or value named nowhere above, or a top-level key that may be `delegation` misspelt.
+- **Lowering it.** A block you lower in a working tree counts at once for the runs started there, committed or not. So does one you lower in the clone's main checkout, for every run in the clone. A block that only stands as it was when the branch left the default one lowers nothing. Your word lowers it for one run (`--lower`). A merged change lowers it for everyone.
+- **Raising it** takes a change you authorise. Nothing in a working tree raises it.
+
 **Artefact types** ([COR-056](../decisions/core/COR-056-artefact-types.md)). An artefact may have one type, a declared name for what it is. Artefact discovery resolves it, and every reader takes it from there ([ADR-057](../../tech-docs/architecture/decisions/ADR-057-backbone-engines-and-command-limits.md) point 2). Friction never reads a type.
 
 - **Who declares a type** (point 2). A component declares its types in its type registry, `friction.types` in its package metadata, and names one on a place it declares, as `type`. Its type is written `<component>:<name>`. The project gives a type on its own place, written `{path, type}` under `friction.places`. A bare type is the project's own, declared by the place that gives it. The backbone's own type is `backbone:rule`, which every rule takes and no place names.
@@ -1016,7 +1069,7 @@ Only errors fail the command. The same repository state always yields the same f
 
 ### `config set <key> <value> [--yes]`
 
-Set one backbone-owned key. `<key>` is dotted (`docs.internal`, `friction.mode`, `connections.providers.pkit::work-tracking`); the command walks it through the configuration schema and refuses an unknown key (naming the nearest known one), any key under the reserved `project` block (the project's own records own it; the backbone never writes it), and a key that holds a mapping or a list (`friction.places` — edit the file). A key under `cleanup.standing-consents` takes no `--yes` and is asked only at a terminal: the command refuses it with `--yes` or without a terminal, and writes nothing (COR-078 point 4). `<value>` is coerced to the key's declared type, and the whole file is validated before the write: `pkit config set friction.mode loud --yes` is refused with the schema's message and writes nothing. On success it prints `set docs.internal = tech-docs  (.pkit/project/config.yaml)`; a file it creates opens with the editor directive. A value already set prints `friction.mode is already enforcing; nothing to write.` and writes nothing. Setting `docs.internal` keeps the project's rule sets in the old default folder found ([COR-051](../decisions/core/COR-051-rule-sets.md) point 6). Where a rule-set file in the old root's `rule-sets/` would go unfound under the new root, the same write declares that folder as a place in `friction.places`. That is the one write the command makes to `friction.places`, a key it refuses to set. The prompt names both changes, and one consent covers them. After its `set` line, the command prints `recorded project rule sets = docs/rule-sets  (.pkit/project/config.yaml)`. A second line says where the sets stand and how to move them: `  derived from the internal root before this change, docs (default); they stay found here. To move them: move the files under tech-docs/rule-sets, then remove docs/rule-sets from friction.places.` Where the entry cannot be added without rewriting other lines of the file, the command writes nothing. It names the entry to add by hand, then the command to run again. Then, for each recorded documentation location that lay under the old internal root and lies outside the new one, such as the overlay's `adr-records`, it prints two lines. Each stays where it is (COR-049 point 6): `kept adr-records = docs/architecture/decisions  (.pkit/agents/project/overlay.yaml)`, then `  recorded under the internal root before this change, docs; it stays there (COR-049 point 6). To move it: move what it holds to tech-docs/architecture/decisions, edit that entry, then pkit sync.` A capability's location names its `docs-locations.yaml`, and ends `edit that line`. When the new value changes what the rendered `.pkit/.gitignore` would say — today only `process.journal` does — it re-renders that file at once and prints the render's line, rather than leaving it for the next `pkit sync`. When journals are committed the render leaves out a component's `runtime_ignore` entry that still claims them (the backbone owns that pattern, ADR-009 rule 7), and the write prints one `dropped` line per such component, naming the entry: `dropped       <component> '<entry>' — the backbone owns the journal pattern while journals are committed`. Runs under the `kit` privilege like every other `pkit` command — no separate grant. A provider selection has its own command, `pkit connections providers set <role> <capability>`, which also checks that the capability declares the role and shows the diff first ("Connections commands").
+Set one backbone-owned key. `<key>` is dotted (`docs.internal`, `friction.mode`, `connections.providers.pkit::work-tracking`); the command walks it through the configuration schema and refuses an unknown key (naming the nearest known one), any key under the reserved `project` block (the project's own records own it; the backbone never writes it), and a key that holds a mapping or a list (`friction.places` — edit the file). A key under `cleanup.standing-consents` takes no `--yes` and is asked only at a terminal: the command refuses it with `--yes` or without a terminal, and writes nothing (COR-078 point 4). It refuses every key of `delegation`, and `friction.delegate`, since a person writes that setting by an edit (COR-072 point 9). `<value>` is coerced to the key's declared type, and the whole file is validated before the write: `pkit config set friction.mode loud --yes` is refused with the schema's message and writes nothing. On success it prints `set docs.internal = tech-docs  (.pkit/project/config.yaml)`; a file it creates opens with the editor directive. A value already set prints `friction.mode is already enforcing; nothing to write.` and writes nothing. Setting `docs.internal` keeps the project's rule sets in the old default folder found ([COR-051](../decisions/core/COR-051-rule-sets.md) point 6). Where a rule-set file in the old root's `rule-sets/` would go unfound under the new root, the same write declares that folder as a place in `friction.places`. That is the one write the command makes to `friction.places`, a key it refuses to set. The prompt names both changes, and one consent covers them. After its `set` line, the command prints `recorded project rule sets = docs/rule-sets  (.pkit/project/config.yaml)`. A second line says where the sets stand and how to move them: `  derived from the internal root before this change, docs (default); they stay found here. To move them: move the files under tech-docs/rule-sets, then remove docs/rule-sets from friction.places.` Where the entry cannot be added without rewriting other lines of the file, the command writes nothing. It names the entry to add by hand, then the command to run again. Then, for each recorded documentation location that lay under the old internal root and lies outside the new one, such as the overlay's `adr-records`, it prints two lines. Each stays where it is (COR-049 point 6): `kept adr-records = docs/architecture/decisions  (.pkit/agents/project/overlay.yaml)`, then `  recorded under the internal root before this change, docs; it stays there (COR-049 point 6). To move it: move what it holds to tech-docs/architecture/decisions, edit that entry, then pkit sync.` A capability's location names its `docs-locations.yaml`, and ends `edit that line`. When the new value changes what the rendered `.pkit/.gitignore` would say — today only `process.journal` does — it re-renders that file at once and prints the render's line, rather than leaving it for the next `pkit sync`. When journals are committed the render leaves out a component's `runtime_ignore` entry that still claims them (the backbone owns that pattern, ADR-009 rule 7), and the write prints one `dropped` line per such component, naming the entry: `dropped       <component> '<entry>' — the backbone owns the journal pattern while journals are committed`. Runs under the `kit` privilege like every other `pkit` command — no separate grant. A provider selection has its own command, `pkit connections providers set <role> <capability>`, which also checks that the capability declares the role and shows the diff first ("Connections commands").
 
 ### `docs record-location <capability> <name> [--dry-run]`
 
@@ -1750,6 +1803,84 @@ Brings back a worktree the cleanup removed (ADR-121 point 11).
 
 `pause` stops the unattended removal of `finished-worktrees`, `untouched-worktrees` or `old-workspace-entries`, or of every kind, in this clone at once, by a refusal in the clone's mark that every later run, from any of its checkouts, reads as no consent. Anyone may run it, an agent included. Where it cannot write the mark, as from a worktree the OS sandbox confines, it exits `1` and says where it can run, so no stop is taken as made that was not. `resume` takes the refusal back, on the person's word, and records the resumption in the clone's log. To withdraw a consent for every clone, set its entry to `false` in a change the person authorises.
 
+## Delegation commands
+
+What the `delegation` setting hands on ("The `delegation` key" above). An agent that decides in a person's place asks these commands, and never reads the setting itself. The setting has one home, `src/project_kit/delegation/` ([ADR-126](../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md)).
+
+### `delegation levels (<path>... | --base <ref> --head <rev>) [options] [--json]`
+
+Says who decides: for files, whether the delegate decides an answer on each that no change owes; for a change, whether its merge is handed on. It reads the setting at the default branch's tip, and fetches nothing, so fetch first.
+
+```
+pkit delegation levels docs/guide.md
+pkit delegation levels --base main --head HEAD --host-tip <commit> --json
+```
+
+- **`<path>...`** names files, from the project's root. A folder is refused, since its files may take other levels. A file the tip does not hold is answered for, and marked so.
+- **`--base <ref>`, `--head <rev>`** name a change, both of them. It is judged as git's merge of the head into the default branch's tip lands, whatever the base.
+- **`--host-tip <commit>`** is the commit the host holds now as the default branch's tip, in full. A component asks the host just before it merges, and again after any wait. Without it, or where it is not the tip this answer read, no merge is handed on.
+- **`--started-in <dir>`** is the checkout the run was started in, where a component judges in another. A setting lowered there, or in its clone's main checkout, counts.
+- **`--lower <word>`** is the person's word for this run: a level, `ask`, `answer` or `land`, or a step of the stops, `full`, `few` or `off`. It counts only where it is lower than the setting. Give it more than once to lower both.
+
+A component that merges makes a clean checkout of the tip for each run, and runs the command there, with the backbone the tip records, since no reading can vouch for its own code (ADR-126 point 4).
+
+| Exit | Meaning |
+|---|---|
+| 0 | An answer, whatever it is. |
+| 2 | A usage error, such as a folder named as a file. |
+| 3 | No answer, which hands nothing on: the merge conflicts, the head names no commit, the clone is shallow, the default branch resolves to no commit (for a change), `--started-in` is in no checkout, or git fails. For a change, it needs git 2.38. |
+
+**The document.** Its `schema_version` is `1` and its own. With no answer it holds only `schema_version` and `problem`, which says why.
+
+- `problem`: `null` with an answer. `default_branch`: the branch's name. `tip`: the commit read, `null` where the branch cannot be read, and then everything reads `ask`.
+- `setting`: what this run reads, lowered where something lowers it.
+  - `level`, the project's, `ask`, `answer` or `land`; `stops`, `full`, `few` or `off`.
+  - `faults`: why everything reads `ask`, one sentence each, empty where the setting reads.
+  - `lowerings`: each setting that counts beside the tip's where it is lower: `{source, checkout, faults}`. `source` is `checkout` or `word`, and `checkout` is the folder, `null` for a word.
+  - `delegate`: `{name, fills, why}`, `null` where the setting names none. `fills` says whether it decides, and `why` why not, else `null`. `merge_reviewers`: a list of the same.
+  - `merge_publishes`: `true` or `false` as stated, `null` where files are named or nothing is said. `publishing_files`: the files named, else `null`.
+- `paths`, for files: each `{path, level, area, at_tip, answers_handed_on, why}`. `area` is the area that gives the level, `null` for the project's. `at_tip` says whether the tip holds the file. `why` says why an answer stays a person's, else `null`.
+- `change`, for a change:
+  - `base`, as named; `head`, the commit; `landing_tree`, the tree of the merge judged.
+  - `handed_on`: whether the merge is, and `reasons`, each reason it is not: `{reason, says}`. `reason` is one of:
+    - `fault`, the setting cannot be read
+    - `no-remote`, `other-base`, `host-tip`: no host holds a tip, the base is not the default branch, or the host's tip is not named or is another
+    - `below-land`, a file takes a level below `land`
+    - `merge-reviewer`, `merge-publishes`, `stops-full`, `tests`, `packages`: what the setting lacks
+    - `signs`, a sign in the change holds the merge or could not be read
+  - `files`: each altered file, both paths of a move: `{path, level, area, test, moved_to, own_answer}`. `test` says whether `tests` matches it, `null` where the setting does not say. `moved_to` is where git finds it moved to, else `null`. `own_answer` marks an answer file the change adds, whose level does not count for the merge.
+  - `holds`: each sign that waits for a person, or could not be read: `{sign, read, says}`. `sign` is `null` where the signs as a whole could not be read, which is every answer until [#4196](https://github.com/aleskalfas/project-kit/issues/4196) is built. `says` is one sentence a stop can show.
+  - `marked`: each sign that does not hold the merge and goes into the report, in the same form. Empty for now.
+
+### `delegation words [--started-in <dir>] [--json]`
+
+Shows, in plain words, what the setting hands on, to whom, what stays a person's and how to lower it, and leaves the mark that this clone showed them. Each agent and merging component runs it before it decides anything in a person's place (COR-072 point 11).
+
+- **The first run in a clone** shows the words, leaves the mark and decides nothing. A later run may decide. The last line says which this run is.
+- **New words show again.** The mark names the version of the words: the values they state, such as the level, the areas and the roles. A value they do not state, such as `packages`, changes nothing. A lowering for one run does not either.
+- **The mark** is `pkit-delegation.json` in the clone's common git directory, which every checkout of the clone shares. Another clone of the project shows the words again.
+- **`--started-in <dir>`** is the checkout the run was started in, where a component judges in another clone. The mark is kept in the clone of `<dir>`, never in the one that judges.
+- **No mark, no decision.** Where a sandbox blocks the write, the command says so, and the person runs it themselves in a terminal. In continuous integration, where `CI` is set, it leaves no mark, and the run decides nothing.
+
+| Exit | Meaning |
+|---|---|
+| 0 | The mark of these words is in the clone, whether or not this run may decide. |
+| 3 | No mark is kept, `--started-in` is in no checkout, or the default branch cannot be read. Nothing is decided in a person's place. |
+
+**The document.** Its `schema_version` is `1` and its own. Where `--started-in` is in no checkout or the default branch cannot be read, it holds only `schema_version` and `problem`.
+
+- `problem`: else `null`. `words`: the words, one sentence or more each. `version`: their version.
+- `decides`: whether this run may decide in the person's place what the words hand on. `why`: why not, else `null`.
+- `mark`: the mark's path, `null` where it can have none. `mark_kept`: whether it holds these words now.
+
+### `delegation move-plan [--json]`
+
+Plans the upgrade's **move** of the delegate's name from `friction.delegate` into the setting (COR-072 point 10). A reading command: it writes nothing. The migration that makes the move, `.pkit/migrations/backbone/3.0.0/002-move-delegate-name.sh`, writes the plan's text with python3's standard library.
+
+- **It acts only where the old key holds a name.** With no `delegation` block, it plans one with `level: answer` and the delegate. With a block that names no delegate, it moves the name in, and the level stays. With the same name in both, it only removes the old key.
+- **It leaves the file as it is,** and says what to do, where the two places name two agents, the setting is at fault, or no exact edit fits, such as a comment on the old key's line.
+- **`--json`** emits one document, keys sorted: `schema_version` (`1`), `report` (`delegation-move-plan`), `path`, `action`, `says`, `sha256` and `text`. `action` is `move`, `remove`, `nothing`, `by-hand` or `two-names`. `says` is what to tell the person. `sha256`, of the file's bytes as read, and `text`, its new text, are `null` unless the action is `move` or `remove`.
+
 ## Diagnostic commands
 
 ### `status`
@@ -1812,7 +1943,7 @@ The backbone's members, in the order they run. A member comes after those that c
 |---|---|---|
 | `manifests` | the backbone manifest is present, parseable and at schema_version 1; each registered component's per-component manifest, where one exists at the declared path, parses and carries its required fields and a matching name and kind; a missing one is skipped (no code writes an adapter's yet, and an incubated capability has none) | — |
 | `schemas` | every schema pair (YAML against its JSON Schema companion, cross-file references resolved), every pointered instance, the backbone file schemas load, the capability grants' privilege tokens resolve, each adapter's support declaration (`harness-support.yaml`) against its schema, with the warnings [the adapters README](../adapters/README.md#harness-requirements) gives | `schemas validate` (the declarations' shape) |
-| `configuration` | `.pkit/project/config.yaml` against `config.schema.json`, then the repository checks its records ask for (documentation roots, friction patterns, the types on the project's places, connection selections) — see "Configuration file" | — |
+| `configuration` | `.pkit/project/config.yaml` against `config.schema.json`, then the repository checks its records ask for (the delegation setting, documentation roots, friction patterns, the types on the project's places, connection selections) — see "Configuration file" | — |
 | `packages` | every registered component's `package.yaml` against `package.schema.json`, then the repository checks (name matches directory, versions and ranges parse, command scripts exist, each validator, each command filler and each anchor kind's resolver names a `commands:` leaf that declares `query-contract: true`, a leaf that declares what it reads beyond the working tree (`reads`) declares `query-contract: true` too, connection points under a provided role with their schemas and commands, a contribution naming `command` or `value` but not both, document locations, friction places and held folders relative, a held folder naming its location, with no `**` and no glob in its last segment); an unknown key is an error naming the nearest known key; a `runtime_ignore` entry that declares the process journals, whose ignore line the backbone owns, is a warning while the project commits its journals (when the render drops the entry), whose fix follows the component's origin; an installed capability's `aliases` entry another name shadows — a backbone command, another capability's name, or the same alias a capability earlier in the manifest declares — is a warning naming what holds it, from the table the dispatcher binds, and pointing at the canonical `pkit <capability> …`; a capability registered under a reserved name (`core`, `project`, `adr`, `backbone` — see `new capability`) is an error at its `component.name` giving the reason and the rename, whose fix follows the component's origin, and so is an adapter registered under `backbone` (see `new adapter`); an adapter and a capability registered under one name are an error at each one's `component.name` (see `new adapter`), naming that one's rename, whose fix follows the component's origin for the capability; a capability that ships a `commands:` block under the name of a backbone command — read from the dispatcher when the check runs, so an upgrade that adds the command reports it — is an error at its `component.name`, since `pkit <capability> …` runs the backbone command, naming the rename, whose fix follows the component's origin; and a capability's folder of held documents that equals or encloses a documentation root or any declaration's place, its own included, shares a file with another component's held folder or a rule-set folder, or equals, encloses or lies within another of its own held folders, is an error at its `friction.held` entry (COR-050 point 1); a capability's place naming a type its own registry does not declare, a tie between places only components declare, and one capability's typed place taking precedence over another's place are reports at the place (COR-056 point 3; "Artefact types" above) — see the lifecycle reference's manifest schema, "Validation: the package schema" and "Strict on unknown keys" | — |
 | `connections` | the wiring the installed packages and the configuration's selections resolve to — the active provider of each role, each active role's points, every counterpart against its point; fails on a role provided twice with no selection (naming `pkit connections providers set <role> <capability>` for each provider), an unmet mandatory mark, a mandatory cycle, disagreeing companion schemas, a `single` point with several contributors and no selection; warns on an unselected provider, an inert counterpart, a counterpart naming a point its role does not define — see the lifecycle reference's manifest schema, "How the wiring is resolved". Then how each data point resolves from its project filler, contributions and default by its policy, running each command filler once, offline-marked, bounded and with the base override removed — once for the whole run: of this member and a capability's validator that reads a point through `pkit connections resolve`, whichever asks first resolves it, and the other reads that resolution from the run cache rather than starting the fillers again. For each command filler that declares what it reads beyond the working tree (COR-052 point 6) and was taken or went inert, one line names the state and the commit it was read at — `<address>: <capability> (command '<ref>') reads history (HEAD <sha12>[, shallow clone])`, `… reads the default branch (<ref> at <sha12>)`, `(<ref>, no commit yet)` where there is none yet, `history (git cannot read HEAD here)` where HEAD names a commit git cannot read, and `the default branch (it resolves to no commit here)` for a filler not started because the default branch cannot be read — since the answer depends on what the clone has fetched; a filler that declares it reads the default branch is not started while that branch resolves to no commit, and is inert with the fetch and the declaration as the fixes, never a base. It fails on a project filler file that does not parse, is malformed, or holds a value its point refuses, on colliding entries, and on an inert filler of a `fail` point; warns on an inert filler of a `fallback` point and on a file under the fillers prefix that names no point; reports a filler whose point no active provider defines — see the lifecycle reference's manifest schema, "How a data point resolves" | — |
 | `versions` | every version relation, each finding labelled with its relation: `requires_backbone` against the installed backbone, `requires_capabilities` ranges against installed versions, contributions and subscriptions against point versions, `depends-on` entries against the offered interface's version, a project filler's envelope against its point's version, rule-set inheritance pins against the inherited set's major | — |

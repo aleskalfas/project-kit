@@ -3,7 +3,7 @@
 - **The cut** puts each test collected in exactly one share. The shares are runs of
   consecutive tests in the collected order, and each misses its Nth of the total
   weight by at most one test's weight. It is deterministic, and reads only the
-  tests and the table: a test the table lacks weighs the median, and an entry no
+  tests and the table: a test the table lacks weighs the mean, and an entry no
   test bears changes nothing.
 - **The digest** covers the ids in their order, the table and N, and names no
   share, so every slice of a run reports the same one.
@@ -100,10 +100,10 @@ def test_two_shares_split_where_the_weights_balance_not_the_counts() -> None:
     assert len(second) == 3
 
 
-def test_a_test_the_table_lacks_weighs_the_median_of_those_it_holds() -> None:
-    table = {IDS[0]: 100, IDS[1]: 300, IDS[2]: 500}
+def test_a_test_the_table_lacks_weighs_the_mean_of_those_it_holds() -> None:
+    table = {IDS[0]: 100, IDS[1]: 300, IDS[2]: 800, "tests/test_gone.py::test_x": 99_000}
 
-    assert slices.weights(IDS[:4], table) == [100, 300, 500, 300]
+    assert slices.weights(IDS[:4], table) == [100, 300, 800, 400]
 
 
 def test_an_entry_no_test_bears_changes_nothing() -> None:
@@ -265,6 +265,24 @@ def test_the_cut_follows_the_filter(tmp_path: Path) -> None:
     table = slices.read_table(suite.table)
 
     assert cut["digest"] == slices.digest(ids, table, 2)
+
+
+def test_a_module_the_table_lacks_is_cut_at_the_mean_of_the_times_it_holds(
+    tmp_path: Path,
+) -> None:
+    """One slow test and four quick ones are in the table, and the five of a new module
+    are not. At the mean, 4 s, the new module weighs what the known one does, so each
+    slice runs one of them. At the median, 1 s, the first slice would run one test."""
+    suite = Suite(tmp_path)
+    times = {f"test_a.py::test_{n}": 16.0 if n == 1 else 1.0 for n in range(1, 6)}
+    suite.table.write_text(json.dumps(slices.table_document(times, {})), encoding="utf-8")
+    report = tmp_path / "report"
+
+    done = suite.run("-m", "not serial", "--shard=1/2", report=report)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _read(report / slices.CUT_REPORT)["unlisted"] == 5
+    assert sorted(_read(report / slices.RAN_REPORT)["tests"]) == sorted(times)
 
 
 def test_a_slice_whose_share_holds_no_test_exits_5(tmp_path: Path) -> None:
