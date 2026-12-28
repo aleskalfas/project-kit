@@ -15,7 +15,9 @@ argument, its support from its principle's and the product choices that act thro
 from the choices that name it; a product choice, with what it rests on and whether it is at risk; an
 exploration, with its task, its purpose, what it follows from and its reports, each waiting or not;
 a field place, with its account, its used things and its questions, each statement with the passages
-it rests on, or one used thing of it (DEC-012 points 1 and 2); or a research note or a report, with
+it rests on, or one used thing of it (DEC-012 points 1 and 2); the list of a field's models, or one
+of them, with its ties, all that is known of it, control by control, what comes across a tie and
+whose it is, and what is missing (DEC-014 points 1 to 4); or a research note or a report, with
 its findings, and a report's leads and pictures, each it keeps with all that is said of it, whose
 word that is, its file, whether opening it waits for the person's word, and whether it is in the
 project (DEC-005 points 1 to 3; DEC-010 points 6 and 8); a shaping point, with its question,
@@ -47,6 +49,9 @@ from _lib import (
     acting,
     confirmation,
     element_lines,
+    field_comparison,
+    field_model_lines,
+    field_models,
     field_picture_lines,
     field_place_lines,
     field_places,
@@ -123,9 +128,9 @@ def parser() -> argparse.ArgumentParser:
         prog="pkit product show",
         description="Show a principle, a product, its intended experience, a quality, a "
         "factor, a principle use, a product choice, an exploration, a field place or a used thing "
-        "of it, a research note, a report, a shaping point, a variation, where a product was split "
-        "from, an element, a sketch request, a sketch or a kept view, with its support where it "
-        "has one. Read-only.",
+        "of it, the models of a field or one of them, a research note, a report, a shaping point, "
+        "a variation, where a product was split from, an element, a sketch request, a sketch or a "
+        "kept view, with its support where it has one. Read-only.",
     )
     made.add_argument(
         "id",
@@ -134,6 +139,7 @@ def parser() -> argparse.ArgumentParser:
         "`habit-app--rn-001`, `bike-repair--ex-002-battery-failures` or "
         "`bike-repair--ex-002-battery-failures--01-roadside-repairs`, "
         "`cafe--fp-001-baristas-side`, `cafe--fp-001-baristas-side--ut-003`, "
+        "`cafe--field-models`, `cafe--mo-002-faema-e61`, "
         "`bike-repair--sp-004-how-fast-we-arrive`, `bike-repair--va-002-cargo-bike-mechanic`, "
         "`bike-repair--el-004-spares-drawer`, an element's id read by its number, "
         "`bike-repair--rq-001-booking-screen`, `bike-repair--sk-001-booking-screen`, or "
@@ -164,6 +170,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     if found is not None and used is not None:
         _used_thing(ctx, found, used)
         return
+    field_model = ids.read_model(record_id)
+    if found is not None and field_model is not None:
+        _model(ctx, found, field_model.product, record_id)
+        return
     hit = found.held.find(record_id) if found is not None else None
     if found is None or hit is None:
         where = f"`{found.where.path}/`" if found is not None else "the location"
@@ -184,6 +194,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         place = field_places.read(ctx.root, found.held, hit.record)
         for line in field_place_lines.place_lines(place):
             ctx.say(line)
+    elif hit.kind == ids.FIELD_MODELS_NAMESPACE:
+        _models(ctx, found.held, record_id)
     elif hit.kind in _LINES:
         for line in _LINES[hit.kind](found.held, record_id, hit.record):
             ctx.say(line)
@@ -262,6 +274,9 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     for line in field_place_lines.product_lines(
         field_places.of_product(ctx.root, held, product), "  "
     ):
+        ctx.say(line)
+    models = field_models.of_product(ctx.root, held, product)
+    for line in field_model_lines.product_lines(models, "  "):
         ctx.say(line)
     for line in element_lines.product_lines(held, product, "  "):
         ctx.say(line)
@@ -366,19 +381,43 @@ def _exploration(ctx: Context, held: Holdings, exploration_id: str, record: Reco
 
 
 def _used_thing(ctx: Context, found: record_lines.Seen, used: ids.UsedThing) -> None:
-    """The used thing `used` of a field place, with its place. Raises Refused where the location
-    holds no such thing."""
+    """The used thing `used` of a field place, with its place, and how much of it is known of each
+    compared model. Raises Refused where the location holds no such thing."""
     record = found.held.of_kind(ids.FIELD_PLACE_NAMESPACE).get(used.place)
     lines: list[str] = []
     if record is not None:
         place = field_places.read(ctx.root, found.held, record)
         lines = field_place_lines.thing_lines(place, used.number)
+    used_id = ids.used_thing_id(used.place, used.number)
     if record is None or not lines:
-        used_id = ids.used_thing_id(used.place, used.number)
         raise Refused(f"`{found.where.path}/` holds no used thing `{used_id}`")
-    for line in lines:
+    comparison = field_comparison.of_product(ctx.root, found.held, used.product)
+    for line in (*lines, *field_model_lines.control_lines(comparison, used_id, "  ")):
         ctx.say(line)
     ctx.say(f"  file: {record.rel}")
+
+
+def _models(ctx: Context, held: Holdings, list_id: str) -> None:
+    """The list of field models `list_id`, each with its ties."""
+    named = ids.named(list_id)
+    product = named.product if named is not None and named.product else ""
+    ctx.say(f"{list_id}  a list of field models")
+    for line in field_model_lines.product_lines(
+        field_models.of_product(ctx.root, held, product), "  "
+    ):
+        ctx.say(line)
+
+
+def _model(ctx: Context, found: record_lines.Seen, product: str, model_id: str) -> None:
+    """The model `model_id` of the list `product` keeps, with what is known of it. Raises Refused
+    where the location holds no such model."""
+    comparison = field_comparison.of_product(ctx.root, found.held, product)
+    each = comparison.models.by_id.get(model_id)
+    if each is None:
+        raise Refused(f"`{found.where.path}/` holds no model `{model_id}`")
+    for line in field_model_lines.model_lines(each, comparison):
+        ctx.say(line)
+    ctx.say(f"  file: {comparison.models.rel}")
 
 
 def _note(ctx: Context, held: Holdings, note: Record) -> None:

@@ -1,0 +1,23 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A person writes down a control by its pieces, each statement with the models
+  it is of (#4207, DEC-014). Say pressing the water was made of what the barista
+  moved and of a pump at the till: `pkit product place draft` shows the control
+  with its pieces under it in the order they worked, a lever for the Gaggia
+  Classica and a switch for the Faema E61, each beside its passage, and *not
+  found* for what no source says of one of them. A statement names its models by
+  their ids, or `not-said` where its source names none, and one that says
+  neither reads *not asked yet*. A `mark` that names its models stands beside
+  the statements of others. A used thing takes its `pieces`, here or at another
+  place, how they `worked-together`, in the guide's words, and its
+  `other-names`, each with its source, and an empty list takes each away again.
+  The draft points out where a control and its piece seem to say the same. A
+  model or a piece that took another name since asks for a new draft, and what
+  else is said of it elsewhere does not. `place set-aside` now names each step,
+  at any place, and each control that still names what it sets aside. `place
+  write` and `place set-aside` say where the place names a model, or a used
+  thing at another place, that no commit holds yet. In a product without models
+  nothing of models is asked or shown.

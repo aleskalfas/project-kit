@@ -22,18 +22,18 @@ Say a person shapes a home espresso machine, and a photo of a 1950s café shows 
 ### 1. A field place
 
 - **What it is.** A place or a role in the field where people worked, in the person's words, such as "the barista's side". One file in the product's folder, its id numbered and named as a shaping point's: `cafe--fp-001-baristas-side`. The slug never changes, though the place's name may.
-- **Its account:** what the place was for; how the work ran, in a few ordered steps that name the things used; and what it received from other places and passed to them.
-- **The things used there,** each a row with a name and a number that is never given again: `cafe--fp-001-baristas-side--ut-003`. A *used thing* is anything people worked with or went by: a control, a gauge, a tool, a paper, a spoken order.
-- **Each row's parts, a closed list:** what it was for; how it was worked; what it acted on; what showed the effect; what went wrong; and the field pictures that show it, each with the one or more things the viewer named there that it is.
-- **When two are one.** Things that stood at a place together are two, even where they served one purpose, as a button and the hand wheel for when its motor failed. The same thing in another make, period or shape is one, and the difference limits a statement.
+- **Its account:** what the place was for; how the work ran, in a few ordered steps that name the things used, here or, by its full id, at another place (refinement per [product-development:DEC-014-models-of-a-field]); and what it received from other places and passed to them.
+- **The things used there,** each a row with a name and a number that is never given again: `cafe--fp-001-baristas-side--ut-003`. A *used thing* is anything people worked with or went by: a control, a gauge, a tool, a paper, a spoken order; and, where it is named as a piece of another, something nobody touched, such as a pump (refinement per [product-development:DEC-014-models-of-a-field]).
+- **Each row's parts, a closed list:** what it was for; how it was worked; what it acted on; what showed the effect; what went wrong; the used things it was made of; how those worked together, in a few steps in the guide's words, which cite no source and say only what the statements at it and its pieces say; other names for it, the trade's or a model's, each with its source (refinement per [product-development:DEC-014-models-of-a-field]); and the field pictures that show it, each with the one or more things the viewer named there that it is.
+- **When two are one.** Things that stood at a place together are two, even where they served one purpose, as a button and the hand wheel for when its motor failed. The same thing in another make, period or shape is one, and so is what did the same job in the same control, a lever in one model and a switch in another (refinement per [product-development:DEC-014-models-of-a-field]). The difference limits a statement.
 
 Say *the called order* is a row beside *the brewing lever*: it told the barista what to make, was called from the till and called back, and acted on the next cup.
 
 ### 2. Sourced, not found, or does not apply
 
-- **A statement** is a sentence or two, with the sources it cites, all in the product's evidence file, and, where it holds only for some, for which period or kind.
-- **Every part of the account and of a row** holds statements, or one of two marks: *not found*, where no passage kept for the product says it, or *does not apply*, as what a gauge acted on. A part with neither reads *not written yet*, which is no error.
-- **A name can say the purpose:** a "boiler pressure gauge" showed the boiler's pressure.
+- **A statement** is a sentence or two, with the sources it cites, all in the product's evidence file, and, where it holds only for some, for which period or kind; and, where the product has models, the models it is of, or *model not said* where its source names none (refinement per [product-development:DEC-014-models-of-a-field]).
+- **Every part of the account and of a row,** save a row's pieces, how they worked together and its other names (refinement per [product-development:DEC-014-models-of-a-field]), holds statements, or one of two marks: *not found*, where no passage kept for the product says it, or *does not apply*, as what a gauge acted on. A part with neither reads *not written yet*, which is no error. Where the product has models, a mark names its models, so one part may hold a statement of one model and a mark for another (refinement per [product-development:DEC-014-models-of-a-field]).
+- **A name can say the purpose:** a "boiler pressure gauge" showed the boiler's pressure. Only a name a source uses can, never one the guide or the person made (refinement per [product-development:DEC-014-models-of-a-field]).
 - **Where sources disagree,** both statements stand, each with its source.
 - **Where a finding says more than its passage,** it is no source. The part stays *not found*, and a question at the place says what the finding claims, and where. The guide gathers such questions and proposes them as one more part of the exploration, on the person's yes, to bring back the passage.
 - **A guess is never a statement.** It stands as a question at the place, with its reason: "Was the second lever for the steam? It sits by the boiler." Research is given the question without the guess, which would lead the search.
@@ -43,9 +43,9 @@ Say *the called order* is a row beside *the brewing lever*: it told the barista 
 
 - **From the passage, not the finding.** The guide goes through a report's findings, and drafts each statement from the passage its evidence record quotes. Saved reports serve too, with no new search for what their passages say.
 - **The person sees each statement with its passage** before their yes, which may cover a whole place. A passage in another language comes with a translation, marked as the guide's.
-- **The yes says** that each statement follows from its passage, and each row is one thing, never that a source is right.
-- **Changed the same way,** with who and when. A place or a used thing found wrong or double is set aside with why, naming the one that takes its place, where one does.
-- **Committed no earlier than its reports.** A place that names a picture or a source of a report still waiting for the person's second yes waits with it (DEC-010 point 6).
+- **The yes says** that each statement follows from its passage and is of the models it names (refinement per [product-development:DEC-014-models-of-a-field]), and each row is one thing, never that a source is right.
+- **Changed the same way,** with who and when. A place or a used thing, or a model or a tie of one (refinement per [product-development:DEC-014-models-of-a-field]), found wrong or double is set aside with why, naming the one that takes its place, where one does.
+- **Committed no earlier than its reports.** A place that names a picture or a source of a report still waiting for the person's second yes waits with it (DEC-010 point 6). So does a place that names a model, or a used thing at another place, not yet committed (refinement per [product-development:DEC-014-models-of-a-field]).
 
 ### 4. It backs nothing
 
@@ -53,11 +53,11 @@ Nothing rests on a field place, and it moves no support. A fact the design must 
 
 ### 5. What the researcher is asked for
 
-For each thing people used, its findings say what it was for, how it was worked, what it acted on, what showed the effect and what went wrong, as far as sources say, and each evidence record quotes the passage that says it. The researcher gains no tool, its report no key, and it is given nothing more of the product.
+For each thing people used, its findings say what it was for, how it was worked, what it acted on, what showed the effect and what went wrong, as far as sources say, and each evidence record quotes the passage that says it. Each finding names the exact model it is about, as its source does, or says that the source names none. Where a thing was made of parts that each did something, its findings say so for each part, those nobody touched among them (refinement per [product-development:DEC-014-models-of-a-field]). The researcher gains no tool, its report no key, and it is given nothing more of the product.
 
 ### 6. Read on one page
 
-- **A command builds one page of a product's field places,** each opening with its account, then its things, then its questions. On a narrow screen each thing is a card, its parts one under another. *Not found* and both sides of a disagreement stand in the open.
+- **A command builds one page of a product's field places,** each opening with its account, then its things, then its questions, and, where the product has models, the two views of [product-development:DEC-014-models-of-a-field] point 4 (refinement per [product-development:DEC-014-models-of-a-field]). On a narrow screen each thing is a card, its parts one under another. *Not found* and both sides of a disagreement stand in the open.
 - **Said once, at the top:** that the passages are a fetching tool's, copied or summed up, and nobody checked them against their pages. Each statement shows how many sources it has, and opens their passages.
 - **Held to DEC-010 point 6's rules** for the page of pictures: no script, nothing loaded, all words shown as text, with whose they are. A picture stands with its owner, licence and any warning, or says that it is removed or not on this computer.
 - **Where it lies:** in the agent workspace, never in the project. The guide may send it ([product-development:DEC-011-pages-sent]).
@@ -76,7 +76,7 @@ For each thing people used, its findings say what it was for, how it was worked,
 
 ### Not decided here
 
-- Links from the product's elements, shaping points or choices to a used thing, and what flags them. A row keeps its id and all it says in itself, so a link needs no rewrite, and one that flags would rest on the row's fingerprint alone.
+- Links from the product's elements, shaping points or choices to a used thing, and what flags them. A row keeps its id and all it says in itself, save what its pieces say, so a link needs no rewrite, and one that flags would rest on the row's fingerprint and its pieces' (refinement per [product-development:DEC-014-models-of-a-field]).
 - Numbers that show where each thing is in a picture, and a second look at pictures already kept.
 
 ## Implications

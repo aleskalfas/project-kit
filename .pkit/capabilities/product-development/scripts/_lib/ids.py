@@ -25,9 +25,11 @@ and letter, and a short name, `<product>--el-<number>-<name>--vw-<request>-<lett
 both names may change, so its numbers and its letter alone say which view is meant. A field
 picture's id is its report's and its number there, `<report>--pic-<number>` (DEC-010 point 1). A
 field place is numbered and named as a shaping point is, `<product>--fp-<number>-<slug>`, and a used
-thing of it by the place's id and its number there, `<place>--ut-<number>` (DEC-012 point 1). Each
-number of a record has three digits or more, a part's two or more, and the part of an id before its
-number names its numbering. The kinds' names are also the namespaces a reference names. The schemas'
+thing of it by the place's id and its number there, `<place>--ut-<number>` (DEC-012 point 1). A
+product's list of its field's models is `<product>--field-models`, and each model in it is numbered
+and named as a field place is, `<product>--mo-<number>-<slug>` (DEC-014 point 1). Each number of a
+record has three digits or more, a part's two or more, and the part of an id before its number names
+its numbering. The kinds' names are also the namespaces a reference names. The schemas'
 shared shapes hold the same patterns, and a test holds the two equal."""
 
 from __future__ import annotations
@@ -58,11 +60,13 @@ SKETCH_REQUEST_NAMESPACE = "sketch-request"
 SKETCH_NAMESPACE = "sketch"
 VIEW_NAMESPACE = "view"
 FIELD_PLACE_NAMESPACE = "field-place"
+FIELD_MODELS_NAMESPACE = "field-models"
 
 #: How prose names a kind whose namespace is not its name in the capability's words.
 _SPOKEN = {
     CHOICE_NAMESPACE: "product choice",
     EXPERIENCE_NAMESPACE: "intended experience",
+    FIELD_MODELS_NAMESPACE: "list of field models",
     SPLIT_FROM_NAMESPACE: "record of where a product was split from",
     VIEW_NAMESPACE: "kept view",
 }
@@ -85,6 +89,9 @@ FIELD_PLACE_KIND = "fp"
 
 #: What numbers a used thing within its field place (DEC-012 point 1).
 USED_THING_KIND = "ut"
+
+#: What numbers a model within its product's list (DEC-014 point 1).
+MODEL_KIND = "mo"
 
 #: What opens a view's code (DEC-008 point 1).
 VIEW_KIND = "vw"
@@ -161,6 +168,10 @@ _USED_THING = re.compile(
     rf"(?P<place>(?P<product>{SEGMENT})--{FIELD_PLACE_KIND}-[0-9]{{{DIGITS},}}-{SEGMENT})"
     rf"--{USED_THING_KIND}-(?P<number>[0-9]{{{DIGITS},}})\Z"
 )
+_MODEL = re.compile(
+    rf"(?P<product>{SEGMENT})--{MODEL_KIND}-(?P<number>[0-9]{{{DIGITS},}})-{SEGMENT}\Z"
+)
+_FIELD_MODELS = re.compile(rf"(?P<product>{SEGMENT})--{FIELD_MODELS_NAMESPACE}\Z")
 _EXPERIENCE = re.compile(rf"(?P<product>{SEGMENT})--{EXPERIENCE_NAMESPACE}\Z")
 _SPLIT_FROM = re.compile(rf"(?P<product>{SEGMENT})--{SPLIT_FROM_NAMESPACE}\Z")
 _REFERENCE = re.compile(rf"\[(?P<namespace>{SEGMENT}):(?P<id>[a-z0-9-]+)\]\Z")
@@ -201,6 +212,14 @@ class UsedThing:
 
     product: str
     place: str
+    number: int
+
+
+@dataclass(frozen=True)
+class Model:
+    """A model's id read as the product whose list holds it, and its number there."""
+
+    product: str
     number: int
 
 
@@ -443,6 +462,17 @@ def read_used_thing(text: object) -> UsedThing | None:
     return UsedThing(found["product"], found["place"], int(found["number"]))
 
 
+def field_models_id(product: str) -> str:
+    """The id of `product`'s list of its field's models."""
+    return f"{product}--{FIELD_MODELS_NAMESPACE}"
+
+
+def read_model(text: object) -> Model | None:
+    """`text` read as a model's id, or None where it is none."""
+    found = _MODEL.match(text) if isinstance(text, str) else None
+    return Model(found["product"], int(found["number"])) if found is not None else None
+
+
 def experience_id(product: str) -> str:
     """The id of `product`'s intended experience."""
     return f"{product}--{EXPERIENCE_NAMESPACE}"
@@ -451,7 +481,7 @@ def experience_id(product: str) -> str:
 def read_numbered(text: object) -> Numbered | None:
     """`text` read as the id of a numbered record, a principle, one of a product's numbered records,
     a research note, an exploration, a shaping point, a variation, a sketch request, a sketch, a
-    field place, a used thing, an element or a report, or None. A report's numbering is its
+    field place, a used thing, a model, an element or a report, or None. A report's numbering is its
     exploration's id, and its number its part's."""
     if not isinstance(text, str):
         return None
@@ -476,6 +506,9 @@ def read_numbered(text: object) -> Numbered | None:
     used = read_used_thing(text)
     if used is not None:
         return Numbered(numbering_of(used.place, USED_THING_KIND), used.number)
+    model = read_model(text)
+    if model is not None:
+        return Numbered(numbering_of(model.product, MODEL_KIND), model.number)
     return None
 
 
@@ -501,6 +534,9 @@ def named(text: object) -> Named | None:
     kept = read_kept(text)
     if kept is not None:
         return Named(VIEW_NAMESPACE, kept.product)
+    found = _FIELD_MODELS.match(text)
+    if found is not None:
+        return Named(FIELD_MODELS_NAMESPACE, found["product"])
     found = _SPLIT_FROM.match(text)
     if found is not None:
         return Named(SPLIT_FROM_NAMESPACE, found["product"])

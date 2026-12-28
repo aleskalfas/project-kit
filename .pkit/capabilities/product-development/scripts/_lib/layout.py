@@ -19,7 +19,8 @@ sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, i
 `<id>.html`, and each earlier version's, `<id>--v<number>.html`, none of the pages a record (DEC-007
 point 6); each kept view as `<id>.yaml` with its page beside it, `<id>.html`, both renamed with it,
 the page no record (DEC-008 point 3); each field place in its product's folder as `<id>.yaml`
-(DEC-012 point 1); how the product's sketches look, in words,
+(DEC-012 point 1), and the list of its field's models beside them, `<product>--field-models.yaml`
+(DEC-014 point 1); how the product's sketches look, in words,
 `<product>--sketch-style.md`, with a reference drawing beside it, `<product>--sketch-style.html`,
 neither of them a record (DEC-007 point 6); and the ids given, `numbering.yaml`, at the location's
 top. A file is known by the schema it names, and a record by the id written in it, never by its
@@ -94,6 +95,7 @@ SKETCH_REQUEST = f"{CAPABILITY}:sketch-request"
 SKETCH = f"{CAPABILITY}:sketch"
 VIEW = f"{CAPABILITY}:view"
 FIELD_PLACE = f"{CAPABILITY}:field-place"
+FIELD_MODELS = f"{CAPABILITY}:field-models"
 
 #: The schemas of a product's own records, each in the product's folder.
 PRODUCT_SCHEMAS = (
@@ -111,6 +113,7 @@ PRODUCT_SCHEMAS = (
     SKETCH,
     VIEW,
     FIELD_PLACE,
+    FIELD_MODELS,
 )
 
 #: The name of a product's shaping copy, after the product's id (DEC-006 point 8).
@@ -197,6 +200,11 @@ def pictures_yes_path(exploration_rel: str) -> str:
     """Where the person's yes to pictures for the exploration whose file is `exploration_rel` lies:
     beside it, sharing its name."""
     return f"{exploration_rel.removesuffix(SUFFIX)}{PICTURES_YES_SUFFIX}"
+
+
+def evidence_of(location: str, product: str) -> str:
+    """The evidence file of the product `product`."""
+    return f"{product_folder(location, product)}/{EVIDENCE}"
 
 
 def evidence_beside(rel: str) -> str:

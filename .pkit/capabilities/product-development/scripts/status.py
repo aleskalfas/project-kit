@@ -16,14 +16,16 @@ act through it and the studies found to go against its principle, each product c
 rests on and, where it is at risk, the principle uses that put it there, each exploration with how
 many reports answer it and, under it, each report that waits on the person, each picture its reports
 keep that nobody looked at, and each report whose pictures wait for the person's yes to go into the
-project, each field place with its open questions under it, its element tree, each element with its
-mark and what it is for, its open sketch requests, each with its question, what it serves and the
-latest start of a sketcher on it, its sketches, those set aside marked, and apart those saved
-unopened, each with why, its shaping, how many skeleton points and variations it holds and the open
-shaping points of the skeleton and of each variation tried, and each of its records that needs a
-look, with why, its kept views and then its sketches last, in the order to draw them again (DEC-001
-point 5; DEC-002 points 7 to 11; DEC-003 point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points
-3, 5 and 6; DEC-008 point 7; DEC-010 point 6); read-only."""
+project, each field place with its open questions under it, the models of its field, how much is
+known of each compared one, and the statements, marks and field pictures nobody was asked about,
+which model they are of, its element tree, each element with its mark and what it is for, its open
+sketch requests, each with its question, what it serves and the latest start of a sketcher on it,
+its sketches, those set aside marked, and apart those saved unopened, each with why, its shaping,
+how many skeleton points and variations it holds and the open shaping points of the skeleton and of
+each variation tried, and each of its records that needs a look, with why, its kept views and then
+its sketches last, in the order to draw them again (DEC-001 point 5; DEC-002 points 7 to 11; DEC-003
+point 3; DEC-005 point 3; DEC-006 point 7; DEC-007 points 3, 5 and 6; DEC-008 point 7; DEC-010 point
+6; DEC-014 points 2 and 4); read-only."""
 
 from __future__ import annotations
 
@@ -34,11 +36,15 @@ from datetime import date
 from _lib import (
     acting,
     element_lines,
+    field_comparison,
+    field_model_lines,
+    field_models,
     field_picture_lines,
     field_place_lines,
     field_places,
     ids,
     looks,
+    picture_models,
     project_picture_lines,
     record_lines,
     shaping_lines,
@@ -54,7 +60,7 @@ def parser() -> argparse.ArgumentParser:
         prog="pkit product status",
         description="List the principles and the products, with their support, the research "
         "notes and reports waiting on you, the product choices at risk, the open questions of each "
-        "field place, the open shaping points, "
+        "field place, what waits for you to say which model it is of, the open shaping points, "
         "the element trees, the open sketch requests, the sketches, those saved unopened among "
         "them, and what needs a look. Read-only.",
     )
@@ -88,8 +94,9 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     each principle use with its support, each product choice with what it rests on and whether it is
     at risk, each exploration with how many reports answer it and, under it, each waiting report,
     each kept picture nobody looked at and each report whose pictures wait for the person's yes,
-    each field place with its open questions, its element tree, its open sketch requests, its
-    sketches, those saved unopened again apart, its shaping, and each record that needs a look."""
+    each field place with its open questions, the models of its field, its element tree, its open
+    sketch requests, its sketches, those saved unopened again apart, its shaping, and each record
+    that needs a look."""
     stated = ids.experience_id(product) in held.of_kind(ids.EXPERIENCE_NAMESPACE)
     qualities = held.of_product(product, ids.QUALITY_NAMESPACE)
     factors = held.of_product(product, ids.FACTOR_NAMESPACE)
@@ -121,8 +128,15 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
             ctx.say(line)
         for line in project_picture_lines.waiting(held, exploration_id, "      "):
             ctx.say(line)
-    for line in field_place_lines.status_lines(
-        field_places.of_product(ctx.root, held, product), "    "
+    places = field_places.of_product(ctx.root, held, product)
+    for line in field_place_lines.status_lines(places, "    "):
+        ctx.say(line)
+    models = field_models.of_product(ctx.root, held, product)
+    for line in field_model_lines.status_lines(
+        field_comparison.of(held, models, places),
+        places,
+        picture_models.unasked(held, models, product),
+        "    ",
     ):
         ctx.say(line)
     for line in element_lines.status_lines(held, product, "    "):

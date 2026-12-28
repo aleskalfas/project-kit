@@ -12,7 +12,7 @@ from _lib.model import Holdings
 def lines(held: Holdings, product: str, place: FieldPlace) -> list[str]:
     """What to say of each report of `product` that `place`, one of its field places, waits
     with."""
-    cited = {source.slug for said in place.statements for source in said.sources}
+    cited = {source.slug for each in place.cites for source in each.sources}
     named = {
         read.report
         for thing in place.used_things

@@ -120,7 +120,7 @@ def test_the_schema_refuses_what_a_place_may_not_hold(
         ("/used-things/0/field-pictures/0/picture", f"{REPORT}--pic-009", "refers"),
         ("/used-things/0/field-pictures/0/picture", BAR.replace(PRODUCT, FOREIGN, 1), "product"),
         ("/used-things/0/field-pictures/0/things/0", "steam tap", "refers"),
-        ("/account/steps/1/used-things/0", 9, "refers"),
+        ("/account/steps/1/used-things/0", f"{PLACE}--ut-009", "refers"),
         ("/used-things/3/states/1/replaced-by", f"{PLACE}--ut-009", "refers"),
         ("/used-things/3/states/1/replaced-by", f"{OTHER_PLACE}--ut-001", "refers"),
         ("/used-things/3/states/1/replaced-by", LEVER.replace(PRODUCT, FOREIGN, 1), "product"),
@@ -133,7 +133,7 @@ def test_the_check_names_each_thing_a_place_names_that_is_not_there(
 ) -> None:
     place = _put(data(), pointer, value)
     if pointer == "/used-things/2/number":
-        place["account"]["steps"][0]["used-things"] = [1]
+        place["account"]["steps"][0]["used-things"] = [LEVER]
     lay(here, place)
     assert errors(here) == [(label, f"{PLACE_FILE}#{pointer}")]
 
@@ -214,7 +214,7 @@ def test_show_gives_each_statement_beside_the_passage_it_rests_on(here: World) -
         'barista-memoir: "We held the lever down until the cup was full, then pushed it up by '
         'hand." (Barista memoir https://cafe.example/barista-memoir, read on 2026-12-10'
     )
-    assert _after(out, "step 2, with 1 Brewing lever:", 1) == [
+    assert _after(out, f"step 2, with {LEVER} Brewing lever:", 1) == [
         "- The barista pulled the lever down."
     ]
 
@@ -252,7 +252,7 @@ def test_show_says_who_said_yes_to_what_and_when_and_what_took_a_things_place(he
 
 
 def test_show_names_the_things_in_a_picture_that_are_the_used_thing(here: World) -> None:
-    assert _after(ok(here, "show", LEVER), "field pictures that show it:", 1) == [
+    assert _after(ok(here, "show", LEVER), "pictures of the real thing:", 1) == [
         f"{BAR}: brewing lever"
     ]
 

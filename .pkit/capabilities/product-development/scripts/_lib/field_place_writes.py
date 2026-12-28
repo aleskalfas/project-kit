@@ -1,7 +1,8 @@
-"""What a person's draft makes of a field place (product-development DEC-012 points 1 to 3): the
-place as it would stand, new or changed, with a number for each new used thing that was never given
-before, and who says yes and when kept with each part written anew. It decides over the files read,
-and leaves the asking and the writing to the commands."""
+"""What a person's draft makes of a field place (product-development DEC-012 points 1 to 3; DEC-014
+point 3): the place as it would stand, new or changed, with a number for each new used thing that
+was never given before, each used thing it names by its id, and who says yes and when kept with each
+part written anew. It decides over the files read, and leaves the asking and the writing to the
+commands."""
 
 from __future__ import annotations
 
@@ -10,6 +11,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from _lib import (
+    field_models,
+    field_place_repeats,
     field_places,
     ids,
     layout,
@@ -19,7 +22,9 @@ from _lib import (
     shaping_writes,
 )
 from _lib.acting import Context
-from _lib.field_place_document import Answered, AnswerPart, Document, Dropped, Named, Thing
+from _lib.field_models import FieldModels
+from _lib.field_place_document import Answered, AnswerPart, Document, Dropped, Thing
+from _lib.field_place_repeats import Repeat
 from _lib.field_places import FieldPlace, Part, Statement, Step, UsedThing
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping
@@ -43,14 +48,17 @@ class AnswerStands:
 @dataclass(frozen=True)
 class Planned:
     """A field place as a draft would leave it: its product, its file, the place read before and
-    after, None before for a new one, and, for each question it answers, by its number, where the
-    answer stands."""
+    after, None before for a new one; for each question it answers, by its number, where the answer
+    stands; the models of the product's field; and what a used thing it writes and a piece of it
+    seem to say alike."""
 
     product: str
     record: Record
     before: FieldPlace | None
     after: FieldPlace
     answers: Mapping[int, tuple[AnswerStands, ...]]
+    models: FieldModels
+    repeats: tuple[Repeat, ...]
 
 
 def new(
@@ -110,7 +118,7 @@ def _filled(
     started = str(data["id"]) not in held.of_kind(ids.FIELD_PLACE_NAMESPACE)
     things, numbers = _things(ctx, held, data, document.things)
     account = {
-        key: _steps(part, things) if key == field_places.STEPS else part
+        key: _steps(held, str(data["id"]), part, things) if key == field_places.STEPS else part
         for key, part in document.account.items()
     }
     questions = _questions(ctx, data, document)
@@ -143,27 +151,64 @@ def _things(
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """The used things of the place `data` with those `drafted` changed or added, and the highest
     number given, by their numbering, where one was added."""
+    place_id = str(data["id"])
     things = [dict(as_mapping(each)) for each in as_list(data.get(field_places.USED_THINGS))]
-    own = ids.numbering_of(str(data["id"]), ids.USED_THING_KIND)
+    stood = len(things)
+    own = ids.numbering_of(place_id, ids.USED_THING_KIND)
     following = numbering.next_number(numbering.kept(held), held.numbered(), own)
     given: dict[str, int] = {}
+    placed: list[tuple[int, Thing]] = []
     for thing in drafted:
-        written = {
-            **({field_places.NAME: thing.name} if thing.name is not None else {}),
-            **thing.parts,
-        }
-        if thing.number is None:
-            given[own] = following
-            started = shaping_writes.stamped(ctx, {shaping.STATE: ACTIVE})
-            things.append(
-                {field_places.NUMBER: following, **written, field_places.STATES: [started]}
-            )
-            following += 1
+        if thing.number is not None:
+            placed.append((_place_of(things, thing.number), thing))
             continue
-        at = _place_of(things, thing.number)
-        differs = [key for key, part in written.items() if things[at].get(key) != part]
-        things[at] = _with_history(ctx, {**things[at], **written}, differs)
+        given[own] = following
+        started = shaping_writes.stamped(ctx, {shaping.STATE: ACTIVE})
+        placed.append((len(things), thing))
+        things.append({field_places.NUMBER: following, field_places.STATES: [started]})
+        following += 1
+    named = _named_anew(things, placed)
+    for at, thing in placed:
+        parts = dict(thing.parts)
+        if field_places.PIECES in parts:
+            where = f"what `{named[at].get(field_places.NAME)}` was made of"
+            pieces = [
+                _used(held, place_id, named, each, where) for each in parts[field_places.PIECES]
+            ]
+            parts[field_places.PIECES] = list(dict.fromkeys(pieces))
+        if thing.name is not None:
+            parts = {field_places.NAME: thing.name, **parts}
+        things[at] = _written(ctx, things[at], parts, started=at >= stood)
     return things, given
+
+
+def _named_anew(
+    things: Sequence[Mapping[str, Any]], placed: Iterable[tuple[int, Thing]]
+) -> list[dict[str, Any]]:
+    """`things`, each of those `placed` among them by the name the draft gives it, so that a piece
+    may be named by the name of a used thing written after it."""
+    named = [dict(each) for each in things]
+    for at, thing in placed:
+        if thing.name is not None:
+            named[at][field_places.NAME] = thing.name
+    return named
+
+
+def _written(
+    ctx: Context, thing: Mapping[str, Any], parts: Mapping[str, Any], *, started: bool
+) -> dict[str, Any]:
+    """The used thing `thing` with its `parts` written anew, one that is an empty list taken away. A
+    thing `started` by the draft keeps no history of its first words. Raises Refused where it would
+    say how its pieces worked together and have none."""
+    after = {key: part for key, part in {**thing, **parts}.items() if parts.get(key) != []}
+    if field_places.WORKED_TOGETHER in after and field_places.PIECES not in after:
+        raise Refused(
+            f"`{after.get(field_places.NAME)}` says how its pieces worked together, and names "
+            f"none: give its `{field_places.PIECES}`, or take the explanation out, "
+            f"`{field_places.WORKED_TOGETHER}: []`"
+        )
+    differs = [key for key in parts if after.get(key) != thing.get(key)]
+    return after if started else _with_history(ctx, after, differs)
 
 
 def _place_of(things: Sequence[Mapping[str, Any]], number: int) -> int:
@@ -178,26 +223,44 @@ def _place_of(things: Sequence[Mapping[str, Any]], number: int) -> int:
     raise Refused(f"the place holds no used thing {number}: a new one takes no `number`")
 
 
-def _steps(part: Any, things: Sequence[Mapping[str, Any]]) -> Any:
-    """How the work ran, `part`, a mark or its steps, each used thing a step names by the number it
-    has among `things`."""
+def _steps(held: Holdings, place_id: str, part: Any, things: Sequence[Mapping[str, Any]]) -> Any:
+    """How the work ran at the place `place_id`, `part`, a mark or its steps, each used thing a step
+    names, among `things` or at another place, by its id."""
     if isinstance(part, str):
         return part
     steps: list[dict[str, Any]] = []
     for order, step in enumerate(part, 1):
         named = step.get(field_places.USED_THINGS, [])
         where = f"step {order} of how the work ran"
-        numbers = list(dict.fromkeys(_numbered(things, each, where) for each in named))
-        steps.append({**step, **({field_places.USED_THINGS: numbers} if numbers else {})})
+        used = list(dict.fromkeys(_used(held, place_id, things, each, where) for each in named))
+        steps.append({**step, **({field_places.USED_THINGS: used} if used else {})})
     return steps
 
 
-def _numbered(things: Sequence[Mapping[str, Any]], named: Named, where: str) -> int:
-    """The number of the used thing `named`, by its number or its name, among those of `things` in
-    use. Raises Refused, saying `where` it is named, where none is it, or more than one has the
-    name."""
-    key = field_places.NUMBER if isinstance(named, int) else field_places.NAME
-    found = [each for each in things if each.get(key) == named]
+def _used(
+    held: Holdings, place_id: str, things: Sequence[Mapping[str, Any]], named: str, where: str
+) -> str:
+    """The id of the used thing `named`, by its id or its name, among the `things` of the place
+    `place_id`, or, by its id, at another place. Raises Refused as `_numbered` does."""
+    used = ids.read_used_thing(named)
+    if used is None or used.place == place_id:
+        return ids.used_thing_id(place_id, _numbered(things, named, where))
+    record = held.of_kind(ids.FIELD_PLACE_NAMESPACE).get(used.place)
+    if record is None:
+        raise Refused(f"{where} names the used thing `{named}`, and no field place `{used.place}`")
+    if _aside(record.data):
+        raise Refused(f"{where} names the used thing `{named}`, whose place is set aside")
+    others = [as_mapping(each) for each in as_list(record.data.get(field_places.USED_THINGS))]
+    return ids.used_thing_id(used.place, _numbered(others, named, where))
+
+
+def _numbered(things: Sequence[Mapping[str, Any]], named: str, where: str) -> int:
+    """The number of the used thing `named`, by its id or its name, among those of `things`, one
+    place's, in use. Raises Refused, saying `where` it is named, where none is it, or more than one
+    has the name."""
+    used = ids.read_used_thing(named)
+    key, wanted = (field_places.NAME, named) if used is None else (field_places.NUMBER, used.number)
+    found = [each for each in things if each.get(key) == wanted]
     in_use = [each[field_places.NUMBER] for each in found if not _aside(each)]
     if len(in_use) == 1:
         return in_use[0]
@@ -266,7 +329,16 @@ def _planned(
     }
     named = ids.named(after.id)
     assert named is not None and named.product is not None
-    return Planned(named.product, record, before, after, answers)
+    others = field_places.of_product(files.root, held, named.product)
+    return Planned(
+        product=named.product,
+        record=record,
+        before=before,
+        after=after,
+        answers=answers,
+        models=field_models.of_product(files.root, held, named.product),
+        repeats=field_place_repeats.found(before, after, others),
+    )
 
 
 def _stands(
@@ -278,7 +350,11 @@ def _stands(
     if named.thing is None:
         part = next(each for each in after.account.parts if each.key == named.part)
     else:
-        number = _numbered(things, named.thing, f"the answer of question {question}")
+        where = f"the answer of question {question}"
+        used = ids.read_used_thing(named.thing)
+        if used is not None and used.place != after.id:
+            raise Refused(f"{where} is to stand at `{named.thing}`, which is at another place")
+        number = _numbered(things, named.thing, where)
         thing = next(each for each in after.used_things if each.number == number)
         part = thing.parts[named.part]
     if not part.holds:

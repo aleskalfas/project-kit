@@ -159,7 +159,7 @@ def test_a_draft_shows_the_whole_place_and_writes_nothing_of_the_product(bare: W
     lines = said(done.out)
     assert "what it passed on to other places: not found" in lines
     assert "what it received from other places: not written yet" in lines
-    assert "field pictures that show it: does not apply" in lines
+    assert "pictures of the real thing: does not apply" in lines
     assert "- It pressed the water through the coffee.  (holds for: Machines with a spring)" in (
         lines
     )
@@ -179,7 +179,7 @@ def test_the_yes_writes_the_place_shown_with_who_and_when_and_breaks_nothing(bar
     place = read(bare.root, PLACE_FILE)
     [order, lever] = place["used-things"]
     assert (order["number"], lever["number"]) == (1, 2)
-    assert place["account"]["steps"][0]["used-things"] == [2]
+    assert place["account"]["steps"][0]["used-things"] == [f"{PLACE}--ut-002"]
     assert place["account"]["purpose"] == [MADE]
     assert place["questions"][1]["claimed"]["report"] == f"[research-note:{REPORT}]"
     for each in (place, order, lever, *place["questions"]):
@@ -477,8 +477,8 @@ def test_a_question_is_dropped_with_why_and_a_new_one_kept_after_it(here: World)
     [
         ({"number": 1, "answered-in": [{"part": "passed-on"}]}, "holds no statement"),
         (
-            {"number": 1, "answered-in": [{"part": "purpose", "used-thing": 4}]},
-            "`4`, which is set aside",
+            {"number": 1, "answered-in": [{"part": "purpose", "used-thing": HANDLE}]},
+            f"`{HANDLE}`, which is set aside",
         ),
         ({"number": 1, "answered-in": [{"part": "history"}]}, "names no `part`"),
         ({"number": 1, "answered-in": []}, "no list of one or more"),

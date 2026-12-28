@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "field-models.schema.json",
+  "x-pkit-entry-id": "/id",
+  "title": "The models of a product's field — product-development capability",
+  "description": "Formal shape of `<location>/products/<product>/<product>--field-models.yaml` (product-development DEC-014 point 1): the models the field a product draws on knows, one list for the product. Each is a type of thing, a group of types, one single thing, or a device built into others, with whether the person chose it to be compared, its ties to others, each with its sources, and its states. A tie leads from the model that holds it: it is one of the model named, or was built into it. What is known of a model is shown across one tie, never two. One set aside is read as the one that takes its place. What the person said yes to keeps who and the moment. It backs nothing, and nothing rests on it (point 5). That a source, a model named and a tie named are there, that they are the product's own, that no two models and no two ties of one model share a number, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `field-models` namespace, each list one entry named by its `id`; its models are named by their ids alone. Companion per COR-018.",
+  "type": "object",
+  "required": [
+    "pkit_schema",
+    "schema_version",
+    "id",
+    "models"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "pkit_schema": {
+      "description": "The schema that binds this file (COR-023): `product-development:field-models`.",
+      "const": "product-development:field-models"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "The list's id, its product's and `field-models`, such as `cafe--field-models`. A product keeps one list.",
+      "$ref": "product-shapes.schema.json#/$defs/field-models-id"
+    },
+    "models": {
+      "description": "The models, in the order they were written, those set aside among them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/model"
+      }
+    }
+  },
+  "$defs": {
+    "model": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "compared",
+        "states"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "The model's id, which is never given again.",
+          "$ref": "product-shapes.schema.json#/$defs/model-id"
+        },
+        "name": {
+          "description": "The model's name, such as Faema E61. It may change, and the slug stays.",
+          "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "kind": {
+          "description": "What it is: a `type`, such as the Faema E61; a `group` of types, such as lever machines; one `single` thing, such as the E61 in a museum; or a `device` built into others, such as a brewing group.",
+          "enum": [
+            "type",
+            "group",
+            "single",
+            "device"
+          ]
+        },
+        "compared": {
+          "description": "Whether the person chose it to stand beside the others where a control is compared.",
+          "type": "boolean"
+        },
+        "ties": {
+          "description": "Its ties to other models, in the order they were written, those set aside among them.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/tie"
+          }
+        },
+        "states": {
+          "description": "Its states, in the order they were set; the latest is its state.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "description": "Active: written, on the person's yes.",
+                "type": "object",
+                "required": [
+                  "state",
+                  "by",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "const": "active"
+                  },
+                  "by": {
+                    "description": "Who said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/person"
+                  },
+                  "at": {
+                    "description": "The moment they said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/moment"
+                  }
+                }
+              },
+              {
+                "description": "Set aside, found wrong or double. It stays, and is read as the one that takes its place; where none does, what names it stands with what is of models not compared.",
+                "type": "object",
+                "required": [
+                  "state",
+                  "why",
+                  "by",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "const": "set-aside"
+                  },
+                  "replaced-by": {
+                    "description": "The model that takes its place, by its id; left out where none does.",
+                    "$ref": "product-shapes.schema.json#/$defs/model-id"
+                  },
+                  "why": {
+                    "description": "Why it is set aside.",
+                    "$ref": "product-shapes.schema.json#/$defs/text"
+                  },
+                  "by": {
+                    "description": "Who said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/person"
+                  },
+                  "at": {
+                    "description": "The moment they said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/moment"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "history": {
+          "description": "Each later yes to its name, its kind or whether it is compared, in order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "changed",
+              "by",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "changed": {
+                "description": "What the yes wrote anew.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "name",
+                    "kind",
+                    "compared"
+                  ]
+                }
+              },
+              "by": {
+                "description": "Who said yes.",
+                "$ref": "product-shapes.schema.json#/$defs/person"
+              },
+              "at": {
+                "description": "The moment they said yes.",
+                "$ref": "product-shapes.schema.json#/$defs/moment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "tie": {
+      "type": "object",
+      "required": [
+        "number",
+        "tie",
+        "model",
+        "sources",
+        "states"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "description": "Its number among its model's ties, by which it is told.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "tie": {
+          "description": "Which tie it is: the model `is-one-of` the one named, as the E61 in a museum is one of the Faema E61, or, for a device, `was-built-into` it.",
+          "enum": [
+            "is-one-of",
+            "was-built-into"
+          ]
+        },
+        "model": {
+          "description": "The other model, by its id.",
+          "$ref": "product-shapes.schema.json#/$defs/model-id"
+        },
+        "sources": {
+          "description": "The sources that say so, each by the slug of its record in the product's evidence file, whose excerpt is the passage.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/study-slug"
+          }
+        },
+        "states": {
+          "description": "Its states, in the order they were set; the latest is its state.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "description": "Active: written, on the person's yes.",
+                "type": "object",
+                "required": [
+                  "state",
+                  "by",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "const": "active"
+                  },
+                  "by": {
+                    "description": "Who said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/person"
+                  },
+                  "at": {
+                    "description": "The moment they said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/moment"
+                  }
+                }
+              },
+              {
+                "description": "Set aside, found wrong or double. Nothing is shown across it any more.",
+                "type": "object",
+                "required": [
+                  "state",
+                  "why",
+                  "by",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "state": {
+                    "const": "set-aside"
+                  },
+                  "replaced-by": {
+                    "description": "The tie of the same model that takes its place, by its number; left out where none does.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "why": {
+                    "description": "Why it is set aside.",
+                    "$ref": "product-shapes.schema.json#/$defs/text"
+                  },
+                  "by": {
+                    "description": "Who said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/person"
+                  },
+                  "at": {
+                    "description": "The moment they said so.",
+                    "$ref": "product-shapes.schema.json#/$defs/moment"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

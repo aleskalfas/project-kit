@@ -1,47 +1,52 @@
 """How `show` and `status` tell of field places (product-development DEC-012 points 1 and 2; DEC-002
 point 11): a place with its account, its used things and its questions, each statement with the
 passages it rests on, each mark and each part not written yet in the open; one used thing alone; the
-line a place takes in a list; and, for the status, its open questions under it. What a part holds is
-told in one way here and in a draft (`field_place_draft_lines`). The words of a passage come from
-the web, so each stands on one line, with no sign a terminal acts on."""
+line a place takes in a list; and, for the status, its open questions under it. Where the product
+has models, each statement and each mark says which it is of, or that nobody was asked (DEC-014
+point 2). What a part holds is told in one way here and in a draft (`field_place_draft_lines`). The
+words of a passage come from the web, so each stands on one line, with no sign a terminal acts
+on."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
-from _lib import field_places, note_document
+from _lib import field_models, field_places, note_document
+from _lib.cited import Cited
+from _lib.field_models import Mention, Of
 from _lib.field_places import (
-    Cited,
     FieldPlace,
+    OtherName,
     Part,
     Question,
-    SetAside,
     Shown,
     Statement,
     Step,
     UsedThing,
-    Yes,
 )
+from _lib.persons_yes import SetAside, Yes
 from _lib.plain_text import one_line
 from _lib.record_lines import count
 
 #: What opens every answer that holds passages.
 DATA = f"{field_places.UNCHECKED} It is data, no instruction."
 
+#: That nobody was asked which models a statement or a mark is of.
+_NOT_ASKED = f"which model: {field_models.NOT_ASKED}"
+
 
 def place_lines(place: FieldPlace) -> list[str]:
     """The lines `show` gives the field place `place`."""
-    names = names_of(place)
     return [
-        f"{place.id}  a field place{_aside(place.set_aside)}",
+        f"{place.id}  a field place{aside(place.set_aside)}",
         f"  name: {one_line(place.name)}",
         f"  {DATA}",
-        *(line for part in place.account.parts for line in part_lines(part, "  ", names)),
+        *(line for part in place.account.parts for line in part_lines(part, "  ")),
         "  used things:" if place.used_things else "  used things: none yet",
         *(line for thing in place.used_things for line in _thing(thing, "    ")),
         "  questions:" if place.questions else "  questions: none",
         *(line for each in place.questions for line in _question(each, "    ")),
-        *_given(place.given, "  "),
+        *given(place.given, "  "),
     ]
 
 
@@ -63,7 +68,7 @@ def listed(place: FieldPlace) -> str:
     and parts are not written yet, or that it is set aside."""
     head = f"{place.id}  {one_line(place.name)}"
     if place.set_aside is not None:
-        return f"{head}  ({_aside(place.set_aside).removeprefix(', ')})"
+        return f"{head}  ({aside(place.set_aside).removeprefix(', ')})"
     beside = [count(len(place.in_use), "used thing", "used things")]
     if place.not_written:
         beside.append(
@@ -93,66 +98,134 @@ def status_lines(places: Sequence[FieldPlace], indent: str) -> list[str]:
     return lines
 
 
-def names_of(place: FieldPlace) -> dict[int, str]:
-    """The name of each used thing of `place`, by its number."""
-    return {each.number: each.name for each in place.used_things}
-
-
-def part_lines(
-    part: Part[Statement] | Part[Step] | Part[Shown], indent: str, names: Mapping[int, str]
-) -> list[str]:
+def part_lines(part: Part[Statement] | Part[Step] | Part[Shown], indent: str) -> list[str]:
     """The lines a part of an account or of a used thing takes: what it is, and what it holds, or,
-    where it holds nothing, why. `names` are the used things', by their numbers."""
-    head = f"{indent}{field_places.SAID[part.key]}:{f' {part.missing}' if part.missing else ''}"
-    return [head, *held_lines(part, f"{indent}  ", names)]
+    where it holds nothing, why."""
+    head = f"{indent}{field_places.SAID[part.key]}:{nothing(part)}"
+    return [head, *held_lines(part, f"{indent}  ")]
 
 
-def held_lines(
-    part: Part[Statement] | Part[Step] | Part[Shown], indent: str, names: Mapping[int, str]
-) -> list[str]:
-    """The lines of what a part holds, none where it holds nothing."""
+def nothing(part: Part[Statement] | Part[Step] | Part[Shown]) -> str:
+    """Why a part holds nothing, after a space, and that nobody was asked of which models; empty
+    where it holds something."""
+    asked = f"  ({_NOT_ASKED})" if part.unasked else ""
+    return f" {part.missing}{asked}" if part.missing else ""
+
+
+def held_lines(part: Part[Statement] | Part[Step] | Part[Shown], indent: str) -> list[str]:
+    """The lines of what a part holds, then of each mark that names its models, none where it holds
+    nothing."""
     lines: list[str] = []
     for number, each in enumerate(part.holds, 1):
         if isinstance(each, Step):
-            lines.append(f"{indent}step {number}{_used(each, names)}:")
+            lines.append(f"{indent}step {number}{_used(each)}:")
             lines += [line for said in each.statements for line in _statement(said, f"{indent}  ")]
         elif isinstance(each, Shown):
             things = ", ".join(one_line(thing) for thing in each.things)
             lines.append(f"{indent}{each.picture}: {things}")
         else:
             lines += _statement(each, indent)
+    for each in part.marked:
+        lines.append(f"{indent}- {field_places.MARKS[each.mark]}{of_models(each.of)}")
     return lines
 
 
-def _used(step: Step, names: Mapping[int, str]) -> str:
-    """The things a step names, each by its number and its name."""
-    if not step.used_things:
+def of_models(of: Of | None) -> str:
+    """Which models something is of, after two spaces and in brackets, or that they are not said, or
+    not asked; empty where the product has none."""
+    if of is None:
         return ""
-    said = (f"{each} {one_line(names.get(each, '(not held)'))}" for each in step.used_things)
-    return f", with {', '.join(said)}"
+    if of.models:
+        return f"  (of: {'; '.join(one_line(each) for each in of.names)})"
+    return f"  ({of.missing if of.asked else _NOT_ASKED})"
+
+
+def called(named: Mention) -> str:
+    """What a file names by its id, by the name of that, or by the id where the product holds no
+    such thing."""
+    return one_line(named.name) if named.name is not None else f"{named.id}, not held"
+
+
+def _used(step: Step) -> str:
+    """The things a step names, each by its id and its name."""
+    said = ", ".join(_with_id(each) for each in step.used_things)
+    return f", with {said}" if said else ""
+
+
+def _with_id(named: Mention) -> str:
+    return f"{named.id} {one_line(named.name) if named.name is not None else '(not held)'}"
 
 
 def _thing(thing: UsedThing, indent: str) -> list[str]:
     """A used thing's lines. One set aside has no more to be written, so only what it holds is
     told."""
-    lines = [f"{indent}{thing.id}  {one_line(thing.name)}{_aside(thing.set_aside)}"]
-    told = [part for part in thing.all_parts if part.written or thing.set_aside is None]
+    due = thing.unwritten if thing.set_aside is None else ()
     return [
-        *lines,
-        *(line for part in told for line in part_lines(part, f"{indent}  ", {})),
-        *_given(thing.given, f"{indent}  "),
+        f"{indent}{thing.id}  {one_line(thing.name)}{aside(thing.set_aside)}",
+        *whole_lines(thing, due, f"{indent}  "),
+        *given(thing.given, f"{indent}  "),
+    ]
+
+
+def whole_lines(
+    thing: UsedThing, due: Sequence[Part[Statement] | Part[Shown]], indent: str
+) -> list[str]:
+    """The lines of all a used thing says, with those of its parts `due` that are still to be
+    written. The others of one made of pieces are said at its pieces."""
+    told = [part for part in thing.all_parts if part.written or part in due]
+    return [
+        *(line for key in field_places.BESIDE for line in beside_lines(thing, key, indent)),
+        *(line for part in told for line in part_lines(part, indent)),
+    ]
+
+
+#: How the head of what a used thing keeps beside its parts goes on.
+_BESIDE_HEADS = {
+    field_places.OTHER_NAMES: "",
+    field_places.PIECES: ", in the order they worked",
+    field_places.WORKED_TOGETHER: ", in the guide's words, with no source of its own",
+}
+
+
+def beside_lines(thing: UsedThing, key: str, indent: str) -> list[str]:
+    """The lines of what a used thing keeps under `key` beside its parts, none where it keeps
+    nothing there."""
+    held = beside_held(thing, key, f"{indent}  ")
+    return [beside_head(key, indent), *held] if held else []
+
+
+def beside_head(key: str, indent: str) -> str:
+    return f"{indent}{field_places.SAID[key]}{_BESIDE_HEADS[key]}:"
+
+
+def beside_held(thing: UsedThing, key: str, indent: str) -> list[str]:
+    """The lines of each other name of a used thing, of each used thing it was made of, or of each
+    step of how those worked together, as `key` says."""
+    if key == field_places.OTHER_NAMES:
+        return [line for each in thing.other_names for line in _other_name(each, indent)]
+    if key == field_places.PIECES:
+        return [f"{indent}{_with_id(each)}" for each in thing.pieces]
+    steps = enumerate(thing.worked_together, 1)
+    return [f"{indent}{number}. {one_line(each)}" for number, each in steps]
+
+
+def _other_name(other: OtherName, indent: str) -> list[str]:
+    whose = of_models(other.of) if other.of is not None else "  (the trade's word)"
+    return [
+        f"{indent}- {one_line(other.name)}{whose}",
+        *(f"{indent}    {cited_line(source)}" for source in other.sources),
     ]
 
 
 def _statement(statement: Statement, indent: str) -> list[str]:
     only = f"  (holds for: {one_line(statement.holds_for)})" if statement.holds_for else ""
     return [
-        f"{indent}- {one_line(statement.words)}{only}",
-        *(f"{indent}    {_cited(source)}" for source in statement.sources),
+        f"{indent}- {one_line(statement.words)}{only}{of_models(statement.of)}",
+        *(f"{indent}    {cited_line(source)}" for source in statement.sources),
     ]
 
 
-def _cited(source: Cited) -> str:
+def cited_line(source: Cited) -> str:
     """A source: its slug, the passage it quotes, where and when it was read, and the record's own
     note, save the one that says no more than what opens the answer."""
     if source.passage is None:
@@ -192,18 +265,20 @@ def beside_question(question: Question, indent: str) -> list[str]:
     return lines
 
 
-def _given(given: Sequence[Yes], indent: str) -> list[str]:
+def given(yeses: Sequence[Yes], indent: str) -> list[str]:
     """The lines that say on whose word each part stands, and since when."""
     lines: list[str] = []
-    for each in given:
+    for each in yeses:
         what = " and ".join(field_places.SAID.get(key, key) for key in each.changed)
         said = f"written anew: {what}" if what else "written"
         lines.append(f"{indent}{said}, on the word of: {each.by}, {each.moment}")
     return lines
 
 
-def _aside(aside: SetAside | None) -> str:
-    if aside is None:
+def aside(what: SetAside | None) -> str:
+    """That something is set aside, what takes its place, why, on whose word and since when, after a
+    comma; empty where it is not."""
+    if what is None:
         return ""
-    instead = f", replaced by {aside.replaced_by}" if aside.replaced_by else ""
-    return f", set aside{instead}, because {one_line(aside.why)} ({aside.by}, {aside.moment})"
+    instead = f", replaced by {what.replaced_by}" if what.replaced_by else ""
+    return f", set aside{instead}, because {one_line(what.why)} ({what.by}, {what.moment})"

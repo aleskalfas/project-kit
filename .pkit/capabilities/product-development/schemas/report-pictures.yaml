@@ -10,7 +10,9 @@
 #   title; its own `address`; its `caption`, the page's words; `looked-for`, what the researcher
 #   looked for; `fetched-at`; its `file`, with a digest; its `rights`, the owner and the licence
 #   as named, each `from` the `file`, the `page` or the `person`, with who and the day, an empty
-#   list where nothing names one, which is read as all rights reserved; its `description`, or
+#   list where nothing names one, which is read as all rights reserved; its `models`, which ones it
+#   `shows`, each `from` its `caption`, its `page`, a maker's `plate` the viewer read or the
+#   `person`, or `not-said`, with who said so and the day; its `description`, or
 #   `not-looked-at`, why it has none; `second-look`, where its description is a second look's, who
 #   said yes to it and the day; `in-project`, whether its file lies in the project; and `removed`,
 #   who removed it and the day, where the person did.
@@ -21,8 +23,8 @@
 #   thousandths of it; and the picture `against-caption` and `against-looked-for`, each with why.
 #
 # `pkit product research add` writes it with the report, and `take-in-pictures`,
-# `take-in-descriptions`, `state-rights` and `remove-pictures` beside it change it on the person's
-# word. The body below is the reference instance: valid, the schema's self-test.
+# `take-in-descriptions`, `state-rights`, `state-models` and `remove-pictures` beside it change it
+# on the person's word. The body below is the reference instance: valid, the schema's self-test.
 
 pkit_schema: product-development:report-pictures
 schema_version: 1
@@ -58,6 +60,12 @@ pictures:
           from: person
           by: A. Person
           on: "2026-12-16"
+    models:
+      shows:
+        - model: bike-repair--mo-001-five-pin-connector
+          from: caption
+      by: A. Person
+      on: "2026-12-28"
     description:
       title: Five-pin battery connector with a bent pin
       kind: photograph

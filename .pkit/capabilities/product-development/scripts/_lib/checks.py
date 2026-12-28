@@ -11,7 +11,8 @@ the core only warns of, and an exploration following a report or a lead that doe
 a product's shaping holds broken (`shaping_checks`), what its element tree does (`element_checks`),
 what its sketch requests do (`sketch_request_checks`), what its saved sketches and kept views do,
 whose pages it reads (`sketch_saved_checks`, `kept_view_checks`), what its field pictures do
-(`picture_checks`), and what its field places do (`field_place_checks`); and, as a warning, each
+(`picture_checks`), what its field places do (`field_place_checks`), and what the lists of its
+field's models do (`field_model_checks`); and, as a warning, each
 judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
 product's shaping that differs from what it is generated from, or is missing (`copies`,
 `shaping_copy`). What is at risk, a factor's support and the findings taken against an earlier
@@ -30,6 +31,7 @@ from _lib import (
     copies,
     element_checks,
     elements,
+    field_model_checks,
     field_place_checks,
     field_places,
     ids,
@@ -69,6 +71,7 @@ _OF_PRODUCT = (
     ids.SPLIT_FROM_NAMESPACE,
     ids.ELEMENT_NAMESPACE,
     ids.VIEW_NAMESPACE,
+    ids.FIELD_MODELS_NAMESPACE,
 )
 
 #: The kinds that keep some references below their top, each with how all it keeps are read.
@@ -138,6 +141,7 @@ def check(root: Path) -> Report:
     found.extend(picture_checks.findings(root, held, visibility))
     found.extend(kept_view_checks.findings(root, held))
     found.extend(field_place_checks.findings(root, held))
+    found.extend(field_model_checks.findings(root, held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)

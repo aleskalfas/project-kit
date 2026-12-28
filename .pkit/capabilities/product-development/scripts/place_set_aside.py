@@ -10,7 +10,9 @@
 person's word, found wrong or double, with why and what takes its place, where something does
 (product-development DEC-012 point 3): a state added after its states before, with who set it aside
 and the moment. It stays, with all it says, its number is never given again, and every reference to
-it resolves. A step that names a used thing set aside still does, and the command names each.
+it resolves. A step that names a used thing set aside still does, at whatever place, and so does a
+used thing that is made of it (DEC-014 point 3), and the command names each. It says too where the
+place waits to be committed, as `place write` does.
 
 Refused for a place or a used thing the location does not hold, one set aside already, a used thing
 of a place set aside, and a replacement of another kind or another product, the thing itself, one
@@ -26,6 +28,8 @@ from typing import Any
 
 from _lib import (
     acting,
+    field_place_commits,
+    field_place_namers,
     field_place_waiting,
     field_places,
     ids,
@@ -36,6 +40,7 @@ from _lib import (
 )
 from _lib.acting import Context
 from _lib.field_places import FieldPlace, UsedThing
+from _lib.model import Record
 from _lib.reading import as_list
 from _lib.recording import Acted
 from _lib.shaping_writes import quoted
@@ -78,10 +83,17 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         _in_use(place, thing)
         instead = _instead(ctx, acted, thing, args.replaced_by)
         entry = {shaping.STATE: field_places.SET_ASIDE, **instead, shaping.WHY: why}
-        acted.files.put(acted.record.rel, _with_state(ctx, acted, thing, entry))
+        data = _with_state(ctx, acted, thing, entry)
+        acted.files.put(acted.record.rel, data)
+        after = field_places.read(ctx.root, acted.held, Record(acted.record.rel, data))
+        waits = [
+            *field_place_waiting.lines(acted.held, acted.product, after),
+            *field_place_commits.lines(ctx.root, acted.held, acted.product, after),
+        ]
         name = thing.name if thing is not None else place.name
         by = f", replaced by `{args.replaced_by}`" if args.replaced_by else ""
-        still = _still_named(place, thing)
+        places = field_places.of_product(ctx.root, acted.held, acted.product)
+        still = "".join(f" {each}" for each in field_place_namers.lines(places, place, thing))
         acting.act(
             ctx,
             acted.files,
@@ -90,7 +102,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             f"{quoted(why)}?{still}",
             decided=args.person_decided,
         )
-        for line in field_place_waiting.lines(acted.held, acted.product, place):
+        for line in waits:
             ctx.say(line)
 
 
@@ -152,24 +164,6 @@ def _with_state(
         for each in as_list(data.get(field_places.USED_THINGS))
     ]
     return {**data, field_places.USED_THINGS: things}
-
-
-def _still_named(place: FieldPlace, thing: UsedThing | None) -> str:
-    """The steps of `place` that name `thing`, after a space, none where none does."""
-    if thing is None:
-        return ""
-    steps = [
-        str(order)
-        for order, step in enumerate(place.account.steps.holds, 1)
-        if thing.number in step.used_things
-    ]
-    if not steps:
-        return ""
-    named = f"Step {steps[0]}" if len(steps) == 1 else f"Steps {', '.join(steps)}"
-    return (
-        f" {named} of how the work ran there still name{'s' if len(steps) == 1 else ''} it, until "
-        f"you write the steps anew."
-    )
 
 
 def main() -> int:

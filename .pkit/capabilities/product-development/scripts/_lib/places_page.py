@@ -1,20 +1,25 @@
 """The page of a product's field places, one HTML file a person reads on a phone as on a wide screen
-(DEC-012 point 6): the places as a short list that leads to each; each place (`place_section`); and
-the field pictures their things name (`place_pictures`). It says once, on top, that nobody checked
-the passages. It stands in the frame of the pages that only show (`still_page`), and every word on
-it is written as text."""
+(DEC-012 point 6): where the person chose models to compare, each control across them and each model
+with all its controls (`comparison_views`); the places as a short list that leads to each; each
+place (`place_section`); and the field pictures their things name (`place_pictures`). It says once,
+on top, that nobody checked the passages. It stands in the frame of the pages that only show
+(`still_page`), and every word on it is written as text."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import date
 
-from _lib import field_places, place_pictures, place_section, still_page
+from _lib import comparison_views, field_places, place_pictures, place_section, still_page
+from _lib.field_comparison import Comparison
 from _lib.field_places import FieldPlace
 from _lib.kept_pictures import Kept
 from _lib.page_text import line, text
 from _lib.record_lines import count
 
+#: What the page is called, for any product, and what it says of itself.
+_TITLE = "How it worked in real life"
+_WHAT = "The real {} your product draws on, put together from your research reports."
 _BACK = '<p class="up"><a href="#places">Back to the places</a></p>'
 _FOLDED = "What the marks say, and whose words these are"
 _ABOUT = (
@@ -38,29 +43,45 @@ def pictures_of(places: Sequence[FieldPlace]) -> list[str]:
     return place_pictures.named(_in_use(places))
 
 
-def of(product: str, places: Sequence[FieldPlace], kept: Mapping[str, Kept], on: date) -> str:
-    """The page of the field `places` of `product`, as they stand on the day `on`, with what is
-    `kept` of the pictures they show, by their ids."""
+def of(
+    product: str,
+    places: Sequence[FieldPlace],
+    comparison: Comparison,
+    kept: Mapping[str, Kept],
+    on: date,
+) -> str:
+    """The page of the field `places` of `product`, as they stand on the day `on`, with the
+    `comparison` of what they hold across its models, and what is `kept` of the pictures they show,
+    by their ids."""
     in_use = _in_use(places)
     names = {place.id: place.name for place in in_use} | {
         thing.id: thing.name for place in in_use for thing in place.in_use
     }
     pictures = place_pictures.of(in_use, kept)
-    title = f"How the field worked: {text(product)}"
+    views = comparison_views.of(comparison, pictures)
+    at_cards = comparison_views.at_cards(comparison, in_use)
+    about = (*comparison_views.ABOUT, *_ABOUT) if views else _ABOUT
+    title = f"{_TITLE}: {text(product)}"
     header = [
-        f'<p class="soft">The field places of {text(product)}, on {on.isoformat()}</p>',
-        "<h1>How the field worked</h1>",
+        f'<p class="soft">For {text(product)}, as of {on.isoformat()}</p>',
+        f"<h1>{_TITLE}</h1>",
+        f"<p>{_WHAT.format('places, controls and models' if views else 'places and things')}</p>",
         f'<p class="unchecked">{text(field_places.UNCHECKED)}</p>',
         f'<details class="soft"><summary>{_FOLDED}</summary>'
-        f'<ul class="lines">{"".join(f"<li>{each}</li>" for each in _ABOUT)}</ul></details>',
+        f'<ul class="lines">{"".join(f"<li>{each}</li>" for each in about)}</ul></details>',
     ]
     main = [
+        *views,
         _listed(in_use, len(pictures)),
-        *(f"{place_section.section(place, names, pictures)}\n{_BACK}" for place in in_use),
+        *(
+            f"{place_section.section(place, names, pictures, at_cards)}\n{_BACK}"
+            for place in in_use
+        ),
         *_pictures(list(pictures.values())),
         *_set_aside(places, names),
     ]
-    style = still_page.look("places.css") + place_pictures.style(pictures.values())
+    looks = still_page.look("places.css") + comparison_views.style(comparison)
+    style = looks + place_pictures.style(pictures.values())
     return still_page.of(title, header, main, style)
 
 

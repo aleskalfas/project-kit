@@ -12,8 +12,17 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from _lib import field_pictures, ids, notes, picture_things, project_pictures
+from _lib import (
+    field_models,
+    field_pictures,
+    ids,
+    notes,
+    picture_models,
+    picture_things,
+    project_pictures,
+)
 from _lib import picture_description as form
+from _lib.field_models import FieldModels, Of
 from _lib.model import Holdings, Record
 from _lib.note_document import CODE
 from _lib.part_pictures import PartPictures
@@ -81,9 +90,10 @@ class Kept:
     else that is said of it; why the guide waits for the person's word before it opens it, None
     where it need not; and its file, or why there is none to open. Some of what is said stands
     apart too: the things in it and how it stands against what was looked for, none where nobody
-    looked, the title the agent that looked gave it, None where it gave none, and its caption, its
-    page, its licence and its owner. What was `seen` holds no thing's number, since it may be
-    written down.
+    looked, the title the agent that looked gave it, None where it gave none, its caption, its page,
+    its licence and its owner, and which models it shows, as the person said it, and by their names
+    alone in `of`, both None where its product has none. What was `seen` holds no thing's number,
+    since it may be written down.
     Where it `awaits_yes`, all this is by a new description that waits for the person's yes."""
 
     code: str
@@ -102,6 +112,8 @@ class Kept:
     page: Said
     licence: Said
     owner: Said
+    models: Said | None
+    of: Of | None
     awaits_yes: bool = False
 
     @property
@@ -123,8 +135,14 @@ def of_report(root: Path, held: Holdings, report_id: str) -> tuple[Kept, ...]:
     if record is None or report is None:
         return ()
     part = PartPictures(root, report.exploration, report.slug)
+    read = ids.named(report.exploration)
+    product = read.product if read is not None else None
+    models = field_models.of_product(root, held, product or "")
     try:
-        found = [_kept(part, record, report_id, picture) for picture in record.data[notes.PICTURES]]
+        found = [
+            _kept(part, record, report_id, picture, models)
+            for picture in record.data[notes.PICTURES]
+        ]
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise Refused(
             f"`{record.rel}` is not of its schema's shape: `pkit validate` says where"
@@ -195,7 +213,13 @@ def not_looked_at(held: Holdings, exploration_id: str) -> dict[str, list[str]]:
     return found
 
 
-def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[str, Any]) -> Kept:
+def _kept(
+    part: PartPictures,
+    record: Record,
+    report_id: str,
+    picture: Mapping[str, Any],
+    models: FieldModels,
+) -> Kept:
     code = picture[field_pictures.ID].removeprefix(ids.picture_id(report_id, ""))
     kind = picture[field_pictures.FILE][field_pictures.KIND]
     if not ids.is_picture_code(code) or kind not in field_pictures.SUFFIXES:
@@ -212,17 +236,20 @@ def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[s
     else:
         file, missing = _file(part, record, code, picture)
     caption, page, licence = _caption(picture), _page(picture), _licence(picture)
+    shows = _shows(picture, models)
     return Kept(
         code=code,
         kind=kind,
         looked_for=one_line(picture[field_pictures.LOOKED_FOR]),
-        found=tuple(_found(picture, caption, page, licence)),
+        found=(*_found(picture, caption, page, licence), *([shows] if shows else [])),
         file=file,
         missing=missing,
         caption=caption,
         page=page,
         licence=licence,
         owner=_owner(picture),
+        models=shows,
+        of=picture_models.of(models, picture),
         **told,
     )
 
@@ -366,6 +393,12 @@ def _found(picture: Mapping[str, Any], caption: Said, page: Said, licence: Said)
             )
         )
     return said
+
+
+def _shows(picture: Mapping[str, Any], models: FieldModels) -> Said | None:
+    """Which models the picture shows, where its product has any (DEC-014 point 2)."""
+    told = picture_models.told(models, picture)
+    return Said("Which model it shows", told) if told is not None else None
 
 
 def _named(names: Sequence[Mapping[str, Any]], unknown: str) -> str:

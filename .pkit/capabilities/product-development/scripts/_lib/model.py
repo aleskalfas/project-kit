@@ -1,13 +1,14 @@
 """The location's files read once, and the one lookup from an id to its file (DEC-002 point 6): each
 principle, intended experience, quality, factor, principle use, product choice, exploration, shaping
 point, variation, record of where a product was split from, element, sketch request, sketch, kept
-view and field place by the id written in it, wherever in the location its file lies, an element's
-id read by its number and a kept view's by its numbers and its letter, so an earlier name still
-leads to either (DEC-007 point 3; DEC-008 point 1), each research file by the principle, factor or
-exploration it names, each findings file by the principle use it names, each yes to pictures by its
-exploration and each record of pictures by its report, each research note by its id, each product by
-its folder, and each folder's evidence slugs. A file that names no schema of the capability is left
-out, and one that cannot be read is noted, so the check and the commands read one answer."""
+view, field place and list of field models by the id written in it, wherever in the location its
+file lies, an element's id read by its number and a kept view's by its numbers and its letter, so an
+earlier name still leads to either (DEC-007 point 3; DEC-008 point 1), each research file by the
+principle, factor or exploration it names, each findings file by the principle use it names, each
+yes to pictures by its exploration and each record of pictures by its report, each research note by
+its id, each product by its folder, and each folder's evidence slugs. A file that names no schema of
+the capability is left out, and one that cannot be read is noted, so the check and the commands read
+one answer."""
 
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ KINDS = {
     layout.SKETCH: ids.SKETCH_NAMESPACE,
     layout.VIEW: ids.VIEW_NAMESPACE,
     layout.FIELD_PLACE: ids.FIELD_PLACE_NAMESPACE,
+    layout.FIELD_MODELS: ids.FIELD_MODELS_NAMESPACE,
 }
 
 #: The kinds whose studies the person gives a verdict on, each by the key its research file names
@@ -54,6 +56,9 @@ FINDINGS_SERVE = ids.PRINCIPLE_USE_NAMESPACE
 #: place under, which no other one takes (DEC-012 point 1).
 USED_THINGS = "used-things"
 NUMBER = "number"
+
+#: The key a list of field models keeps its models under, each by its id (DEC-014 point 1).
+MODELS = "models"
 
 
 @dataclass(frozen=True)
@@ -164,12 +169,14 @@ class Holdings:
         return replace(self, research={**self.research, served_id: research})
 
     def numbered(self) -> list[ids.Numbered]:
-        """Each numbered record's id, a research note's among them, and each used thing's within its
-        field place, read as its numbering and its number."""
+        """Each numbered record's id, a research note's among them, each used thing's within its
+        field place and each model's within its product's list, read as its numbering and its
+        number."""
         given = [
             *(record_id for held in self.records.values() for record_id in held),
             *self.notes,
             *self._used_things(),
+            *self._models(),
         ]
         found = (ids.read_numbered(record_id) for record_id in given)
         return [numbered for numbered in found if numbered is not None]
@@ -181,6 +188,14 @@ class Holdings:
             for place_id, record in self.records[ids.FIELD_PLACE_NAMESPACE].items()
             for entry in as_list(record.data.get(USED_THINGS))
             if isinstance(number := as_mapping(entry).get(NUMBER), int)
+        ]
+
+    def _models(self) -> list[object]:
+        """The id of each model the lists of field models hold, those set aside among them."""
+        return [
+            as_mapping(entry).get("id")
+            for record in self.records[ids.FIELD_MODELS_NAMESPACE].values()
+            for entry in as_list(record.data.get(MODELS))
         ]
 
 

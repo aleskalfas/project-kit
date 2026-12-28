@@ -3,7 +3,7 @@
   "$id": "field-place.schema.json",
   "x-pkit-entry-id": "/id",
   "title": "A field place — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<product>--fp-<NNN>-<slug>.yaml` (product-development DEC-012 points 1 to 3): a place or a role in the field where people worked, with its account, what it was for, how the work ran there in ordered steps, and what it received from other places and passed on to them; the things used there, each a row with a number that is never given again; and its questions. Each part of the account and of a row holds statements, each citing its sources by their slugs in the product's evidence file, or one of two marks, `not-found` or `does-not-apply`. A part left out is not written yet, which is no error. Where sources disagree, each statement stands with its own source. What the person said yes to keeps who and the moment. It backs nothing, and nothing rests on it (point 4). That a picture, a thing in it, a source, a step's used thing and what takes the place of one set aside are there, that they are the product's own, that no two rows and no two questions share a number, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `field-place` namespace, each field place one entry named by its `id`, which `[field-place:<id>]` names (COR-029 point 6). Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<product>--fp-<NNN>-<slug>.yaml` (product-development DEC-012 points 1 to 3; DEC-014 points 2 and 3): a place or a role in the field where people worked, with its account, what it was for, how the work ran there in ordered steps, and what it received from other places and passed on to them; the things used there, each a row with a number that is never given again; and its questions. Each part of the account and of a row holds statements, each citing its sources by their slugs in the product's evidence file, or one of two marks, `not-found` or `does-not-apply`. Where the product has models, a statement names those it is of, and a mark that names its own stands beside the statements of others. A part left out is not written yet, which is no error. Where sources disagree, each statement stands with its own source. What the person said yes to keeps who and the moment. It backs nothing, and nothing rests on it (point 4). That a picture, a thing in it, a source, a model, a step's used thing, a piece and what takes the place of one set aside are there, that they are the product's own, that no part holds a statement and a mark of one model, that a piece is made of no others, that no two rows and no two questions share a number, and that the file's name repeats its id, are the capability's check's to hold. Document-shaped schema: the file IS the resource, and owns the `field-place` namespace, each field place one entry named by its `id`, which `[field-place:<id>]` names (COR-029 point 6). Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",
@@ -49,7 +49,14 @@
               "type": "array",
               "minItems": 1,
               "items": {
-                "$ref": "#/$defs/step"
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/step"
+                  },
+                  {
+                    "$ref": "#/$defs/marked"
+                  }
+                ]
               }
             }
           ]
@@ -187,11 +194,28 @@
   },
   "$defs": {
     "mark": {
-      "description": "What a part holds in place of statements: `not-found`, where no passage kept for the product says it, or, for the pictures, no field picture kept for it shows the thing; or `does-not-apply`, as what a gauge acted on.",
+      "description": "What a part holds in place of statements: `not-found`, where no passage kept for the product says it, or, for the pictures, no field picture kept for it shows the thing; or `does-not-apply`, as what a gauge acted on. Alone, it stands for the whole part: `does-not-apply` holds for every model, those added later too, and `not-found` reads *not asked yet* once the product has models.",
       "enum": [
         "not-found",
         "does-not-apply"
       ]
+    },
+    "marked": {
+      "description": "A mark that names the models it is of. It stands in a part beside what the part holds of others (DEC-014 point 2).",
+      "type": "object",
+      "required": [
+        "mark",
+        "models"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mark": {
+          "$ref": "#/$defs/mark"
+        },
+        "models": {
+          "$ref": "product-shapes.schema.json#/$defs/model-ids"
+        }
+      }
     },
     "statements": {
       "description": "The statements of one part. Where sources disagree, both stand.",
@@ -207,7 +231,19 @@
           "$ref": "#/$defs/mark"
         },
         {
-          "$ref": "#/$defs/statements"
+          "description": "Its statements, and each mark that names its models. Where sources disagree, both statements stand.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/statement"
+              },
+              {
+                "$ref": "#/$defs/marked"
+              }
+            ]
+          }
         }
       ]
     },
@@ -227,6 +263,9 @@
         "holds-for": {
           "description": "Where it holds only for some, for which period or kind, such as machines with a hand lever.",
           "$ref": "product-shapes.schema.json#/$defs/text"
+        },
+        "models": {
+          "$ref": "product-shapes.schema.json#/$defs/models-of"
         },
         "sources": {
           "description": "The sources it cites, each by the slug of its record in the product's evidence file, whose excerpt is the passage.",
@@ -252,20 +291,18 @@
           "$ref": "#/$defs/statements"
         },
         "used-things": {
-          "description": "The things used in it, by their numbers.",
+          "description": "The things used in it, at this place or at another of the product, each by its id.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
           "items": {
-            "description": "The used thing's number within the place.",
-            "type": "integer",
-            "minimum": 1
+            "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
           }
         }
       }
     },
     "used-thing": {
-      "description": "A used thing: anything people worked with or went by there, such as a control, a gauge, a tool, a paper or a spoken order. A part left out is not written yet.",
+      "description": "A used thing: anything people worked with or went by there, such as a control, a gauge, a tool, a paper or a spoken order; and, where it is a piece of another, something nobody touched, such as a pump (DEC-014 point 3). A part left out is not written yet.",
       "type": "object",
       "required": [
         "number",
@@ -313,30 +350,84 @@
               "type": "array",
               "minItems": 1,
               "items": {
-                "type": "object",
-                "required": [
-                  "picture",
-                  "things"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "picture": {
-                    "description": "The picture, by its id.",
-                    "$ref": "product-shapes.schema.json#/$defs/field-picture-id"
-                  },
-                  "things": {
-                    "description": "What the viewer named in the picture that is this thing, each by the name its description gives.",
-                    "type": "array",
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "items": {
-                      "$ref": "product-shapes.schema.json#/$defs/text"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "picture",
+                      "things"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "picture": {
+                        "description": "The picture, by its id.",
+                        "$ref": "product-shapes.schema.json#/$defs/field-picture-id"
+                      },
+                      "things": {
+                        "description": "What the viewer named in the picture that is this thing, each by the name its description gives.",
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "$ref": "product-shapes.schema.json#/$defs/text"
+                        }
+                      }
                     }
+                  },
+                  {
+                    "$ref": "#/$defs/marked"
                   }
-                }
+                ]
               }
             }
           ]
+        },
+        "pieces": {
+          "description": "The used things it was made of, at this place or at another of the product, each by its id, in the order they worked (DEC-014 point 3). A piece has none of its own.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/used-thing-id"
+          }
+        },
+        "worked-together": {
+          "description": "How its pieces worked together, in a few steps, in the guide's words. It cites no source, and says only what the statements at it and at its pieces say.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "product-shapes.schema.json#/$defs/text"
+          }
+        },
+        "other-names": {
+          "description": "Other names for it: what the models named called it, or, where none is named, the trade's word.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "sources"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "product-shapes.schema.json#/$defs/text"
+              },
+              "models": {
+                "$ref": "product-shapes.schema.json#/$defs/model-ids"
+              },
+              "sources": {
+                "description": "The sources it cites, each by the slug of its record in the product's evidence file, whose excerpt is the passage.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "product-shapes.schema.json#/$defs/study-slug"
+                }
+              }
+            }
+          }
         },
         "states": {
           "description": "Its states, in the order they were set; the latest is its state.",
@@ -428,7 +519,10 @@
                     "acted-on",
                     "showed-effect",
                     "went-wrong",
-                    "field-pictures"
+                    "field-pictures",
+                    "pieces",
+                    "worked-together",
+                    "other-names"
                   ]
                 }
               },
@@ -443,6 +537,11 @@
             }
           }
         }
+      },
+      "dependentRequired": {
+        "worked-together": [
+          "pieces"
+        ]
       }
     },
     "question": {

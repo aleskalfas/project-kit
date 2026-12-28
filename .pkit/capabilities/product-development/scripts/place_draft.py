@@ -12,6 +12,10 @@ worked, a new field place of a product or a change to one, in full, before the p
 quote and its page, each mark and each part not written yet in the open, and for a change what stood
 there before. `pkit product place write` then writes exactly what was shown, on the person's yes.
 
+Where the product has models, each statement and each mark says which it is of, *model not said* or
+*not asked yet* (DEC-014 point 2). A used thing may name the pieces it was made of, how they worked
+together and its other names, and what it and a piece seem to say alike is pointed out (point 3).
+
 The draft is one YAML document that names its parts as a place's file does (`_lib/
 field_place_document.py` gives its form), so a whole place, or a change to several of its parts, is
 handed over in one go. It writes nothing of the product: the draft waits in the agent workspace,
@@ -19,11 +23,13 @@ handed over in one go. It writes nothing of the product: the draft waits in the 
 one's place.
 
 Refused, keeping no draft: a document of another form, a statement that names no source, and a mark
-beside statements; a product or a place the location does not hold, a place or a used thing set
-aside, and a slug of another form; a step or an answer that names a used thing the place lacks; an
-answer in a part that holds no statement, and a question answered or dropped already; and whatever
-would leave the check with an error, such as a source the product's evidence file does not hold, or
-a thing in a picture its description does not name.
+beside statements that names no models; a product or a place the location does not hold, a place or
+a used thing set aside, and a slug of another form; a step, a piece or an answer that names a used
+thing the place lacks, and how pieces worked together where none is named; an answer in a part that
+holds no statement, and a question answered or dropped already; and whatever would leave the check
+with an error, such as a source the product's evidence file does not hold, a thing in a picture its
+description does not name, a model the product lacks, a part marked for a model it also holds a
+statement of, or a piece that is itself made of others.
 
 Exit codes:
   0  shown, or nothing in it would change
@@ -38,6 +44,7 @@ from datetime import date, datetime
 
 from _lib import (
     acting,
+    drafts,
     field_place_document,
     field_place_draft_lines,
     field_place_drafts,
@@ -81,11 +88,45 @@ questions:
       why: It sits by the boiler
 DRAFT
 
+Where the product has models, a statement says which it is of, by their ids, or `not-said` where its
+source names none. A mark that names its models stands beside the statements of others. A used thing
+made of others names its pieces, in the order they worked, and what is said at a piece is not said
+again at it:
+
+used-things:
+  - name: Pressing the water
+    purpose:
+      - words: It pressed the water through the coffee.
+        models: not-said
+        sources: [lever-manual]
+    pieces: [What the barista moved, cafe--fp-002-the-till--ut-001]
+    worked-together:
+      - The barista moved a lever, or turned a switch that started the pump.
+      - The water was pressed through the coffee.
+    other-names:
+      - name: Group
+        sources: [lever-manual]
+      - name: The lever group
+        models: [cafe--mo-002-gaggia-classica]
+        sources: [gaggia-page]
+  - name: What the barista moved
+    how-worked:
+      - words: A long lever was pulled down.
+        models: [cafe--mo-002-gaggia-classica]
+        sources: [gaggia-page]
+      - mark: not-found
+        models: [cafe--mo-003-faema-e61]
+
+Another name with no `models` is the trade's word. `pieces`, `worked-together` and `other-names`
+are each taken away by an empty list, `[]`.
+
 A change names only what it writes anew, each part whole, a used thing there already by its
-`number`. A question there already is ended by its `number`, with `answered-in`, a list of the parts
-its answer stands in, each a `part` and, for a used thing's, the `used-thing`, or with `dropped`,
-why. What a finding claims beyond its passage stands in a question under `claimed`, with the
-`report` and its `words`."""
+`number`. A step, a piece and an answer name a used thing by its id, such as
+`cafe--fp-001-baristas-side--ut-003`, or, at this place, by its name; a step and a piece may name
+one at another place. A question there already is ended by its `number`, with `answered-in`, a list
+of the parts its answer stands in, each a `part` and, for a used thing's, the `used-thing`, or with
+`dropped`, why. What a finding claims beyond its passage stands in a question under `claimed`, with
+the `report` and its `words`."""
 
 
 def parser() -> argparse.ArgumentParser:
@@ -115,7 +156,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     named = ids.named(target)
     is_place = named is not None and named.kind == ids.FIELD_PLACE_NAMESPACE
     _slug_fits(slug, is_place=is_place)
-    handed = _handed(ctx)
+    handed = drafts.handed(ctx, field_place_drafts.COMMAND)
     document = field_place_document.read(handed)
     with numbering.locked(ctx.root):
         files = writes.Files(ctx.root, writes.for_writing(ctx.root))
@@ -136,8 +177,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         ctx.say(line)
     ctx.say()
     ctx.say(
-        f"Nothing is written yet. {field_place_draft_lines.YES_SAYS} Then `pkit product place "
-        f"write {planned.after.id}` writes exactly this."
+        f"Nothing is written yet. {field_place_draft_lines.yes_says(planned)} Then `pkit product "
+        f"place write {planned.after.id}` writes exactly this."
     )
 
 
@@ -158,17 +199,6 @@ def _slug_fits(slug: str | None, *, is_place: bool) -> None:
             f"`{slug}` is no slug: lower-case words of letters and digits, the first beginning "
             f"with a letter, joined by single hyphens, such as `baristas-side`"
         )
-
-
-def _handed(ctx: Context) -> str:
-    """The draft on standard input. Raises Refused where there is none."""
-    handed = "" if ctx.terminal else ctx.given()
-    if not handed.strip():
-        raise Refused(
-            "nothing is on standard input: hand the draft over there, as `pkit product place draft "
-            "--help` shows"
-        )
-    return handed
 
 
 def main() -> int:
