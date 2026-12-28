@@ -31,7 +31,7 @@ pkit project-management show-proposals
 It checks each proposal again at the default branch first, and sets aside what no longer holds, for the next run. Show the person everything it prints for each proposal, whole, never a summary or a count:
 
 - the artefact, its outcome, and its justification or its sentence
-- the deferrals it keeps, and what the person does before it is recorded
+- the deferrals it removes because what each says is mended, and what the person does before it is recorded
 - the evidence and the diff
 - the writer's command, word for word
 

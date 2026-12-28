@@ -1,0 +1,11 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+  requires_backbone: release
+body: >
+  `docs-reviewer` checks each note that a document is out of date that a change
+  drops (COR-085, #4219). It reads them from the change check's new list,
+  "Deferrals dropped in this change", and blocks the merge where the document is
+  still out of date in what the note said and no other deferral there says so.
+  It needs the backbone this release ships, whose change check gives the list.
