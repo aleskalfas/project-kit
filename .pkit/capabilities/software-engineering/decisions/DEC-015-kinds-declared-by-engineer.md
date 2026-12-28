@@ -6,9 +6,9 @@ date: 2026-12-11
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** the agents that write and review a project's code can follow written good practice for the kind of software at hand, such as a command-line tool or a page people open in a browser. They follow it only once a small file says which kinds of software the project holds, and in which folders. The agent that writes the code writes that file, and a person accepts it. Whoever asks the person to schedule work that would add a project's first files of a new kind asks in the same question whether to add that kind to the file first. On a no, the work goes ahead without it.
+**In plain terms:** the agents that write and review a project's code can follow written good practice for the kind of software at hand, such as a command-line tool or a page people open in a browser. They follow it only once a small file says which kinds of software the project holds, and in which folders. The agent that writes the code writes that file, and a person accepts it. Whoever asks the person to schedule work that would add a project's first files of a new kind asks in the same question whether to add that kind to the file first. On a no, the work goes ahead without it. Larger new work, which starts from a plan the person approves, names its kinds in that plan instead.
 
-Say a bicycle repair shop's project holds only a command-line tool, and a new Task adds its first web page. The session asks the person: "Shall I schedule the repair page? It will be the project's first web page, in `shop/`. Declare that kind first, so that good practice for web pages applies?" On a yes, the software-engineer first writes a small change that adds:
+Say a bicycle repair shop's project holds only a command-line tool, and a new Task adds its first web page. The session asks the person: "Shall I schedule the repair page? It will be the project's first web page, in `shop/`. Declare that kind first, so that good practice for web pages applies?" On a yes, the agent that writes the code first makes a small change that adds:
 
 ```yaml
 web-frontend:
@@ -34,7 +34,7 @@ The *software-engineer* is software-engineering's agent that writes code. Larger
 
 ### 2. It lands in a change of its own
 
-A *declaration's Task* is one whose change edits the declaration and holds no code.
+The declaration changes only in a change that holds no code, which lands before the code that relies on it (DEC-013 point 4). A *declaration's Task* is one that makes such a change.
 
 ### 3. In a foundation, it comes before the skeleton, and is corrected after it
 
@@ -44,7 +44,7 @@ A *declaration's Task* is one whose change edits the declaration and holds no co
 
 ### 4. Outside a foundation, the person is asked when the Task is scheduled
 
-Where a Task would add the project's first files of a kind the declaration does not cover, whoever asks the person to schedule it asks in the same question whether to declare that kind first, naming the files and the folder. A Task already scheduled is not stopped: it is built as the declaration stands, and the follow-up is named.
+Where a Task would add the project's first files of a kind the declaration does not cover, whoever asks the person to schedule it asks in the same question whether to declare that kind first, naming the files and the folder. A Task already scheduled is not stopped: it is built as the declaration stands, and a declaration's Task for the kind is filed as its follow-up, unless an open Task already proposes the kind or the person refused it.
 
 - **A yes** is to the kind and the folder, not to a text or a merge. A declaration's Task is filed and scheduled, and the Task that asked waits on it ([project-management:DEC-085-issue-waits] point 1). Where the person refuses the declaration's change, the wait is removed.
 - **A no** has the Task built as the declaration stands, and is written on it as a comment.
@@ -68,7 +68,7 @@ Where a Task would add the project's first files of a kind the declaration does 
 
 **Why always a person.** The declaration decides what every later change to its files is judged by.
 
-**The cost.** Each new kind costs the person one more merge. After a no, or in a Task already scheduled, the first files are built without their page. Until the hold at landing is built, only whoever lands the change enforces point 5.
+**The cost.** Each new kind costs the person one more merge. After a no, or in a Task already scheduled, the first files are built without their page.
 
 ### Alternatives considered
 
@@ -81,8 +81,9 @@ Where a Task would add the project's first files of a kind the declaration does 
   - **DEC-013's Implications,** "Not decided here": the passage from "and whether a walking skeleton proposes" to its end becomes *and who writes the project's declaration of kinds, and when (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer]).*
   - **[project-management:DEC-006-state-machine-and-cascade],** widened: under the table of authorisations, the paragraph on the Todo → Backlog gate ends with *Where software-engineering is installed, and a Task would add the first files of a kind of software the declaration of kinds does not cover, the user is asked with this move whether to declare it first (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 4).*
   - **[project-management:DEC-063-task-builder] point 7,** narrowed: in the bullet "Then the seat.", "files the follow-ups for the person to schedule," becomes *files the follow-ups for the person to schedule, save one to declare a kind of software that an open Task already proposes or the person refused (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 4),*
-  - **DEC-060 point 2,** widened: after the bullet "The records first.", a new bullet: *__Then the declaration of kinds,__ where software-engineering is installed and the work brings a kind of software the project's declaration does not cover. A Task before the walking skeleton, or before the first slice it is folded into, declares that kind, which the first plan names. Where the skeleton's code then differs, a later Task of this Feature corrects the declaration. Where the skeleton is folded into the first slice, the later slices wait for that Task (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 3).*
+  - **DEC-060 point 2,** widened: after the bullet "The records first.", a new bullet: *__Then the declaration of kinds,__ where software-engineering is installed and the work brings a kind of software the project's declaration does not cover. A Task before the walking skeleton, or before the first slice it is folded into, declares that kind, which the first plan names. Where the skeleton's code then differs, or holds a kind left out, a later Task of this Feature corrects the declaration. Where the skeleton is folded into the first slice, the later slices wait for that Task (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 3).*
   - **[project-management:DEC-055-pr-lists-answers] point 3,** widened: at the end of its first paragraph, it adds *A change to the project's declaration of kinds of software waits for a person at every level, as a condition of this capability's own ([COR-072](../../../decisions/core/COR-072-delegation-levels.md) point 5). It merges only where the person who authorises it was shown the declaration as it stands at the head that merges, and told that authorising the merge accepts it (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 5).*
-  - **project-management's DEC-109 point 5,** on the signs a merge reads, widened once that record is on the default branch: a last bullet, *__The declaration of kinds changed__ (always waits): any difference in the project's file for it ([project-management:DEC-055-pr-lists-answers] point 3).*
-- **Tasks, filed under project-kit#3628.** The software-engineer's definition, the README and the user guide say this, and the definition says which kind covers a page a script writes. Project-management's planning, scheduling, follow-ups and hold at landing do as the edited records then say.
+  - **project-management's DEC-109 point 5,** on the signs a merge reads, widened: a last bullet, *__The declaration of kinds changed__ (always waits): any difference in the project's file for it ([project-management:DEC-055-pr-lists-answers] point 3).*
+- **Tasks.** The software-engineer's definition, the README and the user guide say this. Project-management's planning, scheduling, follow-ups and hold at landing do as the edited records then say. Until that hold is built, whoever lands the change keeps point 5.
+- **A page a script writes** is a web frontend's, so the kind covers the script.
 - **No migration:** no file a project owns changes.
