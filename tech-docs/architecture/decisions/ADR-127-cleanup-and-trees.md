@@ -65,7 +65,7 @@ The size compared leaves out a held tree, save its rebuilt folders unless it is 
 
 ## Implications
 
-Edits follow acceptance. This is built first, on no probe. ADR-126 rests on COR-084 for its mark.
+Edits follow acceptance. This is built first, on no probe.
 
 - **ADR-121, overturned in part:** *"**Partially superseded by [ADR-127](ADR-127-cleanup-and-trees.md).** Overturned:*
   - *of a tree, each "14 days", the Rationale's "Why 14 days, counted on the calendar", and point 8's "What each covers", which size widens;*
