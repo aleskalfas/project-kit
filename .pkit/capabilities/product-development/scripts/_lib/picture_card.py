@@ -59,7 +59,7 @@ def small(picture: Kept) -> str:
     return (
         f'<li><a href="#{picture.code}">{shown}<span class="about">'
         f'<b dir="auto">{escape(_name(picture))}</b>{_state(picture)}{warned}'
-        f"{_awaits(picture)}"
+        f"{_awaits(picture)}{_which(picture)}"
         f'<span class="code">{picture.code}</span></span></a></li>'
     )
 
@@ -76,7 +76,8 @@ def card(picture: Kept, folder: str, told: Sequence[str], shown: Sequence[AtPlac
         f'<article class="picture" id="{picture.code}">\n'
         f'<header><h2 dir="auto">{escape(_name(picture))}</h2>'
         f'<p><span class="code">{picture.code}</span>{_state(picture)}'
-        f'{_awaits(picture)}<span class="soft">{named}</span></p>{waits}</header>\n'
+        f'{_awaits(picture)}<span class="soft">{named}</span></p>'
+        f"{_shows(picture)}{waits}</header>\n"
         f'{_large(picture, folder)}\n<div class="said">'
         f"{_told(told)}{_things(picture, shown)}{_against(picture)}"
         f'<p class="soft" dir="auto">From {_words(picture.page)}. '
@@ -103,6 +104,25 @@ def _state(picture: Kept) -> str:
     """How it shows what was looked for, or that nobody looked."""
     words, look = _STATES[picture.shown]
     return f'<span class="state {look}">{words}</span>'
+
+
+def _which(picture: Kept) -> str:
+    """The models it shows by their names alone, or that they are not said, or nobody was asked,
+    where its product has any."""
+    if picture.of is None:
+        return ""
+    asked = "which model: " if not picture.of.asked else ""
+    words = picture.of.missing or "; ".join(picture.of.names)
+    look = " none" if picture.of.missing else ""
+    return f'<span class="which{look}" dir="auto">{escape(capital(asked + words))}</span>'
+
+
+def _shows(picture: Kept) -> str:
+    """Which models it shows, with where that came from, in the open under its name."""
+    if picture.models is None:
+        return ""
+    what, words = picture.models.what, picture.models.words
+    return f'<p class="which" dir="auto"><b>{escape(what)}:</b> {escape(words)}</p>'
 
 
 def _awaits(picture: Kept) -> str:

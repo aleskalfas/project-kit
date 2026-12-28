@@ -1,0 +1,19 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The page of field places shows one control in every model, and one model with
+  all its controls (#4208, DEC-014 point 4). Once you compare models of the
+  field, `pkit product place show` puts a table on top that says how much is
+  known of each control in each model, such as "2 of 4, and 1 through a tie",
+  in words and with a colour. Each control then has what it was for, its other
+  names, how its pieces worked together, in the guide's words, and piece by
+  piece the models beside one another, each picture whole at the piece and the
+  model it shows. What comes through a tie says whose it is, each gap says why
+  it is one, and what is of no compared model stands at the end. Each model has
+  its ties, all its controls and what is still missing to build it, down to
+  each part of each piece. A tap shows one model alone, with no script. A used
+  thing's card now has its other names and its pieces. The page of a report's
+  pictures says on each picture which model it shows, or that it is not said,
+  or not asked yet. In a product without models nothing of this is shown.

@@ -21,14 +21,11 @@ def of(name: str, shown: Sequence[AtPlace]) -> str:
 
 def _purpose(name: str, at: AtPlace) -> str:
     part = at.thing.parts[PURPOSE]
-    if part.missing is not None:
-        said = f'<p class="{statement_markup.look(part)}">{line(part.missing)}</p>'
-    else:
-        said = "".join(
-            f"<li>{statement_markup.words(each)}"
-            f'<p class="soft">{statement_markup.counted(each.sources)}</p></li>'
-            for each in part.holds
-        )
-        said = f'<ul class="statements">{said}</ul>{statement_markup.marked(part.marked)}'
+    told = statement_markup.listed(
+        f"<li>{statement_markup.words(each)}"
+        f'<p class="soft">{statement_markup.counted(each.sources)}</p></li>'
+        for each in part.holds
+    )
+    said = statement_markup.held(part, told if part.holds else "")
     asked = line(at.asks(name))
     return f'<div class="purpose"><p class="soft" dir="auto">{asked}</p>{said}</div>'
