@@ -1,0 +1,22 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  Pictures a report kept before the numbers can be looked at once more, so they
+  get a title and numbers too (#4188, DEC-013 point 3). Say a report on espresso
+  machines kept 14 pictures last week. Ask the guide to look at them again: it
+  says what that may cost at most and that each picture goes to the model's
+  provider again, and on your yes runs `pkit product research look-again` with
+  their ids. The page of the report's pictures then shows the new descriptions,
+  marked as waiting. On your second yes, `pkit product research
+  take-in-descriptions` puts them in the old ones' place, in the record of the
+  pictures, the report and its Markdown copy, with who said yes and the day.
+  One you turn down, or whose look failed, keeps the old. Until that yes the new
+  ones lie on your computer alone, where no commit takes them in. A picture that
+  nobody could look at gets its first description this way. A picture is
+  refused, with why, where it was removed or changed, has no file in the
+  checkout, holds words that address whoever looks, has places already, or is
+  named by a sketch request. The record of a report's pictures and the report
+  gain `second-look`, and every saved file stays valid. The next `pkit sync`
+  deploys the guide and the picture viewer.

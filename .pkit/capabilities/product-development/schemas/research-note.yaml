@@ -21,12 +21,14 @@
 #   taken only from the page's text; and `note`, the honest mark that the address and caption
 #   are the fetching tool's. A picture the look kept (DEC-010 point 2) has its `code` too, the
 #   mark that the capability's command read its address and caption in the page's markup, and
-#   its `description`, what an agent saw in it, or `not-looked-at`, why none looked. Where the
-#   page's text names its `owner` or its `licence`, `rights-note` marks them so.
+#   its `description`, what an agent saw in it, or `not-looked-at`, why none looked; and
+#   `second-look`, where that is a second look's, who said yes to it and the day (DEC-013 point
+#   3). Where the page's text names its `owner` or its `licence`, `rights-note` marks them so.
 # - `not-found` — what a report's researcher looked for in pictures and did not find.
 #
-# `pkit product research add` writes it once, and a later finding is a new note. It holds no
-# judgement, so it records no one who decided it, and it moves no support. It waits on the
+# `pkit product research add` writes it once, and a later finding is a new note. A picture's
+# description alone is written anew, once, by `take-in-descriptions` beside it, on the person's
+# yes. The note holds no judgement of what was found, and it moves no support. It waits on the
 # person until each study it cites has their verdict on what it serves as it now stands, or
 # they set it aside; one that cites no study waits too. A report waits until the person sets
 # it aside, and a Markdown copy for reading lies beside it, `<id>.md`. The body below is the

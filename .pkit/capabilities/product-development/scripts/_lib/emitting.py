@@ -162,6 +162,7 @@ ORDER = (
     "against-caption",
     "against-looked-for",
     "not-looked-at",
+    "second-look",
     "in-project",
     "removed",
     "may-be-used",

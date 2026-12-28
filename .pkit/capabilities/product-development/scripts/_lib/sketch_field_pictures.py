@@ -11,7 +11,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from _lib import ids, kept_pictures, project_pictures
+from _lib import kept_pictures, project_pictures
 from _lib import sketch_requests as requests
 from _lib.model import Holdings
 from _lib.shaping_writes import quoted
@@ -62,21 +62,9 @@ def content(
 def _may_be_given(held: Holdings, product: str, picture_id: str) -> None:
     """Refuse a field picture whose id is of another form, that is another product's, that no record
     holds, or that the person removed."""
-    read = ids.read_picture(picture_id)
-    if read is None:
-        raise Refused(
-            f"`{picture_id}` is no field picture's id: give its report's id and its code there, "
-            f"joined by `--`, such as `cafe--ex-001-espresso-machines--01-lever-machines--pic-003`"
-        )
-    if read.product != product:
+    if project_pictures.read_id(picture_id).product != product:
         raise Refused(f"the field picture `{picture_id}` is another product's than `{product}`")
-    picture = project_pictures.recorded(held, picture_id)
-    if picture is None:
-        raise Refused(
-            f"no record holds the field picture `{picture_id}`: `pkit product show {read.report}` "
-            f"lists those the report keeps"
-        )
-    if removed := project_pictures.removal(picture):
+    if removed := project_pictures.removal(project_pictures.found(held, picture_id)):
         raise Refused(
             f"the field picture `{picture_id}` was {removed}: leave it out, by "
             f"`{DROP_FLAG}` where the request before this one named it"

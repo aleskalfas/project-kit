@@ -32,6 +32,12 @@ _NUMBERS = (
     "anew each time: write down the thing's name, never its number."
 )
 
+#: That what `show` tells of a picture is by a new description, which waits.
+_AWAITS = (
+    "looked at once more: what an agent says below is new, and waits for the person's yes, "
+    "`pkit product research take-in-descriptions`"
+)
+
 
 def looked_at(code: str, picture: Mapping[str, Any], limits: LookLimits) -> list[str]:
     """What the researcher hears of a picture that was taken, to keep it or search on: its code,
@@ -140,6 +146,8 @@ def _kept(picture: Kept) -> list[str]:
     """All that is said of a picture a report keeps, with its file, and whether opening it waits
     for the person's word."""
     lines = [picture.code]
+    if picture.awaits_yes:
+        lines.append(f"  {_AWAITS}")
     if picture.waits:
         lines.append(f"  open it only on the person's word: {picture.waits}")
     where = picture.file.rel if picture.file else f"none to open, since {picture.missing}"

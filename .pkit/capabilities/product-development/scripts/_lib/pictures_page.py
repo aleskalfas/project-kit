@@ -69,6 +69,7 @@ def of(
         f'<h1 dir="auto">{question}</h1>',
         f'<p class="soft">{_counted(kept)}{_DATA}{_numbers(kept)}</p>',
         *([f'<p class="soft">{escape(_PURPOSES)}</p>'] if _says_a_purpose(kept, shown) else []),
+        *_awaiting(kept),
         f'<details class="soft"><summary>{_FOLDED}</summary><p>{escape(_ABOUT)}</p></details>',
     ]
     main: list[str] = []
@@ -106,6 +107,19 @@ def _says_a_purpose(kept: Sequence[Kept], shown: Mapping[str, Sequence[AtPlace]]
     return any(
         at.is_named(thing.name) for each in kept for thing in each.things for at in shown[each.code]
     )
+
+
+def _awaiting(kept: Sequence[Kept]) -> list[str]:
+    """That new descriptions wait for the person's yes, where any does."""
+    many = sum(each.awaits_yes for each in kept)
+    if not many:
+        return []
+    which = "1 picture was" if many == 1 else f"{many} pictures were"
+    return [
+        f'<p class="awaits">{which} looked at once more. What is said here of each so marked is '
+        f"new, and waits for your yes. Until then the report keeps what it said, which stands "
+        f"under its details.</p>"
+    ]
 
 
 def _told(note: Mapping[str, Any], picture: Kept, pages: Mapping[str, str]) -> list[str]:
