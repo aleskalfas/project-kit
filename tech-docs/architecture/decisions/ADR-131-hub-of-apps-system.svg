@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" role="img" aria-labelledby="name">
-  <title id="name">You open the hub. It reads from the project's settings what comes first, and asks the backbone for the apps. Capabilities register their apps through the backbone, which asks each app for its pages. The hub then writes its own pages, a list and a page around each app, which show the pages the capabilities made.</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -100 760 430" role="img" aria-labelledby="name">
+  <title id="name">You open the hub. It reads from the project's settings what comes first, and asks the backbone for the apps. Capabilities register their apps through the backbone, which asks each app for its pages. The hub then writes its own page, which holds the list and shows the pages the capabilities made. Asked to, it also packs everything into one file to send to your phone.</title>
   <style>
     text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
     .name { font-size: 18px; font-weight: 600; fill: #16191f; }
@@ -12,7 +12,7 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#16191f"/>
     </marker>
   </defs>
-  <rect width="760" height="330" fill="#ffffff"/>
+  <rect y="-100" width="760" height="430" fill="#ffffff"/>
 
   <!-- The person who uses it -->
   <circle class="box" cx="70" cy="50" r="18"/>
@@ -28,10 +28,17 @@
 
   <!-- What the hub writes -->
   <rect class="box" x="560" y="40" width="190" height="80" rx="8"/>
-  <text class="name" x="655" y="74">Hub's pages</text>
+  <text class="name" x="655" y="74">Hub's page</text>
   <text x="655" y="98">the list, each app</text>
   <line class="line" x1="450" y1="80" x2="556" y2="80"/>
   <text x="503" y="71">4 writes</text>
+
+  <!-- The copy to send, made only when asked for -->
+  <rect class="box" x="560" y="-80" width="190" height="80" rx="8"/>
+  <text class="name" x="655" y="-46">One file</text>
+  <text x="655" y="-22">to send to your phone</text>
+  <polyline class="line" points="345,40 345,-40 556,-40"/>
+  <text x="450" y="-49">6 packs, if asked</text>
 
   <!-- Where the project says the order -->
   <rect class="box" x="10" y="225" width="190" height="80" rx="8"/>
