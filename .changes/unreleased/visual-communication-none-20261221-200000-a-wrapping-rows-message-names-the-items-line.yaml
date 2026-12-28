@@ -1,0 +1,10 @@
+component: visual-communication
+kind: none
+body: >
+  In a row that wraps, the message on an item its stretch gives no height
+  names the height of the item's own line, not the row's. The page on
+  components lists what a wrapping row and a slot's fallback width refuse, and
+  the README names the `catalogue` the foundations' next version adds. No
+  release or candidate holds the wrapping row, whose own changeset
+  (visual-communication DEC-093; #4038) is pending, so no adopter has seen the
+  wrong height (#4051).

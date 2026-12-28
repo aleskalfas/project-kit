@@ -14,6 +14,7 @@ import json
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -430,16 +431,20 @@ def _file_task(
     extra: tuple[str, ...] = (),
     invoker: object = None,
     parent: str | None = "1",
+    prepare: Callable[[Path], None] | None = None,
 ) -> tuple[int, list[list[str]]]:
     """Run create-issue main() for a Task titled ``title``, with ``extra`` options,
     as ``invoker``, by default the user's account `filer-login` GitHub answers the
-    credential acts as, under `--parent` ``parent``, none where it is None; return
-    (rc, every argv run)."""
+    credential acts as, under `--parent` ``parent``, none where it is None, on the
+    staged tree ``prepare`` is handed first, where given; return (rc, every argv
+    run)."""
     from _lib.membership import Identity
 
     resolved = invoker or Identity(github_login="filer-login", email=None, kind="user")
     monkeypatch.setattr(ci, "resolve_invoker_identity", lambda **_k: resolved)
     root = _stage_filing_tree(tmp_path)
+    if prepare is not None:
+        prepare(root)
     calls: list[list[str]] = []
 
     def fake_run(cmd, *args, **kwargs):
@@ -687,6 +692,72 @@ def test_filing_a_clean_title_raises_no_title_finding(ci, tmp_path, monkeypatch,
     assert rc == 0
     assert _issue_created(calls)
     assert "title." not in capsys.readouterr().err
+
+
+# --- the bypass of the title and body checks (DEC-103 point 5) ---------------------
+
+
+def _h1_bypassable_with_a_heading(root: Path) -> None:
+    """Declare the rule on a heading of the first level bypassable-with-audit, which
+    no shipped body rule is, and stamp a Task body that holds one."""
+    (root / "schemas" / "body-format.yaml").write_text(
+        "universal_body_rules:\n"
+        "  - id: body.h1\n"
+        "    severity: '[validation-severity:bypassable-with-audit]'\n",
+        encoding="utf-8",
+    )
+    (root / "templates" / "Task.md").write_text(
+        "Feature: #\n\n## What\nfoo\n\n# A heading\n", encoding="utf-8"
+    )
+
+
+def _comment_bodies(calls: list[list[str]]) -> list[str]:
+    """The body of each comment posted, in the order posted."""
+    return [c[c.index("--body") + 1] for c in calls if c[1:3] == ["issue", "comment"]]
+
+
+def test_a_bypassable_body_finding_refuses_the_filing(ci, tmp_path, monkeypatch, capsys) -> None:
+    rc, calls = _file_task(
+        ci, tmp_path, monkeypatch, _CLEAN_TITLE, prepare=_h1_bypassable_with_a_heading
+    )
+    assert rc == 2
+    assert not _issue_created(calls)
+    err = capsys.readouterr().err
+    assert "body refused [bypassable-with-audit] body.h1" in err
+    assert '--bypass "<reason>"' in err
+
+
+def test_bypass_files_it_and_posts_the_reason_first_on_the_new_issue(
+    ci, tmp_path, monkeypatch
+) -> None:
+    rc, calls = _file_task(
+        ci,
+        tmp_path,
+        monkeypatch,
+        _CLEAN_TITLE,
+        ("--bypass", "the heading is the point"),
+        prepare=_h1_bypassable_with_a_heading,
+    )
+    assert rc == 0
+    assert _issue_created(calls)
+    audit, *later = _comment_bodies(calls)
+    assert audit.startswith("<!-- pkit-audit -->\nBypassed: the heading is the point\n")
+    assert "#55 was filed past these findings (--bypass):" in audit
+    assert "- [bypassable-with-audit] body.h1:" in audit
+    assert any("<!-- pkit-provenance:filing -->" in body for body in later)
+
+
+def test_bypass_clears_no_hard_reject(ci, tmp_path, monkeypatch, capsys) -> None:
+    rc, calls = _file_task(
+        ci,
+        tmp_path,
+        monkeypatch,
+        "fix(igw): support a prompt file for the gateway",
+        ("--bypass", "on the person's word"),
+    )
+    assert rc == 2
+    assert not _issue_created(calls)
+    assert "[hard-reject] title.conventional-commits-prefix" in capsys.readouterr().err
 
 
 # --- a credential that names no user's account (DEC-076) -------------------------

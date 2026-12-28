@@ -5,27 +5,17 @@ The counter (`counter.py`), run by the project's interpreter, measures each file
 each function's statements, complexity and parameters, holds comment blocks and docstrings to
 their caps, and reads the forms of suppression the files hold. Each measure goes out with its
 limit in force, and the counter is handed the caps' numbers in force. pytest's settings say
-what the counter takes for a test, read in the plain form of TOML or as an ini file.
+what the counter takes for a test (`_lib.pytest_settings`).
 """
 
 from __future__ import annotations
 
-import configparser
 from pathlib import Path
-from typing import Any
 
-from _lib import answer, plain_toml, tools
+from _lib import answer, plain_toml, pytest_settings, tools
 
 #: The bundle's entry that runs the counter on the project's interpreter.
 ENTRY = "count"
-
-#: Where pytest reads its settings, in the order it looks for them: the file and its table.
-PYTEST_SETTINGS = (
-    ("pytest.ini", "pytest"),
-    ("pyproject.toml", "tool.pytest.ini_options"),
-    ("tox.ini", "pytest"),
-    ("setup.cfg", "tool:pytest"),
-)
 
 
 def part(
@@ -71,32 +61,11 @@ def part(
 
 
 def read_tests(tree: Path) -> dict[str, list[str]]:
-    """pytest's `python_files` and `python_functions`, from the first of its settings files
-    that holds its table, as pytest looks for them; empty where none gives them."""
-    for name, table in PYTEST_SETTINGS:
-        path = tree / name
-        if not path.is_file():
-            continue
-        text = path.read_text(encoding="utf-8")
-        values: dict[str, Any]
-        if name.endswith(".toml"):
-            found = plain_toml.read_table(text, table)
-            if found is None:
-                continue
-            values = {key: value for key, (value, _) in found.items()}
-        else:
-            parser = configparser.ConfigParser(interpolation=None)
-            try:
-                parser.read_string(text)
-            except configparser.Error:
-                continue
-            if not parser.has_section(table):
-                if name == "pytest.ini":
-                    return {}
-                continue
-            values = dict(parser.items(table))
-        return {
-            "files": plain_toml.split(values.get("python_files")),
-            "functions": plain_toml.split(values.get("python_functions")),
-        }
-    return {}
+    """pytest's `python_files` and `python_functions`; empty where it has no settings."""
+    values = pytest_settings.read(tree)
+    if values is None:
+        return {}
+    return {
+        "files": plain_toml.split(values.get("python_files")),
+        "functions": plain_toml.split(values.get("python_functions")),
+    }

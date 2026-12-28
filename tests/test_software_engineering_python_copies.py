@@ -170,6 +170,27 @@ def test_the_program_in_a_checkout_leaves_out_what_git_ignores(
 
 
 @pytest.mark.process(PROCESS)
+def test_the_program_leaves_out_what_an_untracked_environment_installs_and_nothing_else(
+    tmp_path: Path, environment: Path
+) -> None:
+    tree = tmp_path / "tree"
+    _checkout(tree, {"a.py": _statements("a", 8), "src/tracked.py": _statements("a", 8)})
+    untracked = {
+        "src/pyvenv.cfg": "home = /usr/bin\n",
+        "src/new.py": _statements("a", 8),
+        "src/lib/python3.13/site-packages/x.py": _statements("a", 8),
+        "site-packages/own.py": _statements("a", 8),
+    }
+    for name, text in untracked.items():
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        (tree / name).write_text(text, encoding="utf-8")
+    code, document, stderr = _run(tree, environment, ["a.py"], checkouts=[tree])
+    assert code == 0, stderr
+    program = {"a.py", "src/tracked.py", "src/new.py", "site-packages/own.py"}
+    assert {file for file, _ in _copies(document)} == program
+
+
+@pytest.mark.process(PROCESS)
 def test_the_finder_runs_where_no_file_is_to_check(tmp_path: Path, environment: Path) -> None:
     tree = tmp_path / "base"
     tree.mkdir()
@@ -225,7 +246,11 @@ def test_the_full_answer_is_unchanged_for_a_program_with_no_copies(
 
 def test_the_entry_declares_the_finder_a_tool_that_reads_the_program() -> None:
     package = YAML(typ="safe").load((PY / "package.yaml").read_text(encoding="utf-8"))
-    (contribution,) = package["connections"]["extensions"]["contributes"]
+    (contribution,) = [
+        c
+        for c in package["connections"]["extensions"]["contributes"]
+        if c["point"] == "pkit::code-checks:bundles"
+    ]
     (bundle,) = contribution["value"]
     assert [(t["name"], t["reads"], t["line"]) for t in bundle["tools"][2:]] == [
         ("counter", "file", None),

@@ -1,0 +1,19 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  A confined agent run holds the project's operational rules. `pkit agents
+  run` composes every loaded rules file that binds, core's, each installed
+  capability's and the project's own, as the pinned commit holds them, under
+  fixed words that say how they bind in a run nobody can answer. It passes the
+  text to the adapter's runner in the confined request, as `carried_rules`,
+  for the agent's instructions to end with (ADR-123). It refuses the run,
+  naming the file and the cause, where one of them cannot be carried whole: a
+  manifest that cannot be read, a loaded file missing, linked or not UTF-8, a
+  rule-set file unreadable or linked, or an import outside code in the
+  project's plain rules file, `.pkit/rules/project.md`. `pkit validate` newly
+  warns of such an import, `plain-file-import`, in every project. A project
+  whose plain rules file holds one gets no confined run until it puts the
+  token in backticks, rewords it, or writes there what it imports. An adapter's
+  runner that does not know the key refuses the request.

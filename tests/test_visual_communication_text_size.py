@@ -266,6 +266,7 @@ SHIPPED_SIZES = [
 
 def test_the_shipped_tops_declare_a_screen_s_a_figure_s_paper_and_a_deck_s_room() -> None:
     assert declared() == [
+        ("catalogue", "screen", 11.0),
         ("deck", "screen", 11.0),
         ("deck", "room", ROOM_SHARE),
         ("figure", "screen", 11.0),

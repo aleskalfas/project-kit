@@ -58,6 +58,7 @@ pkit:
         - COR-062
         - COR-064
         - COR-068
+        - COR-072
         - COR-073
         - COR-074
         - COR-075
@@ -69,6 +70,7 @@ pkit:
         - ADR-087
         - ADR-088
         - ADR-110
+        - ADR-126
       artefact:
         - .pkit/agents/hooks.md#
         - .pkit/agents/storyboards.md#
@@ -238,7 +240,7 @@ A body cites what its front matter declares, in forms the validator reads withou
 - **A capability's decision** in brackets, `[<capability>:DEC-NNN-<slug>]`. It is not declared in the front matter, and must name a decision file of an installed capability.
 - **A rule id,** `RS-<SET>-NNN`, an extension point, `RS-<SET>-NNN#<point>`, or a method rule set's rule with its component, `[<component>:RS-<SET>-NNN]` (COR-051). It is not declared in the front matter either. It must name a rule of an installed rule set, and `pkit refs validate` reports one that does not.
 - **A role or point address** in brackets, such as `[pkit::documentation]` or `[pkit::documentation:readers]` (COR-019, COR-053). It is not declared in the front matter either. It must name a role or point an installed capability declares, and `pkit refs validate` reports one that does not. It also reports a bracketed token that holds `::` and is no address as malformed.
-- **A hook name:** `<topic>.<operation>` or `<topic>.<provider>.<operation>` ([`hooks.md`](hooks.md)).
+- **A hook name:** `<topic>.<operation>` or `<topic>.<provider>.<operation>` ([`hooks.md`](hooks.md)). It counts only where some agent, skill or package declares a hook of its topic. Any other dotted word, such as `push.default`, needs no declaration. So a mention whose topic is mistyped, or whose topic nothing declares, passes unreported.
 - **An operational rule** by its layer and number, such as "core rule 16", or by its id in a loaded set, such as `RS-OPS-NNN` (COR-068). `pkit refs validate` warns, without failing, of one that is missing or retired.
 - **A point of a record** is held to its record, such as `COR-NNN point N`, `PRJ-NNN DN`, `COR-NNN#N` or `[<capability>:DEC-NNN] point N` (COR-058). `pkit refs validate` warns, without failing, of a point its record neither holds nor retires ([the decisions README, "Citing"](../decisions/README.md#citing)).
 - **Not counted:** anything inside a fenced code block, an HTML comment or strikethrough. Nor is a placeholder that is a dotted word alone, such as `<drawing.work>`, which names a capability's overlay category ([COR-073](../decisions/core/COR-073-capability-grant-defaults.md) point 1), not a hook.
@@ -284,7 +286,7 @@ Any other answer is a person's decision, and so is a reason for having no anchor
   - **A session without an agent body.** A session the person works in without an agent body follows the core rules, "Answers on artefacts".
 - **An agent whose task is the answer itself,** resolving friction that no change of its own raised, runs a writer only when all four hold:
   1. **Its body, or a skill its body hands the work to, names the writers it may run and these conditions.** `owns` covers no command's write (COR-013).
-  2. **It can ask the person, or the delegate decided.** The decision is the person's, or the delegate's where the default branch's configuration names one (COR-064 point 2). So the agent runs a writer only in the first two cases below, and the last two say how it tells whether it can ask:
+  2. **It can ask the person, or the delegate decided.** The decision is the person's, or the delegate's where the delegation setting hands it the answer (COR-064 point 2, COR-072). So the agent runs a writer only in the first two cases below, and the last two say how it tells whether it can ask:
      - in a session where its question reaches the person and the answer comes from them
      - once the delegate decided the answer
      - **Telling whether it can ask.** It tells from the question itself, never from the wording of its task. With no tool for asking, or when the question fails, is refused or goes unanswered, it cannot ask. Then, unless the delegate decided the answer, it returns the commands and runs none.
@@ -292,7 +294,8 @@ Any other answer is a person's decision, and so is a reason for having no anchor
   3. **The person, or the delegate, was shown every word before it is written.** That is the artefact, the outcome, and the justification or reason exactly as the command will write it. Several answers may be shown together and accepted together, and whoever decides may refuse any. A reworded answer is shown to the person again, but for a rewording the delegate made itself, whose words are written as it gave them.
   4. **It is not a reviewer.** An agent that judges work writes nothing on what it judges ("Reviewers" above), so a reviewer runs no writer.
 - **An agent named as the delegate** decides, in a person's place, the answers no change owes (COR-064 point 1). The paragraph after this list names them. Its body says when it decides as the delegate (COR-013).
-  - **Where.** Only where the default branch's configuration names it, and under its definition as the default branch holds it.
+  - **Where.** Only where the project's delegation setting hands it the answer (COR-072), and under its definition as the default branch holds it. It asks `pkit delegation levels` with the artefact's file, and never reads the configuration itself.
+  - **After the words.** Before it decides anything, it runs `pkit delegation words`. Where that says the run decides nothing, it gives the person the words, and decides nothing in that session.
   - **Whose drafts.** Only an answer another agent drafted. Never one of these:
     - one it proposed
     - one its own change found unasked
@@ -324,7 +327,7 @@ Commands an agent returns are run by one of these:
 `pkit refs validate` builds the reference graph from every agent's and skill's front matter and body, and checks it in both directions (COR-013 point 3):
 
 - **Forward:** each entry of `reads`, `owns`, `needs` and `answers` appears in the body. An unused declaration is reported.
-- **Backward:** each path, record id and hook the body cites is declared in the front matter. An undeclared citation is reported.
+- **Backward:** each path, record id and hook the body cites is declared in the front matter. "Body conventions" above says what counts as cited. An undeclared citation is reported.
 - **How a command grades it:** `pkit refs validate` fails on a finding of either direction, and exits 1. `pkit validate` reports the same finding as a warning in its `refs` member, and passes, since the body is read by a heuristic.
 - **Every other finding** of the graph fails both commands, such as these:
   - a path with two owners
@@ -347,7 +350,7 @@ Commands an agent returns are run by one of these:
 - **A path that opens with `#` or `./`,** such as a link to a section or to a file beside the body.
 - **A path to a decision record,** one under a `decisions/` folder or named as a record's file, such as `[COR-026](../decisions/core/COR-026-agent-placement-by-discipline.md)`. The record's id is the load-bearing reference, checked through `reads.records` or the capability-citation graph, so the link is exempt. `pkit refs rot` still checks that the file exists.
 - **A path inside the citing capability,** in a capability's agent or skill, such as `scripts/move-issue.py`, a sibling sub-procedure `create-issue.md` or `project/config.yaml`. These are implementation pointers, not external reads. A path outside the capability, or an absolute or target-root-relative path into another tier, is still reported.
-- **Never exempt:** a record id or a hook name, even inside a link. An undeclared one is still reported.
+- **Never exempt:** a record id, or a hook name whose topic a declared hook has, even inside a link. An undeclared one is still reported.
 
 The other graph operations live in the `pkit refs` family, which reads or rewrites the graph. See `.pkit/cli/README.md` <!-- unanchored: named as the reference that lists the family's commands, a pointer and no statement of them --> for the full surface.
 
@@ -649,7 +652,7 @@ Beside the deploy:
 
 The project, an installed capability and core may each ship a definition of one name. At most one of them is the agent of that name (COR-013 point 8).
 
-One picker decides which, `.pkit/agents/definition_source.py`, and every part that deploys, runs, checks or names an agent asks it. They are the deploy, the agent runner, `pkit agents`, `pkit refs validate`, `pkit new agent` and `pkit new storyboard` without `--namespace`. So are `pkit status`, the delegate's check and the capabilities' collision checks. The picker learns the installed capabilities, their skips and the project's choices from the lifecycle's reader of capability records, `.pkit/lifecycle/capability_records.py`.
+One picker decides which, `.pkit/agents/definition_source.py`, and every part that deploys, runs, checks or names an agent asks it. They are the deploy, the agent runner, `pkit agents`, `pkit refs validate`, `pkit new agent` and `pkit new storyboard` without `--namespace`. So are `pkit status`, the reading and the check of the delegation setting's roles, and the capabilities' collision checks. The picker learns the installed capabilities, their skips and the project's choices from the lifecycle's reader of capability records, `.pkit/lifecycle/capability_records.py`.
 
 **A definition** is its place and its name. A place ships it as the canonical file alone, `<name>.md`, or in a folder, `<name>/<name>.md` (COR-015). A folder without its canonical file ships none.
 

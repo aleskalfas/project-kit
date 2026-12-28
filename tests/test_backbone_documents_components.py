@@ -10,6 +10,7 @@ built by the function the command prints through, from a result holding it.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import subprocess
 from collections.abc import Mapping
@@ -57,6 +58,8 @@ POINT = Form(
         "mandatory": "str|null",
         "process": "str|null",
         "question": "str|null",
+        "networked": "object|null",
+        "networked.person_decision": "bool",
     }
 )
 
@@ -132,7 +135,16 @@ _SHOW_ENUMERATIONS = {
 
 def _view(origin: str, *, rules: bool) -> plans.CapabilityView:
     """A view holding each part a capability may show, its loaded rules when `rules`."""
-    point = plans.PointView("pkit::docs:readers", "data", 1, "Who reads.", "union", "a need", None)
+    point = plans.PointView(
+        "pkit::docs:readers",
+        "data",
+        1,
+        "Who reads.",
+        "union",
+        "a need",
+        None,
+        networked=cx.Networked(person_decision=False),
+    )
     offered = plans.PointView("pkit::docs:review", "process", 2, None, None, None, "review")
     extension = plans.ExtensionView("contributes", "pkit::docs:readers", 1, "readers", "x", "Hi.")
     bare = plans.ExtensionView("depends-on", "other:process", None, None, None, None)
@@ -187,7 +199,16 @@ ROLE_STATE = Form(
 )
 
 #: A point a plan defines or undefines.
-POINT_REF = Form(keys={"address": "str", "kind": "str", "version": "int", "provider": "str"})
+POINT_REF = Form(
+    keys={
+        "address": "str",
+        "kind": "str",
+        "version": "int",
+        "provider": "str",
+        "networked": "object|null",
+        "networked.person_decision": "bool",
+    }
+)
 
 #: How one counterpart's binding changes.
 CONNECTION_CHANGE = Form(
@@ -200,6 +221,7 @@ CONNECTION_CHANGE = Form(
         "after": "str|null",
         "provider_before": "str|null",
         "provider_after": "str|null",
+        "networked": "bool",
     }
 )
 
@@ -301,6 +323,8 @@ CAPABILITIES_INSTALL = Contract(
                 "type_names[].type": "str",
                 "type_names[].places": "list",
                 "type_names[].places[]": "str",
+                "networked_commands": "list",
+                "networked_commands[]": "str",
             }
         )
     },
@@ -359,12 +383,14 @@ def _change(kind: str, before: str | None, after: str | None) -> plans.Connectio
 
 def _diff() -> plans.WiringDiff:
     """A change of each part of the wiring: a role gained and one lost, a point of each
-    kind defined and undefined, connections that come, change and go, and findings of
-    each severity and each relation, added and resolved."""
+    kind defined and undefined, connections that come, change and go, a point and a
+    connection that accept commands that read over the network, and findings of each
+    severity and each relation, added and resolved."""
     state = plans.RoleState(("docs",), None, "docs", False)
     torn = plans.RoleState(("docs", "other"), "nobody", None, True)
-    points = tuple(
-        plans.PointRef(f"pkit::docs:{kind}", kind, 1, "docs") for kind in _values(cx.PointKind)
+    points = (
+        *(plans.PointRef(f"pkit::docs:{kind}", kind, 1, "docs") for kind in _values(cx.PointKind)),
+        plans.PointRef("pkit::docs:checks", "data", 1, "docs", cx.Networked(person_decision=True)),
     )
     findings = tuple(
         plans.FindingRef("a.yaml", "/a", "error", "A finding.", relation)
@@ -381,6 +407,7 @@ def _diff() -> plans.WiringDiff:
             _change("contributes", None, "bound"),
             _change("subscribes", "bound", None),
             _change("depends-on", "no active provider", "inert (version)"),
+            dataclasses.replace(_change("contributes", None, "bound"), networked=True),
         ),
         findings_added=findings,
         findings_resolved=(plans.FindingRef("b.yaml", "", "warning", "Gone.", None),),
@@ -403,6 +430,7 @@ def _install_plan(origin: str) -> plans.InstallPlan:
         needs=(plans.FindingRef("c.yaml", "/n", "error", "A need.", None),),
         role_blocks=(plans.RoleBlockChange("notes/a.md", "docs", plans.ORPHANED),),
         type_names=(plans.TypeNameTaken("docs:page", ("a.yaml:/types/0",)),),
+        networked_commands=("check links",),
     )
 
 

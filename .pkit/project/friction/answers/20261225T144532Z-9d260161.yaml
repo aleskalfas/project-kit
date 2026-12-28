@@ -1,0 +1,60 @@
+answers:
+  - artefact: docs/capabilities/project-management/010-run-a-planner-and-two-workers.md
+    read:
+      - 20261204T205721Z-221db5b1.yaml
+      - 20261204T211049Z-6b0df881.yaml
+      - 20261204T212551Z-da45a84f.yaml
+      - 20261204T221102Z-670c0666.yaml
+      - 20261204T221111Z-4deebf2f.yaml
+      - 20261204T221405Z-b0db2ce8.yaml
+      - 20261204T224638Z-2b77fd2d.yaml
+      - 20261204T231350Z-a0cf3907.yaml
+      - 20261204T234310Z-be40ffb3.yaml
+      - 20261205T010100Z-622b3e80.yaml
+      - 20261205T012357Z-857fe331.yaml
+      - 20261205T031542Z-eb754fc3.yaml
+      - 20261205T143852Z-2c75b0e7.yaml
+      - 20261205T150832Z-aeb65557.yaml
+      - 20261205T153003Z-5b4853af.yaml
+      - 20261205T164114Z-095dc2f2.yaml
+      - 20261205T170004Z-5b81eadf.yaml
+      - 20261205T175713Z-ae2ae3b9.yaml
+      - 20261205T192730Z-b032c497.yaml
+      - 20261205T192828Z-94aaccca.yaml
+      - 20261205T203157Z-a16dcd64.yaml
+      - 20261205T204044Z-acfe8ff1.yaml
+      - 20261205T204443Z-226cc55b.yaml
+      - 20261205T205205Z-3bc83688.yaml
+      - 20261205T214751Z-7fcdd6f9.yaml
+      - 20261205T232829Z-f8729e9d.yaml
+      - 20261205T233432Z-47cf2430.yaml
+      - 20261205T234724Z-8a115e65.yaml
+      - 20261206T005512Z-91e5ed05.yaml
+      - 20261206T015006Z-0163f5ff.yaml
+      - 20261206T025202Z-cdaf2117.yaml
+      - 20261206T123255Z-985cb8ca.yaml
+      - 20261206T132120Z-b762d53b.yaml
+      - 20261206T165253Z-d47608a7.yaml
+      - 20261207T215801Z-a56f4600.yaml
+      - 20261207T224803Z-ee1acad7.yaml
+      - 20261211T063045Z-3f858e9b.yaml
+      - 20261211T065117Z-1f2f448b.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T084543Z-40a05099.yaml
+      - 20261211T141346Z-b26e370c.yaml
+      - 20261211T153617Z-949f0265.yaml
+      - 20261211T163153Z-85c75fce.yaml
+      - 20261211T222517Z-5e8cfec6.yaml
+      - 20261213T013617Z-28b48e45.yaml
+      - 20261213T014824Z-e091e7a9.yaml
+      - 20261214T225400Z-d4be07a3.yaml
+      - 20261214T225917Z-90d140ae.yaml
+      - 20261214T231309Z-f4a2a961.yaml
+      - 20261215T002825Z-67146d36.yaml
+      - 20261215T121019Z-03d9c454.yaml
+      - 20261215T122138Z-1362822a.yaml
+      - 20261225T142747Z-60c4eb16.yaml
+    revalidated:
+      at: 2026-12-25T14:45:32Z
+      outcome: unchanged
+      unchanged-because: "Judged with the two answers made apart together: 20261215T121019Z-03d9c454, for the clone's cleanup at a landing, record-bypass, the bypass flags, contest-block and the change's base in review-pr's briefs; and 20261215T122138Z-1362822a, for the same and pkit repository base's --head. The guide still shows no reviewer's brief, runs no pkit repository base, bypasses nothing and contests no block, so both hold as merged. This change adds each seat's pace and a line with the ceiling to what seats prints. The listing in \"A first look\" is what the recorded run printed, and what the guide reads from it, each seat's name, role, state issue and holder, prints the same, and no step uses the pace. In the README, the configuration example gains one optional key, which the guide's setup need not set, and the paragraph on listing the seats says that the pace is shown. None of this meets what the two answers judged."

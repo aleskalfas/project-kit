@@ -1,0 +1,16 @@
+component: claude-code
+kind: minor
+custom:
+  category: Added
+requires_backbone: release
+body: >
+  A confined run's agent instructions end with every layer's operational
+  rules, which the backbone passes in the request (ADR-123). The runner
+  refuses a request that holds none, as an older backbone sends it, and a
+  definition that reaches 131,072 bytes with the rules in it, the most Linux
+  takes in one argument. Characters outside ASCII reach the command line as
+  they are. The answer to the harness requirement `session-loads-rules` counts
+  a confined run among the sessions that hold the rules. The probe of the
+  confined form checks two facts more: that the agent's instructions hold the
+  rules, and that no instruction file the harness finds itself reaches the
+  run. It prints and keeps no line of the person's own `CLAUDE.md`.

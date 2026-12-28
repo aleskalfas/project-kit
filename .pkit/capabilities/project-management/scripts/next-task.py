@@ -7,12 +7,12 @@
 # ]
 # ///
 """Project-management capability — next-task (DEC-059 point 7, DEC-061 point 5, DEC-081
-point 6).
+point 6, DEC-082 point 5).
 
 A worker takes its next task from one pool that every seat shares, or, where
 the topology declares pools of workers, from the pools its seat serves:
 
-    next-task [--dry-run] [--yes] [--limit N] [--task N]
+    next-task [--dry-run] [--yes] [--limit N] [--task N | --after N]
               [--bypass-idle "<reason>" [--bypass-idle-for <days>]]
 
 It picks the next ready Task, the highest in priority first (DEC-012), within
@@ -99,6 +99,13 @@ Steps:
     off it. Otherwise it starts nothing and exits 6, saying why. Where another
     instance claims it first, the run exits 6 too, and the worker reports the
     loss and runs `next-task` again for its next ready Task.
+  - `--after N` names the Task whose work freed the slot (DEC-082 point 5). The
+    Tasks this run would offer the clone are the same, ranked by how near they
+    stand to N (`_lib/nearness`): those of its Feature first, then its EPIC, then
+    its Milestone, then the rest, by priority within each. This clone's own
+    Tasks still come before the pool's, ranked alike among themselves. N's record
+    and each ready Task's are read for it, with their parents'. Where N's cannot
+    be read, a warning says so and the order is the one without it.
 
 Exit codes:
   0  a Task was started, or a dry run said which it would start
@@ -107,7 +114,7 @@ Exit codes:
      clone's seat could not be confirmed / the listing reached its limit, so
      an open dependency could be missed / this code cannot read the topology
      in full (DEC-061 point 9) / no person is named whose Tasks these are
-     (DEC-076 point 3)
+     (DEC-076 point 3) / the number `--after` names is no Task's
   3  the open issues, or where pools are declared the open milestones, could
      not be read, or where the board carries the state the board's Status, or
      a ready Task's owner could not be read and no other Task was free
@@ -143,6 +150,7 @@ from _lib import (
     instance_claims,
     instance_ownership,
     issue_list,
+    nearness,
     pools,
     session_guard,
     state_issues,
@@ -205,7 +213,8 @@ def main() -> int:
             "reaches it refuses, since a dependency it did not return could be open."
         ),
     )
-    parser.add_argument(
+    chosen = parser.add_mutually_exclusive_group()
+    chosen.add_argument(
         "--task",
         type=int,
         default=None,
@@ -214,6 +223,17 @@ def main() -> int:
             "Take Task N, as a directive from this seat's directing seat names it, only "
             "where it is among the Tasks this clone may take of its own choosing; otherwise "
             "start nothing, and exit 6 with why (DEC-081 point 6)."
+        ),
+    )
+    chosen.add_argument(
+        "--after",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "The Task whose work freed the slot: rank the ready Tasks nearest it first, those "
+            "of its Feature, then its EPIC, then its Milestone, then the rest, by priority "
+            "within each (DEC-082 point 5). Without it, no nearness is weighed."
         ),
     )
     idle_gate.add_arguments(parser)
@@ -227,6 +247,9 @@ def main() -> int:
         return 2
     if args.task is not None and args.task < 1:
         print("error: --task must be an issue number.", file=sys.stderr)
+        return 2
+    if args.after is not None and args.after < 1:
+        print("error: --after must be an issue number.", file=sys.stderr)
         return 2
 
     capability_root = resolve_capability_root(args.capability_root)
@@ -318,8 +341,12 @@ def main() -> int:
         return 3
     listing, linked = reading
     readiness = task_pool.Readiness(key)
-    if linked is not None:
+    # One reader for the run, so a record the waits needed is not read again to
+    # tell how near its Task stands.
+    reader: waits.Reader | None = None
+    if linked is not None or args.after is not None:
         reader = wait_gates.reader(capability_root, config)
+    if linked is not None and reader is not None:
         reader.prime(linked)
         readiness = task_pool.Readiness(key, answer=reader.read)
     if listing.returned >= args.limit:
@@ -329,6 +356,15 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    if args.after is not None and reader is not None:
+        no_task = nearness.no_task(reader, args.after)
+        if no_task is not None:
+            print(
+                "[refused] next-task: --after names the Task whose work freed the slot, and "
+                f"{no_task}, so nothing was started.",
+                file=sys.stderr,
+            )
+            return 2
     substrate_map = axis_labels.load_substrate_map(capability_root)
     # Where the map binds the state to the board, each Task's state is its card's
     # Status: the cards of the open issues listed, and no others, are read at
@@ -373,7 +409,7 @@ def main() -> int:
         milestones=milestones,
     ):
         print(f"[warn] next-task: #{number} skipped: {why}.", file=sys.stderr)
-    print(f"next-task: {_pool_line(len(ready), taker)}")
+    print(f"next-task: {_pool_line(len(ready), taker, after=args.after)}")
     if args.task is not None:
         why = task_pool.why_left(
             listing.rows or (),
@@ -430,6 +466,12 @@ def main() -> int:
                 resolution, clone.instance, candidate.state
             ):
                 own.add(candidate.number)
+    near: nearness.Nearness | None = None
+    if args.after is not None and reader is not None:
+        near = nearness.read(reader, args.after, [candidate.number for candidate in ready])
+        for why in near.unread:
+            print(f"[warn] next-task: nearness: {why}", file=sys.stderr)
+        ready = near.ranked(ready)
     unread = 0
     for candidate in task_pool.ordered(ready, own):
         mine = False
@@ -454,7 +496,8 @@ def main() -> int:
                     return _not_offered(args.task, _held(resolution))
                 print(f"  skipped #{candidate.number}: {_held(resolution)}")
                 continue
-        print(f"next-task: {candidate.describe(own=mine)}")
+        shared = "" if near is None else near.said(candidate.number)
+        print(f"next-task: {candidate.describe(own=mine)}{shared}")
         if not args.dry_run and not args.yes and sys.stdin.isatty():
             reply = input(f"Start #{candidate.number}? [y/N] ").strip().lower()
             if reply not in ("y", "yes"):
@@ -556,8 +599,8 @@ def _numbers(listing: issue_list.IssueListing) -> set[int]:
     return {r["number"] for r in rows if isinstance(r, dict) and isinstance(r.get("number"), int)}
 
 
-def _pool_line(count: int, taker: task_pool.Taker) -> str:
-    """The line that says how many Tasks are ready, and for whom."""
+def _pool_line(count: int, taker: task_pool.Taker, *, after: int | None = None) -> str:
+    """The line that says how many Tasks are ready, for whom and in what order."""
     who = "this clone" if taker.clone is None else taker.clone.named()
     scope = taker.scope
     if scope is None:
@@ -573,11 +616,8 @@ def _pool_line(count: int, taker: task_pool.Taker) -> str:
         served = ", ".join(taker.pools) or "none"
         within = f"from its pools ({served}), {within}"
     noun = "Task is" if count == 1 else "Tasks are"
-    order = (
-        "the highest in priority first"
-        if taker.clone is None
-        else "its own first, then the highest in priority"
-    )
+    order = "the highest in priority" if after is None else f"the nearest #{after}"
+    order = f"{order} first" if taker.clone is None else f"its own first, then {order}"
     return f"{count} {noun} ready for {who}, {within}, {order}."
 
 

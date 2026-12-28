@@ -49,6 +49,15 @@ CASES = pytest.mark.parametrize(
     ids=["marker", "no-marker-non-main-default", "explicit-base"],
 )
 
+# open-pr refuses a base other than the one a closing issue's marker names
+# (DEC-013, git-conventions `pr_target_rule`), so its explicit base is shown on
+# an issue with no marker; the refusal itself is tested in test_pm_open_pr.py.
+OPEN_PR_CASES = pytest.mark.parametrize(
+    "body,extra_argv,expected",
+    [MARKER, NO_MARKER, (UNMARKED_BODY, ["--base", EXPLICIT], EXPLICIT)],
+    ids=["marker", "no-marker-non-main-default", "explicit-base-no-marker"],
+)
+
 
 def _load(script: str):
     sys.path.insert(0, str(SCRIPTS))
@@ -146,7 +155,7 @@ def test_start_work_cuts_the_branch_off_the_resolved_base(
     assert captured["base"] == expected
 
 
-@CASES
+@OPEN_PR_CASES
 def test_open_pr_targets_the_resolved_base(verbs, monkeypatch, body, extra_argv, expected) -> None:
     mod = verbs["open-pr"]
     argv = ["open-pr", "--type", "fix", "--summary", "do thing", "--draft", "--yes"]

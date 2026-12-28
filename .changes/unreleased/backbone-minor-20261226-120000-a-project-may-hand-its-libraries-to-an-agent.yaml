@@ -1,0 +1,21 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  A person may hand the choice of a project's libraries to an agent they name,
+  the chooser of libraries, within bounds they state once: the licences
+  allowed, how long a version must have been public, and the libraries and
+  kinds of library that stay theirs (COR-081). Where the delegation setting
+  hands that choice on, a library the chooser approves needs no record of its
+  own, and its line in the project's table records the choice. At land or
+  higher, the declared parts of the files that declare and lock dependencies
+  no longer hold a change whose every changed package a stated check passes,
+  save the packages the project's own checks run on. COR-065 and COR-072 are
+  partially superseded, and COR-072 is refined in place. Core rule 23
+  (`backbone:RS-OPS-023`) says that such a library needs no record. The set
+  `OPS` moves to 9.2.0, a minor since the rule is relaxed, and its budget rises
+  from 2706 to 2733 words to hold it. Nothing reads the chooser until its build
+  ships, and until then, as in a project that names no chooser, a library
+  starts with its record. No migration: `.pkit/rules/core.md` keeps its path
+  and arrives by sync as before.

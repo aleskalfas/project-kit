@@ -80,7 +80,7 @@
       ]
     },
     "library-name": {
-      "description": "A library's name: a name, other than `piece` and `component`, which no library takes (DEC-002 point 4, DEC-004 point 7). That no library takes a top group of the shared roles, the capability's check judges.",
+      "description": "A library's name: a name, other than `piece`, `component` and `private`, which no library takes (DEC-002 point 4, DEC-004 point 7). That no library takes a top group of the shared roles, the capability's check judges.",
       "allOf": [
         {
           "$ref": "#/$defs/name"
@@ -89,7 +89,8 @@
           "not": {
             "enum": [
               "piece",
-              "component"
+              "component",
+              "private"
             ]
           }
         }
@@ -482,6 +483,22 @@
           "properties": {
             "code": {
               "$ref": "#/$defs/name"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "layers",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "layers": {
+              "$ref": "#/$defs/library-name"
             },
             "sha256": {
               "$ref": "#/$defs/sha256"

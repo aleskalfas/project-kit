@@ -49,17 +49,37 @@ builds-on:
           - Have a reviewer other than their writer check a change's answers, so no merge I authorise rests on an answer that does not hold.
           - Have a change's code reviewed for correctness and security before I authorise its merge.
   - analysis: project-management
-    version: 2.1.0
+    version: 3.0.0
     terms:
       - {id: TERM-authorisation, name: authorisation}
       - {id: TERM-bypass, name: bypass}
+      - {id: TERM-contest, name: contest}
       - {id: TERM-feature, name: Feature}
       - {id: TERM-foundation, name: foundation}
       - {id: TERM-issue, name: issue}
+      - {id: TERM-judged-block, name: judged block}
       - {id: TERM-merge-gate, name: merge gate}
       - {id: TERM-required-reviewer, name: required reviewer}
+      - {id: TERM-ruling, name: ruling}
       - {id: TERM-task, name: Task}
       - {id: TERM-verdict, name: verdict}
+TERM-check-of-libraries:
+  name: check of libraries
+  status: active
+  definition: "tool run on the packages a change adds or moves, which fails the change where one is not safe to take without a person"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/scripts/check-libraries.py
+          - .pkit/capabilities/software-engineering/scripts/_lib/libraries_judge.py
+        record:
+          - software-engineering:DEC-016#3
+          - COR-081#4
+          - COR-009#1
+          - COR-009#5
+          - COR-050#3
+          - COR-050#6
 TERM-code-checks:
   name: code checks
   status: active
@@ -143,6 +163,7 @@ TERM-criterion:
           - .pkit/capabilities/software-engineering/agents/code-reviewer.md
         record:
           - software-engineering:DEC-006#1
+          - software-engineering:DEC-021#2
           - project-management:DEC-007
           - project-management:DEC-004
           - project-management:DEC-006
@@ -319,16 +340,28 @@ The words of the domain and what each means. A term's id is stable, and its name
   - **Actor:** [Merge authoriser](https://github.com/aleskalfas/project-kit/blob/v2.0.0/tech-docs/analysis/core/use-case-model/actors/ACT-merge-authoriser.md)
     - Have a reviewer other than their writer check a change's answers, so no merge I authorise rests on an answer that does not hold.
     - Have a change's code reviewed for correctness and security before I authorise its merge.
-- **From project-management at 2.1.0:** its terms of planning work into Tasks, reviewing a pull request and merging it. The links name release 2.1.0, the first to ship software-engineering's floor of project-management, 0.56.0.
-  - **Term:** [authorisation](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-authorisation--authorisation)
-  - **Term:** [bypass](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-bypass--bypass)
-  - **Term:** [Feature](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-feature--feature)
-  - **Term:** [foundation](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-foundation--foundation)
-  - **Term:** [issue](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-issue--issue)
-  - **Term:** [merge gate](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-merge-gate--merge-gate)
-  - **Term:** [required reviewer](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-required-reviewer--required-reviewer)
-  - **Term:** [Task](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-task--task)
-  - **Term:** [verdict](https://github.com/aleskalfas/project-kit/blob/v2.1.0/tech-docs/analysis/project-management/glossary.md#term-verdict--verdict)
+- **From project-management at 3.0.0:** its terms of planning work into Tasks, reviewing a pull request and merging it. No release holds its terms judged block, contest and ruling yet, so the links name the next release, 3.0.0. That release also raises software-engineering's floor of project-management to the version that ships the terms.
+  - **Term:** [authorisation](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-authorisation--authorisation)
+  - **Term:** [bypass](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-bypass--bypass)
+  - **Term:** [contest](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-contest--contest)
+  - **Term:** [Feature](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-feature--feature)
+  - **Term:** [foundation](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-foundation--foundation)
+  - **Term:** [issue](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-issue--issue)
+  - **Term:** [judged block](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-judged-block--judged-block)
+  - **Term:** [merge gate](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-merge-gate--merge-gate)
+  - **Term:** [required reviewer](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-required-reviewer--required-reviewer)
+  - **Term:** [ruling](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-ruling--ruling)
+  - **Term:** [Task](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-task--task)
+  - **Term:** [verdict](https://github.com/aleskalfas/project-kit/blob/v3.0.0/tech-docs/analysis/project-management/glossary.md#term-verdict--verdict)
+
+## TERM-check-of-libraries — check of libraries
+
+**Example:** a change adds a library that reads spreadsheets, which brings in two more packages. The check of libraries reads all three, and fails one published yesterday.
+
+**Distinctions:**
+
+- **The code checks:** they run tools on the files a change touches, and need no network. The check of libraries reads what the change brings in from elsewhere, and asks registries over the network ([software-engineering DEC-016 point 3](../../../.pkit/capabilities/software-engineering/decisions/DEC-016-technology-choices.md#3-the-check)).
+- **The `security-reviewer`:** it judges the change's dependencies too, and the check of libraries stands in for no review.
 
 ## TERM-code-checks — code checks
 
@@ -365,7 +398,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 **Distinctions:**
 
 - **A criterion that names no behaviour:** one a user or a caller cannot see the software do, such as a document brought up to date. It asks for no test of a real path ([DEC-006 point 1](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#1-a-piece-of-work-and-the-roles-it-meets)).
-- **Whether a change meets its criteria:** never the `code-reviewer`'s question, since it reads only whether each has its test (DEC-006 point 1).
+- **Whether a change meets its criteria:** a question for the work tracker, which ticks the criteria (DEC-006 point 1). The `code-reviewer` reads whether each criterion has its test. The `code-reviewer` also checks that the change does what its Task says, and a shown break blocks the change ([DEC-021 point 2](../../../.pkit/capabilities/software-engineering/decisions/DEC-021-focus-of-the-code-reviewers-readings.md#2-a-break-of-what-the-task-says)).
 
 ## TERM-exclusion — exclusion
 

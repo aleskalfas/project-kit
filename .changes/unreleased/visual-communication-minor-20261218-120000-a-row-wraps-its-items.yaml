@@ -1,0 +1,17 @@
+component: visual-communication
+kind: minor
+body: >
+  A row may say `flex-wrap: wrap`. It then lays its items in the content's
+  order on as many lines as they need, as words fill a paragraph, against the
+  width its part gives it, with `gap` between items and between lines. Each
+  item keeps the width it asks for, and one that asks for none takes the
+  length the row may give under `sizes`, a formula that may read the row's
+  width but never its height. Each line is placed on its own by
+  `justify-content`, is as tall as its tallest item, and shares any height the
+  row is given past what its lines take. The check refuses `flex-wrap` on a
+  column or a list of pages, a length in `sizes` on a row that does not wrap,
+  and a row that wraps beside `sizes: equal`, `sizes: shares` or a
+  `cross-size`; it reports a row that wraps and is given no width, and one
+  given less than its widest item or its lines. A row that says nothing of
+  wrapping lays out exactly as before, and the seam stays as it is
+  (visual-communication DEC-093; #4038).

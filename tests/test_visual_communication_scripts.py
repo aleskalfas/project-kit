@@ -112,7 +112,7 @@ _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 #: runs. The seam imports the implementation by the module its declaration names
 #: (`seam.implementation`), so no import statement names it.
 RUNS_A_PLUGIN = {
-    ("_lib.code", "text_of"): seam.CODE_WRITER,
+    ("_lib.code", "files_of"): seam.CODE_WRITER,
     ("_lib.framing", "run"): seam.PRODUCER,
     ("_lib.pipeline", "drawn"): seam.RENDERER,
 }

@@ -36,7 +36,7 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 ### 8. Pause and confirm before destructive operations (RS-OPS-008)
 
-**Pause and confirm before destructive operations,** such as `git reset --hard`, `git push --force`, `rm -rf`, deleting what others made, dropping tables or killing processes. Each needs the user's explicit confirmation for it alone, even where the task seemed to authorise it. Removing what you made yourself needs none where a check shows nothing is lost: a branch whose tip a merge into the default branch took; that branch's worktree, by an unforced `git worktree remove`, once its agent workspace holds nothing others wrote; a process you started, by its id; or your scratch file, by its path.
+**Pause and confirm before destructive operations,** such as `git reset --hard`, `git push --force`, `rm -rf`, deleting what others made, dropping tables or killing processes. Each needs the user's explicit confirmation for it alone, even where the task seemed to authorise it. Removing what you made yourself needs none where a check shows nothing is lost: a branch whose tip a merge into the default branch took; that branch's worktree, by an unforced `git worktree remove`, once its agent workspace holds nothing others wrote; a process you started, by its id; or your scratch file, by its path. An unattended run of `pkit workspace clean` needs none, for the kinds that are on at the default branch and nothing a caller names (COR-084).
 
 ### 9. Conventional commits, one logical unit each (RS-OPS-009)
 
@@ -68,7 +68,7 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 ### 16. Intermediate files stay in the agent workspace (RS-OPS-016)
 
-**Keep what you write only to get the work done in the agent workspace,** `.agent-workspace/` at the repository root or, in a worktree, the worktree's own, and nowhere else outside the repository. Write there with the file tools, since a shell redirect into it is judged like any other shell write, and once done remove only what you wrote, with `pkit workspace remove`, never `rm`, since the folder is shared and capabilities keep lasting state under their own names (the permissions README, "The agent workspace"; project-kit#1043).
+**Keep what you write only to get the work done in the agent workspace,** `.agent-workspace/` at the repository root or, in a worktree, the worktree's own, and nowhere else outside the repository. Write there with the file tools, since a shell redirect into it is judged like any other shell write, and once done remove what you wrote with `pkit workspace remove`, never `rm`, and what others wrote only through `pkit workspace clean` (COR-078), since the folder is shared and capabilities keep lasting state under their own names (the permissions README, "The agent workspace"; project-kit#1043).
 
 ## Communicating with the user
 
@@ -106,7 +106,7 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 ### 23. A choice later work builds on starts with its record (RS-OPS-023)
 
-**Before you make a choice that later work will build on, draft the record that decides it, and let no work rest on the choice until the record is accepted (COR-065 point 3).** Such choices include a library, an interface or format others use, a convention and a boundary between parts. A change to what an accepted record decides needs a record too. Where your project received that record from elsewhere, follow it in your own files, or propose the change where the record is kept. An accepted rule whose origin states the choice serves as its record. A choice that binds nothing beyond its own change, such as a name or an order inside it, needs no record. Nor does a choice an accepted record already makes. Where you and the person who authorises the merge disagree, that person decides.
+**Before you make a choice that later work will build on, draft the record that decides it, and let no work rest on the choice until the record is accepted (COR-065 point 3).** Such choices include a library, an interface or format others use, a convention and a boundary between parts. A change to what an accepted record decides needs a record too. Where your project received that record from elsewhere, follow it in your own files, or propose the change where the record is kept. An accepted rule whose origin states the choice serves as its record. A choice that binds nothing beyond its own change, such as a name or an order inside it, needs no record. Nor does a choice an accepted record already makes. Nor does a library your project's chooser of libraries approves within its bounds, where its delegation hands that choice on: add its line to the table (COR-081). Where you and the person who authorises the merge disagree, that person decides.
 
 ### 24. Follow the rule sets' rules on what your change owns (RS-OPS-024)
 

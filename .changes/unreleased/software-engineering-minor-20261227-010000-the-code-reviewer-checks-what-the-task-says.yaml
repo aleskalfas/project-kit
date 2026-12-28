@@ -1,0 +1,16 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+requires_capabilities:
+  project-management: release
+body: >
+  The review gate gets stricter: the `code-reviewer` also checks that a change does
+  what its task says, and blocks on a shown break, naming the task's words, the
+  input and what comes out instead (DEC-021). Where the task's words can be read in
+  two ways and the change fits one, it only advises, and the work tracker still
+  ticks the criteria. Each of its two readings of a change now has a focus: the
+  first looks first at what the task says, the second at what breaks the change,
+  and each still reports whatever else it finds. In a later review, each focus keeps
+  to what the author changed since and what blocked before. A project that sets the
+  `code-reviewer` to one reading gets no focus.

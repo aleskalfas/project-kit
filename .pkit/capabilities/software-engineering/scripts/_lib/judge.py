@@ -35,6 +35,7 @@ from _lib import change, compare, contract, copy_step, floor_file, patterns
 from _lib import report as rep
 from _lib.contract import Sides
 from _lib.origins import Origins
+from _lib.workspace import Workspace
 
 #: Where a reason goes, as the check's messages name it.
 FLOOR_FILE = floor_file.PATH
@@ -64,6 +65,11 @@ class Plan:
         self.run = rep.BundleRun(
             self.bundle.id, self.bundle.origin, list(self.files), base_files=list(self.base_files)
         )
+
+    @property
+    def runs(self) -> bool:
+        """Whether the bundle runs: it has a file to check at the head."""
+        return bool(self.files)
 
 
 def plan(
@@ -114,6 +120,23 @@ def plan(
         excluded=[(p, e) for p, e in excluded if p in touched_paths],
         tool_exclusions=by_tool,
     )
+
+
+def read_from_copies(plans: Iterable[Plan], held: Iterable[str]) -> frozenset[str]:
+    """The paths the check reads from the copies, of those either side holds: the files of
+    each plan, whose lines are traced whether or not its bundle runs; and for a bundle that
+    runs, the files of its environment, and every file it covers where one of its tools reads
+    the whole program."""
+    given: set[str] = set()
+    named: set[str] = set()
+    for plan in plans:
+        given.update(plan.files, plan.base_files)
+        if not plan.runs:
+            continue
+        named.update(plan.bundle.environment)
+        if any(tool.get("reads") == "program" for tool in plan.bundle.tools):
+            named.update(plan.bundle.covers)
+    return frozenset(given.union(path for path in held if patterns.matches_any(path, named)))
 
 
 def report_excluded(report: rep.Report, plan: Plan) -> None:
@@ -226,7 +249,7 @@ def run_plan(
     sides: Sides,
     traced: Origins,
     floors: Floors,
-    workspace: change.Workspace,
+    workspace: Workspace,
     base_commit: str,
     copying: copy_step.Context,
 ) -> None:
@@ -285,7 +308,7 @@ class BaseOwn:
 
     plan: Plan
     sides: Sides
-    workspace: change.Workspace
+    workspace: Workspace
     base_commit: str
     bound: float | None
     reach: set[str] = field(default_factory=set[str])

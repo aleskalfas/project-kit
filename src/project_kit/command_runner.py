@@ -97,9 +97,11 @@ never beyond `COMMAND_TIMEOUT_SECONDS`; the outermost kill is never late.
   answer;
 - the *slot-entry* policy (`slot_commands.run_entry`, ADR-111): the command a
   slot's entry names, which the slot's consumer runs through `pkit
-  connections run` — under the query policy's arguments and environment, the
-  consumer's input as one document on standard input, bounded by the longer
-  of the entry's bound and the one the consumer passes. Standard error is
+  connections run` — under the query policy's arguments and environment, save
+  that a command carrying the declaration's networked value, on a slot that
+  accepts it, starts without the part of the offline marker a command reads
+  (ADR-122 point 5), the consumer's input as one document on standard input,
+  bounded by the longer of the entry's bound and the one the consumer passes. Standard error is
   passed through, line by line and stripped as a tail is, as the command
   writes it (`stderr_to`), and standard output is read as text, never
   parsed (`parse`): the consumer validates it;

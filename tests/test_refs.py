@@ -845,6 +845,31 @@ def test_unsatisfied_needs_names_the_agent_and_the_hook_no_provider_answers(
     )
 
 
+def _validate_with_prose(root: Path, prose: str) -> str:
+    """What `pkit validate` says of the references of an agent whose body holds *prose*,
+    where a skill answers `workflow.do-thing` and another agent needs it."""
+    _write_skill(root, "core", "provider-skill", _answering_skill("provider-skill"))
+    _write_agent(root, "project", "consumer-agent", _CONSUMER_AGENT)
+    _write_agent(
+        root, "project", "prose-agent", f"---\nname: prose-agent\ndescription: d\n---\n{prose}\n"
+    )
+    return CliRunner().invoke(main, ["validate", "--only", "refs"]).output
+
+
+def test_validate_reads_no_hook_in_a_dotted_word_of_no_hooks_topic(kit_target: Path) -> None:
+    """A brand role's name or a tool's setting has a hook name's form and is none (#4022)."""
+    output = _validate_with_prose(kit_target, "Set text in `type.body`; git's push.default holds.")
+    assert "3 artifact(s)" in output
+    assert "mentions hook" not in output
+
+
+@pytest.mark.parametrize("hook", ["workflow.do-thing", "workflow.do-thign"])
+def test_validate_warns_of_an_undeclared_hook_of_a_known_topic(kit_target: Path, hook: str) -> None:
+    """A hook the project knows, and one of its topic whose operation is mistyped."""
+    output = _validate_with_prose(kit_target, f"Runs `{hook}`.")
+    assert f"body mentions hook '{hook}' but it is not declared" in output
+
+
 def test_unsatisfied_needs_passes_a_need_a_skill_answers(kit_target: Path) -> None:
     _write_agent(kit_target, "project", "consumer-agent", _CONSUMER_AGENT)
     _write_skill(kit_target, "core", "provider-skill", _answering_skill("provider-skill"))

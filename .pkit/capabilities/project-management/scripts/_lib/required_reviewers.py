@@ -125,6 +125,7 @@ try:
         ContributionCollection,
         ContributionRule,
         is_known_floor,
+        one_rule_per_reviewer,
     )
     from _lib.review_contributions import (
         collect_contributions as _default_collect_contributions,
@@ -136,6 +137,7 @@ except ImportError:  # pragma: no cover - exercised via spec-loaded fallback
         ContributionCollection,
         ContributionRule,
         is_known_floor,
+        one_rule_per_reviewer,
     )
     from review_contributions import (
         collect_contributions as _default_collect_contributions,
@@ -228,8 +230,9 @@ class Resolution:
         contributed reviewers, de-duplicated, baseline-first (DEC-032 D1).
         This is the set both `done-work` and `review-pr` act on.
       * `contributed_rules` — the matched contributed `ContributionRule`s (a
-        subset, carrying provenance: which capability required each, and the
-        deploy-resolution status). Empty for the baseline-only branch.
+        subset, carrying provenance: which capability required each, the
+        deploy-resolution status, and how many times its reviewer reads the
+        change). Empty for the baseline-only branch.
       * `contributed_by` — reviewer-name → contributing-capability map, for
         provenance in messages (baseline reviewers are absent from it).
       * `opted_out` — the adopter's opt-outs in force (#148): contributions
@@ -578,7 +581,8 @@ def resolve_required_local_reviewers(
             kind = ERROR_CHANGED_FILES
         return Resolution(error=RequiredReviewersError(kind=kind, message=floor_rules.reason))
 
-    contributed_rules = _dedup_rules_by_reviewer(list(classification_rules) + list(floor_rules))
+    # A reviewer both paths require is required once, by its classification rule.
+    contributed_rules = one_rule_per_reviewer([*classification_rules, *floor_rules])
     required_local = _dedup_preserve_order(
         list(baseline_local) + [rule.reviewer for rule in contributed_rules]
     )
@@ -1004,24 +1008,6 @@ def _under_docs_dir(posix: PurePosixPath) -> bool:
     matching is case-folded so `Docs/` reads the same as `docs/`.
     """
     return any(segment.lower() in _DOC_DIR_SEGMENTS for segment in posix.parts[:-1])
-
-
-def _dedup_rules_by_reviewer(
-    rules: list[ContributionRule],
-) -> tuple[ContributionRule, ...]:
-    """De-duplicate contributed rules by reviewer name, preserving first order.
-
-    Unions the classification-matched and floor-matched rule lists: a reviewer
-    required by both paths is required once, keeping the first rule seen (so
-    classification provenance wins over a floor rule for the same reviewer).
-    """
-    seen: set[str] = set()
-    out: list[ContributionRule] = []
-    for rule in rules:
-        if rule.reviewer not in seen:
-            seen.add(rule.reviewer)
-            out.append(rule)
-    return tuple(out)
 
 
 def _closing_issue_classifications(

@@ -278,6 +278,7 @@ class History:
         self._ancestors: dict[int, frozenset[int]] = {}
         self._descendants: dict[int, frozenset[int]] = {}
         self._merged: dict[tuple[int, int], bool] = {}
+        self._names: dict[str, tuple[str, ...]] = {}
 
     @functools.cached_property
     def parent_positions(self) -> tuple[tuple[int | None, ...], ...]:
@@ -411,12 +412,16 @@ class History:
                 return
 
     def names(self, path: str) -> tuple[str, ...]:
-        """Every name the file now at `path` had, newest first, `path` itself first."""
-        names = dict.fromkeys([path])
-        for version in self.versions(path):
-            names.setdefault(version.path)
-            names.update(dict.fromkeys(s for s in version.sources if s is not None))
-        return tuple(names)
+        """Every name the file now at `path` had, newest first, `path` itself first: walked
+        once for each path, since the history does not change."""
+        found = self._names.get(path)
+        if found is None:
+            names = dict.fromkeys([path])
+            for version in self.versions(path):
+                names.setdefault(version.path)
+                names.update(dict.fromkeys(s for s in version.sources if s is not None))
+            found = self._names[path] = tuple(names)
+        return found
 
     def is_cut(self, index: int) -> bool:
         """Whether the commit at `index` is where a shallow clone's history stops."""

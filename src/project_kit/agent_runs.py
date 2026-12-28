@@ -25,6 +25,10 @@ starts the harness (ADR-066 point 1). This module is that command's work:
   asked to stop, so it ends the harness it started, and is killed after
   `END_GRACE_SECONDS`. A run inside a command the backbone runs is refused:
   that run's kill asks nothing first, so the harness would escape it.
+- **Holding its caller's lock** (ADR-125 point 1). Where the caller passes the
+  lock of its entry in the register of the clone's runs, the command holds it
+  from before it looks for a runner until it ends, and passes it to nothing it
+  starts (`run_lock`). A lock that cannot be held refuses the run.
 - **Reading its answer.** The runner answers with one JSON document
   (`ANSWER_VERSION`): how the run ended, the harness's exit, the agent's
   output, the harness's diagnostics and a reason, and the calls the harness
@@ -34,6 +38,10 @@ starts the harness (ADR-066 point 1). This module is that command's work:
   `MARKER_ENV` in the harness's environment, so every process of the run
   inherits it. The run command refuses whenever it is set, empty included,
   before it reads or writes anything. Nothing in the backbone sets it.
+- **A confined run is held offline** (ADR-122 point 1). The run command sets
+  `HELD_OFFLINE`, the part of the offline marker a command reads, in a confined
+  run's runner's environment, and the runner keeps it in the harness's. So no
+  call of the means in the run starts a command that reads over the network.
 
 What crosses the boundary is ADR-066 point 2's, in two forms:
 
@@ -55,9 +63,10 @@ What crosses the boundary is ADR-066 point 2's, in two forms:
 - **Confined:** the same without the folder, and in its place the commit, the
   command whose run rules hold the run (`<capability>:<command>`), and the
   folder the run's files go to. The backbone makes a clone at the commit,
-  reads the run's rules there, starts the runner the clone's adapter
-  registers, checks the clone after the run, and copies the run's files
-  (`agent_confinement`, ADR-066 points 6 and 7).
+  reads the run's rules there, composes the operational rules the agent's
+  instructions end with (`carried_rules`, ADR-123), starts the runner the
+  clone's adapter registers, checks the clone after the run, and copies the
+  run's files (`agent_confinement`, ADR-066 points 6 and 7).
 
 The document the command writes for its caller (`AgentRun.as_json`) is the
 contract. A caller decides on its `ending`, never on the exit code. For a
@@ -78,7 +87,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from project_kit import agent_confinement, agent_policy, command_runner, review_clones
+from project_kit import (
+    agent_confinement,
+    agent_policy,
+    carried_rules,
+    command_runner,
+    review_clones,
+    run_lock,
+    validators,
+)
 from project_kit.agent_confinement import CHECK_NOT_RUN, Check, Confinement
 from project_kit.command_runner import END_GRACE_SECONDS, Ending, registered_commands
 from project_kit.manifest import read_backbone_manifest
@@ -116,6 +133,14 @@ AGENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 #: environment; the run command refuses wherever it is set, empty included.
 MARKER_ENV = "PKIT_AGENT_RUN"
 
+#: What holds a confined run offline (ADR-122 point 1): the part of the offline
+#: marker a command reads, set in the runner's environment, which the runner
+#: keeps in the harness's. Every process of the run inherits it, so a call of
+#: the means in the run starts no command that reads over the network.
+HELD_OFFLINE: Mapping[str, str] = {
+    validators.OFFLINE_VARIABLE: validators.OFFLINE_MARKER[validators.OFFLINE_VARIABLE]
+}
+
 #: A confined run's commit: a full commit id.
 COMMIT_ID = re.compile(r"[0-9a-f]{40}")
 
@@ -149,7 +174,11 @@ class Request:
     A run in a reviewer's clone names none of these, and names instead the
     clone (`review`, ADR-102). A confined run names neither, and names instead
     the `commit`, the command whose run rules hold it (`rules_of`, as
-    `<capability>:<command>`) and the folder its files go to (`files_to`)."""
+    `<capability>:<command>`) and the folder its files go to (`files_to`).
+
+    In each form the caller may pass the `lock` of its entry in the register of
+    the clone's runs, by the descriptor this process inherited (ADR-125 point 1).
+    It is this process's to hold, so no runner's request names it."""
 
     agent: str
     brief: str
@@ -161,6 +190,7 @@ class Request:
     files_to: Path | None = None
     local_settings_from: Path | None = None
     review: ReviewerClone | None = None
+    lock: int | None = None
 
     @property
     def confined(self) -> bool:
@@ -234,12 +264,14 @@ class Request:
     def as_json(
         self,
         confined: Mapping[str, Any] | None = None,
+        carried: str | None = None,
         seat_permissions: Mapping[str, str] | None = None,
     ) -> dict[str, Any]:
         """The request as the runner reads it on standard input: with the folder,
         and the checkout the local settings come from where one is named, or,
         for a confined run, with the `confined` block in their place
-        (`agent_confinement.request_block`). A request that asks for no local
+        (`agent_confinement.request_block`) and `carried_rules`, the text the
+        agent's instructions end with (ADR-123 point 2). A request that asks for no local
         settings carries no key for them, so a runner that predates the key
         still runs it. A run in a reviewer's clone adds `seat_permissions`: the
         seat's clone whose settings give the run's rules, and the folder the
@@ -259,6 +291,8 @@ class Request:
         document["effort"] = self.effort
         if confined is not None:
             document["confined"] = dict(confined)
+        if carried is not None:
+            document["carried_rules"] = carried
         return document
 
 
@@ -377,7 +411,7 @@ def run_agent(target_root: Path, request: Request) -> AgentRun:
 
     Never raises for what the runner or the harness did: every ending is in
     the run's document. A request with a problem is refused before any runner
-    is looked for.
+    is looked for, and so is one whose caller's lock cannot be held.
 
     A run inside an agent run is refused before anything else (`inside_a_run`).
     So is a run inside a command the backbone runs. That command's run bounds
@@ -401,6 +435,11 @@ def run_agent(target_root: Path, request: Request) -> AgentRun:
     problem = request.problem(target_root)
     if problem is not None:
         return _refused(request, problem)
+    if request.lock is not None:
+        try:
+            run_lock.hold(request.lock)
+        except run_lock.CannotHold as cannot:
+            return _refused(request, f"the caller's lock cannot be held: {cannot}")
     if request.review is not None:
         return _run_in_review_clone(target_root, request, request.review)
     if request.confined:
@@ -543,7 +582,9 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
     copy the run's files.
 
     The run's rules are read from the clone, and so is the runner, which the
-    clone's registered adapters register. The runner runs from the clone's root
+    clone's registered adapters register. The operational rules the agent carries
+    are read at the clone's commit, and a run that cannot carry them whole is
+    refused (ADR-123 point 5). The runner runs from the clone's root
     under the agent-run policy, with Python writing no bytecode, so the runner's
     own imports change nothing the check reads. After the run, or a failed start,
     the clone is checked, and the run's files are copied to the caller's folder.
@@ -557,6 +598,16 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
     found = _runner_of(made.clone, request)
     if isinstance(found, AgentRun):
         return dataclasses.replace(found, diagnostics=warnings)
+    try:
+        carried = carried_rules.compose(made.clone, made.commit, found.adapter)
+    except carried_rules.CannotCarry as cannot:
+        return _refused(
+            request,
+            f"the run cannot carry the project's operational rules whole: {cannot} "
+            "(ADR-123 point 5)",
+            runner=found.adapter,
+            diagnostics=warnings,
+        )
     before = agent_confinement.record(made.clone)
     if before.unread:
         return _refused(
@@ -567,13 +618,13 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
         )
     brief = agent_confinement.replace_markers(request.brief, made)
     payload = dataclasses.replace(request, brief=brief).as_json(
-        confined=agent_confinement.request_block(made, projection, excluded)
+        confined=agent_confinement.request_block(made, projection, excluded), carried=carried
     )
     run = command_runner.run_command(
         found.script,
         [],
         cwd=made.clone,
-        extra_env={"PYTHONDONTWRITEBYTECODE": "1"},
+        extra_env={"PYTHONDONTWRITEBYTECODE": "1", **HELD_OFFLINE},
         bound_seconds=request.limit_seconds + RUNNER_MARGIN_SECONDS,
         stdin=json.dumps(payload).encode("utf-8"),
         grace_seconds=END_GRACE_SECONDS,

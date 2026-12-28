@@ -2191,6 +2191,7 @@ class ResolverCommand:
     query_contract: bool = False
     script: Path | None = None
     shared_with: tuple[str, ...] = ()
+    networked: bool = False  # it carries the declaration's networked value (ADR-122 point 1)
 
     @property
     def registrants(self) -> tuple[str, ...]:
@@ -2210,6 +2211,12 @@ def refuse_resolver_without_query_contract(resolver: ResolverCommand) -> str | N
     """
     if resolver.query_contract:
         return None
+    if resolver.networked:
+        return (
+            f"the resolver `{resolver.command}` that {resolver.capability} registers for it "
+            f"{validators.NETWORKED_DECLARED}; a resolver needs no network, so it runs only "
+            f"with `{validators.QUERY_CONTRACT_KEY}: true`"
+        )
     return (
         f"the resolver `{resolver.command}` that {resolver.capability} registers for it "
         f"does not declare the query contract (bounded, deterministic, read-only, "
@@ -2281,6 +2288,10 @@ def registered_anchor_kinds(
                     command=reference,
                     query_contract=(
                         leaf is not None and leaf.entry.get(validators.QUERY_CONTRACT_KEY) is True
+                    ),
+                    networked=(
+                        leaf is not None
+                        and validators.query_contract(leaf.entry) is validators.Contract.NETWORKED
                     ),
                     script=None if leaf is None else leaf.script,
                 )
@@ -4941,6 +4952,9 @@ class _AnchoredPoints:
     """
 
     def __init__(self, target_root: Path, tree: RepositoryTree | None) -> None:
+        # `refs` imports this module, so it is imported here rather than at the top.
+        from project_kit.refs import adr_folder_once
+
         self.root = target_root
         self.tree = tree
         self._listing: RepositoryTree | None = None
@@ -4948,6 +4962,7 @@ class _AnchoredPoints:
         self._records: dict[str, RecordPoints | None] = {}
         self._named: dict[str, str | None] = {}
         self._paths: dict[str, str | None] = {}
+        self._adr_folder = adr_folder_once(target_root)
 
     def record_named(self, path: str) -> str | None:
         """The record anchor that names the file at `path`, as the friction checks read it
@@ -5000,7 +5015,9 @@ class _AnchoredPoints:
         from project_kit.friction_check import record_file
 
         if record not in self._paths:
-            self._paths[record] = record_file(self.root, self.files, record)
+            self._paths[record] = record_file(
+                self.root, self.files, record, adr_folder=self._adr_folder
+            )
         return self._paths[record]
 
     def _read(self, rel: str) -> RecordPoints | None:

@@ -22,12 +22,18 @@ declaration in its capability's command registry; a project's file that breaks
 COR-052 point 8's conditions — missing, untracked, not executable, without an
 interpreter line, outside the repository once links are followed, owned by the
 core or a capability — or that lacks the declaration, or is named where the slot
-admits none; a command field that does not fit where the entry comes from; and,
-where the schema marks a prefix for a project's ids, an id on the wrong side of
-it. Data-point resolution calls it on every entry of a marked point, so the
-status report, `pkit connections resolve`, validation's `connections` member and
-the means read one answer: a capability's entry it refuses makes its filler
-inert, a project's is set aside alone.
+admits none; a command field that does not fit where the entry comes from; a
+command, registered or a project's file, that carries the declaration's
+networked value on a point that accepts no command that reads over the network
+(ADR-122 point 3); and, where the schema marks a prefix for a project's ids, an
+id on the wrong side of it. Data-point resolution calls it on every entry of a
+marked point, so the status report, `pkit connections resolve`, validation's
+`connections` member and the means read one answer: a capability's entry it
+refuses makes its filler inert, a project's is set aside alone. A project's
+entry is validated against the slot's schema with the offline literal in its
+declaration field, and judged by the value it gives
+(`with_offline_declaration`), so a schema that types the field as a boolean
+keeps no networked entry from the judgement.
 
 **The means** (`run_entry`). The one way a consumer runs an entry's command,
 reached by components only through `pkit connections run`. Asked by the
@@ -35,8 +41,12 @@ point's address and the entry's id, never by a command, it resolves the point,
 takes the entry, refuses what the judgement refuses, and runs the command
 through the shared runner (`command_runner`) under the query policy's arguments
 and environment, with the consumer's input as one document on standard input,
-under the longer of the entry's bound and the one the consumer passes. It
-answers one envelope (`envelope`) that says how the run ended and, only where
+under the longer of the entry's bound and the one the consumer passes. A
+command that carries the networked value, on a point that accepts it, starts
+without the part of the offline marker a command reads; where the call is held
+offline — that part set in this process's environment, or a caller in this
+process saying so — it starts nothing and ends *not started* (ADR-122 point 5).
+It answers one envelope (`envelope`) that says how the run ended and, only where
 the command answered, carries what it printed, as text. The consumer parses
 and validates that against the slot's schema itself.
 
@@ -93,6 +103,9 @@ _INTERPRETER_LINE = b"#!"
 
 # Where the core and the capabilities keep what they ship, under the root.
 _METHODOLOGY_TREE = ".pkit/"
+
+# The networked value as a message names it.
+_NETWORKED_LITERAL = f"`{validators.QUERY_CONTRACT_KEY}: {validators.QUERY_CONTRACT_NETWORKED}`"
 
 
 # --- the marks ----------------------------------------------------------------
@@ -294,6 +307,7 @@ class Runnable:
     capability: str | None = None  # a registered command's capability
     command: str | None = None  # its reference
     file: str | None = None  # a project's file, as the entry names it
+    networked: bool = False  # it carries the declaration's networked value (ADR-122 point 1)
 
 
 Commands = Mapping[tuple[str, ...], RegisteredCommand]
@@ -306,10 +320,15 @@ def judge(
     *,
     capability: str | None,
     commands: Commands,
+    accepts_networked: bool,
 ) -> Runnable | str:
     """The entry judged: what runs, or why it may not, as a phrase that follows
     "entry '<id>'" in a message. `capability` is the capability the entry comes
-    from, whose command registry `commands` is; None for a project's entry."""
+    from, whose command registry `commands` is; None for a project's entry.
+    `accepts_networked` is whether the point accepts commands that read over
+    the network: a command that carries the declaration's networked value on a
+    point that does not is refused as one without the declaration is (ADR-122
+    point 3)."""
     entry_id = entry.get("id")
     bound = entry.get(marks.bound)
     if not _is_number(bound) or not math.isfinite(bound) or bound <= 0:
@@ -327,7 +346,7 @@ def judge(
             )
         if marks.file not in entry:
             return f"names no file: it has no `{marks.file}`"
-        return _project_file(root, marks, entry, float(bound))
+        return _project_file(root, marks, entry, float(bound), accepts_networked)
     if prefix is not None and isinstance(entry_id, str) and entry_id.startswith(prefix):
         return f"has an id with the prefix {prefix!r}, which only a project's entries carry"
     if marks.file in entry:
@@ -341,16 +360,29 @@ def judge(
     command = resolve_command(commands, reference)
     if command is None:
         return f"names the command {reference!r}, which {capability!r} does not register"
-    if command.entry.get(validators.QUERY_CONTRACT_KEY) is not True:
+    contract = validators.query_contract(command.entry)
+    if contract is None:
         return (
             f"names the command {reference!r}, which lacks the declaration "
             f"(`{validators.QUERY_CONTRACT_KEY}: true`) in {capability!r}'s command registry"
         )
-    return Runnable(command.script, float(bound), capability=capability, command=reference)
+    if contract is validators.Contract.NETWORKED and not accepts_networked:
+        return (
+            f"names the command {reference!r}, which carries the declaration's networked value "
+            f"({_NETWORKED_LITERAL}) in {capability!r}'s command registry, on a point that "
+            f"accepts no command that reads over the network"
+        )
+    return Runnable(
+        command.script,
+        float(bound),
+        capability=capability,
+        command=reference,
+        networked=contract is validators.Contract.NETWORKED,
+    )
 
 
 def _project_file(
-    root: Path, marks: Marks, entry: Mapping[str, Any], bound: float
+    root: Path, marks: Marks, entry: Mapping[str, Any], bound: float, accepts_networked: bool
 ) -> Runnable | str:
     """A project's entry's file, judged by COR-052 point 8's conditions in turn."""
     named = entry[marks.file]
@@ -376,12 +408,50 @@ def _project_file(
             f"names the file {named!r}, which does not start with a `#!` line naming its "
             f"interpreter"
         )
-    if entry.get(marks.declaration) is not True:
+    contract = validators.contract_of(entry.get(marks.declaration))
+    if contract is None:
         return (
             f"names the file {named!r} without the declaration: its `{marks.declaration}` is "
             f"not `true`"
         )
-    return Runnable(path, bound, file=named)
+    if contract is validators.Contract.NETWORKED and not accepts_networked:
+        return (
+            f"names the file {named!r}, whose `{marks.declaration}` carries the declaration's "
+            f"networked value ({_NETWORKED_LITERAL}), on a point that accepts no command that "
+            f"reads over the network"
+        )
+    return Runnable(path, bound, file=named, networked=contract is validators.Contract.NETWORKED)
+
+
+def with_offline_declaration(marks: Marks, entry: object) -> object:
+    """A project's entry as its slot's schema validates it: a copy whose
+    declaration field, where the entry has one, holds the offline literal in
+    place of the value it gives. The field's values are the backbone's
+    literals, not the definer's, so the judgement reads the value the entry
+    gives, and a schema that types the field as a boolean still refuses an
+    entry without it (ADR-122 point 3)."""
+    if not isinstance(entry, Mapping):
+        return entry
+    fields = cast("Mapping[str, Any]", entry)
+    if marks.declaration not in fields:
+        return fields
+    return {**fields, marks.declaration: True}
+
+
+def declares_networked(
+    marks: Marks, entry: Mapping[str, Any], *, capability: str | None, commands: Commands
+) -> bool:
+    """Whether the command an entry names carries the declaration's networked
+    value: a project's entry in its declaration field, a capability's on its
+    command's entry in its command registry. What the status report and
+    `pkit connections resolve` show of each entry (ADR-122 point 6)."""
+    if capability is None:
+        declared = entry.get(marks.declaration)
+    else:
+        reference = entry.get(marks.command)
+        command = resolve_command(commands, reference) if isinstance(reference, str) else None
+        declared = command.entry.get(validators.QUERY_CONTRACT_KEY) if command else None
+    return validators.contract_of(declared) is validators.Contract.NETWORKED
 
 
 def _methodology_owned(root: Path, relative: str) -> bool:
@@ -438,7 +508,9 @@ class RunEnding(Enum):
 
     ANSWERED = "answered"  # exited 0 within its bound, its output text
     REFUSED = "refused"  # not run: `Refusal` says why
-    NOT_STARTED = "not-started"  # could not start, no time was left, or not provisioned
+    # could not start, no time was left, not provisioned, or a networked command
+    # called while the call is held offline
+    NOT_STARTED = "not-started"
     EXITED = "exited"  # exited non-zero
     OVERRAN = "overran"  # ran past its bound; its whole group was stopped
     UNREADABLE = "unreadable"  # exited 0 with output that is not UTF-8
@@ -516,6 +588,7 @@ def run_entry(
     entry_id: str,
     data: bytes,
     *,
+    held_offline: bool,
     passed_bound: float | None = None,
     say: Callable[[str], None] = lambda _line: None,
 ) -> EntryRun:
@@ -523,9 +596,15 @@ def run_entry(
     `data` on its standard input (the module docstring). `say` is given the line
     that names the run before the command starts, then each line the command
     writes on standard error, as it writes it. The caller has checked `data`
-    and `passed_bound` (`input_problem`, `bound_problem`)."""
+    and `passed_bound` (`input_problem`, `bound_problem`).
+
+    `held_offline` is whether the caller holds the call offline. It has no
+    default: an engine sets the offline marker on the processes it starts, not
+    on its own, so only a caller in this process can say that its call is held.
+    `pkit connections run` passes False, and the environment alone decides
+    there (ADR-122 point 5)."""
     return validators.as_one_run(
-        lambda: _run_entry(root, address, entry_id, data, passed_bound, say)
+        lambda: _run_entry(root, address, entry_id, data, passed_bound, say, held_offline)
     )
 
 
@@ -536,6 +615,7 @@ def _run_entry(
     data: bytes,
     passed: float | None,
     say: Callable[[str], None],
+    held_offline: bool,
 ) -> EntryRun:
     from project_kit import data_points as dp  # it imports this module for the judgement
 
@@ -574,10 +654,40 @@ def _run_entry(
         else {}
     )
     value = cast("Mapping[str, Any]", entry.value)
-    judged = judge(root, marks, value, capability=capability, commands=commands)
+    judged = judge(
+        root,
+        marks,
+        value,
+        capability=capability,
+        commands=commands,
+        accepts_networked=point.networked is not None,
+    )
     if isinstance(judged, str):
         return refused(Refusal.ENTRY_REFUSED, f"entry {entry_id!r} of {address} {judged}")
+    holding = _holding_offline(held_offline)
+    if judged.networked and holding:
+        return EntryRun(
+            address,
+            entry_id,
+            passed,
+            RunEnding.NOT_STARTED,
+            f"{_named(judged)} reads over the network, and the call is held offline "
+            f"({holding}), so it was not started",
+            runnable=judged,
+        )
     return _run(root, address, entry_id, data, passed, judged, say)
+
+
+def _holding_offline(held_offline: bool) -> str:
+    """What holds a call offline, for people, or "" where nothing does: the
+    offline marker in this process's environment, or the caller in this process
+    that says so (ADR-122 point 5)."""
+    signs: list[str] = []
+    if validators.held_offline(os.environ):
+        signs.append(f"the offline marker {validators.OFFLINE_VARIABLE} is set")
+    if held_offline:
+        signs.append("its caller holds it offline")
+    return " and ".join(signs)
 
 
 def _run(
@@ -603,12 +713,20 @@ def _run(
             f"under {bound:g} s, {_SOURCE_PHRASES[applied(bound)]}"
         )
 
+    # A networked command, which reaches here only outside a call held offline,
+    # is told it may reach the network: the part of the marker a command reads
+    # is left off, the part that holds its dependencies kept (ADR-122 point 5).
+    marker, dropped = (
+        (validators.NETWORKED_MARKER, (*validators.QUERY_DROPPED_ENV, validators.OFFLINE_VARIABLE))
+        if runnable.networked
+        else (validators.OFFLINE_MARKER, validators.QUERY_DROPPED_ENV)
+    )
     run = run_command(
         runnable.script,
         [validators.QUERY_FLAG],
         cwd=root,
-        extra_env=validators.OFFLINE_MARKER,
-        drop_env=validators.QUERY_DROPPED_ENV,
+        extra_env=marker,
+        drop_env=dropped,
         bound_seconds=own,
         stdin=data,
         stderr_to=say,
@@ -679,6 +797,7 @@ def envelope(run: EntryRun) -> dict[str, Any]:
     if runnable is not None:
         read = {
             "bound": runnable.bound,
+            "networked": runnable.networked,
             "command": (
                 {"capability": runnable.capability, "reference": runnable.command}
                 if runnable.command is not None

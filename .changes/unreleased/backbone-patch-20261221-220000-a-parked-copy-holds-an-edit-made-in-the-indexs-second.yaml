@@ -1,0 +1,13 @@
+component: backbone
+kind: patch
+custom:
+  category: Fixed
+body: >
+  The clone's cleanup no longer loses an edit when it parks a worktree (#4039).
+  A file edited to the same size in the same second as git last wrote the
+  worktree's index was parked with its content from before the edit, and the
+  worktree could then be removed. And where git fails while a worktree is
+  checked against its parked copy, the cleanup keeps the worktree and gives
+  git's reason, where it said the worktree had changed. No migration: nothing
+  a project holds changes. A copy parked before this fix stays as it was
+  written.

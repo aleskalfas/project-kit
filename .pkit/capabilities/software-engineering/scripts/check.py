@@ -23,8 +23,8 @@ Steps:
    removed or changed there. A change to a file of its environment touches every file it
    covers. The files an exclusion leaves out of the bundle are reported as excluded.
 5. **Each line's origin at the base** (`_lib.origins`), from a copy of the base in the
-   agent workspace; then the copy takes the head's files of the bundles' environment, so
-   both sides are measured under one environment.
+   agent workspace; then the copy takes the head's files of the environment of the bundles
+   that run, so both sides are measured under one environment.
 6. **Each bundle runs twice** through `pkit connections run`, once for each side, with the
    input document of the companion schema on standard input, under its bound or the
    project's longer one. A head that is a commit is copied too.
@@ -54,7 +54,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -64,9 +63,8 @@ sys.path.insert(0, str(_HERE))
 from _lib import bundles as bundles_mod
 from _lib import change, contract, copy_step, floor_file, judge, origins, patterns, reach
 from _lib import report as rep
-
-#: The variable that names the environment a run has active.
-ACTIVE_ENVIRONMENT = "VIRTUAL_ENV"
+from _lib.connections import PointUnreadable
+from _lib.workspace import Workspace
 
 
 def main() -> int:
@@ -120,7 +118,7 @@ def run_check(start: Path, base_ref: str | None, head_named: str | None) -> rep.
     touched = _within_reach(report, floor, touched)
     try:
         point = bundles_mod.read_point()
-    except bundles_mod.PointUnreadable as exc:
+    except PointUnreadable as exc:
         report.findings.append(rep.Finding(rep.NEW, rep.UNREADABLE, str(exc)))
         _report_uncovered(report, touched, [])
         return report
@@ -196,12 +194,7 @@ def _read_floor(
 ) -> judge.Floors:
     """The floor's project file at the head and at the base. One the head cannot read fails
     the check, and is read as holding nothing; one the base cannot read holds nothing."""
-    if head.commit is None:
-        path = root / floor_file.PATH
-        text = path.read_text(encoding="utf-8") if path.is_file() else None
-    else:
-        text = change.show(root, head.commit, floor_file.PATH)
-    at_head = floor_file.parse(text)
+    at_head = floor_file.parse(change.text_at(root, head, floor_file.PATH))
     if at_head.problem is not None:
         report.findings.append(rep.Finding(rep.NEW, rep.UNREADABLE, at_head.problem))
         at_head = floor_file.Floor()
@@ -236,24 +229,25 @@ def _run_bundles(
     for plan in plans:
         judge.report_excluded(report, plan)
         report.bundles.append(plan.run)
-    if not any(plan.files for plan in plans):
+    running = [plan for plan in plans if plan.runs]
+    if not running:
         return
     checkouts = change.checkouts(root)
-    environment = sorted({p for plan in plans for p in plan.bundle.environment})
+    environment = sorted({p for plan in running for p in plan.bundle.environment})
     head_environment = [p for p in every_head if patterns.matches_any(p, environment)]
     base_environment = [p for p in every_base if patterns.matches_any(p, environment)]
     scope = _scope(plans, touched, changed)
-    with change.Workspace(root) as workspace:
+    read = judge.read_from_copies(plans, {*every_head, *every_base})
+    with Workspace(root, "check-runs", read) as workspace:
         head_tree = root if head.commit is None else workspace.copy_of(root, head.commit, "head")
         base_tree = workspace.copy_of(root, base_commit, "base")
         texts = _read(scope, head_tree, base_tree, {*head_environment, *base_environment})
         traced = origins.trace(texts.head, texts.base, scope.renamed)
         change.overlay(base_tree, head_tree, head_environment, base_environment)
-        sides = contract.Sides(root, head_tree, base_tree, checkouts, _active_environment())
+        active = bundles_mod.active_environment()
+        sides = contract.Sides(root, head_tree, base_tree, checkouts, active)
         copying = copy_step.Context(sides, scope, texts, traced, floor, workspace)
-        for plan in plans:
-            if not plan.files:
-                continue
+        for plan in running:
             judge.run_plan(report, plan, sides, traced, floors, workspace, base_commit, copying)
 
 
@@ -280,10 +274,6 @@ def _read(
         base={path: change.read_lines(base_tree, path) for path in scope.base},
         replaced=frozenset(replaced),
     )
-
-
-def _active_environment() -> str | None:
-    return os.environ.get(ACTIVE_ENVIRONMENT) or None
 
 
 def _report_uncovered(

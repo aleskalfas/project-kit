@@ -1,0 +1,14 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit pm review-pr` names the change's base in each reviewer's brief, beside
+  the head it reviews (DEC-098 point 1). The change's base is the merge base of
+  that head and the base branch's head the command read, which it asks of the
+  code host. The brief has a reviewer read there each document a judged block
+  judges the change against (DEC-091 point 1), so every reviewer reads one
+  commit whatever the tip of the base branch is in its clone. Where the code
+  host gives no merge base, the run warns, and each brief names the two commits
+  and how to take their merge base. The verdict's marker keeps the base
+  branch's head, as before. The README says so.

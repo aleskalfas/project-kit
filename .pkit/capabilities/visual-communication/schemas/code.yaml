@@ -1,8 +1,9 @@
 # A declaration of written code, `code/<name>.yaml` in the location
 # (visual-communication DEC-002 point 1, DEC-005 point 7): the code writer, the version
-# of its spelling, the brand and its lock, and where the code goes. The writer is `css`
-# or `json`. Only `css` takes a `prefix`: a token path stays as the brand exports it in
-# the `json` writer's document.
+# of its spelling, the brand and its lock, and where the code goes. The writer is `css`,
+# `json` or `dtcg`. Only `css` takes a `prefix`: a token path stays as the brand exports
+# it in the `json` writer's document and the `dtcg` writer's token files. The `dtcg`
+# writer's `out` ends in `.resolver.json` (DEC-091 point 1).
 #
 # The body below is the reference instance.
 

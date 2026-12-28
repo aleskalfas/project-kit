@@ -670,7 +670,8 @@ def test_status_briefs_a_running_cycle_and_its_experiment_in_full(world: lb.Worl
         "      key result: `meal-plan--direct`, revenue, target 30",
         "      constraint: revenue: Few of those who came back paid",
         "  variants:",
-        "    meal-plan--direct: shortlisted",
+        "    meal-plan--direct: shortlisted; 1 open assumption says nothing yet of what the "
+        "first build needs",
         "      assumption 1 `meal-plan--direct--planning-takes-long`: being tested",
         "      assumption 2 `meal-plan--direct--pays-monthly`: supported",
         "    meal-plan--two-sided: shelved",
@@ -775,7 +776,8 @@ def test_status_reads_each_assumptions_outcome_from_the_experiment_decided_last(
     ]
     assert two_sided["assumptions"] == []
     lines = world.run("status", "meal-plan").out.splitlines()
-    assert lines[lines.index("    meal-plan--direct: shortlisted") + 1 :][:3] == [
+    at = next(i for i, line in enumerate(lines) if line.startswith("    meal-plan--direct: "))
+    assert lines[at + 1 :][:3] == [
         "      assumption 1 `meal-plan--direct--planning-takes-long`: supported",
         f"      assumption 2 `meal-plan--direct--pays-monthly`: {words}",
         f"      assumption 3 `{added}`: untested",

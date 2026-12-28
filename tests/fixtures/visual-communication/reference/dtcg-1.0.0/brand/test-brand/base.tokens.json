@@ -1,0 +1,322 @@
+{
+  "accent": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.accent}"
+  },
+  "background": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.paper}"
+  },
+  "family": {
+    "blue": {
+      "fill": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.blue.fill}"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.blue.line}"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.blue.text}"
+      }
+    },
+    "green": {
+      "fill": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.green.fill}"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.green.line}"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.green.text}"
+      }
+    },
+    "neutral": {
+      "fill": {
+        "$type": "color",
+        "$value": "{surface}"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "{line}"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "{text-primary}"
+      }
+    },
+    "orange": {
+      "fill": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.orange.fill}"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.orange.line}"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.orange.text}"
+      }
+    },
+    "purple": {
+      "fill": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.purple.fill}"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.purple.line}"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.purple.text}"
+      }
+    },
+    "red": {
+      "fill": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.red.fill}"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.red.line}"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "{private.test-brand.scheme.red.text}"
+      }
+    }
+  },
+  "font": {
+    "body": {
+      "$type": "fontFamily",
+      "$value": ["Source Sans Pro"]
+    },
+    "heading": {
+      "$type": "fontFamily",
+      "$value": ["Source Sans Pro Semibold"]
+    }
+  },
+  "line": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.rule}"
+  },
+  "private": {
+    "test-brand": {
+      "scheme": {
+        "accent": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.blue.600}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "blue": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.blue.50}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.blue.600}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.blue.800}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "green": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.green.50}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.green.600}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.green.800}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "ink": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.grey.900}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "ink-soft": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.grey.600}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "orange": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.orange.50}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.orange.600}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.orange.800}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "paper": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.white}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "purple": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.purple.50}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.purple.600}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.purple.800}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "raised": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.grey.50}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "red": {
+          "fill": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.red.50}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "line": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.red.600}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          },
+          "text": {
+            "$type": "color",
+            "$value": "{private.test-brand.palette.red.800}",
+            "$extensions": {"pkit.visual-communication":{"private":true}}
+          }
+        },
+        "rule": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.grey.200}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "strong-ink": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.black}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        },
+        "strong-paper": {
+          "$type": "color",
+          "$value": "{private.test-brand.palette.white}",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        }
+      },
+      "typeface": {
+        "code": {
+          "$type": "fontFamily",
+          "$value": ["Source Code Pro"],
+          "$description": "A monospace family, for the type of code.",
+          "$extensions": {"pkit.visual-communication":{"private":true}}
+        }
+      }
+    }
+  },
+  "size": {
+    "figure": {
+      "$type": "dimension",
+      "$value": {"unit":"px","value":960},
+      "$description": "The width of a figure's page."
+    },
+    "slide": {
+      "$type": "dimension",
+      "$value": {"unit":"px","value":1280},
+      "$description": "The width of a slide."
+    }
+  },
+  "space": {
+    "1": {
+      "$type": "dimension",
+      "$value": {"unit":"px","value":4}
+    },
+    "2": {
+      "$type": "dimension",
+      "$value": {"unit":"px","value":8}
+    },
+    "3": {
+      "$type": "dimension",
+      "$value": {"unit":"px","value":16}
+    },
+    "4": {
+      "$type": "dimension",
+      "$value": {"unit":"px","value":32}
+    }
+  },
+  "stroke": {
+    "thick": {
+      "$type": "dimension",
+      "$value": {"unit":"px","value":2},
+      "$description": "A line drawn on its own, such as a connector, whose arrowheads it sizes."
+    },
+    "thin": {
+      "$type": "dimension",
+      "$value": {"unit":"px","value":1}
+    }
+  },
+  "surface": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.raised}"
+  },
+  "text-primary": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.ink}"
+  },
+  "text-secondary": {
+    "$type": "color",
+    "$value": "{private.test-brand.scheme.ink-soft}"
+  },
+  "type": {
+    "body": {
+      "$type": "typography",
+      "$value": {"fontFamily":"{font.body}","fontSize":{"unit":"px","value":16},"fontWeight":400,"letterSpacing":{"unit":"px","value":0},"lineHeight":1.4}
+    },
+    "code": {
+      "$type": "typography",
+      "$value": {"fontFamily":"{private.test-brand.typeface.code}","fontSize":{"unit":"px","value":14},"fontWeight":400,"letterSpacing":{"unit":"px","value":0},"lineHeight":1.5},
+      "$description": "Code, as a terminal or a file shows it: Source Code Pro, a monospace family, a little smaller than the body's text."
+    },
+    "heading": {
+      "$type": "typography",
+      "$value": {"fontFamily":"{font.heading}","fontSize":{"unit":"px","value":24},"fontWeight":600,"letterSpacing":{"unit":"px","value":0},"lineHeight":1.2}
+    },
+    "strong": {
+      "$type": "typography",
+      "$value": {"fontFamily":"{font.heading}","fontSize":{"unit":"px","value":16},"fontWeight":600,"letterSpacing":{"unit":"px","value":0},"lineHeight":1.4},
+      "$description": "A strong phrase in the body's text: the body's size and line height, in the heading's semibold family."
+    }
+  }
+}

@@ -55,7 +55,9 @@ Body parser convention (per COR-013, documented in `.pkit/agents/README.md`):
   one wiring (`connections.shared_wiring`); a bracketed token carrying `::`
   that is not an address is reported as malformed. Not declared in
   frontmatter either.
-- Hook names: `<topic>.<operation>` or `<topic>.<provider>.<operation>`.
+- Hook names: `<topic>.<operation>` or `<topic>.<provider>.<operation>`. A word of
+  that form must be declared only where its topic is one of a hook some artifact or
+  package declares (`_hook_topics`).
 - Skipped regions: fenced code blocks, HTML comments, strikethrough.
 
 A citation of a record's point (COR-058 point 1) — `COR-058 point 3`, `PRJ-002 D1`,
@@ -438,7 +440,10 @@ def check_corpus(
     if untold is not None:
         issues.append(untold)
     if placeholder is not None:
-        issues.extend(_kind(_validate_bidirectional(artifacts, target_root, placeholder), DRIFT))
+        topics = _hook_topics(artifacts, providers)
+        issues.extend(
+            _kind(_validate_bidirectional(artifacts, target_root, placeholder, topics), DRIFT)
+        )
     issues.extend(_kind(unreachable, AGENT_DEFINITION))
     if picked is not None:
         issues.extend(_kind(_validate_agent_definitions(picked, target_root), AGENT_DEFINITION))
@@ -541,7 +546,8 @@ def outcome(target_root: Path) -> Outcome:
     reference the body never cites, a body citation the front matter does not
     declare — is a **warning**: the artifact deploys and resolves regardless,
     and the body parser is a heuristic (a dotted configuration key reads as a
-    hook). Every other finding — a path owned twice or by nobody, a hook no
+    hook where its first word is a known hook's topic). Every other finding — a
+    path owned twice or by nobody, a hook no
     provider answers, two providers at a hook's winning tier, an agent's tool access
     the reader or an adapter that deploys agents refuses, such an adapter with no
     readable declaration of tool access or one admitting a withheld entry it was not
@@ -711,7 +717,11 @@ def _unbracket(text: str) -> str:
 
 
 def resolve_record(
-    target_root: Path, record_id: str, *, files: Collection[str] | None = None
+    target_root: Path,
+    record_id: str,
+    *,
+    files: Collection[str] | None = None,
+    adr_folder: Callable[[], Path | None] | None = None,
 ) -> Path | None:
     """Resolve `COR-005` / `PRJ-NNN` / `ADR-NNN`, or a capability's decision
     `<capability>:DEC-NNN` with its slug or without, to the matching record file,
@@ -720,6 +730,8 @@ def resolve_record(
     With `files` — repository-relative POSIX paths, a listing of the tree at
     some state — the record is looked for in that listing instead of on disk,
     by the same rule; the ADR directory is still the overlay's, read from disk.
+    `adr_folder`, where given, reads that directory in place of the overlay
+    (`adr_folder_once`).
     """
     decision = CAPABILITY_RECORD_RE.match(record_id)
     if decision is not None:
@@ -731,7 +743,9 @@ def resolve_record(
     elif record_id.startswith("PRJ-"):
         decisions_dir = target_root / ".pkit" / "decisions" / "project"
     else:  # ADR — resolved via overlay; gracefully degrade if unconfigured
-        decisions_dir = _adr_records_dir_or_none(target_root)
+        decisions_dir = (
+            _adr_records_dir_or_none(target_root) if adr_folder is None else adr_folder()
+        )
         if decisions_dir is None:
             return None
     pattern = f"{record_id}-*.md"
@@ -803,6 +817,14 @@ def _adr_records_dir_or_none(target_root: Path) -> Path | None:
         return decisions.adr_records_dir_or_none(target_root)
     except decisions.AdrFolderUntold:
         return None
+
+
+def adr_folder_once(target_root: Path) -> Callable[[], Path | None]:
+    """The ADR-records directory `resolve_record` reads for `target_root`, read on the
+    first call and kept: for a reader of one state that resolves many records, so the
+    overlay and the repository's top are read once for them all, never once for each
+    ADR (project-kit#4000)."""
+    return functools.cache(functools.partial(_adr_records_dir_or_none, target_root))
 
 
 def adr_folder_untold(target_root: Path) -> Issue | None:
@@ -1936,8 +1958,8 @@ _TEMPLATE_MARKER_RE = re.compile(r"[<>]|\.{3}|\{|\}|\*")
 # Names of YAML schema fields that are dotted (look hook-shaped) but
 # refer to frontmatter structure, not hook names. The body often cites
 # these when describing the schema (`the \`reads.records\` field`).
-# Without this skip, every "frontmatter `reads.records`" mention in
-# documentation prose would be flagged as an undeclared hook.
+# Without this skip, `refs show` would list them as hooks, and each would be
+# flagged as undeclared where a hook's topic is its first word.
 _YAML_FIELD_PATHS = frozenset(
     {
         "reads.paths",
@@ -2270,9 +2292,11 @@ def _validate_bidirectional(
     artifacts: list[Artifact],
     target_root: Path,
     placeholder: Callable[[object], str | None],
+    hook_topics: frozenset[str],
 ) -> list[Issue]:
     """Forward (frontmatter → body) + backward (body → frontmatter) coverage. A
-    `<category>` entry is told by *placeholder*, the reader of overlay values' test."""
+    `<category>` entry is told by *placeholder*, the reader of overlay values' test, and
+    a hook in the body by its topic, one of *hook_topics*."""
     issues: list[Issue] = []
     for art in artifacts:
         loc = (
@@ -2426,7 +2450,7 @@ def _validate_bidirectional(
                     )
                 )
         for hk in art.body_refs.hooks:
-            if hk not in declared_hooks_all:
+            if hk not in declared_hooks_all and _hook_topic(hk) in hook_topics:
                 issues.append(
                     Issue(
                         location=loc,
@@ -2436,6 +2460,24 @@ def _validate_bidirectional(
                 )
 
     return issues
+
+
+def _hook_topic(hook: str) -> str:
+    """A hook's topic, the first segment of its name (COR-013 point 4, "Hook naming")."""
+    return hook.split(".", 1)[0]
+
+
+def _hook_topics(artifacts: list[Artifact], providers: list[Provider]) -> frozenset[str]:
+    """The topic of every hook the project knows: one an agent or a skill needs or
+    answers, or a package provides.
+
+    A dotted word in prose, such as a brand role's name or a tool's setting, has a hook
+    name's form and is none. It is read by its topic and not its whole name, so that a
+    known topic's hook written with a mistyped operation is still reported.
+    """
+    declared = (art.declared.needs | art.declared.answers for art in artifacts)
+    known = {provider.hook for provider in providers}.union(*declared)
+    return frozenset(_hook_topic(hook) for hook in known)
 
 
 def _is_doc_link(path: str) -> bool:

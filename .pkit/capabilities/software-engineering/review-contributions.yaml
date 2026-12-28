@@ -38,9 +38,27 @@
 schema_version: 1
 
 contributions:
-  # Correctness/logic generalist — required on any code-carrying diff.
+  # Correctness/logic generalist — required on any code-carrying diff. It reads
+  # each change twice, since each reading finds faults the other misses
+  # ([software-engineering:DEC-019-code-reviewer-reads-twice]). The first looks
+  # first at what the task says, the second at what breaks the change, in the words
+  # [software-engineering:DEC-021-focus-of-the-code-reviewers-readings] point 1 sets,
+  # less those the review command says itself ([project-management:DEC-108] point 4).
+  # A released focus keeps its name, since a project's list may name it (point 6 there).
   - floor: touches-code
     reviewer: code-reviewer
+    readings: 2
+    focuses:
+      - name: what the task says
+        text: >-
+          Your focus is the task: take each thing the task and the description say, work
+          out what must be true for it to hold, and check it in the code and by running
+          it.
+      - name: what breaks it
+        text: >-
+          Your focus is breaking it: feed it odd, empty, broken and unexpected input,
+          settings, files and order of steps, and look for a wrong result in silence, a
+          crash or a loss.
 
   # Security specialist — required on any code-carrying diff (the #715 harm:
   # secrets-in-argv, shell=True/injection; a correctness generalist misses these).

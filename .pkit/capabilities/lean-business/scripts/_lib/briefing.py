@@ -27,7 +27,9 @@ the status gives one line for each idea; with one, the briefing, in this order:
   comes in a line. A variant's stale judgements are marked, and its assumptions come the
   riskiest first, each with its outcome, worked out here and stored nowhere from the
   experiments that test it (`readings.assumption_outcome`, which the declaring command's
-  warning reads too; DEC-003 point 8).
+  warning reads too; DEC-003 point 8). Its line counts the open assumptions that say
+  nothing yet of what the first build needs (`first_build.unanswered`, which a product
+  hand-off refuses on; DEC-008 point 6).
 - **The canvases** of the variants in play, each variant neither shelved nor split whose
   canvas reads, drawn as `pkit lean canvas` draws one (`grid`), its credit line beneath,
   in the plain form only (DEC-002 point 15; DEC-001 point 6).
@@ -67,6 +69,7 @@ from _lib import (
     acts,
     estimates,
     fingerprint,
+    first_build,
     grid,
     handoff_records,
     ids,
@@ -273,8 +276,10 @@ class AssumptionStatus:
 class VariantStatus:
     """A variant's position, each of its judgements gone stale, its canvas, None where its
     file does not read, and its assumptions, the riskiest first, or the file that holds
-    them where it, or the list it holds, does not read; and where its hand-offs stand, None
-    where it was never handed over (DEC-007 point 4)."""
+    them where it, or the list it holds, does not read; the ids of its open assumptions that
+    say nothing yet of what the first build needs, the riskiest first, None where its
+    assumptions do not read (DEC-008 point 6); and where its hand-offs stand, None where it
+    was never handed over (DEC-007 point 4)."""
 
     at: Standing
     stale: tuple[str, ...] = ()
@@ -282,6 +287,7 @@ class VariantStatus:
     assumptions: tuple[AssumptionStatus, ...] = ()
     assumptions_unread: str | None = None
     hand_offs: handoff_records.Standing | None = None
+    unanswered: tuple[str, ...] | None = ()
 
     @property
     def in_play(self) -> bool:
@@ -297,16 +303,24 @@ class VariantStatus:
                 [a.as_data() for a in self.assumptions] if self.assumptions_unread is None else None
             ),
             "hand_offs": self.hand_offs.as_data() if self.hand_offs is not None else None,
+            "unanswered": len(self.unanswered) if self.unanswered is not None else None,
         }
 
     def lines(self) -> list[str]:
         stale = f"; stale: {', '.join(self.stale)}" if self.stale else ""
+        unsaid = f"; {_unanswered(len(self.unanswered))}" if self.unanswered else ""
         handed = f"; {self.hand_offs.words()}" if self.hand_offs is not None else ""
-        out = [f"    {self.at.id}: {self.at.where}{stale}{handed}"]
+        out = [f"    {self.at.id}: {self.at.where}{stale}{unsaid}{handed}"]
         if self.assumptions_unread is not None:
             out.append(f"      its assumptions, in `{self.assumptions_unread}`, cannot be read")
         out.extend(assumption.line() for assumption in self.assumptions)
         return out
+
+
+def _unanswered(count: int) -> str:
+    if count == 1:
+        return "1 open assumption says nothing yet of what the first build needs"
+    return f"{count} open assumptions say nothing yet of what the first build needs"
 
 
 @dataclass(frozen=True)
@@ -779,7 +793,16 @@ def of_idea(engine: Engine, idea: IdeaModel, on: date) -> IdeaStatus:
         listed = variant.assumptions
         assumptions = _assumptions(listed.data, tested, told) if listed is not None else ()
         assumptions_unread = listed.rel if listed is not None and assumptions is None else None
-        found.variants.append(VariantStatus(at, stale, held, assumptions or (), assumptions_unread))
+        unanswered = (
+            tuple(first_build.unanswered(assumptions, listed.data if listed else None))
+            if assumptions is not None
+            else None
+        )
+        found.variants.append(
+            VariantStatus(
+                at, stale, held, assumptions or (), assumptions_unread, unanswered=unanswered
+            )
+        )
     found.dropped = _dropped(idea)
     for own, file in sorted(idea.idea.cycles.items()):
         at = _standing(engine, engines.CYCLE, idea.qualified(own))

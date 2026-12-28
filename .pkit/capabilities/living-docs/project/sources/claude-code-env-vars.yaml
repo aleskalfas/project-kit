@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../schemas/source.schema.json
+title: Claude Code, environment variables
+url: https://code.claude.com/docs/en/env-vars
+version: "2026-12-22"

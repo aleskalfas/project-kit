@@ -3,7 +3,7 @@ component:
   kind: capability
   name: software-engineering-python
   version: 0.1.0
-description: Python's checks for software-engineering's floor of checks — ruff lints and formats the Python a change touches, pyright checks the types of the whole program, a counter of its own holds files and functions to limits on size and complexity and comments to caps on their length, and a finder of its own reports code alike other code across the program, from the project's own environment, under settings a project extends in one line.
+description: Python's checks for software-engineering's floor of checks — ruff lints and formats the Python a change touches, pyright checks the types of the whole program, a counter of its own holds files and functions to limits on size and complexity and comments to caps on their length, and a finder of its own reports code alike other code across the program, from the project's own environment, under settings a project extends in one line; and its page of Python practice, which the software-engineer and the code-review panel read beside software-engineering's page of good practice.
 # The floor reads this capability's mandatory mark on its contribution at install,
 # upgrade and uninstall, which the backbone does from the release this capability
 # first ships with; its changeset raises the floor to it (`requires_backbone:
@@ -12,11 +12,18 @@ requires_backbone: ">=2.2.0,<3.0.0"
 commands:
   check:
     script: scripts/check.py
-    help: "Python's bundle of the floor of checks (DEC-001): the command the floor's check runs through the backbone's means, one call for one side, with the point's input document on standard input; prints the point's answer. Runs ruff's lint and its formatter, and the counter on the project's interpreter, on the files to check, and pyright, and the finder of copies on the project's interpreter, over the whole program, from the environment the check names as active or `.venv` at the root. Gives each item's measures with its limit, each comment block and docstring over its cap as a finding, each block of code alike other code as a copy finding, the forms of suppression the files hold, ruff's and pyright's settings in force beside the bundle's own, and the numbers in force beside the bundle's. Asked for the files formatted, prints each as ruff's formatter writes it; asked for its copy findings alone, runs only the finder. A tool not in the environment is missing, with how to install it. A query: read-only, offline, standard library only; it installs nothing and writes no cache."
+    help: "Python's bundle of the floor of checks (DEC-001): the command the floor's check runs through the backbone's means, one call for one side, with the point's input document on standard input; prints the point's answer. Runs ruff's lint and its formatter, and the counter on the project's interpreter, on the files to check, and pyright, and the finder of copies on the project's interpreter, over the whole program, from the environment the check names as active or `.venv` at the root. Gives each item's measures with its limit, each comment block and docstring over its cap as a finding, each block of code alike other code as a copy finding, the forms of suppression the files hold, ruff's and pyright's settings in force beside the bundle's own, and the numbers in force beside the bundle's. Asked for the files formatted, prints each as ruff's formatter writes it; asked for its copy findings alone, runs only the finder; asked for the dependencies, prints the packages the project's files name and lock, those its check tools and tests run, and the plugins the environment's records declare, loading none. A tool not in the environment is missing, with how to install it. A query: read-only, offline, standard library only; it installs nothing and writes no cache."
     query-contract: true
+  read-registry:
+    script: scripts/read-registry.py
+    help: "What PyPI holds about packages, for software-engineering's check of libraries (software-engineering DEC-016 point 3): the command this capability's entry of pkit::code-checks:registries names, which the backbone's means runs with the point's input document on standard input, {\"packages\": [{\"name\", \"version\"}], \"downloads\": true or false}; prints the point's answer. For each version: when its last file was published, its files' digests, its licences and its known vulnerabilities, by OSV; for a null version, the versions PyPI holds. With downloads, the last month's counts of the 15,000 most used packages, by the top-pypi-packages dataset. A fact a source does not hold is given as unavailable, with why. Exits 1, printing no answer, where a source cannot be reached or answers in a form it cannot read, and 2 on input it cannot read. Reads pypi.org, api.osv.dev and hugovk.dev over HTTPS, and changes nothing; standard library only."
+    query-contract: networked
 
 # Connection points (COR-053): the bundle this capability brings to
-# software-engineering's floor of checks (software-engineering:DEC-005 point 4).
+# software-engineering's floor of checks (software-engineering:DEC-005 point 4), its
+# reader of PyPI, for the check of libraries (software-engineering:DEC-016 point 3), and
+# its page of Python practice, added to the point of pages
+# (software-engineering:DEC-007 point 5).
 connections:
   extensions:
     contributes:
@@ -90,3 +97,32 @@ connections:
               - .pkit/capabilities/software-engineering-python/settings/**
             command: check
             bound: 300
+      # Not mandatory: an older software-engineering has no such point, and the bundle
+      # above works without it.
+      - point: pkit::code-checks:registries
+        schema_version: 1
+        description: Python's reader of registries — PyPI's versions, dates, digests and licences, OSV's known vulnerabilities, and the download counts of the top-pypi-packages dataset.
+        value:
+          - id: python
+            description: What PyPI holds about a package, for the packages the `python` bundle says the project's files name.
+            registry:
+              name: PyPI
+              address: https://pypi.org/simple
+            downloads:
+              name: top-pypi-packages, a monthly dataset of PyPI's 15,000 most downloaded packages
+              address: https://hugovk.dev/top-pypi-packages/top-pypi-packages.min.json
+            vulnerabilities:
+              name: OSV
+              address: https://api.osv.dev/v1
+            command: read-registry
+            # Two short requests for each package: room for a few hundred packages.
+            bound: 600
+      # Not mandatory: a page added to a point no installed capability provides is
+      # silent (ADR-113). It gives no `kind` or `covers`, so it binds on every file
+      # (ADR-116 point 4), until project-kit#3977 gives it the files it covers.
+      - point: pkit::good-practice:pages
+        schema_version: 1
+        description: Python's page of good practice, the form the general page's lines take in Python.
+        value:
+          - id: software-engineering-python
+            page: .pkit/capabilities/software-engineering-python/good-practice.md

@@ -15,9 +15,10 @@ says why.
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 from typing import Any, Callable
+
+from _lib import tree_module
 
 #: The lifecycle's ownership module, relative to the repository's root.
 OWNERSHIP = Path(".pkit") / "lifecycle" / "ownership.py"
@@ -36,11 +37,7 @@ class Reach:
 
     def _load(self) -> Callable[..., Any] | None:
         try:
-            spec = importlib.util.spec_from_file_location("_floor_ownership", self.root / OWNERSHIP)
-            if spec is None or spec.loader is None:
-                raise ImportError("no loader")
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
+            module = tree_module.load(self.root, OWNERSHIP, "_floor_ownership")
         except Exception as exc:  # any failure to load is no answer
             self.problem = f"{OWNERSHIP} cannot be loaded here ({exc})"
             return None

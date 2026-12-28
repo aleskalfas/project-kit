@@ -1,0 +1,17 @@
+component: visual-communication
+kind: minor
+body: >
+  A new code writer, `dtcg`, writes a brand as design tokens in the DTCG
+  format, version 2025.10, for a design-token tool to read. A declaration
+  names `writer: dtcg`, `form: 1` and an `out` ending in `.resolver.json`;
+  `pkit visual write-code` writes a Resolver document there and token files
+  in a folder beside it, every value in each mode, size and combination the
+  brand has, the brand's type and sizes included, which the CSS writer leaves
+  out or gives only at the default. A brand built on another is written whole,
+  the tokens its roles alias marked private under `private.<brand>`. The
+  command refuses a brand whose files would resolve a token otherwise than the
+  brand does, naming the token and the combination, and refuses a folder that
+  holds a file the record beside the code does not name or one edited since it
+  was written; the check fails such a file. The name `private` is now
+  reserved: no library, and no top group of the shared roles, takes it. The
+  seam stays at 9 (visual-communication DEC-091; #4010).

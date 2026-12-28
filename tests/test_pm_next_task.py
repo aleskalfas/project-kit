@@ -1150,6 +1150,171 @@ def test_this_clone_keeps_a_task_it_claimed_first(run, nt, sw, monkeypatch) -> N
     assert resolution.winner == 2
 
 
+# ---- the take's nearness (DEC-082 point 5) -------------------------------------------
+
+
+class Records:
+    """The records of issues the containment seam reads, as GitHub's REST answer
+    gives each: the pool's own Tasks, and what `add` files beside them, such as a
+    container or the closed Task whose work freed the slot. `native` gives an issue
+    a native parent, and the read of an issue in `failing` fails."""
+
+    def __init__(self, pool: Pool) -> None:
+        self.pool = pool
+        self.others: dict[int, dict[str, Any]] = {}
+        self.native: dict[int, int] = {}
+        self.failing: set[int] = set()
+        self.read: list[int] = []
+
+    def add(self, number: int, title: str, body: str = "", milestone: int | None = None) -> None:
+        self.others[number] = {
+            "number": number,
+            "title": title,
+            "body": body,
+            "labels": [],
+            "state": "closed",
+            "milestone": None if milestone is None else {"number": milestone},
+        }
+
+    def answer(self, args: list[str], _config: Any) -> subprocess.CompletedProcess[str]:
+        prefix = "repos/{owner}/{repo}/issues/"
+        assert args[:2] == ["gh", "api"] and args[2].startswith(prefix), args
+        number = int(args[2].removeprefix(prefix))
+        self.read.append(number)
+        if number in self.failing:
+            return subprocess.CompletedProcess(args, 1, "", "gh: HTTP 502")
+        record = self.others.get(number) or self.pool.issue(number)
+        home = "https://api.github.com/repos/o/r"
+        record = {**record, "id": number, "repository_url": home}
+        if number in self.native:
+            record["parent_issue_url"] = f"{home}/issues/{self.native[number]}"
+        return subprocess.CompletedProcess(args, 0, json.dumps(record), "")
+
+
+@pytest.fixture
+def records(nt, monkeypatch):
+    """A pool and its records. #9, closed, is the Task whose work freed the slot: in
+    the Feature #1, under the Umbrella #2 of the EPIC #3, and in Milestone 7. #5 is
+    another Feature of that EPIC, right under it, and #6 is one of no EPIC."""
+    held = Records(Pool())
+    held.add(9, "[Task] done", "Feature: #1\n", milestone=7)
+    held.add(1, "[Feature] near", "Umbrella: #2\n")
+    held.add(2, "[Umbrella] theme", "EPIC: #3\n")
+    held.add(3, "[EPIC] outcome")
+    held.add(5, "[Feature] beside", "EPIC: #3\n")
+    held.add(6, "[Feature] elsewhere")
+    monkeypatch.setattr(nt.waits.containment, "_gh_call", held.answer)
+    return held
+
+
+AFTER = ("--after", "9")
+
+
+def test_the_ready_tasks_rank_nearest_the_task_whose_work_freed_the_slot(
+    run, records, capsys
+) -> None:
+    """Its Feature, its EPIC, its Milestone, then the rest, by priority within each:
+    each start takes the first, which then leaves the pool."""
+    pool = records.pool
+    pool.add(10, priority="High", body="Feature: #6\n")
+    pool.add(11, priority="High", body="Feature: #6\n", milestone=7)
+    pool.add(12, priority="Low", body="Feature: #6\n", milestone=7)
+    pool.add(13, priority="High", body="Feature: #5\n")
+    pool.add(14, priority="Low", body="EPIC: #3\n")
+    pool.add(15, priority="Low", body="Feature: #1\n")
+    pool.add(16, priority="Medium", body="Feature: #1\n")
+    taken = []
+    for _ in range(7):
+        rc, starts = run(pool, extra=AFTER)
+        assert rc == 0
+        ((number, _dry),) = starts
+        taken.append(number)
+        del pool.github.issues[number]
+    assert taken == [16, 15, 13, 14, 11, 12, 10]
+    out = capsys.readouterr().out
+    assert "with no scope, the nearest #9 first." in out
+    assert "#16 [Task] do the thing (priority Medium, in Backlog), in the Feature of #9" in out
+    assert "#10 [Task] do the thing (priority High, in Backlog)\n" in out
+
+
+def test_with_no_task_whose_work_freed_the_slot_priority_alone_orders_them(run, records) -> None:
+    pool = records.pool
+    pool.add(10, priority="High", body="Feature: #6\n")
+    pool.add(11, priority="Low", body="Feature: #1\n", milestone=7)
+    assert run(pool) == (0, [(10, False)])
+    assert records.read == []
+
+
+def test_nearness_offers_no_task_that_is_not_ready(run, nt, records, monkeypatch) -> None:
+    """The one reckoning of ready work stands: a sibling that waits, one assigned to
+    another account and one outside the seat's pools are each left out, however near."""
+    pool = records.pool
+    pool.add(10, priority="High", body="Feature: #1\n\n## Dependencies\n\n- #30\n", milestone=3)
+    pool.add(11, priority="High", body="Feature: #1\n", milestone=3, assignees=("alice",))
+    pool.add(12, priority="High", body="Feature: #1\n", milestone=4)
+    pool.add(13, priority="High", body="Feature: #6\n", milestone=3)
+    pool.add(14, priority="Low", body="Feature: #5\n", milestone=3)
+    pool.add(30, title="[Feature] the foundation")
+    _milestones(nt, monkeypatch)
+    rc, starts = run(pool, extra=AFTER, seated=_pooled_topology(nt))
+    assert (rc, starts) == (0, [(14, False)])
+
+
+def test_this_clones_own_tasks_rank_by_nearness_and_still_come_before_the_pool(
+    run, nt, records
+) -> None:
+    """Its own Tasks lie outside the pool (DEC-059 point 7), which nearness ranks."""
+    pool = records.pool
+    pool.add(10, priority="High", body="Feature: #6\n", assignees=("me",))
+    pool.add(11, priority="High", body="Feature: #1\n")
+    pool.add(12, priority="Low", body="Feature: #1\n", assignees=("me",))
+    for own in (10, 12):
+        pool.github.post(own, _stamp(nt, 2))
+    assert run(pool, instance=2, extra=AFTER) == (0, [(12, False)])
+
+
+def test_a_native_parent_counts_beside_the_first_line(run, records) -> None:
+    pool = records.pool
+    pool.add(10, priority="High", body="Feature: #6\n")
+    pool.add(11, priority="Low", body="Feature: #6\n")
+    records.native[11] = 1
+    assert run(pool, extra=AFTER) == (0, [(11, False)])
+
+
+def test_where_the_freed_task_cannot_be_read_priority_orders_them_and_a_warning_says_so(
+    run, records, capsys
+) -> None:
+    pool = records.pool
+    pool.add(10, priority="High", body="Feature: #6\n")
+    pool.add(11, priority="Low", body="Feature: #1\n")
+    records.failing.add(9)
+    assert run(pool, extra=AFTER) == (0, [(10, False)])
+    err = capsys.readouterr().err
+    assert "[warn] next-task: nearness: #9's record could not be read" in err
+
+
+def test_a_place_read_in_part_ranks_by_what_was_read(run, records, capsys) -> None:
+    pool = records.pool
+    pool.add(10, priority="High", body="Feature: #6\n")
+    pool.add(11, priority="Low", body="Feature: #1\n")
+    records.failing.add(2)
+    assert run(pool, extra=AFTER) == (0, [(11, False)])
+    assert "#1's parent #2's record could not be read" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("extra", [("--after", "1"), ("--after", "0")])
+def test_a_number_that_names_no_task_starts_nothing(run, records, extra: tuple[str, ...]) -> None:
+    records.pool.add(10)
+    assert run(records.pool, extra=extra) == (2, [])
+
+
+def test_a_named_task_and_the_task_that_freed_the_slot_are_not_given_together(run, records) -> None:
+    records.pool.add(10)
+    with pytest.raises(SystemExit) as stopped:
+        run(records.pool, extra=("--task", "10", *AFTER))
+    assert stopped.value.code == 2
+
+
 # ---- a Task a directive names (DEC-081 point 6) ---------------------------------------------
 
 

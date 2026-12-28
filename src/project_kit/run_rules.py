@@ -13,8 +13,9 @@ file. This module is how the backbone reads it, for one run:
 - **Filled in.** `{working-copy}` and `{workspace}` become the run's folders.
   `kit: reading` becomes the backbone's reading commands (`READING_COMMANDS`),
   and `kit: queries` each command another installed capability declares a
-  query, as `pkit <its name or alias> <command>`, the declaring capability left
-  out.
+  query with the offline value of the declaration, as `pkit <its name or
+  alias> <command>`, the declaring capability left out. Neither gives a
+  command that reads over the network: a run is held offline (ADR-122 point 1).
 - **Projected through the shared decision core.** `.pkit/permissions/
   projection.py`'s `project_run` turns the rules, and the session model's
   denies that bind on the run's agent, into the forms a runner renders as native
@@ -50,7 +51,10 @@ MARKERS = {
 
 #: The backbone's reading commands (DEC-056 point 5): each writes nothing, and a
 #: run may call it as `pkit <command>` with any arguments. A command that
-#: writes, or one whose words a reading one starts with, is never listed.
+#: writes, or one whose words a reading one starts with, is never listed. Nor is
+#: `connections run`, which starts the command a slot's entry names, or any
+#: command whose own record lets its call of that means reach the network
+#: (ADR-122 point 1).
 READING_COMMANDS: tuple[tuple[str, ...], ...] = (
     ("friction", "check"),
     ("friction", "debt"),
@@ -204,8 +208,10 @@ def reading_rules() -> list[dict[str, Any]]:
 
 def queries(root: Path, *, leaving_out: str) -> list[Query]:
     """Each command an installed capability other than `leaving_out` declares a
-    query (`query-contract: true`), once for its name and once for each alias
-    that reaches it, as the dispatcher binds them."""
+    query with the offline value of the declaration (`query-contract: true`),
+    once for its name and once for each alias that reaches it, as the
+    dispatcher binds them. A command that carries the networked value is left
+    out: a run is held offline (ADR-122 point 1)."""
     from project_kit import command_runner, dispatcher
 
     static = dispatcher.static_command_names()

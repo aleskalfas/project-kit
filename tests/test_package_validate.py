@@ -602,8 +602,8 @@ def test_a_data_points_question_is_no_query(schema: dict[str, Any], component_di
         f"{_ACCEPTED}/question": (
             "point 'pkit::documentation:reading-evidence' names command 'publish' as its "
             "question, which declares the query contract (`query-contract: true`): a question "
-            "records the person's answers, so it writes and is no query (COR-061 point 1). "
-            "Drop the declaration, or name another command."
+            "records the person's answers, so it writes and is no query of either contract "
+            "(COR-061 point 1, ADR-122 point 1). Drop the declaration, or name another command."
         )
     }
 
@@ -946,6 +946,35 @@ def test_a_runtime_ignore_entry_that_is_not_a_journal_is_not_warned(
         raw, schema, component_dir=component_dir, expected_name="demo", journal=JOURNALS_COMMITTED
     )
     assert findings == []
+
+
+def test_a_runtime_ignore_mapping_and_a_rebuilt_folder_are_valid(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    """ADR-009 point 7, refinement per ADR-121: an entry may say how the cleanup
+    disposes of its files, and a component may declare folders a tool rebuilds."""
+    raw = _package(
+        runtime_ignore=[{"pattern": ".pkit/capabilities/demo/project/a.log", "cleanup": "go"}],
+        rebuilt=[{"folder": "node_modules", "holds": ["*"]}],
+    )
+    findings = pv.validate_package(raw, schema, component_dir=component_dir, expected_name="demo")
+    assert findings == []
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"pattern": "/abs/a.log"},
+        {"pattern": ".pkit/a.log", "cleanup": "sometimes"},
+        {"cleanup": "go"},
+    ],
+)
+def test_a_runtime_ignore_mapping_it_cannot_read_fails(
+    schema: dict[str, Any], component_dir: Path, entry: dict[str, str]
+) -> None:
+    raw = _package(runtime_ignore=[entry])
+    findings = pv.validate_package(raw, schema, component_dir=component_dir, expected_name="demo")
+    assert _messages(findings, pv.Severity.ERROR)
 
 
 @pytest.mark.parametrize(
@@ -1931,6 +1960,16 @@ def test_a_write_category_is_held_to_what_the_capability_ships(
     )
     assert path in errors, errors
     assert says in errors[path]
+
+
+def test_a_default_query_that_carries_the_networked_value_is_refused(
+    schema: dict[str, Any], component_dir: Path
+) -> None:
+    raw = _declaring_writes(component_dir)
+    raw["commands"]["create"]["page"]["query-contract"] = "networked"
+    errors = _messages(_validate(raw, schema, component_dir), pv.Severity.ERROR)
+    says = "carries the declaration's networked value (`query-contract: networked`)"
+    assert says in errors["/write_categories/demo.work/default-query"]
 
 
 def test_a_default_query_that_reads_beyond_the_working_tree_is_refused(

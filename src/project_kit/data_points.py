@@ -64,6 +64,12 @@ defines, combines the point's fillers into one value by its declaration:
   a set-aside entry still holds its id, so it hides the capability's entry it
   would override in a `union` point, and collides in an `additive` one. The
   point lists each entry set aside, with why (`ResolvedPoint.set_aside`).
+  A point that accepts commands that read over the network says so, and each
+  entry whether its command carries the networked value
+  (`ResolvedPoint.networked`, `Entry.networked`). One that says a person's
+  decision rests on its answer, whose marks let the project's entries name a
+  file, cannot be applied either, and does not resolve (ADR-122 points 2, 3
+  and 6).
 - **The inert policy** (point 6). A filler meant to answer that cannot — its
   version differs, its command gives no answer, its value does not fit the
   point's schema — is inert.
@@ -127,7 +133,7 @@ from project_kit.command_runner import (
     resolve_command,
     run_command,
 )
-from project_kit.package_validate import role_of
+from project_kit.package_validate import PERSON_DECISION_KEY, role_of
 
 # How a point's default takes part (COR-052 point 2), and its inert policy (point 6).
 ALWAYS = "always"
@@ -255,6 +261,9 @@ class Entry:
     value: Any
     origin: str  # `PROJECT`, a capability, or `DEFAULT`
     replaces: tuple[str, ...] = ()  # union: the origins whose entry of this id it replaced
+    # On a point whose entries name commands: whether the command it names carries
+    # the declaration's networked value (ADR-122 point 6). None on any other point.
+    networked: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -293,6 +302,9 @@ class ResolvedPoint:
     removals: tuple[Removal, ...] = ()
     why: str = ""  # why it is unresolved, for people; the outcome is the contract
     set_aside: tuple[SetAside, ...] = ()  # the project's entries set aside, on a marked point
+    # Its acceptance of commands that read over the network, on a point whose
+    # entries name commands; None where it accepts none (ADR-122 points 2 and 6).
+    networked: cx.Networked | None = None
 
     @property
     def resolved(self) -> bool:
@@ -705,15 +717,45 @@ class _Point:
         self.default = _default(declaration.get(DEFAULT_KEY))
 
     def resolve(self) -> ResolvedPoint:
+        ending = self._ending()
+        if self.marks is not None:
+            ending["entries"] = tuple(
+                dataclasses.replace(entry, networked=self._names_networked(entry, self.marks))
+                for entry in ending.get("entries", ())
+            )
         return ResolvedPoint(
             address=self.address,
             provider=self.binding.point.provider,
             policy=self.policy,
             inert_policy=self.inert_policy,
             participation=self.default[1] if self.default is not None else None,
-            **self._ending(),
+            **ending,
             set_aside=self.set_aside,
+            networked=self.accepts if self.marks is not None else None,
         )
+
+    @property
+    def accepts(self) -> cx.Networked | None:
+        """The point's acceptance of commands that read over the network, as its
+        definer declares it (ADR-122 point 2)."""
+        return self.binding.point.networked
+
+    def _names_networked(self, entry: Entry, marks: sc.Marks) -> bool:
+        """Whether an entry of the point's value names a command that carries the
+        declaration's networked value, wherever the entry comes from."""
+        named: object = entry.value
+        if not isinstance(named, Mapping):
+            return False
+        capability = None if entry.origin == PROJECT else entry.origin
+        if entry.origin == DEFAULT:
+            capability = self.binding.point.provider
+        commands: sc.Commands = (
+            sc.capability_commands(self.run.wiring.declarations, capability)
+            if capability is not None
+            else {}
+        )
+        value = cast("Mapping[str, Any]", named)
+        return sc.declares_networked(marks, value, capability=capability, commands=commands)
 
     def _ending(self) -> dict[str, Any]:
         """How the point resolves: its fillers, its outcome, and its value or why not."""
@@ -741,6 +783,22 @@ class _Point:
                 (
                     f"`{sc.MARKS_KEY}` marks a `single` point, which has no entries to name "
                     f"commands; such a point is `union` or `additive`"
+                ),
+            )
+        if (
+            defect is None
+            and marks is not None
+            and marks.project_files
+            and self.accepts is not None
+            and self.accepts.person_decision
+        ):
+            marks, defect = (
+                None,
+                (
+                    f"the point says a person's decision rests on its answer "
+                    f"(`{PERSON_DECISION_KEY}: true`), and `{sc.PROJECT_FILES_MARK}: true` lets "
+                    f"the project's entries name a file, which such a point admits none of "
+                    f"(ADR-122 point 2)"
                 ),
             )
         if defect is not None:
@@ -907,8 +965,14 @@ class _Point:
         """A project's value on a marked point: the problems that leave the file
         without an answer whole — the value's own, not one entry's, and its ids —
         or, with none, each entry its schema or the judgement refuses, with its
-        index, to set aside alone (COR-052 point 8)."""
-        found = self._schema_problems(value)
+        index, to set aside alone (COR-052 point 8). Each entry is validated with
+        the offline literal in its declaration field, and judged by the value it
+        gives (ADR-122 point 3)."""
+        found = self._schema_problems(
+            [sc.with_offline_declaration(marks, entry) for entry in cast("list[Any]", value)]
+            if isinstance(value, list)
+            else value
+        )
         if isinstance(found, str):
             return [("", found)], []
         whole: list[tuple[str, str]] = []
@@ -935,7 +999,14 @@ class _Point:
             return whole, []
         entries = cast("list[Any]", value)
         judged = {
-            index: sc.judge(self.run.root, marks, entry, capability=None, commands={})
+            index: sc.judge(
+                self.run.root,
+                marks,
+                entry,
+                capability=None,
+                commands={},
+                accepts_networked=self.accepts is not None,
+            )
             for index, entry in enumerate(entries)
             if index not in refused
         }
@@ -977,6 +1048,12 @@ class _Point:
         if command is None:
             return _no_answer(
                 f"its command {reference!r} is not declared in `commands:`", reported=True
+            )
+        if validators.query_contract(command.entry) is validators.Contract.NETWORKED:
+            return _no_answer(
+                f"its command {reference!r} {validators.NETWORKED_DECLARED}; a filler needs "
+                f"no network, so it is not run",
+                reported=True,
             )
         if command.entry.get(validators.QUERY_CONTRACT_KEY) is not True:
             return _no_answer(
@@ -1081,7 +1158,14 @@ class _Point:
             f"entry {entry_id!r} {fault}"
             for entry_id, entry in _identified(value)
             for fault in [
-                sc.judge(self.run.root, marks, entry, capability=capability, commands=commands)
+                sc.judge(
+                    self.run.root,
+                    marks,
+                    entry,
+                    capability=capability,
+                    commands=commands,
+                    accepts_networked=self.accepts is not None,
+                )
             ]
             if isinstance(fault, str)
         ]
@@ -1699,8 +1783,19 @@ def point_document(point: ResolvedPoint, *, source: str = FROM_RESOLUTION) -> di
         "why": point.why,
         "value": point.value if point.resolved else None,
         "origin": point.origin,
+        "networked": (
+            {"person_decision": point.networked.person_decision}
+            if point.networked is not None
+            else None
+        ),
         "entries": [
-            {"id": e.id, "origin": e.origin, "replaces": list(e.replaces), "value": e.value}
+            {
+                "id": e.id,
+                "origin": e.origin,
+                "replaces": list(e.replaces),
+                "value": e.value,
+                "networked": e.networked,
+            }
             for e in point.entries
         ],
         "removals": [
@@ -1758,7 +1853,7 @@ def point_from_document(document: Mapping[str, Any]) -> ResolvedPoint:
         value=document["value"],
         origin=document["origin"],
         entries=tuple(
-            Entry(e["id"], e["value"], e["origin"], tuple(e["replaces"]))
+            Entry(e["id"], e["value"], e["origin"], tuple(e["replaces"]), e["networked"])
             for e in document["entries"]
         ),
         removals=tuple(
@@ -1766,6 +1861,11 @@ def point_from_document(document: Mapping[str, Any]) -> ResolvedPoint:
         ),
         why=document["why"],
         set_aside=tuple(SetAside(a["id"], a["reason"]) for a in document["set_aside"]),
+        networked=(
+            cx.Networked(bool(document["networked"]["person_decision"]))
+            if document["networked"] is not None
+            else None
+        ),
     )
 
 

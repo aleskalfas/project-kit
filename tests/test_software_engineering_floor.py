@@ -87,9 +87,16 @@ def _schema() -> dict[str, Any]:
     )
 
 
+def _bundle_contribution(package: dict[str, Any]) -> dict[str, Any]:
+    """The Python capability's contribution to the floor's slot, among its others."""
+    (contribution,) = [
+        c for c in package["connections"]["extensions"]["contributes"] if c["point"] == POINT
+    ]
+    return contribution
+
+
 def _python_bundle() -> dict[str, Any]:
-    (contribution,) = _package(PY)["connections"]["extensions"]["contributes"]
-    (bundle,) = contribution["value"]
+    (bundle,) = _bundle_contribution(_package(PY))["value"]
     return bundle
 
 
@@ -111,7 +118,7 @@ def test_software_engineering_provides_the_role_and_defines_the_floors_slot() ->
     assert package["commands"]["check"]["script"] == "scripts/check.py"
     assert "query-contract" not in package["commands"]["check"]
     assert package["commands"]["check-settings"]["query-contract"] is True
-    assert package["validators"] == {"settings": {"command": "check-settings"}}
+    assert package["validators"]["settings"] == {"command": "check-settings"}
 
 
 def test_the_backbone_reads_the_marks_of_a_command_an_entry_names() -> None:
@@ -130,8 +137,8 @@ def test_the_backbone_reads_the_marks_of_a_command_an_entry_names() -> None:
 def test_the_python_capability_fills_the_slot_with_a_mandatory_mark() -> None:
     package = _package(PY)
     assert "requires_capabilities" not in package
-    (contribution,) = package["connections"]["extensions"]["contributes"]
-    assert (contribution["point"], contribution["schema_version"]) == (POINT, 1)
+    contribution = _bundle_contribution(package)
+    assert contribution["schema_version"] == 1
     assert contribution["mandatory"]["reason"].strip()
     assert package["commands"]["check"]["query-contract"] is True
     bundle = _python_bundle()
@@ -438,7 +445,7 @@ def test_settings_that_do_not_extend_the_bundles_fail_and_print_the_line(
         ("ruff", "settings", "src/ok.py", "new"),
         ("pyright", "settings", "src/ok.py", "new"),
     ]
-    assert "B002" in finding["message"]
+    assert "ASYNC100" in finding["message"]
     line, pyright_line = document["lines"]
     assert line["text"] == f'extend = "{RUFF_SETTINGS}"'
     assert "[tool.ruff]" in line["place"]
@@ -462,7 +469,22 @@ def test_a_head_that_is_a_commit_is_copied_and_checked(
     assert document["head"]["commit"] == head
     assert _findings(document) == [("python", "ruff", "F401", "src/bad.py", 1, "new")]
     runs = python_project.root / ".agent-workspace" / "software-engineering" / "check-runs"
-    assert not runs.exists() or list(runs.iterdir()) == []
+    assert not runs.parent.exists()
+
+
+@pytest.mark.process(PROCESS)
+@pytest.mark.usefixtures("pkit_on_path")
+def test_a_file_the_project_leaves_out_of_its_archives_is_checked_at_a_head_that_is_a_commit(
+    python_project: AdopterRepo, ruff_environment: Path
+) -> None:
+    """`export-ignore` shapes what a project ships, never what the copy of a commit holds."""
+    python_project.commit("ship no tests", {".gitattributes": "tests export-ignore\n"})
+    head = python_project.commit("head", {"tests/bad.py": "import os\n"})
+    code, document, _ = run_check(
+        python_project, "--base", "HEAD~1", "--head", head, environment=ruff_environment
+    )
+    assert _findings(document) == [("python", "ruff", "F401", "tests/bad.py", 1, "new")]
+    assert code == 1
 
 
 def _project_bundle(repo: AdopterRepo, body: str) -> None:
@@ -737,7 +759,7 @@ def test_the_floors_landing_entry_runs_through_the_means_and_finds_what_the_head
         for f in answer["findings"]
     ] == [("python", "ruff", "F401", "src/bad.py", 1, "new")]
     runs = python_project.root / ".agent-workspace" / "software-engineering" / "check-runs"
-    assert not runs.exists() or list(runs.iterdir()) == []
+    assert not runs.parent.exists()
 
 
 # --- `pkit software-engineering landing-check` (ADR-097 point 7) -----------------------------

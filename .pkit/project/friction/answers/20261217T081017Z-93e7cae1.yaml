@@ -1,0 +1,80 @@
+answers:
+  - artefact: tech-docs/coding-conventions.md
+    read:
+      - 20261105T100241Z-2ce909e8.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T144400Z-08ab3124.yaml
+      - 20261105T215309Z-ce6c0935.yaml
+      - 20261105T220508Z-1d737509.yaml
+      - 20261105T224638Z-004832b8.yaml
+      - 20261106T003428Z-6de85d99.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T180128Z-acda80dc.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261112T123303Z-7c4eb2ad.yaml
+      - 20261115T103656Z-b7cfd657.yaml
+      - 20261115T233327Z-1dd181fa.yaml
+      - 20261116T172404Z-1e67a1ab.yaml
+      - 20261116T174227Z-6e0af597.yaml
+      - 20261116T235151Z-9133c139.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261120T100235Z-15ead3e9.yaml
+      - 20261122T200258Z-c2c2c10a.yaml
+      - 20261123T010957Z-208ac0f1.yaml
+      - 20261123T024437Z-f21e64c7.yaml
+      - 20261123T231055Z-7eee3830.yaml
+      - 20261127T203529Z-8b8246cf.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T154447Z-ddfd5cf7.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T212551Z-da45a84f.yaml
+      - 20261206T120454Z-fe1dd8de.yaml
+      - 20261207T215801Z-a56f4600.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T103837Z-3229abc2.yaml
+      - 20261215T162115Z-637a124f.yaml
+    revalidated:
+      at: 2026-12-17T08:10:17Z
+      outcome: unchanged
+      unchanged-because: Since both earlier checks, CONTRIBUTING's running-checks section said selection is on and anchored its switch, then named the integration bases CI checks a pull request on, whose decider decides and where the suite first runs after landing into one; the page only points to the section for how to run the checks, and neither edit changes a convention.
+  - artefact: tech-docs/analysis/core/use-case-model/actors/ACT-operator.md
+    read:
+      - 20261025T221340Z-215a759f.yaml
+      - 20261027T190256Z-43f1ae13.yaml
+      - 20261104T170342Z-a3aeb099.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261105T100241Z-2ce909e8.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T214520Z-1bee3213.yaml
+      - 20261105T215309Z-ce6c0935.yaml
+      - 20261105T220508Z-1d737509.yaml
+      - 20261105T222708Z-59c67901.yaml
+      - 20261105T224638Z-004832b8.yaml
+      - 20261106T003428Z-6de85d99.yaml
+      - 20261106T013642Z-7e813ee3.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T180128Z-acda80dc.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261111T084307Z-31fa735e.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261114T135441Z-fd5c2dc0.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261123T010135Z-b887f477.yaml
+      - 20261123T010957Z-208ac0f1.yaml
+      - 20261123T024437Z-f21e64c7.yaml
+      - 20261123T231055Z-7eee3830.yaml
+      - 20261203T115619Z-c47fefd8.yaml
+      - 20261206T120454Z-fe1dd8de.yaml
+      - 20261211T103837Z-3229abc2.yaml
+      - 20261215T162115Z-637a124f.yaml
+    revalidated:
+      at: 2026-12-17T08:10:25Z
+      outcome: unchanged
+      unchanged-because: CONTRIBUTING's running-checks section now names the integration bases CI checks a pull request on, and where the suite first runs on a head landed into one; the operator's activities, controls and the note on who holds the repository's settings are unchanged.

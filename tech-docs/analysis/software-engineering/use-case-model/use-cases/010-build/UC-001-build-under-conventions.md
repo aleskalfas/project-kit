@@ -25,6 +25,10 @@ pkit:
         - project-management:DEC-060#2
         - project-management:DEC-028
         - project-management:DEC-032#D1
+        - project-management:DEC-091#2
+        - project-management:DEC-091#3
+        - software-engineering:DEC-009#2
+        - software-engineering:DEC-013#4
         - COR-024
         - COR-050#3
         - ADR-052#3
@@ -61,14 +65,14 @@ pkit:
 **Other actors:**
 
 - **AI agent** (`core:ACT-ai-agent`): the `software-engineer` agent, and the reviewer agents that judge its change. Outside a walking skeleton (variant 2b), the engineer never invents a convention the conventions corpus lacks ([software-engineering DEC-001 point 5](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-001-producer-agent-and-conventions-seam.md#5-empty-tolerance)).
-- **Merge authoriser** (`core:ACT-merge-authoriser`): settles each passage for a person, before authorising the merge ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)).
+- **Merge authoriser** (`core:ACT-merge-authoriser`): settles each passage for a person, and rules on each contest, before authorising the merge ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md), [project-management DEC-091 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#3-the-person-rules)).
 
 **Preconditions:** None.
 
 **Assumptions:**
 
 - The project has the software-engineering capability installed, and the adapter has deployed its `software-engineer` agent definition. The core provides both: a capability is installed, or registered in place where it is developed ([COR-017](../../../../../../.pkit/decisions/core/COR-017-capability-pattern.md), [COR-031](../../../../../../.pkit/decisions/core/COR-031-capability-origin.md)), and an adapter deploys its agents ([COR-013](../../../../../../.pkit/decisions/core/COR-013-agent-architecture.md)).
-- The running agent is told in its instructions the conventions corpus the project names. The adapter opens them with the corpus's path, and the agent reads it there ([COR-075](../../../../../../.pkit/decisions/core/COR-075-agent-told-overlay.md)). The agent definition's text keeps `<project-conventions>`. The deployed definition's front matter holds the path too, for the tools that read it (ADR-052 points [3](../../../../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md#3-undefined-optional-resolves-to-a-dropped-item-the-agent-deploys) and [6](../../../../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md#6-the-agents-return-to-the-angle-bracket-form)).
+- The running agent is told in its instructions the conventions corpus the project names. The adapter opens them with the corpus's path ([COR-075](../../../../../../.pkit/decisions/core/COR-075-agent-told-overlay.md)), and the agent reads the corpus as the change's base holds it ([software-engineering DEC-013 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-013-pages-by-kind-of-software.md#4-everything-is-read-at-the-changes-base)). The agent definition's text keeps `<project-conventions>`. The deployed definition's front matter holds the path too, for the tools that read it (ADR-052 points [3](../../../../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md#3-undefined-optional-resolves-to-a-dropped-item-the-agent-deploys) and [6](../../../../../architecture/decisions/ADR-052-optional-read-category-empty-tolerance.md#6-the-agents-return-to-the-angle-bracket-form)).
 - Nothing at run time holds the agent to the corpus. Where the project runs the code-review panel, its agents read the corpus too ([software-engineering DEC-002 point 4](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#4-knowledge-split)).
 - project-management's merge gate decides which reviewers a pull request needs ([project-management DEC-032 point D1](../../../../../../.pkit/capabilities/project-management/decisions/DEC-032-conditional-reviewer-requirements.md#d1--the-required-local-reviewer-set-resolves-from-the-prs-closing-issues)). The gate leaves a passage for a person to the merge authoriser ([project-management DEC-028](../../../../../../.pkit/capabilities/project-management/decisions/DEC-028-agent-as-approver-paths.md)).
 - The change builds only on accepted decision records ([RS-OPS-002](../../../../../../.pkit/rule-sets/ops.md#rs-ops-002--the-acceptance-gate) and COR-066 points [1](../../../../../../.pkit/decisions/core/COR-066-accepted-before-landing.md#1-a-proposal-lives-only-in-its-change) and [3](../../../../../../.pkit/decisions/core/COR-066-accepted-before-landing.md#3-the-person-sees-what-the-change-makes-accepted)).
@@ -98,8 +102,9 @@ pkit:
 - **2b.** The change builds a walking skeleton ([project-management DEC-060 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-060-foundation-before-slices.md#2-the-foundation-is-one-feature-built-one-task-at-a-time)). The path rejoins at step 3, where the agent also writes into the corpus each convention that building the skeleton settles ([software-engineering DEC-004](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-004-skeleton-conventions-in-corpus.md)). The developer accepts the entries with the skeleton's change, apart from authorising its merge, and the change merges only once they are accepted. Where the corpus offers no single location the project owns, the agent writes none and lists the conventions in its hand-off.
 - **3a.** A design fork arises that the corpus does not settle. The agent names it and its trade-off, rather than choosing silently. The developer decides, asked one decision at a time with the agent's recommendation ([RS-OPS-017](../../../../../../.pkit/rule-sets/ops.md#rs-ops-017--discuss-one-decision-at-a-time)), and the path rejoins at step 3.
 - **3b.** The change makes an anchored artefact owe an answer. The agent writes the answers its own change owes, as `core:UC-002` describes, and says in its hand-off that the change wrote answers. It composes no list of them, and the path goes on at step 4.
+- **7a.** A blocking finding is a judged block, written `[block] (judged: <the line>)`, and the agent holds that what the finding names does not break the line. The agent contests the finding in its hand-off with its reason, instead of fixing it ([software-engineering DEC-009 point 2](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-009-structure-lines-block.md#2-a-review-blocks-only-on-what-it-names), [project-management DEC-091 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#2-a-fix-round-carries-it-and-the-builder-may-contest-it)). Whoever runs the fix round posts the contest on the pull request, and the merge authoriser gives a ruling on the contest. Where the ruling upholds the finding, the path rejoins at step 7 ([project-management DEC-091 point 3](../../../../../../.pkit/capabilities/project-management/decisions/DEC-091-judged-blocks.md#3-the-person-rules)).
 
-**Postconditions:** The change's code conforms to the project's conventions corpus wherever the corpus speaks, and its reviewers have judged it, with each blocking finding fixed.
+**Postconditions:** The change's code conforms to the project's conventions corpus wherever the corpus speaks, and its reviewers have judged it. Each blocking finding is fixed, save one a ruling decided for the agent (variant 7a).
 
 **Minimal guarantees:**
 

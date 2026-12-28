@@ -381,7 +381,8 @@ def test_the_status_names_a_release_that_changed_what_the_specification_covers(
     world: lb.World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert hand_off(world).code == 0
-    monkeypatch.setattr(lb.SCRIPT["status"].specification, "FORM", 2)
+    held = lb.SCRIPT["status"].specification
+    monkeypatch.setattr(held, "FORM", held.FORM + 1)
     done = world.run("status", "meal-plan")
     assert "since a release changed what the specification covers" in done.out
 
@@ -482,7 +483,7 @@ def test_no_schema_of_the_capability_binds_to_the_json_file(world: lb.World) -> 
     assert document["capability"] == "lean-business"
     assert document["kind"] == "hand-off-specification"
     assert document["schema_version"] == 1
-    assert document["fingerprint"]["form"] == 1
+    assert document["fingerprint"]["form"] == lb.SCRIPT["hand_off"].specification.FORM
     done = world.run("status", "meal-plan")
     assert done.code == 0
     checks = lb.LIB["writes"].checks.check(world.root)

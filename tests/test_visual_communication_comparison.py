@@ -1129,7 +1129,8 @@ def test_the_foundations_being_built_add_the_size_axis_device_which_breaks_their
     tmp_path: Path,
 ) -> None:
     """The version being built of the foundations, compared with their release 1.0.0, adds
-    the shared size axis `device`, the top `site` and its role `size.site`, the length of a
+    the shared size axis `device`, the top `site` and its role `size.site`, the top
+    `catalogue` and the two components its drawing places (DEC-092 point 1), the length of a
     line, `size.line`, the shapes a notation maps a concept to, the lengths of a run's sign
     and ground, an order's roles with their pairs, the type of a page's title,
     `type.title`, and the type of running text read before the body, `type.lead`, and
@@ -1151,6 +1152,9 @@ def test_the_foundations_being_built_add_the_size_axis_device_which_breaks_their
         "(DEC-004 point 5)"
     ]
     assert said(found.additions) == [
+        "`foundations/catalogue`: is new (DEC-003 point 1)",
+        "`foundations/catalogue-case`: is new (DEC-003 point 1)",
+        "`foundations/catalogue-entry`: is new (DEC-003 point 1)",
         "`foundations/site`: is new (DEC-003 point 1)",
         "shared role `family.order.first`: is new, with a default (DEC-004 point 5)",
         "shared role `family.order.last`: is new, with a default (DEC-004 point 5)",

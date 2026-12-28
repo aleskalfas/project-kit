@@ -27,6 +27,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -356,6 +357,78 @@ def test_the_checks_that_start_the_reviewers_are_a_list_of_names(
         assert _errors(validator, named(wrong)), wrong
 
 
+def test_the_readings_map_a_reviewer_to_a_whole_number(
+    validator: Draft202012Validator,
+) -> None:
+    def named(value: object) -> dict[str, Any]:
+        return _minimal() | {"review": {"agents": {"readings": value}}}
+
+    assert not _errors(validator, named({"code-reviewer": 1, "pm-reviewer": 3}))
+    for wrong in ([], 2, {"code-reviewer": 0}, {"code-reviewer": "2"}, {"code-reviewer": None}):
+        assert _errors(validator, named(wrong)), wrong
+
+
+_FOCUS = {"name": "wrong numbers", "text": "Check units."}
+
+
+@pytest.mark.parametrize(
+    ("listed", "accepted"),
+    [
+        (["what the task says", _FOCUS], True),
+        ([{"name": " folded\n", "text": "Check units.\nThen rounding."}], True),
+        (["two\u2028lines"], False),
+        (["two\nlines"], False),
+        (["  "], False),
+        ([True], False),
+        ([{"name": "wrong numbers"}], False),
+        ([{"text": "Check units."}], False),
+        ([_FOCUS | {"txt": "Check units."}], False),
+        ([], False),
+        (None, False),
+        ("wrong numbers", False),
+    ],
+)
+def test_the_schema_reads_a_projects_list_as_the_review_does(
+    validator: Draft202012Validator, pre_check: ModuleType, listed: object, accepted: bool
+) -> None:
+    """Each plain name here is one a capability ships, which the schema cannot see."""
+    project_readings = pre_check.project_readings
+    shipped = (
+        [project_readings.Focus(one.strip(), "Look.") for one in listed if isinstance(one, str)]
+        if isinstance(listed, list)
+        else []
+    )
+    agents = {"focuses": {"code-reviewer": listed}}
+    rule = SimpleNamespace(reviewer="code-reviewer", focuses=shipped)
+    read = project_readings.read(agents, [rule], {"code-reviewer"})
+    assert (read.problems == ()) is accepted
+    assert (not _errors(validator, _minimal() | {"review": {"agents": agents}})) is accepted
+
+
+@pytest.mark.parametrize(
+    ("focuses", "accepted"),
+    [(None, True), ({}, True), (5, False), ([], False), ("what breaks it", False)],
+)
+def test_the_schema_reads_the_lists_as_a_whole_as_the_review_does(
+    validator: Draft202012Validator, pre_check: ModuleType, focuses: object, accepted: bool
+) -> None:
+    agents = {"focuses": focuses}
+    read = pre_check.project_readings.read(agents, [], {"code-reviewer"})
+    assert (read.problems == ()) is accepted
+    assert (not _errors(validator, _minimal() | {"review": {"agents": agents}})) is accepted
+
+
+@pytest.mark.parametrize("setting", ["focuses", "readings"])
+@pytest.mark.parametrize("name", ["code-reviewer", "", "  ", 7, None])
+def test_the_schema_reads_a_reviewers_name_as_the_review_does(
+    validator: Draft202012Validator, pre_check: ModuleType, setting: str, name: object
+) -> None:
+    agents = {setting: {name: [_FOCUS] if setting == "focuses" else 2}}
+    read = pre_check.project_readings.read(agents, [], {"code-reviewer"})
+    refused = bool(_errors(validator, _minimal() | {"review": {"agents": agents}}))
+    assert refused is bool(read.problems) is (name != "code-reviewer")
+
+
 @pytest.mark.parametrize(
     "floors",
     [
@@ -401,6 +474,29 @@ def test_milestone_close_trigger_is_a_closed_set(
         }
     }
     assert _errors(validator, doc)
+
+
+@pytest.mark.parametrize(
+    ("value", "valid"),
+    [
+        pytest.param("off", True, id="off"),
+        pytest.param(1, True, id="one"),
+        pytest.param(12, True, id="twelve"),
+        pytest.param("max", True, id="max"),
+        pytest.param(0, False, id="zero"),
+        pytest.param(-1, False, id="negative"),
+        pytest.param(1.5, False, id="a-fraction"),
+        pytest.param("4", False, id="a-number-as-text"),
+        pytest.param("many", False, id="an-unknown-word"),
+        pytest.param(True, False, id="true"),
+        pytest.param(None, False, id="nothing"),
+    ],
+)
+def test_the_ceiling_is_off_a_whole_number_of_at_least_one_or_max(
+    validator: Draft202012Validator, value: Any, valid: bool
+) -> None:
+    """DEC-082 point 1."""
+    assert (_errors(validator, {**_minimal(), "subagents": value}) == []) is valid
 
 
 def test_mesh_peer_must_be_a_github_uri(validator: Draft202012Validator) -> None:

@@ -20,7 +20,9 @@ its *inputs*, and its value is the hash of them all:
   - a value of a brand: `{value: <token path>, key: <combination key>}`;
   - a measured frame: `{frame: <trace id>}`;
   - a variant's pixel size: `{pixels: <variant key>, width, height}`;
-  - a declaration of written code, by its name: `{code}`.
+  - a declaration of written code, by its name: `{code}`;
+  - a brand's layers a code writer read, by the brand's name: `{layers}`, its `sha256`
+    that of the document of layers' canonical text, aliases included (DEC-091 point 4).
 - **An input's `sha256`** is the hash of what was read: the file's reading, the part's or
   the value's canonical text. For a plugin's version and a variant's pixels, which their
   identity holds whole, it is the hash of the identity's canonical text.
@@ -40,7 +42,9 @@ from the fields an input names:
   at `[produced, <output>]`; each value it read, in each combination it serves; each
   variant's pixel size; and the producer's version.
 - `code-record`, written code's record: its declaration file, each value it wrote in each
-  combination, and the code writer's version.
+  combination, the brand's layers where its writer reads them, and the code writer's
+  version. A writer that reads no layers reads no such input, so a record it wrote verifies
+  as before.
 - `export`: as `findings-key`, and the part of `piece.yaml` at `[exports]`, its formats.
   It reads `piece.yaml` without the fields that pass DEC-016 point 1's test, and each
   output's `record.yaml` without what it only records (`export_fields`). No other kind
@@ -286,6 +290,11 @@ def code_input(name: str, path: Path, format: int = FORMAT) -> Input:
     return Input({"code": name}, sha256(reading(path, format)))
 
 
+def layers_input(brand: str, layers: Any) -> Input:
+    """The layers of the brand `brand` a code writer read, as the engine handed them."""
+    return Input({"layers": brand}, sha256(canonical_bytes(layers)))
+
+
 # --- the fingerprint ----------------------------------------------------------------------------
 
 
@@ -383,6 +392,8 @@ def describe(text: str, said: Naming = _by_label) -> str:
         return f"the pixel size of the variant `{identity['pixels']}`"
     if "code" in identity:
         return f"the declaration `{identity['code']}`"
+    if "layers" in identity:
+        return f"the layers of the brand `{identity['layers']}`"
     return text
 
 
@@ -525,12 +536,15 @@ def code_record_inputs(
     declaration: Path,
     values: Mapping[tuple[str, str], Any],
     writer: tuple[str, str],
+    layers: tuple[str, Any] | None = None,
     format: int = FORMAT,
 ) -> list[Input]:
-    """Written code's record: its declaration file, each value it wrote, and the code
-    writer's version."""
+    """Written code's record: its declaration file, each value it wrote, the brand's layers
+    where its writer reads them (brand, layers), and the code writer's version."""
     inputs = [code_input(name, declaration, format)]
     inputs.extend(value_input(path, key, value) for (path, key), value in values.items())
+    if layers is not None:
+        inputs.append(layers_input(*layers))
     inputs.append(plugin_input(*writer))
     return inputs
 

@@ -206,6 +206,8 @@ def ask(target_root: Path, category: WriteCategory) -> Answer | NoAnswer:
         return NoAnswer(
             f"`{DEFAULT_QUERY_KEY}` names {reference!r}, which is no command of the capability's"
         )
+    if validators.query_contract(command.entry) is validators.Contract.NETWORKED:
+        return NoAnswer(f"command {reference!r} {validators.NETWORKED_DECLARED}")
     if command.entry.get(validators.QUERY_CONTRACT_KEY) is not True:
         return NoAnswer(f"command {reference!r} does not declare the query contract")
     if validators.READS_KEY in command.entry:

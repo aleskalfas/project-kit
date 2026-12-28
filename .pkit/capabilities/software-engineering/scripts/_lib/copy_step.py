@@ -14,9 +14,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from _lib import bundles, change, contract, copies, copy_runs, floor_file, origins
+from _lib import bundles, contract, copies, copy_runs, floor_file, origins
 from _lib import report as rep
 from _lib.reach import Reach
+from _lib.workspace import Workspace
 
 
 @dataclass(frozen=True)
@@ -30,7 +31,7 @@ class Context:
     texts: origins.Texts
     traced: origins.Origins
     reach: Reach
-    workspace: change.Workspace
+    workspace: Workspace
 
 
 def findings(

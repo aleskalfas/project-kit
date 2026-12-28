@@ -10,6 +10,11 @@
 #   removes an entry its experiment refuted.
 # - `kind` — `desirability`, `viability` or `feasibility`.
 # - `rank` — its rank by risk, the person's: 1 is the riskiest.
+# - `first-build` — what a product's first build needs to test it, where the person has
+#   said (DEC-008 point 2): its `kind`, `to-build` (what the build must hold to test it),
+#   `tested-without-building` (how it is tested instead) or `accepted-risk` (why it is left
+#   untested), and its `text`, in the person's words. Content, with no fingerprint; it stays
+#   when the assumption is settled.
 #
 # The file is `<location>/<idea>/variants/<variant>/assumptions.yaml`. An assumption stores no
 # state: its outcome follows from the experiments that test it. Experiments name an
@@ -29,3 +34,6 @@ assumptions:
       entry: example--direct--planning-takes-long
     kind: desirability
     rank: 1
+    first-build:
+      kind: tested-without-building
+      text: Ask ten households who cook every evening how they plan their week

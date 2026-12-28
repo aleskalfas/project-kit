@@ -104,6 +104,19 @@ def here(tmp_path: Path) -> dict[str, Any]:
 
 
 @pytest.fixture(autouse=True)
+def recorded_heads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, str, str]]:
+    """The merged heads a deletion records, kept here rather than written into
+    whatever clone the test runs in (`tests/test_merged_heads.py` writes them)."""
+    recorded: list[tuple[Path, str, str]] = []
+
+    def record(cwd: Path, branch: str, head: str) -> None:
+        recorded.append((cwd, branch, head))
+
+    monkeypatch.setattr(landing.merged_heads, "record", record)
+    return recorded
+
+
+@pytest.fixture(autouse=True)
 def clock(monkeypatch: pytest.MonkeyPatch) -> fake.Clock:
     """The module's clock and sleep, which its settling readings run on: each
     sleep advances the clock, and none is slept."""
@@ -2306,6 +2319,8 @@ _DELETION_KEYS = {
     "reason_kind",
     "reason",
     "merged_head",
+    "recorded",
+    "record_warning",
     "guard",
 }
 
@@ -2430,6 +2445,8 @@ def test_an_unconfirmed_deletion_states_no_tip_and_exits_1(hosted: fake.HostingS
         "reason": "the deletion got no usable answer (HTTP 502: Bad Gateway), and the branch "
         "could not be read since (HTTP 502: Bad Gateway)",
         "merged_head": fake.HEAD,
+        "recorded": True,
+        "record_warning": None,
         "guard": document["guard"],
     }
 

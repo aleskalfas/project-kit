@@ -99,6 +99,15 @@ def hi():
     return _load("handoff-issue.py", "pm_handoff_issue_audit_idempotence")
 
 
+@pytest.fixture(scope="module")
+def scripts(dw, mp, mi, hi):
+    """Each script by its fixture's name, loaded before a test's autouse fixtures run.
+    The suite's stand-ins for the gates' reads, such as the key of waits
+    (`conftest.outside_any_waits_checks`), reach only the copies of `_lib` already
+    loaded, so a script first loaded inside a test runs its gates for real."""
+    return {"dw": dw, "mp": mp, "mi": mi, "hi": hi}
+
+
 # ---- the shared recognition -------------------------------------------
 
 
@@ -534,6 +543,25 @@ def _switch_off(module, monkeypatch) -> None:
     monkeypatch.setattr(module, "_switch_hold", lambda *a, **kw: module.sync_switch.NOT_HELD)
 
 
+def _change_gates_pass(module, monkeypatch) -> None:
+    """The merge verbs' waits gate (DEC-085 points 8 and 9), claims gate and hold on
+    closing a claimed build (DEC-087 points 4 and 5), and test of clashes (DEC-090
+    point 4) read the checkout's default branch, the change's base and head, and the
+    tracker. None is an audit's, and this file's change rests on nothing, owes and
+    claims no deferred build and clashes with nothing (their refusals:
+    `tests/test_pm_done_work.py`, `tests/test_pm_merge_pr.py`).
+
+    Stubbed here rather than left to the suite's fixtures that turn them off, which
+    reach only a copy of `_lib` loaded before the test starts: run first, this test
+    loads the scripts itself."""
+    passed = module.wait_gates.Gate()
+    monkeypatch.setattr(module.wait_gates, "change_gate", lambda *a, **kw: passed)
+    monkeypatch.setattr(module.change_claims, "gate", lambda *a, **kw: passed)
+    monkeypatch.setattr(module, "_builds_held", lambda *a, **kw: module.claim_closes.Hold())
+    off = module.clashes.Outcome(module.clashes.OFF)
+    monkeypatch.setattr(module.clashes, "check", lambda *a, **kw: off)
+
+
 _RED = [{"name": "tests", "status": "COMPLETED", "conclusion": "FAILURE"}]
 
 
@@ -572,6 +600,7 @@ def _wire_done_work(dw, monkeypatch) -> None:
         dw, "_gh_get_status_rollup", lambda n, config: dw._RollupReading(tuple(_RED))
     )
     _switch_off(dw, monkeypatch)
+    _change_gates_pass(dw, monkeypatch)
     _direct_merge(dw, monkeypatch)
     monkeypatch.setattr(dw.pr_merge, "delete_branch", lambda n, h, c, **kw: None)
     monkeypatch.setattr(dw.pr_merge, "cleanup_local", lambda b, c, **kw: None)
@@ -620,6 +649,7 @@ def _wire_merge_pr(mp, monkeypatch) -> None:
         lambda n, body, closing, config: {},
     )
     _switch_off(mp, monkeypatch)
+    _change_gates_pass(mp, monkeypatch)
     _direct_merge(mp, monkeypatch)
     monkeypatch.setattr(mp.pr_merge, "delete_branch", lambda n, h, c, **kw: None)
     monkeypatch.setattr(mp.pr_merge, "cleanup_local", lambda b, c, **kw: None)
@@ -655,6 +685,9 @@ def _wire_move_issue(mi, monkeypatch) -> None:
         lambda n: {"position": {"state": "todo", "indeterminate": False}, "journal": [{}, {}]},
     )
     monkeypatch.setattr(mi.axis_carriage, "is_board_carried", lambda *a, **kw: False)
+    # The containment check (DEC-005) reads the issue's parent from the tracker; it is
+    # no audit's, and the issue sits under no parent.
+    monkeypatch.setattr(mi, "_containment_refusal", lambda *a, **kw: None)
     monkeypatch.setattr(mi, "detect_placeholder_residuals", lambda **kw: [])
     monkeypatch.setattr(mi, "_gh_apply_state_label", lambda n, plan, config: True)
     monkeypatch.setattr(mi, "_journal_move", lambda *a, **kw: None)
@@ -705,11 +738,11 @@ MAIN_SCRIPTS = {
 def test_main_posts_its_audit_despite_a_planted_or_edited_copy(
     script,
     planting,
-    request,
+    scripts,
     monkeypatch,
 ) -> None:
     fixture, wire, audits = MAIN_SCRIPTS[script]
-    module = request.getfixturevalue(fixture)
+    module = scripts[fixture]
     wire(module, monkeypatch)
 
     # Learn the exact bodies a clean run posts.
@@ -729,12 +762,12 @@ def test_main_posts_its_audit_despite_a_planted_or_edited_copy(
 
 
 @pytest.mark.parametrize("script", sorted(MAIN_SCRIPTS))
-def test_main_retry_skips_its_own_exact_audit(script, request, monkeypatch) -> None:
+def test_main_retry_skips_its_own_exact_audit(script, scripts, monkeypatch) -> None:
     """The control: the same comments, own and unedited, make the retry a no-op —
     so the planted/edited cases above post because of the guard, not because
     `main()` never looks."""
     fixture, wire, audits = MAIN_SCRIPTS[script]
-    module = request.getfixturevalue(fixture)
+    module = scripts[fixture]
     wire(module, monkeypatch)
     gh = _FakeGitHub()
     monkeypatch.setattr(module, "gh_run", gh)

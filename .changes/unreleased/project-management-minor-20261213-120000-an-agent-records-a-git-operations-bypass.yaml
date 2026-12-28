@@ -1,0 +1,16 @@
+component: project-management
+kind: minor
+custom:
+  category: Added
+body: >
+  New `record-bypass <N> --rule <name> --reason "…"` command records the bypass
+  of a rule on a git operation no command runs, before the agent runs it (DEC-103
+  point 5): a force-push to a feature branch after a person's review
+  (`force-push.after-review`) or a commit or push with `--no-verify` without the
+  person's authorisation (`no-verify`). It posts the audit comment on the issue or
+  pull request through the audit writer, once, and the agent runs the git
+  operation only after it is posted. It refuses a rule outside the
+  git-conventions schema's `force-push` entry, `force-push.shared-branch`, which
+  has no bypass, and an empty reason, and runs no git operation. The schema's
+  force-push rules now carry these names. The pm skill's severity dispatch and the
+  project-manager agent's audit trail say to run it before such a git operation.

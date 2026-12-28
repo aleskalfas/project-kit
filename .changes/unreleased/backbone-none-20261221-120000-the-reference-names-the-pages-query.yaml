@@ -1,0 +1,6 @@
+component: backbone
+kind: none
+body: >
+  Internal. The command reference names software-engineering's new query
+  `pkit software-engineering pages` and points to that capability's README,
+  whose changeset declares it. No command of the backbone changes.

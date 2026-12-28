@@ -193,6 +193,8 @@ DELETE_BRANCH = Contract(
                 "reason_kind": "str|null",
                 "reason": "str|null",
                 "merged_head": "str|null",
+                "recorded": "bool",
+                "record_warning": "str|null",
                 "guard": "object",
             }
         )

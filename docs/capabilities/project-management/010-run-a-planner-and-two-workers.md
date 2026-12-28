@@ -28,6 +28,7 @@ pkit:
         - "project-management:DEC-090"
         - "project-management:DEC-093"
         - "project-management:DEC-095"
+        - "software-engineering:DEC-020#1"
       artefact:
         - .pkit/capabilities/project-management/README.md#adopter-setup
         - .pkit/capabilities/project-management/README.md#2-author-the-project-side-config
@@ -355,7 +356,11 @@ In the recorded run, the planner took its seat, had the critic review its slicin
 | T3 | Task (docs) | README documents converting length, mass, temperature and time | T1, T2 |
 | T4 | Task (maintenance) | Version 0.2.0 ships mass, temperature and time | T1, T2, T3 |
 
-Mass and time share one Task, since every converter adds code at the same place in one file. Approve the plan in the same session, by the session id the first run printed:
+Mass and time share one Task, since every converter adds code at the same place in one file.
+
+This setup installs software-engineering, so a plan you get today also says whether the work takes a design brief (software-engineering DEC-020 point 1). Its line reads "Design brief: yes" or "Design brief: no, because …". For this work it would say no, because the Tasks share no main choice that is still open.
+
+Approve the plan in the same session, by the session id the first run printed:
 
 ```sh
 PKIT_AGENT=project-manager PKIT_SESSION_NAME=planner claude -p --resume <session id> --agent project-manager --output-format json "Approved as planned. File the four Tasks and move them to Backlog."

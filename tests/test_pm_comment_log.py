@@ -91,7 +91,7 @@ def test_the_log_keeps_the_type_github_records_for_each_author(repo) -> None:
     """A guard reads an author's kind from the log (DEC-079; ADR-094 point 3)."""
     repo.post(7, "by an app")["user"] = {"login": "robot[bot]", "type": "Bot"}
     repo.post(7, "by a person", author="alice")["user"]["type"] = "User"
-    repo.post(7, "no type", author="carol")
+    del repo.post(7, "no type", author="carol")["user"]["type"]
     log = comment_log.read_log(7, repo)
     assert [(c.author, c.author_type) for c in log.comments] == [
         ("robot[bot]", "Bot"),

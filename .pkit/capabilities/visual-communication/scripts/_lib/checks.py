@@ -193,6 +193,8 @@ from typing import Any, Protocol
 from _lib import (
     boxes,
     briefs,
+    catalogue,
+    catalogue_checks,
     code,
     colour_steps,
     copies,
@@ -785,6 +787,7 @@ class _Run:
         self._library_names(project)
         self._notation_findings(project)
         self.found.extend(content_findings(project))
+        self.found.extend(catalogue_checks.findings(project))
         self.found.extend(other_brand_parts(project))
         produced = _produced_findings(self.root, self.location, piece)
         self.found.extend(produced)
@@ -2515,9 +2518,14 @@ class _Fields:
         repeats = {}
         for spec in parts.values():
             listed = spec.get("repeat") if isinstance(spec, Mapping) else None
+            draw = spec.get("draw") if isinstance(spec, Mapping) else None
+            if listed == catalogue.CASES:
+                # A part over `:cases` draws the list the top marks as its catalogue's, each
+                # item by the component it names (DEC-092 point 5).
+                listed, draw = catalogue_checks.marked_field(component), None
             if isinstance(listed, str):
                 fields = declared.get(listed, layout.ListFields(None, {}))
-                repeats[listed] = _Listed(spec.get("draw"), fields, fields.component)
+                repeats[listed] = _Listed(draw, fields, fields.component)
         for spec in parts.values():
             use = spec.get("use") if isinstance(spec, Mapping) else None
             bound = spec.get("fields") if isinstance(spec, Mapping) else None
@@ -3641,7 +3649,13 @@ def _top_width(project: pl.Project, size_key: str) -> float | None:
     source language; None where it cannot be computed, whose finding a scene reports."""
     language = project.piece.languages[0]
     sizes = pl.sizes_at(project.scope.axes, size_key)
-    ctx = layout.Context(project.env.at(size_key), language, project.piece.stand_ins, sizes)
+    ctx = layout.Context(
+        project.env.at(size_key),
+        language,
+        project.piece.stand_ins,
+        sizes,
+        cases=project.piece.cases,
+    )
     top = layout.place_top(ctx, project.piece.top, project.piece.contents[language])
     if top is None:
         return None

@@ -4,6 +4,9 @@
 # - `by`, `when` — who handed the variant over, and the day.
 # - `folder` — the folder the specification was written into, relative to the repository's
 #   root, such as `handoff/meal-plan--direct`.
+# - `purpose` — what the hand-off serves, only where the person named it (DEC-008 point 3):
+#   `kind: product`, or `kind: experiment` with the `experiment` it serves, as a reference,
+#   such as `[experiment:example--first-interviews]`.
 # - `fingerprint` — the fingerprint of the specification handed over, its heading and its
 #   "what changed" section aside: `form`, the version of what the specification covers, and
 #   `sha256`, the digest taken by the canonical form's code (DEC-002 point 13). The status
@@ -23,6 +26,8 @@ schema_version: 1
 by: A. Founder
 when: 2027-03-01
 folder: handoff/example--direct
+purpose:
+  kind: product
 fingerprint:
   form: 1
   sha256: 0d3f4c8f5a8b1e2c7d6a9b0c1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f

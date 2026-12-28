@@ -1,0 +1,40 @@
+answers:
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/020-review/UC-112-review-code.md
+    read:
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+    revalidated:
+      deferred:
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002
+          reason: DEC-009 and DEC-091 let the code-reviewer block on a structural [block] line of a page of good practice by a judgement it names, which the builder may contest to the person who authorises the merge. software-engineering DEC-010 also puts in its remit the reading of a diff against the structure approved before its code, blocking on what the engine measures as an objective failure and on the general page's line of its point 7 as a judged block, and DEC-011 has it block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. Step 5 and variant 6c now give the judged block and the builder's contest, but step 5 names neither the comment line nor an approved structure. The code-reviewer's Task DEC-010 names under the open Feature project-kit#3629, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002#4
+          reason: DEC-009 and DEC-091 let the code-reviewer block on a structural [block] line of a page of good practice by a judgement it names, a [block] marked as judged and naming the line, which the builder may contest to the person who authorises the merge, and add a check for duplicated code to the floor; software-engineering DEC-011 adds such a judged block on the page's line that no comment restates the code or tells its history. Step 5 and variant 6c now give the judged block and the builder's contest, but step 2 still has each reviewer read only the corpus, not the pages, and step 5 does not name the comment line. The open Task project-kit#3740, which brings the use case up to date with the pages, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date; its other steps hold.

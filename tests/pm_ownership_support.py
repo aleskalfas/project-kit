@@ -22,9 +22,10 @@ repository does not hold fails, as GitHub refuses it. `is_read(argv)` tells a
 read from a write.
 
 `use(module, monkeypatch, fake)` routes a loaded `instance_claims` through the
-fake, and `clone_with(module, monkeypatch, instance)` gives every caller of
-`this_clone` that instance id, with no file written under the real capability,
-in a project whose default branch declares no topology.
+fake, `use_for_comments(monkeypatch, fake)` the audit writers' comments, and
+`clone_with(module, monkeypatch, instance)` gives every caller of `this_clone`
+that instance id, with no file written under the real capability, in a project
+whose default branch declares no topology.
 
 A project with a topology of seats (DEC-059) is stood in for by
 `topology_with(module, monkeypatch, topology, key)`: every `this_clone` reads
@@ -38,6 +39,7 @@ comment the fakes post, so a claim a test posts comes after it.
 
 from __future__ import annotations
 
+import importlib
 import json
 import re
 import subprocess
@@ -256,6 +258,17 @@ def _done(argv: list[str], rc: int = 0, stdout: str = "", stderr: str = ""):
 def use(module: Any, monkeypatch: pytest.MonkeyPatch, fake: FakeGitHub) -> None:
     """Route every `gh` call of the loaded `instance_claims` module through `fake`."""
     monkeypatch.setattr(module, "_gh", lambda args, _config: fake(args))
+
+
+def use_for_comments(
+    monkeypatch: pytest.MonkeyPatch,
+    fake: Callable[[list[str]], subprocess.CompletedProcess[str]],
+) -> None:
+    """Route the comments the audit writers post and read, every `gh` call of the
+    loaded `_lib.comment`, through `fake`, a `FakeGitHub` or a call that hands it
+    on. A script loaded by path puts its `_lib` within reach."""
+    comment = importlib.import_module("_lib.comment")
+    monkeypatch.setattr(comment, "gh_run", lambda args, _config, **_k: fake(args))
 
 
 def clone_with(module: Any, monkeypatch: pytest.MonkeyPatch, instance: int | None) -> None:

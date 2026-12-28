@@ -162,6 +162,7 @@ class IdeaCheck:
                 )
             if variant.assumptions is not None and variant.assumptions.data is not None:
                 self._assumptions(name, variant)
+            self._hand_offs(variant)
         for name, file, canvas in self.model.canvases():
             CanvasCheck(self, name, file.rel, canvas).run()
         for experiment in self.model.experiments:
@@ -229,6 +230,15 @@ class IdeaCheck:
                     f"it cites `[ev:{slug}]`, which {where}",
                     "research",
                 )
+
+    def _hand_offs(self, variant: layout.Variant) -> None:
+        """The experiment each hand-off's record names as its purpose, a reference
+        (DEC-002 point 7; DEC-008 point 3)."""
+        for _, file in sorted(variant.hand_offs.items()):
+            purpose = as_mapping(as_mapping(file.data).get("purpose"))
+            if "experiment" in purpose:
+                lookup = self.model.resolve(purpose.get("experiment"), ids.EXPERIMENT)
+                self.reference(lookup, file.rel, "/purpose/experiment")
 
     # --- shared readings ---
 

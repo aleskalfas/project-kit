@@ -1,8 +1,8 @@
 ---
 rule-set: OPS
 loaded: true
-budget: 2668
-version: 9.0.0
+budget: 2733
+version: 9.3.0
 rules:
   RS-OPS-001:
     status: accepted
@@ -48,10 +48,10 @@ rules:
         anchors: {record: [COR-010]}
   RS-OPS-008:
     status: accepted
-    origin: {date: 2026-11-17, by: "Aleš Kalfas", why: "A destructive operation cannot be undone, so each one waits for the person's own confirmation, given for that operation alone (since the methodology's first release). Removing what an agent made itself, where a check shows nothing is lost, undoes no one's work, and asking before each one stopped the work for a question with nothing at stake. So such a removal needs no confirmation (project-kit#3393)."}
+    origin: {date: 2026-12-28, by: "Aleš Kalfas", why: "A destructive operation cannot be undone, so each one waits for the person's own confirmation, given for that operation alone (since the methodology's first release). Removing what an agent made itself, where a check shows nothing is lost, undoes no one's work, and asking before each one stopped the work for a question with nothing at stake. So such a removal needs no confirmation (project-kit#3393). A kind of removal whose bounds are checks in code may be confirmed once, ahead, by a consent the user gives in the project's configuration, in a change held for them. A word in a session confirms only the removal it names, at the time, and never stands as such a consent (COR-078). A kind that saves work first is on until turned off (COR-084)."}
     pkit:
       friction:
-        unanchored-because: "A rule about what an agent asks before an operation that cannot be undone; no record or file carries it out."
+        anchors: {record: ["COR-078#7", "COR-084#2"]}
   RS-OPS-009:
     status: accepted
     origin: {decision: COR-008}
@@ -96,10 +96,10 @@ rules:
         anchors: {record: [COR-007]}
   RS-OPS-016:
     status: accepted
-    origin: {date: 2026-09-28, by: "Aleš Kalfas", why: "Scratch files written outside the repository asked the operator one at a time, so agents keep them in one workspace every profile grants (project-kit#1043)."}
+    origin: {date: 2026-12-28, by: "Aleš Kalfas", why: "Scratch files written outside the repository asked the operator one at a time, so agents keep them in one workspace every profile grants (project-kit#1043). What others wrote leaves only through the backbone's cleanup, for the items the user names at the time, or by a run of a kind that is on for the project (COR-078)."}
     pkit:
       friction:
-        anchors: {record: [COR-028]}
+        anchors: {record: [COR-028, "COR-078#7", "COR-078#9", "COR-084#2"]}
   RS-OPS-017:
     status: accepted
     origin: {date: 2026-11-26, by: "Aleš Kalfas", why: "Several open questions at once make the person parse and re-argue them all, so an agent asks one decision at a time, each with its recommendation (project-kit#1648). A guess made alone is worth setting against what happens only while it is the person's own, so a recommendation waits until it is recorded (project-kit#3520)."}
@@ -141,7 +141,7 @@ rules:
     origin: {decision: COR-065}
     pkit:
       friction:
-        anchors: {record: ["COR-065#3", "COR-065#1", "COR-064#6", "COR-066#1", "COR-072#6"]}
+        anchors: {record: ["COR-065#3", "COR-065#1", "COR-064#6", "COR-066#1", "COR-072#6", "COR-081#2", "COR-081#3"]}
   RS-OPS-024:
     status: accepted
     origin: {date: 2026-10-29, by: "Aleš Kalfas", why: "A rule a project chooses to bind on its own files sits in an ordinary rule set and binds whoever writes them, so a session follows the rules the rule-set reviewer judges its change by, and this rule adds none (project-kit#2274)."}
@@ -194,7 +194,7 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 ### RS-OPS-008 — Pause and confirm before destructive operations
 
-**Pause and confirm before destructive operations,** such as `git reset --hard`, `git push --force`, `rm -rf`, deleting what others made, dropping tables or killing processes. Each needs the user's explicit confirmation for it alone, even where the task seemed to authorise it. Removing what you made yourself needs none where a check shows nothing is lost: a branch whose tip a merge into the default branch took; that branch's worktree, by an unforced `git worktree remove`, once its agent workspace holds nothing others wrote; a process you started, by its id; or your scratch file, by its path.
+**Pause and confirm before destructive operations,** such as `git reset --hard`, `git push --force`, `rm -rf`, deleting what others made, dropping tables or killing processes. Each needs the user's explicit confirmation for it alone, even where the task seemed to authorise it. Removing what you made yourself needs none where a check shows nothing is lost: a branch whose tip a merge into the default branch took; that branch's worktree, by an unforced `git worktree remove`, once its agent workspace holds nothing others wrote; a process you started, by its id; or your scratch file, by its path. An unattended run of `pkit workspace clean` needs none, for the kinds that are on at the default branch and nothing a caller names (COR-084).
 
 ### RS-OPS-009 — Conventional commits, one logical unit each
 
@@ -226,7 +226,7 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 ### RS-OPS-016 — Intermediate files stay in the agent workspace
 
-**Keep what you write only to get the work done in the agent workspace,** `.agent-workspace/` at the repository root or, in a worktree, the worktree's own, and nowhere else outside the repository. Write there with the file tools, since a shell redirect into it is judged like any other shell write, and once done remove only what you wrote, with `pkit workspace remove`, never `rm`, since the folder is shared and capabilities keep lasting state under their own names (the permissions README, "The agent workspace"; project-kit#1043).
+**Keep what you write only to get the work done in the agent workspace,** `.agent-workspace/` at the repository root or, in a worktree, the worktree's own, and nowhere else outside the repository. Write there with the file tools, since a shell redirect into it is judged like any other shell write, and once done remove what you wrote with `pkit workspace remove`, never `rm`, and what others wrote only through `pkit workspace clean` (COR-078), since the folder is shared and capabilities keep lasting state under their own names (the permissions README, "The agent workspace"; project-kit#1043).
 
 ## Communicating with the user
 
@@ -264,7 +264,7 @@ Violating any of these breaks the methodology's invariants. Treat them as gates,
 
 ### RS-OPS-023 — A choice later work builds on starts with its record
 
-**Before you make a choice that later work will build on, draft the record that decides it, and let no work rest on the choice until the record is accepted (COR-065 point 3).** Such choices include a library, an interface or format others use, a convention and a boundary between parts. A change to what an accepted record decides needs a record too. Where your project received that record from elsewhere, follow it in your own files, or propose the change where the record is kept. An accepted rule whose origin states the choice serves as its record. A choice that binds nothing beyond its own change, such as a name or an order inside it, needs no record. Nor does a choice an accepted record already makes. Where you and the person who authorises the merge disagree, that person decides.
+**Before you make a choice that later work will build on, draft the record that decides it, and let no work rest on the choice until the record is accepted (COR-065 point 3).** Such choices include a library, an interface or format others use, a convention and a boundary between parts. A change to what an accepted record decides needs a record too. Where your project received that record from elsewhere, follow it in your own files, or propose the change where the record is kept. An accepted rule whose origin states the choice serves as its record. A choice that binds nothing beyond its own change, such as a name or an order inside it, needs no record. Nor does a choice an accepted record already makes. Nor does a library your project's chooser of libraries approves within its bounds, where its delegation hands that choice on: add its line to the table (COR-081). Where you and the person who authorises the merge disagree, that person decides.
 
 ### RS-OPS-024 — Follow the rule sets' rules on what your change owns
 

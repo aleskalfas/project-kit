@@ -1,0 +1,19 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Added
+body: >
+  The software-engineering capability names another kind of software,
+  `web-frontend`, and ships its page of good practice,
+  `good-practice/web-frontend.md`, in the default of the list of pages (DEC-013
+  points 1 and 12). A project that declares the kind in its file for
+  `pkit::good-practice:kinds` has its builder and reviewers read the page on the
+  files it covers: what a person using a page in a browser relies on, from
+  access by keyboard and screen reader to the states a view shows, the page's
+  address, its speed and the browsers it supports. Its six Security lines are
+  marked `[block]`. The security review grows stricter for every project,
+  whatever kinds it declares: the security-reviewer's definition gains cross-site
+  attacks (cross-site scripting, open redirects and unchecked messages between
+  windows), session credentials kept where a page's scripts can read them,
+  secrets in files sent to a browser, and scripts loaded from another host with
+  no fixed version or integrity hash among the classes it blocks on.

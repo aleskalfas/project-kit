@@ -369,6 +369,66 @@ def test_the_schema_reads_a_floor_as_the_parser_does(rc, floor, accepted) -> Non
     assert (errors == ()) is accepted
 
 
+@pytest.mark.parametrize(
+    ("readings", "accepted"), [(1, True), (3, True), (0, False), ("2", False), (None, False)]
+)
+def test_the_schema_reads_the_readings_as_the_parser_does(rc, readings, accepted) -> None:
+    import json
+
+    from jsonschema import Draft202012Validator
+
+    schema_path = SCRIPTS_DIR.parent / "schemas" / "review-contributions.schema.json"
+    validator = Draft202012Validator(json.loads(schema_path.read_text(encoding="utf-8")))
+    rule = {"floor": "touches-code", "reviewer": "r", "readings": readings}
+    data = {"schema_version": 1, "contributions": [rule]}
+    assert validator.is_valid(data) is accepted
+    _rules, errors = rc.parse_contributions(data, "cap")
+    assert (errors == ()) is accepted
+
+
+#: Each character that ends a line, as the review reads a name.
+_LINE_ENDS = "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"
+
+
+@pytest.mark.parametrize(
+    ("focus", "accepted"),
+    [
+        ({"name": "what breaks it", "text": "Break it."}, True),
+        ({"name": "folded\n", "text": "Break it.\nThen say how."}, True),
+        ({"name": "two\nlines", "text": "Break it."}, False),
+        ({"name": " ", "text": "Break it."}, False),
+        ({"name": True, "text": "Break it."}, False),
+        ({"name": "what breaks it", "text": ""}, False),
+        ({"name": "what breaks it"}, False),
+        ({"name": "what breaks it", "text": "Break it.", "txt": "Break it."}, False),
+        ("what breaks it", False),
+        *(({"name": f"two{end}lines", "text": "Break it."}, False) for end in _LINE_ENDS),
+        *(({"name": f"{end}one line{end}", "text": "Break it."}, True) for end in _LINE_ENDS),
+    ],
+)
+def test_the_schema_reads_a_focus_as_the_parser_does(rc, focus, accepted) -> None:
+    import json
+
+    from jsonschema import Draft202012Validator
+
+    schema_path = SCRIPTS_DIR.parent / "schemas" / "review-contributions.schema.json"
+    validator = Draft202012Validator(json.loads(schema_path.read_text(encoding="utf-8")))
+    rule = {"floor": "touches-code", "reviewer": "r", "focuses": [focus]}
+    data = {"schema_version": 1, "contributions": [rule]}
+    assert validator.is_valid(data) is accepted
+    _rules, errors = rc.parse_contributions(data, "cap")
+    assert (errors == ()) is accepted
+
+
+def test_two_focuses_of_a_rule_never_share_a_name(rc) -> None:
+    """The schema cannot see it, so the parser alone refuses it (DEC-108 point 5)."""
+    focuses = [{"name": "a", "text": "Look."}, {"name": " a ", "text": "Look again."}]
+    rule = {"floor": "touches-code", "reviewer": "r", "readings": 2, "focuses": focuses}
+    rules, errors = rc.parse_contributions({"contributions": [rule]}, "cap")
+    assert rules == ()
+    assert ["the name of another, `a`" in error.message for error in errors] == [True]
+
+
 def test_parse_mixed_good_and_bad_rules(rc) -> None:
     data = {
         "contributions": [

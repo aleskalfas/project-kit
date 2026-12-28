@@ -67,8 +67,8 @@ The maintainer asked for a mechanism instead. The backbone already starts an age
 - **The builder acts as no instance.** It writes nothing as the seat, and no command of this capability acts as an instance inside an *agent run*, a run the backbone's run command starts (ADR-066 point 8).
 - **What stays open is stated** ([pkit:COR-028] point 3):
   - The builder reaches the network hosts its build is allowed. What it reads, it can send there, and the sandbox's list of hosts stops only a well-behaved request (ADR-066 point 11). Where the platform gives every process its credentials for such a host, a program the builder runs acts there as the account the clones share.
-  - The project's instructions to the harness are read from the clone, earlier builds' changes among them. They shape the work, and grant no permission.
-  - The person's own instructions to the harness reach the run, as they reach every run.
+  - The project's instructions to the harness are read from the clone, earlier builds' changes among them, save the operational rules they include, which come from the default branch (refinement per [pkit:ADR-123]). They shape the work, and grant no permission.
+  - An organisation's managed settings reach the run, as they reach every run. The person's own instructions to the harness do not.
   - The rest of the machine stays readable to the builder, other seats' clones on the same machine among them.
   - A process the builder's run leaves behind past its limit stays inside the sandbox. No check and no hand-back runs while one is left.
   - The reviewers run unconfined in the seat's clone ([pkit:ADR-066] point 10). One that runs the change's code runs a build's commits outside a sandbox, until a record confines the reviewers' runs.

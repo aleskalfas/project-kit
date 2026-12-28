@@ -753,6 +753,7 @@ def _after_merge(
             "[warn] PR reports no head branch; skipping the local clean-up.",
             file=sys.stderr,
         )
+    pr_merge.clone_cleanup()
 
     return 0
 

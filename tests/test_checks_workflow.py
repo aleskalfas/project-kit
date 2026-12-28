@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -60,7 +61,7 @@ import pytest
 from ruamel.yaml import YAML
 from scripts import ci_parts, short_check, visual_drawings
 from scripts.suite_selection import document, github, reach_map
-from scripts.suite_selection.misses import TEST_PARTS
+from scripts.suite_selection.misses import TEST_PART
 
 from tests import slices
 from tests.adopter_repo import sign_nothing
@@ -76,7 +77,7 @@ PM_CONFIG = (
 )
 
 #: The jobs of the workflow, the slices among them, and the parts `checks` judges.
-SLICES = 2
+SLICES = 3
 SLICE_JOBS = [f"slice-{i}" for i in range(1, SLICES + 1)]
 JOBS = ["decide", "quick", "rest", *SLICE_JOBS, "checks"]
 DRAWINGS = "drawings"
@@ -129,8 +130,40 @@ def _shell(script: str, cwd: Path, env: dict[str, str]) -> subprocess.CompletedP
 def test_checks_run_on_the_merge_the_queue_is_about_to_make(workflow) -> None:
     triggers = workflow["on"]
     assert triggers["merge_group"] == {"types": ["checks_requested"]}
-    assert triggers["pull_request"]["branches"] == ["main"]
     assert triggers["push"]["branches"] == ["main"]
+
+
+def _github_branch_filter_matches(pattern: str, branch: str) -> bool:
+    """Whether a workflow's branch filter takes `branch`, as GitHub reads the pattern:
+    `**` matches any characters, `*` any but `/`. Only those two are read here, so a
+    pattern using another of GitHub's special characters fails the test."""
+    special = set("?+[]!")
+    assert not special & set(pattern), f"a pattern this reading does not know: {pattern}"
+    regex = "".join(
+        ".*" if part == "**" else "[^/]*" if part == "*" else re.escape(part)
+        for part in re.split(r"(\*\*|\*)", pattern)
+    )
+    return re.fullmatch(regex, branch) is not None
+
+
+@pytest.mark.parametrize(
+    ("base", "runs"),
+    [
+        ("main", True),
+        ("integration/product-development-first-version", True),
+        ("integration/a/b", True),
+        ("integration", False),
+        ("feat/4041-a-change", False),
+        ("release/2.2.0", False),
+    ],
+)
+def test_a_pull_request_into_main_or_an_integration_branch_runs_the_checks(
+    workflow, base: str, runs: bool
+) -> None:
+    """A Task built on an integration branch lands on a passing `checks`, as one built on
+    `main` does (project-management DEC-013)."""
+    patterns = workflow["on"]["pull_request"]["branches"]
+    assert any(_github_branch_filter_matches(p, base) for p in patterns) is runs
 
 
 def test_the_jobs_are_the_deciding_job_the_parts_and_checks(workflow) -> None:
@@ -443,11 +476,16 @@ def test_a_base_that_cannot_be_pinned_fails_the_deciding_job_and_names_none(
 STUB_UV = '#!/bin/sh\necho "$PWD|$*" >> "$STUB_LOG"\n'
 
 
-class Decider:
-    """A clone of an `origin` whose `main` holds the decider or not, and the step's
-    environment."""
+#: The bases a pull request may target: `main`, or an integration branch
+#: (project-management DEC-013).
+BASES = ["main", "integration/a-first-version"]
 
-    def __init__(self, root: Path, *, base_has_decider: bool) -> None:
+
+class Decider:
+    """A clone of an `origin` whose base branch, `main` by default, holds the decider
+    or not, and the step's environment."""
+
+    def __init__(self, root: Path, *, base_has_decider: bool, base: str = "main") -> None:
         origin = root / "origin"
         (origin / "scripts").mkdir(parents=True)
         if base_has_decider:
@@ -455,7 +493,7 @@ class Decider:
         else:
             (origin / "scripts" / "check.sh").write_text("# no decider yet\n")
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
-        subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True)
+        subprocess.run(["git", "init", "-q", "-b", base, str(origin)], check=True)
         sign_nothing(origin)
         subprocess.run([*git, "-C", str(origin), "add", "-A"], check=True)
         subprocess.run([*git, "-C", str(origin), "commit", "-q", "-m", "base"], check=True)
@@ -479,7 +517,7 @@ class Decider:
             "RUNNER_TEMP": str(self.temp),
             "GITHUB_STEP_SUMMARY": str(self.summary),
             "GITHUB_OUTPUT": str(self.output),
-            "PKIT_DECIDER_BASE": "main",
+            "PKIT_DECIDER_BASE": base,
         }
 
     def run(self, script: str, event: str) -> subprocess.CompletedProcess[str]:
@@ -489,10 +527,11 @@ class Decider:
         return self.log.read_text().splitlines() if self.log.exists() else []
 
 
+@pytest.mark.parametrize("base", BASES)
 def test_on_a_pull_request_the_base_s_decider_decides_against_this_tree(
-    workflow, tmp_path: Path
+    workflow, tmp_path: Path, base: str
 ) -> None:
-    decider = Decider(tmp_path, base_has_decider=True)
+    decider = Decider(tmp_path, base_has_decider=True, base=base)
 
     done = decider.run(_decider(workflow)["run"], "pull_request")
 
@@ -667,17 +706,19 @@ def test_checks_holds_the_two_forms_under_the_names_the_decider_reads(workflow) 
 
 # The verdict over the jobs' outcomes and outputs, as `needs` hands them to `checks`.
 DIGEST = "sha256:" + "d" * 64
+SHARE = 50
+COLLECTED = SHARE * SLICES
 
 
-def _slice(index: int, *, share: int = 50, digest: str = DIGEST) -> dict[str, Any]:
+def _slice(index: int) -> dict[str, Any]:
     return {
         "result": "success",
         "outputs": {
-            "passed": f"check.sh --shard {index}/{SLICES} {digest}",
-            "digest": digest,
-            "collected": "100",
-            "share": str(share),
-            "listed": "100",
+            "passed": f"check.sh --shard {index}/{SLICES} {DIGEST}",
+            "digest": DIGEST,
+            "collected": str(COLLECTED),
+            "share": str(SHARE),
+            "listed": str(COLLECTED),
             "unlisted": "0",
             "seconds": "754",
         },
@@ -715,7 +756,9 @@ def test_a_full_run_whose_parts_all_said_they_passed_passes_and_shows_each_part_
 
     assert found.passed, found.summary
     assert "### `checks`: the full run, passed" in found.summary
-    assert "| slice 1 of 2 | `success` | 12 min 34 s | ran 50 |" in found.summary
+    for index in range(1, SLICES + 1):
+        row = f"| slice {index} of {SLICES} | `success` | 12 min 34 s | ran {SHARE} |"
+        assert row in found.summary
     assert "| the quick checks | `success` | 2 min 30 s | `check.sh --quick` |" in found.summary
     assert "| the remainder | `success` | 6 min 30 s | `check.sh --rest` |" in found.summary
     assert ("the changeset guard" in found.summary) == (event == "pull_request")
@@ -819,10 +862,10 @@ def test_the_changeset_guard_is_a_pull_request_s_alone(event: str) -> None:
         ("rest", "passed", "check.sh --quick"),
         ("quick", "passed", "check.sh --rest"),
         ("quick", "passed", "check.sh --short"),
-        ("slice-1", "passed", f"check.sh --shard 2/2 {DIGEST}"),
-        ("slice-2", "passed", f"check.sh --shard 2/3 {DIGEST}"),
-        ("slice-1", "passed", f"check.sh --shard 1/2 sha256:{'e' * 64}"),
-        ("slice-1", "passed", "check.sh --shard 1/2"),
+        ("slice-1", "passed", f"check.sh --shard 2/{SLICES} {DIGEST}"),
+        ("slice-2", "passed", f"check.sh --shard 2/{SLICES + 1} {DIGEST}"),
+        ("slice-1", "passed", f"check.sh --shard 1/{SLICES} sha256:{'e' * 64}"),
+        ("slice-1", "passed", f"check.sh --shard 1/{SLICES}"),
         ("slice-1", "passed", "check.sh --rest"),
     ],
     ids=[
@@ -877,9 +920,9 @@ def test_a_short_check_whose_quick_checks_attest_another_step_fails(said: str) -
     ("change", "why"),
     [
         ({"slice-2": {"digest": "sha256:" + "e" * 64}}, "one digest"),
-        ({"slice-2": {"collected": "99"}}, "one number of tests collected"),
-        ({"slice-2": {"share": "49"}}, "not the 100 collected"),
-        ({"slice-1": {"share": "51"}}, "not the 100 collected"),
+        ({"slice-2": {"collected": str(COLLECTED - 1)}}, "one number of tests collected"),
+        ({"slice-2": {"share": str(SHARE - 1)}}, f"not the {COLLECTED} collected"),
+        ({"slice-1": {"share": str(SHARE + 1)}}, f"not the {COLLECTED} collected"),
     ],
     ids=["digests", "collections", "a-share-short", "a-share-over"],
 )
@@ -902,14 +945,16 @@ def test_slices_that_do_not_add_up_to_what_was_collected_fail(
 
 def test_a_collection_a_tenth_below_the_table_warns_and_fails_nothing() -> None:
     needs = _needs("push")
+    listed, unlisted = COLLECTED * 9 // 8, COLLECTED // 8
     for name in SLICE_JOBS:
-        needs[name]["outputs"] |= {"listed": "112", "unlisted": "12"}
+        needs[name]["outputs"] |= {"listed": str(listed), "unlisted": str(unlisted)}
 
     found = _verdict("full", needs, "push")
 
     assert found.passed, found.summary
-    assert "a tenth fewer than the 112 the table names" in found.summary
-    assert "the table lacks 12 of the 100 tests collected; a tenth or more" in found.summary
+    assert f"a tenth fewer than the {listed} the table names" in found.summary
+    lacks = f"the table lacks {unlisted} of the {COLLECTED} tests collected; a tenth or more"
+    assert lacks in found.summary
 
 
 def test_a_deciding_job_that_named_no_form_fails_and_checks_says_the_run_is_full() -> None:
@@ -1427,10 +1472,11 @@ def _selector(workflow: dict[str, Any]) -> dict[str, Any]:
 
 
 class Selector(Decider):
-    """A clone of an `origin` whose `main` holds the selector or not."""
+    """A clone of an `origin` whose base branch, `main` by default, holds the selector
+    or not."""
 
-    def __init__(self, root: Path, *, base_has_selector: bool) -> None:
-        super().__init__(root, base_has_decider=True)
+    def __init__(self, root: Path, *, base_has_selector: bool, base: str = "main") -> None:
+        super().__init__(root, base_has_decider=True, base=base)
         if base_has_selector:
             origin = root / "origin"
             (origin / "scripts" / "suite_selection").mkdir()
@@ -1439,7 +1485,7 @@ class Selector(Decider):
             subprocess.run([*git, "add", "-A"], check=True)
             subprocess.run([*git, "commit", "-q", "-m", "selector"], check=True)
             subprocess.run(["git", "-C", str(self.checkout), "fetch", "-q"], check=True)
-        self.env["PKIT_SELECTOR_BASE"] = "main"
+        self.env["PKIT_SELECTOR_BASE"] = base
 
 
 def test_the_selector_runs_on_a_pull_request_alone_holds_the_token_and_fails_nothing(
@@ -1456,10 +1502,11 @@ def test_the_selector_runs_on_a_pull_request_alone_holds_the_token_and_fails_not
     }
 
 
+@pytest.mark.parametrize("base", BASES)
 def test_the_base_s_selector_selects_in_the_base_s_tree_against_this_checkout(
-    workflow, tmp_path: Path
+    workflow, tmp_path: Path, base: str
 ) -> None:
-    selector = Selector(tmp_path, base_has_selector=True)
+    selector = Selector(tmp_path, base_has_selector=True, base=base)
 
     done = selector.run(_selector(workflow)["run"], "pull_request")
 
@@ -1521,10 +1568,8 @@ def test_the_slices_and_the_remainder_fetch_the_selection_on_a_pull_request_alon
 def test_the_finder_of_misses_runs_after_a_push_whose_tests_did_not_pass(workflow) -> None:
     misses = _job(workflow, MISSES)
     assert misses["needs"] == ["decide", "rest", *SLICE_JOBS]
-    assert misses["if"] == (
-        "${{ always() && github.event_name == 'push' && (needs.slice-1.result != 'success' "
-        "|| needs.slice-2.result != 'success' || needs.rest.result != 'success') }}"
-    )
+    failed = " || ".join(f"needs.{name}.result != 'success'" for name in [*SLICE_JOBS, "rest"])
+    assert misses["if"] == f"${{{{ always() && github.event_name == 'push' && ({failed}) }}}}"
     assert MISSES not in _job(workflow, "checks")["needs"]
     rerun = _step(misses, "Run the tests that failed once more")
     assert "env" in rerun and "GH_TOKEN" not in rerun["env"]
@@ -1554,10 +1599,10 @@ def test_the_finder_of_misses_reads_each_part_s_report_from_the_artifact_it_keep
     }
     rerun = _step(_job(workflow, MISSES), "Run the tests that failed once more")["run"]
     for part, keep in kept.items():
-        assert part in TEST_PARTS
+        assert TEST_PART.fullmatch(part)
         name = keep["with"]["name"]
         assert f'--report {part}="$RUNNER_TEMP/reports/{name}"' in rerun
-    assert set(kept) == set(TEST_PARTS)
+    assert rerun.count("--report ") == len(kept)
 
 
 # --- the traced run (ADR-114 point 2) -----------------------------------------------------

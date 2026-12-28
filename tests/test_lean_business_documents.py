@@ -51,6 +51,7 @@ _VARIANT = {
     "hand_offs.versions[].folder": "str|null",
     "hand_offs.differs": "bool|null",
     "hand_offs.form_older": "bool",
+    "unanswered": "int|null",
 }
 _CYCLE = {
     "window": "object|null",

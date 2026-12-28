@@ -1,0 +1,7 @@
+component: project-management
+kind: none
+body: >
+  Internal. DEC-104's account of the backbone's cleanup says that worktrees
+  go once untouched for 7 days, or sooner past the size limit, as ADR-127
+  decides. The merge verbs run the cleanup as before, and nothing you run
+  changes until the backbone's build ships.

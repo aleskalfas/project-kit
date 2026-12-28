@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "assumptions.schema.json",
   "title": "A variant's assumptions — lean-business capability",
-  "description": "Formal shape of `<location>/<idea>/variants/<variant>/assumptions.yaml` (lean-business DEC-002 point 8): the variant's one list of assumptions, each with its id qualified by the variant, its statement as a leap of faith, where it comes from, its kind and its rank by risk. An assumption stores no outcome and no position: whether it is untested, being tested, supported, refuted or inconclusive follows from the experiments that test it (DEC-003 point 8). Its link to the canvas entry it comes from is no reference, since the method removes an entry its experiment refuted (DEC-002 point 7). The list is the namespace experiments reference, `[assumptions:<id>]`, which the core's data validation resolves among the lists it validates (COR-029). Companion per COR-018.",
+  "description": "Formal shape of `<location>/<idea>/variants/<variant>/assumptions.yaml` (lean-business DEC-002 point 8): the variant's one list of assumptions, each with its id qualified by the variant, its statement as a leap of faith, where it comes from, its kind, its rank by risk, and what a product's first build needs to test it, where the person has said (DEC-008 point 2). An assumption stores no outcome and no position: whether it is untested, being tested, supported, refuted or inconclusive follows from the experiments that test it (DEC-003 point 8). Its link to the canvas entry it comes from is no reference, since the method removes an entry its experiment refuted (DEC-002 point 7). The list is the namespace experiments reference, `[assumptions:<id>]`, which the core's data validation resolves among the lists it validates (COR-029). Companion per COR-018.",
   "x-pkit-id-collection": "/assumptions",
   "type": "object",
   "required": [
@@ -112,6 +112,27 @@
           "description": "Its rank by risk, the person's: 1 is the riskiest. A rank is no judgement an experiment rests on, so it takes no fingerprint.",
           "type": "integer",
           "minimum": 1
+        },
+        "first-build": {
+          "description": "What a product's first build needs to test it, in the person's words, where they have said (DEC-008 point 2): what the first build must hold to test it, `to-build`; how it is tested instead, `tested-without-building`; or why it is left untested, `accepted-risk`. Content, with no fingerprint, since nothing rests on it, and no state of the assumption: it stays when the assumption is settled, and the specification shows it only while the assumption is open.",
+          "type": "object",
+          "required": [
+            "kind",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "to-build",
+                "tested-without-building",
+                "accepted-risk"
+              ]
+            },
+            "text": {
+              "$ref": "shapes.schema.json#/$defs/text"
+            }
+          }
         }
       },
       "description": "One assumption."

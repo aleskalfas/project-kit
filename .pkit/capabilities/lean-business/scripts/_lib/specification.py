@@ -1,9 +1,11 @@
 """The specification of a variant: what the method learned about it, as one content model,
 worked out from the idea's files when it is handed over or its status is shown, and the
-fingerprint taken over it (lean-business DEC-007 points 2 and 4).
+fingerprint taken over it (lean-business DEC-007 points 2 and 4; DEC-008 points 3 and 5).
 
 **What it holds** (`of_variant`), each part a key of the content:
 
+- `purpose`: what the hand-off serves, the product or an experiment, only where one is
+  named, so a reader that finds none knows that none was;
 - `variant`: where it stands, its judgements gone stale, its archetype and sides, the variant
   it comes from, its authors and its outcome;
 - `goal`: the idea's goal;
@@ -11,14 +13,15 @@ fingerprint taken over it (lean-business DEC-007 points 2 and 4).
   target, as the canvas holds them;
 - `verdicts`: each desk verdict with its reason, and whether it is stale;
 - `assumptions`: in rank order, each with its outcome, what it says, its kind, its source,
-  and the experiments that test it;
+  the experiments that test it, and, for an open one alone, what the first build needs to
+  test it, or None where the person has not said (`first_build`);
 - `experiments`: each experiment on the variant, its declaration, its result worked out and
   the person's decision;
 - `cycles`: each cycle that explores the variant, with its review;
 - `research`: the idea's research notes, each with its sources in full;
 - `findings`: the check's findings on the variant's files and on its experiments';
-- `unproven`: the assumptions neither supported nor refuted, the riskiest first, which
-  bound what the first version should be built to test;
+- `unproven`: the open assumptions, neither supported nor refuted, the riskiest first,
+  which bound what the first build should be built to test;
 - `credit`: the Lean Canvas credit line, since the specification travels without the
   README (DEC-001 point 5).
 
@@ -43,7 +46,8 @@ of what changed compares.
 **Its fingerprint** (`fingerprint_of`) is taken over the content alone, never the heading
 or the list of what changed, by the canonical form's code (`fingerprint.digest`), under the
 specification's own form, `FORM`, which a release raises where the specification gains or
-loses a part.
+loses a part. Form 2 added the purpose and the answers (DEC-008 point 5), so a hand-off
+taken under form 1 is never refused, nor reported as current, by a release alone.
 """
 
 from __future__ import annotations
@@ -51,15 +55,16 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from _lib import fingerprint, grid, ids, layout, readings, research
+from _lib import fingerprint, first_build, grid, ids, layout, research
 from _lib.briefing import CycleStatus, ExperimentStatus, IdeaStatus, VariantStatus, goal_data
 from _lib.findings import Finding
 from _lib.fingerprint import Fingerprint
+from _lib.handoff_purpose import Purpose
 from _lib.model import IdeaModel
 from _lib.reading import as_list, as_mapping
 
 #: The version of what the specification covers, the form a hand-off's fingerprint names.
-FORM = 1
+FORM = 2
 
 #: What the fingerprint covers names it, so it never stands for another kind's.
 OF = "hand-off"
@@ -85,9 +90,6 @@ APART = (
 #: A draft's bar, by its kind, and its estimates: what a draft that waits on an estimate
 #: withholds.
 WITHHELD = ("fit", "expected", "estimates")
-
-#: The outcomes that prove or disprove an assumption.
-SETTLED = (readings.SUPPORTED, readings.REFUTED)
 
 
 def _without(value: object, *keys: str) -> dict[str, Any] | None:
@@ -121,11 +123,16 @@ def waits_on_estimate(experiment: Mapping[str, Any]) -> bool:
 
 
 def of_variant(
-    idea: IdeaModel, status: IdeaStatus, own: str, findings: Sequence[Finding]
+    idea: IdeaModel,
+    status: IdeaStatus,
+    own: str,
+    findings: Sequence[Finding],
+    purpose: Purpose | None = None,
 ) -> dict[str, Any] | None:
     """The specification of the variant `own` of `idea`, from its status, `status`, worked
-    out by the status's code, and `findings`, the check's findings on the idea; None where
-    its canvas, its file of assumptions or the list it holds does not read."""
+    out by the status's code, and `findings`, the check's findings on the idea, handed over
+    for `purpose`, None where none is named; None where its canvas, its file of assumptions
+    or the list it holds does not read."""
     variant = idea.qualified(own)
     files = idea.idea.variants.get(own)
     shown = next((each for each in status.variants if each.at.id == variant), None)
@@ -137,7 +144,9 @@ def of_variant(
     listed = files.assumptions.data if files.assumptions is not None else None
     experiments = [e for e in status.experiments if _tests(e, variant)]
     waiting = any(waits_on_estimate(e.data) for e in status.experiments if e.data is not None)
+    named = {"purpose": purpose.as_data()} if purpose is not None else {}
     return {
+        **named,
         "variant": _variant(shown, canvas),
         "goal": goal_data(idea.goal),
         "canvas": _canvas(canvas),
@@ -148,7 +157,7 @@ def of_variant(
         "research": _research(idea, status, waiting),
         "findings": _findings(findings, idea, files, experiments),
         "unproven": [
-            a.id for a in shown.assumptions if a.id is not None and a.outcome not in SETTLED
+            a.id for a in shown.assumptions if a.id is not None and first_build.is_open(a.outcome)
         ],
         "credit": grid.CREDIT,
     }
@@ -193,7 +202,8 @@ def _assumptions(
     idea: IdeaModel, shown: VariantStatus, listed: Mapping[str, Any] | None
 ) -> list[dict[str, Any]]:
     """Each assumption in rank order, as the status writes it, with what it says, its kind,
-    its source and the experiments that test it."""
+    its source and the experiments that test it, and for an open one, what the first build
+    needs, None where not yet said. A settled one shows none, whatever its entry holds."""
     held = {
         entry.get("id"): entry
         for entry in as_list(as_mapping(listed).get("assumptions"))
@@ -203,6 +213,12 @@ def _assumptions(
     for assumption in shown.assumptions:
         entry = as_mapping(held.get(assumption.id))
         tested = idea.experiments_on(assumption.id) if assumption.id is not None else []
+        needs = first_build.answer(entry)
+        answered = (
+            {"first_build": needs.as_data() if needs is not None else None}
+            if first_build.is_open(assumption.outcome)
+            else {}
+        )
         out.append(
             {
                 **assumption.as_data(),
@@ -210,6 +226,7 @@ def _assumptions(
                 "kind": entry.get("kind"),
                 "source": _without(entry.get("source")),
                 "tested_by": [idea.qualified(e.own) for e in tested],
+                **answered,
             }
         )
     return out

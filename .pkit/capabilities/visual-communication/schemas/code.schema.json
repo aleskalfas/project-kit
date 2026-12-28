@@ -27,11 +27,12 @@
     "writer": {
       "enum": [
         "css",
+        "dtcg",
         "json"
       ]
     },
     "form": {
-      "description": "The version of the code writer's spelling: `css` spells form 1, `json` forms 1 and 2.",
+      "description": "The version of the code writer's spelling: `css` and `dtcg` spell form 1, `json` forms 1 and 2.",
       "enum": [
         1,
         2
@@ -45,11 +46,11 @@
       "minProperties": 1
     },
     "out": {
-      "description": "Where the code goes: a file of the project, outside `.pkit/` and any hidden folder.",
+      "description": "Where the code goes: a file of the project, outside `.pkit/` and any hidden folder. The `dtcg` writer's ends in `.resolver.json`, and its token files lie in a folder beside it, named as it without that ending: the capability's code refuses another, naming why.",
       "$ref": "defs.schema.json#/$defs/repository-path"
     },
     "prefix": {
-      "description": "A name that opens every name the code writes. The `json` writer takes none: the capability's code refuses it, naming why.",
+      "description": "A name that opens every name the code writes. The `json` and `dtcg` writers take none: the capability's code refuses it, naming why.",
       "$ref": "defs.schema.json#/$defs/name"
     },
     "accept-losses": {

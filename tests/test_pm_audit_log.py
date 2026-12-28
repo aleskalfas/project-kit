@@ -133,6 +133,8 @@ def test_the_families_name_each_seams_types() -> None:
         "state-release",
         "state-force-release",
         "state-session",
+        "state-pace",
+        "state-pace-clear",
     )
 
 

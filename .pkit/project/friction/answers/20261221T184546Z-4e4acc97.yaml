@@ -1,0 +1,1225 @@
+answers:
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-code-checks
+    read:
+      - 20261202T142908Z-5470f417.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T202418Z-783ae33b.yaml
+    revalidated:
+      at: 2026-12-21T18:45:46Z
+      outcome: unchanged
+      unchanged-because: check.py now takes the folder it copies commits into from a module of its own, shared with the new pages query. The code checks still run the installed tools on the files a change touches, at the change and its base, and fail it on what it added.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-code-review-panel
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+    revalidated:
+      at: 2026-12-21T18:45:49Z
+      outcome: unchanged
+      unchanged-because: The three reviewers now take their pages of good practice and the project's conventions from one answer at the change's base. They are still the three reviewer agents software-engineering ships, judging the same three things, each required where its condition holds.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-conventions-corpus
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+    revalidated:
+      at: 2026-12-21T18:45:53Z
+      outcome: unchanged
+      unchanged-because: The four agents now read the corpus as the change's base holds it, from the answer of `pkit software-engineering pages`. It is still the project's own standards, kept where the project names them, read before the software-engineer writes code and checked against its diff.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-criterion
+    read:
+      - 20261203T144000Z-214ff242.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+    revalidated:
+      at: 2026-12-21T18:45:56Z
+      outcome: unchanged
+      unchanged-because: The code-reviewer's edit is on where it takes the pages and conventions from, and on which line holds. How it reads a change's tests against the criteria, and what it blocks on there, is as it was.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-hand-off
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+    revalidated:
+      at: 2026-12-21T18:46:00Z
+      outcome: unchanged
+      unchanged-because: The software-engineer's hand-off now also names the pages it read, and the Tasks that follow an entry departing from a blocking line. It is still the report to the person the agent works for, with what that person must decide.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-piece-of-work
+    read:
+      - 20261203T144000Z-214ff242.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+    revalidated:
+      at: 2026-12-21T18:46:03Z
+      outcome: unchanged
+      unchanged-because: The definition's edits are on the answer that gives the pages and conventions, and on when an entry of the conventions lands. A piece of work still lands as one change that works end to end, by the same development process.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-real-path
+    read:
+      - 20261203T144000Z-214ff242.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+    revalidated:
+      at: 2026-12-21T18:46:07Z
+      outcome: unchanged
+      unchanged-because: The edits to the two definitions change where the pages and conventions come from. What a real path runs through, and the test each criterion that names a behaviour owes, stand as they were.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-short-design
+    read:
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+    revalidated:
+      at: 2026-12-21T18:46:11Z
+      outcome: unchanged
+      unchanged-because: The software-engineer still writes the short design in the change's description, naming each criterion's test and where the new code goes. This change edits what the agent reads before it, not the design's content or place.
+  - artefact: tech-docs/analysis/software-engineering/glossary.md#TERM-walking-skeleton
+    read:
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+    revalidated:
+      at: 2026-12-21T18:46:14Z
+      outcome: unchanged
+      unchanged-because: In a skeleton's change the agent now writes no entry that departs from a line marked blocking, and builds to the base's lines. It still writes into the corpus the conventions the skeleton settles, such as the layout the example names, in the skeleton's change.
+  - artefact: tech-docs/analysis/software-engineering/requirements/quality/REQ-060-secret-off-command-line.md
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261102T131549Z-52c0b26a.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+    revalidated:
+      at: 2026-12-21T18:46:18Z
+      outcome: unchanged
+      unchanged-because: The security-reviewer's definition now takes its pages and conventions from one answer at the change's base. Its first defect class, a secret in a process's arguments, and its rule to block wherever the change owns one, are untouched.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-081-decide-unasked-answers.md
+    read:
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261030T015800Z-03fb2099.yaml
+      - 20261030T081026Z-b375f362.yaml
+      - 20261101T145723Z-19f805b0.yaml
+      - 20261102T131549Z-52c0b26a.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261117T193801Z-e9ff3e08.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261126T180855Z-9b713cf8.yaml
+      - 20261129T004959Z-3dc807f3.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T041429Z-d7846535.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261202T003744Z-5581e7d1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261211T222517Z-5e8cfec6.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+    revalidated:
+      at: 2026-12-21T18:46:21Z
+      outcome: unchanged
+      unchanged-because: The edits to the two definitions are on the pages of good practice, the conventions and the order between them. What the software-engineer does with an answer its change does not owe, and how the docs-reviewer checks one, are untouched.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-113-hold-code-to-checks.md
+    read:
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261204T202418Z-783ae33b.yaml
+      - 20261204T224643Z-c9658603.yaml
+      - 20261206T031342Z-a6199da7.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261211T213415Z-7c6a7585.yaml
+      - 20261214T211503Z-d5217001.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261221T090548Z-290e5536.yaml
+    revalidated:
+      at: 2026-12-21T18:46:25Z
+      outcome: unchanged
+      unchanged-because: The builder still runs the code checks on its change before it hands it off. Their code moved the copying of commits and the reading of a data point into modules of their own, and a copy now also holds the files a project leaves out of its archives, so such a file is checked at a commit as in the working tree. No step or variant says otherwise.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/020-review/UC-080-check-answers.md
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261101T145723Z-19f805b0.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261105T225036Z-926c13c5.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T012936Z-26005889.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T001230Z-ded9fa7f.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261204T201751Z-8edd7af0.yaml
+      - 20261204T221102Z-670c0666.yaml
+      - 20261204T231350Z-a0cf3907.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261214T005111Z-2caba41e.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+    revalidated:
+      at: 2026-12-21T18:46:29Z
+      outcome: unchanged
+      unchanged-because: The docs-reviewer's edits are on the pages of good practice, the conventions and the `[person]` tag for a clash of lines. Its section on the answers a change wrote, which this use case describes, is untouched.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-001-build-under-conventions.md
+    read:
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261030T015800Z-03fb2099.yaml
+      - 20261030T081026Z-b375f362.yaml
+      - 20261101T145723Z-19f805b0.yaml
+      - 20261101T152616Z-c96602dc.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261104T212906Z-76af4d6b.yaml
+      - 20261105T180856Z-0a8bab69.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261106T003428Z-6de85d99.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261109T195651Z-606019d5.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T082938Z-b6b1d9a3.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T163411Z-b652b29d.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261114T220627Z-1363207d.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T222004Z-7a8ddb3a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261123T222039Z-ae5a4ea0.yaml
+      - 20261126T180855Z-9b713cf8.yaml
+      - 20261129T004959Z-3dc807f3.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T041429Z-d7846535.yaml
+      - 20261129T185618Z-4f0b0636.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261202T003744Z-5581e7d1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261206T031342Z-a6199da7.yaml
+      - 20261206T111230Z-0ffc789f.yaml
+      - 20261206T131434Z-e7963900.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261211T222517Z-5e8cfec6.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+    revalidated:
+      at: 2026-12-21T18:46:32Z
+      outcome: updated
+      deferred:
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/software-engineering/agents/security-reviewer.md
+          reason: The software-engineer and the reviewers now read the pages of good practice through the point of pages before the corpus, and say they proceed by the pages where the corpus is silent. The use case's steps on the corpus and its variant 2a name neither. The open Task project-kit#3740 brings UC-001, UC-112 and UC-114 up to date with the pages.
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/software-engineering/agents/software-engineer.md
+          reason: The software-engineer and the reviewers now read the pages of good practice through the point of pages before the corpus, and say they proceed by the pages where the corpus is silent. The use case's steps on the corpus and its variant 2a name neither. The open Task project-kit#3740 brings UC-001, UC-112 and UC-114 up to date with the pages.
+        - anchor:
+            kind: record
+            value: project-management:DEC-028
+          reason: DEC-091 lets the builder contest a judged block instead of fixing it, and a ruling for the builder lets that finding pass unfixed. Step 7 and the postcondition still have the agent fix each blocking finding. The Task under the open Feature project-kit#3628 that writes the contest into the software-engineer's definition brings the use case up to date; its steps on the conventions corpus hold, since DEC-002 points 1 and 4 stand.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002#1
+          reason: DEC-091 lets the builder contest a judged block instead of fixing it, and a ruling for the builder lets that finding pass unfixed; software-engineering DEC-011 adds such a judged block, on a comment a change adds that restates the code or tells its history. Step 7 and the postcondition still have the agent fix each blocking finding. The Task under the open Feature project-kit#3628 that writes the contest into the software-engineer's definition brings the use case up to date; its steps on the conventions corpus hold, since DEC-002 points 1 and 4 stand.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002#4
+          reason: DEC-091 lets the builder contest a judged block instead of fixing it, and a ruling for the builder lets that finding pass unfixed; software-engineering DEC-011 adds such a judged block, on a comment a change adds that restates the code or tells its history. Step 7 and the postcondition still have the agent fix each blocking finding. The Task under the open Feature project-kit#3628 that writes the contest into the software-engineer's definition brings the use case up to date; its steps on the conventions corpus hold, since DEC-002 points 1 and 4 stand.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/020-review/UC-112-review-code.md
+    read:
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261214T005111Z-2caba41e.yaml
+      - 20261214T212121Z-e91ab6da.yaml
+      - 20261214T230508Z-e3416895.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+    revalidated:
+      at: 2026-12-21T18:46:36Z
+      outcome: updated
+      deferred:
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/software-engineering/agents/code-reviewer.md
+          reason: The software-engineer and the reviewers now read the pages of good practice through the point of pages before the corpus, and say they proceed by the pages where the corpus is silent. The use case's steps on the corpus and its variant 2a name neither. The open Task project-kit#3740 brings UC-001, UC-112 and UC-114 up to date with the pages.
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/software-engineering/agents/security-reviewer.md
+          reason: The software-engineer and the reviewers now read the pages of good practice through the point of pages before the corpus, and say they proceed by the pages where the corpus is silent. The use case's steps on the corpus and its variant 2a name neither. The open Task project-kit#3740 brings UC-001, UC-112 and UC-114 up to date with the pages.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002
+          reason: DEC-009 and DEC-091 let the code-reviewer block on a structural [block] line of a page of good practice by a judgement it names, which the builder may contest to the person who authorises the merge. software-engineering DEC-010 also puts in its remit the reading of a diff against the structure approved before its code, blocking on what the engine measures as an objective failure and on the general page's line of its point 7 as a judged block, and DEC-011 has it block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. Step 5 and variant 6c now give the judged block and the builder's contest, but step 5 names neither the comment line nor an approved structure. The code-reviewer's Task DEC-010 names under the open Feature project-kit#3629, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002#4
+          reason: DEC-009 and DEC-091 let the code-reviewer block on a structural [block] line of a page of good practice by a judgement it names, a [block] marked as judged and naming the line, which the builder may contest to the person who authorises the merge, and add a check for duplicated code to the floor; software-engineering DEC-011 adds such a judged block on the page's line that no comment restates the code or tells its history. Step 5 and variant 6c now give the judged block and the builder's contest, but step 2 still has each reviewer read only the corpus, not the pages, and step 5 does not name the comment line. The open Task project-kit#3740, which brings the use case up to date with the pages, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date; its other steps hold.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-003
+          reason: software-engineering DEC-010 adds to DEC-003's list a piece of work that adds structure getting its design approved before its code, and a parent its sketch, by participants the project binds, which the code-reviewer then checks the code against. The use case reviews code with no approved structure to read. The code-reviewer's Task DEC-010 names under the open Feature project-kit#3629 brings it up to date.
+  - artefact: tech-docs/analysis/software-engineering/use-case-model/use-cases/010-build/UC-114-build-piece-of-work.md
+    read:
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T102822Z-a507b285.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T182702Z-feac5425.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261206T031342Z-a6199da7.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+    revalidated:
+      at: 2026-12-21T18:46:39Z
+      outcome: unchanged
+      unchanged-because: "The builder and the code-reviewer now take the conventions corpus from one answer at the change's base. Step 3 still has the agent build applying that corpus, and the short design, the run at the base and the reading of the tests are untouched. In a skeleton's change the agent builds to the base's lines, so what it settles there it still writes as an entry, as variant 1c says. The deferral on the pages is kept: this change adds only which pages reach the agents, which the open Task it names still brings in."
+      deferred:
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/software-engineering/agents/code-reviewer.md
+          reason: The software-engineer and the reviewers now read the pages of good practice through the point of pages before the corpus, and say they proceed by the pages where the corpus is silent. The use case's steps on the corpus and its variant 2a name neither. The open Task project-kit#3740 brings UC-001, UC-112 and UC-114 up to date with the pages.
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/software-engineering/agents/software-engineer.md
+          reason: The software-engineer and the reviewers now read the pages of good practice through the point of pages before the corpus, and say they proceed by the pages where the corpus is silent. The use case's steps on the corpus and its variant 2a name neither. The open Task project-kit#3740 brings UC-001, UC-112 and UC-114 up to date with the pages.
+        - anchor:
+            kind: record
+            value: COR-024
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. None of it is built yet. The use case walks a piece of work from its short design to its landing with no approval of its structure before code. DEC-011 overturns DEC-002 point 3 in part for the code-reviewer's judged block on the page's comment line, which the use case's reading of tests does not reach. The analysis Task DEC-010 names under the open Feature project-kit#3629, for the steps of building a piece of work (UC-114), brings it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002#1
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. None of it is built yet. The use case walks a piece of work from its short design to its landing with no approval of its structure before code. DEC-011 overturns DEC-002 point 3 in part for the code-reviewer's judged block on the page's comment line, which the use case's reading of tests does not reach. The analysis Task DEC-010 names under the open Feature project-kit#3629, for the steps of building a piece of work (UC-114), brings it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002#3
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. None of it is built yet. The use case walks a piece of work from its short design to its landing with no approval of its structure before code. DEC-011 overturns DEC-002 point 3 in part for the code-reviewer's judged block on the page's comment line, which the use case's reading of tests does not reach. The analysis Task DEC-010 names under the open Feature project-kit#3629, for the steps of building a piece of work (UC-114), brings it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-005
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. None of it is built yet. The use case walks a piece of work from its short design to its landing with no approval of its structure before code. DEC-011 overturns DEC-002 point 3 in part for the code-reviewer's judged block on the page's comment line, which the use case's reading of tests does not reach. The analysis Task DEC-010 names under the open Feature project-kit#3629, for the steps of building a piece of work (UC-114), brings it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-006
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. None of it is built yet. The use case walks a piece of work from its short design to its landing with no approval of its structure before code. DEC-011 overturns DEC-002 point 3 in part for the code-reviewer's judged block on the page's comment line, which the use case's reading of tests does not reach. The analysis Task DEC-010 names under the open Feature project-kit#3629, for the steps of building a piece of work (UC-114), brings it up to date.
+  - artefact: .pkit/capabilities/software-engineering-python/README.md
+    read:
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T150307Z-408ff524.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261204T202418Z-783ae33b.yaml
+      - 20261204T221855Z-e8e26776.yaml
+      - 20261204T224643Z-c9658603.yaml
+      - 20261205T132541Z-bb9fe941.yaml
+      - 20261209T232726Z-49135a84.yaml
+      - 20261209T235438Z-ce37a649.yaml
+      - 20261210T103425Z-18904ec4.yaml
+      - 20261211T152722Z-7c16a087.yaml
+      - 20261211T213949Z-a1e592b6.yaml
+      - 20261211T230635Z-d8997df9.yaml
+    revalidated:
+      at: 2026-12-21T18:46:43Z
+      outcome: unchanged
+      unchanged-because: "Judged with the two re-checks this answer replaces. One added the README's section on the rule families the lint selects, the other its account of how the page's lines name the general page's lines. They are on different parts, and neither alters what the other states. In this change only a comment of the capability's package changed: its page's entry still names neither a kind nor files, so the page still binds on every file, as the README says. The point of pages still lists the page by its capability's name, from which a project drops it. The floor's check and its tests changed only in how a commit is copied, whose copy holds each file of the tree, as the README says."
+  - artefact: .pkit/cli/README.md
+    read:
+      - 20261025T221340Z-215a759f.yaml
+      - 20261026T013021Z-befdc31c.yaml
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T045013Z-eef6b424.yaml
+      - 20261026T045038Z-b7e19c0d.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261026T152835Z-e6e43fac.yaml
+      - 20261027T190256Z-43f1ae13.yaml
+      - 20261028T213538Z-054672e7.yaml
+      - 20261029T003116Z-3df0ccea.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261030T015800Z-03fb2099.yaml
+      - 20261102T140915Z-ee6e244c.yaml
+      - 20261103T004204Z-4b1185ae.yaml
+      - 20261103T180550Z-b6e8db77.yaml
+      - 20261103T183525Z-1aa84fc0.yaml
+      - 20261103T221653Z-e4168d96.yaml
+      - 20261104T121552Z-b67de55f.yaml
+      - 20261104T172329Z-94c162f9.yaml
+      - 20261105T100241Z-2ce909e8.yaml
+      - 20261105T154009Z-68d0c9da.yaml
+      - 20261105T160121Z-275b654a.yaml
+      - 20261105T213244Z-562b4fb1.yaml
+      - 20261105T215309Z-ce6c0935.yaml
+      - 20261105T221812Z-ca40c14b.yaml
+      - 20261105T224232Z-29552d89.yaml
+      - 20261106T001934Z-0af931c1.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T013502Z-01dc9885.yaml
+      - 20261106T025518Z-7a1d1b0a.yaml
+      - 20261107T124703Z-4b574535.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T131741Z-60cab3fb.yaml
+      - 20261107T132436Z-bef131f7.yaml
+      - 20261107T133108Z-17cb8a79.yaml
+      - 20261107T133905Z-5a681b61.yaml
+      - 20261107T140617Z-031c2bd1.yaml
+      - 20261107T140742Z-639faa56.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261107T155622Z-bc519fef.yaml
+      - 20261107T170711Z-36640b86.yaml
+      - 20261107T180128Z-acda80dc.yaml
+      - 20261107T182709Z-672f266b.yaml
+      - 20261107T221657Z-71211da2.yaml
+      - 20261108T055244Z-ede1d0ee.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T204123Z-cdef7772.yaml
+      - 20261108T204125Z-61e9c43a.yaml
+      - 20261108T205058Z-0587751c.yaml
+      - 20261108T213611Z-4add4b4b.yaml
+      - 20261108T214259Z-302a0194.yaml
+      - 20261108T215423Z-1b5d70b9.yaml
+      - 20261108T220025Z-7386e4d9.yaml
+      - 20261108T220354Z-86ba06bd.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T221648Z-ac7a1532.yaml
+      - 20261108T222133Z-197756ee.yaml
+      - 20261108T224001Z-9d4b108d.yaml
+      - 20261108T224213Z-b22c8186.yaml
+      - 20261108T224219Z-be2d9a25.yaml
+      - 20261108T224418Z-a4df0e26.yaml
+      - 20261108T225114Z-4db535f7.yaml
+      - 20261108T225221Z-5bcef4af.yaml
+      - 20261108T231141Z-f080096e.yaml
+      - 20261108T231902Z-3d2033fe.yaml
+      - 20261108T231929Z-eb90ad27.yaml
+      - 20261108T232517Z-0faf9d00.yaml
+      - 20261108T234215Z-1c73fee4.yaml
+      - 20261109T001211Z-6b0d7860.yaml
+      - 20261109T002237Z-a02a7160.yaml
+      - 20261109T003739Z-1282ec53.yaml
+      - 20261109T004544Z-a16af972.yaml
+      - 20261109T004555Z-08c0f8b6.yaml
+      - 20261109T005438Z-7c9426ae.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T074250Z-22d93049.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T095816Z-9e478090.yaml
+      - 20261109T102842Z-19c5fb4f.yaml
+      - 20261109T103219Z-76953beb.yaml
+      - 20261109T111933Z-cf8cf3aa.yaml
+      - 20261109T112020Z-9faec713.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T195651Z-606019d5.yaml
+      - 20261109T201011Z-bd16eac8.yaml
+      - 20261109T223833Z-3afa7580.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T150420Z-3caaee28.yaml
+      - 20261111T205239Z-c97bba2e.yaml
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T213910Z-c5b6d5a4.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T103254Z-8c80b62f.yaml
+      - 20261112T123303Z-7c4eb2ad.yaml
+      - 20261112T131241Z-2fe9141e.yaml
+      - 20261112T134741Z-2c56fd6c.yaml
+      - 20261112T135407Z-115865f2.yaml
+      - 20261112T142932Z-280780ce.yaml
+      - 20261112T153532Z-b0471fdf.yaml
+      - 20261112T162755Z-424e83da.yaml
+      - 20261112T163411Z-b652b29d.yaml
+      - 20261112T171918Z-7f8cd174.yaml
+      - 20261113T015341Z-df578670.yaml
+      - 20261113T074852Z-8d5346ed.yaml
+      - 20261113T081544Z-f47f0ca0.yaml
+      - 20261113T101850Z-ab407b6c.yaml
+      - 20261113T105452Z-38d663c9.yaml
+      - 20261113T115124Z-962884b7.yaml
+      - 20261113T120150Z-6de35706.yaml
+      - 20261113T124415Z-a30c5036.yaml
+      - 20261113T134717Z-36e0821f.yaml
+      - 20261113T140535Z-dad8bdc7.yaml
+      - 20261113T153853Z-24a570f8.yaml
+      - 20261113T155900Z-499e23c9.yaml
+      - 20261113T162107Z-5e55cd43.yaml
+      - 20261113T181005Z-1533807d.yaml
+      - 20261113T194116Z-20533165.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T204916Z-dab01a07.yaml
+      - 20261113T221124Z-bd48f436.yaml
+      - 20261113T221406Z-017933f3.yaml
+      - 20261114T161247Z-20eda554.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T173956Z-1b593228.yaml
+      - 20261115T215333Z-1b18b920.yaml
+      - 20261115T224511Z-687cfec6.yaml
+      - 20261115T225309Z-fb593e04.yaml
+      - 20261115T233327Z-1dd181fa.yaml
+      - 20261115T235027Z-ae2f6a42.yaml
+      - 20261116T071805Z-ffb1106a.yaml
+      - 20261116T110629Z-7871f194.yaml
+      - 20261116T220618Z-c3087ba2.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T224950Z-cb84209d.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261116T234025Z-ff90f250.yaml
+      - 20261116T235151Z-9133c139.yaml
+      - 20261117T005457Z-37ce25dd.yaml
+      - 20261117T012006Z-cef96f31.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T165814Z-046297fc.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T203809Z-2a808b7c.yaml
+      - 20261118T203936Z-9af83f52.yaml
+      - 20261118T215040Z-465f5246.yaml
+      - 20261118T215357Z-e7129e16.yaml
+      - 20261118T222632Z-102f314e.yaml
+      - 20261119T163622Z-0369b5bf.yaml
+      - 20261122T001341Z-1f604dc7.yaml
+      - 20261122T200258Z-c2c2c10a.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261123T005053Z-b5822da6.yaml
+      - 20261123T023919Z-16126b2f.yaml
+      - 20261124T012529Z-dee71133.yaml
+      - 20261124T014137Z-22f507d2.yaml
+      - 20261124T023308Z-09e444ea.yaml
+      - 20261124T114011Z-a4026d2a.yaml
+      - 20261124T131644Z-fa85ef3e.yaml
+      - 20261126T210747Z-98915e0b.yaml
+      - 20261126T211006Z-b1b06547.yaml
+      - 20261127T082401Z-744e342a.yaml
+      - 20261127T101057Z-2773efc3.yaml
+      - 20261127T180342Z-406df9fb.yaml
+      - 20261127T194150Z-93f08188.yaml
+      - 20261127T201644Z-5ec5f611.yaml
+      - 20261127T201808Z-9c454f57.yaml
+      - 20261127T203529Z-8b8246cf.yaml
+      - 20261127T205847Z-20989886.yaml
+      - 20261128T023719Z-3457e9e7.yaml
+      - 20261128T032307Z-6d94895d.yaml
+      - 20261128T040704Z-a5f62603.yaml
+      - 20261128T103844Z-690238a3.yaml
+      - 20261128T120234Z-20c644e0.yaml
+      - 20261128T120414Z-1485e62f.yaml
+      - 20261128T214952Z-119aa641.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261128T220026Z-96ee031a.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T025053Z-dd81c655.yaml
+      - 20261129T233537Z-402d70c0.yaml
+      - 20261130T095057Z-3871ef20.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261130T211853Z-441d2760.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T184304Z-75bd22b8.yaml
+      - 20261201T185633Z-b14a865a.yaml
+      - 20261201T190912Z-d9f94372.yaml
+      - 20261201T210906Z-e93d9f63.yaml
+      - 20261201T214557Z-d8c04032.yaml
+      - 20261201T230104Z-9d10541a.yaml
+      - 20261202T000712Z-52858421.yaml
+      - 20261202T003744Z-5581e7d1.yaml
+      - 20261202T003957Z-295acea0.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T012151Z-5b40f384.yaml
+      - 20261202T085900Z-bd8eef70.yaml
+      - 20261202T090824Z-bda3917f.yaml
+      - 20261202T092410Z-31229803.yaml
+      - 20261202T105439Z-be5adb1a.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T115619Z-c47fefd8.yaml
+      - 20261203T122021Z-33fae867.yaml
+      - 20261203T155948Z-07148c20.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T171127Z-1438cf85.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261204T202418Z-783ae33b.yaml
+      - 20261204T211049Z-6b0df881.yaml
+      - 20261204T212551Z-da45a84f.yaml
+      - 20261204T224643Z-c9658603.yaml
+      - 20261204T233131Z-dac68d10.yaml
+      - 20261207T123844Z-364e8f98.yaml
+      - 20261207T150932Z-2cb1a706.yaml
+      - 20261207T215801Z-a56f4600.yaml
+      - 20261207T224803Z-ee1acad7.yaml
+      - 20261208T105816Z-0cced49e.yaml
+      - 20261208T203721Z-2177ef0d.yaml
+      - 20261209T170853Z-a35ca748.yaml
+      - 20261211T063045Z-3f858e9b.yaml
+      - 20261211T065117Z-1f2f448b.yaml
+      - 20261211T163153Z-85c75fce.yaml
+      - 20261211T215354Z-ce3da0bb.yaml
+      - 20261211T222517Z-5e8cfec6.yaml
+      - 20261212T014827Z-67bdd727.yaml
+      - 20261212T124131Z-a1afda0a.yaml
+      - 20261212T230229Z-20adaeba.yaml
+      - 20261214T225400Z-d4be07a3.yaml
+      - 20261215T011057Z-5da272fe.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261215T013515Z-9f2001d0.yaml
+      - 20261215T121745Z-9abce081.yaml
+      - 20261215T122138Z-1362822a.yaml
+      - 20261215T151911Z-60d47630.yaml
+      - 20261221T011955Z-20c541f2.yaml
+      - 20261221T090143Z-471b8264.yaml
+      - 20261221T103243Z-e27e4cf4.yaml
+    revalidated:
+      at: 2026-12-21T18:46:47Z
+      outcome: updated
+      deferred:
+        - anchor:
+            kind: artefact
+            value: .pkit/adapters/README.md#harness-requirements
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: the reference has no pick command, and install, the fill commands, the agents' status and the install plan neither write nor report an agent category yet."
+        - anchor:
+            kind: record
+            value: ADR-039
+          reason: "ADR-039 now serves the permission commands that report the hook's verdict or its model, realize, make the hook's copy, turn the hook on or off or name a folder from the installed release wherever the machine holds one, whatever the checkout or its pin say, and the reference has the installed binary route every invocation by the checkout and the pin; #3412 builds it and rewrites the reference."
+        - anchor:
+            kind: record
+            value: ADR-040
+          reason: "Its account of install from another repository holds main's refusal, which the refined ADR-040's Implications have: install with --from or --ref refuses, writing nothing, until #3349, and the reference says so before the bullets on what install does once offered. Those bullets describe the commands as main built them: install records the commit the ref named, sync keeps the copy and warns where the fetch fails or the tag names another commit than the pin records, its kept state names content whose requires_backbone excludes the recorded backbone, a branch as the ref and a transition that moves a pin are named as not built, and an uninstall and an install take another tag or commit. The refined points 1 and 3 have every later fetch take the pin's commit, by its id where the ref names another or is gone, and report the move, sync read no pin that records no commit, and sync keep a copy whose content declares another backbone range than the manifest records beside the pin, or whose manifest records no version there, which the open #3349 builds and brings the reference in line with. Its point 4 also has pkit upgrade refuse a copy out of line where the page says it leaves it, which the open #3229 builds and brings the reference in line with. Main's other answers made apart, on a capability's or an adapter's contract and its marks, on the pointer of pkit visual look to its capability's README, and on the passages of ADR-097 that now cite DEC-074, touch none of this."
+        - anchor:
+            kind: record
+            value: ADR-049
+          reason: "ADR-049 now leaves the permission commands the installed release serves (ADR-095 point 2) outside point 4's routing of every command alike, and the reference has the installed binary route every invocation by the checkout and the pin; #3412 builds it and rewrites the reference."
+        - anchor:
+            kind: record
+            value: ADR-059
+          reason: "ADR-059 now has route 1 run the source repository's own code for every command but the permission commands the installed release serves where the machine holds one, and the reference has a source checkout run its working tree for every command; #3412 builds it and rewrites the reference."
+        - anchor:
+            kind: record
+            value: ADR-063
+          reason: "ADR-063 now has the upgrade install nothing under a session anchor or the harness's mark of a process its tools start, and says an install moves, in every project, the permission commands the installed release serves and the hook's copy, and the reference's upgrade installs wherever a terminal runs it under the installed tool; #3412 builds it and rewrites the reference."
+        - anchor:
+            kind: record
+            value: ADR-064
+          reason: "ADR-064 now has a pinned project keep its version for every command but the permission commands the installed release serves, and its hook run the copy made from that release, and the reference has a pinned project run its pin for every command; #3412 builds it and rewrites the reference."
+        - anchor:
+            kind: record
+            value: COR-013#8
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: the reference has no pick command, and install, the fill commands, the agents' status and the install plan neither write nor report an agent category yet."
+        - anchor:
+            kind: record
+            value: COR-017
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: the reference has no pick command, and install, the fill commands, the agents' status and the install plan neither write nor report an agent category yet."
+        - anchor:
+            kind: record
+            value: COR-048
+          reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-050
+          reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-051
+          reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-064
+          reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#2
+          reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#3
+          reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#4
+          reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-069
+          reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-070
+          reason: "Its \"Configuration file\" gives `friction.delegate` as the key that names the delegate, with what it decides; the build moves the name into the delegation setting, adds that setting, its reading for a fault and the command that writes the person's declaration. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-073
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: the reference has no pick command, and install, the fill commands, the agents' status and the install plan neither write nor report an agent category yet."
+  - artefact: .pkit/capabilities/software-engineering/README.md
+    read:
+      - 20261026T013726Z-d41bac9b.yaml
+      - 20261026T043015Z-eb9c3dc3.yaml
+      - 20261026T145234Z-564794a2.yaml
+      - 20261026T235716Z-019daf66.yaml
+      - 20261030T004238Z-96d8bad7.yaml
+      - 20261101T155246Z-cdd2022b.yaml
+      - 20261102T140915Z-ee6e244c.yaml
+      - 20261103T004204Z-4b1185ae.yaml
+      - 20261103T221653Z-e4168d96.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213244Z-562b4fb1.yaml
+      - 20261105T213757Z-6263a527.yaml
+      - 20261105T225036Z-926c13c5.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T013502Z-01dc9885.yaml
+      - 20261106T040039Z-a5583e69.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T131245Z-5afe6d5a.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261107T163133Z-be7e7e83.yaml
+      - 20261108T000436Z-9e30da30.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T224001Z-9d4b108d.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261108T232517Z-0faf9d00.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T004544Z-a16af972.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T083359Z-579a84ef.yaml
+      - 20261109T103219Z-76953beb.yaml
+      - 20261109T124057Z-59586467.yaml
+      - 20261109T180207Z-2ee4d62d.yaml
+      - 20261109T194840Z-39b3598b.yaml
+      - 20261110T025546Z-69a44f1e.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T123303Z-7c4eb2ad.yaml
+      - 20261112T221110Z-a675de74.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T200930Z-431fc6c0.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T191101Z-fd895e57.yaml
+      - 20261115T090052Z-ef00fc82.yaml
+      - 20261115T144216Z-dac3a5e6.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T225309Z-fb593e04.yaml
+      - 20261116T071805Z-ffb1106a.yaml
+      - 20261116T072934Z-f7ff88d6.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261116T234025Z-ff90f250.yaml
+      - 20261117T001230Z-ded9fa7f.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261129T191455Z-6e8a0b88.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T151123Z-e9310ae3.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261201T180710Z-f5f8b67e.yaml
+      - 20261201T184304Z-75bd22b8.yaml
+      - 20261201T230104Z-9d10541a.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T084233Z-67b9f3f8.yaml
+      - 20261202T104047Z-9902dd08.yaml
+      - 20261202T105439Z-be5adb1a.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T161440Z-10e32aab.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261202T163859Z-c3341483.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T223215Z-a82e27f2.yaml
+      - 20261202T225942Z-6096ba7b.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T094301Z-36733350.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T112247Z-e07e4752.yaml
+      - 20261203T115655Z-69867631.yaml
+      - 20261203T123829Z-26cabab9.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T124955Z-d0c5ba49.yaml
+      - 20261203T143729Z-a2620358.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T145255Z-e88df5cf.yaml
+      - 20261204T145942Z-b9b85e5a.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T151839Z-784c06d9.yaml
+      - 20261204T152747Z-22e1fa46.yaml
+      - 20261204T154040Z-3a439c7b.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T183249Z-fc1144be.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261204T201751Z-8edd7af0.yaml
+      - 20261204T202418Z-783ae33b.yaml
+      - 20261204T205721Z-221db5b1.yaml
+      - 20261204T221102Z-670c0666.yaml
+      - 20261204T224638Z-2b77fd2d.yaml
+      - 20261204T224643Z-c9658603.yaml
+      - 20261204T231350Z-a0cf3907.yaml
+      - 20261205T024858Z-c9c0b1f7.yaml
+      - 20261205T200225Z-60d35efe.yaml
+      - 20261206T031342Z-a6199da7.yaml
+      - 20261206T124128Z-1c92eaa3.yaml
+      - 20261207T192837Z-280ba515.yaml
+      - 20261209T225737Z-cf707885.yaml
+      - 20261211T085802Z-c4f535e1.yaml
+      - 20261211T141346Z-b26e370c.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261211T213415Z-7c6a7585.yaml
+      - 20261211T222215Z-eb8b90fa.yaml
+      - 20261211T230635Z-d8997df9.yaml
+      - 20261212T230229Z-20adaeba.yaml
+      - 20261212T230701Z-5eaa7f22.yaml
+      - 20261213T015940Z-fcc7f5b9.yaml
+      - 20261214T005111Z-2caba41e.yaml
+      - 20261214T211503Z-d5217001.yaml
+      - 20261214T230508Z-e3416895.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261221T010032Z-ce86d96e.yaml
+      - 20261221T090548Z-290e5536.yaml
+    revalidated:
+      at: 2026-12-21T18:46:50Z
+      outcome: updated
+      deferred:
+        - anchor:
+            kind: path
+            value: .pkit/capabilities/software-engineering/decisions/**
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. DEC-014 bounds that design's rounds, three by default, and sends a piece to the person at once where a round mends none of the blocks before it. DEC-011 has a reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. DEC-013 has a project declare the kinds of its software, so that only those kinds' pages of good practice reach its agents, each binding on its kind's files in a fixed order, all read at the change's base, and an entry of the conventions that departs from a line marked blocking lands first in a change of its own. None of it is built yet. The README names DEC-010, DEC-011, DEC-013 and DEC-014 among its decisions, and describes the capability's process, agents and panel with no design step and no rounds, its reviewers as blocking only on objective failures, judged blocks only on structural lines, one page of good practice for each capability read in the point of pages' order, and every entry a skeleton settles written in its change. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide, which DEC-014 leaves its rounds to, the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, and the Task DEC-013 names under project-kit#3628 for software-engineering's README and user guide bring it up to date.
+        - anchor:
+            kind: record
+            value: COR-024
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. None of it is built yet. The README describes the capability's process, agents and panel with no such step, and its reviewers as blocking only on objective failures. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide brings it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-003
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. None of it is built yet. The README describes the capability's process, agents and panel with no such step, and its reviewers as blocking only on objective failures. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide brings it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-005
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. None of it is built yet. The README describes the capability's process, agents and panel with no such step, and its reviewers as blocking only on objective failures. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide brings it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-007
+          reason: DEC-013 refines DEC-007 so that software-engineering ships a general page and a page for each kind of software, and a language's capability a page for each kind in its language, reaching the agents as ADR-113 and ADR-116 decide. software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code, and DEC-011 has a reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of it is built yet. The README's page of good practice and point of pages describe one page for each capability, entries of an id and a page, and judged blocks only on structural lines. The Task DEC-013 names under the open Feature project-kit#3628 for software-engineering's README and user guide, the Task DEC-010 names under the open Feature project-kit#3629 for that README and guide, and the Task DEC-011 names under project-kit#3628 for the page's comment line bring it up to date.
+  - artefact: docs/capabilities/software-engineering/README.md
+    read:
+      - 20261102T131449Z-ba7364e3.yaml
+      - 20261102T131549Z-52c0b26a.yaml
+      - 20261102T140915Z-ee6e244c.yaml
+      - 20261102T151637Z-974a0d9a.yaml
+      - 20261102T220319Z-137ac832.yaml
+      - 20261102T232455Z-c8529620.yaml
+      - 20261103T031311Z-415182b4.yaml
+      - 20261103T221653Z-e4168d96.yaml
+      - 20261104T204935Z-0fa72585.yaml
+      - 20261105T100241Z-2ce909e8.yaml
+      - 20261105T115925Z-6c703c63.yaml
+      - 20261105T213023Z-24c81172.yaml
+      - 20261105T213244Z-562b4fb1.yaml
+      - 20261105T213757Z-6263a527.yaml
+      - 20261105T214007Z-cbabcdd3.yaml
+      - 20261105T214520Z-1bee3213.yaml
+      - 20261105T222708Z-59c67901.yaml
+      - 20261105T225036Z-926c13c5.yaml
+      - 20261106T004440Z-668c5e91.yaml
+      - 20261106T013502Z-01dc9885.yaml
+      - 20261106T040039Z-a5583e69.yaml
+      - 20261107T125430Z-3b2db871.yaml
+      - 20261107T130246Z-a00da651.yaml
+      - 20261107T131245Z-5afe6d5a.yaml
+      - 20261107T145338Z-3834e35f.yaml
+      - 20261107T150914Z-b8b0a9c1.yaml
+      - 20261107T163133Z-be7e7e83.yaml
+      - 20261107T194026Z-d540372c.yaml
+      - 20261108T000436Z-9e30da30.yaml
+      - 20261108T105552Z-8366cf9c.yaml
+      - 20261108T220940Z-0b404379.yaml
+      - 20261108T223323Z-d168f4f5.yaml
+      - 20261108T231918Z-ee80c064.yaml
+      - 20261108T232517Z-0faf9d00.yaml
+      - 20261109T004348Z-b609ed1e.yaml
+      - 20261109T014028Z-33dd8c89.yaml
+      - 20261109T075620Z-bee9e107.yaml
+      - 20261109T083359Z-579a84ef.yaml
+      - 20261109T095138Z-4bf93c42.yaml
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T145230Z-c78b596e.yaml
+      - 20261111T161234Z-995dc8d9.yaml
+      - 20261111T205252Z-4cfa1660.yaml
+      - 20261111T211406Z-59d1a8df.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261111T221925Z-a0e54751.yaml
+      - 20261111T222332Z-9c425d5a.yaml
+      - 20261112T091032Z-823069cd.yaml
+      - 20261112T094911Z-6ef4bac4.yaml
+      - 20261112T221110Z-a675de74.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T200930Z-431fc6c0.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T191101Z-fd895e57.yaml
+      - 20261115T090052Z-ef00fc82.yaml
+      - 20261115T144216Z-dac3a5e6.yaml
+      - 20261115T223351Z-f0ef2d62.yaml
+      - 20261115T225309Z-fb593e04.yaml
+      - 20261116T071805Z-ffb1106a.yaml
+      - 20261116T223146Z-fdad67d7.yaml
+      - 20261116T232343Z-e53423de.yaml
+      - 20261117T001230Z-ded9fa7f.yaml
+      - 20261117T222004Z-7a8ddb3a.yaml
+      - 20261118T093416Z-ae3913ed.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261118T204901Z-88c68aa2.yaml
+      - 20261119T013318Z-c0734647.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261128T143604Z-e01e61d4.yaml
+      - 20261128T215034Z-a40f7a34.yaml
+      - 20261129T024907Z-634f3092.yaml
+      - 20261130T162837Z-7ee6ba7f.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T151123Z-e9310ae3.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261201T161906Z-266527c1.yaml
+      - 20261201T180710Z-f5f8b67e.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261202T084233Z-67b9f3f8.yaml
+      - 20261202T104047Z-9902dd08.yaml
+      - 20261202T105439Z-be5adb1a.yaml
+      - 20261202T141306Z-c000b56e.yaml
+      - 20261202T142908Z-5470f417.yaml
+      - 20261202T161440Z-10e32aab.yaml
+      - 20261202T163526Z-96b03f19.yaml
+      - 20261202T163859Z-c3341483.yaml
+      - 20261202T204150Z-c7d379bb.yaml
+      - 20261202T223215Z-a82e27f2.yaml
+      - 20261202T231228Z-ae6d1754.yaml
+      - 20261203T003210Z-7ccf6d99.yaml
+      - 20261203T011106Z-d967eb44.yaml
+      - 20261203T094301Z-36733350.yaml
+      - 20261203T095930Z-18e74a08.yaml
+      - 20261203T115655Z-69867631.yaml
+      - 20261203T124451Z-459cbe92.yaml
+      - 20261203T124955Z-d0c5ba49.yaml
+      - 20261203T143729Z-a2620358.yaml
+      - 20261203T144000Z-214ff242.yaml
+      - 20261203T233638Z-a223c265.yaml
+      - 20261204T013541Z-e42a80ec.yaml
+      - 20261204T151357Z-334b5c24.yaml
+      - 20261204T151839Z-784c06d9.yaml
+      - 20261204T174619Z-1c994bf9.yaml
+      - 20261204T175719Z-58a0583c.yaml
+      - 20261204T181050Z-2daca5bf.yaml
+      - 20261204T182702Z-feac5425.yaml
+      - 20261204T183249Z-fc1144be.yaml
+      - 20261204T200513Z-9960bed9.yaml
+      - 20261204T201751Z-8edd7af0.yaml
+      - 20261204T202418Z-783ae33b.yaml
+      - 20261204T205721Z-221db5b1.yaml
+      - 20261204T221102Z-670c0666.yaml
+      - 20261204T224638Z-2b77fd2d.yaml
+      - 20261204T224643Z-c9658603.yaml
+      - 20261204T231350Z-a0cf3907.yaml
+      - 20261205T024858Z-c9c0b1f7.yaml
+      - 20261205T132541Z-bb9fe941.yaml
+      - 20261206T031342Z-a6199da7.yaml
+      - 20261209T232726Z-49135a84.yaml
+      - 20261209T235438Z-ce37a649.yaml
+      - 20261210T103425Z-18904ec4.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T141346Z-b26e370c.yaml
+      - 20261211T212722Z-03daeaeb.yaml
+      - 20261211T213949Z-a1e592b6.yaml
+      - 20261211T230635Z-d8997df9.yaml
+      - 20261212T230701Z-5eaa7f22.yaml
+      - 20261213T014824Z-e091e7a9.yaml
+      - 20261214T005111Z-2caba41e.yaml
+      - 20261214T212802Z-47fcc87c.yaml
+      - 20261214T220849Z-63d8ccfc.yaml
+      - 20261214T222122Z-cbad04ce.yaml
+      - 20261214T230508Z-e3416895.yaml
+      - 20261215T002825Z-67146d36.yaml
+    revalidated:
+      at: 2026-12-21T18:46:54Z
+      outcome: updated
+      deferred:
+        - anchor:
+            kind: record
+            value: COR-024
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. DEC-011 has a reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of it is built yet. The user guide walks building and reviewing a piece of work with no such step, and says a reviewer withholds its approval only for an objective failure. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-002
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. DEC-011 has a reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of it is built yet. The user guide walks building and reviewing a piece of work with no such step, and says a reviewer withholds its approval only for an objective failure. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-003
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. DEC-011 has a reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of it is built yet. The user guide walks building and reviewing a piece of work with no such step, and says a reviewer withholds its approval only for an objective failure. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-005
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. DEC-011 has a reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of it is built yet. The user guide walks building and reviewing a piece of work with no such step, and says a reviewer withholds its approval only for an objective failure. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-006
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. DEC-011 has a reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of it is built yet. The user guide walks building and reviewing a piece of work with no such step, and says a reviewer withholds its approval only for an objective failure. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-007
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. DEC-011 has a reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of it is built yet. The user guide walks building and reviewing a piece of work with no such step, and says a reviewer withholds its approval only for an objective failure. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date.
+        - anchor:
+            kind: record
+            value: software-engineering:DEC-008
+          reason: software-engineering DEC-010 has a piece of work whose change adds a module or a shared building block, or grows a file near its size limit, get its structure approved before its code by the participants the project binds, the architect by default, and a parent its structure sketch before its pieces; the code-reviewer then checks the code against the approved structure. It refines COR-024 so that an agent may sit in that step, binding only by a line it cites. DEC-011 has a reviewer block on a comment a change adds that restates the code or tells its history, as a judged block where seeing it takes a reading. None of it is built yet. The user guide walks building and reviewing a piece of work with no such step, and says a reviewer withholds its approval only for an objective failure. The Task DEC-010 names under the open Feature project-kit#3629 for software-engineering's README and user guide, and the Task DEC-011 names under the open Feature project-kit#3628 for the page's comment line, bring it up to date.

@@ -57,7 +57,7 @@ pkit:
         - .pkit/cli/README.md#validate
         - .pkit/cli/README.md#new-adapter-name
         - .pkit/cli/README.md#harness-report---adapter-name---json
-        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
+        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---lock-descriptor---json
         - docs/010-nobody-at-the-terminal.md#nothing-pkit-ships-is-keyed-to-a-host
         - docs/rules/README.md#add-your-own-rules
         - docs/skills/README.md#write-your-projects-own-skill
@@ -109,7 +109,7 @@ $ pkit sync 2>&1 | tail -n 2
   error        acme: cannot reach the skills folder
 Error: adapter primitive .pkit/adapters/acme/deploy-skills.sh exited with status 1. See the output above for details.
 $ pkit harness report --adapter acme | grep -e "unmet of" -e delegated
-Harness requirements — 9 unmet of 9   (what the project's harness leaves unmet, from its adapter's declaration)
+Harness requirements — 12 unmet of 12   (what the project's harness leaves unmet, from its adapter's declaration)
   indeterminate  delegated-result-complete     —  no declaration: the adapter does not answer this requirement
 $ pkit harness report --adapter acme > /dev/null; echo $?
 1
