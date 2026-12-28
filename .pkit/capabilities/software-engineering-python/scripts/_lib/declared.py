@@ -15,6 +15,9 @@ from typing import Any
 from _lib import tables
 from _lib.names import FormError, normal, required
 
+#: The file a project declares its packages in.
+PROJECT = "pyproject.toml"
+
 #: What a package is declared for, as the point's schema names it.
 CODE = "code"
 CHECKS = "checks"

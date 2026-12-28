@@ -25,7 +25,7 @@
           "$ref": "#/$defs/text"
         },
         "library": {
-          "description": "The package, or the list of packages that form one library, by the names the project's files give.",
+          "description": "The package, or the list of packages that form one library, by the names the project's files give, in any form the language takes for one name, such as `Foo_Bar` for `foo-bar` in Python.",
           "oneOf": [{ "$ref": "#/$defs/text" }, { "$ref": "#/$defs/texts" }]
         },
         "why": { "description": "One sentence why.", "$ref": "#/$defs/text" },
@@ -34,7 +34,7 @@
           "$ref": "#/$defs/texts"
         },
         "by": {
-          "description": "The chooser that approved it, or the accepted record that decides it, such as `ADR-012`.",
+          "description": "The chooser that approved it, or the accepted record that decides it, such as `ADR-012` or `software-engineering:DEC-016`. It is a record only where the whole of it is a record's name.",
           "$ref": "#/$defs/text"
         },
         "at": {
@@ -42,7 +42,7 @@
           "$ref": "#/$defs/text"
         }
       },
-      "if": { "properties": { "by": { "not": { "pattern": "[A-Z]+-[0-9]+" } } } },
+      "if": { "properties": { "by": { "not": { "pattern": "^([a-z][a-z0-9-]*:)?[A-Z]+-[0-9]+(-[a-z0-9]+)*(#[A-Za-z]*[0-9]+)?$" } } } },
       "then": { "required": ["at"] },
       "else": { "properties": { "at": false } }
     }

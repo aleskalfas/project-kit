@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from collections.abc import Mapping
@@ -227,6 +228,13 @@ def text_at(root: Path, head: Head, path: str) -> str | None:
         return show(root, head.commit, path)
     file = root / path
     return file.read_text(encoding="utf-8", errors="replace") if file.is_file() else None
+
+
+def leads_out(root: Path, path: str) -> bool:
+    """Whether a link at `path`, or on the way there, leaves the working tree at `root`."""
+    # Not `Path.resolve`, which raises on a link that leads to itself.
+    place, inside = os.path.realpath(root / path), os.path.realpath(root)
+    return os.path.commonpath([place, inside]) != inside
 
 
 def read_lines(tree: Path, path: str) -> list[str]:

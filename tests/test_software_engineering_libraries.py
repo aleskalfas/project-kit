@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -27,6 +28,11 @@ from click.testing import CliRunner
 from project_kit import slot_commands
 from project_kit.cli import main
 from project_kit.command_runner import CommandRun, Ending
+from project_kit.manifest import (
+    ComponentRegistryEntry,
+    read_backbone_manifest,
+    write_backbone_manifest,
+)
 from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.document_contracts import Contract, Form, check
 from tests.in_process import load, reset_caches, route_pkit, run_main
@@ -40,7 +46,8 @@ from tests.software_engineering_registry_support import (
     serving,
 )
 
-CAPABILITIES = ("project-management", "software-engineering", "software-engineering-python")
+PYTHON = "software-engineering-python"
+CAPABILITIES = ("project-management", "software-engineering", PYTHON)
 RECORDS = "the bundle reads the environment's records on the project's own interpreter"
 MEANS = "the means starts the reader's command, as in a project"
 
@@ -79,10 +86,23 @@ def _pin(name: str, *brings: str, version: str = "1.0", **given: str) -> str:
     )
 
 
+def _made_for(names: Sequence[str]) -> str:
+    """What a lock says of the requirements it was made for, each a name and its versions."""
+    parts = [re.fullmatch(r"([\w.-]+)(.*)", name) for name in names]
+    return ", ".join(
+        f'{{ name = "{part[1]}"' + (f', specifier = "{part[2]}" }}' if part[2] else " }")
+        for part in parts
+        if part is not None
+    )
+
+
 def _files(*pins: str, code: Sequence[str] = (), dev: Sequence[str] = ()) -> dict[str, str]:
-    """A project's `pyproject.toml` and its lock."""
+    """A project's `pyproject.toml` and the lock made for it."""
     declared = [", ".join(json.dumps(name) for name in names) for names in (code, dev)]
-    app = _pin("app", *code, *dev, source='virtual = "."')
+    app = _pin("app", source='virtual = "."') + (
+        f"[package.metadata]\nrequires-dist = [{_made_for(code)}]\n\n"
+        f"[package.metadata.requires-dev]\ndev = [{_made_for(dev)}]\n\n"
+    )
     return {
         "pyproject.toml": PYPROJECT.format(code=declared[0], dev=declared[1]),
         "uv.lock": "version = 1\n\n" + app + "".join(pins),
@@ -166,8 +186,10 @@ def _starting(address: str, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Co
     ) -> CommandRun:
         environment = {**given["extra_env"], **dict.fromkeys(given["drop_env"])}
         with monkeypatch.context() as patched:
-            loaded, *modules = load(script.parent, script.name, *MODULES)
-            read_from(address, tuple(modules), patched)
+            pythons = script.is_relative_to(script.parents[2] / PYTHON)
+            loaded, *modules = load(script.parent, script.name, *(MODULES if pythons else ()))
+            if modules:
+                read_from(address, tuple(modules), patched)
             patched.setattr(sys, "stdin", io.StringIO(stdin.decode()))
             ended = run_main(loaded, *args, cwd=cwd, env=environment)
         ending = Ending.ABNORMAL_EXIT if ended.returncode else Ending.ANSWERED
@@ -314,6 +336,11 @@ def _no_digest(world: World) -> None:
     world.repo.write(_files(*pins, code=["attrs", "sheets>=1"]))
 
 
+def _no_file(world: World) -> None:
+    named = re.sub(r"wheels = .*\n", "", _pin("cells"))
+    world.repo.write(_files(*PINS[:2], named, code=["attrs", "sheets>=1"]))
+
+
 def _from(source: str) -> Callable[[World], None]:
     def from_elsewhere(world: World) -> None:
         pins = (*PINS[:2], _pin("cells", source=source))
@@ -357,6 +384,8 @@ def _a_file_nobody_reads(world: World) -> None:
         (_counts_too_old, {("uncounted", "sheets"), ("uncounted", "cells")}),
         (_other_files, {("files", "cells")}),
         (_no_digest, {("files", "cells")}),
+        (_no_file, {("files", "cells")}),
+        # The files name no index at all, so uv keeps the lock, and only its source fails.
         (_from('registry = "https://index.example/simple"'), {("source", "cells")}),
         (_from('git = "https://example.org/cells?rev=1#abc"'), {("source", "cells")}),
         (_from('url = "https://example.org/cells.whl"'), {("source", "cells")}),
@@ -446,6 +475,35 @@ def test_a_dependency_whose_lock_is_left_behind_fails(world: World, change: Any)
     assert world.fails() == {("unpinned", "attrs")}
 
 
+@pytest.mark.parametrize(
+    ("asked", "beside"),
+    [
+        ("attrs @ git+https://example.org/attrs", ""),
+        ("attrs>=2", ""),
+        ("attrs", '[tool.uv.sources]\nattrs = { git = "https://example.org/attrs" }\n'),
+        ("attrs", '[tool.uv]\nindex-url = "https://index.example/simple"\n'),
+    ],
+    ids=["address", "version", "source", "index"],
+)
+def test_a_lock_the_change_touches_and_leaves_behind_fails(
+    world: World, asked: str, beside: str
+) -> None:
+    # The lock gains `sheets`, and still pins `attrs` for what the file asked before.
+    pyproject = _files(code=[asked, "sheets>=1"])["pyproject.toml"] + beside
+    table = _table("sheets", "attrs")
+    world.repo.write({**CHANGE, "pyproject.toml": pyproject, TABLE: table})
+    assert world.fails() == {("stale-lock", "uv.lock")}
+
+
+def test_a_stale_lock_names_no_secret(world: World) -> None:
+    asked = "attrs @ https://someone:secret@example.org/attrs.whl (>=1)"
+    pyproject = _files(code=[asked, "sheets>=1"])["pyproject.toml"]
+    world.repo.write({**CHANGE, "pyproject.toml": pyproject})
+    _, document = world.check("--before-install")
+    assert "stale-lock" in [f["condition"] for f in document["findings"]]
+    assert "secret" not in json.dumps(document)
+
+
 @pytest.mark.process(RECORDS)
 def test_a_plugin_into_a_check_tool_fails(world: World, environment: Path) -> None:
     _install(environment, "attrs")
@@ -522,6 +580,58 @@ def test_a_line_a_record_decides_needs_no_level(world: World, library: str) -> N
     assert world.fails() == set()
 
 
+@pytest.mark.parametrize(
+    ("by", "level", "found"),
+    [
+        ("software-engineering:DEC-016", False, set()),
+        ("ADR-012-reading-spreadsheets", False, set()),
+        ("architect (was ADR-012)", True, set()),
+        ("architect (was ADR-012)", False, {("table", None), ("no-line", "sheets")}),
+        ("ADR-012", True, {("table", None), ("no-line", "sheets")}),
+    ],
+)
+def test_a_line_is_a_records_only_where_all_of_its_by_is_one(
+    world: World, by: str, level: bool, found: set[tuple[str, str | None]]
+) -> None:
+    line = _table("sheets").replace("by: architect", f"by: {by}")
+    if not level:
+        line = line.replace("  at: answer, whole project\n", "")
+    world.repo.write({**CHANGE, TABLE: line})
+    assert world.fails() == found
+
+
+@pytest.mark.parametrize("written", ["sheet-kit", "Sheet_Kit", "SHEET.KIT"])
+def test_a_line_names_a_package_in_any_form_its_language_takes(world: World, written: str) -> None:
+    world.hold("sheet-kit")
+    world.count(**{"sheet-kit": 500})
+    files = _files(_pin("attrs"), _pin("sheet-kit"), code=["attrs", "sheet_kit"])
+    lock = files["uv.lock"].replace('"sheet_kit"', '"sheet-kit"')
+    world.repo.write({**files, "uv.lock": lock, TABLE: _table(written)})
+    assert world.fails() == set()
+    world.repo.write({TABLE: _table("sheetkit")})
+    assert world.fails() == {("no-line", "sheet-kit")}
+
+
+@pytest.mark.parametrize("linked", ["docs/libraries.yaml", "docs"])
+def test_a_table_is_read_through_no_link_that_leaves_the_repository(
+    world: World, linked: str, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    outside = tmp_path_factory.mktemp("outside")
+    (outside / "libraries.yaml").write_text(_table("sheets"), encoding="utf-8")
+    world.repo.write(CHANGE)
+    (world.repo.root / TABLE).rename(world.repo.root / "libraries.yaml")
+    place = world.repo.root / linked
+    if place.is_dir():
+        place.rmdir()
+    place.symlink_to(outside if linked == "docs" else outside / "libraries.yaml")
+    assert world.fails() == {("table", None), ("no-line", "sheets")}
+    # A link to a file of the repository's own is read.
+    place.unlink()
+    (world.repo.root / "docs").mkdir(exist_ok=True)
+    (world.repo.root / TABLE).symlink_to("../libraries.yaml")
+    assert world.fails() == set()
+
+
 def test_a_base_that_cannot_be_read_fails(world: World) -> None:
     assert world.fails("--base", "nowhere") == {("unreadable", None)}
 
@@ -535,6 +645,122 @@ def test_a_language_nobody_reads_fails(world: World, point: str) -> None:
     world.repo.write({**CHANGE, filler: json.dumps(REMOVAL)})
     world.repo.git("add", "--", filler)
     assert world.fails() == {("no-reader", None)}
+
+
+# --- another language, whose capability a test writes ----------------------------------------
+
+NODE = "software-engineering-node"
+NODE_PIN = {
+    "package": "left-pad",
+    "version": "1.0",
+    "source": {"kind": "registry", "address": "https://registry.example"},
+    "digests": ["sha512:a"],
+    "lock": "package-lock.json",
+    "checks": False,
+}
+NODE_LISTS = ("files", "unread", "stale", "names", "direct", "locked", "plugins", "plugins_unknown")
+
+
+def _node(world: World, body: str, held: dict[str, Any] | None = None) -> None:
+    """A capability for Node whose bundle's command runs `body` on the request it is `asked`,
+    and, where its registry's reader is to answer `held` of the package, that reader."""
+    bundle = {
+        "id": "node",
+        "covers": ["**/*.js"],
+        "tools": [{"name": "eslint", "reads": "file", "line": None}],
+        "command": "check",
+        "bound": 60,
+    }
+    service = {"name": "the registry", "address": "https://registry.example"}
+    services = dict.fromkeys(("registry", "downloads", "vulnerabilities"), service)
+    reader = {"id": "node", **services, "command": "read-registry", "bound": 60}
+    filled = {"bundles": bundle, **({} if held is None else {"registries": reader})}
+    package = {
+        "schema_version": 1,
+        "component": {"kind": "capability", "name": NODE, "version": "0.1.0"},
+        "description": "Node's checks.",
+        "requires_backbone": ">=0.0.0",
+        "commands": {
+            "check": {"script": "scripts/check.py", "help": "Check.", "query-contract": True},
+            "read-registry": {
+                "script": "scripts/read-registry.py",
+                "help": "Read.",
+                "query-contract": "networked",
+            },
+        },
+        "connections": {
+            "extensions": {
+                "contributes": [
+                    {"point": f"pkit::code-checks:{point}", "schema_version": 1, "value": [entry]}
+                    for point, entry in filled.items()
+                ]
+            }
+        },
+    }
+    start = "import json, sys\n\n\ndef main():\n    asked = json.loads(sys.stdin.read())\n"
+    answer = {"packages": [held], "downloads": {"counted": "2026-12-01", "counts": {"left-pad": 9}}}
+    folder = f".pkit/capabilities/{NODE}"
+    world.repo.write(
+        {
+            f"{folder}/package.yaml": json.dumps(package),
+            f"{folder}/scripts/check.py": f"{start}    {body}\n",
+            f"{folder}/scripts/read-registry.py": f"{start}    print({json.dumps(answer)!r})\n",
+        }
+    )
+    backbone = read_backbone_manifest(world.repo.root)
+    assert backbone is not None
+    manifest = f"{folder}/project/manifest.yaml"
+    entry = ComponentRegistryEntry("capability", NODE, manifest, origin="incubated-in-repo")
+    backbone.components.append(entry)
+    write_backbone_manifest(world.repo.root, backbone)
+
+
+def _answering(**lists: Any) -> str:
+    found = {**{name: [] for name in NODE_LISTS}, **lists}
+    return f"print({json.dumps({'dependencies': found})!r})"
+
+
+@pytest.mark.parametrize(
+    ("body", "found"),
+    [
+        (_answering(files=["package-lock.json"], locked=[NODE_PIN]), {("no-reader", None)}),
+        (
+            _answering(unread=[{"file": "yarn.lock", "why": "its form is not known"}]),
+            {("no-reader", None)},
+        ),
+        (_answering(), set()),
+        ("print(json.dumps({'findings': []}))", set()),
+        ("sys.exit(2)", set()),
+        ("sys.exit(1)", {("no-answer", None)}),
+        ("print(json.dumps({'dependencies': {}}))", {("no-answer", None)}),
+    ],
+    ids=["packages", "unread", "none", "another-answer", "refused", "failed", "another-form"],
+)
+def test_a_language_whose_registry_nobody_reads_fails_where_it_names_packages(
+    world: World, body: str, found: set[tuple[str, str | None]]
+) -> None:
+    _node(world, body)
+    assert world.fails() == found
+
+
+@pytest.mark.parametrize("digests", [["sha512:a"], []], ids=["a-file", "no-file"])
+def test_a_package_whose_lock_names_no_file_to_compare_fails(
+    world: World, digests: list[str]
+) -> None:
+    held = {
+        "name": "left-pad",
+        "package": "left-pad",
+        "version": "1.0",
+        "exists": True,
+        "published": {"value": "2026-01-01T00:00:00Z"},
+        "digests": {"value": ["sha512:a"]},
+        "licences": {"value": ["MIT"]},
+        "vulnerabilities": {"value": []},
+    }
+    pinned = _answering(files=["package-lock.json"], locked=[{**NODE_PIN, "digests": digests}])
+    body = f"{pinned} if asked['side'] == 'head' else {_answering()}"
+    _node(world, body, held)
+    assert world.fails() == (set() if digests else {("files", "left-pad")})
 
 
 # --- the names a design proposes ------------------------------------------------------------
@@ -774,6 +1000,7 @@ CHECK_LIBRARIES = Contract(
                 "plugin",
                 "plugin-unknown",
                 "source",
+                "stale-lock",
                 "table",
                 "uncounted",
                 "unpinned",

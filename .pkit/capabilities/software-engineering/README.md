@@ -718,6 +718,7 @@ It fails where one name is a near-spelling of a more used package's. It also fai
 `pkit software-engineering check-libraries --bounds <file> [--base <ref>] [--head <commit>] [--before-install] [--json]` runs the check on a change. The base and the head are found as the floor's check finds them ([`pkit software-engineering check`](#pkit-software-engineering-check), above).
 
 - **What it asks each language.** For each installed reader of a registry, it asks the bundle of the same id for the packages at the base and at the head. It judges what differs. [What the check of libraries reads](#what-the-check-of-libraries-reads), below, gives both answers.
+- **A language with no reader.** It asks each other bundle of a capability for the packages at the head too. A bundle that names any package fails the check, since nobody reads those packages' registry. Where the project removed a language's reader, the check fails without asking its bundle.
 - **Run it twice in a pipeline,** since installing a package can run the package's code. The check itself installs nothing.
   1. Run it with `--before-install`, which leaves the plugins out. Its pass is not the change's.
   2. Once it passed, install the environment from the head's lock file, and run the check without the option. It reads the plugins from that environment's records.
@@ -772,10 +773,10 @@ libraries:
 ```
 
 - `for` is the language, by the id of its bundle.
-- `library` is the package, or the list of the packages that form one library, by the names the project's files give.
-- `by` is the chooser, or the accepted record that decides the library, such as `ADR-012`. A chooser's line also gives `at`, the level and the area that let it.
+- `library` is the package, or the list of the packages that form one library, by the names the project's files give. The check compares the names in the one form the language's bundle gives them.
+- `by` is the chooser, or the accepted record that decides the library, such as `ADR-012` or `software-engineering:DEC-016`. It is a record only where the whole of it is a record's name, so `architect (was ADR-012)` is a chooser. A chooser's line also gives `at`, the level and the area that let it.
 
-The check reads the table at the head through `pkit software-engineering read-libraries [--json]`, a query that takes the table's text on standard input. It answers `{"libraries": <the lines>}`, or `{"problem": <why the table cannot be read>}`. Like `read-floor`, it needs `uv` on `PATH`.
+The check reads the table at the head through `pkit software-engineering read-libraries [--json]`, a query that takes the table's text on standard input. It answers `{"libraries": <the lines>}`, or `{"problem": <why the table cannot be read>}`. Like `read-floor`, it needs `uv` on `PATH`. In the working tree, the check follows no link that leaves the repository to reach the table.
 
 ### What fails
 
@@ -785,7 +786,7 @@ Each finding names one of these conditions:
 |---|---|
 | `missing` | the registry holds no package of that name |
 | `source` | a lock file takes the package from anywhere but the registry, or gives it no version |
-| `files` | a lock file pins a file the registry does not hold for that version, or gives a file no digest |
+| `files` | a lock file pins a file the registry does not hold for that version, gives a file no digest, or names no file |
 | `near-spelling` | a name the change adds is near that of a more used package |
 | `uncounted` | nobody counted the downloads of a name the change adds, or the counts are old |
 | `age` | the version is younger than the bounds ask, or its age is unknown |
@@ -795,14 +796,16 @@ Each finding names one of these conditions:
 | `check-tool` | the project's checks or tests run the package |
 | `plugin`, `plugin-unknown` | the package declares a plugin into a check tool, or the environment does not tell |
 | `unpinned` | a file asks for a dependency anew or differently, and no lock file pins it, or its lock file stays as it was |
+| `stale-lock` | the change touches a lock file that no longer fits what the project's files ask for |
 | `no-line` | a direct dependency the change adds or moves has no line in the table |
-| `table` | the table is not of its schema's form |
+| `table` | the table is not of its schema's form, or a link that leaves the repository leads to it |
 | `unread` | the change touches a file that names packages no bundle reads |
 | `no-answer` | a bundle, a registry or another service the check reads did not answer |
-| `no-reader` | nobody reads a language's registry, such as where the project removed its reader |
+| `no-reader` | nobody reads a language's registry, such as where the project removed its reader, or where a bundle names packages and no capability brings a reader |
 | `unreadable` | the base, the head or a slot cannot be read |
 
 - **What else is read:** a package whose source or files change at one version, and one a file newly declares that a lock file already pinned.
+- **A stale lock file.** An install that makes such a lock file again takes packages the lock file does not show. Say a change points a package at a git address by hand, and edits the lock file without locking again. The lock file still names the registry's package, and the next install that locks again would take the one at that address. Lock again with the project's own tool, and the check reads what the install takes.
 - **A near-spelling** is a name within one edit of another, or within two where the shorter has eight characters or more. Case and the separators `-`, `_` and `.` are set aside. An edit is a character added, dropped or changed, or two neighbours swapped.
 - **The numbers of the check's own** lie in `settings/libraries.json`:
   - the near-spelling measure
@@ -830,9 +833,11 @@ A bundle of the floor's slot may answer one more request, `ask: dependencies`, w
 - `locked[]`: each package a lock file pins, with its version, its source and its files' digests. `locked[].checks` says whether the project's check tools or tests run it.
 - `plugins[]`: each plugin an installed package declares into a check tool, and that package. `plugins[].named` says whether the tool's settings name it.
 - `files[]`: each file the answer was read from.
+- `stale[]`: each lock file that no longer fits what the project's files ask for, with why.
+- `names[]`: each name the input's `names` gives, such as the table's, with `package`, the language's one form of it.
 - `unread[]` and `plugins_unknown[]`: what the answer does not hold, with why. With no lock file and no environment, `plugins_unknown[]` names each package the project declares for its code and its checks. Say a project adds a `requirements.txt` that its bundle does not read. `unread[]` names the file, so nobody takes the lists for whole.
 
-**The request is optional.** The check asks only a bundle whose id is also an entry's in the slot below. A bundle that does not answer it works as before.
+**The request is optional.** A bundle that does not answer it works as before. Its command says so by exit code 2, or by an answer with no `dependencies`. One that ends any other way fails the check with `no-answer`, since it may name packages nobody read.
 
 ### What the registries hold about a package
 

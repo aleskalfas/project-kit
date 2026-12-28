@@ -48,6 +48,10 @@ def by_the_files(
     language = reader.id
     for file, why in moved.unread:
         yield rep.Finding(rep.UNREAD, f"the change touches it, and {why}", language, file=file)
+    for file, why in moved.stale:
+        said = _CREDENTIALS.sub("//", why)
+        what = f"it no longer fits what the project's files ask for, so make it again: {said}"
+        yield rep.Finding(rep.STALE_LOCK, what, language, file=file)
     for p in moved.locked:
         if not _is_read(p, reader):
             taken = " ".join(filter(None, (p.kind, _CREDENTIALS.sub("//", p.address or ""))))
@@ -71,8 +75,7 @@ def by_the_files(
         if near_spelling.folded(package) in kept:
             yield rep.Finding(rep.KEPT, "the bounds keep it for the person", language, package)
     for d in moved.direct:
-        names = {d.package, *(other.name for other in head.direct if other.package == d.package)}
-        if not table.holds(language, names):
+        if not table.holds(language, d.package, head.forms):
             absent = "" if table.exists else ", which does not exist"
             what = f"{d.file} names it, and it has no line for {language} in {table.path}{absent}"
             yield rep.Finding(rep.NO_LINE, what, language, d.package, file=d.file)
@@ -115,8 +118,8 @@ def by_the_registry(
 
 
 def _files(p: Locked, release: Release, reader: Reader) -> Iterator[tuple[str, str]]:
-    if p.digests is None:
-        yield rep.FILES, "the lock gives one of its files no digest, so none proves what it holds"
+    if not p.digests:
+        yield rep.FILES, "the lock names no file of it, or gives one no digest, to compare"
     elif isinstance(release.digests, Unavailable):
         yield rep.FILES, f"its files cannot be compared: {release.digests.why}"
     else:

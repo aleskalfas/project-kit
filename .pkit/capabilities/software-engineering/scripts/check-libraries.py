@@ -9,10 +9,12 @@ passes only where each is safe to take without a person. Steps:
 2. **The languages.** Each reader of the slot `pkit::code-checks:registries`
    (`_lib.libraries_registry`), with the bundle of the floor's slot that has its id. A
    language whose reader the project removed, or whose bundle is not installed, fails the
-   check, since nobody reads its packages.
+   check, since nobody reads its packages. So does one whose bundle names packages at the
+   head, and which has no reader.
 3. **What the change moves** (`_lib.libraries_change`): each bundle's answer for the packages,
    at the base and at the head (`_lib.libraries_packages`), compared.
-4. **The table** at the head (`_lib.libraries_table`).
+4. **The table** at the head (`_lib.libraries_table`), whose names the bundle gives in its
+   language's one form.
 5. **The judgement** (`_lib.libraries_judge`): by the files, by the registry, which the reader
    asks over the network, and by the plugins of the environment, which must be the one
    installed from the head's lock.
@@ -45,10 +47,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
@@ -195,9 +198,21 @@ def run_change(
 Language = tuple[libraries_registry.Reader, bundles_mod.Bundle]
 
 
-def _languages(report: rep.Report) -> list[Language]:
-    """Each reader of a registry with the bundle that names its packages; what leaves a
-    language read by nobody fails."""
+@dataclass(frozen=True)
+class _Languages:
+    """Each reader of a registry with the bundle that names its packages, and each
+    capability's bundle that has no reader, whose packages, if it names any, nobody reads."""
+
+    read: list[Language]
+    alone: list[bundles_mod.Bundle]
+
+    @property
+    def bundles(self) -> list[bundles_mod.Bundle]:
+        return [*(bundle for _, bundle in self.read), *self.alone]
+
+
+def _languages(report: rep.Report) -> _Languages:
+    """The languages installed; a reader without its bundle, or removed, fails."""
     slot = libraries_registry.read_slot()
     installed = {bundle.id: bundle for bundle in bundles_mod.read_point().bundles}
     for language, reason in slot.removed:
@@ -209,12 +224,19 @@ def _languages(report: rep.Report) -> list[Language]:
             report.fail(rep.NO_READER, what, reader.id)
     if not slot.readers and not slot.removed:
         report.fail(rep.NO_READER, "no installed capability reads a registry")
-    return [(reader, installed[reader.id]) for reader in slot.readers if reader.id in installed]
+    told = {*(reader.id for reader in slot.readers), *(language for language, _ in slot.removed)}
+    return _Languages(
+        [(reader, installed[reader.id]) for reader in slot.readers if reader.id in installed],
+        [b for b in installed.values() if b.id not in told and not b.is_project],
+    )
 
 
 def _table(report: rep.Report, root: Path, head: change.Head) -> libraries_table.Table:
     """The table at the head; one that cannot be read fails, and holds no line."""
     path = report.bounds.table
+    if head.commit is None and change.leads_out(root, path):
+        report.fail(rep.TABLE, f"{path} is not read: a link there leaves the repository")
+        return libraries_table.Table(path, exists=True)
     try:
         return libraries_table.parse(path, change.text_at(root, head, path))
     except libraries_table.TableUnreadable as exc:
@@ -242,27 +264,45 @@ class _Change:
         }
 
 
-def _judge(report: rep.Report, asked: _Change, languages: list[Language]) -> None:
-    if not languages:
+def _judge(report: rep.Report, asked: _Change, languages: _Languages) -> None:
+    if not languages.bundles:
         return
     root, commit = asked.root, asked.head.commit
-    read = [p for _, bundle in languages for p in (*bundle.covers, *bundle.environment)]
+    read = [p for bundle in languages.bundles for p in (*bundle.covers, *bundle.environment)]
     needed = frozenset(path for path in asked.files() if patterns.matches_any(path, read))
     with Workspace(root, "library-runs", needed) as workspace:
         head_tree = root if commit is None else workspace.copy_of(root, commit, "head")
         base_tree = workspace.copy_of(root, asked.base_commit, "base")
         active = bundles_mod.active_environment()
         sides = contract.Sides(root, head_tree, base_tree, change.checkouts(root), active)
-        for language in languages:
+        for language in languages.read:
             _judge_language(report, asked, language, sides)
+        for bundle in languages.alone:
+            _judge_alone(report, bundle, sides)
+
+
+def _judge_alone(report: rep.Report, bundle: bundles_mod.Bundle, sides: contract.Sides) -> None:
+    """A bundle whose language has no reader: it fails where it names packages at the head, or
+    fails to say whether it does."""
+    envelope = _asked(bundle, sides, "head", sides.head_tree)
+    if libraries_packages.does_not_answer(envelope):
+        return
+    found = libraries_packages.read(envelope)
+    if isinstance(found, str):
+        report.fail(rep.NO_ANSWER, f"the head's packages: {found}", bundle.id)
+    elif found.files or found.unread:
+        named = (*found.files, *(file for file, _ in found.unread))[0]
+        what = f"{named} names packages, and no installed capability reads their registry"
+        report.fail(rep.NO_READER, what, bundle.id)
 
 
 def _judge_language(
     report: rep.Report, asked: _Change, language: Language, sides: contract.Sides
 ) -> None:
     reader, bundle = language
-    base = _packages(bundle, sides, "base", sides.base_tree)
-    head = _packages(bundle, sides, "head", sides.head_tree)
+    names = asked.table.names(bundle.id)
+    base = libraries_packages.read(_asked(bundle, sides, "base", sides.base_tree))
+    head = libraries_packages.read(_asked(bundle, sides, "head", sides.head_tree, names), names)
     for side, answer in (("base", base), ("head", head)):
         if isinstance(answer, str):
             report.fail(rep.NO_ANSWER, f"the {side}'s packages: {answer}", reader.id)
@@ -287,11 +327,17 @@ def _judge_language(
         report.findings += libraries_judge.by_the_plugins(reader, moved, head)
 
 
-def _packages(
-    bundle: bundles_mod.Bundle, sides: contract.Sides, side: str, tree: Path
-) -> libraries_packages.Packages | str:
-    request = sides.request(side, tree, [], libraries_packages.DEPENDENCIES)
-    return libraries_packages.read(bundles_mod.run_bundle(bundle.id, request.document()))
+def _asked(
+    bundle: bundles_mod.Bundle,
+    sides: contract.Sides,
+    side: str,
+    tree: Path,
+    names: Sequence[str] = (),
+) -> Mapping[str, Any]:
+    """The envelope of one call that asks the bundle for the packages in `tree`, and for the
+    one form of each of `names`."""
+    request = sides.request(side, tree, [], libraries_packages.DEPENDENCIES).document()
+    return bundles_mod.run_bundle(bundle.id, {**request, "names": list(names)})
 
 
 if __name__ == "__main__":

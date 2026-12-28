@@ -390,6 +390,17 @@ def test_an_environment_and_gits_own_folder_are_left_out(tmp_path: Path, checkou
     assert [u["file"] for u in found["unread"]] == markers
 
 
+def test_a_name_from_elsewhere_is_given_in_the_one_form_pypi_compares(tmp_path: Path) -> None:
+    dependencies, tools, _ = _modules()
+    names = ["Foo__Bar.baz", "rich"]
+    data = {"tree": str(tmp_path), "checkouts": [], "environment": None, "names": names}
+    found = dependencies.answer(data, tools.located(data, tmp_path))["dependencies"]
+    assert found["names"] == [
+        {"name": "Foo__Bar.baz", "package": "foo-bar-baz"},
+        {"name": "rich", "package": "rich"},
+    ]
+
+
 # --- the plugins ----------------------------------------------------------------------------
 
 

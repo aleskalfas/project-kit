@@ -20,8 +20,10 @@ class Moved:
     - `added`: the names no lock pinned at the base.
     - `direct`: each declared package among `locked`, and each of `unpinned`.
     - `unpinned`: each package a file newly declares, or asks for otherwise than at the base,
-      that no lock pins, or whose lock the change leaves as it was: a lock follows what the
-      files ask for, so nothing says which version such a one becomes.
+      that no lock pins, or whose lock the change leaves as it was: nothing says which
+      version such a one becomes.
+    - `stale`: each lock the change touches that does not fit what the files ask for, with why:
+      an install makes it again, so what it pins is not what is taken.
     - `unread`: each file the change touches whose packages the answer does not hold, with
       why.
     """
@@ -31,6 +33,7 @@ class Moved:
     direct: tuple[Direct, ...]
     unpinned: tuple[Direct, ...]
     unread: tuple[tuple[str, str], ...]
+    stale: tuple[tuple[str, str], ...]
 
 
 def moved(base: Packages, head: Packages, touched: Collection[str]) -> Moved:
@@ -52,6 +55,7 @@ def moved(base: Packages, head: Packages, touched: Collection[str]) -> Moved:
         direct=(*unpinned, *(d for d in head.direct if d.lock and d.package in moving)),
         unpinned=unpinned,
         unread=tuple((file, why) for file, why in head.unread if file in touched),
+        stale=tuple((file, why) for file, why in head.stale if file in touched),
     )
 
 
