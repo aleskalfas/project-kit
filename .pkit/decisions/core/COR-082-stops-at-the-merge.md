@@ -8,7 +8,7 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 **In plain terms:** once a person lets changes merge without them, one word in the same setting says how often a change still stops to ask. At *few*, which counts where they say nothing, a change stops for what it does: it weakens a check, or lets agents do more. At *off*, such a change merges too once its reviewers approve it, and heads the report the person gets afterwards. At *full*, every change to a file that governs reviews, merges, agents or dependencies stops as well, whatever it means. Until a project's list of those files can be read, full merges nothing without the person.
 
-A few things stop at every step: loosening this setting or its guards, a release, a consent, a decision the person has not let an agent accept, and code from outside that no check has passed. A stop asks one short question. Only a decision comes with a text to read.
+A few things stop at every step: loosening this setting or its guards, a release, a consent, a change to a rule set, a decision the person has not let an agent accept, and code from outside that no check has passed. A stop asks one short question. Only a decision comes with a text to read.
 
 Say an agent rewords a reviewer's instructions. At full the change waits. At few it merges once its checks pass and its reviewers approve it. If the change deletes a test instead, few asks: "This change deletes the test that a refund is paid once. Merge it?" At off it merges where the reviewers approve it, and heads the next report.
 
@@ -110,7 +110,7 @@ Each edit to an accepted record is made once this one is accepted (COR-066 point
   - *at every step, the rejected alternative "A floor the person may narrow"."*
 - **COR-072, refined in place,** each *(refinement per COR-082)*:
   - **point 1:** the setting also holds the stops (COR-082 point 1).
-  - **point 5:** a merge also needs what COR-082 points 2 and 3 ask.
+  - **point 5:** a merge also needs what COR-082 points 2 to 4 ask.
   - **points 3 and 9:** a change of the stops towards off is a raise, and one towards full a lowering (COR-082 point 5). Validation also warns of a file added to the floor at few or off (COR-082 point 6).
   - **point 11:** the words also say the stops, and what no longer stops.
   - **point 12:** the record of a merge says what the change loosens, and the report lists such changes first (COR-082 point 4).

@@ -86,7 +86,7 @@ At land, once the person has declared the merge reviewers and that a merge neith
 - **no decision for a person:** the landing check reports no proposal. Every record or rule the change makes accepted is the delegate's acceptance under point 6, and every edit it makes to an accepted record or rule, such as those the numbering check lists ([COR-058](COR-058-record-points.md) point 8), is a named edit of one of them. Any other edit holds the merge, even one that changes no decision, since telling which do is a judgement;
 - **no answer for a person:** every answer the change check marks as not asked for, and every reason for having no anchors, falls at answer or higher and passed, at that head, COR-064 point 4's reviewer, by a verdict that rests on no other session's word. Nor does the change leave a revalidation answered apart (COR-062 point 7);
 - **nothing held:** the change is of no kind point 7 holds, and alters no file on its floor;
-- **what the stops ask:** what COR-082 points 2 and 3 ask of a merge (refinement per COR-082);
+- **what the stops ask:** what COR-082 points 2 to 4 ask of a merge (refinement per COR-082);
 - **the component's own conditions,** which its records set (point 13).
 
 Where any fails, or cannot be read, the component stops and asks a person, as at ask.
