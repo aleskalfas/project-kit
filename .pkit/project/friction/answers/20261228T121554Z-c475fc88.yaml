@@ -184,6 +184,23 @@ answers:
       at: 2026-12-28T12:15:54Z
       outcome: unchanged
       unchanged-because: In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. In upgrade.py this change only adds two paragraphs printed after `Upgrade complete.`, in the upgrade that brings COR-084, on what a missing cleanup setting now means. No check, write, order or exit code of the upgrade changes. How adapters are registered, moved and deployed stands.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-066
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-066 resolve and check a run's agent categories as the deploy does, put the backbone's `pkit` first on the runner's path where the definition names one, keep it and `PKIT_NO_CANDIDATES` from the harness, and have the part that checks a fixer add to its own list of the tools that start an agent those named so in an adapter's declaration it reads, none of which is built yet; the document describes runs as built today."
+        - anchor:
+            kind: record
+            value: ADR-086
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-086 read a category in a grant, have the resolver write that category's entry from the check's answer or leave it out, read a version-2 declaration that names the tools that start an agent under new names, and take validation's refusal from the agents area's one test of the deploy's refusal, none of which is built yet; the document describes the reader and the declaration at version 1 as built today."
+        - anchor:
+            kind: record
+            value: ADR-087
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-087 point 4 bound the deploy's refusals by the agents area's one test, record each agent category's entry on the mark's fifth line and keep a copy only where that entry still holds, none of which is built yet; the document describes the deploy's mark and kept copy as built today."
+        - anchor:
+            kind: record
+            value: COR-013#7
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: the adapter's declaration of the tools that start an agent and their measured narrowing (COR-079 point 5) is not built, and its shape waits on the realising architecture record."
   - artefact: .pkit/agents/hooks.md
     read:
       - 20261107T133905Z-5a681b61.yaml
@@ -954,6 +971,15 @@ answers:
     revalidated:
       at: 2026-12-28T12:16:20Z
       outcome: updated
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-121
+          reason: "Deferred until #4201, #4202 and #4203 build the cleanup COR-084 and ADR-127 decide; the document describes the cleanup as the commands run it today: 14 days for an idle worktree, no removal by size, and no `workspace add`."
+        - anchor:
+            kind: record
+            value: COR-078
+          reason: "Deferred until #4201 and #4202 build the cleanup COR-084 and ADR-127 decide; the document describes the cleanup as the commands run it today: an absent consent reads as none, and the size limit only warns."
   - artefact: .pkit/lifecycle/README.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -1098,6 +1124,11 @@ answers:
       at: 2026-12-28T12:16:27Z
       outcome: unchanged
       unchanged-because: In config.schema.json only titles and descriptions of the `cleanup` block change; it takes the same keys and values. In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. In upgrade.py this change only adds two paragraphs printed after `Upgrade complete.`, in the upgrade that brings COR-084, on what a missing cleanup setting now means. No check, write, order or exit code of the upgrade changes. The lifecycle's states and commands stand.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-110#1
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-110 point 1 name an agent category in a grant, the one placeholder outside the fields the deploy resolves that names a category, and has the module of that category's check load the neutral modules, neither of which is built yet; the document describes the ownership module and the rule for comparing a path, which software-engineering's answer now keeps too, as built today."
   - artefact: .pkit/lifecycle/component-registry.md
     read:
       - 20261109T195651Z-606019d5.yaml
@@ -1166,6 +1197,23 @@ answers:
       at: 2026-12-28T12:16:33Z
       outcome: unchanged
       unchanged-because: In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. The component commands this page describes stand.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-087
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-087 point 4 bound the deploy's refusals by the agents area's one test, record each agent category's entry on the mark's fifth line and keep a copy only where that entry still holds, none of which is built yet; the document describes the deploy's mark and kept copy as built today."
+        - anchor:
+            kind: record
+            value: COR-001
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: install's writes into the agents overlay list the write categories' defaults it writes today, and its write of an agent category is not built yet."
+        - anchor:
+            kind: record
+            value: COR-013
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: install's writes into the agents overlay list the write categories' defaults it writes today, and its write of an agent category is not built yet."
+        - anchor:
+            kind: record
+            value: COR-017
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: install's writes into the agents overlay list the write categories' defaults it writes today, and its write of an agent category is not built yet."
   - artefact: .pkit/lifecycle/manifest.md
     read:
       - 20261109T103219Z-76953beb.yaml
@@ -1285,6 +1333,11 @@ answers:
       at: 2026-12-28T12:16:39Z
       outcome: unchanged
       unchanged-because: In config.schema.json only titles and descriptions of the `cleanup` block change; it takes the same keys and values. In upgrade.py this change only adds two paragraphs printed after `Upgrade complete.`, in the upgrade that brings COR-084, on what a missing cleanup setting now means. No check, write, order or exit code of the upgrade changes. The manifests' fields, and how the cleanup disposes of runtime files and rebuilt folders, stand.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-121
+          reason: "Deferred until #4202 builds the cleanup COR-084 and ADR-127 decide; the document describes the cleanup as the commands run it today: a `rebuilt` folder goes only with a worktree the cleanup removes, where ADR-127 point 3 lets it go alone, first, past the size limit."
   - artefact: .pkit/lifecycle/migrations.md
     read:
       - 20261110T212240Z-c6177e80.yaml
@@ -1325,6 +1378,11 @@ answers:
       at: 2026-12-28T12:16:46Z
       outcome: unchanged
       unchanged-because: In upgrade.py this change only adds two paragraphs printed after `Upgrade complete.`, in the upgrade that brings COR-084, on what a missing cleanup setting now means. No check, write, order or exit code of the upgrade changes. Which migrations run, and in what order, stands.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-065#14
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 except the agents deploy from the primitives that run no `pkit`: where a definition the deploy reads names an agent category, the backbone gives it a `pkit` of the migration runner's shape, in `.pkit/.agents-pkit/` or else in the temporary folder, or `PKIT_NO_CANDIDATES=1` where it cannot make one or cannot tell, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
   - artefact: .pkit/lifecycle/upgrade-flow.md
     read:
       - 20261109T103219Z-76953beb.yaml
@@ -1413,6 +1471,11 @@ answers:
       at: 2026-12-28T12:16:53Z
       outcome: unchanged
       unchanged-because: In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. In upgrade.py this change only adds two paragraphs printed after `Upgrade complete.`, in the upgrade that brings COR-084, on what a missing cleanup setting now means. No check, write, order or exit code of the upgrade changes. The page's ten steps stand, since the note is none of them; the CLI reference's "upgrade", which this change edits, says when it is printed.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-065
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 except the agents deploy from the primitives that run no `pkit`: where a definition the deploy reads names an agent category, the backbone gives it a `pkit` of the migration runner's shape, in `.pkit/.agents-pkit/` or else in the temporary folder, or `PKIT_NO_CANDIDATES=1` where it cannot make one or cannot tell, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
   - artefact: .pkit/permissions/README.md
     read:
       - 20261026T013021Z-befdc31c.yaml
@@ -1898,6 +1961,31 @@ answers:
       at: 2026-12-28T12:17:30Z
       outcome: unchanged
       unchanged-because: In the CLI reference's "Configuration file" only the row of `cleanup.standing-consents` changes, on what an absent entry means. The keys on rule sets stand.
+      deferred:
+        - anchor:
+            kind: path
+            value: .pkit/rule-sets/ops.md
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: path
+            value: .pkit/rules/core.md
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-051#5
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#1
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-069
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-070
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
   - artefact: .pkit/schemas/README.md
     read:
       - 20261026T013726Z-d41bac9b.yaml
@@ -2121,6 +2209,39 @@ answers:
     revalidated:
       at: 2026-12-28T12:17:43Z
       outcome: updated
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-057
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 adds to ADR-057 point 1 the agents deploy's resolver, and through it the runner, among the consumers that reach an engine through a reading command, here data-point resolution through `pkit agents candidates`, which is not built yet; the document describes the engines and their consumers as the backbone has them today."
+        - anchor:
+            kind: record
+            value: COR-048
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-050
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-051
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-064#1
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#4
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-069
+          reason: "Its `config.schema.json` lists the backbone configuration's keys, which the build extends with the delegation setting that COR-072 decides and COR-048 point 4's reading for it. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-078#10
+          reason: "Deferred until #4202 builds the cleanup COR-084 and ADR-127 decide; the document describes the cleanup as the commands run it today: the size limit is one past which the cleanup warns."
   - artefact: .pkit/skills/README.md
     read:
       - 20261026T231200Z-bee02fb0.yaml
@@ -2759,6 +2880,31 @@ answers:
       at: 2026-12-28T12:18:13Z
       outcome: unchanged
       unchanged-because: In the CLI reference's "Configuration file" only the row of `cleanup.standing-consents` changes, on what an absent entry means. In the CLI reference's "Surface" only the row of `workspace clean` changes, on when a worktree goes. The keys and commands on decision records stand.
+      deferred:
+        - anchor:
+            kind: path
+            value: .pkit/rules/core.md
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-025
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-064#6
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-065
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-067
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
   - artefact: docs/permissions/README.md
     read:
       - 20261026T013021Z-befdc31c.yaml
@@ -2886,6 +3032,35 @@ answers:
       at: 2026-12-28T12:18:19Z
       outcome: unchanged
       unchanged-because: In the CLI reference's "Surface" only the row of `workspace clean` changes, on when a worktree goes. The rows on permissions stand.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-002
+          reason: "ADR-002 now has sessions run a copy of the hook made from the installed release, bounds what it allows by the model last realized and has it ask where it cannot judge by that model, which the guide's section on how a tool call is decided does not yet say, though the guide now has a fault drop only the judgement that rests on it and the hook print an ask; #3412 builds it and rewrites that section."
+        - anchor:
+            kind: record
+            value: ADR-003
+          reason: "ADR-003 now has the hook load the decision core from a copy made from the installed release, and each permission command from the release that serves it, not from the project's tree, which the guide does not yet say; #3412 builds it and rewrites the guide's section on how a tool call is decided."
+        - anchor:
+            kind: record
+            value: ADR-005
+          reason: "ADR-005 now serves the realizing that profile activate runs from the installed release, and under a session anchor or the harness's mark has it write the activation and realize nothing that widens, which the guide does not yet say, though it now gives the hook's ask before a call that asks to leave the sandbox; #3412 builds it and rewrites the guide's section on how a tool call is decided."
+        - anchor:
+            kind: record
+            value: ADR-007
+          reason: "ADR-007 now serves setup autonomy from the installed release, and under a session anchor or the harness's mark has it and its down form stop at a step that widens, makes the hook's copy or turns the hook on or off, naming the person's terminal, which the guide does not yet say; #3412 builds it and rewrites the guide's section on how a tool call is decided."
+        - anchor:
+            kind: record
+            value: ADR-016
+          reason: "ADR-016 now has the hook run the fragment merge from the copy, under the interpreter the copy names, not from the adopter's tree, which the guide does not yet say; #3412 builds it and rewrites the guide's section on how a tool call is decided."
+        - anchor:
+            kind: record
+            value: ADR-021
+          reason: "ADR-021 now bars a capability's fragment from declaring an entry of the kind ADR-095 point 3 adds to the backbone's catalog, and has the hook run the catalog's walk from the copy, which the guide does not yet say; #3412 builds it and rewrites the guide's section on how a tool call is decided."
+        - anchor:
+            kind: record
+            value: ADR-025
+          reason: "ADR-025 now has the core ask where the bound that binds cannot be used and give a revoked grant's ask, and corrects that the hook runs outside the sandbox, from a copy of the installed release; the guide gives the interlock's ask and the naming deny, but neither of those asks, nor where the hook runs; #3412 builds it and rewrites the guide's section on how a tool call is decided."
   - artefact: docs/rules/README.md
     read:
       - 20261102T140915Z-ee6e244c.yaml
@@ -3090,6 +3265,27 @@ answers:
       at: 2026-12-28T12:18:31Z
       outcome: unchanged
       unchanged-because: In the CLI reference's "Configuration file" only the row of `cleanup.standing-consents` changes, on what an absent entry means. In backbone-files.md only the bullet on the `cleanup` key of the configuration file changes, on which kinds run unless turned off. In config.schema.json only titles and descriptions of the `cleanup` block change; it takes the same keys and values. What the page says of the configuration's schema and its check stands.
+      deferred:
+        - anchor:
+            kind: record
+            value: COR-048
+          reason: "Its rule-set section has a person accept a new rule in the change that adds it; COR-072 lets the delegate accept a rule at accept, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-050#14
+          reason: "Its rule-set section has a person accept a new rule in the change that adds it; COR-072 lets the delegate accept a rule at accept, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-051#4
+          reason: "Its rule-set section has a person accept a new rule in the change that adds it; COR-072 lets the delegate accept a rule at accept, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-051#5
+          reason: "Its rule-set section has a person accept a new rule in the change that adds it; COR-072 lets the delegate accept a rule at accept, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#1
+          reason: "Its rule-set section has a person accept a new rule in the change that adds it; COR-072 lets the delegate accept a rule at accept, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
   - artefact: docs/scratchpad/README.md
     read:
       - 20261102T232455Z-c8529620.yaml
@@ -4005,6 +4201,15 @@ answers:
       at: 2026-12-28T12:20:21Z
       outcome: unchanged
       unchanged-because: In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. In upgrade.py this change only adds two paragraphs printed after `Upgrade complete.`, in the upgrade that brings COR-084, on what a missing cleanup setting now means. No check, write, order or exit code of the upgrade changes. In the source repository `pkit upgrade` runs sync's branch, which never reaches the note.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-039#1
+          reason: "ADR-039 now serves the permission commands that report the hook's verdict or its model, realize, make the hook's copy, turn the hook on or off or name a folder from the installed release wherever the machine holds one, whatever the checkout or its pin say, and the use case's guarantee has every pkit command run in the checkout run the checkout's own code; #3412 builds it and rewrites the guarantee."
+        - anchor:
+            kind: record
+            value: ADR-059
+          reason: "ADR-059 now has route 1 run the source repository's own code for every command but the permission commands the installed release serves where the machine holds one, and the use case's guarantee has every pkit command run in the checkout run the checkout's own code; #3412 builds it and rewrites the guarantee."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/010-develop/UC-015-package-capability.md
     read:
       - 20261026T013021Z-befdc31c.yaml
@@ -5230,6 +5435,11 @@ answers:
       at: 2026-12-28T12:21:21Z
       outcome: unchanged
       unchanged-because: In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. Showing a capability's connections is another command.
+      deferred:
+        - anchor:
+            kind: record
+            value: COR-053#8
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: step 9 lists what an install plan shows today, its networked lines included, and what COR-079 adds to COR-053 point 8, the plan's naming of each data point of candidate agents with the candidate its install would write, is not built yet."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/020-set-up/UC-025-choose-role-provider.md
     read:
       - 20261026T013021Z-befdc31c.yaml
@@ -6161,6 +6371,31 @@ answers:
       at: 2026-12-28T12:22:02Z
       outcome: unchanged
       unchanged-because: In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. Accepting a record or a rule runs other commands.
+      deferred:
+        - anchor:
+            kind: path
+            value: .pkit/rules/core.md
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-051#4
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-051#5
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#1
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#3
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+        - anchor:
+            kind: record
+            value: COR-066#5
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/030-change/UC-041-keep-core-records-true.md
     read:
       - 20261026T013021Z-befdc31c.yaml
@@ -6872,6 +7107,11 @@ answers:
       at: 2026-12-28T12:22:41Z
       outcome: unchanged
       unchanged-because: In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. In upgrade.py this change only adds two paragraphs printed after `Upgrade complete.`, in the upgrade that brings COR-084, on what a missing cleanup setting now means. No check, write, order or exit code of the upgrade changes. Installing the tool and its update stand.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-063
+          reason: "ADR-063 now has the upgrade install nothing under a session anchor or the harness's mark of a process its tools start, and says an install moves, in every project, the permission commands the installed release serves and the hook's copy, and the use case installs at a terminal under the installed CLI, with no condition on a session anchor or the harness's mark; #3412 builds it and rewrites the step, its variant and its guarantee."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/050-adopt/UC-049-install-system.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -7211,6 +7451,11 @@ answers:
       at: 2026-12-28T12:22:55Z
       outcome: unchanged
       unchanged-because: In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. In upgrade.py this change only adds two paragraphs printed after `Upgrade complete.`, in the upgrade that brings COR-084, on what a missing cleanup setting now means. No check, write, order or exit code of the upgrade changes. Each step of the path stands in its order, the note coming between steps 11 and 12 and changing neither.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-065#14
+          reason: "Deferred until #4045 describes COR-079's agent point and agent category as built: ADR-124 has ADR-065 point 14 except the agents deploy from the primitives that run no `pkit`: where a definition the deploy reads names an agent category, the backbone gives it a `pkit` of the migration runner's shape, in `.pkit/.agents-pkit/` or else in the temporary folder, or `PKIT_NO_CANDIDATES=1` where it cannot make one or cannot tell, which is not built yet; the document describes the migration runner's `pkit` and the primitives of a transition's step 8 as built today."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/050-adopt/UC-052-run-at-pin.md
     read:
       - 20261025T221340Z-215a759f.yaml
@@ -7313,6 +7558,19 @@ answers:
       at: 2026-12-28T12:23:00Z
       outcome: unchanged
       unchanged-because: In cli.py this change only rewords the help of `workspace usage` and `workspace clean`, to say which kinds of removal are on for the project. No command, option or exit code changes. In upgrade.py this change only adds two paragraphs printed after `Upgrade complete.`, in the upgrade that brings COR-084, on what a missing cleanup setting now means. No check, write, order or exit code of the upgrade changes. Which release runs for a pin stands.
+      deferred:
+        - anchor:
+            kind: record
+            value: ADR-039
+          reason: "ADR-039 now serves the permission commands that report the hook's verdict or its model, realize, make the hook's copy, turn the hook on or off or name a folder from the installed release wherever the machine holds one, whatever the checkout or its pin say, and the use case's postcondition has each command in the project run at its pin; #3412 builds it and rewrites the postcondition."
+        - anchor:
+            kind: record
+            value: ADR-049
+          reason: "ADR-049 now leaves the permission commands the installed release serves (ADR-095 point 2) outside point 4's routing of every command alike, and the use case's postcondition has each command in the project run at its pin; #3412 builds it and rewrites the postcondition."
+        - anchor:
+            kind: record
+            value: ADR-064
+          reason: "ADR-064 now has a pinned project keep its version for every command but the permission commands the installed release serves, and its hook run the copy made from that release, and the use case's postcondition has each command in the project run at its pin; #3412 builds it and rewrites the postcondition."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/050-adopt/UC-053-repin-rule-set.md
     read:
       - 20261026T013021Z-befdc31c.yaml
