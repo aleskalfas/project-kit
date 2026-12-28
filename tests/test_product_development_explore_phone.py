@@ -1,6 +1,8 @@
 """product-development's sketch explorer on a phone: a sketch stands on the page as a preview, too
 small to work in, and opens large over the whole window, where its outline lies under the drawing
-as on its own page, until the person goes back to where they were.
+as on its own page, until the person goes back to where they were. There, and in its place in a wide
+window, a part picked in the outline leads to the page of its element, and the way back to the
+sketch.
 
 Read in a real browser, as `test_product_development_sketch_page_sizes` reads a sketch's own page,
 and skipped where that is."""
@@ -34,6 +36,7 @@ SIDEWAYS = Window(780, 340, True, 0.55)
 COMPUTER = Window(1400, 900, False, 1)
 
 PREVIEW, OPENS, CLOSE = ".preview .frame", ".preview button", ".large button"
+LARGE, IN_PLACE = ".large iframe", "main > div > .frame iframe"
 IS_LARGE = "() => document.querySelector('.large').open"
 FOCUSED = "() => document.activeElement.textContent"
 STANDS = "() => [location.hash, scrollY]"
@@ -68,22 +71,41 @@ class Explorer(Shown):
         return [found for each in there for found in each["result"]["value"]]
 
     def in_large(self, function: str) -> Any:
-        """What `function` gives in the sketch that is open large, told by its size."""
+        """What `function` gives in the sketch that is open large."""
+        return self.in_frame(LARGE, function)
+
+    def in_frame(self, frame: str, function: str) -> Any:
+        """What `function` gives in the first frame `frame` selects, told by its size."""
         size = self.ask(
-            "() => { const e = document.querySelector('.large iframe'); "
-            "return `${e.clientWidth} ${e.clientHeight}`; }"
+            "what => { const e = document.querySelector(what); "
+            "return `${e.clientWidth} ${e.clientHeight}`; }",
+            frame,
         )
         [found] = self.in_frames(function, f"`${{innerWidth}} ${{innerHeight}}` === '{size}'")
         return found
 
     def press_in_large(self, what: str) -> None:
         """Tap the middle of the first thing `what` selects in the sketch that is open large."""
-        x, y = self.in_large(
+        self.press_in(LARGE, what)
+
+    def press_in(self, frame: str, what: str) -> None:
+        """Tap, or click with a mouse, the middle of the first thing `what` selects in `frame`."""
+        x, y = self.in_frame(
+            frame,
             f"() => {{ const q = document.querySelector({what!r}).getBoundingClientRect(); "
-            "return [q.x + q.width / 2, q.y + q.height / 2]; }"
+            "return [q.x + q.width / 2, q.y + q.height / 2]; }",
         )
-        top = self.ask("() => document.querySelector('.large iframe').getBoundingClientRect().top")
-        self.tap(x, y + top)
+        left, top = self.ask(
+            "what => { const q = document.querySelector(what).getBoundingClientRect(); "
+            "return [q.left, q.top]; }",
+            frame,
+        )
+        (self.tap if self._window.touched else self.click)(x + left, y + top)
+
+    def click(self, x: float, y: float) -> None:
+        for kind in ("mousePressed", "mouseReleased"):
+            self._tell("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left", clickCount=1)
+        self.wait(0.3)
 
     def tap(self, x: float, y: float) -> None:
         self._tell("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y}])
@@ -281,3 +303,169 @@ def test_in_a_wide_window_a_sketch_works_in_its_place(explores: Explores) -> Non
         mobile=False,
     )
     cart.until(explorer, count)  # A window made narrow is as a phone's.
+
+
+# --- a part picked in the outline leads to the page of its element --------------------------------
+
+PAGE_BUTTON = "[data-its] + div .sketch-outline-page"
+#: The buttons that show in the outline, each by its words and its height.
+PAGE_BUTTONS = (
+    "() => [...document.querySelectorAll('.sketch-outline-page')]"
+    ".filter(e => e.offsetHeight).map(e => [e.textContent, e.offsetHeight])"
+)
+#: Picks nothing yet: marks the row of the part that shows the element of a number, and shows it.
+FIND = """() => {
+  document.querySelector('[data-its]')?.removeAttribute('data-its');
+  const row = [...document.querySelectorAll('.sketch-outline-row')].find(e => e.querySelector('small').textContent.startsWith('NUMBER'));
+  row.dataset.its = 1;
+  row.scrollIntoView({ block: 'center' });
+}"""  # noqa: E501 - a script, a step to a line
+
+
+def picks(explorer: Explorer, frame: str, number: str) -> None:
+    """Pick the part that shows the element `number` in the outline shown in `frame`."""
+    explorer.in_frame(frame, FIND.replace("NUMBER", number))
+    explorer.press_in(frame, "[data-its]")
+    explorer.in_frame(
+        frame,
+        "() => { document.querySelector('[data-its] + div').lastElementChild?"
+        ".scrollIntoView({ block: 'nearest' }); }",
+    )
+
+
+def opens_its_page(explorer: Explorer, frame: str) -> None:
+    """Press the one button the picked part shows, which a finger can hit."""
+    shown = explorer.in_frame(frame, PAGE_BUTTONS)
+    assert [words for words, _ in shown] == ["Open its page"]
+    assert shown[0][1] >= FINGER
+    explorer.press_in(frame, PAGE_BUTTON)
+    explorer.wait(0.5)
+
+
+def goes_back(explorer: Explorer) -> None:
+    explorer.ask("() => { history.back(); }")
+    explorer.wait(0.5)
+
+
+def test_large_a_picked_part_leads_to_its_page_and_the_way_back_to_the_sketch(
+    explores: Explores,
+) -> None:
+    explorer = explores(SMALL)
+    before = explorer.ask(STANDS)
+    explorer.press(OPENS)
+    for _ in range(3):  # Shown, hidden and shown again, which lists the parts anew.
+        explorer.press_in_large(BUTTON)
+    assert explorer.in_large(PAGE_BUTTONS) == []
+    picks(explorer, LARGE, "el-002")
+    opens_its_page(explorer, LARGE)
+    assert not explorer.ask(IS_LARGE)
+    assert explorer.ask(STANDS) == [f"#{cart.STAND}", 0]
+    assert explorer.ask(cart.HEADING).startswith("Coffee stand")
+    assert explorer.ask("() => document.activeElement.localName") == "main"
+
+    for _ in range(2):  # As often as the person goes there and back.
+        goes_back(explorer)
+        assert explorer.ask(IS_LARGE)
+        assert explorer.ask(STANDS)[0] == before[0]
+        goes_back(explorer)
+        assert not explorer.ask(IS_LARGE) and explorer.ask(STANDS) == before
+        explorer.ask("() => { history.go(2); }")
+        explorer.wait(0.5)
+        assert not explorer.ask(IS_LARGE)
+        assert explorer.ask(STANDS)[0] == f"#{cart.STAND}"
+    goes_back(explorer)
+    explorer.press(CLOSE)
+    explorer.wait(0.5)
+    assert not explorer.ask(IS_LARGE) and explorer.ask(STANDS) == before
+    assert explorer.messages() == []
+
+
+def test_in_a_wide_window_a_picked_part_leads_to_its_page_and_back(explores: Explores) -> None:
+    explorer = explores(COMPUTER, ".frame")
+    explorer.press_in(IN_PLACE, BUTTON)
+    picks(explorer, IN_PLACE, "el-003")
+    before = explorer.ask(STANDS)
+    opens_its_page(explorer, IN_PLACE)
+    assert explorer.ask(STANDS) == [f"#{cart.BARISTA}", 0]
+    goes_back(explorer)
+    assert explorer.ask(STANDS) == before
+    assert explorer.messages() == []
+
+
+def test_a_part_of_the_element_whose_page_is_shown_leads_to_its_top_and_back(
+    explores: Explores,
+) -> None:
+    explorer = explores(SMALL)
+    explorer.ask("at => { location.hash = at; }", cart.STAND)
+    explorer.wait(0.5)
+    explorer.ask("() => { document.querySelector('main details').open = true; }")
+    explorer.ask(
+        "() => document.querySelector('main details .preview').scrollIntoView({ block: 'center' })"
+    )
+    before = explorer.ask(STANDS)
+    assert before[1] > 0
+    explorer.press("main details .preview button")
+    explorer.press_in_large(BUTTON)
+    picks(explorer, LARGE, "el-002")
+    opens_its_page(explorer, LARGE)
+    assert not explorer.ask(IS_LARGE) and explorer.ask(STANDS) == [before[0], 0]
+    goes_back(explorer)
+    assert explorer.ask(IS_LARGE)
+    goes_back(explorer)
+    assert not explorer.ask(IS_LARGE) and explorer.ask(STANDS) == before
+
+
+def test_a_part_with_no_page_of_its_own_shows_no_button(explores: Explores, here: World) -> None:
+    saved = here.root / cart.HOME / cart.SKETCH / f"{cart.SKETCH}.html"
+    page = saved.read_text(encoding="utf-8")
+    assert 'data-element="el-004-early-customer"' in page
+    saved.write_text(page.replace('data-element="el-004-', 'data-element="el-099-'), "utf-8")
+    explorer = explores(SMALL)
+    explorer.press(OPENS)
+    explorer.press_in_large(BUTTON)
+    picks(explorer, LARGE, "el-099")
+    assert explorer.in_large(LOOK)["picked"]
+    assert explorer.in_large(PAGE_BUTTONS) == []
+    picks(explorer, LARGE, "el-003")
+    assert len(explorer.in_large(PAGE_BUTTONS)) == 1
+
+
+@pytest.mark.parametrize("window", [SMALL, COMPUTER], ids=["large", "in-place"])
+def test_a_word_from_a_sketch_leads_only_to_an_element_the_page_holds(
+    explores: Explores, window: Window
+) -> None:
+    explorer = explores(window, PREVIEW if window is SMALL else ".frame")
+    if window is SMALL:
+        explorer.press(OPENS)
+    frame = LARGE if window is SMALL else IN_PLACE
+    before = explorer.ask(STANDS)
+    # After the frame has answered, since what it tells may close it.
+    tells = "() => {{ setTimeout(() => parent.postMessage({}, '*'), 50); }}"
+    for told in (
+        "{ opens: 'el-099' }",
+        "{ opens: 'https://example.org/' }",
+        "{ opens: '#looks' }",
+        "{ opens: 'looks' }",
+        "{ opens: '__proto__' }",
+        f"{{ opens: '{cart.STAND}' }}",
+        "{ opens: ['el-002'] }",
+        "'el-002'",
+        "null",
+    ):
+        explorer.in_frame(frame, tells.format(told))
+        explorer.wait(0.2)
+        assert explorer.ask(STANDS) == before, told
+        assert explorer.ask(IS_LARGE) == (window is SMALL), told
+    explorer.in_frame(frame, tells.format("{ opens: 'el-002' }"))
+    explorer.wait(0.5)
+    assert explorer.ask(STANDS) == [f"#{cart.STAND}", 0]
+    assert explorer.messages() == []
+
+
+def test_a_sketch_opened_from_its_own_file_shows_no_button(shared: Any, here: World) -> None:
+    saved = here.root / cart.HOME / cart.SKETCH / f"{cart.SKETCH}.html"
+    shown = Shown(shared.open(saved.read_text(encoding="utf-8"), (360, 740)), SMALL)
+    shown.press(BUTTON)
+    shown.press(".sketch-outline-row")
+    assert shown.look()["picked"]
+    assert shown.ask(PAGE_BUTTONS) == []

@@ -906,7 +906,8 @@ def test_a_sketch_is_shown_as_its_file_holds_it_beside_the_version_before(
         (folder / name).read_bytes().decode("utf-8")
         for name in (f"{SKETCH}--v1.html", f"{SKETCH}.html")
     )
-    assert shown == [second, first, second]
+    for given, saved in zip(shown, [second, first, second], strict=True):
+        assert given.startswith(saved)  # What the explorer adds stands after all of it.
     held = (
         "() => [...document.querySelectorAll('iframe')].map(each => each.getAttribute('sandbox'))"
     )

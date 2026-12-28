@@ -13,10 +13,11 @@ function preview(id) {
   return h('div', { class: 'preview', style: `--ratio:${WIDE}` }, box, h('button', { type: 'button', class: 'act', 'aria-label': `Open large: ${label(id)}`, onclick: event => openLarge(id, event.currentTarget) }, 'Open large'));
 }
 
-/* a saved version of a sketch, as its file holds it, or on a phone a preview that opens it large */
+/* a saved version of a sketch, whose picked parts lead to their pages, or on a phone a preview that opens it large */
 function sketchFrame(id) {
   if (!held(data.frames, id)) return lacking('This version’s page is not in the product’s files, or cannot be read.');
-  return onPhone.matches ? preview(id) : frame(sketchTitle(id), WIDE, () => pageOf(id));
+  return onPhone.matches ? preview(id)
+    : frame(sketchTitle(id), WIDE, () => pageOf(id) + OFFERS_PAGES, made => told.set(made.contentWindow, openPicked));
 }
 
 /* a version of a sketch beside the one before it */
@@ -35,13 +36,14 @@ const tellEscape = () => addEventListener('keydown', event => { if (event.key ==
 
 function showLarge(id) {
   largeName.textContent = capital(label(id));
-  shownLarge = closed(sketchTitle(id), `${pageOf(id)}<script>(${tellEscape})()<\/script>`);
+  shownLarge = closed(sketchTitle(id), `${pageOf(id)}${OFFERS_PAGES}<script>(${tellEscape})()<\/script>`);
   large.append(shownLarge);
   large.showModal();
 }
 /* it has a place of its own in the window's history, so that the phone's way back leaves it and not the page */
 function openLarge(id, from) {
   openedFrom = from;
+  keepPlace();
   showLarge(id);
   window.history.pushState({ y: scrollY, large: id }, '');
 }
@@ -53,7 +55,11 @@ large.addEventListener('close', () => {
   if (window.history.state?.large) window.history.back();
 });
 large.querySelector('button').addEventListener('click', () => large.close());
-addEventListener('message', event => { if (shownLarge && event.source === shownLarge.contentWindow && event.data?.escape) large.close(); });
+addEventListener('message', event => {
+  if (!shownLarge || event.source !== shownLarge.contentWindow) return;
+  if (event.data?.escape) large.close();
+  else if (openPicked(event.data)) { openedFrom = main; large.close(); }    // its place in the history stays, for the way back
+});
 /* what is large follows the place in the window's history, on the way back, on the way forward and once loaded again */
 function followHistory() {
   const id = window.history.state?.large;

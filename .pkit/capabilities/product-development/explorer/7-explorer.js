@@ -54,16 +54,26 @@ function show(moved) {
   for (const each of document.querySelectorAll('.list [aria-current], .overviews [aria-current]')) each.removeAttribute('aria-current');
   const current = at && document.querySelector(`.list a[href="${CSS.escape(here)}"], .overviews a[href="${CSS.escape(here)}"]`);
   if (current) { current.setAttribute('aria-current', 'page'); current.scrollIntoView({ block: 'nearest' }); }
-  scrollTo(0, window.history.state?.y || 0);
+  toPlace();
   if (moved) main.focus({ preventScroll: true });
 }
 
 /* going back returns to where the page stood: its place is kept with the address, once scrolling rests */
 const RESTS = 200;
 window.history.scrollRestoration = 'manual';
+const keepPlace = () => window.history.replaceState({ ...window.history.state, y: scrollY }, '');
+const toPlace = () => scrollTo(0, window.history.state?.y || 0);
 let resting;
-addEventListener('scroll', () => { clearTimeout(resting); resting = setTimeout(() => window.history.replaceState({ ...window.history.state, y: scrollY }, ''), RESTS); });
+addEventListener('scroll', () => { clearTimeout(resting); resting = setTimeout(keepPlace, RESTS); });
+addEventListener('popstate', toPlace);                                 // a way back within one page changes no address
 addEventListener('hashchange', () => { clearTimeout(resting); show(true); });
+/* opens a page at its top, with a place of its own in the history even where it is the page shown now */
+function goTo(id) {
+  keepPlace();
+  if (keyOf(address()) !== id) { location.hash = id; return; }
+  window.history.pushState(null, '');
+  toPlace();
+}
 document.querySelector('[data-skip]').addEventListener('click', event => { event.preventDefault(); main.focus(); });
 onPhone.addEventListener('change', () => show(false));
 show(false);

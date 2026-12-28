@@ -5,8 +5,8 @@ const watcher = (within, comes) => new IntersectionObserver(seen => {
   for (const each of seen) if (each.isIntersecting === comes) each.target.dispatchEvent(new Event(comes ? 'near' : 'far'));
 }, { rootMargin: within });
 const watchers = [watcher(NEAR, true), watcher(FAR, false)];
-let told = new Map();                                                  // by a frame's window, what hears of its state
-addEventListener('message', event => { if (typeof event.data?.state === 'string') told.get(event.source)?.(event.data.state); });
+let told = new Map();                                                  // by a frame's window, what hears its messages
+addEventListener('message', event => told.get(event.source)?.(event.data));
 function forgetFrames() { for (const each of watchers) each.disconnect(); told = new Map(); }
 
 const pageOf = id => data.frames[id].join(data.shipped);
@@ -44,7 +44,9 @@ function viewFrame(id) {
   const box = frame(`View: ${label(id)}`, view.ratio, () => pageOf(id), made => {
     opened = made;
     let first = true;
-    told.set(made.contentWindow, now => {
+    told.set(made.contentWindow, message => {
+      const now = message?.state;
+      if (typeof now !== 'string') return;
       const late = first && picked !== null && picked !== now;         // picked before the frame was there to hear it
       first = false;
       if (late) { tell(); return; }

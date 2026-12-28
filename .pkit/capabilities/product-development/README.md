@@ -689,6 +689,7 @@ Say you wonder where the slot picker of the bike-repair product stands in all yo
 - **The views you kept.** An element's page shows them first, then those you retired, each with why, and then those nobody kept. A mark says *kept* or *retired* wherever one is named, but in the list beside the page, which only strikes a retired one through.
 - **In a list.** Each thing has its short name in bold and its code, with what more to know, where the list gives it, in a quiet line or two below. A tap anywhere on it but on another link opens its page. The views in the list beside the page stand under the element each shows: one you kept by the short name you gave it, any other by the first words of what it shows. Long words are cut in a list, and stand whole on the thing's own page.
 - **On a phone.** A sketch's box shows its drawing alone. Tap it, or "Open large", and the sketch takes the whole window, where its outline and a storyboard's steps work. "Close", Escape or the phone's way back returns you to where you were.
+- **From a part to its page.** Pick a part in a sketch's outline here, on a phone or in a wide window, and "Open its page" under its words leads to the page of the element it shows. The way back returns you to the sketch. A sketch opened from its own file has no such button.
 - **In a sketch or alone.** A view you kept is taken from its own page, and any other from the latest saved page that places it. Marks that only one scene gives its element, such as the van's shadow, stay in the sketch.
 
 ## The location's files

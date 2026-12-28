@@ -17,3 +17,6 @@ body: >
   On a phone, a sketch on the page is a preview of its drawing, and a tap
   opens it over the whole window, with its outline under the drawing rather
   than squeezed beside it.
+  A part picked in a sketch's outline on the explorer has a button, "Open
+  its page", which leads to the page of the element it shows, and the way
+  back returns to the sketch (#4185).
