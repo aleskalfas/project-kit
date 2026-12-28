@@ -67,6 +67,8 @@ def test_nothing_around_the_one_object_is_handed_on() -> None:
         {"things": STRANGER},
         {"things": [{"name": STRANGER}]},
         {"things": [{"name": "lever", "known": STRANGER, "sure": "sure"}]},
+        {"things": [{"name": "lever", "known": "seen", "sure": "sure", STRANGER: []}]},
+        {"title": None},
         {"to-the-viewer": {"any": "no", "asks": None}},
         {"to-the-viewer": {"any": True, "asks": None}},
         {"to-the-viewer": {"any": False, "asks": STRANGER}},
@@ -95,27 +97,30 @@ def test_an_answer_that_lacks_a_key_is_refused() -> None:
 
 def test_each_text_is_held_to_its_limit_and_to_one_line() -> None:
     long = "levers and\n\x1b[31m gauges " * 200
-    thing = {"name": long, "known": "seen", "sure": "guess"}
+    things = [{"name": f"{at} {long}", "known": "seen", "sure": "guess"} for at in range(40)]
     read = describing.read(
         json.dumps(
             {
                 **SEEN,
+                "title": long,
                 "visible": long,
                 "lettering": long,
                 "to-the-viewer": {"any": True, "asks": long},
-                "things": [thing] * 40,
+                "things": things,
                 "against-caption": {"fit": "fits", "why": long},
             }
         ),
         LIMITS,
     )
     texts = {
+        "title": read["title"],
         "visible": read["visible"],
         "lettering": read["lettering"],
         "asks": read["to-the-viewer"]["asks"],
         "why": read["against-caption"]["why"],
         "name": read["things"][0]["name"],
     }
+    assert texts.keys() == LIMITS.texts.keys()
     for key, text in texts.items():
         assert 0 < len(text) <= LIMITS.texts[key], key
         assert text.isprintable(), key
@@ -133,13 +138,89 @@ def test_the_form_and_its_limits_are_the_schemas_own() -> None:
     shown = form["against-looked-for"]["properties"]
     assert tuple(shown["shown"]["enum"]) == describing.SHOWN_HOW
     assert form["things"]["maxItems"] == LIMITS.things
-    assert LIMITS.texts == {
+    assert "at" in thing
+    assert thing["at"]["maxItems"] == LIMITS.points
+    assert thing["at"]["items"]["items"]["maximum"] == describing.FULL
+    limits = dict(LIMITS.texts)
+    assert limits.pop("name") <= thing["name"]["maxLength"]
+    assert limits == {
+        "title": form["title"]["maxLength"],
         "visible": form["visible"]["maxLength"],
         "lettering": form["lettering"]["anyOf"][0]["maxLength"],
         "asks": form["to-the-viewer"]["properties"]["asks"]["anyOf"][0]["maxLength"],
         "why": shown["why"]["maxLength"],
-        "name": thing["name"]["maxLength"],
     }
+
+
+def things_read(*things: dict[str, Any]) -> list[dict[str, Any]]:
+    """The things a look keeps of an answer that names these, each seen and sure where it does not
+    say."""
+    named = [{"known": "seen", "sure": "sure", **thing} for thing in things]
+    return describing.read(json.dumps({**SEEN, "things": named}), LIMITS)["things"]
+
+
+def points_read(given: object) -> list[list[int]]:
+    [thing] = things_read({"name": "Gauge", "at": given})
+    return thing["at"]
+
+
+@pytest.mark.parametrize(
+    ("given", "kept"),
+    [
+        ([[0, 1000], [1001, 500], [500, -1]], [[0, 1000]]),
+        ([[420.4, 380.6]], [[420, 381]]),
+        ([[420], [420, 380, 1], [420, "380"], [True, 380], 420, None], []),
+        ([[420, float("nan")], [float("inf"), 380]], []),
+        ([420, 380], []),
+        ("420, 380", []),
+        ({"across": 420}, []),
+        (None, []),
+        ([[1, 1], [1, 1], [2, 2]], [[1, 1], [2, 2]]),
+        ([[at, at] for at in range(9)], [[0, 0], [1, 1], [2, 2], [3, 3]]),
+    ],
+    ids=str,
+)
+def test_what_is_no_point_on_the_picture_is_dropped_and_the_rest_stands(
+    given: object, kept: list[list[int]]
+) -> None:
+    assert points_read(given) == kept
+
+
+def test_a_thing_with_no_place_told_has_none() -> None:
+    assert [thing["at"] for thing in things_read({"name": "Gauge"})] == [[]]
+
+
+def test_a_title_and_each_name_start_with_a_capital_letter() -> None:
+    assert [each["name"] for each in things_read({"name": "steam tap"})] == ["Steam tap"]
+    lower = json.dumps({**SEEN, "title": "lever machine, Milan"})
+    assert describing.read(lower, LIMITS)["title"] == "Lever machine, Milan"
+
+
+def test_no_two_things_share_a_name_and_no_guess_passes_for_what_was_seen() -> None:
+    kept = things_read(
+        {"name": "Steam tap", "at": [[100, 400]]},
+        {"name": "Gauge", "at": []},
+        {"name": "steam tap", "at": [[900, 400]]},
+        {"name": "Steam tap", "sure": "guess", "at": [[500, 500]]},
+    )
+    assert [(each["name"], each["at"]) for each in kept] == [
+        ("Steam tap", [[100, 400], [900, 400]]),
+        ("Gauge", []),
+    ]
+
+
+def test_the_viewer_is_told_every_limit_it_is_held_to(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    viewer = Viewer()
+    route_pkit(monkeypatch, pd.LIB["backbone"], viewer)
+    picture = tmp_path / "pic-001.jpg"
+    picture.write_bytes(b"a picture")
+    asked = viewing.ToLookAt(picture, "jpeg", "", "the brewing lever")
+    viewing.look(tmp_path, asked, time.monotonic() + 100, LIMITS)
+    [handed] = viewer.handed
+    assert all(f"`{key}` {most}" in handed.brief for key, most in LIMITS.texts.items())
+    assert f"points for each thing: {LIMITS.points}" in handed.brief
 
 
 # --- no description ---------------------------------------------------------------------------

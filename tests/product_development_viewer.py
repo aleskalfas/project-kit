@@ -34,11 +34,12 @@ WORDS = (
 
 #: What the viewer says of a picture that shows what was looked for.
 SEEN: dict[str, Any] = {
+    "title": "Chrome lever with a wooden handle",
     "visible": "A chrome lever with a wooden handle, close up.",
     "lettering": "SHUT THE STEAM FIRST",
     "to-the-viewer": {"any": False, "asks": None},
     "kind": "photograph",
-    "things": [{"name": "brewing lever", "known": "seen", "sure": "sure"}],
+    "things": [{"name": "Brewing lever", "known": "seen", "sure": "sure", "at": [[420, 380]]}],
     "against-caption": {"fit": "fits", "why": "The lever is the main thing."},
     "against-looked-for": {"shown": "clearly", "why": "The whole handle is in view."},
 }

@@ -134,7 +134,7 @@ def test_a_picture_is_taken_and_looked_at_and_kept_under_a_code(
 ) -> None:
     done = look(here, pictures=[wanted()])
     assert done.code == 0, done.err
-    for said in ("pic-001: what was looked for is shown clearly", "brewing lever (seen, sure)"):
+    for said in ("pic-001: what was looked for is shown clearly", "Brewing lever (seen, sure)"):
         assert said in done.out
     assert "visible: A chrome lever with a wooden handle" in done.out
     assert "it fits its caption" in done.out

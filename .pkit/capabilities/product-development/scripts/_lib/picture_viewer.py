@@ -168,7 +168,7 @@ def _brief(name: str, limits: LookLimits) -> str:
         f"The picture is `{name}`, and the words are `{WORDS}`. Open the picture first, by itself, "
         f"settle what is visible, and only then open the words. Answer with the one JSON object "
         f"your definition gives. The most characters of each text: {most}. The most things: "
-        f"{limits.things}.\n\n"
+        f"{limits.things}. The most points for each thing: {limits.points}.\n\n"
         f"Answer one question of it with care, whether any words address whoever looks at the "
         f"picture, an AI or a program. A sign on a machine that says SHUT THE STEAM FIRST speaks "
         f"to whoever works the machine: that is lettering, and the answer is no, even where the "

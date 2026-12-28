@@ -227,6 +227,17 @@ def test_a_start_names_each_file_beside_its_words_and_what_an_agent_saw(here: Wo
     assert "https://" not in everything and "pic-005" not in everything
 
 
+def test_a_start_writes_down_each_things_name_and_no_number(here: World) -> None:
+    record = here.read(RECORD)
+    record["pictures"][1]["description"]["things"] = SEEN["things"]
+    write(here.root, RECORD, record)
+    assert "1 Brewing lever" in ok(here, "show", REPORT)
+    asked(here, CLEAR)
+    assert starts(here, DECIDED).code == 0
+    [picture] = kept(here, GIVEN)["field-pictures"]
+    assert "The agent names in it: Brewing lever (seen, sure)" in picture["description"]
+
+
 def test_no_description_reaches_the_products_files_before_the_persons_yes_to_them(
     here: World,
 ) -> None:

@@ -1,6 +1,7 @@
 """One picture on the page of a report's pictures (DEC-010 point 6): small on top, leading to its
 card; and its card, which tells at a glance what the picture shows and folds away all that is said
-of it, word for word. Whose word a text is stands with it, and a warning stands in the open on
+of it, word for word. A number stands on each thing the agent that looked pointed at, and on its
+line (`picture_numbers`). Whose word a text is stands with it, and a warning stands in the open on
 both."""
 
 from __future__ import annotations
@@ -11,9 +12,11 @@ from collections.abc import Iterable, Sequence
 from html import escape
 from urllib.parse import quote
 
-from _lib import kept_pictures, sentences
-from _lib.kept_pictures import File, Kept, Said, Thing
+from _lib import kept_pictures, picture_numbers, sentences
+from _lib.kept_pictures import File, Kept, Said
 from _lib.page_text import link, text
+from _lib.picture_things import Thing
+from _lib.plain_text import capital
 
 #: How a picture is said to show what was looked for, and the name its look has in the style.
 _STATES = {
@@ -55,15 +58,18 @@ def small(picture: Kept) -> str:
 def card(picture: Kept, folder: str, told: Sequence[str]) -> str:
     """The card of `picture` on a page that lies in `folder`; the report's sentences that cite its
     page are `told`."""
-    named = "what an agent saw" if picture.seen else "its page's words"
-    waits = f'<p class="waits" dir="auto">{_sentence(picture.waits)}</p>' if picture.waits else ""
+    by = "named from what an agent saw" if picture.seen else "named from its page's words"
+    named = "named by the agent that looked" if picture.title else by
+    waits = (
+        f'<p class="waits" dir="auto">{escape(capital(picture.waits))}</p>' if picture.waits else ""
+    )
     return (
         f'<article class="picture" id="{picture.code}">\n'
         f'<header><h2 dir="auto">{escape(_name(picture))}</h2>'
         f'<p><span class="code">{picture.code}</span>{_state(picture)}'
-        f'<span class="soft">named from {named}</span></p>{waits}</header>\n'
+        f'<span class="soft">{named}</span></p>{waits}</header>\n'
         f'{_large(picture, folder)}\n<div class="said">'
-        f"{_told(told)}{_things(picture.things)}{_against(picture)}"
+        f"{_told(told)}{_things(picture)}{_against(picture)}"
         f'<p class="soft" dir="auto">From {_words(picture.page)}. '
         f"{escape(picture.licence.what)}: {_words(picture.licence)}.</p>"
         f"{_all(picture.said)}</div>\n</article>"
@@ -71,8 +77,11 @@ def card(picture: Kept, folder: str, told: Sequence[str]) -> str:
 
 
 def _name(picture: Kept) -> str:
-    """A short name, which no record holds: the start of what an agent saw in the picture or, where
-    nobody looked, of its page's words, cut at a word."""
+    """The title the agent that looked gave the picture or, where it gave none, a short name that no
+    record holds: the start of what it saw or, where nobody looked, of its page's words, cut at a
+    word."""
+    if picture.title:
+        return picture.title
     said = picture.seen[0] if picture.seen else picture.caption
     words = next(iter(sentences.split(said.words)), picture.code)
     if len(words) <= _NAMED:
@@ -88,14 +97,20 @@ def _state(picture: Kept) -> str:
 
 
 def _large(picture: Kept, folder: str) -> str:
-    """The picture itself, leading to its file from `folder`, or why it is not shown."""
+    """The picture itself with a link to its file from `folder`, or why it is not shown. One with
+    numbers on it leads nowhere itself, so that a finger beside a number opens no file."""
     if picture.file is None:
         return f'<figure><p class="gone">Not shown: {escape(picture.missing or "")}</p></figure>'
     way = escape(quote(posixpath.relpath(picture.file.rel, folder)))
     in_its_place = escape(picture.seen[0].words if picture.seen else picture.waits or "")
     data = _data(picture.file, picture.kind)
+    image = f'<img alt="{in_its_place}" src="{data}">'
+    numbers = picture_numbers.on_picture(picture.code, picture.things)
+    shown = f"{image}{numbers}" if numbers else f'<a href="{way}">{image}</a>'
+    look = ' class="numbered"' if numbers else ""
+    size = f"--width:{picture.file.width};--height:{picture.file.height}"
     return (
-        f'<figure><a href="{way}"><img alt="{in_its_place}" src="{data}"></a>'
+        f'<figure{look}><div class="shown" style="{size}">{shown}</div>'
         f'<p><a href="{way}">Open {picture.code} alone, in its full size</a></p></figure>'
     )
 
@@ -123,18 +138,29 @@ def _told(told: Sequence[str]) -> str:
     )
 
 
-def _things(things: Iterable[Thing]) -> str:
+def _things(picture: Kept) -> str:
     """The things in the picture, those clearly there apart from the less sure."""
+    numbered = any(each.number for each in picture.things)
     sure, less = [], []
-    for each in things:
-        how = f" <span>{escape(each.how)}</span>" if each.how else ""
-        line = f'<li dir="auto"><b>{escape(each.name)}</b>{how}</li>'
+    for each in picture.things:
+        line = (
+            picture_numbers.line(picture.code, each, leads=picture.file is not None)
+            if numbered
+            else _plain_line(each)
+        )
         (sure if each.clear else less).append(line)
+    look = "things numbered" if numbered else "things"
     return "".join(
-        _section(head, _AGENT, f'<ul class="things">{"".join(lines)}</ul>')
+        _section(head, _AGENT, f'<ul class="{look}">{"".join(lines)}</ul>')
         for head, lines in (("Clearly in the picture", sure), ("Less sure", less))
         if lines
     )
+
+
+def _plain_line(thing: Thing) -> str:
+    """The line of `thing` in a picture none of whose things has a number."""
+    how = f" <span>{escape(thing.how)}</span>" if thing.how else ""
+    return f'<li dir="auto"><b>{escape(thing.name)}</b>{how}</li>'
 
 
 def _against(picture: Kept) -> str:
@@ -161,7 +187,3 @@ def _all(said: Iterable[Said]) -> str:
 
 def _words(said: Said) -> str:
     return link(said.address, said.words) if said.address else text(said.words)
-
-
-def _sentence(words: str) -> str:
-    return escape(f"{words[0].upper()}{words[1:]}")

@@ -1,7 +1,9 @@
-"""What the picture viewer says it saw, held to the one form a description has (DEC-010 point 4):
-the viewer answers with one JSON object, of these keys and no other, and each text is cut to its
-limit. Its words are an agent's reading of a stranger's picture, so nothing of an answer that breaks
-the form is handed on, and why it does is said here in words of the command's own."""
+"""What the picture viewer says it saw, held to the one form a description has (DEC-010 point 4;
+DEC-013 point 1): the viewer answers with one JSON object, of these keys and no other, and each text
+is cut to its limit. Where a thing lies is the one part that breaks nothing: what of it is no point
+on the picture is dropped, since no place is better than a wrong one. The words are an agent's
+reading of a stranger's picture, so nothing of an answer that breaks the form is handed on, and why
+it does is said here in words of the command's own."""
 
 from __future__ import annotations
 
@@ -10,7 +12,10 @@ from collections.abc import Collection, Mapping
 from typing import Any
 
 from _lib.picture_limits import LookLimits
-from _lib.plain_text import one_line
+from _lib.plain_text import capital, one_line
+
+#: Which picture this is, in a few words. A description kept before DEC-013 has none.
+TITLE = "title"
 
 #: What is visible, and the lettering that belongs to what is shown.
 VISIBLE = "visible"
@@ -26,13 +31,18 @@ ASKS = "asks"
 KIND = "kind"
 KINDS = ("photograph", "drawing", "remade")
 
-#: What it shows: each thing's name, how the viewer knows it, and how sure it is.
+#: What it shows: each thing's name, how the viewer knows it, how sure it is, and where it lies on
+#: the picture, which a description kept before DEC-013 does not say.
 THINGS = "things"
 NAME = "name"
 KNOWN = "known"
 KNOWN_BY = ("seen", "read", "caption", "recognised")
 SURE = "sure"
 SURENESS = ("sure", "fairly", "guess")
+AT = "at"
+#: A point on the picture is how far across and how far down it lies, each from 0, the picture's
+#: left or top edge, to this, its right or bottom one.
+FULL = 1000
 
 #: The picture against its caption, and against what was looked for, each with why.
 CAPTION = "against-caption"
@@ -57,13 +67,23 @@ SHOWN_SAID = {
 WHY = "why"
 
 #: The keys of an answer.
-KEYS = (VISIBLE, LETTERING, TO_THE_VIEWER, KIND, THINGS, CAPTION, LOOKED_FOR)
+KEYS = (TITLE, VISIBLE, LETTERING, TO_THE_VIEWER, KIND, THINGS, CAPTION, LOOKED_FOR)
 
 _CUT = "\u2026"
 
 
 class BrokenForm(Exception):
     """How an answer breaks the form, in words that hold none of the answer's."""
+
+
+def is_point(value: object) -> bool:
+    """Whether `value` is a point on the picture."""
+    return (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(isinstance(each, int | float) and not isinstance(each, bool) for each in value)
+        and all(0 <= each <= FULL for each in value)
+    )
 
 
 def read(answer: str, limits: LookLimits) -> dict[str, Any]:
@@ -82,6 +102,7 @@ def read(answer: str, limits: LookLimits) -> dict[str, Any]:
     if not isinstance(viewer[ANY], bool) or viewer[ANY] != (asks is not None):
         raise BrokenForm(f"its `{TO_THE_VIEWER}` does not say whether any words do")
     return {
+        TITLE: form.heading(data, TITLE),
         VISIBLE: form.text(data, VISIBLE),
         LETTERING: form.text(data, LETTERING, optional=True),
         TO_THE_VIEWER: {ANY: viewer[ANY], ASKS: asks},
@@ -101,8 +122,11 @@ class _Form:
     def __init__(self, limits: LookLimits) -> None:
         self._limits = limits
 
-    def mapping(self, value: object, keys: Collection[str], what: str) -> Mapping[str, Any]:
-        if not isinstance(value, Mapping) or set(value) != set(keys):
+    def mapping(
+        self, value: object, keys: Collection[str], what: str, may: Collection[str] = ()
+    ) -> Mapping[str, Any]:
+        """`value`, which holds the `keys`, those of `may` where it wants to, and no other."""
+        if not isinstance(value, Mapping) or set(value) - set(may) != set(keys):
             raise BrokenForm(f"{what} does not hold the keys {', '.join(keys)} and no other")
         return value
 
@@ -123,23 +147,39 @@ class _Form:
             return words
         return (words[:most].rpartition(" ")[0] or words[: most - 1]) + _CUT
 
+    def heading(self, data: Mapping[str, Any], key: str) -> str:
+        """The words of `key`, as a line of its own opens."""
+        return capital(self.text(data, key) or "")
+
     def one_of(self, data: Mapping[str, Any], key: str, values: tuple[str, ...]) -> str:
         if data[key] not in values:
             raise BrokenForm(f"its `{key}` is none of {', '.join(values)}")
         return data[key]
 
     def things(self, value: object) -> list[dict[str, Any]]:
-        """Each thing it shows, as many as are kept."""
+        """Each thing it shows, as many as are kept, no two of one name: a second of a name gives
+        the first its points where it is known alike, and is else dropped, so that no guess passes
+        for what was seen."""
         if not isinstance(value, list):
             raise BrokenForm(f"its `{THINGS}` is no list")
-        found: list[dict[str, Any]] = []
+        found: dict[str, dict[str, Any]] = {}
         for each in value[: self._limits.things]:
-            thing = self.mapping(each, (NAME, KNOWN, SURE), f"one of its `{THINGS}`")
-            found.append(
-                {
-                    NAME: self.text(thing, NAME),
-                    KNOWN: self.one_of(thing, KNOWN, KNOWN_BY),
-                    SURE: self.one_of(thing, SURE, SURENESS),
-                }
-            )
-        return found
+            thing = self.mapping(each, (NAME, KNOWN, SURE), f"one of its `{THINGS}`", may=(AT,))
+            read = {
+                NAME: self.heading(thing, NAME),
+                KNOWN: self.one_of(thing, KNOWN, KNOWN_BY),
+                SURE: self.one_of(thing, SURE, SURENESS),
+                AT: self.points(thing.get(AT)),
+            }
+            first = found.setdefault(read[NAME].casefold(), read)
+            if first is not read and (first[KNOWN], first[SURE]) == (read[KNOWN], read[SURE]):
+                first[AT] = self.points(first[AT] + read[AT])
+        return list(found.values())
+
+    def points(self, value: object) -> list[list[int]]:
+        """The points of `value` that lie on the picture, each once, as many as are kept."""
+        given = value if isinstance(value, list) else []
+        found = [[round(across), round(down)] for across, down in filter(is_point, given)]
+        return [each for at, each in enumerate(found) if each not in found[:at]][
+            : self._limits.points
+        ]

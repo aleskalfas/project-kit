@@ -63,12 +63,15 @@ look:
   # small seldom shows a control.
   small-side: 250
 
-# The most characters of each text of a description, and the most things it names. A longer text is
-# cut.
+# The most characters of each text of a description, the most things it names, and the most points it
+# gives for one. A longer text is cut. A record written before descriptions had a title may hold a
+# longer name, so the record's schema allows one.
 description:
+  title: 60
   visible: 700
   lettering: 400
   asks: 200
   why: 250
-  name: 80
+  name: 60
   things: 12
+  points: 4
