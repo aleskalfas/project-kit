@@ -29,7 +29,7 @@ Say a photo of a 1950s café bar shows a lever, a gauge and two taps. The page s
 
 ### 2. Numbers on the page
 
-- **Each thing with a place has a number,** on the picture and on its line, and a tap on one leads to the other. A thing without a place has a line and no number.
+- **Each thing with a place has a number,** beside the picture and on its line, and a tap on one leads to the other. A thin line leads from the number to each place, so no number covers what the picture shows, and the person can hide them all. A thing without a place has a line and no number.
 - **The guide has the same numbers,** so the person can say "number 2". What is then written down is the thing's name, since a number is worked out each time and never stored.
 - **What the viewer only guessed, or took from the caption,** looks different from what it saw clearly, on the picture as on its line.
 
