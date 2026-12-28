@@ -30,6 +30,7 @@ pkit:
         - COR-061
         - COR-064
         - COR-070
+        - COR-072
         - ADR-004
         - ADR-016
         - ADR-019
@@ -2482,7 +2483,9 @@ pkit pm answer-question <artefact> <answer> [--by NAME] [--dry-run]
 
 **Your delegate may decide them.** You may name one agent, such as the project manager, to decide in your place the answers no change owes ([COR-064](../../decisions/core/COR-064-answer-delegate.md)).
 
-- **Naming and withdrawing.** Name it in the friction key of the backbone configuration (COR-064 point 2). The CLI reference's ["Configuration file"](../../cli/README.md#configuration-file) <!-- unanchored: named as the section that gives the key, whose meaning rests on COR-064, which the page anchors --> names the key. It counts once the default branch holds it. Telling it to stop stops it in that session, and removing the name stops it everywhere.
+- **Naming and withdrawing.** Name it in the `delegation` setting of the backbone configuration, as `declaration.delegate`, with the `level` at `answer` for the project or for an area of its files ([COR-072](../../decisions/core/COR-072-delegation-levels.md)). The CLI reference's ["Configuration file"](../../cli/README.md#configuration-file) <!-- unanchored: named as the section that gives the key, whose meaning rests on COR-072, which the page anchors --> gives the setting. It counts once the default branch holds it. Telling the delegate to stop stops it in that session, and removing the name, or lowering the level to `ask`, stops it everywhere.
+- **Which files.** `pkit delegation levels <file>` says whether the delegate decides an answer on a file.
+- **Once on each machine,** the delegate stops first and shows you what the setting hands on, by `pkit delegation words`. A later run decides.
 - **Which proposals.** A proposal is the delegate's to decide only where the capability that owns its type hands its answers on. A capability whose record keeps them for a person keeps them for you.
 - **How it decides.** It reads every word of each proposal, judges it from what the files hold, and accepts, rewords or refuses it. It never changes a proposal's outcome or its diff.
 - **What stays yours.** An answer it drafted, a question a fixer held, one only an account could settle, and everything else you decide, such as a merge. It decides nothing where the project chose no reviewer of the answers.

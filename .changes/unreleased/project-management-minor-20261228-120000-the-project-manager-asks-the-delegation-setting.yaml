@@ -1,0 +1,13 @@
+component: project-management
+kind: minor
+custom:
+  category: Changed
+requires_backbone: release
+body: >
+  The project manager decides an answer in your place only where the delegation
+  setting hands it that answer (COR-072, #3417). It asks `pkit delegation
+  levels` with the files the answers are on, in place of reading
+  `friction.delegate` itself. It runs `pkit delegation words` first: on each
+  machine, the first run shows you what the setting hands on, and decides
+  nothing. Its definition declares that it reads COR-072. It needs the backbone
+  this release ships, whose upgrade moves the delegate's name into the setting.
