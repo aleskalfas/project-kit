@@ -63,6 +63,8 @@ pkit:
         - "ADR-118#2"
         - "ADR-122#1"
         - ADR-123
+        - "ADR-125#1"
+        - "ADR-125#2"
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -260,6 +262,8 @@ A command that starts an agent nobody can answer during its run never calls a ha
 - **A registered command.** The adapter registers it in its package's `commands:` tree, under the one reference `run-agent`. The backbone finds it through its one lookup of that tree ([the lifecycle reference's manifest schema, "How a registered command is run"](../lifecycle/manifest.md#how-a-registered-command-is-run)). A capability's command of that name is no runner.
 - **Run once for each run.** Each call starts one agent, so a runner is not idempotent. The backbone runs it under the agent-run policy that the manifest schema states, with no arguments and the request on standard input.
 - **Where it runs:** from the project's root. A confined run's runner, and a run's in a reviewer's clone, is the one its clone registers, run from the clone's root. Where an unconfined run's folder is a project's root, its runner is the one that project registers, run from that folder. So a run in a clone at a commit gets the runner that commit registers.
+- **Without the lock of the run command's caller.** The command that asks for a run may pass the backbone's run command a lock. The run command holds the lock until the command ends ([the CLI reference, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). No key of the request names the lock, and the runner does not inherit it. So a runner or a harness that outlives the run command holds no lock.
+  - **Until the register of a clone's runs is built,** no `pkit` command passes a lock or keeps the boot that `pkit recorded-process boot` gives.
 - **One runner for a project.** Where no registered adapter registers one, the run is refused, and the command that asked starts no agent and says why. Where more than one does, the run is refused too, until a record says how a project names its harness.
 
 **The request** is one JSON document on standard input: `schema_version` (`1`), `agent`, `brief`, `limit_seconds` and `effort`, a level or `null`. A runner refuses a request with any other key, rather than run it without that key. So a runner that does not know the confined form refuses it.
