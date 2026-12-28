@@ -6,23 +6,23 @@ date: 2026-12-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 design-brief: true
 nothing-to-carry-out:
-  "8": "It names what stays as it is and commits nothing to build."
+  "8": "It names what is left out and commits nothing to build."
 ---
 
 **In plain terms:** product-development's commands help a person shape a product. The code they share is 200 files in one folder, and the looks of its pages lie in others. This work sorts it all into folders by what it is for, with folders inside them. It is for whoever builds or reviews the capability. Nothing changes for the person who uses it.
 
-![Eight boxes in a stack, each using only those below it: pages on top, the last in the order, then across, sketches, real_use, pictures, research and records, and common, the first, at the bottom. Beside five of them stand the names of the folders inside.](ADR-129-product-development-folders-system.svg)
+![Eight boxes in a stack, each using only those below it: pages on top, the last in the order, then across, sketches, real_use, pictures, research and records, and common, the first, at the bottom. Beside six of them stand the names of the folders inside.](ADR-129-product-development-folders-system.svg)
 
 Blue marks the pages, whose place matters most (point 3).
 
 - **Eight main folders in one order,** each using only itself and those before it, so a change to a page cannot break how a sketch is saved.
 - **Folders inside them, by what each group of files does,** such as asking for a sketch or saving it. They are for finding things: they may need each other, except in `pages/`.
 - **Code that joins two parts lies in the later folder,** so no two main folders need each other.
-- **A page's code lies in `pages/`, last,** since pages show things from every other folder.
+- **A page's code lies in `pages/`, last,** since pages show things from every other folder. It only draws, so a page can be drawn anew elsewhere.
 - **A page's style lies beside its code,** and so does whatever else one part alone reads, so both are found together.
 - **Files keep their names, and commands their place,** so each is found as today.
 - **A test holds the order,** since a habit fades.
-- **Two steps,** nine repairs and then one move, so a fault is easy to place.
+- **Two steps,** eleven repairs and then one move, so a fault is easy to place.
 
 Accepted by the person alone ([software-engineering:DEC-020] point 5).
 
@@ -32,8 +32,6 @@ A *module* is one file of code, and it *uses* another when it calls on it. Two t
 
 - **One part lies in several places.** Pictures have their code in one folder, the look of their page in a second and their limits, such as the largest size, in a third.
 - **Nothing says what may use what.** So basic parts already lean on later ones: the code that saves any record knows every check there is.
-
-No accepted record asks for one flat folder.
 
 ## Decision
 
@@ -58,7 +56,7 @@ Say the page of real use should tell when a café's espresso machine was last re
 | `pictures/` | finding a picture, looking at it, and its rights | `taking/`, `looking/` |
 | `real_use/` | places where things are used, and the models found there | `places/`, `models/` |
 | `sketches/` | asking for a sketch, checking and saving it, and the drawings kept from it | `requests/`, `saving/`, `kept_views/`, `checks/`, `opening/` |
-| `across/` | what is not about sketches yet needs them, such as the full check | |
+| `across/` | what is not about sketches alone yet needs them, such as the full check and the explorer's data | `explorer/` |
 | `pages/` | each page a person opens | `base/`, `blocks/`, `pictures/`, `places/`, `explorer/` |
 
 **Inside a main folder,** files that do one job together get a folder, and what the whole part needs lies directly in it. Inner folders may use each other, as shaping and elements do. Only `pages/` holds an order inside too.
@@ -79,9 +77,9 @@ Chosen over letting two folders use each other, where a change to either may bre
 
 `pages/` holds ADR-128's three layers: `base/`, `blocks/` and a folder for each page. A page never uses another page's folder. A saved sketch's page is part of the sketch, so its code stays in `sketches/`.
 
-Chosen over a page beside its subject. The page of pictures says what a lever was for in a café, and the page of real use shows pictures, so `pictures/` and `real_use/` would need each other.
+**A page only draws.** It reads none of the person's files and works out nothing about the product.
 
-One page that leads through all the others, an open idea, would be one more folder here.
+Chosen over a page beside its subject. The page of pictures says what a lever was for in a café, and the page of real use shows pictures, so `pictures/` and `real_use/` would need each other.
 
 ### 4. What belongs together lies together
 
@@ -99,13 +97,13 @@ Chosen over folders of the same names beside the code, which keep each part in t
 
 ### 6. A test holds the order
 
-It reads what each module uses. It fails where one uses a later main folder or another page's, lies in no folder, or shares a name. The commands may use every folder.
+It reads what each module uses. It fails where one uses a later main folder or another page's, lies in no folder, or shares a name, and where a page reads the person's files. The commands may use every folder.
 
-Chosen over a written rule alone, which nobody notices breaking, and over a list of forbidden uses, which somebody must keep.
+Chosen over a written rule alone, which nobody notices breaking.
 
 ### 7. Two steps
 
-1. **Nine repairs, nothing moved yet.** Each turns round a wrong use. Today the code that saves a record starts the full check itself. After its repair, the command hands it the check, and nothing is saved without one.
+1. **Eleven repairs, nothing moved yet.** Most turn round a wrong use. Today the code that saves a record starts the full check itself. After its repair, the command hands it the check, and nothing is saved without one.
 2. **One move,** by a small program that changes only the lines naming a module or a file.
 
 Both wait until the changes already open to these files have landed.
@@ -116,6 +114,7 @@ Chosen over one folder at a time, which edits the same lines again and again, an
 
 - **What the code does.** No large file is split, and no page changes.
 - **Other capabilities,** which keep one flat folder.
+- **A hub or menu.** pkit will offer a shared one later, for which these pages are rewritten.
 
 ## Rationale
 
@@ -128,6 +127,7 @@ Chosen over one folder at a time, which edits the same lines again and again, an
 ## Implications
 
 - **It lands no earlier than ADR-128,** whose folders it moves.
+- **No accepted record asks for one flat folder.**
 - **It edits one accepted record, ADR-128,** whose design stands: its three layers, its names of styles, how a page's style reaches the base, and its steps. Only where files lie changes, in its Implications, each with *(refinement per ADR-129)*:
   - "Where the parts live" says: the base's module and style lie in `pages/base/`, each subject block's module and style in `pages/blocks/`, and each page's own in that page's folder, the explorer's among them. A saved sketch's style, `page.css`, stays as it is and lies in `sketches/saving/`.
   - The bullet on point 5 says that `sketch_view_names.py` lies in `sketches/checks/`, in place of "where it stands".
@@ -137,8 +137,9 @@ Chosen over one folder at a time, which edits the same lines again and again, an
 - **What lies where, beyond the table:**
   - What the check finds broken in a record lies with that record, as `sketch_request_checks.py` in `requests/`, `kept_view_checks.py` in `kept_views/` and `sketch_saved_checks.py` in `saving/`. The folder `sketches/checks/` holds one job, judging a page a sketcher hands in, and `opening/` opens that page in a browser.
   - `pictures/taking/` gets a picture from the web, and `pictures/looking/` has an agent look at it. The limits of both lie directly in `pictures/`.
+  - `across/explorer/` collects what the explorer shows and hands it over as one document: `explorer_document.py`, `explorer_sketches.py`, `explorer_history.py`, `explorer_views.py`, `explorer_names.py` and `explorer_frames.py`. It lies in `across/`, since it also tells what needs a look anywhere. The small page a view plays in is of a sketch's kind, so it is made here and handed over with the rest. Only `explorer_page.py` and `explorer_parts.py`, which draw, lie in `pages/explorer/`.
   - A new kind of record adds its name and its place in `common/`, so such a change always edits `ids.py` and `layout.py`.
-- **The nine repairs,** each with what settles it:
+- **The eleven repairs,** each with what settles it:
   - *Saving a record knows the full check.* What a command runs with, `Context`, gains the check as a field that is required and has no default. So a command that lacks it fails as it starts, and no write skips the check, as none can today. A new module in `across/` starts each command and hands the check in. This is the widest repair: it changes the last line of every command but the check's own. It also changes `models_draft.py` and `place_draft.py`, which hold a draft to the check with no context today, and the two test files that build a context by hand, `product_development_world.py` and `test_product_development_check.py`. A test shows that a write without the check is refused.
   - *Saving a record knows the readable copy of a report.* That half moves to the copies in `research/`, and the half for shaping stays in `records/`.
   - *A fingerprint, which tells that a record changed, knows kept drawings.* What it covers of one moves beside what it covers of the other records.
@@ -148,7 +149,10 @@ Chosen over one folder at a time, which edits the same lines again and again, an
   - *Three modules take the helpers that tidy a line of text from the copies of reports.* They move to `common/`, beside the counting one.
   - *The lines on an element list its sketch requests.* Those lines move to `sketches/`, and the command that shows an element puts them in the same place.
   - *The copies of reports take one name from the pictures.* It moves to `research/`, beside the other names of what a report keeps.
-- **Inside `pages/`** the order is `base/`, then `blocks/`, then the pages, and the test holds it. The module that writes any page to the computer and opens it lies directly in `pages/`. A page that led through all the others would be the only one that may use another page's folder.
+  - *What collects for the explorer takes a script, `relay.js`, through the explorer's page.* `explorer_frames.py`, the only one that uses the script, reads it itself, and the move lays the script beside it.
+  - *Two pages work something out.* Which sentences of a report cite a picture's page moves from `pictures_page.py` to `kept_pictures.py`, and which ties between models stand moves from `model_section.py` to `field_models.py`. The command of the page of real use asks `things_at_places.py` which pictures to collect, no longer the page.
+- **Inside `pages/`** the order is `base/`, then `blocks/`, then the pages, and the test holds it. The module that writes any page to the computer and opens it, `person_page.py`, lies directly in `pages/`.
+- **That a page only draws** is tested in two ways. No module in `pages/` but `person_page.py` may use `model.py`, which reads the person's files, or `acting.py`, which knows where they lie. And each page is drawn from samples once more after the files its data came from are gone, and must be the same. Neither test sees a page work something out, so a reviewer judges that.
 - **A file read by its place** is found from the module beside it, never by counting folders upwards.
   - A page reads its own style from beside itself and hands the text to the base. Today it gives the base a path from the capability's top.
   - The base reads all of `blocks/` without knowing any block's name. The test reads only what modules use, so it does not see this exception, and a comment beside that line names point 4.

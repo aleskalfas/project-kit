@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 778" role="img" aria-labelledby="name">
-  <title id="name">Eight main folders as boxes in a stack. Each may use those below it, never one above: pages, the last in the order, then across, sketches, real_use, pictures, research, records, and common, the first. Beside a box stand the names of its inner folders: five in pages, five in sketches, and two each in real_use, pictures and records.</title>
+  <title id="name">Eight main folders as boxes in a stack. Each may use those below it, never one above: pages, the last in the order, then across, sketches, real_use, pictures, research, records, and common, the first. Beside a box stand the names of its inner folders: five in pages, one in across, five in sketches, and two each in real_use, pictures and records.</title>
   <style>
     text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
     .name { font-size: 18px; font-weight: 600; fill: #16191f; }
@@ -28,7 +28,8 @@
 
   <rect class="box" x="15" y="134" width="350" height="64" rx="8"/>
   <text class="name" x="190" y="161">across</text>
-  <text x="190" y="184">not about sketches, yet needs them</text>
+  <text x="190" y="184">not about sketches alone, yet needs them</text>
+  <text class="inner" x="385" y="172">explorer</text>
   <line class="line" x1="190" y1="198" x2="190" y2="224"/>
   <text x="228" y="217">may use</text>
 
