@@ -58,7 +58,7 @@ look:
   late-seconds: 10
   # What one cost at most where it was tried, in US cents, from which the highest cost is worked out
   # that the person is told before their yes.
-  cents: 8
+  cents: 11
   # The longer side, in pixels, up to which the researcher is told a picture's size, since one so
   # small seldom shows a control.
   small-side: 250

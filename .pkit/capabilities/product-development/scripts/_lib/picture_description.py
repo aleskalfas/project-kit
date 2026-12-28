@@ -1,14 +1,16 @@
 """What the picture viewer says it saw, held to the one form a description has (DEC-010 point 4;
 DEC-013 point 1): the viewer answers with one JSON object, of these keys and no other, and each text
 is cut to its limit. Where a thing lies is the one part that breaks nothing: what of it is no point
-on the picture is dropped, since no place is better than a wrong one. The words are an agent's
-reading of a stranger's picture, so nothing of an answer that breaks the form is handed on, and why
-it does is said here in words of the command's own."""
+on the picture is dropped, since no place is better than a wrong one. It is also the one part a
+description holds otherwise than the answer: the viewer saw the picture in the middle of a square as
+wide as its longer side, and gives each point in shares of that square, from 0 to 1. The words are
+an agent's reading of a stranger's picture, so nothing of an answer that breaks the form is handed
+on, and why it does is said here in words of the command's own."""
 
 from __future__ import annotations
 
 import json
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from _lib.picture_limits import LookLimits
@@ -40,8 +42,8 @@ KNOWN_BY = ("seen", "read", "caption", "recognised")
 SURE = "sure"
 SURENESS = ("sure", "fairly", "guess")
 AT = "at"
-#: A point on the picture is how far across and how far down it lies, each from 0, the picture's
-#: left or top edge, to this, its right or bottom one.
+#: A point on the picture, as a description holds it, is how far across and how far down it
+#: lies, each from 0, the picture's left or top edge, to this, its right or bottom one.
 FULL = 1000
 
 #: The picture against its caption, and against what was looked for, each with why.
@@ -77,19 +79,24 @@ class BrokenForm(Exception):
 
 
 def is_point(value: object) -> bool:
-    """Whether `value` is a point on the picture."""
+    """Whether `value` is a point on the picture, as a description holds it."""
+    return _is_pair(value, FULL)
+
+
+def _is_pair(value: object, most: int) -> bool:
+    """Whether `value` is two numbers from 0 to `most`."""
     return (
         isinstance(value, list)
         and len(value) == 2
         and all(isinstance(each, int | float) and not isinstance(each, bool) for each in value)
-        and all(0 <= each <= FULL for each in value)
+        and all(0 <= each <= most for each in value)
     )
 
 
-def read(answer: str, limits: LookLimits) -> dict[str, Any]:
-    """The description the viewer's `answer` holds, whatever stands around its one object. Raises
-    BrokenForm."""
-    form = _Form(limits)
+def read(answer: str, limits: LookLimits, size: tuple[int, int]) -> dict[str, Any]:
+    """The description the viewer's `answer` holds of a picture of this `size`, its width and its
+    height, whatever stands around the answer's one object. Raises BrokenForm."""
+    form = _Form(limits, size)
     try:
         said = json.loads(answer[answer.index("{") : answer.rindex("}") + 1])
     except (ValueError, RecursionError) as exc:
@@ -119,8 +126,9 @@ def read(answer: str, limits: LookLimits) -> dict[str, Any]:
 class _Form:
     """The parts of the form, each raising BrokenForm where the answer holds something else."""
 
-    def __init__(self, limits: LookLimits) -> None:
+    def __init__(self, limits: LookLimits, size: tuple[int, int]) -> None:
         self._limits = limits
+        self._size = size
 
     def mapping(
         self, value: object, keys: Collection[str], what: str, may: Collection[str] = ()
@@ -173,13 +181,25 @@ class _Form:
             }
             first = found.setdefault(read[NAME].casefold(), read)
             if first is not read and (first[KNOWN], first[SURE]) == (read[KNOWN], read[SURE]):
-                first[AT] = self.points(first[AT] + read[AT])
+                first[AT] = self.held(first[AT] + read[AT])
         return list(found.values())
 
     def points(self, value: object) -> list[list[int]]:
-        """The points of `value` that lie on the picture, each once, as many as are kept."""
+        """Where on the picture the answer's points in `value` lie, those that lie on it."""
         given = value if isinstance(value, list) else []
-        found = [[round(across), round(down)] for across, down in filter(is_point, given)]
+        return self.held([self.on_picture(each) for each in given if _is_pair(each, 1)])
+
+    def on_picture(self, shares: Sequence[float]) -> list[int]:
+        """A point in shares of the square as one of the picture, which it may lie beside."""
+        square = max(self._size)
+        return [
+            round(FULL * (share * square - (square - length) / 2) / length)
+            for share, length in zip(shares, self._size, strict=True)
+        ]
+
+    def held(self, points: Sequence[list[int]]) -> list[list[int]]:
+        """Those of `points` that lie on the picture, each once, as many as are kept."""
+        found = [each for each in points if is_point(each)]
         return [each for at, each in enumerate(found) if each not in found[:at]][
             : self._limits.points
         ]

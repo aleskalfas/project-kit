@@ -75,9 +75,10 @@ def why(file: bytes, **changed: Any) -> str:
     return stopped.value.code
 
 
-def redraw_apart(file: bytes, **changed: Any) -> Any:
+def redraw_apart(file: bytes, *, squared: bool = False, **changed: Any) -> Any:
     """What comes of `file` from the program in a process of its own."""
-    with redrawing.Redrawing(limits(**changed), time.monotonic() + 60) as redraws:
+    by = time.monotonic() + 60
+    with redrawing.Redrawing(limits(**changed), by, squared=squared) as redraws:
         return redraws.redraw(file)
 
 
@@ -220,6 +221,37 @@ def test_of_a_moving_picture_the_first_frame_is_taken() -> None:
         file = saved(frames[0], kind, save_all=True, append_images=frames[1:])
         red, _, blue = opened(redraw(file)).convert("RGB").getpixel((15, 15))  # pyright: ignore[reportGeneralTypeIssues] an RGB picture's pixel is three numbers
         assert blue > 200 > 50 > red
+
+
+# --- in its square ----------------------------------------------------------------------------
+
+
+@in_its_process
+@pytest.mark.usefixtures("imaging_library")
+@pytest.mark.parametrize(
+    ("size", "margins", "corners"),
+    [
+        ((320, 200), [(160, 20), (160, 300)], [(2, 62), (317, 257)]),
+        ((200, 320), [(20, 160), (300, 160)], [(62, 2), (257, 317)]),
+    ],
+    ids=["wide", "high"],
+)
+@pytest.mark.parametrize("kind", ["JPEG", "PNG"])
+def test_a_copy_to_look_at_has_the_picture_in_the_middle_of_a_grey_square(
+    kind: str,
+    size: tuple[int, int],
+    margins: list[tuple[int, int]],
+    corners: list[tuple[int, int]],
+) -> None:
+    copy = redraw_apart(saved(Image.new("RGB", size, (180, 60, 40)), kind), squared=True)
+    assert (copy.kind, copy.width, copy.height) == (kind.lower(), 320, 320)
+    seen = opened(copy)
+    assert seen.size == (320, 320)
+    for places, colour in ((margins, (128, 128, 128)), (corners, (180, 60, 40))):
+        for place in places:
+            found = seen.getpixel(place)
+            assert isinstance(found, tuple)
+            assert all(abs(a - b) < 12 for a, b in zip(found, colour, strict=True)), place
 
 
 # --- how large --------------------------------------------------------------------------------

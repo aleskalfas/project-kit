@@ -82,10 +82,10 @@ class Looking:
         return field_pictures.looked_at(picture, self._seen(picture, code))
 
     def _seen(self, picture: Mapping[str, Any], code: str) -> dict[str, Any] | NotLooked:
-        kind, caption = picture[field_pictures.FILE][field_pictures.KIND], field_pictures.CAPTION
+        file, caption = picture[field_pictures.FILE], field_pictures.CAPTION
         shown = ToLookAt(
-            self.folder / field_pictures.file_name(code, kind),
-            kind,
+            self.folder / field_pictures.file_name(code, file[field_pictures.KIND]),
+            (file["width"], file["height"]),
             "" if picture[caption] == field_pictures.NO_WORDS else picture[caption],
             picture[field_pictures.LOOKED_FOR],
         )
