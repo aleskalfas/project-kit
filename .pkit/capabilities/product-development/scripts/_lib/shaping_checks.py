@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from _lib import elements, ids, kinds, model, shaping
+from _lib import elements, ids, kinds, notes, shaping
 from _lib.findings import ERROR, Finding
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping
@@ -74,7 +74,9 @@ def _named(held: Holdings, point_id: str, record: Record) -> list[Finding]:
         if kind == ids.NOTE_NAMESPACE:
             if not held.notes:
                 found.append(_none_held(point_id, token, kind, place))
-            elif named_id in held.notes and not _report_of(held, held.notes[named_id], product):
+            elif named_id in held.notes and not notes.reports_to(
+                held, held.notes[named_id], product
+            ):
                 message = (
                     f"the shaping point `{point_id}` is informed by `{token}`, which is no report "
                     f"of an exploration of the product `{product}`"
@@ -92,18 +94,6 @@ def _named(held: Holdings, point_id: str, record: Record) -> list[Finding]:
             )
             found.append(Finding(ERROR, place, message, "product"))
     return found
-
-
-def _report_of(held: Holdings, note: Record, product: str | None) -> bool:
-    served = model.served_by(note)
-    if served is None or served[0] != ids.EXPLORATION_NAMESPACE:
-        return False
-    named = ids.named(served[1])
-    return (
-        named is not None
-        and named.product == product
-        and served[1] in held.of_kind(ids.EXPLORATION_NAMESPACE)
-    )
 
 
 def _none_held(point_id: str, token: str, kind: str, place: str) -> Finding:

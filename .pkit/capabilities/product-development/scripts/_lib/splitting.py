@@ -12,10 +12,10 @@ product's id and the variation's, as text. Every copied record takes an id under
 which numbers its own elements and requests from above the original's, so no code comes to mean two
 views; every reference among the copies is rewritten to the new ids, and each fingerprint that
 matched before the split is taken again over the copies, so the split makes nothing need a look that
-did not before. Principle uses, product choices, research notes, explorations and their reports, and
-sketch requests and sketches, which serve the original's shaping points, stay with the original. How
-its sketches look and the page of a kept view are no records, and the command that splits copies
-them (`sketch_style`, `view_writes`)."""
+did not before. Principle uses, product choices, research notes, explorations and their reports,
+field places (DEC-012 point 4), and sketch requests and sketches, which serve the original's shaping
+points, stay with the original. How its sketches look and the page of a kept view are no records,
+and the command that splits copies them (`sketch_style`, `view_writes`)."""
 
 from __future__ import annotations
 

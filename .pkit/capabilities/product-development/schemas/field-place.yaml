@@ -1,0 +1,83 @@
+# A field place (product-development DEC-012 points 1 to 3): a place or a role in the field where
+# people worked, with how the work ran there and the things used, each statement with its source.
+#
+# - `id` — the product's id, `fp`, its number within the product and a slug naming the place,
+#   `<product>--fp-<number>-<slug>`, which the file's name repeats:
+#   `<location>/products/<product>/<id>.yaml`. It never changes, though `name` may.
+# - `name` — the place's or the role's name, in the person's words.
+# - `account` — its `purpose`, what it was for; its `steps`, how the work ran, each with its
+#   `statements` and the `used-things` it names, by their numbers; what it `received` from other
+#   places; and what it `passed-on` to them.
+# - `used-things` — each with its `number`, never given again, its `name`, and its parts: its
+#   `purpose`; `how-worked`; what it `acted-on`; what `showed-effect`; what `went-wrong`; and the
+#   `field-pictures` that show it, each `picture` by its id with the `things` the viewer named in it
+#   that it is.
+# - `questions` — each with its `number`, the `question`, without any guess, the `guess` with
+#   `why`, what a finding `claimed` beyond its passage, by its `report`, and its `states`: `open`,
+#   `answered`, whose answer stands as statements in the parts, or `dropped`, with `why`.
+# - `states` — of the place, and of each used thing: `active`, or `set-aside`, with `why` and what
+#   it is `replaced-by`, where something takes its place.
+# - `history` — of the place, and of each used thing: each later yes, with what `changed`.
+#
+# Each part of the account and of a used thing holds a list of statements, each with its `words`,
+# its `sources`, by their slugs in the product's evidence file, and, where it holds only for some,
+# what it `holds-for`; or a mark, `not-found` or `does-not-apply`. A part left out is not written
+# yet. Each state and each change keeps who said yes and the moment, under `by` and `at`. The body
+# below is the reference instance: valid, the schema's self-test.
+
+pkit_schema: product-development:field-place
+schema_version: 1
+
+# --- reference instance -------------------------------------------------
+
+id: cafe--fp-001-baristas-side
+name: The barista's side
+account:
+  purpose:
+    - words: Coffee was made there, one cup at a time.
+      sources:
+        - barista-interview
+  steps:
+    - statements:
+        - words: The barista pulled the lever down and let it rise.
+          holds-for: Machines with a spring
+          sources:
+            - lever-manual
+      used-things:
+        - 1
+  received: not-found
+used-things:
+  - number: 1
+    name: Brewing lever
+    purpose:
+      - words: It pressed the water through the coffee.
+        sources:
+          - lever-manual
+    went-wrong: not-found
+    field-pictures:
+      - picture: cafe--ex-001-espresso-machines--01-lever-machines--pic-003
+        things:
+          - brewing lever
+    states:
+      - state: active
+        by: A. Person
+        at: "2026-12-28T10:15:00+01:00"
+questions:
+  - number: 1
+    question: What was the second lever for?
+    guess:
+      words: It let the steam out
+      why: It sits by the boiler
+    states:
+      - state: open
+        by: A. Person
+        at: "2026-12-28T10:20:00+01:00"
+states:
+  - state: active
+    by: A. Person
+    at: "2026-12-28T10:15:00+01:00"
+history:
+  - changed:
+      - received
+    by: A. Person
+    at: "2026-12-28T10:20:00+01:00"

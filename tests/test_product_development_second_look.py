@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from tests import product_development_field_place as places
 from tests import product_development_world as pd
 from tests.in_process import route_pkit
 from tests.product_development_viewer import (
@@ -223,6 +224,12 @@ def named_by_a_request(here: World) -> None:
     names_a_picture(here, PLAIN)
 
 
+def named_by_a_place(here: World) -> None:
+    """One a field place names, for the gauge it shows."""
+    assert an_id(PLAIN) == places.BOILER
+    places.lay(here, places.data())
+
+
 def looked_at_twice(here: World) -> None:
     """One whose second look, taken in, gave no thing a place."""
     record = here.read(RECORD)
@@ -246,6 +253,7 @@ AGAINST = {
     addressing: "address whoever looks",
     placed: "where its things are",
     named_by_a_request: "sketch request",
+    named_by_a_place: "field place",
     looked_at_twice: "second time",
 }
 

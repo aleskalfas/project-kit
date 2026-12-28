@@ -9,20 +9,30 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
-from _lib import field_pictures, ids, picture_description, project_pictures
+from _lib import field_pictures, field_places, ids, picture_description, project_pictures
 from _lib import sketch_requests as requests
 from _lib.kept_pictures import Kept
 from _lib.model import Holdings
+from _lib.reading import as_list, as_mapping
 
 
 def _of_request(data: Mapping[str, Any]) -> Iterator[object]:
     return (each.get(requests.PICTURE) for each in requests.field_pictures(data))
 
 
+def _of_place(data: Mapping[str, Any]) -> Iterator[object]:
+    return (
+        as_mapping(each).get(field_places.PICTURE)
+        for thing in as_list(data.get(field_places.USED_THINGS))
+        for each in as_list(as_mapping(thing).get(field_places.FIELD_PICTURES))
+    )
+
+
 #: Each kind of a product's records that names field pictures, and so rests on their descriptions as
 #: they are, with how the pictures one names are read.
 _RESTS: Mapping[str, Callable[[Mapping[str, Any]], Iterator[object]]] = {
     ids.SKETCH_REQUEST_NAMESPACE: _of_request,
+    ids.FIELD_PLACE_NAMESPACE: _of_place,
 }
 
 

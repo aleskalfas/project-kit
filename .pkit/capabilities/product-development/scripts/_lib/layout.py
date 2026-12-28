@@ -18,7 +18,8 @@ as `<product>--split-from.yaml`, and the Markdown copy of the product's shaping 
 sketch in a folder of its own there, `<id>/`, with its data file, `<id>.yaml`, its latest page,
 `<id>.html`, and each earlier version's, `<id>--v<number>.html`, none of the pages a record (DEC-007
 point 6); each kept view as `<id>.yaml` with its page beside it, `<id>.html`, both renamed with it,
-the page no record (DEC-008 point 3); how the product's sketches look, in words,
+the page no record (DEC-008 point 3); each field place in its product's folder as `<id>.yaml`
+(DEC-012 point 1); how the product's sketches look, in words,
 `<product>--sketch-style.md`, with a reference drawing beside it, `<product>--sketch-style.html`,
 neither of them a record (DEC-007 point 6); and the ids given, `numbering.yaml`, at the location's
 top. A file is known by the schema it names, and a record by the id written in it, never by its
@@ -92,6 +93,7 @@ ELEMENT = f"{CAPABILITY}:element"
 SKETCH_REQUEST = f"{CAPABILITY}:sketch-request"
 SKETCH = f"{CAPABILITY}:sketch"
 VIEW = f"{CAPABILITY}:view"
+FIELD_PLACE = f"{CAPABILITY}:field-place"
 
 #: The schemas of a product's own records, each in the product's folder.
 PRODUCT_SCHEMAS = (
@@ -108,6 +110,7 @@ PRODUCT_SCHEMAS = (
     SKETCH_REQUEST,
     SKETCH,
     VIEW,
+    FIELD_PLACE,
 )
 
 #: The name of a product's shaping copy, after the product's id (DEC-006 point 8).
