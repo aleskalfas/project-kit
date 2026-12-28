@@ -94,6 +94,8 @@ Give `--part` once for each part. It records the yes beside the exploration, and
 
 Give each researcher, in the background, the exploration's id, its task as `pkit product show <id> --task` prints it, and the part it answers: its slug and its question, in the person's words; and, where the person said yes to pictures, how many the part may keep, such as "at most 20 pictures". Give it nothing else of the product, and never the purpose: that command prints none of it. Say what a search reveals, and that a prompt may come, as step 1 says.
 
+**One more part, later.** A part may be added once the first ones have reported, such as the questions a field place leaves open (`field-places.md`, step 6). It is proposed, and started on the person's yes, as any other.
+
 The save numbers each part within its exploration as its report arrives, so a report's id is the exploration's, the part's number and its slug, such as `bike-repair--ex-002-battery-failures--01-roadside-repairs`. A part whose researcher saved nothing leaves no trace in the files: report it to the person, with what its researcher's final message gave as the reason.
 
 ## 7. Read a report with the person
@@ -113,6 +115,7 @@ Report the batch at a pause, as step 3 says. `pkit product status` lists each re
 
 - **A narrower exploration from a lead,** as step 5 says, with `--follows` and `--lead`.
 - **A factor or a principle to write,** as `context-and-experience.md` or `principles.md` says. A report's sources lie in the product's evidence file, so the person may give a verdict on one for a factor of the product with no new search, through `judge-study` as step 4 says. A principle's studies lie in the principles' own evidence file, so a source a principle rests on is added there first, with `pkit evidence add`.
+- **A field place to keep,** where the report quotes how people worked, such as what a barista did at a lever machine: how the work ran at one place, and what each thing there was for. You draft it from the passages the report quotes, with no new search, as `field-places.md` says ([product-development:DEC-012-field-places]).
 - **An idea to take on,** in the person's words.
 
 Once the person has read a report, it waits on nothing. Set it aside on their word, as "Asking a judgement" says, from its step 4:
@@ -185,7 +188,7 @@ Once the person has looked through a report's pictures, as step 8 says, they say
    pkit product research state-rights <report> --picture <code> --licence <licence> --owner <name> --person-decided
    ```
 
-4. **Then commit,** where the person said yes to committing in this session, what the report's save wrote and what these commands did. The command's question says that their second yes allows it, and without that yes the session's covers none of this. The files are the report with its Markdown copy, its record of pictures, the folder of those that went in, and the capability's configuration where a command wrote it. Name the files and the message as ever. Where none goes in, run `take-in-pictures` all the same: the yes is recorded, and the report can be committed.
+4. **Then commit,** where the person said yes to committing in this session, what the report's save wrote and what these commands did. The command's question says that their second yes allows it, and without that yes the session's covers none of this. The files are the report with its Markdown copy, its record of pictures, the folder of those that went in, each field place that waited with the report, and the capability's configuration where a command wrote it. Name the files and the message as ever. Where none goes in, run `take-in-pictures` all the same: the yes is recorded, and the report can be committed.
 
 **When others come to read the project,** record `public` before that happens. The command is refused while a picture stands there without an open licence the person stated, and names each: go through them, and state its licence or remove it.
 
