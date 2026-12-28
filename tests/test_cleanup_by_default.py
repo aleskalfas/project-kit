@@ -23,7 +23,7 @@ from project_kit import workspace_cleanup as cleanup
 from project_kit import workspace_usage as usage
 from project_kit import worktree_parking as parking
 from project_kit.cli import main
-from tests.adopter_repo import GitRepo, MakeAdopterRepo, sign_nothing
+from tests.adopter_repo import DEFAULT_AUTHOR, GitRepo, MakeAdopterRepo, sign_nothing
 from tests.test_workspace_cleanup import CONFIG, DAY, _clone, _move_remote, _read, _run
 
 RECORD = ".pkit/decisions/core/COR-084-one-place-and-cleanup.md"
@@ -377,7 +377,11 @@ def _nested_clone(source: Path, tree: GitRepo) -> GitRepo:
     target = tree.root / ".agent-workspace" / "clone"
     _run(tree.root, "clone", "-q", str(source), str(target))
     sign_nothing(target)
-    return GitRepo(target)
+    nested = GitRepo(target)
+    # A clone inherits no identity, and a machine such as CI's may have none of its own.
+    nested.git("config", "user.name", DEFAULT_AUTHOR.name)
+    nested.git("config", "user.email", DEFAULT_AUTHOR.email)
+    return nested
 
 
 def test_a_repository_with_a_remote_outside_holds_a_worktree_while_it_has_unpushed_work(
