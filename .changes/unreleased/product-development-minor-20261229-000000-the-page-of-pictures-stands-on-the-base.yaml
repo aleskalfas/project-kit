@@ -1,0 +1,11 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  All of the page of a report's pictures now stands on the shared base
+  (#4221, ADR-128), and a real browser holds it to a phone's window, upright
+  and sideways. Every word on it stays. The labels under the small pictures
+  grow a little. Its style moved from `pictures/page.css` to
+  `pages/pictures.css`, and an upgrade removes the old file an earlier
+  candidate may have left. Build a page again to see it so.

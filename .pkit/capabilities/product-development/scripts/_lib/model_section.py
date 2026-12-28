@@ -9,16 +9,18 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from itertools import groupby
 
 from _lib import (
+    comparison_board,
     comparison_table,
     field_models,
     field_places,
     known_at_model,
+    page_base,
     statement_markup,
 )
 from _lib.compared_models import Compared
 from _lib.field_comparison import Comparison, Control, Missing, ThingCompared, Through
 from _lib.field_models import FieldModels, Model, Tie
-from _lib.page_text import line, text
+from _lib.page_text import line
 from _lib.place_pictures import Placed
 
 
@@ -33,22 +35,23 @@ def of(each: Compared, comparison: Comparison, pictures: Mapping[str, Placed]) -
         [(control, [one for one in missing if not one.through]) for control, missing in lacks],
         known_at_model.gaps,
     )
-    known = f"<h4>Known only of related models</h4>{related}" if related else ""
+    known = f"{comparison_board.head('Known only of related models')}{related}" if related else ""
+    kind = line(field_models.KINDS.get(model.kind, model.kind))
     none = "<p>Nothing else.</p>" if related else "<p>Nothing.</p>"
-    return (
-        f'<section class="board cell {each.look}" id="{text(each.id)}">'
-        f'<h3 dir="auto">{line(model.name)}</h3>'
-        f'<p class="soft">{line(field_models.KINDS.get(model.kind, model.kind))}. '
-        f"Known over all controls: {comparison.counted(each.id)}.</p>"
-        f"{_ties(comparison.models, model)}{controls}"
-        f"{known}<h4>Still missing, to build this model</h4>{missing or none}</section>"
+    counted = page_base.note(f"{kind}. Known over all controls: {comparison.counted(each.id)}.")
+    return comparison_board.of(
+        each.id,
+        f"{comparison_board.top(model.name, counted, tinted=True)}"
+        f"{_ties(comparison.models, model)}{controls}{known}"
+        f"{comparison_board.head('Still missing, to build this model')}{missing or none}",
+        tint=each.look,
     )
 
 
 def _ties(models: FieldModels, model: Model) -> str:
     """How it belongs with other models, whichever of the two the tie is kept at, with the
     sources."""
-    said = "".join(
+    said = [
         statement_markup.entry(
             f"<p><bdi>{line(one.name)}</bdi> {field_models.SAID_TIES.get(tie.tie, tie.tie)} "
             f"<bdi>{line(other.name)}</bdi>.</p>",
@@ -56,8 +59,10 @@ def _ties(models: FieldModels, model: Model) -> str:
         )
         for one, tie, other in _every_tie(models)
         if model.id in (one.id, other.id) and one.id != other.id
-    )
-    return f'<h4>How it belongs with others</h4><ul class="statements">{said}</ul>' if said else ""
+    ]
+    if not said:
+        return ""
+    return f"{comparison_board.head('How it belongs with others')}{statement_markup.listed(said)}"
 
 
 def _every_tie(models: FieldModels) -> Iterator[tuple[Model, Tie, Model]]:
@@ -71,15 +76,20 @@ def _every_tie(models: FieldModels) -> Iterator[tuple[Model, Tie, Model]]:
 
 def _control(control: Control, each: Compared, pictures: Mapping[str, Placed]) -> str:
     whole = control.whole
+    head = page_base.way(_where(control), line(whole.thing.name), as_held=True)
     known = _known(whole, each, pictures)
     for number, piece in enumerate(control.pieces, 1):
         if piece.found is not None and piece.gone is None:
             said = _known(piece.found, each, pictures)
             name = line(piece.found.thing.name)
-            known += f"<h5>{number}. <bdi>{name}</bdi></h5>{said}" if said else ""
+            known += (
+                f'<h5 class="places-by-control-piece">{number}. <bdi>{name}</bdi></h5>{said}'
+                if said
+                else ""
+            )
     return (
-        f'<div class="by-control"><h4 class="part">{_way(control)}</h4>'
-        f'<p class="soft">{control.counted(each.id)}</p>'
+        f'<div class="places-by-control">{comparison_board.part(head, leads=True)}'
+        f"{page_base.note(str(control.counted(each.id)))}"
         f"{known or '<p>Nothing is said of it here.</p>'}</div>"
     )
 
@@ -103,12 +113,13 @@ def _by_control(lacks: Iterable[tuple[Control, Iterable[Missing]]], told: _Told)
     """What each control lacks, by control, a line for each piece, then one for the whole; empty
     where none lacks anything."""
     lines = "".join(
-        f"<li>{_way(control)}<ul>{said}</ul></li>"
+        f"<li>{page_base.way(_where(control), line(control.whole.thing.name))}"
+        f'<ul class="places-missing-parts">{said}</ul></li>'
         for control, missing in lacks
         for said in [_by_piece(control, missing, told)]
         if said
     )
-    return f'<ul class="missing">{lines}</ul>' if lines else ""
+    return f'<ul class="places-missing">{lines}</ul>' if lines else ""
 
 
 def _by_piece(control: Control, missing: Iterable[Missing], told: _Told) -> str:
@@ -126,10 +137,9 @@ def _by_piece(control: Control, missing: Iterable[Missing], told: _Told) -> str:
 def _parts(related: Iterable[Missing]) -> str:
     """The parts of one thing that are known only of related models. A whole piece never is."""
     said = ", ".join(field_places.SAID[one.part] for one in related if one.part is not None)
-    return f'<p class="lacks">{line(said)}</p>'
+    return f'<p class="places-lacks">{line(said)}</p>'
 
 
-def _way(control: Control) -> str:
-    """The name of the control, leading to where it is compared."""
-    where = text(comparison_table.anchor(control))
-    return f'<a href="#{where}" dir="auto">{line(control.whole.thing.name)}</a>'
+def _where(control: Control) -> str:
+    """Where the name of the control leads to: the section that compares it."""
+    return f"#{comparison_table.anchor(control)}"

@@ -527,9 +527,11 @@ def test_the_page_never_shows_a_statement_or_a_mark_of_one_model_as_every_ones(
 
 
 def _page(here: World) -> str:
+    """The page of the field places without its style, which stands in it whole, used or not."""
     ok(here, "place_show", PRODUCT, "--no-open")
     page = f".agent-workspace/product-development/places/{PRODUCT}.html"
-    return (here.root / page).read_text(encoding="utf-8")
+    before, _, styled = (here.root / page).read_text(encoding="utf-8").partition("<style>")
+    return before + styled.partition("</style>")[2]
 
 
 @pytest.mark.parametrize(

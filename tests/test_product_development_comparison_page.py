@@ -46,6 +46,7 @@ from tests.product_development_models import (
     till,
     with_models,
 )
+from tests.product_development_pages import WINDOWS, amiss
 from tests.product_development_viewer import PICTURES, PRODUCT, REPORT, Viewer
 from tests.product_development_world import World, ok, write
 from tests.product_development_world import read as read_file
@@ -100,7 +101,11 @@ def classed(place: Any, name: str) -> list[Any]:
 
 def piece(root: Any, head: str) -> Any:
     """The part of the control's section under the heading `head`."""
-    found = [each for each in classed(control(root), "piece") if head == read(those(each, "h4")[0])]
+    found = [
+        each
+        for each in classed(control(root), "places-piece")
+        if head == read(those(each, "h4")[0])
+    ]
     assert len(found) == 1, f"{len(found)} pieces stand under `{head}`"
     return found[0]
 
@@ -108,14 +113,14 @@ def piece(root: Any, head: str) -> Any:
 def cells(place: Any) -> dict[str, Any]:
     """Each model's own part of `place`, by the model's id, in the page's order."""
     return {
-        leads(classed(each, "name")[0]).popitem()[1].removeprefix("#"): each
-        for each in classed(place, "cell")
+        leads(classed(each, "places-name")[0]).popitem()[1].removeprefix("#"): each
+        for each in classed(place, "places-cell")
     }
 
 
 def apart(place: Any) -> dict[str, Any]:
     """What is of no compared model, by the reason."""
-    return {read(those(each, "h4")[0]): each for each in classed(place, "apart")}
+    return {read(those(each, "h4")[0]): each for each in classed(place, "places-apart")}
 
 
 # --- the table --------------------------------------------------------------------------------
@@ -147,7 +152,7 @@ def test_the_table_counts_each_control_in_each_compared_model_and_leads_to_both_
     assert counted[0] == ["0 of 4", "0 of 4", "0 of 4"]
     assert counted[3] == ["1 of 3", "2 of 4, and 1 through a tie", "1 of 4, and 2 through a tie"]
     looks = [cell.classes[-1] for cell in those(lines[3], "td")]
-    assert looks == ["known-some"] * 3
+    assert looks == ["places-known-some"] * 3
     for thing_id, each in zip((LEVER, GAUGE, ORDER, PRESSING), lines, strict=True):
         assert set(leads(each).values()) == {f"#compared-{thing_id}"}
         control(root, thing_id)
@@ -185,7 +190,7 @@ def test_a_control_says_its_purpose_its_names_and_how_its_pieces_worked_together
     assert "Also called: Group (the trade's word); The lever group" in shown
     names = those(section, "bdi")
     assert "Gaggia Classica" in [read(each) for each in names]
-    [steps] = [each for each in those(section, "ol") if "steps" in each.classes]
+    [steps] = [each for each in those(section, "ol") if "places-steps" in each.classes]
     assert [read(each) for each in those(steps, "li")] == [
         "The barista moved a lever or a switch.",
         "The water was pressed through the coffee.",
@@ -208,7 +213,7 @@ def test_each_piece_stands_in_its_order_with_the_models_it_knows_beside_one_anot
     here: World,
 ) -> None:
     root = markup_of(here)
-    heads = [read(those(each, "h4")[0]) for each in classed(control(root), "piece")]
+    heads = [read(those(each, "h4")[0]) for each in classed(control(root), "places-piece")]
     assert heads == [
         "1. What the barista moved",
         "2. The pump",
@@ -252,10 +257,10 @@ def test_what_is_missing_beside_what_is_known_is_one_folded_line_with_each_reaso
     pump = cells(piece(root, "2. The pump"))
     assert in_the_open(pump[GAGGIA]) == "Gaggia Classica Does not apply"
     assert in_the_open(pump[FAEMA]).endswith("Still missing: 3 things")
-    lacks = [read(each) for each in classed(pump[FAEMA], "lacks")]
+    lacks = [read(each) for each in classed(pump[FAEMA], "places-lacks")]
     assert lacks == ["Not written yet what it acted on, what showed the effect, what went wrong"]
     moved = cells(piece(root, "1. What the barista moved"))
-    assert [read(each) for each in classed(moved[GAGGIA], "lacks")] == [
+    assert [read(each) for each in classed(moved[GAGGIA], "places-lacks")] == [
         "Not written yet what it acted on",
         "Not found what showed the effect",
     ]
@@ -264,21 +269,21 @@ def test_what_is_missing_beside_what_is_known_is_one_folded_line_with_each_reaso
 def test_what_is_known_of_a_related_model_is_no_gap_beside_it(here: World) -> None:
     root = markup_of(here)
     moved = cells(piece(root, "1. What the barista moved"))
-    lacks = [read(each) for each in classed(moved[MUSEUM], "lacks")]
+    lacks = [read(each) for each in classed(moved[MUSEUM], "places-lacks")]
     assert lacks == ["Not written yet what it acted on, what showed the effect, what went wrong"]
 
 
 def test_the_models_nothing_is_known_of_share_one_line_that_opens_why(here: World) -> None:
     root = markup_of(here)
     showed = piece(root, "3. What showed the pressure")
-    [nothing] = classed(showed, "nothing")
+    [nothing] = classed(showed, "places-nothing")
     assert in_the_open(nothing) == (
         "Nothing known yet: Gaggia Classica , Faema E61 , The E61 in the museum"
     )
     assert "Faema E61 Not asked yet what showed the effect Not written yet what went wrong" in (
         read(nothing)
     )
-    [whole] = classed(piece(root, "The whole of it"), "nothing")
+    [whole] = classed(piece(root, "The whole of it"), "places-nothing")
     assert in_the_open(whole) == "Nothing known yet: Gaggia Classica"
 
 
@@ -303,11 +308,11 @@ def test_a_picture_stands_whole_at_its_piece_and_its_model_with_the_pieces_name(
         assert "What the barista moved" in in_the_open(figure)
         assert f"#{BAR}" in leads(figure).values()
         [image] = [tag for tag in those(figure, "span") if tag.get("role") == "img"]
-        assert image.get("style") == "--ratio:60/40"
+        assert image.get("style") == "--places-ratio:60/40"
         told = parts(figure)
         assert "all rights reserved" in told["Its licence"].words
     assert those(moved[MUSEUM], "figure") == []
-    [small] = [tag for tag in those(moved[MUSEUM], "a") if "small" in tag.classes]
+    [small] = [tag for tag in those(moved[MUSEUM], "a") if "places-small" in tag.classes]
     assert "Known of Faema E61 in general" in read(small)
     assert "No picture is said to show this" in read(cells(piece(root, "2. The pump"))[FAEMA])
 
@@ -325,7 +330,7 @@ def test_a_picture_of_a_related_model_stands_whole_once_at_a_piece(here: World) 
     assert "Known of Lever machines in general" in in_the_open(figure)
     [whole] = those(cells(moved)[GAGGIA], "figure")
     assert whole is figure
-    [small] = [tag for tag in those(cells(moved)[MUSEUM], "a") if "small" in tag.classes]
+    [small] = [tag for tag in those(cells(moved)[MUSEUM], "a") if "places-small" in tag.classes]
     assert "Known of Lever machines in general" in read(small)
 
 
@@ -402,7 +407,8 @@ def test_a_model_holds_all_its_controls_with_what_is_said_and_what_is_still_miss
 ) -> None:
     faema = at(markup_of(here), FAEMA)
     by_control = {
-        read(those(each, "h4")[0]): in_the_open(each) for each in classed(faema, "by-control")
+        read(those(each, "h4")[0]): in_the_open(each)
+        for each in classed(faema, "places-by-control")
     }
     assert list(by_control) == [
         "Brewing lever",
@@ -419,7 +425,7 @@ def test_a_model_holds_all_its_controls_with_what_is_said_and_what_is_still_miss
     related, missing = (
         [in_the_open(line) for line in each.tags if f"#compared-{PRESSING}" in leads(line).values()]
         for each in those(faema, "ul")
-        if "missing" in each.classes
+        if "places-missing" in each.classes
     )
     assert "Known only of related models" in in_the_open(faema)
     assert related == [
@@ -501,15 +507,15 @@ def shared(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
 #: compared model.
 SEEN = """() => {
   const seen = (each) => each.getClientRects().length > 0;
-  const cells = [...document.querySelectorAll('.cells .cell .name a')].filter(seen);
-  const nothing = [...document.querySelectorAll('.nothing summary')].filter(seen);
-  const own = [...document.querySelectorAll('.board.cell')].filter(seen);
+  const cells = [...document.querySelectorAll('.places-cell .places-name a')].filter(seen);
+  const nothing = [...document.querySelectorAll('.places-nothing summary')].filter(seen);
+  const own = [...document.querySelectorAll('.places-board-tinted')].filter(seen);
   return { cells: [...new Set(cells.map(each => each.hash.slice(1)))],
            sections: own.map(each => each.id),
            nothing: [...new Set(nothing.map(each => each.innerText.trim()))].sort(),
            columns: [...document.querySelectorAll('thead a')].filter(seen).length,
-           apart: [...document.querySelectorAll('.apart')].some(seen),
-           controls: [...document.querySelectorAll('.control')].filter(seen).length };
+           apart: [...document.querySelectorAll('.places-apart')].some(seen),
+           controls: [...document.querySelectorAll('[id^="compared-"]')].filter(seen).length };
 }"""
 
 TAP = """(words) => {
@@ -549,19 +555,31 @@ def test_a_tap_shows_one_model_alone_and_another_all_of_them_again(
     assert page.tried == [] and page.messages == []
 
 
-@pytest.mark.parametrize("wide", [360, 1200])
+def test_the_way_back_to_all_models_has_room_for_a_finger(here: World, shared: Any) -> None:
+    every, one = ('id="places-only-every" checked', 'id="places-only-2"')
+    text = page_of(here)
+    assert text.count(every) == text.count(one) == 1
+    alone = text.replace(every, every.removesuffix(" checked")).replace(one, f"{one} checked")
+    for window in WINDOWS.values():
+        assert amiss(shared, alone, window) == []
+    page = shared.open(alone, (360, 740))
+    assert page.ask(SEEN)["sections"] == [FAEMA]
+
+
+@pytest.mark.parametrize("wide", [360, 780, 1200])
 def test_the_models_stand_beside_one_another_where_there_is_room(
     here: World, shared: Any, wide: int
 ) -> None:
     page = shared.open(page_of(here), (wide, 740))
-    assert page.ask("() => document.querySelectorAll('.cells').length") > 0
+    assert page.ask("() => document.querySelectorAll('.places-cells').length") > 0
     lefts = page.ask(
-        "() => new Set([...document.querySelector('.cells').children]"
+        "() => new Set([...document.querySelector('.places-cells').children]"
         ".map(each => Math.round(each.getBoundingClientRect().left))).size"
     )
-    assert lefts == (1 if wide == 360 else 3)
+    assert lefts == (3 if wide == 1200 else 1)
     ratios = page.ask(
-        "() => [...document.querySelectorAll('.whole')].map(each => each.getBoundingClientRect())"
+        "() => [...document.querySelectorAll('.places-whole')]"
+        ".map(each => each.getBoundingClientRect())"
         ".map(box => Math.round(100 * box.width / box.height))"
     )
     assert ratios and set(ratios) == {150}
@@ -612,7 +630,8 @@ AMISS = """() => {
   document.querySelectorAll('details').forEach(each => { each.open = true });
   const found = [];
   const box = (each) => each.getBoundingClientRect();
-  for (const row of document.querySelectorAll('.cells, .choose, .board, .cell, .control, tr')) {
+  const rows = '.places-cells, .places-choose, .places-board, .base-box, .places-cell, tr';
+  for (const row of document.querySelectorAll(rows)) {
     const inside = [...row.children].filter(each => each.getClientRects().length);
     inside.forEach((one, at) => inside.slice(at + 1).forEach(other => {
       const [a, b] = [box(one), box(other)];
@@ -622,7 +641,7 @@ AMISS = """() => {
     }));
   }
   for (const each of document.querySelectorAll('main *')) {
-    if (each.closest('.scroll') || !each.getClientRects().length) continue;
+    if (each.closest('.places-scroll') || !each.getClientRects().length) continue;
     if (box(each).right > document.documentElement.clientWidth + 1) found.push(each.className);
   }
   return found;
@@ -632,7 +651,7 @@ AMISS = """() => {
 #: Each word of the table that stands on more than one line.
 BROKEN = """() => {
   const broken = [];
-  for (const each of document.querySelectorAll('.scroll a')) {
+  for (const each of document.querySelectorAll('.places-scroll a')) {
     const words = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
     while (words.nextNode()) {
       for (const word of words.currentNode.data.matchAll(/[^\\s]+/g)) {
@@ -648,23 +667,32 @@ BROKEN = """() => {
 }"""
 
 
+_CHANGES = (_with_long_names, _with_twelve_controls_and_six_models, _with_words_from_right_to_left)
+
+
+@pytest.mark.parametrize("window", WINDOWS.values(), ids=WINDOWS)
+@pytest.mark.parametrize("change", _CHANGES)
+def test_the_views_work_on_a_phone_however_many_models_there_are_and_however_long_their_names(
+    here: World, shared: Any, change: Callable[[World], None], window: Any
+) -> None:
+    change(here)
+    assert amiss(shared, page_of(here), window) == []
+
+
 @pytest.mark.parametrize("wide", [360, 1200])
-@pytest.mark.parametrize(
-    "change",
-    [_with_long_names, _with_twelve_controls_and_six_models, _with_words_from_right_to_left],
-)
+@pytest.mark.parametrize("change", _CHANGES)
 def test_nothing_lies_over_anything_and_the_table_alone_scrolls_to_the_side(
     here: World, shared: Any, change: Callable[[World], None], wide: int
 ) -> None:
     change(here)
     page = shared.open(page_of(here), (wide, 740))
-    assert page.ask("() => document.querySelectorAll('.scroll').length") == 1
+    assert page.ask("() => document.querySelectorAll('.places-scroll').length") == 1
     assert page.ask(AMISS) == []
     assert page.ask("() => document.documentElement.scrollWidth") <= wide
     assert {word.lower() for word in page.ask(BROKEN)} <= {"g" * 120}, "a word no line holds"
     left, width = page.ask(
         """() => {
-          const table = document.querySelector('.scroll');
+          const table = document.querySelector('.places-scroll');
           table.scrollLeft = 9999;
           const name = document.querySelector('tbody th').getBoundingClientRect();
           return [name.left, name.width];
@@ -685,16 +713,15 @@ def pictures_page(here: World) -> Any:
 
 def test_the_page_of_a_reports_pictures_says_which_model_each_shows(here: World) -> None:
     root = pictures_page(here)
-    small = {
-        each.get("href"): read(classed(each, "which")[0])
-        for each in those(root, "a")
-        if classed(each, "which")
-    }
-    assert small == {
+    [tiles] = classed(root, "pictures-tiles")
+    small = {each.get("href"): read(each) for each in those(tiles, "a")}
+    models = {
         "#pic-001": "Gaggia Classica; Faema E61",
         "#pic-002": "Model not said",
         "#pic-003": "Which model: not asked yet",
     }
+    assert small.keys() == models.keys()
+    assert all(models[picture] in words for picture, words in small.items()), small
     headers = {
         each.get("id"): in_the_open(those(each, "header")[0]) for each in those(root, "article")
     }
@@ -709,4 +736,4 @@ def test_the_page_of_a_reports_pictures_says_which_model_each_shows(here: World)
 def test_the_page_of_pictures_asks_of_no_model_where_the_product_has_none(bare: World) -> None:
     with_a_place(bare)
     root = pictures_page(bare)
-    assert classed(root, "which") == [] and "Which model" not in read(root)
+    assert "Which model" not in read(root) and "Model not said" not in read(root)

@@ -7,10 +7,12 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from _lib import (
+    comparison_board,
     comparison_table,
     field_places,
     models_beside,
     of_no_compared_model,
+    page_base,
     statement_markup,
     thing_markup,
 )
@@ -33,21 +35,19 @@ def of(control: Control, compared: Sequence[Compared], pictures: Mapping[str, Pl
         _piece(number, each, control, compared, pictures)
         for number, each in enumerate(control.pieces, 1)
     )
-    return (
-        f'<section class="board control" id="{text(comparison_table.anchor(control))}">'
-        f'<h3 dir="auto">{line(whole.thing.name)}</h3>{_kept_at(whole)}'
-        f"{thing_markup.names(whole.thing)}"
-        f"<h4>{line(field_places.SAID[_PURPOSE])}</h4>{told}{_together(control)}{pieces}"
-        f"{_whole(control, compared, pictures)}"
-        f"{of_no_compared_model.told(control, pictures)}</section>"
+    under = f"{_kept_at(whole)}{thing_markup.names(whole.thing)}"
+    return comparison_board.of(
+        comparison_table.anchor(control),
+        f"{comparison_board.top(whole.thing.name, under)}"
+        f"{comparison_board.head(field_places.SAID[_PURPOSE])}{told}{_together(control)}{pieces}"
+        f"{_whole(control, compared, pictures)}{of_no_compared_model.told(control, pictures)}",
     )
 
 
 def _kept_at(thing: ThingCompared) -> str:
     """The way to the card of the thing at its place."""
-    return (
-        f'<p class="soft">At <a href="#{text(thing.thing.id)}"><bdi>{line(thing.place.name)}</bdi>'
-        "</a></p>"
+    return page_base.note(
+        f'At <a href="#{text(thing.thing.id)}"><bdi>{line(thing.place.name)}</bdi></a>'
     )
 
 
@@ -55,7 +55,7 @@ def _together(control: Control) -> str:
     if not control.pieces:
         return ""
     told = thing_markup.together(control.whole.thing, control.written_since)
-    return f"<h4>{line(field_places.SAID[field_places.WORKED_TOGETHER])}</h4>{told}"
+    return f"{comparison_board.head(field_places.SAID[field_places.WORKED_TOGETHER])}{told}"
 
 
 def _piece(
@@ -67,7 +67,7 @@ def _piece(
 ) -> str:
     found = piece.found
     name = line(piece.named.name or piece.named.id)
-    head = f'<h4 class="part">{number}. <bdi>{name}</bdi></h4>'
+    head = comparison_board.part(f"{number}. <bdi>{name}</bdi>")
     if found is None or piece.gone is not None:
         why = (
             "It was set aside, and this control still names it. What it said was found wrong or "
@@ -75,10 +75,11 @@ def _piece(
             if piece.gone == SET_ASIDE
             else "The product does not hold it, so nothing is known of it."
         )
-        return f'<div class="piece">{head}<p class="state warn">{why}</p></div>'
+        return f'<div class="places-piece">{head}{page_base.warning(why)}</div>'
     elsewhere = _kept_at(found) if found.place.id != control.whole.place.id else ""
     return (
-        f'<div class="piece">{head}{elsewhere}{thing_markup.names(found.thing)}{_general(found)}'
+        f'<div class="places-piece">{head}{elsewhere}{thing_markup.names(found.thing)}'
+        f"{_general(found)}"
         f"{_beside(found, control, compared, pictures, field_places.THING_PARTS)}</div>"
     )
 
@@ -94,7 +95,7 @@ def _general(piece: ThingCompared) -> str:
         of_none = (*purpose.said.not_said, *purpose.said.not_asked, *others)
         said = statement_markup.statements(of_none) if of_none else ""
     what = line(field_places.SAID[_PURPOSE])
-    return f"<dl><div><dt>{what}</dt><dd>{said}</dd></div></dl>" if said else ""
+    return page_base.facts([page_base.fact(what, said)]) if said else ""
 
 
 def _whole(control: Control, compared: Sequence[Compared], pictures: Mapping[str, Placed]) -> str:
@@ -111,7 +112,7 @@ def _whole(control: Control, compared: Sequence[Compared], pictures: Mapping[str
             if key == field_places.WENT_WRONG or (key != _PURPOSE and each.part.written)
         ]
     beside = _beside(whole, control, compared, pictures, keys)
-    return f'<div class="piece"><h4 class="part">{head}</h4>{beside}</div>'
+    return f'<div class="places-piece">{comparison_board.part(head)}{beside}</div>'
 
 
 def _beside(
@@ -126,5 +127,5 @@ def _beside(
     shown = thing.thing.pictures
     needs_one = thing is not control.whole or not control.pieces
     none_at_all = needs_one and not shown.holds and shown.mark != field_places.DOES_NOT_APPLY
-    no_picture = f'<p class="soft">{_NO_PICTURE}</p>' if none_at_all else ""
+    no_picture = page_base.note(_NO_PICTURE) if none_at_all else ""
     return models_beside.of(thing, control, compared, pictures, keys) + no_picture

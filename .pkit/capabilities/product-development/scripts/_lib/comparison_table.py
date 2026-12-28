@@ -7,16 +7,18 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from _lib import field_places
+from _lib import comparison_board, field_places, page_base
 from _lib.compared_models import Compared
 from _lib.field_comparison import Comparison, Control, Counted
 from _lib.page_text import line, text
 
+_HOW = "Tap a control or a model to open it. Each colour says what is known of the model itself:"
+
 #: What a colour says, by the name it has in the style.
 _LEGEND = (
-    ("known-all", "something is known of each part"),
-    ("known-some", "of some"),
-    ("known-none", "of none"),
+    ("places-known-all", "something is known of each part"),
+    ("places-known-some", "of some"),
+    ("places-known-none", "of none"),
 )
 
 
@@ -27,39 +29,48 @@ def anchor(control: Control) -> str:
 
 def of(comparison: Comparison, compared: Sequence[Compared]) -> str:
     heads = "".join(
-        f'<th scope="col" class="{each.look}"><a href="#{text(each.id)}" dir="auto">'
+        f'<th scope="col" class="places-table-edge places-table-model {each.look}">'
+        f'<a class="places-table-way" href="#{text(each.id)}" dir="auto">'
         f"{line(each.model.name)}</a></th>"
         for each in compared
     )
     lines = "".join(_line(each, compared) for each in comparison.controls)
-    legend = "".join(f'<li><span class="{look}"></span>{said}</li>' for look, said in _LEGEND)
-    return (
-        '<section class="board" id="known"><h2>What is known, control by control</h2>'
-        '<p class="soft">Tap a control or a model to open it. Each colour says what is known of '
-        f'the model itself:</p><ul class="legend">{legend}</ul>'
-        '<div class="scroll" tabindex="0" role="region" aria-label="What is known, as a table">'
-        f"<table><thead><tr><td></td>{heads}</tr></thead><tbody>{lines}</tbody></table></div>"
-        "</section>"
+    legend = "".join(
+        f'<li><span class="places-legend-colour {look}"></span>{said}</li>'
+        for look, said in _LEGEND
+    )
+    return comparison_board.of(
+        "known",
+        "<h2>What is known, control by control</h2>"
+        f'{page_base.note(_HOW)}<ul class="places-legend">{legend}</ul>'
+        '<div class="places-scroll" tabindex="0" role="region" '
+        'aria-label="What is known, as a table"><table class="places-table"><thead><tr>'
+        f'<td class="places-table-edge places-table-line"></td>{heads}</tr></thead>'
+        f"<tbody>{lines}</tbody></table></div>",
     )
 
 
 def _line(control: Control, compared: Sequence[Compared]) -> str:
-    way = f'<a href="#{text(anchor(control))}"'
+    where = f'href="#{text(anchor(control))}"'
     cells = "".join(
-        f'<td class="{each.look} {_colour(counted)}">{way}>{_said(counted)}</a></td>'
+        f'<td class="places-table-cell {each.look} {_colour(counted)}">'
+        f'<a class="places-table-count" {where}>{_said(counted)}</a></td>'
         for each in compared
         for counted in [control.counted(each.id)]
     )
     name = line(control.whole.thing.name)
-    return f'<tr><th scope="row">{way} dir="auto">{name}</a></th>{cells}</tr>'
+    return (
+        '<tr><th scope="row" class="places-table-edge places-table-line">'
+        f'<a class="places-table-way" {where} dir="auto">{name}</a></th>{cells}</tr>'
+    )
 
 
 def _colour(counted: Counted) -> str:
     if not counted.rows:
-        return "known-no-row"
+        return "places-known-no-row"
     if counted.known == counted.rows:
-        return "known-all"
-    return "known-some" if counted.known else "known-none"
+        return "places-known-all"
+    return "places-known-some" if counted.known else "places-known-none"
 
 
 def _said(counted: Counted) -> str:
@@ -67,4 +78,6 @@ def _said(counted: Counted) -> str:
     if not counted.rows:
         return line(field_places.MARKS[field_places.DOES_NOT_APPLY])
     known, _, beside = str(counted).partition(", ")
-    return f"<b>{known}</b>" + (f"<b>,</b> <span>{beside}</span>" if beside else "")
+    return f"<b>{known}</b>" + (
+        f'<b>,</b> <span class="places-table-tied">{beside}</span>' if beside else ""
+    )

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 500" role="img" aria-labelledby="name">
+  <title id="name">The base, at the bottom, gives its plain blocks to the subject blocks, and all three of its parts, the outer page, the basic look and the plain blocks, to the pages that only show and to the sketch explorer. The subject blocks stand on the pages that only show. Each page reaches the person as one HTML file. A saved sketch keeps its own look, takes nothing from the base, and is shown inside the explorer.</title>
+  <style>
+    text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
+    .name { font-size: 18px; font-weight: 600; fill: #16191f; }
+    .box { fill: #ffffff; stroke: #16191f; stroke-width: 1.5; }
+    .after { text-anchor: start; }
+    .main { fill: #e8f0fc; stroke: #1f5fbf; stroke-width: 2.5; }
+    .line { fill: none; stroke: #16191f; stroke-width: 1.5; marker-end: url(#arrow); }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16191f"/>
+    </marker>
+  </defs>
+  <rect width="760" height="500" fill="#ffffff"/>
+
+  <!-- The person who reads the pages -->
+  <circle class="box" cx="380" cy="34" r="16"/>
+  <path class="box" d="M346,86 Q346,54 380,54 Q414,54 414,86 Z"/>
+  <text class="name" x="380" y="110">Person</text>
+
+  <!-- The pages -->
+  <rect class="box" x="14" y="130" width="326" height="74" rx="8"/>
+  <text class="name" x="177" y="162">Pages that show</text>
+  <text x="177" y="185">pictures, places, the next</text>
+  <polyline class="line" points="177,130 177,76 342,76"/>
+  <text x="260" y="67">one HTML file</text>
+
+  <rect class="box" x="420" y="130" width="326" height="74" rx="8"/>
+  <text class="name" x="583" y="162">Sketch explorer</text>
+  <text x="583" y="185">leads from thing to thing</text>
+  <polyline class="line" points="583,130 583,76 418,76"/>
+  <text x="500" y="67">one HTML file</text>
+
+  <!-- What knows one kind of thing -->
+  <rect class="box" x="14" y="270" width="236" height="74" rx="8"/>
+  <text class="name" x="132" y="302">Subject blocks</text>
+  <text x="132" y="325">a picture, a statement</text>
+  <line class="line" x1="132" y1="270" x2="132" y2="208"/>
+  <text class="after" x="142" y="243">ready to place</text>
+
+  <!-- What stays apart from the base -->
+  <rect class="box" x="546" y="270" width="200" height="74" rx="8"/>
+  <text class="name" x="646" y="302">Saved sketch</text>
+  <text x="646" y="325">keeps its own look</text>
+  <line class="line" x1="646" y1="270" x2="646" y2="208"/>
+  <text class="after" x="656" y="243">shown inside</text>
+
+  <!-- What this work builds -->
+  <rect class="main" x="14" y="410" width="486" height="74" rx="8"/>
+  <text class="name" x="257" y="442">Base</text>
+  <text x="257" y="465">outer page, basic look, plain blocks</text>
+  <line class="line" x1="132" y1="410" x2="132" y2="348"/>
+  <text class="after" x="142" y="383">plain blocks</text>
+  <line class="line" x1="300" y1="410" x2="300" y2="208"/>
+  <text class="after" x="310" y="383">all three</text>
+  <line class="line" x1="460" y1="410" x2="460" y2="208"/>
+  <text class="after" x="470" y="383">all three</text>
+</svg>

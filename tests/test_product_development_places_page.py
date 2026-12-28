@@ -132,8 +132,9 @@ def parts(place: Any) -> dict[str, Any]:
 
 
 def account(root: Any, place_id: str) -> dict[str, Any]:
-    """Each part of the account of the place `place_id`."""
-    return parts(those(at(root, place_id), "dl")[0])
+    """Each part of the account of the place `place_id`, which stands first there."""
+    [held] = [tag for tag in at(root, place_id).all() if "places-account" in tag.classes]
+    return parts(held)
 
 
 def statements(part: Any) -> list[tuple[str, str]]:
@@ -252,8 +253,10 @@ def test_a_statement_counts_its_sources_and_those_with_no_passage_in_the_open(he
 
 def test_an_open_question_marks_its_guess_and_what_a_finding_claims(here: World) -> None:
     place = at(markup_of(here), PLACE)
-    [asked] = [tag for tag in those(place, "ul") if "questions" in tag.classes]
-    second, cup = (read(each) for each in asked.tags)
+    questions = [
+        tag for tag in those(place, "li") if read(tag).startswith(("What was", "How long"))
+    ]
+    second, cup = map(read, questions)
     assert second.startswith("What was the second lever for? A guess, nobody's statement")
     assert "It let the steam out Why: It sits by the boiler" in second
     assert cup.startswith("How long did one cup take? A finding claims it")
@@ -278,7 +281,7 @@ def test_what_is_set_aside_or_closed_is_folded_away_with_what_takes_its_place(he
         },
     )
     root = markup_of(here)
-    [of_the_place] = [tag for tag in those(at(root, PLACE), "details") if "past" in tag.classes]
+    [of_the_place] = [tag for tag in those(at(root, PLACE), "details") if "Set aside" in read(tag)]
     assert "The long handle Set aside: It is the brewing lever." in read(of_the_place)
     assert leads(of_the_place) == {"Brewing lever": f"#{LEVER}"}
     assert "Who called the orders? Answered" in read(of_the_place)
@@ -400,7 +403,7 @@ def shared(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
         yield browser
 
 
-@pytest.mark.parametrize("wide", [360, 1200])
+@pytest.mark.parametrize("wide", [360, 780, 1200])
 def test_a_browser_shows_the_page_whole_at_a_phones_width_and_a_wide_one(
     here: World, shared: Any, wide: int
 ) -> None:
@@ -417,15 +420,16 @@ def test_a_browser_shows_the_page_whole_at_a_phones_width_and_a_wide_one(
     assert width <= wide
     assert page.ask("() => [...document.images].map(each => each.naturalWidth)") == [60, 60]
     small = page.ask(
-        "() => getComputedStyle(document.querySelector('.small .thumb')).backgroundImage"
+        "() => getComputedStyle(document.querySelector('.places-thumb')).backgroundImage"
     )
     assert base64.b64encode(drawn(1)).decode() in small
     assert page.ask("() => document.title") == f"How it worked in real life: {PRODUCT}"
     beside = page.ask(
-        "() => new Set([...document.querySelectorAll('.used')[0].children]"
-        ".map(each => Math.round(each.getBoundingClientRect().left))).size"
+        "() => ['jump', 'used', 'account'].map(each => new Set("
+        "[...document.querySelector(`.places-${each}`).children]"
+        ".map(each => Math.round(each.getBoundingClientRect().left))).size)"
     )
-    assert beside == (1 if wide == 360 else 3)
+    assert beside == ([3, 3, 2] if wide == 1200 else [1, 1, 1])
     assert page.tried == [] and page.messages == []
 
 
