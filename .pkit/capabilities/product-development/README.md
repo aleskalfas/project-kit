@@ -342,7 +342,7 @@ It shows "It pressed the water through the coffee" with the sentence of the manu
 - **A change names only what it writes anew.** Draft with the place's id, and a used thing there already by its `number`. Each part you give replaces the one that stood, and the draft shows both. The place keeps which parts each yes wrote, who said it and when.
 - **What a statement needs.** At least one source in the product's evidence file. One without is refused: mark the part `not-found`, or ask a question. A guess goes only into a question, with its reason.
 - **A question ends** in a draft too: `dropped`, with why, or `answered-in`, the parts its answer stands in, which must hold statements. The draft shows them with their passages.
-- **The yes holds for what you saw.** Where the place, a passage or a number changed since, `place write` refuses, and you draft again. The draft waits in `.agent-workspace/product-development/places/` of this checkout, one for each place, until it is written.
+- **The yes holds for what you saw.** Where any of that changed since, `place write` refuses, and you draft again. The draft waits in `.agent-workspace/product-development/places/` of this checkout, one for each place, until it is written.
 - **Wrong or double?** `place set-aside` sets a place or a used thing aside, with why and what takes its place. It stays readable, and the command names each step that still names it.
 - **When to commit it.** No earlier than its reports: where a place names a picture or a source of a report whose pictures wait for your yes, the command says so.
 
