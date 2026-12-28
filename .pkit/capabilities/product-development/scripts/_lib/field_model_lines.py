@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 
 from _lib import field_models, field_place_lines, field_places
 from _lib.field_comparison import Comparison, Control, Missing, PartAt, ThingCompared
-from _lib.field_models import FieldModels, Model, Tie
+from _lib.field_models import FieldModels, Model, Related, Tie
 from _lib.field_place_lines import aside, called, cited_line, given
 from _lib.field_places import FieldPlace
 from _lib.plain_text import one_line
@@ -190,8 +190,8 @@ def _said(part: PartAt, indent: str) -> list[str]:
     ]
 
 
-def _whose(models: Sequence[Model]) -> str:
-    return f"  (through a tie, of {'; '.join(one_line(each.name) for each in models)})"
+def _whose(related: Sequence[Related]) -> str:
+    return f"  ({field_models.known_of(related, lambda each: one_line(each.name))})"
 
 
 def _missing(control: Control, each: Model, indent: str) -> list[str]:
@@ -210,5 +210,5 @@ def _missing(control: Control, each: Model, indent: str) -> list[str]:
 def _missed(missing: Missing) -> str:
     if missing.part is None:
         return f"the whole piece ({missing.why})"
-    through = ", with something through a tie" if missing.through else ""
-    return f"{field_places.SAID[missing.part]} ({missing.why}{through})"
+    related = ", known only of related models" if missing.through else ""
+    return f"{field_places.SAID[missing.part]} ({missing.why}{related})"

@@ -23,8 +23,8 @@
 #   thousandths of it; and the picture `against-caption` and `against-looked-for`, each with why.
 #
 # `pkit product research add` writes it with the report, and `take-in-pictures`,
-# `take-in-descriptions`, `state-rights` and `remove-pictures` beside it change it on the person's
-# word. The body below is the reference instance: valid, the schema's self-test.
+# `take-in-descriptions`, `state-rights`, `state-models` and `remove-pictures` beside it change it
+# on the person's word. The body below is the reference instance: valid, the schema's self-test.
 
 pkit_schema: product-development:report-pictures
 schema_version: 1

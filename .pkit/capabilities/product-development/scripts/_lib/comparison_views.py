@@ -32,9 +32,9 @@ ABOUT = (
     "one for what went wrong with the whole. For a control of no pieces, it counts one for each of "
     "its parts but what it was for. One that does not apply to the model is left out, and pictures "
     "do not count.",
-    "<b>Through a tie:</b> a fact of another model that this one belongs with, as one machine in a "
-    "museum belongs to its type. It always says whose it is, and is never counted as the "
-    "model's own.",
+    "<b>And 1 through a tie:</b> of one more, something is known only of a related model, as of "
+    'one machine in a museum that is one of its type. There the page says "Known of" that one. It '
+    "is never counted as the model's own.",
     "<b>Model not said:</b> the source names no model, so nobody knows that it is true of all.",
     "<b>Not asked yet:</b> nobody asked you so far which model it is of.",
 )

@@ -82,7 +82,7 @@ def piece(here: World, thing_id: str) -> Any:
 
 def said(at: Any) -> tuple[list[str], list[tuple[str, list[str]]]]:
     """The words of a model's own statements, and of those across a tie, each with whose it is."""
-    through = [(one.what.words, [each.id for each in one.whose]) for one in at.said.through]
+    through = [(one.what.words, [each.model.id for each in one.whose]) for one in at.said.through]
     return [each.words for each in at.said.own], through
 
 
@@ -351,7 +351,7 @@ def test_a_picture_stands_at_its_piece_under_each_model_it_shows(here: World) ->
     assert [each.picture for each in shown.at[GAGGIA].own] == [BAR]
     assert [each.picture for each in shown.at[FAEMA].own] == [BAR]
     [museum] = shown.at[MUSEUM].through
-    assert (museum.what.picture, [each.id for each in museum.whose]) == (BAR, [FAEMA])
+    assert (museum.what.picture, [each.model.id for each in museum.whose]) == (BAR, [FAEMA])
 
 
 def test_a_picture_not_said_and_one_nobody_was_asked_about_stand_apart(here: World) -> None:

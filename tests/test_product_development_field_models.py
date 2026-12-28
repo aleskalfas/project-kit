@@ -330,11 +330,11 @@ def test_show_tells_what_is_known_of_a_model_what_comes_through_a_tie_and_what_i
     lines = _lines(out)
     assert f"{PRESSING} Pressing the water: 2 of 4, and 1 through a tie" in lines
     assert "- A switch was turned." in lines
-    assert "- Its seal leaked.  (through a tie, of The E61 in the museum)" in lines
-    assert "- The switch clicked.  (through a tie, of Pump switch)" in lines
+    assert "- Its seal leaked.  (known of The E61 in the museum, one of these)" in lines
+    assert "- The switch clicked.  (known of Pump switch, which was built in)" in lines
     [moved] = [line for line in lines if line.startswith("What the barista moved: ")]
     assert moved.endswith("; what went wrong (not found)")
-    assert "what it acted on (not written yet, with something through a tie)" in moved
+    assert "what it acted on (not written yet, known only of related models)" in moved
 
 
 def test_show_says_which_models_each_statement_and_mark_is_of(here: World) -> None:

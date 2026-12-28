@@ -1,10 +1,11 @@
 """One compared model with all that is known of it (DEC-014 point 4): what it is, and its ties; then
-control by control and piece by piece what is said of it, with small pictures; and at the end what
-is still missing to build it, down to each part of each piece."""
+control by control and piece by piece what is said of it, with small pictures; and at the end, down
+to each part of each piece, what is known only of related models, and what is still missing to build
+it."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from itertools import groupby
 
 from _lib import (
@@ -15,7 +16,7 @@ from _lib import (
     statement_markup,
 )
 from _lib.compared_models import Compared
-from _lib.field_comparison import Comparison, Control, ThingCompared, Through
+from _lib.field_comparison import Comparison, Control, Missing, ThingCompared, Through
 from _lib.field_models import FieldModels, Model, Tie
 from _lib.page_text import line, text
 from _lib.place_pictures import Placed
@@ -24,15 +25,23 @@ from _lib.place_pictures import Placed
 def of(each: Compared, comparison: Comparison, pictures: Mapping[str, Placed]) -> str:
     model = each.model
     controls = "".join(_control(control, each, pictures) for control in comparison.controls)
-    lacks = "".join(_lacks(control, each) for control in comparison.controls)
-    missing = f'<ul class="missing">{lacks}</ul>' if lacks else "<p>Nothing.</p>"
+    lacks = [(control, control.missing(each.id)) for control in comparison.controls]
+    related = _by_control(
+        [(control, [one for one in missing if one.through]) for control, missing in lacks], _parts
+    )
+    missing = _by_control(
+        [(control, [one for one in missing if not one.through]) for control, missing in lacks],
+        known_at_model.gaps,
+    )
+    known = f"<h4>Known only of related models</h4>{related}" if related else ""
+    none = "<p>Nothing else.</p>" if related else "<p>Nothing.</p>"
     return (
         f'<section class="board cell {each.look}" id="{text(each.id)}">'
         f'<h3 dir="auto">{line(model.name)}</h3>'
         f'<p class="soft">{line(field_models.KINDS.get(model.kind, model.kind))}. '
         f"Known over all controls: {comparison.counted(each.id)}.</p>"
         f"{_ties(comparison.models, model)}{controls}"
-        f"<h4>Still missing, to build this model</h4>{missing}</section>"
+        f"{known}<h4>Still missing, to build this model</h4>{missing or none}</section>"
     )
 
 
@@ -86,11 +95,23 @@ def _known(thing: ThingCompared, each: Compared, pictures: Mapping[str, Placed])
     return f"{said}{known_at_model.gaps((), known_at_model.not_applying(parts))}{smalls}"
 
 
-def _lacks(control: Control, each: Compared) -> str:
-    """What is still missing of the control, a line for each piece, then one for the whole."""
-    missing = control.missing(each.id)
-    if not missing:
-        return ""
+#: How the parts of one thing that are missing are told.
+_Told = Callable[[Iterable[Missing]], str]
+
+
+def _by_control(lacks: Iterable[tuple[Control, Iterable[Missing]]], told: _Told) -> str:
+    """What each control lacks, by control, a line for each piece, then one for the whole; empty
+    where none lacks anything."""
+    lines = "".join(
+        f"<li>{_way(control)}<ul>{said}</ul></li>"
+        for control, missing in lacks
+        for said in [_by_piece(control, missing, told)]
+        if said
+    )
+    return f'<ul class="missing">{lines}</ul>' if lines else ""
+
+
+def _by_piece(control: Control, missing: Iterable[Missing], told: _Told) -> str:
     lines = ""
     for piece, lacks in groupby(missing, key=lambda one: one.piece):
         name = (
@@ -98,8 +119,14 @@ def _lacks(control: Control, each: Compared) -> str:
             if piece is not None
             else ("<b>The whole of it</b>" if control.pieces else "")
         )
-        lines += f"<li>{name}{known_at_model.gaps(lacks)}</li>"
-    return f"<li>{_way(control)}<ul>{lines}</ul></li>"
+        lines += f"<li>{name}{told(lacks)}</li>"
+    return lines
+
+
+def _parts(related: Iterable[Missing]) -> str:
+    """The parts of one thing that are known only of related models. A whole piece never is."""
+    said = ", ".join(field_places.SAID[one.part] for one in related if one.part is not None)
+    return f'<p class="lacks">{line(said)}</p>'
 
 
 def _way(control: Control) -> str:

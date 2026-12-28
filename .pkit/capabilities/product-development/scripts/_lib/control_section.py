@@ -1,7 +1,6 @@
 """One control across the compared models (DEC-014 points 3 and 4): what it was for; how its pieces
-worked together; then piece by piece the models beside one another, each with what is said of it,
-what is missing and the pictures of that piece; and last what is of no compared model. A control of
-no pieces is compared as one."""
+worked together; then piece by piece the models beside one another (`models_beside`); and last what
+is of no compared model. A control of no pieces is compared as one."""
 
 from __future__ import annotations
 
@@ -10,20 +9,18 @@ from collections.abc import Mapping, Sequence
 from _lib import (
     comparison_table,
     field_places,
-    known_at_model,
+    models_beside,
     of_no_compared_model,
-    place_pictures,
     statement_markup,
     thing_markup,
 )
-from _lib.compared_models import Compared, named
+from _lib.compared_models import Compared
 from _lib.field_comparison import SET_ASIDE, Control, Piece, ThingCompared
 from _lib.page_text import line, text
 from _lib.place_pictures import Placed
 
 _PURPOSE = field_places.PURPOSE
 _NO_PICTURE = "No picture shows this."
-_NONE_OF_IT = "No picture is said to show this in this model."
 
 
 def of(control: Control, compared: Sequence[Compared], pictures: Mapping[str, Placed]) -> str:
@@ -87,8 +84,8 @@ def _piece(
 
 
 def _general(piece: ThingCompared) -> str:
-    """What a piece was for, as far as it is said of no compared model. What is of one stands at
-    it."""
+    """What a piece was for, as far as no source says it of a compared model. What one says of one
+    stands at it."""
     purpose = piece.parts[_PURPOSE]
     if purpose.part.missing is not None:
         said = statement_markup.held(purpose.part, "")
@@ -124,47 +121,10 @@ def _beside(
     pictures: Mapping[str, Placed],
     keys: Sequence[str],
 ) -> str:
-    """The models beside one another at `thing`, the control or one of its pieces."""
+    """The models beside one another at `thing`, the control or one of its pieces, and that no
+    picture shows it, where none does."""
     shown = thing.thing.pictures
     needs_one = thing is not control.whole or not control.pieces
     none_at_all = needs_one and not shown.holds and shown.mark != field_places.DOES_NOT_APPLY
-    cells = "".join(
-        f'<div class="cell {each.look}">{named(each)}'
-        f"{_cell(thing, control, each, pictures, keys)}</div>"
-        for each in compared
-    )
     no_picture = f'<p class="soft">{_NO_PICTURE}</p>' if none_at_all else ""
-    return f'<div class="cells">{cells}</div>{no_picture}'
-
-
-def _cell(
-    thing: ThingCompared,
-    control: Control,
-    each: Compared,
-    pictures: Mapping[str, Placed],
-    keys: Sequence[str],
-) -> str:
-    """What is known of `thing` in the one model, what is missing, and the pictures of it."""
-    parts = thing.parts_at(each.id, keys)
-    figures = _figures(thing, each, pictures)
-    if not figures and (none := known_at_model.nothing_applies(parts)):
-        return none
-    at = None if thing is control.whole else thing.thing.id
-    missing = [
-        one
-        for one in control.missing(each.id)
-        if (one.piece.id if one.piece is not None else None) == at
-    ]
-    none = f'<p class="soft">{_NONE_OF_IT}</p>' if thing.thing.pictures.holds else ""
-    return (
-        f"{known_at_model.said(thing, each.id, keys)}"
-        f"{known_at_model.gaps(missing, known_at_model.not_applying(parts))}{figures or none}"
-    )
-
-
-def _figures(thing: ThingCompared, each: Compared, pictures: Mapping[str, Placed]) -> str:
-    """The pictures of the model, whole, then those that come across a tie, small, since each stands
-    whole at the model it shows, or at the end of the section."""
-    at, name = thing.pictures.at[each.id], thing.thing.name
-    own = "".join(place_pictures.whole(pictures[one.picture], one, name) for one in at.own)
-    return own + known_at_model.smalls(at.through, pictures)
+    return models_beside.of(thing, control, compared, pictures, keys) + no_picture

@@ -1,17 +1,19 @@
 """What is known of a used thing in one compared model, as both views of the page write it (DEC-014
-point 4): part by part, what is said of the model itself, then what comes across a tie, always with
-whose it is; and what is missing, each reason once, with the parts it holds for."""
+point 4): part by part, what is said of the model itself, then what is known of a related model
+alone, always with whose it is; and what is missing, each reason once, with the parts it holds
+for."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 
-from _lib import field_places, place_pictures, statement_markup
+from _lib import field_models, field_places, place_pictures, statement_markup
 from _lib.field_comparison import Missing, PartAt, ThingCompared, Through
-from _lib.field_models import Model
+from _lib.field_models import Related
 from _lib.field_places import Shown
-from _lib.page_text import line
+from _lib.page_text import line, text
 from _lib.place_pictures import Placed
+from _lib.plain_text import capital
 from _lib.statement_markup import bare, entry
 
 
@@ -21,12 +23,13 @@ def said(thing: ThingCompared, model_id: str, keys: Iterable[str]) -> str:
     return f"<dl>{parts}</dl>" if parts else ""
 
 
-def whose(models: Sequence[Model]) -> str:
-    """That something comes across a tie, and of which `models` it is; empty where of none."""
-    if not models:
+def whose(related: Sequence[Related]) -> str:
+    """That something is known of `related` models alone, and what each is to this one; empty where
+    of none."""
+    if not related:
         return ""
-    names = "; ".join(f"<bdi>{line(each.name)}</bdi>" for each in models)
-    return f'<span class="tied">Through a tie, of another model: {names}</span>'
+    said = field_models.known_of(related, lambda each: f"<bdi>{text(each.name)}</bdi>")
+    return f'<span class="tied">{capital(said)}</span>'
 
 
 def smalls(shown: Iterable[Through[Shown]], pictures: Mapping[str, Placed]) -> str:
@@ -59,8 +62,7 @@ def gaps(missing: Iterable[Missing], does_not_apply: Sequence[str] = ()) -> str:
     by_reason: dict[str, list[str]] = {}
     for each in missing:
         what = field_places.SAID[each.part] if each.part is not None else "the whole piece"
-        beside = " (only through a tie)" if each.through else ""
-        by_reason.setdefault(each.why, []).append(f"{what}{beside}")
+        by_reason.setdefault(each.why, []).append(what)
     if does_not_apply:
         reason = field_places.MARKS[field_places.DOES_NOT_APPLY]
         by_reason[reason] = [field_places.SAID[key] for key in does_not_apply]

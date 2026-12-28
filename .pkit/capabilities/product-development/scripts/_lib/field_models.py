@@ -8,7 +8,7 @@ holding nothing there, and the backbone's data validation says so."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -46,6 +46,12 @@ KINDS = {
 IS_ONE_OF = "is-one-of"
 WAS_BUILT_INTO = "was-built-into"
 SAID_TIES = {IS_ONE_OF: "is one of", WAS_BUILT_INTO: "was built into"}
+
+#: How prose says, after the name of a model whose facts are shown at another, what it is to that
+#: one: one that is one of it, a device built into it, or the one it is itself one of.
+ONE_OF_THESE = ", one of these"
+BUILT_IN = ", which was built in"
+IN_GENERAL = " in general"
 
 #: What stands in place of models where a source names none, and how prose says that, and that the
 #: person was not asked yet.
@@ -115,6 +121,21 @@ class Model:
 
 
 @dataclass(frozen=True)
+class Related:
+    """A model whose facts are shown at another, across one tie, and how prose says, after its name,
+    what it is to that one."""
+
+    model: Model
+    how: str
+
+
+def known_of(related: Iterable[Related], named: Callable[[Model], str]) -> str:
+    """How prose says that something is known of the models `related` alone, as `known of Faema E61
+    in general`, each by the name that `named` writes."""
+    return f"known {'; '.join(f'of {named(each.model)}{each.how}' for each in related)}"
+
+
+@dataclass(frozen=True)
 class FieldModels:
     """A product's list of its field's models, as its file `rel` holds it; none, and no file, for a
     product that keeps no list."""
@@ -151,11 +172,11 @@ class FieldModels:
         return None
 
     @cached_property
-    def shown_at(self) -> Mapping[str, frozenset[str]]:
-        """For each model in use, by its id, the other models whose facts are shown at it, across
-        one tie (DEC-014 point 1): the one it is one of, those that are one of it, and each device
-        built into it."""
-        shown: dict[str, set[str]] = {each.id: set() for each in self.in_use}
+    def shown_at(self) -> Mapping[str, Mapping[str, Related]]:
+        """For each model in use, by its id, the other models whose facts are shown at it, by
+        theirs, across one tie (DEC-014 point 1): the one it is one of, those that are one of it,
+        and each device built into it."""
+        shown: dict[str, dict[str, Related]] = {each.id: {} for each in self.in_use}
         for each in self.models:
             here = self.read_as(each.id)
             for tie in each.ties:
@@ -164,10 +185,11 @@ class FieldModels:
                     continue
                 if here.id == there.id:
                     continue
-                shown[there.id].add(here.id)
-                if tie.tie == IS_ONE_OF:
-                    shown[here.id].add(there.id)
-        return {model_id: frozenset(others) for model_id, others in shown.items()}
+                one_of = tie.tie == IS_ONE_OF
+                shown[there.id][here.id] = Related(here, ONE_OF_THESE if one_of else BUILT_IN)
+                if one_of:
+                    shown[here.id][there.id] = Related(there, IN_GENERAL)
+        return shown
 
     def mention(self, model_id: str) -> Mention:
         """The model `model_id` as something names it: by the name of the one it is read as, or by

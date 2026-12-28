@@ -64,7 +64,7 @@ def which(of: Of | None) -> str:
     if of is None:
         return ""
     if of.missing == field_models.SAID_NONE:
-        return f'<p class="only">{line(of.missing)}</p>'
+        return f'<p class="soft">{line(of.missing)}</p>'
     named = "; ".join(map(line, of.names))
     return f'<p class="only" dir="auto">Which model: {named or of.missing}</p>'
 

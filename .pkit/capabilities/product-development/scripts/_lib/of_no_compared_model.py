@@ -1,7 +1,8 @@
 """What is said of a control and of its pieces, and the pictures of them, that no compared model has
 of its own, as the control's section ends with it (DEC-014 point 4): what no source names a model
-for, what nobody was asked about, and what is of models not compared. What a thing was for stands
-higher up in the section, whatever model it is of."""
+for, what nobody was asked about, and what is of models not compared. Of those, only what stands at
+no compared model is listed, with how much stands at one that they belong with. What a thing was for
+stands higher up in the section, whatever model it is of."""
 
 from __future__ import annotations
 
@@ -10,10 +11,11 @@ from dataclasses import dataclass
 from typing import TypeVar
 
 from _lib import field_models, field_places, place_pictures, statement_markup
-from _lib.field_comparison import Control, NotCompared, Spread, ThingCompared
+from _lib.field_comparison import Control, Spread, ThingCompared
 from _lib.field_places import Shown, Statement
 from _lib.page_text import line
 from _lib.place_pictures import Placed
+from _lib.record_lines import count
 from _lib.statement_markup import bare, entry, which
 
 T = TypeVar("T")
@@ -54,15 +56,17 @@ def told(control: Control, pictures: Mapping[str, Placed]) -> str:
     others = _Group(
         "Of models not compared",
         lambda spread: [
-            (each.what, f"{which(each.what.of)}{_shown_too(each)}") for each in spread.not_compared
+            (each.what, which(each.what.of)) for each in spread.not_compared if not each.shown_at
         ],
         lambda spread: [
-            (each.what, f"{_shows(pictures[each.what.picture])}{_shown_too(each)}")
+            (each.what, _shows(pictures[each.what.picture]))
             for each in spread.not_compared
+            if not each.shown_at
         ],
     )
     groups = [_group(each, things, pictures) for each in _GROUPS]
-    return "".join([*groups, _group(others, things, pictures, _marks(things))])
+    beside = _stand_above(things)
+    return "".join([*groups, _group(others, things, pictures, _marks(things), beside)])
 
 
 def _group(
@@ -70,6 +74,7 @@ def _group(
     things: Sequence[ThingCompared],
     pictures: Mapping[str, Placed],
     marks: str = "",
+    above: str = "",
 ) -> str:
     said = "".join(
         _under(thing, key, statement_markup.listed(found))
@@ -88,11 +93,11 @@ def _group(
         for thing in things
         for shown, beside in group.pictures(thing.pictures)
     )
-    if not (said or marks or figures):
+    if not (said or marks or figures or above):
         return ""
     lines = f"<dl>{said}{marks}</dl>" if said or marks else ""
     shown = f'<div class="gallery">{figures}</div>' if figures else ""
-    return f'<div class="apart"><h4>{group.head}</h4>{lines}{shown}</div>'
+    return f'<div class="apart"><h4>{group.head}</h4>{above}{lines}{shown}</div>'
 
 
 def _marks(things: Sequence[ThingCompared]) -> str:
@@ -115,9 +120,27 @@ def _shows(picture: Placed) -> str:
     return which(picture.kept.of) if picture.kept is not None else ""
 
 
-def _shown_too(each: NotCompared[T]) -> str:
-    """At which compared models it stands too, across a tie."""
-    if not each.shown_at:
+def _stand_above(things: Sequence[ThingCompared]) -> str:
+    """How much of the models not compared stands higher up already, at a compared one that each
+    belongs with; empty where nothing does."""
+    statements = sum(
+        _shown(part.said)
+        for thing in things
+        for key, part in thing.parts.items()
+        if key != field_places.PURPOSE
+    )
+    figures = sum(_shown(thing.pictures) for thing in things)
+    many = [
+        *([count(statements, "statement", "statements")] if statements else []),
+        *([count(figures, "picture", "pictures")] if figures else []),
+    ]
+    if not many:
         return ""
-    names = "; ".join(f"<bdi>{line(model.name)}</bdi>" for model in each.shown_at)
-    return f'<p class="soft">Through a tie, it stands at {names} too.</p>'
+    return (
+        f'<p class="soft">Above already, at the models they belong with: {" and ".join(many)}.</p>'
+    )
+
+
+def _shown(spread: Spread[T]) -> int:
+    """How many of those of models not compared stand at a compared one."""
+    return sum(bool(each.shown_at) for each in spread.not_compared)

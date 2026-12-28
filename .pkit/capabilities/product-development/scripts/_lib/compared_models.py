@@ -6,7 +6,7 @@ what `alone` holds, so that the choice of another leaves it out. The colours are
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from _lib.field_models import FieldModels, Model
@@ -16,6 +16,9 @@ from _lib.page_text import line, text
 _TINTS = 8
 
 _EVERY = "only-every"
+
+#: What stands between the names of several models in one line, left out where one is shown alone.
+BETWEEN = '<span class="of">, </span>'
 
 
 @dataclass(frozen=True)
@@ -32,11 +35,17 @@ class Compared:
     @property
     def look(self) -> str:
         """The names what belongs to it has in the style."""
-        return f"of one-{self.number} tint-{(self.number - 1) % _TINTS + 1}"
+        return f"of {_one(self)} tint-{(self.number - 1) % _TINTS + 1}"
 
 
 def of(models: FieldModels) -> tuple[Compared, ...]:
     return tuple(Compared(each, number) for number, each in enumerate(models.compared, 1))
+
+
+def shared(several: Iterable[Compared]) -> str:
+    """The names in the style of what `several` models share, which stays as long as one of them is
+    shown."""
+    return " ".join(("of", *(_one(each) for each in several)))
 
 
 def named(each: Compared) -> str:
@@ -61,7 +70,7 @@ def alone(compared: Sequence[Compared], held: Sequence[str]) -> list[str]:
         chosen,
         f'<div class="choose"><p>One model alone, or all of them:</p>{labels}</div>',
         *(
-            f'<label class="chosen one-{each.number}" for="{_EVERY}">Only '
+            f'<label class="chosen {_one(each)}" for="{_EVERY}">Only '
             f"<bdi>{line(each.model.name)}</bdi>. <u>Show all models</u></label>"
             for each in compared
         ),
@@ -80,9 +89,9 @@ def style(compared: Sequence[Compared]) -> str:
         chosen = f"#{_only(each)}:checked"
         rules += [
             _on(_only(each)),
-            f"{chosen}~.held .of:not(.one-{each.number}){{display:none}}",
+            f"{chosen}~.held .of:not(.{_one(each)}){{display:none}}",
             f"{chosen}~.held .apart{{display:none}}",
-            f"{chosen}~.chosen.one-{each.number}{{display:block}}",
+            f"{chosen}~.chosen.{_one(each)}{{display:block}}",
         ]
     return "\n".join(rules) + "\n"
 
@@ -98,3 +107,7 @@ def _on(way: str) -> str:
 
 def _only(each: Compared) -> str:
     return f"only-{each.number}"
+
+
+def _one(each: Compared) -> str:
+    return f"one-{each.number}"

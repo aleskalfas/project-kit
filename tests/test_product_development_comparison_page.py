@@ -1,10 +1,11 @@
 """product-development's views of a field's models (DEC-014 point 4), as `pkit product place show`
 builds them on the page of field places: the table on top, how much is known of each control in each
-compared model, leading to both views; one control across the models, piece by piece, with what
-comes through a tie, what is missing, its pictures and what is of no compared model; one model with
-all its controls and what is still missing; and one model alone, by a tap, in a real browser, on a
-phone and on a wide screen, however many models there are and however long their names. And on the
-page of a report's pictures, which models each picture shows."""
+compared model, leading to both views; one control across the models, piece by piece, with what is
+known only of related models, what is missing, its pictures and what is of no compared model; one
+model with all its controls and what is still missing; and one model alone, by a tap, in a real
+browser, on a phone and on a wide screen, however many models there are and however long their
+names, whose words the table never breaks. And on the page of a report's pictures, which models each
+picture shows."""
 
 from __future__ import annotations
 
@@ -29,20 +30,25 @@ from tests.product_development_field_place import (
 from tests.product_development_models import (
     FAEMA,
     GAGGIA,
+    LEVERS,
     LIST_FILE,
     MOVED,
     MUSEUM,
+    PICTURES_FILE,
     PRESSING,
     PUMP,
     PUMP_PICTURE,
     SHOWED,
+    SWITCH,
     models,
+    said_of,
     side,
     till,
     with_models,
 )
 from tests.product_development_viewer import PICTURES, PRODUCT, REPORT, Viewer
 from tests.product_development_world import World, ok, write
+from tests.product_development_world import read as read_file
 from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_pictures_page import drawn
 from tests.test_product_development_places_page import (
@@ -198,7 +204,7 @@ def test_an_explanation_says_what_it_draws_on_that_was_written_anew_since(here: 
     assert "how it was worked, of What the barista moved" in shown
 
 
-def test_each_piece_stands_in_its_order_with_the_compared_models_beside_one_another(
+def test_each_piece_stands_in_its_order_with_the_models_it_knows_beside_one_another(
     here: World,
 ) -> None:
     root = markup_of(here)
@@ -209,8 +215,13 @@ def test_each_piece_stands_in_its_order_with_the_compared_models_beside_one_anot
         "3. What showed the pressure",
         "The whole of it",
     ]
-    for head in heads:
-        assert list(cells(piece(root, head))) == list(COMPARED)
+    known = {head: list(cells(piece(root, head))) for head in heads}
+    assert known == {
+        "1. What the barista moved": list(COMPARED),
+        "2. The pump": list(COMPARED),
+        "3. What showed the pressure": [],
+        "The whole of it": [FAEMA, MUSEUM],
+    }
     moved = cells(piece(root, "1. What the barista moved"))
     assert "How it was worked A long lever was pulled down. 1 source" in read(moved[GAGGIA])
     assert "A switch was turned." in read(moved[FAEMA])
@@ -218,25 +229,68 @@ def test_each_piece_stands_in_its_order_with_the_compared_models_beside_one_anot
     assert "At The till" in in_the_open(piece(root, "2. The pump"))
 
 
-def test_what_comes_through_a_tie_says_whose_it_is_and_the_gap_stays_open(here: World) -> None:
+def test_what_is_known_of_a_related_model_says_of_which_and_what_it_is_to_this_one(
+    here: World,
+) -> None:
     root = markup_of(here)
     moved = cells(piece(root, "1. What the barista moved"))
-    assert "A switch was turned. Through a tie, of another model: Faema E61" in in_the_open(
-        moved[MUSEUM]
+    assert "A switch was turned. Known of Faema E61 in general" in in_the_open(moved[MUSEUM])
+    assert "The switch clicked. Known of Pump switch , which was built in" in in_the_open(
+        moved[FAEMA]
     )
-    assert "Through a tie" not in in_the_open(moved[FAEMA]).partition("What it acted on")[0]
-    lacks = [read(each) for each in classed(moved[MUSEUM], "lacks")]
-    assert any("how it was worked (only through a tie)" in each for each in lacks)
+    assert "Known of" not in in_the_open(moved[FAEMA]).partition("What it acted on")[0]
+    whole = cells(piece(root, "The whole of it"))
+    assert "Its seal leaked. Known of The E61 in the museum , one of these" in in_the_open(
+        whole[FAEMA]
+    )
 
 
-def test_a_model_without_a_piece_says_so_once_and_each_gap_says_why(here: World) -> None:
+def test_what_is_missing_beside_what_is_known_is_one_folded_line_with_each_reason(
+    here: World,
+) -> None:
     root = markup_of(here)
     pump = cells(piece(root, "2. The pump"))
     assert in_the_open(pump[GAGGIA]) == "Gaggia Classica Does not apply"
+    assert in_the_open(pump[FAEMA]).endswith("Still missing: 3 things")
     lacks = [read(each) for each in classed(pump[FAEMA], "lacks")]
     assert lacks == ["Not written yet what it acted on, what showed the effect, what went wrong"]
     moved = cells(piece(root, "1. What the barista moved"))
-    assert "Not found what showed the effect" in in_the_open(moved[GAGGIA])
+    assert [read(each) for each in classed(moved[GAGGIA], "lacks")] == [
+        "Not written yet what it acted on",
+        "Not found what showed the effect",
+    ]
+
+
+def test_what_is_known_of_a_related_model_is_no_gap_beside_it(here: World) -> None:
+    root = markup_of(here)
+    moved = cells(piece(root, "1. What the barista moved"))
+    lacks = [read(each) for each in classed(moved[MUSEUM], "lacks")]
+    assert lacks == ["Not written yet what it acted on, what showed the effect, what went wrong"]
+
+
+def test_the_models_nothing_is_known_of_share_one_line_that_opens_why(here: World) -> None:
+    root = markup_of(here)
+    showed = piece(root, "3. What showed the pressure")
+    [nothing] = classed(showed, "nothing")
+    assert in_the_open(nothing) == (
+        "Nothing known yet: Gaggia Classica , Faema E61 , The E61 in the museum"
+    )
+    assert "Faema E61 Not asked yet what showed the effect Not written yet what went wrong" in (
+        read(nothing)
+    )
+    [whole] = classed(piece(root, "The whole of it"), "nothing")
+    assert in_the_open(whole) == "Nothing known yet: Gaggia Classica"
+
+
+def test_a_purpose_said_above_the_models_is_not_said_again_at_one(here: World) -> None:
+    place = side()
+    place["used-things"][5]["purpose"] = [
+        said_of("It started the water.", "switch-leaflet", SWITCH)
+    ]
+    lay(here, place)
+    moved = piece(markup_of(here), "1. What the barista moved")
+    assert read(moved).count("It started the water.") == 1
+    assert "It started the water." in in_the_open(moved)
 
 
 def test_a_picture_stands_whole_at_its_piece_and_its_model_with_the_pieces_name(
@@ -254,8 +308,25 @@ def test_a_picture_stands_whole_at_its_piece_and_its_model_with_the_pieces_name(
         assert "all rights reserved" in told["Its licence"].words
     assert those(moved[MUSEUM], "figure") == []
     [small] = [tag for tag in those(moved[MUSEUM], "a") if "small" in tag.classes]
-    assert "Through a tie, of another model: Faema E61" in read(small)
+    assert "Known of Faema E61 in general" in read(small)
     assert "No picture is said to show this" in read(cells(piece(root, "2. The pump"))[FAEMA])
+
+
+def test_a_picture_of_a_related_model_stands_whole_once_at_a_piece(here: World) -> None:
+    pictures = read_file(here.root, PICTURES_FILE)
+    pictures["pictures"][0]["models"]["shows"] = [{"model": LEVERS, "from": "caption"}]
+    write(here.root, PICTURES_FILE, pictures)
+    listed = models()
+    listed["models"][3]["ties"][0]["model"] = LEVERS
+    write(here.root, LIST_FILE, listed)
+    moved = piece(markup_of(here), "1. What the barista moved")
+    assert those(cells(moved)[FAEMA], "figure") == []
+    [figure] = those(moved, "figure")
+    assert "Known of Lever machines in general" in in_the_open(figure)
+    [whole] = those(cells(moved)[GAGGIA], "figure")
+    assert whole is figure
+    [small] = [tag for tag in those(cells(moved)[MUSEUM], "a") if "small" in tag.classes]
+    assert "Known of Lever machines in general" in read(small)
 
 
 def test_a_piece_no_picture_shows_says_so(here: World) -> None:
@@ -281,10 +352,8 @@ def test_what_is_of_no_compared_model_stands_at_the_end_with_why(here: World) ->
     assert f"#{PUMP_PICTURE}" in leads(waits).values()
     shown = in_the_open(others)
     assert "It was worked with one hand. Which model: The machine of the old bar" in shown
-    assert (
-        "The switch clicked. Which model: Pump switch Through a tie, it stands at Faema E61 too."
-        in shown
-    )
+    assert "Above already, at the models they belong with: 3 statements." in shown
+    assert "The switch clicked." not in read(others)
 
 
 def test_a_piece_set_aside_or_not_held_says_so_in_its_place(here: World) -> None:
@@ -343,21 +412,28 @@ def test_a_model_holds_all_its_controls_with_what_is_said_and_what_is_still_miss
     ]
     pressing = by_control["Pressing the water"]
     assert "2 of 4, and 1 through a tie" in pressing
-    assert "Its seal leaked. Through a tie, of another model: The E61 in the museum" in pressing
+    assert "Its seal leaked. Known of The E61 in the museum , one of these" in pressing
     assert "1. What the barista moved How it was worked A switch was turned." in pressing
     assert "2. The pump What it was for It pushed the water." in pressing
     assert by_control["The called order"].endswith("Nothing is said of it here.")
-    [missing] = [each for each in those(faema, "ul") if "missing" in each.classes]
-    lines = [each for each in missing.tags if f"#compared-{PRESSING}" in leads(each).values()]
-    assert in_the_open(lines[0]) == (
+    related, missing = (
+        [in_the_open(line) for line in each.tags if f"#compared-{PRESSING}" in leads(line).values()]
+        for each in those(faema, "ul")
+        if "missing" in each.classes
+    )
+    assert "Known only of related models" in in_the_open(faema)
+    assert related == [
         "Pressing the water "
-        "What the barista moved Not written yet what it acted on (only through a tie), what "
-        "showed the effect (only through a tie) Not found what went wrong "
+        "What the barista moved What it acted on, what showed the effect "
+        "The whole of it What went wrong"
+    ]
+    assert missing == [
+        "Pressing the water "
+        "What the barista moved Not found what went wrong "
         "The pump Not written yet what it acted on, what showed the effect, what went wrong "
         "What showed the pressure Not asked yet what showed the effect "
-        "Not written yet what went wrong "
-        "The whole of it Not written yet what went wrong (only through a tie)"
-    )
+        "Not written yet what went wrong"
+    ]
 
 
 # --- fewer models -----------------------------------------------------------------------------
@@ -426,9 +502,11 @@ def shared(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
 SEEN = """() => {
   const seen = (each) => each.getClientRects().length > 0;
   const cells = [...document.querySelectorAll('.cells .cell .name a')].filter(seen);
+  const nothing = [...document.querySelectorAll('.nothing summary')].filter(seen);
   const own = [...document.querySelectorAll('.board.cell')].filter(seen);
   return { cells: [...new Set(cells.map(each => each.hash.slice(1)))],
            sections: own.map(each => each.id),
+           nothing: [...new Set(nothing.map(each => each.innerText.trim()))].sort(),
            columns: [...document.querySelectorAll('thead a')].filter(seen).length,
            apart: [...document.querySelectorAll('.apart')].some(seen),
            controls: [...document.querySelectorAll('.control')].filter(seen).length };
@@ -449,6 +527,10 @@ def test_a_tap_shows_one_model_alone_and_another_all_of_them_again(
     assert every == {
         "cells": list(COMPARED),
         "sections": list(COMPARED),
+        "nothing": [
+            "Nothing known yet: Gaggia Classica",
+            "Nothing known yet: Gaggia Classica, Faema E61, The E61 in the museum",
+        ],
         "columns": 3,
         "apart": True,
         "controls": 4,
@@ -457,6 +539,7 @@ def test_a_tap_shows_one_model_alone_and_another_all_of_them_again(
     assert page.ask(SEEN) == {
         "cells": [FAEMA],
         "sections": [FAEMA],
+        "nothing": ["Nothing known yet: Faema E61"],
         "columns": 1,
         "apart": False,
         "controls": 4,
@@ -547,6 +630,25 @@ AMISS = """() => {
 }"""
 
 
+#: Each word of the table that stands on more than one line.
+BROKEN = """() => {
+  const broken = [];
+  for (const each of document.querySelectorAll('.scroll a')) {
+    const words = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) {
+      for (const word of words.currentNode.data.matchAll(/[^\\s]+/g)) {
+        const range = document.createRange();
+        range.setStart(words.currentNode, word.index);
+        range.setEnd(words.currentNode, word.index + word[0].length);
+        const tops = [...range.getClientRects()].map(box => Math.round(box.top));
+        if (new Set(tops).size > 1) broken.push(word[0]);
+      }
+    }
+  }
+  return broken;
+}"""
+
+
 @pytest.mark.parametrize("wide", [360, 1200])
 @pytest.mark.parametrize(
     "change",
@@ -560,6 +662,7 @@ def test_nothing_lies_over_anything_and_the_table_alone_scrolls_to_the_side(
     assert page.ask("() => document.querySelectorAll('.scroll').length") == 1
     assert page.ask(AMISS) == []
     assert page.ask("() => document.documentElement.scrollWidth") <= wide
+    assert {word.lower() for word in page.ask(BROKEN)} <= {"g" * 120}, "a word no line holds"
     left, width = page.ask(
         """() => {
           const table = document.querySelector('.scroll');

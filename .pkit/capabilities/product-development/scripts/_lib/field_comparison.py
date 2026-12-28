@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Generic, TypeVar
 
 from _lib import field_models, field_places, picture_models, project_pictures, shaping
-from _lib.field_models import FieldModels, Mention, Model, Of
+from _lib.field_models import FieldModels, Mention, Model, Of, Related
 from _lib.field_places import FieldPlace, Marked, Part, Shown, Statement, UsedThing
 from _lib.model import Holdings
 
@@ -37,7 +37,7 @@ class Through(Generic[T]):
     """What stands at a model across one tie, and whose it is."""
 
     what: T
-    whose: tuple[Model, ...]
+    whose: tuple[Related, ...]
 
 
 @dataclass(frozen=True)
@@ -348,7 +348,8 @@ def _spread(models: FieldModels, entries: Iterable[tuple[T, Of | None]]) -> Spre
         read = _read(models, of_models)
         shown_at: list[Model] = []
         for compared in models.compared:
-            whose = tuple(read[each] for each in read if each in models.shown_at[compared.id])
+            others = models.shown_at[compared.id]
+            whose = tuple(others[each] for each in read if each in others)
             if compared.id in read:
                 own[compared.id].append(what)
             elif whose:

@@ -36,15 +36,15 @@ h2.view{margin:40px 0 12px;font-size:25px}
 .known-some{background:#fdeec8}
 .known-none{background:#f4dcdc}
 .known-no-row{background:#eef0f3}
-.scroll{position:relative;margin:0 -8px;overflow-x:auto}
+.scroll{position:relative;margin:0 -8px;overflow-x:auto;overflow-wrap:break-word}
 .scroll table{width:100%;border-collapse:separate;border-spacing:4px}
 .scroll th{padding:0;text-align:left;font-size:15px;line-height:1.25}
-.scroll th[scope=col] a,.scroll td a{min-width:84px}
+.scroll th[scope=col] a,.scroll td a{min-width:76px}
 .scroll th[scope=row],.scroll thead td{position:sticky;left:0;z-index:1;background:#fff}
-.scroll th[scope=row] a{min-width:90px}
-.scroll th a{display:block;padding:8px 4px}
-.scroll thead th{vertical-align:bottom}
-.scroll thead a{border-bottom:3px solid var(--tint);color:var(--tint)}
+.scroll th[scope=row] a{min-width:76px}
+.scroll th a{display:block;max-width:min(38vw,240px);padding:8px 4px}
+.scroll thead th{vertical-align:bottom;border-bottom:3px solid var(--tint)}
+.scroll thead a{color:var(--tint)}
 .scroll tbody td{height:1px;padding:0;border-radius:8px;text-align:center}
 .scroll td a{display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;height:100%;min-height:44px;padding:6px 4px;color:var(--ink);font-size:15px;line-height:1.25;text-decoration:none}
 .scroll td span{width:100%;font-size:13px}
@@ -66,6 +66,10 @@ h2.view{margin:40px 0 12px;font-size:25px}
 .tied{display:block;margin-top:2px;color:var(--part);font-size:14px}
 .lacks{margin-top:8px;color:var(--soft);font-size:15px}
 .lacks .mark{margin-right:4px}
+.missed{margin-top:8px;font-size:15px}
+.missed summary{color:var(--soft)}
+.nothing>div{margin-top:10px;padding-left:12px;border-left:3px solid var(--tint)}
+.shows+.smalls,.smalls+.missed{margin-top:10px}
 
 .shows{margin:10px 0 0;overflow:hidden;border:1px solid var(--line);border-radius:8px}
 .shows>a{display:block;background:#f1f1ee}
@@ -77,6 +81,7 @@ figcaption>*{display:block}
 
 .apart{margin-top:26px;padding:2px 14px 14px;border:1px dashed #9aa3af;border-radius:8px}
 .apart h4{margin-top:12px;color:var(--ink);font-size:16px}
+.apart .soft+dl,.apart .soft+.gallery{margin-top:12px}
 .by-control{margin-top:20px;padding-top:4px;border-top:1px solid var(--line)}
 .board .by-control h4{margin:10px 0 0}
 .board .smalls{margin-top:10px;list-style:none}
