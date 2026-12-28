@@ -70,6 +70,7 @@ pkit:
         - ADR-087
         - ADR-088
         - ADR-110
+        - ADR-126
       artefact:
         - .pkit/agents/hooks.md#
         - .pkit/agents/storyboards.md#
