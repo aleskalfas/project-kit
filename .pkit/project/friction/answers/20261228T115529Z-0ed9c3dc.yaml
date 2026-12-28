@@ -121,27 +121,27 @@ answers:
         - anchor:
             kind: path
             value: .pkit/rules/core.md
-          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-051#4
-          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-051#5
-          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-066#1
-          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-066#3
-          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-066#5
-          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "It has the person's review accept every draft, never the agent, and the merge authoriser read the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
   - artefact: tech-docs/analysis/core/use-case-model/use-cases/030-change/UC-002-answer-stale.md
     read:
       - 20261026T013726Z-d41bac9b.yaml
@@ -1047,27 +1047,27 @@ answers:
         - anchor:
             kind: path
             value: .pkit/rules/core.md
-          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-025
-          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-064#6
-          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-065
-          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-066
-          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-067
-          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Have a person accept it\" has a person, never an agent, accept every record, and whoever authorises the merge see the list first; COR-072 lets the delegate accept at accept and drops the reading first on a standing authorisation, and neither is built yet. Its follow-up: the build of the level accept (#4218)."
   - artefact: .pkit/adapters/claude-code/README.md
     read:
       - 20261027T183906Z-1bc33a6b.yaml
@@ -1308,27 +1308,27 @@ answers:
         - anchor:
             kind: path
             value: .pkit/rule-sets/ops.md
-          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, and that level is not built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: path
             value: .pkit/rules/core.md
-          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, and that level is not built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-051#5
-          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, and that level is not built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-066#1
-          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, and that level is not built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-069
-          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, and that level is not built yet. Its follow-up: the build of the level accept (#4218)."
         - anchor:
             kind: record
             value: COR-070
-          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, which the build makes true. Its follow-up: the build of COR-072 (#3417)."
+          reason: "Its \"Raising a budget is a person's decision\" has a person accept the rule that needs room, and its conversion steps have a person accept each rule; COR-072 lets the delegate accept a rule at accept, holding one that needs a raise for the person, and that level is not built yet. Its follow-up: the build of the level accept (#4218)."
   - artefact: .pkit/release/README.md
     read:
       - 20261025T221340Z-215a759f.yaml
