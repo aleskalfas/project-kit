@@ -42,6 +42,7 @@ from project_kit import default_branch as db
 from project_kit import merged_heads, session_guard, workspace_remove
 from project_kit import workspace_usage as usage
 from project_kit import worktree_parking as parking
+from project_kit.clone_files import read_json, write_json
 from project_kit.project_config import PROJECT_CONFIG_RELPATH, read_config
 
 #: The kinds of removal a standing consent may cover, as their entries are named.
@@ -132,17 +133,6 @@ def words(kind: str) -> str:
 
 
 # ---- small helpers -----------------------------------------------------------------------
-
-
-def _read_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _write_json(path: Path, document: Mapping[str, Any]) -> None:
-    """Write `document` whole, by a rename, so no reader sees half of it."""
-    scratch = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    scratch.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(scratch, path)
 
 
 def writable(folder: Path) -> str | None:
@@ -236,7 +226,7 @@ def read_mark(common: Path) -> Mark | str:
     if not path.exists():
         return Mark()
     try:
-        document = _read_json(path)
+        document = read_json(path)
     except (OSError, ValueError) as exc:
         return f"the mark {path} cannot be read: {exc}"
     if not isinstance(document, dict):
@@ -260,7 +250,7 @@ def read_mark(common: Path) -> Mark | str:
 
 
 def write_mark(common: Path, mark: Mark) -> None:
-    _write_json(common / MARK, {"schema_version": MARK_VERSION, "kinds": mark.kinds})
+    write_json(common / MARK, {"schema_version": MARK_VERSION, "kinds": mark.kinds})
 
 
 def pause(start: Path, kinds: Sequence[str]) -> list[str]:
@@ -366,7 +356,7 @@ class Lock:
             if stale is None:
                 return "another cleanup holds the clone's lock"
             self.said = f"took over a stale lock: {stale}"
-            _write_json(self.path, body)
+            write_json(self.path, body)
             self.held = True
             return None
         except OSError as exc:
@@ -378,7 +368,7 @@ class Lock:
 
     def _stale(self, now: float) -> str | None:
         try:
-            held = cast(dict[str, Any], _read_json(self.path))
+            held = cast(dict[str, Any], read_json(self.path))
         except (OSError, ValueError):
             return "it cannot be read"
         started = float(held.get("started", 0) or 0)
@@ -403,18 +393,18 @@ class Lock:
 
 def _place(common: Path) -> str | None:
     with contextlib.suppress(OSError, ValueError, AttributeError):
-        return cast(str | None, _read_json(common / PLACE).get("last"))
+        return cast(str | None, read_json(common / PLACE).get("last"))
     return None
 
 
 def _set_place(common: Path, name: str) -> None:
     with contextlib.suppress(OSError):
-        _write_json(common / PLACE, {"last": name})
+        write_json(common / PLACE, {"last": name})
 
 
 def half_removed(common: Path) -> str | None:
     with contextlib.suppress(OSError, ValueError, AttributeError):
-        return cast(str | None, _read_json(common / REMOVING).get("worktree"))
+        return cast(str | None, read_json(common / REMOVING).get("worktree"))
     return None
 
 
@@ -445,7 +435,7 @@ def remove_worktree(
     (point 5's order). Anything that fails keeps it, its parked copy kept too."""
     common = reading.common
     runtime = [rel for rel, _ in tree.disposed.park_runtime]
-    _write_json(common / REMOVING, {"worktree": tree.name, "at": reading.now})
+    write_json(common / REMOVING, {"worktree": tree.name, "at": reading.now})
     try:
         copy = parking.park(tree, runtime, reading.now)
     except parking.ParkingFailed as exc:
@@ -806,7 +796,7 @@ def measure(
     path = reading.common / USAGE
     previous: dict[str, Any] = {}
     with contextlib.suppress(OSError, ValueError):
-        found = _read_json(path)
+        found = read_json(path)
         if (
             isinstance(found, dict)
             and cast(dict[str, Any], found).get("schema_version") == USAGE_VERSION
@@ -852,7 +842,7 @@ def measure(
         "at_least": bool(unmeasured) or "." not in checkouts,
     }
     with contextlib.suppress(OSError):
-        _write_json(path, document)
+        write_json(path, document)
 
 
 def _line_document(tree: usage.Worktree, now: float) -> dict[str, Any]:
@@ -898,7 +888,7 @@ def _state_token(state: str) -> str:
 
 def read_usage(common: Path) -> dict[str, Any] | None:
     with contextlib.suppress(OSError, ValueError):
-        found = _read_json(common / USAGE)
+        found = read_json(common / USAGE)
         if (
             isinstance(found, dict)
             and cast(dict[str, Any], found).get("schema_version") == USAGE_VERSION
@@ -1007,7 +997,7 @@ def listing_items(reading: usage.Reading) -> dict[str, list[str]]:
 def record_listing(reading: usage.Reading) -> None:
     """Record the listing the backbone printed, which a named call is held to."""
     with contextlib.suppress(OSError):
-        _write_json(
+        write_json(
             reading.common / LISTING,
             {"schema_version": 1, "written_at": reading.now, "items": listing_items(reading)},
         )
@@ -1016,7 +1006,7 @@ def record_listing(reading: usage.Reading) -> None:
 def read_listing(common: Path, now: float) -> dict[str, list[str]] | str:
     """The latest listing's items, or why a call may name nothing from it."""
     try:
-        document = cast(dict[str, Any], _read_json(common / LISTING))
+        document = cast(dict[str, Any], read_json(common / LISTING))
     except (OSError, ValueError) as exc:
         return f"no listing can be read ({exc}); list first with `pkit workspace clean`"
     written = document.get("written_at")

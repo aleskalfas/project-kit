@@ -584,6 +584,20 @@ def standing_consent_refusal(key: ResolvedKey, *, yes: bool) -> str | None:
     )
 
 
+def delegation_refusal(dotted: str) -> str | None:
+    """Why the configuration command writes nothing of the delegation setting, which only a
+    person's change writes (COR-072 point 9; ADR-126 point 6), nor the delegate's old
+    place, or None where `dotted` names neither."""
+    if dotted.split(".")[0] != "delegation" and dotted != "friction.delegate":
+        return None
+    return (
+        f"refusing to write {dotted}: the `delegation` setting says what agents decide in a "
+        f"person's place, so a person writes it, by an edit of "
+        f"{PROJECT_CONFIG_RELPATH.as_posix()} in a change they authorise (COR-072 point 9). "
+        "Nothing was written."
+    )
+
+
 def coerce_value(key: ResolvedKey, raw: str) -> Any:
     """Turn the command-line text into the leaf's declared type; the schema
     validation in `write_config` then judges enum, pattern and length."""

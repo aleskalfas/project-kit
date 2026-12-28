@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:software-engineering
-# pkit-digest: sha256:bf8cff1e7f11f8f9b90a0b16643b8324cee1408b35ee43fff91cc2d984b718c5
+# pkit-digest: sha256:2029af2b669bb1a8750b419bc7ce112bd7964906d5fad838412d19953fb26999
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Bash", "Write"]
 # pkit-overlay: {"project-conventions":["tech-docs/coding-conventions.md"]}
 name: docs-reviewer
@@ -147,7 +147,7 @@ A change may carry answers on the documents its edits affect: a revalidation, wh
 - **An answer no change owes is decided by someone else, and you check it.** An answer on an artefact the change check asked nothing about, and every reason for having no anchors ("not tied to anything"), is decided before it is written. A person decides it, shown its words, or the delegate a person named (COR-050 point 3; COR-064). Which artefacts the check asked about are the ones its findings name above the list. A revisit entry the list flags "not asked for by this change" is such an answer too, even on a document the check asked about (COR-050 point 16). Its target owes no answer, or only its outcome changed and the change did not write its reason. An entry whose outcome alone changed also answers nothing. So its target, where it owes an answer, is not revisited unless it changed.
   - **Check each, whoever decided it** (COR-064 point 4). Such an answer answers no question the change raised, so read it against what it does answer. A revalidation or a deferral answers what changed under its artefact since the artefact's last revalidation: `pkit friction explain <artefact>`, run at the base, shows it. A revisit entry answers its source and its target as they stand at the head. A reason for having no anchors answers what the artefact says. One that does not hold is a `[block]`, and a deferral among them must name an open follow-up, as above. Where such an answer is `updated`, its sentence is checked as the bullet above says.
   - **Name each, too.** You cannot tell who decided one, so name each in an `[advisory]` finding that says a person or the delegate decides it. The author then says in the pull request who did.
-  - **Never as the delegate.** Where the base's backbone configuration names you as the delegate, say so in a `[block]`: you would be checking answers you may have decided.
+  - **Never as the delegate.** Where `pkit delegation levels`, run with the document an answer is on, names you as the delegate, say so in a `[block]`: you would be checking answers you may have decided.
   - **On an artefact the check asked about.** Any other answer the list flags "not asked for by this change" there, such as a deferral the change rewords, is judged by the bullets above.
 
 After the findings, say in a short paragraph, not a list, which answers you checked and found holding, so the author can see what you read without a finding to answer.
