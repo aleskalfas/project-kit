@@ -123,7 +123,7 @@ The upgrade command transitions an adopter project to a target backbone version.
    - `.pkit/.gitignore` <!-- unanchored: names the file the step reads or writes, not its content --> rendered again
    - pkit's private region of the local exclude file where the project is private
    - the agent workspace
-   - `.pkit-local/`, the folder for the working trees pkit makes, in the clone's main checkout
+   - `.pkit-local/`
    - provisioning
 
    The report lists each widening the settings merge brings ("What the settings merge widens", below).

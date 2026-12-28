@@ -1681,7 +1681,7 @@ The permission model decides it as it decides every `pkit` command. It runs with
 
 ### `workspace add <name> [--path <path>] [--json]`
 
-Makes a Task's working tree, such as `pkit workspace add 412`, in `.pkit-local/trees/412` ([ADR-127](../../tech-docs/architecture/decisions/ADR-127-cleanup-and-trees.md) point 4). A session that starts several Tasks at once makes one for each.
+Makes a Task's working tree, such as `pkit workspace add 412`, in `.pkit-local/trees/412` ([ADR-127](../../tech-docs/architecture/decisions/ADR-127-cleanup-and-trees.md) point 4).
 
 - **In order:** it runs the unattended cleanup, as `workspace clean --unattended` does; it fetches the default branch from the remote it is read from; and it makes the tree at the commit fetched, with no branch checked out. A cleanup that fails, or removes nothing, is said and stops nothing.
 - **The tip is the host's.** Where the fetch fails, or does not end within 5 minutes, it makes no tree. A clone with no remote gets the tree at its own default branch, and is told so.
