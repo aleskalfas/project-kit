@@ -553,6 +553,21 @@ def _plain(kept: dict[str, Any]) -> dict[str, Any]:
     return {**kept, "on": str(kept["on"])}
 
 
+def test_not_said_given_twice_records_each_picture(here: World) -> None:
+    ok(
+        here,
+        "research_state_models",
+        REPORT,
+        "--not-said",
+        "pic-001",
+        "--not-said",
+        "pic-003",
+        DECIDED,
+    )
+    now = pictures(here)
+    assert [now[code]["models"]["shows"] for code in ("pic-001", "pic-003")] == ["not-said"] * 2
+
+
 def test_a_picture_answered_alike_keeps_whose_word_it_was(here: World) -> None:
     same = ("research_state_models", REPORT, "--not-said", "pic-002")
     stood = location(here)

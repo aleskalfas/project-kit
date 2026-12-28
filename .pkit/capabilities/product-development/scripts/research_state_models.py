@@ -96,6 +96,7 @@ def parser() -> argparse.ArgumentParser:
     )
     made.add_argument(
         "--not-said",
+        action="extend",
         nargs="+",
         default=[],
         metavar="CODE",
