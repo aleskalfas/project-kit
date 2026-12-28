@@ -33,7 +33,8 @@ summary{cursor:pointer}
 .base-page-head{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-top:20px}
 .base-page-main{padding-bottom:60px}
 
-/* Quiet words, words that warn, and words that stand apart. */
+/* Quiet words, words that warn, and words that stand apart: `note`, `warning` and `notice`.
+   <p class="base-note">, <p class="base-warning">, <p class="base-notice base-notice-doubt"> */
 .base-note{color:var(--base-soft);font-size:14px}
 .base-warning{color:var(--base-warn);font-size:14px;font-weight:600}
 .base-notice{padding:8px 12px;border-left:4px solid}
@@ -41,10 +42,11 @@ summary{cursor:pointer}
 .base-notice-doubt{border-color:var(--base-doubt)}
 .base-notice-warn{border-color:var(--base-warn);color:var(--base-warn)}
 
-/* A link alone on its line. */
+/* A link alone on its line: `way`. <a class="base-way"> */
 .base-way{display:block;width:fit-content;min-width:44px;max-width:100%;padding:var(--base-press-room) 0;font-size:15px;line-height:1.45}
 
-/* A list. */
+/* A list: `listed`.
+   <ul class="base-list base-list-dots"><li class="base-list-entry"></li></ul> */
 .base-list{list-style:none}
 .base-list-dots>.base-list-entry{position:relative;padding-inline-start:18px}
 .base-list-dots>.base-list-entry::before{content:"";position:absolute;inset-inline-start:3px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--base-ink)}
@@ -53,17 +55,21 @@ summary{cursor:pointer}
 .base-list-lines>.base-list-entry+.base-list-entry{border-top:1px solid var(--base-line)}
 .base-list-room>.base-list-entry+.base-list-entry{margin-top:10px}
 
-/* What is folded away until it is opened. */
+/* What is folded away until it is opened: `fold`.
+   <details class="base-fold"><summary class="base-fold-says"></summary>
+   <div class="base-fold-held"></div></details> */
 .base-fold{font-size:15px}
 .base-fold-says{padding:var(--base-press-room) 0;line-height:1.45}
 .base-fold-quiet>.base-fold-says{color:var(--base-soft)}
 .base-fold-held{max-width:90ch;padding-bottom:8px}
 
-/* A box, which a link to it lights. */
+/* A box, which a link to it lights: `box`. <div class="base-box"> */
 .base-box{min-width:0;padding:var(--base-box-room);background:var(--base-paper);border:1px solid var(--base-line);border-radius:10px;scroll-margin-top:12px}
 .base-box:target{border-color:var(--base-accent);box-shadow:0 0 0 2px var(--base-accent)}
 
-/* Facts, each under its name, or beside it where it is short. */
+/* Facts, each under its name, or beside it where it is short: `facts` and `fact`.
+   <dl class="base-facts"><div class="base-fact"><dt class="base-fact-name"></dt>
+   <dd class="base-fact-held"></dd></div></dl> */
 .base-facts{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .base-fact{min-width:0}
 .base-fact-name{margin-bottom:3px;color:var(--base-soft);font-size:14px}
