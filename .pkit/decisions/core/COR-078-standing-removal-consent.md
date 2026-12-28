@@ -6,6 +6,14 @@ date: 2026-12-02
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [COR-084](COR-084-one-place-and-cleanup.md).** Cleanup is on by default, and past the size limit it removes. Overturned:
+> - "size limit only warns" in the opening, the Decision and point 10; point 10's "Passing the limit only warns", "It removes nothing", "It errs low, since a limit too low costs a warning", "Its writers are those COR-048 point 5 gives any key" and "that it removes nothing"; and the rejected "A size limit that removes";
+> - as to the limit, point 1's "The kind's bounds are the only bounds of such a run", point 2's "No configuration sets or widens them", the Rationale's "Why one entry per kind, holding only yes or no" and the rejected "Bounds the configuration sets";
+> - as to a kind on by default, point 3's "The key's default, and each entry's, is no consent" and "An absent key", point 4's "Only a person gives it", and the Rationale's "So the consent is explicit, given by the person alone";
+> - point 9's "another repository's work inside the item", where a kind's record lets it go;
+> - for a removal, point 10's "from a working tree too, never only at the default branch" and "A fault reads as the default", and the Rationale's "Why the limit is read from a working tree";
+> - "COR-072 point 11 keeps its mark", in the Rationale and the rejected alternatives.
+
 **In plain terms:** a person may consent once, in the project's committed configuration, to a kind of removal that runs with nobody asked. A kind qualifies only where checks in the backbone's code decide what goes, no run can widen them, and its record says what a removal loses. The consent counts only as the default branch on the shared remote holds it. Each clone shows its words and removes only after the next landing, and anyone may stop it there at once. Without a consent, a removal goes only on the person's word at the time, for the items they name. A size limit only warns.
 
 Say a kind deletes scratch files untouched for two weeks: once the consent merges, it runs after each landing, sparing files marked to keep.
