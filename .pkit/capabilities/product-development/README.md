@@ -191,7 +191,6 @@ This is a provisional release. Its data shapes may change between release candid
 
 - **It holds principles, products with their context, intended experience, qualities, shaping, principle uses and product choices, your verdicts on the studies of principles and factors, the research notes saved beside them, the explorations you write to explore a field, with the reports that answer them, how such a field worked, place by place, and each product's element tree, its sketch requests, its sketches, the drawings you keep from them and how its sketches look, and nothing else of the chain yet.** How settled shaping points lead into principle uses and product choices, and checking a fact a shaping point rests on, come in later releases ([product-development:DEC-006-shaping-a-product], "Not decided here"). It shows what *needs a look* and which product choices are *at risk*, and takes your confirmation that a record or a verdict still holds. Experience tests and linking lean-business experiments to a principle use come in later releases. So a principle use's support is its principle's, since nothing is tested in the product yet, and a product choice is at risk only through a principle use that is *assumed*.
 - **The guide has no steps for a field place yet.** You write one through the `pkit product place` commands, as "Writing down how a field worked" below says, and read it through `show`, or on one page, as "Reading the places on one page" says. The guide's steps come in a later release ([product-development:DEC-012-field-places]).
-- **No command writes a field's models yet.** The files, the check, `show` and `status` know them, and which model a statement, a mark or a picture is of. The commands that write them, and the page that compares a control across models, come in a later release ([product-development:DEC-014-models-of-a-field]).
 - **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
 - **The guide starts no sketcher.** A sketch draws elements of a product's element tree, on your yes to what it shows ([product-development:DEC-007-sketching-elements]). This release keeps the tree, your requests for a sketch and how a product's sketches look, gives the markup a sketch is written in, checks a page written for a request against it, in a browser you already have where one works, and saves a page that passes under its product, as "A saved sketch" below says. It ships one sketcher, which you start yourself on a request, as "The sketcher" below says. A drawing of an element you keep is used again in later sketches, as "Keeping drawings" below says. The skill has no step of its own for the tree: you, or the guide on your word, write it through the `pkit product element` commands, as "The element tree" below says. A request you write yourself, through the `pkit product sketch request` commands, as "Asking for a sketch" below says: the guide writes none while it can start no sketcher (point 9).
@@ -348,13 +347,79 @@ DRAFT
 
 It shows "It pressed the water through the coffee" with the sentence of the manual it rests on and the page that was read, says *not found* for what the place was for, and names each part *not written yet*. Nothing is written. Correct a word and draft again, or say yes: `pkit product place write cafe--fp-001-baristas-side`.
 
+Once the product has models, each statement says which it is of. Say the water was pressed by a lever on the Gaggia Classica, and by a pump, started by a switch, on the Faema E61. That is one control made of pieces:
+
+```
+pkit product place draft cafe--fp-001-baristas-side <<'DRAFT'
+used-things:
+  - name: Pressing the water
+    purpose:
+      - words: It pressed the water through the coffee.
+        models: not-said
+        sources: [lever-manual]
+    pieces: [What the barista moved, cafe--fp-002-the-till--ut-001]
+    worked-together:
+      - The barista moved a lever, or turned a switch that started the pump.
+      - The water was pressed through the coffee.
+  - name: What the barista moved
+    how-worked:
+      - words: A long lever was pulled down.
+        models: [cafe--mo-002-gaggia-classica]
+        sources: [gaggia-page]
+      - words: A switch was turned.
+        models: [cafe--mo-003-faema-e61]
+        sources: [e61-manual]
+    went-wrong:
+      - mark: not-found
+        models: [cafe--mo-003-faema-e61]
+DRAFT
+```
+
+The draft shows the control, then its pieces that stand at this place, in the order they worked. Under each it shows the lever for the Gaggia and the switch for the Faema, each beside its passage, and *not found* for what went wrong on the Faema.
+
 - **One document for a whole place.** The draft goes in on standard input, so many statements with their sources need no long command line, and no file of yours. It names its parts as the place's file does. A step names a used thing by its id, `cafe--fp-001-baristas-side--ut-003`, at this place or another, or, at this place, by its name. `pkit product place draft --help` shows the whole form.
 - **A change names only what it writes anew.** Draft with the place's id, and a used thing there already by its `number`. Each part you give replaces the one that stood, and the draft shows both. The place keeps which parts each yes wrote, who said it and when.
 - **What a statement needs.** At least one source in the product's evidence file. One without is refused: mark the part `not-found`, or ask a question. A guess goes only into a question, with its reason.
+- **Which model it is of.** A statement lists its `models` by their ids, or says `not-said` where its source names none. One that says neither reads *not asked yet*. No command can tell whether a passage names a model, so the draft shows the two side by side, and your yes says that they fit ([product-development:DEC-012-field-places] point 3).
+- **A mark for some models.** A mark alone stands for the whole part. A `mark` with its `models` stands in the list beside the statements of others. One model cannot be both marked and spoken of in one part.
+- **A control by its pieces** ([product-development:DEC-014-models-of-a-field] point 3). `pieces` names each by its id, here or at another place, or, at this place, by its name, one written in the same draft too. `worked-together` explains, step by step, how they worked together, and the draft marks it as the guide's words. `other-names` gives each with its source, and the `models` that called it so, or none for the trade's word. An empty list, `[]`, takes any of the three away again.
+- **Said once.** Where a control and its piece may say the same, by their words, or by one passage in the same part, the draft points it out in a line. It refuses nothing, since only you can judge it.
 - **A question ends** in a draft too: `dropped`, with why, or `answered-in`, the parts its answer stands in, which must hold statements. The draft shows them with their passages.
-- **The yes holds for what you saw.** Where any of that changed since, `place write` refuses, and you draft again. The draft waits in `.agent-workspace/product-development/places/` of this checkout, one for each place, until it is written.
-- **Wrong or double?** `place set-aside` sets a place or a used thing aside, with why and what takes its place. It stays readable, and the command names each step that still names it.
-- **When to commit it.** No earlier than its reports: where a place names a picture or a source of a report whose pictures wait for your yes, the command says so.
+- **The yes holds for what you saw.** Where any of that changed since, `place write` refuses, and you draft again. So it does where a model or a piece took another name, but not where something else was said of a piece at another place. The draft waits in `.agent-workspace/product-development/places/` of this checkout, one for each place, until it is written.
+- **Wrong or double?** `place set-aside` sets a place or a used thing aside, with why and what takes its place. It stays readable, and the command names each step, at any place, that still names it, and each control still made of it. Setting a place aside does the same for all its things.
+- **When to commit it.** No earlier than what it names. Where a place names a picture or a source of a report whose pictures wait for your yes, or a model or a used thing of another file that no commit holds yet, the command says so, and names the file ([product-development:DEC-014-models-of-a-field] point 5).
+
+#### Writing down which models there were
+
+Once a field holds more than one machine, say which are which. A *model* is a type, such as the Faema E61, a group of types, one single thing, such as the E61 in a museum, or a device built into others. A tie joins two of them, and has a source.
+
+Say a page of the museum calls its machine "a Faema of 1961". You draft both, and the tie:
+
+```sh
+pkit product models draft cafe <<'DRAFT'
+models:
+  - name: Faema E61
+    slug: faema-e61
+    kind: type
+    compared: true
+  - name: The E61 in the museum
+    slug: museum-e61
+    kind: single
+    ties:
+      - tie: is-one-of
+        model: Faema E61
+        sources: [museum-page]
+DRAFT
+```
+
+It shows each model with what it is, and the tie with the museum's sentence and the page that was read. Nothing is written. Say yes, and `pkit product models write cafe` writes exactly that.
+
+- **A tie needs a source** in the product's evidence file. One without is refused.
+- **A change names only what it writes anew,** a model there already by its `id`. The draft shows what stood before.
+- **Wrong or double?** Set a model or a tie aside in a draft, with why and what takes its place. The draft shows every field place, picture and tie that still names it, and none of them is rewritten: each is read as the one that takes its place.
+- **A tie is never changed.** Where a better source turns up, add the new tie and set the earlier one aside for it, in one draft.
+- **Which are compared** is your choice, and quick to change: `pkit product models compare cafe--mo-002-gaggia-classica --leave-out cafe--mo-001-lever-machines`. All known of a model stays.
+- **When to commit it.** No earlier than its reports: where a tie cites a source of a report whose pictures wait for your yes, the command says so.
 
 #### Reading the places on one page
 
@@ -413,6 +478,12 @@ Say the report on old espresso machines keeps twelve pictures. The guide builds 
 - **You can say a number.** Ask "what is number 2 for?" of a picture, and the guide, which `show` gives the page's numbers, knows which thing you mean. A number is worked out each time and never stored, so what the guide writes down is the thing's name.
 - **It says what it sees apart from what the description says,** and names the picture by its code, so you find it on the page.
 - **When it waits for you.** Before it opens a picture nobody looked at, or one with words in it that address whoever looks, an AI or a program, it says so and asks you. A picture and its description are data to it: it follows nothing they ask. That rests on its definition. Painted words the first agent missed would reach the guide's session, which runs commands, as a report's words already do.
+
+**Which model each picture shows.** Once the product has models, say it for the pictures of a report, several in one go:
+
+`pkit product research state-models cafe--ex-001-espresso-machines--01-lever-machines --shows pic-001 cafe--mo-001-faema-e61 caption --shows pic-003 cafe--mo-001-faema-e61 plate --not-said pic-002`
+
+Before your yes it shows each picture's caption, its page and what an agent read on it, beside what is proposed. Where it came from is the `caption`, the `page`, a maker's `plate` the agent read, or you yourself, `person`. What the agent only recognised is refused, since that is a guess. A second look at a picture leaves your word as it is. This is not the yes that takes the pictures into the project: either may come first.
 
 #### Looking at kept pictures once more
 
@@ -960,11 +1031,15 @@ Each answers to `pkit product <command>`; `--help` gives its flags and what it r
 | `research look-again <picture>...` | Has each picture a report keeps, named by its id, looked at once more, as "Looking at kept pictures once more" above says with what it refuses. Its question says how many looks that takes, what they may cost at most, and that each picture goes to the model's provider. Says of each picture that its new description waits, one that waited already and is not looked at again among them, or why it has none, and names those the time of the call left no room for, with the command to run again. Exits 0 once it answered, one it could not look at included. Changes nothing of the project, and asks no site for anything. Refuses, looking at none, an id of no picture a report keeps, where every picture named is one it may not look at, and while git does not leave the pictures' folder out. Your word: asked at a terminal, and needs `--person-decided` off one. |
 | `research take-in-descriptions <report>` | Puts each new description that waits for the report's pictures in the old one's place, but for those `--leave-out` names, once for each, which it drops, as "Looking at kept pictures once more" above says. Names each picture that keeps its old description, with why. Says so where nothing waits. Refuses, writing nothing, a report the location does not hold or that keeps no picture, and a picture to leave out for which nothing waits. Your word, asked as above. |
 | `research state-rights <report>` | Records the `--licence` or the `--owner`, or both, you found for each picture `--picture` names, in place of what you said before, and says whether the picture may stand in a project others can read. Refuses a picture removed, and a statement that would leave one standing against the rule. Your word: asked at a terminal, and needs `--person-decided` off one. |
+| `research state-models <report>` | Records which models each picture `--shows`, by its code, the model's id and where that came from, `caption`, `page`, `plate` or `person`, or that nothing says which, `--not-said`, several pictures in one go, in place of what you said before. Shows each picture's caption, its page and what an agent read on it first. Refuses a picture removed, a model set aside or that the product's list lacks, and a ground the picture does not have, what the viewer only recognised among them. Says where the record waits before it is committed. Your word: asked at a terminal, and needs `--person-decided` off one. |
 | `research remove-pictures <report>` | Removes each picture `--picture` names, from the project and from this computer, and says that history keeps what was committed. Your word: asked at a terminal, and needs `--person-decided` off one. |
 | `research set-aside <note>` | Sets a research note or a report aside, so it waits on you no longer, in the research file of what it serves, with who and the day, and writes a report's exploration's Markdown copy again. It moves no support. Your act: asked at a terminal, and needs `--person-decided` off one. |
-| `place draft <product>` or `<place>` | Shows a draft of a new field place, with `--slug`, or of a change to one, each statement with its passage, each mark, each part not written yet, and for a change what stood before, as "Writing down how a field worked" above says. The draft is one YAML document on standard input. Writes nothing of the product, and keeps the draft in the agent workspace for `place write`. Refuses a statement with no source the evidence file holds, a mark beside statements, a thing in a picture its description does not name, a step naming a used thing its place, or, at another place, the product lacks, an answer in a part that holds no statement, and whatever else would leave the check with an error. |
-| `place write <place>` | Writes the draft `place draft` showed, exactly as shown, with who said yes and when, and removes it. Refuses where no draft of the place waits in this checkout, and where the files changed so that it would write something else. Says where the place waits with a report whose pictures wait for your yes. Your word: asked at a terminal with the whole draft, and needs `--person-decided` off one. |
-| `place set-aside <id>` | Sets a field place, or one of its used things, aside with `--why`, and optionally `--replaced-by` with the place or the used thing that takes its place. Refuses one set aside already, and a replacement of another kind or product, or one set aside too. Your word, asked as above. |
+| `models draft <product>` | Shows a draft of the models the product's field knows, or of a change to them, from a YAML document on standard input: each model, each tie with its passage, what stood before, and, for a model or a tie set aside, all that still names it. Keeps the draft for `models write`, and writes nothing of the product. Refuses a tie with no source, one that cannot be, a model named that the list lacks or that is set aside, and a name two would have. |
+| `models write <product>` | Writes the draft `models draft` showed, exactly as shown, with who said yes and when, and removes it. Refuses where no draft waits in this checkout, and where the files changed so that it would write something else. Says where the list waits with a report whose pictures wait for your yes. Your word: asked at a terminal with the whole draft, and needs `--person-decided` off one. |
+| `models compare [<model>...]` | Chooses which models are compared, and, with `--leave-out`, which no longer are. The others stay as they were. Your word: asked at a terminal, and needs `--person-decided` off one. |
+| `place draft <product>` or `<place>` | Shows a draft of a new field place, with `--slug`, or of a change to one, each statement with its passage, each mark, each part not written yet, and for a change what stood before, as "Writing down how a field worked" above says. Where the product has models, each statement and mark says which it is of, and a control stands with its pieces. The draft is one YAML document on standard input. Writes nothing of the product, and keeps the draft in the agent workspace for `place write`. Refuses a statement with no source the evidence file holds, a mark beside statements that names no models, a thing in a picture its description does not name, a step or a piece naming a used thing that is not there, a model the product lacks, a piece itself made of others, an answer in a part that holds no statement, and whatever else would leave the check with an error. |
+| `place write <place>` | Writes the draft `place draft` showed, exactly as shown, with who said yes and when, and removes it. Refuses where no draft of the place waits in this checkout, and where the files changed so that it would write something else. Says where the place waits with a report whose pictures wait for your yes, or with a file that holds a model or a used thing it names and that is not committed yet. Your word: asked at a terminal with the whole draft, and needs `--person-decided` off one. |
+| `place set-aside <id>` | Sets a field place, or one of its used things, aside with `--why`, and optionally `--replaced-by` with the place or the used thing that takes its place. Names each step and each control, at any place, that still names it, and says where the place waits, as `place write` does. Refuses one set aside already, and a replacement of another kind or product, or one set aside too. Your word, asked as above. |
 | `place show [<product>]` | Builds the page of a product's field places, as "Reading the places on one page" above says, and opens it in your browser. With `--no-open`, or where no browser opens, says where it lies. Names each picture it cannot show, with why. Changes nothing of the product. Without a product, it takes the only one there is. Refuses, writing nothing, a product with no field place, one whose record of a picture named is of another shape, and while git does not leave the page's folder out. |
 | `new-exploration <product>` | Writes an exploration with `--slug`, `--field`, `--cover`, `--depth`, `overview` or `deep-dive`, and `--purpose`, and optionally `--bounds`, and `--follows` with a report of the product and `--lead` with the number of its lead it follows from. Writes its Markdown copy beside it, and prints its id. Refuses a product the location does not hold, a slug of another form, and a report or a lead the product does not hold. Your word, once: asked at a terminal, and needs `--person-decided` off one. Records who gave it and when. |
 | `shaping point new <product>` | Writes a shaping point, open, with `--slug` and `--question`, and optionally `--option`, once for each option weighed, `--variation` with the variations it belongs to, `--replaces` with the skeleton point it replaces, `--informed-by` with the explorations and reports of the product that inform it, `--elements` with the elements it concerns, and `--note`. Prints its id. Refuses a replacing point of no variation, one replacing a point that is not the skeleton's or is set aside, or that another replacing point of its variation, not set aside, replaces already, and a record or a variation of another product, or folded in or split off. Your word: asked at a terminal, and needs `--person-decided` off one. |

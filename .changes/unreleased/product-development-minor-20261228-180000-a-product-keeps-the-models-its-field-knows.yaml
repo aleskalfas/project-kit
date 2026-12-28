@@ -21,5 +21,4 @@ body: >
   holds a statement of, and a piece that is made of others. A step now names a
   used thing by its full id, at its place or another, where it named a number.
   New schema, format 1: `product-development:field-models`, owning its
-  namespace. In a product without models nothing changes. No command writes
-  models yet.
+  namespace. In a product without models nothing changes.
