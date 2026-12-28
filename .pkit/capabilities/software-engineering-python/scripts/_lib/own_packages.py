@@ -10,31 +10,48 @@ import posixpath
 from collections.abc import Collection, Mapping
 from typing import Any
 
-from _lib import declared, requirements, tables, uv_sources, uv_workspace
-from _lib.declared import PROJECT, Declared
-from _lib.locks import PATH, Lock
+from _lib import declared, requirements, tables, uv_sources
+from _lib.declared import Declared
+from _lib.locks import Lock
 from _lib.names import FormError, normal
-from _lib.uv_project import Project
+from _lib.uv_asks import Asks
+from _lib.uv_taking import UvTaking
+from _lib.uv_workspace import READINGS
 
 _Documents = Mapping[str, Mapping[str, Any]]
 
 
-def is_own(d: Declared, file: str, locks: Collection[Lock], documents: _Documents) -> bool:
-    """Whether `file`, which declares the package, takes it from the folder where each of
-    `locks` that holds it as the project's own has it. Where that cannot be told, it does not."""
-    holding = [lock for lock in locks if d.package in lock.own]
-    try:
-        return bool(holding) and all(_takes(d, file, lock, documents) for lock in holding)
-    except FormError:
-        return False
+class OwnPackages:
+    """The packages that the files of `documents` take from the project's own folders."""
+
+    def __init__(self, documents: _Documents) -> None:
+        self._documents = documents
+        #: What uv takes by each `uv.lock`, by its path, as each release of uv reads the files.
+        self._by_uv: dict[str, list[UvTaking]] = {}
+
+    def holds(self, d: Declared, file: str, locks: Collection[Lock]) -> bool:
+        """Whether `file`, which declares the package, takes it from the folder where each of
+        `locks` that holds it as the project's own has it. Where that cannot be told, it does
+        not."""
+        holding = [lock for lock in locks if d.package in lock.own]
+        try:
+            return bool(holding) and all(self._takes(d, file, lock) for lock in holding)
+        except FormError:
+            return False
+
+    def _takes(self, d: Declared, file: str, lock: Lock) -> bool:
+        if posixpath.basename(lock.path) != "uv.lock" or d.keyed:
+            return _by_poetry_or_pdm(d, file, lock, self._documents)
+        if lock.path not in self._by_uv:
+            asks = (Asks(lock, self._documents, reading) for reading in READINGS)
+            self._by_uv[lock.path] = [UvTaking(each) for each in asks]
+        return all(taking.from_its_folder(d, file) for taking in self._by_uv[lock.path])
 
 
-def _takes(d: Declared, file: str, lock: Lock, documents: _Documents) -> bool:
+def _by_poetry_or_pdm(d: Declared, file: str, lock: Lock, documents: _Documents) -> bool:
     folder, tool = lock.own[d.package], posixpath.basename(lock.path)
     if d.keyed:
         return _by_poetry(d.package, file, documents[file], folder)
-    if tool == "uv.lock":
-        return _by_uv(d, file, lock, documents)
     if tool == "pdm.lock" and _overridden_by_pdm(d.package, documents[file]):
         return False
     address = requirements.read(d.requirement).address
@@ -47,26 +64,6 @@ def _takes(d: Declared, file: str, lock: Lock, documents: _Documents) -> bool:
 
 def _is_at(place: str, folder: str) -> bool:
     return uv_sources.same_place(posixpath.normpath(place), folder)
-
-
-def _by_uv(d: Declared, file: str, lock: Lock, documents: _Documents) -> bool:
-    """Whether every place uv may take the package from is its folder, as each release of uv
-    reads the workspaces, and under the overrides of the lock's project."""
-    root = Project(lock.folder, documents.get(posixpath.join(lock.folder, PROJECT), {}), [])
-    is_script = posixpath.basename(file) != PROJECT
-    asked = [
-        (d.requirement, givers, givers[0].uv if is_script else root.uv)
-        for givers in uv_workspace.givers_as_read(documents, file)
-    ]
-    if not is_script:
-        overrides = tables.items(root.uv, "override-dependencies")
-        named = [text for text in overrides if requirements.read(text).package == d.package]
-        asked += [(text, [root], root.uv) for text in named]
-    for text, givers, settings in asked:
-        _, may = uv_sources.said_by(givers, settings, lock).asked(text, None)
-        if not all(a.kind == PATH and _is_at(a.address or "", lock.own[d.package]) for a in may):
-            return False
-    return True
 
 
 def _by_poetry(package: str, file: str, document: Mapping[str, Any], folder: str) -> bool:

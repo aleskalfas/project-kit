@@ -157,7 +157,9 @@ TAKEN = {
         True,
     ),
     "name-alone": ("lib", "", False),
-    "address": ("lib @ https://example.org/lib.whl", BY_PATH, False),
+    "address": ("lib @ https://example.org/lib.whl", "", False),
+    # uv takes a source over the address beside it.
+    "address-and-source": ("lib @ https://example.org/lib.whl", BY_PATH, True),
     "wheel": ("lib", BY_PATH.replace("libs/lib", "wheels/lib.whl"), False),
     "outside": ("lib", BY_PATH.replace("libs/lib", "../libs/lib"), False),
     "two-sources": ("lib", BY_TWO_SOURCES, False),
@@ -166,7 +168,7 @@ TAKEN = {
     "overridden": (
         "lib",
         BY_PATH + '[tool.uv]\noverride-dependencies = ["lib @ https://x/lib.whl"]\n',
-        False,
+        True,
     ),
     "unreadable": ("lib @", BY_PATH, False),
 }

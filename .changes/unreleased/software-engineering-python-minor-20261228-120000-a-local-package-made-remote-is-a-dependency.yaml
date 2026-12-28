@@ -7,8 +7,11 @@ body: >
   from (#4183). A package of the project's own repository is left out of the
   dependencies only while the file takes it from the folder its lock file holds
   it in. Once a change has uv, Poetry or PDM take it from elsewhere, it is a
-  dependency that no lock file pins. A `uv.toml` that sets an index, or another
-  setting that says where packages are taken from, is named as `unread`. What a
-  file asks for now also shows what the root of its uv workspace, and a
-  `uv.toml` at or above it, say of where packages are taken from. A workspace
-  pattern with many `**` no longer makes the bundle slow.
+  dependency that no lock file pins. For uv, that is told by the group, the
+  extra and the marker each source names, and by what uv installs together. A
+  `uv.lock` no longer counts as stale for a source that never applies, or for
+  one that uv takes over a requirement's address. A `uv.toml` that sets an
+  index, or another setting that says where packages are taken from, is named as
+  `unread`. What a file asks for now also shows what the root of its uv
+  workspace, and a `uv.toml` at or above it, say of where packages are taken
+  from. A workspace pattern with many `**` no longer makes the bundle slow.

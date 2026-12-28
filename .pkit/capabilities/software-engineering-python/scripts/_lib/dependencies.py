@@ -248,9 +248,10 @@ def _governing(file: str, read: _Read) -> list[Lock]:
 def _direct(read: _Read) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
     files = taken_from.Files(read.documents, read.settings)
+    own = own_packages.OwnPackages(read.documents)
     for file, found in sorted(read.declared.items()):
         governing = _governing(file, read)
-        others = [d for d in found if not own_packages.is_own(d, file, governing, read.documents)]
+        others = [d for d in found if not own.holds(d, file, governing)]
         for d in taken_from.placed(others, file, files):
             # A build and a script each install their own packages, whatever the lock pins.
             pinning = governing if d.purpose in _INSTALLED else []

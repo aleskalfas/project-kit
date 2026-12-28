@@ -546,6 +546,33 @@ def test_a_package_of_the_projects_own_made_remote_fails(
     assert world.fails(*given) == {("unpinned", "sheets")} | stale
 
 
+@pytest.mark.parametrize(
+    ("asked", "scope", "made_for"),
+    [
+        ("[dependency-groups]\ndev", 'group = "dev"', "[package.metadata.requires-dev]\ndev"),
+        (
+            "[project.optional-dependencies]\nx",
+            'extra = "x"',
+            "[package.metadata]\nrequires-dist",
+        ),
+    ],
+    ids=["group", "extra"],
+)
+def test_a_package_of_the_projects_own_added_to_a_group_or_an_extra_passes(
+    world: World, asked: str, scope: str, made_for: str
+) -> None:
+    app = '[project]\nname = "app"\n'
+    lock = "version = 1\n\n" + _pin("app", source='virtual = "."')
+    member = {"libs/sheets/pyproject.toml": '[project]\nname = "sheets"\n'}
+    world.repo.commit("a project", {"pyproject.toml": app, "uv.lock": lock, **member})
+    world.repo.git("branch", "--force", "before")
+    source = f'[tool.uv.sources]\nsheets = {{ path = "libs/sheets", {scope} }}\n'
+    lock += f'{made_for} = [{{ name = "sheets", directory = "libs/sheets" }}]\n\n'
+    lock += _pin("sheets", source='directory = "libs/sheets"')
+    world.repo.write({"pyproject.toml": f'{app}{asked} = ["sheets"]\n{source}', "uv.lock": lock})
+    assert world.fails("--base", "before", "--before-install") == set()
+
+
 def test_a_package_the_workspaces_root_makes_remote_fails(world: World) -> None:
     root = '[tool.uv.workspace]\nmembers = ["libs/*"]\n[tool.uv.sources]\nsheets = {}\n'
     local = root.replace("{}", "{ workspace = true }")

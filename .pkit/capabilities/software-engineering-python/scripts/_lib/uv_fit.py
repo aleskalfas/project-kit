@@ -15,7 +15,7 @@ from _lib import tables, uv_project, uv_settings, versions
 from _lib.declared import PROJECT
 from _lib.locks import Lock
 from _lib.names import normal
-from _lib.uv_project import Project
+from _lib.uv_project import Project, Where
 from _lib.uv_sources import Asked, Sources, recorded, said_by
 from _lib.uv_workspace import READINGS, Workspaces
 
@@ -25,9 +25,6 @@ _BOUNDS = {
     "overrides": "override-dependencies",
     "build-constraints": "build-constraint-dependencies",
 }
-
-#: The extra or the group a requirement is in, as `("extra", "excel")`.
-_Where = tuple[str, str]
 
 
 def differences(
@@ -77,32 +74,15 @@ def _differences(lock: Lock, made: Mapping[str, Any], workspaces: Workspaces) ->
         yield f"it takes {taken}, where the files do not have uv look"
 
 
-def _asks(project: Project) -> Iterator[tuple[str, _Where | None]]:
-    """Each requirement of the file, with the extra or the group that asks for it."""
-    standard = tables.table(project.document, "project")
-    for text in tables.items(standard, "dependencies"):
-        yield text, None
-    extras = tables.table(standard, "optional-dependencies")
-    groups = tables.table(project.document, "dependency-groups")
-    for key, held in (("extra", extras), ("group", groups)):
-        for name in held:
-            for text in tables.items(held, name):
-                # A group may include another, whose own list gives its packages.
-                if isinstance(text, str):
-                    yield text, (key, normal(name))
-    for text in tables.items(project.uv, "dev-dependencies"):
-        yield text, ("group", "dev")
-
-
 def _differing(project: Project, sources: Sources, folder: str) -> list[str]:
-    asks = _asks(project)
+    asks = uv_project.asks(project)
     dynamic = tables.items(tables.table(project.document, "project"), "dynamic")
     whole = not {"dependencies", "optional-dependencies"}.intersection(dynamic)
     return _unlike(asks, sources, [recorded(e, folder) for e in project.made_for], whole=whole)
 
 
 def _unlike(
-    asks: Iterator[tuple[str, _Where | None]],
+    asks: Iterator[tuple[str, Where | None]],
     sources: Sources,
     made_for: list[Asked],
     *,
