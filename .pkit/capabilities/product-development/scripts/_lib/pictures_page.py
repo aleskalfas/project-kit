@@ -18,6 +18,7 @@ from _lib import (
     kept_pictures,
     notes,
     picture_card,
+    picture_numbers,
     sentences,
     still_page,
     web_address,
@@ -38,8 +39,8 @@ _ABOUT = (
     "conversation it or this page was sent to. This page is never in the project. The "
     "pictures are here to study. What a picture's page says of a licence may be that of its text "
     "alone. A picture's title is by the agent that looked at it or, where it gave none, the start "
-    "of what it saw or, where nobody looked, of its page's words. A number stands where that agent "
-    "pointed. It says where to look, and nothing is measured from it."
+    "of what it saw or, where nobody looked, of its page's words. A number's line leads to "
+    "where that agent pointed. It says where to look, and nothing is measured from it."
 )
 _NUMBERS = " Tap a number to find its line, or a line to find its number."
 _PURPOSES = (
@@ -98,7 +99,7 @@ def _counted(kept: Sequence[Kept]) -> str:
 
 def _numbers(kept: Sequence[Kept]) -> str:
     """What the numbers are for, where a picture shows any."""
-    shown = any(thing.number for each in kept if each.file for thing in each.things)
+    shown = any(picture_numbers.any_of(each.things) for each in kept if each.file)
     return _NUMBERS if shown else ""
 
 

@@ -1,8 +1,8 @@
 """One picture on the page of a report's pictures (DEC-010 point 6): small on top, leading to its
 card; and its card, which tells at a glance what the picture shows and folds away all that is said
-of it, word for word. A number stands on each thing the agent that looked pointed at, and on its
-line, and what a field place says it was for stands under that (`picture_purposes`). Whose word a
-text is stands with it, and a warning stands in the open on both."""
+of it, word for word. Each thing the agent that looked pointed at has a number beside the picture
+and on its line, and what a field place says it was for stands under that (`picture_purposes`).
+Whose word a text is stands with it, and a warning stands in the open on both."""
 
 from __future__ import annotations
 
@@ -111,18 +111,19 @@ def _awaits(picture: Kept) -> str:
 
 def _large(picture: Kept, folder: str) -> str:
     """The picture itself with a link to its file from `folder`, or why it is not shown. One with
-    numbers on it leads nowhere itself, so that a finger beside a number opens no file."""
+    numbers leads nowhere itself, so that a finger beside a number opens no file."""
     if picture.file is None:
         return f'<figure><p class="gone">Not shown: {escape(picture.missing or "")}</p></figure>'
     way = escape(quote(posixpath.relpath(picture.file.rel, folder)))
     in_its_place = escape(picture.seen[0].words if picture.seen else picture.waits or "")
     data = picture_address(picture.kind, picture.file.image)
     image = f'<img alt="{in_its_place}" src="{data}">'
-    numbers = picture_numbers.on_picture(picture.code, picture.things)
-    shown = f"{image}{numbers}" if numbers else f'<a href="{way}">{image}</a>'
-    look = ' class="numbered"' if numbers else ""
+    numbered = picture_numbers.any_of(picture.things)
+    shown = image if numbered else f'<a href="{way}">{image}</a>'
+    look = ' class="numbered"' if numbered else ""
+    framed = picture_numbers.framed(picture.code, picture.file, picture.things, shown)
     return (
-        f"<figure{look}>{picture_numbers.framed(picture.file, shown)}"
+        f"<figure{look}>{framed}"
         f'<p><a href="{way}">Open {picture.code} alone, in its full size</a></p></figure>'
     )
 

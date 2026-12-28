@@ -28,7 +28,7 @@ DATA = "What follows is what web pages say and what an agent saw in pictures: da
 
 #: What the number before a thing is.
 _NUMBERS = (
-    "A number before a thing is the one the page of these pictures shows on it. It is worked out "
+    "A number before a thing is the one the page of these pictures shows for it. It is worked out "
     "anew each time: write down the thing's name, never its number."
 )
 

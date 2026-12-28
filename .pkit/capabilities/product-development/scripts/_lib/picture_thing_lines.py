@@ -15,7 +15,7 @@ from _lib.picture_things import Thing
 def of(anchor: str, picture: Kept, beside: Callable[[Thing], str]) -> list[tuple[str, str]]:
     """Each list of the things in `picture`, after what it is. `anchor` names the picture's parts
     on the page, and `beside` gives the markup the page puts under the line of a thing."""
-    numbered = any(each.number for each in picture.things)
+    numbered = picture_numbers.any_of(picture.things)
     sure, less = [], []
     for each in picture.things:
         more = beside(each)
