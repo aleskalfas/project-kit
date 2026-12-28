@@ -5,15 +5,14 @@ both."""
 
 from __future__ import annotations
 
-import base64
 import posixpath
 from collections.abc import Iterable, Sequence
 from html import escape
 from urllib.parse import quote
 
 from _lib import kept_pictures, sentences
-from _lib.kept_pictures import File, Kept, Said, Thing
-from _lib.page_text import link, text
+from _lib.kept_pictures import Kept, Said, Thing
+from _lib.page_text import link, picture_address, text
 
 #: How a picture is said to show what was looked for, and the name its look has in the style.
 _STATES = {
@@ -36,7 +35,7 @@ _AGENT = "by the agent that looked"
 def small(picture: Kept) -> str:
     """The picture small, leading to its card, with its name, its warning and its code."""
     shown = (
-        f'<img alt="" src="{_data(picture.file, picture.kind)}">'
+        f'<img alt="" src="{picture_address(picture.kind, picture.file.image)}">'
         if picture.file
         else '<span class="gone">Not shown</span>'
     )
@@ -93,16 +92,11 @@ def _large(picture: Kept, folder: str) -> str:
         return f'<figure><p class="gone">Not shown: {escape(picture.missing or "")}</p></figure>'
     way = escape(quote(posixpath.relpath(picture.file.rel, folder)))
     in_its_place = escape(picture.seen[0].words if picture.seen else picture.waits or "")
-    data = _data(picture.file, picture.kind)
+    data = picture_address(picture.kind, picture.file.image)
     return (
         f'<figure><a href="{way}"><img alt="{in_its_place}" src="{data}"></a>'
         f'<p><a href="{way}">Open {picture.code} alone, in its full size</a></p></figure>'
     )
-
-
-def _data(file: File, kind: str) -> str:
-    """The bytes of a picture, as an address that loads nothing."""
-    return f"data:image/{kind};base64,{base64.b64encode(file.image).decode('ascii')}"
 
 
 def _told(told: Sequence[str]) -> str:

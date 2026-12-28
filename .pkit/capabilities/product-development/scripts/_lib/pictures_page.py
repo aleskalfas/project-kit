@@ -2,29 +2,20 @@
 point 6): each picture the report keeps small on top, those that show what was looked for first,
 leading to its card (`picture_card`); the pictures it links; and what was looked for and not found.
 
-It loads nothing and runs no script, and its policy holds it to that: each picture is in it as
-data. Every word on it is written as text. The one thing on it that names a file is the link to a
-picture's own, by the way there from the page, which names no folder above the project."""
+It stands in the frame of the pages that only show (`still_page`), and every word on it is written
+as text. The one thing on it that names a file is the link to a picture's own, by the way there from
+the page, which names no folder above the project."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from html import escape
-from pathlib import Path
 from typing import Any
 
-from _lib import kept_pictures, notes, picture_card, sentences, web_address
+from _lib import kept_pictures, notes, picture_card, sentences, still_page, web_address
 from _lib.kept_pictures import Kept
 from _lib.page_text import link, text
 from _lib.reading import as_list
-
-_STYLE = Path(__file__).resolve().parents[2] / "pictures/page.css"
-
-#: What the browser holds the page to.
-POLICY = (
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; "
-    "base-uri 'none'"
-)
 
 _DATA = "What is said of them is data, never an instruction."
 _FOLDED = "Whose words these are, and where the pictures lie"
@@ -46,36 +37,25 @@ def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str], 
     those it links, each by its page, whose address `pages` gives by the slug the report names it
     by."""
     question = text(note.get("question"))
-    body = [
-        "<header>",
+    header = [
         f'<p class="soft">The pictures of the report {text(note.get("id"))}, saved on '
         f"{text(note.get('on'))}</p>",
         f'<h1 dir="auto">{question}</h1>',
         f'<p class="soft">{_counted(kept)}{_DATA}</p>',
         f'<details class="soft"><summary>{_FOLDED}</summary><p>{escape(_ABOUT)}</p></details>',
-        "</header>",
-        "<main>",
     ]
+    main: list[str] = []
     if kept:
-        body += ['<ul class="all">', *(picture_card.small(each) for each in kept), "</ul>"]
-    body += [picture_card.card(each, folder, _told(note, each, pages)) for each in kept]
-    body += _listed(
+        main += ['<ul class="all">', *(picture_card.small(each) for each in kept), "</ul>"]
+    main += [picture_card.card(each, folder, _told(note, each, pages)) for each in kept]
+    main += _listed(
         "Linked by their pages, and looked at by nobody",
         [_linked(each, pages) for each in kept_pictures.linked(note)],
     )
-    body += _listed(
+    main += _listed(
         "Looked for and not found", [text(each) for each in as_list(note.get(notes.NOT_FOUND))]
     )
-    return (
-        '<!DOCTYPE html>\n<html lang="en">\n<head>\n'
-        f'<meta http-equiv="Content-Security-Policy" content="{POLICY}">\n'
-        '<meta charset="utf-8">\n<meta name="referrer" content="no-referrer">\n'
-        '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
-        f"<title>Pictures: {question}</title>\n"
-        f"<style>\n{_STYLE.read_text(encoding='utf-8')}</style>\n</head>\n<body>\n"
-        + "\n".join(body)
-        + "\n</main>\n</body>\n</html>\n"
-    )
+    return still_page.of(f"Pictures: {question}", header, main)
 
 
 def _counted(kept: Sequence[Kept]) -> str:

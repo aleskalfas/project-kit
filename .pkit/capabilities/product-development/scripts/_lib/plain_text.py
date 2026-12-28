@@ -12,3 +12,9 @@ def plain(text: str) -> str:
 def one_line(text: str) -> str:
     """`text` with no sign a terminal acts on, each run of space in it as one."""
     return " ".join(plain(text).split())
+
+
+def capital(text: str) -> str:
+    """`text`, opening with a capital letter where its first sign has one of its own."""
+    first = text[:1].upper()
+    return f"{first}{text[1:]}" if len(first) == 1 else text

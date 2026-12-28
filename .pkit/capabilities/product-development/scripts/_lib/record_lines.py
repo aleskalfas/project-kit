@@ -41,6 +41,20 @@ def seen(root: Path) -> Seen | None:
         raise Refused(f"the files of `{where.path}` cannot be listed: {exc}") from exc
 
 
+def product_asked(held: model.Holdings, asked: str | None) -> str:
+    """The product to show: the one `asked` for, or the only one `held`. Raises Refused where the
+    location holds no such product, or several and none was asked for."""
+    products = sorted(held.products)
+    named = ", ".join(f"`{each}`" for each in products)
+    if asked is not None:
+        if asked not in held.products:
+            raise Refused(f"`{held.location}/` holds no product `{asked}`; it holds {named}")
+        return asked
+    if len(products) > 1:
+        raise Refused(f"name the product to show: `{held.location}/` holds {named}")
+    return products[0]
+
+
 def apart(found: Sequence[support.Verdict]) -> list[str]:
     """What `show` and `status` put beside a principle's or a factor's support: the studies found to
     go against it, and the verdicts taken against an earlier version of it."""
