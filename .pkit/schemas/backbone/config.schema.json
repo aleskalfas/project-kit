@@ -19,6 +19,9 @@
     "friction": {
       "$ref": "#/$defs/friction"
     },
+    "delegation": {
+      "$ref": "#/$defs/delegation"
+    },
     "connections": {
       "$ref": "#/$defs/connections"
     },
@@ -104,10 +107,158 @@
           "$ref": "#/$defs/repo-relative-patterns"
         },
         "delegate": {
-          "description": "The delegate: the agent a person who decides what reaches the default branch named to decide, in a person's place, the answers no change owes (COR-064 point 1). Those are an answer on an artefact a change was not asked about, a revisit entry the change check does not ask for, and a reason for having no anchors. One agent, by its name, as its definition's file is named. Written only on that person's own word, under the consent the configuration asks (COR-048 point 5), and counted where the default branch holds it (COR-064 point 2). Validation fails a name that no agent of the project carries: none the project, a capability or the methodology ships. It warns of an agent whose definition does not declare that it reads COR-064 (`reads.records`), since that agent says nothing of when it decides. Default: none, and a person decides each such answer (COR-050 point 3).",
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          "description": "Retired: the delegate's old place. The delegation setting names the delegate, as `delegation.declaration.delegate` (COR-072 point 10). A name here names nobody, and validation fails it while it stands. The backbone's upgrade moves it.",
+          "$ref": "#/$defs/agent-name"
         }
+      }
+    },
+    "delegation": {
+      "title": "The delegation setting (COR-072, COR-082)",
+      "description": "How much agents decide in a person's place, by area of work, and how often a merge without the person still stops. Read as the tip of the default branch holds it; a fault anywhere in the block, or a top-level key near enough its name to be it misspelt, makes the whole setting read ask (COR-072 point 9). Written only by a person, in a change they authorise: `pkit config set` refuses it, and no install writes it. The upgrade moves into it the name `friction.delegate` held (COR-072 point 10). Default: absent, and a person decides every question.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "description": "The project's level, which each file no area matches takes: `ask`, a person decides every question; `answer`, the delegate decides the answers no change owes; `land`, a change may also merge without asking. Default `ask`.",
+          "$ref": "#/$defs/delegation-level"
+        },
+        "stops": {
+          "description": "How often a merge without the person still stops (COR-082): `full`, for each change of a file that governs reviews, merges, agents or packages, which hands no merge on yet; `few`, for each change that loosens a guard; `off`, only for what waits at every step. Default `few`.",
+          "type": "string",
+          "enum": [
+            "full",
+            "few",
+            "off"
+          ]
+        },
+        "areas": {
+          "description": "The areas of work with a level of their own, by name. A file takes the lowest level among the areas that match it, or the project's where none does. An area that matches no file fails validation.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "\\S"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "paths",
+              "level"
+            ],
+            "properties": {
+              "paths": {
+                "description": "The area's files: paths or globs from the repository's root, as path anchors are written.",
+                "$ref": "#/$defs/some-delegation-patterns"
+              },
+              "level": {
+                "description": "The level those files take.",
+                "$ref": "#/$defs/delegation-level"
+              }
+            }
+          }
+        },
+        "tests": {
+          "description": "The paths or globs that match the project's test files. An empty list says it has none. Until it is stated, no merge is handed on. Default: not stated.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/delegation-pattern"
+          }
+        },
+        "packages": {
+          "description": "The files that name the packages the project takes from outside, lock files among them. An empty list says it has none. Until it is stated, no merge is handed on. Default: not stated.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file"
+            ],
+            "properties": {
+              "file": {
+                "description": "The file, a path or a glob.",
+                "$ref": "#/$defs/delegation-pattern"
+              },
+              "keys": {
+                "description": "The parts of the file that name packages, each as names joined by dots, with `*` for any name or list item. Without it the whole file counts. Two entries for one file add up.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[^.]+(\\.[^.]+)*$"
+                }
+              }
+            }
+          }
+        },
+        "declaration": {
+          "description": "The person's declaration: who fills each role, and whether a merge releases or publishes (COR-072 point 8).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "delegate": {
+              "description": "The delegate: the one agent that decides, in a person's place, the answers no change owes (COR-064 point 1), where the artefact's file takes `answer` or higher. Validation fails a name no agent of the project carries, and warns of one whose definition does not declare that it reads COR-072. Default: none, and a person decides each such answer.",
+              "$ref": "#/$defs/agent-name"
+            },
+            "merge-publishes": {
+              "description": "Whether a merge into the default branch releases or publishes: `false` where none does, `true` where any may, or the files a merge must alter to do so, as paths or globs (COR-082 point 2). `true`, or no statement, hands no merge on. Default: not stated.",
+              "if": {
+                "type": "boolean"
+              },
+              "else": {
+                "$ref": "#/$defs/some-delegation-patterns"
+              }
+            },
+            "reviewers": {
+              "description": "The reviewers each level rests on.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "merge": {
+                  "description": "The merge reviewers: the agents whose approval of its head a merge without the person rests on, at least one. The delegate counts as none. Default: none.",
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/merge-reviewer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "delegation-level": {
+      "type": "string",
+      "enum": [
+        "ask",
+        "answer",
+        "land"
+      ]
+    },
+    "delegation-pattern": {
+      "description": "A path or glob from the repository's root, inside it: not absolute, and with no `..`.",
+      "type": "string",
+      "pattern": "^(?!/)(?!(?:.*/)?\\.\\.(?:/|$))\\s*\\S.*$"
+    },
+    "some-delegation-patterns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/delegation-pattern"
+      }
+    },
+    "agent-name": {
+      "description": "An agent, by its name, as its definition's file is named.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "merge-reviewer": {
+      "description": "An agent, by its name. A person's review as a merge reviewer, `person`, is not built yet.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/agent-name"
+        }
+      ],
+      "not": {
+        "const": "person"
       }
     },
     "connections": {
