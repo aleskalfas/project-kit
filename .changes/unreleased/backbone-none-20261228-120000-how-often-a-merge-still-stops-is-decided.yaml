@@ -1,0 +1,11 @@
+component: backbone
+kind: none
+body: >
+  Design-ahead. COR-082 decides that the delegation setting also says how
+  often a merge without a person still stops for one: full, few or off, and
+  few where it says nothing. At few, a change stops for what it does, such as
+  weakening a check, and not for the file it alters. A short list waits at
+  every step, a release and a consent among them. COR-072 is partially
+  superseded and refined, and COR-078 and COR-081 are refined, to match.
+  Nothing reads the setting yet, so nothing you run changes. Its build
+  (#3417) comes in changes of its own, each with its changeset.
