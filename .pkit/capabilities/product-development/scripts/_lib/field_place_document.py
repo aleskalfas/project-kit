@@ -1,0 +1,339 @@
+"""What a person's draft of a field place says, read from the one YAML document `pkit product place
+draft` takes on standard input (product-development DEC-012 points 1 to 3): the whole of a new
+place, or what changes in one. It names its parts as a place's file does, so what is handed over
+reads as what is kept:
+
+- `name`, and `account`, with `purpose`, `steps`, `received` and `passed-on`.
+- `used-things`, each new one with its `name`, one there already with its `number`, and the parts
+  written: `purpose`, `how-worked`, `acted-on`, `showed-effect`, `went-wrong`, `field-pictures`.
+- `questions`: one to keep, its `question` with a `guess` or what a finding `claimed`; one that is
+  answered, its `number` with `answered-in`, the parts its answer stands in; or one `dropped`, its
+  `number` with why.
+
+A part is a mark, or its statements, each with its `sources`, and replaces the part whole. A step
+and an answer name a used thing by its number or its name, since a new thing has no number yet.
+
+What is wrong in the document alone is refused here, in words that say where. Whether what it names
+is there, such as a source or a picture, the check says of the place as it would stand. Words are
+taken as they are shown, on one line and with no sign a terminal acts on, so that what is written is
+what the person saw."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any, TypeVar
+
+from _lib import field_places, given_document, ids
+from _lib.plain_text import one_line
+from _lib.writes import Refused
+
+#: How a refusal names the document.
+WHERE = "standard input"
+
+#: The keys of a question that is answered or dropped, beside its number, and of a part its answer
+#: stands in, beside the used thing it is a part of.
+ANSWERED_IN = "answered-in"
+DROPPED = "dropped"
+PART = "part"
+USED_THING = "used-thing"
+
+#: The parts of an account, in their order.
+ACCOUNT_PARTS = (
+    field_places.PURPOSE,
+    field_places.STEPS,
+    field_places.RECEIVED,
+    field_places.PASSED_ON,
+)
+
+#: A used thing, as a step or an answer names it: its number, or its name.
+Named = int | str
+
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class Thing:
+    """A used thing as the draft writes it: its number, None for a new one, its name, None where it
+    stays, and each part written, as the file holds it."""
+
+    number: int | None
+    name: str | None
+    parts: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class AnswerPart:
+    """A part an answer stands in: its key, and the used thing it is a part of, None for the
+    account."""
+
+    part: str
+    thing: Named | None
+
+
+@dataclass(frozen=True)
+class Answered:
+    """A question that is answered, by its number, and the parts its answer stands in."""
+
+    number: int
+    parts: tuple[AnswerPart, ...]
+
+
+@dataclass(frozen=True)
+class Dropped:
+    """A question that is dropped, by its number, and why."""
+
+    number: int
+    why: str
+
+
+@dataclass(frozen=True)
+class Document:
+    """What a draft says: the name, None where it stays; each part of the account it writes, as the
+    file holds it, a step naming its used things by number or by name; the used things; and the
+    questions to keep, as the file holds each, those answered and those dropped."""
+
+    name: str | None
+    account: Mapping[str, Any]
+    things: tuple[Thing, ...]
+    kept: tuple[Mapping[str, Any], ...]
+    answered: tuple[Answered, ...]
+    dropped: tuple[Dropped, ...]
+
+
+def read(text: str) -> Document:
+    """The draft the document `text` holds. Raises Refused, saying where, for one of another
+    form."""
+    keys = (
+        field_places.NAME,
+        field_places.ACCOUNT,
+        field_places.USED_THINGS,
+        field_places.QUESTIONS,
+    )
+    data = given_document.mapping(text, WHERE, keys)
+    account = _mapping(data.get(field_places.ACCOUNT, {}), ACCOUNT_PARTS, "`account`")
+    things = _optional_list(data, field_places.USED_THINGS, _thing)
+    questions = _optional_list(data, field_places.QUESTIONS, _question)
+    numbers = [each.number for each in things if each.number is not None]
+    _each_once(numbers, "used thing")
+    ended = [each.number for each in questions if isinstance(each, Answered | Dropped)]
+    _each_once(ended, "question")
+    return Document(
+        name=_words(data, field_places.NAME, "the draft") if field_places.NAME in data else None,
+        account={key: _part(account[key], key, "`account`") for key in account},
+        things=things,
+        kept=tuple(each for each in questions if isinstance(each, Mapping)),
+        answered=tuple(each for each in questions if isinstance(each, Answered)),
+        dropped=tuple(each for each in questions if isinstance(each, Dropped)),
+    )
+
+
+# --- a used thing, and its parts ---------------------------------------------------------------
+
+
+def _thing(value: object, at: str) -> Thing:
+    parts = (*field_places.THING_PARTS, field_places.FIELD_PICTURES)
+    entry = _mapping(value, (field_places.NUMBER, field_places.NAME, *parts), at)
+    if not entry.keys() & {field_places.NUMBER, field_places.NAME}:
+        raise Refused(f"{at} has no `name`, and no `number` of a used thing there already")
+    number = entry.get(field_places.NUMBER)
+    return Thing(
+        number=_number(number, at) if field_places.NUMBER in entry else None,
+        name=_words(entry, field_places.NAME, at) if field_places.NAME in entry else None,
+        parts={key: _part(entry[key], key, at) for key in parts if key in entry},
+    )
+
+
+def _part(value: object, key: str, at: str) -> str | list[dict[str, Any]]:
+    """The part `key`: a mark, or a list of what it holds. Raises Refused for a mark beside
+    statements, and for a part that holds neither."""
+    where = f"{at}, `{key}`"
+    if isinstance(value, str) and value in field_places.MARKS:
+        return value
+    marks = " or ".join(f"`{mark}`" for mark in field_places.MARKS)
+    if not isinstance(value, list) or not value:
+        raise Refused(
+            f"{where} is neither a mark, {marks}, nor a list of what it holds: leave out a part "
+            f"that is not written yet"
+        )
+    if any(isinstance(each, str) and each in field_places.MARKS for each in value):
+        raise Refused(f"{where} holds a mark beside something else: a mark stands alone")
+    read_one = _PART_ENTRIES.get(key, _statement)
+    return [read_one(each, f"{where}, entry {index}") for index, each in enumerate(value, 1)]
+
+
+def _statement(value: object, at: str) -> dict[str, Any]:
+    keys = (field_places.WORDS, field_places.HOLDS_FOR, field_places.SOURCES)
+    entry = _mapping(value, keys, at)
+    words = _words(entry, field_places.WORDS, at)
+    sources = entry.get(field_places.SOURCES)
+    if not isinstance(sources, list) or not sources:
+        raise Refused(
+            f"{at} names no source: a statement lists under `sources` the slug of each record of "
+            f"the product's evidence file whose passage says it. Where none does, mark the part "
+            f"`{field_places.NOT_FOUND}`; a guess is a question"
+        )
+    wrong = [str(each) for each in sources if not isinstance(each, str) or not ids.is_slug(each)]
+    if wrong:
+        raise Refused(f"{at}: `{wrong[0]}` is no slug of an evidence record")
+    only = field_places.HOLDS_FOR
+    return {
+        field_places.WORDS: words,
+        **({only: _words(entry, only, at)} if only in entry else {}),
+        field_places.SOURCES: list(dict.fromkeys(sources)),
+    }
+
+
+def _step(value: object, at: str) -> dict[str, Any]:
+    entry = _mapping(value, (field_places.STATEMENTS, field_places.USED_THINGS), at)
+    said = entry.get(field_places.STATEMENTS)
+    if not isinstance(said, list) or not said:
+        raise Refused(f"{at} holds no list of `{field_places.STATEMENTS}`, what was done in it")
+    step: dict[str, Any] = {
+        field_places.STATEMENTS: [
+            _statement(each, f"{at}, statement {index}") for index, each in enumerate(said, 1)
+        ]
+    }
+    if field_places.USED_THINGS in entry:
+        used = _optional_list(entry, field_places.USED_THINGS, _named, at)
+        step[field_places.USED_THINGS] = list(used)
+    return step
+
+
+def _shown(value: object, at: str) -> dict[str, Any]:
+    entry = _mapping(value, (field_places.PICTURE, field_places.THINGS), at)
+    picture = _words(entry, field_places.PICTURE, at)
+    if ids.read_picture(picture) is None:
+        raise Refused(
+            f"{at}: `{picture}` is no field picture's id, its report's with its code, as "
+            f"`pkit product show <report>` gives it"
+        )
+    things = entry.get(field_places.THINGS)
+    if not isinstance(things, list) or not things:
+        raise Refused(
+            f"{at} does not say which `{field_places.THINGS}` the viewer named in the picture are "
+            f"this one"
+        )
+    # The names stand as the description gives them, which the check compares them with.
+    if not all(isinstance(each, str) and each.strip() for each in things):
+        raise Refused(f"{at}: each of its `{field_places.THINGS}` is a name in words")
+    return {field_places.PICTURE: picture, field_places.THINGS: list(dict.fromkeys(things))}
+
+
+#: How the entries of a part are read, where they are no statements.
+_PART_ENTRIES: Mapping[str, Callable[[object, str], dict[str, Any]]] = {
+    field_places.STEPS: _step,
+    field_places.FIELD_PICTURES: _shown,
+}
+
+
+# --- a question --------------------------------------------------------------------------------
+
+
+def _question(value: object, at: str) -> Mapping[str, Any] | Answered | Dropped:
+    """A question to keep, as the file holds it, or one that is answered or dropped."""
+    kept = (field_places.QUESTION, field_places.GUESS, field_places.CLAIMED)
+    entry = _mapping(value, (*kept, field_places.NUMBER, ANSWERED_IN, DROPPED), at)
+    if field_places.NUMBER not in entry:
+        _mapping(value, kept, f"{at}, a question to keep,")
+        return _kept(entry, at)
+    if entry.keys() == {field_places.NUMBER, ANSWERED_IN}:
+        parts = _optional_list(entry, ANSWERED_IN, _answer_part, at)
+        return Answered(_number(entry[field_places.NUMBER], at), parts)
+    if entry.keys() == {field_places.NUMBER, DROPPED}:
+        return Dropped(_number(entry[field_places.NUMBER], at), _words(entry, DROPPED, at))
+    raise Refused(
+        f"{at} names a question by its `{field_places.NUMBER}`, so beside it stands either "
+        f"`{ANSWERED_IN}`, the parts its answer stands in, or `{DROPPED}`, why it is dropped"
+    )
+
+
+def _kept(entry: Mapping[str, Any], at: str) -> Mapping[str, Any]:
+    question: dict[str, Any] = {
+        field_places.QUESTION: _words(entry, field_places.QUESTION, at),
+    }
+    if field_places.GUESS in entry:
+        where = f"{at}, `{field_places.GUESS}`"
+        guess = _mapping(entry[field_places.GUESS], (field_places.WORDS, field_places.WHY), where)
+        question[field_places.GUESS] = {
+            field_places.WORDS: _words(guess, field_places.WORDS, where),
+            field_places.WHY: _words(guess, field_places.WHY, where),
+        }
+    if field_places.CLAIMED in entry:
+        where = f"{at}, `{field_places.CLAIMED}`"
+        claimed = _mapping(
+            entry[field_places.CLAIMED], (field_places.REPORT, field_places.WORDS), where
+        )
+        report = _words(claimed, field_places.REPORT, where)
+        if ids.read_report(report) is None:
+            raise Refused(f"{where}: `{report}` is no report's id")
+        question[field_places.CLAIMED] = {
+            field_places.REPORT: ids.reference(ids.NOTE_NAMESPACE, report),
+            field_places.WORDS: _words(claimed, field_places.WORDS, where),
+        }
+    return question
+
+
+def _answer_part(value: object, at: str) -> AnswerPart:
+    entry = _mapping(value, (PART, USED_THING), at)
+    thing = _named(entry[USED_THING], at) if USED_THING in entry else None
+    parts = ACCOUNT_PARTS if thing is None else field_places.THING_PARTS
+    part = entry.get(PART)
+    if part not in parts:
+        of = "the account" if thing is None else "a used thing"
+        raise Refused(
+            f"{at} names no `{PART}` of {of} that holds statements: "
+            f"{', '.join(f'`{each}`' for each in parts)}"
+        )
+    return AnswerPart(part, thing)
+
+
+# --- the values, each refused where it is another -----------------------------------------------
+
+
+def _mapping(value: object, keys: tuple[str, ...], at: str) -> Mapping[str, Any]:
+    named = ", ".join(f"`{key}`" for key in keys)
+    if not isinstance(value, Mapping):
+        raise Refused(f"{at} is no mapping of {named}")
+    unknown = [str(key) for key in value if key not in keys]
+    if unknown:
+        raise Refused(f"{at} holds `{unknown[0]}`, and only these may stand there: {named}")
+    return value
+
+
+def _optional_list(
+    data: Mapping[str, Any], key: str, read_one: Callable[[object, str], T], at: str = ""
+) -> tuple[T, ...]:
+    """Each entry of the list `data` holds under `key`, none where it leaves the key out."""
+    where = f"{at}, `{key}`" if at else f"`{key}`"
+    entries = data.get(key, [])
+    if not isinstance(entries, list) or (key in data and not entries):
+        raise Refused(f"{where} is no list of one or more entries")
+    return tuple(read_one(each, f"{where}, entry {index}") for index, each in enumerate(entries, 1))
+
+
+def _words(entry: Mapping[str, Any], key: str, at: str) -> str:
+    value = entry.get(key)
+    words = one_line(value) if isinstance(value, str) else ""
+    if not words:
+        raise Refused(f"{at} gives no words as `{key}`")
+    return words
+
+
+def _number(value: object, at: str) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise Refused(f"{at}: `{value}` is no number, a whole one from 1")
+    return value
+
+
+def _named(value: object, at: str) -> Named:
+    """A used thing, by its number or its name."""
+    if isinstance(value, str) and one_line(value):
+        return one_line(value)
+    return _number(value, at)
+
+
+def _each_once(numbers: list[int], what: str) -> None:
+    twice = sorted({each for each in numbers if numbers.count(each) > 1})
+    if twice:
+        raise Refused(f"the draft writes the {what} {twice[0]} twice: write it once")

@@ -165,6 +165,11 @@ class Account:
     received: Part[Statement]
     passed_on: Part[Statement]
 
+    @property
+    def parts(self) -> tuple[Part[Statement] | Part[Step], ...]:
+        """Its parts, in their order."""
+        return self.purpose, self.steps, self.received, self.passed_on
+
 
 @dataclass(frozen=True)
 class Shown:
@@ -212,6 +217,11 @@ class UsedThing:
     pictures: Part[Shown]
     given: tuple[Yes, ...]
     set_aside: SetAside | None
+
+    @property
+    def all_parts(self) -> tuple[Part[Statement] | Part[Shown], ...]:
+        """Its parts, in their order, the pictures that show it the last."""
+        return *self.parts.values(), self.pictures
 
 
 @dataclass(frozen=True)
@@ -273,16 +283,23 @@ class FieldPlace:
         return tuple(each for each in self.questions if each.state == OPEN)
 
     @property
+    def statements(self) -> tuple[Statement, ...]:
+        """Every statement of its account and of its used things, those set aside among them."""
+        account = self.account
+        parts = [account.purpose, account.received, account.passed_on]
+        parts += [part for thing in self.used_things for part in thing.parts.values()]
+        return (
+            *(each for part in parts for each in part.holds),
+            *(each for step in account.steps.holds for each in step.statements),
+        )
+
+    @property
     def not_written(self) -> int:
         """How many parts of its account and of its used things, but those set aside, are not
         written yet."""
-        account = self.account
         parts: list[Part[Any]] = [
-            account.purpose,
-            account.steps,
-            account.received,
-            account.passed_on,
-            *(part for thing in self.in_use for part in (*thing.parts.values(), thing.pictures)),
+            *self.account.parts,
+            *(part for thing in self.in_use for part in thing.all_parts),
         ]
         return sum(not part.written for part in parts)
 

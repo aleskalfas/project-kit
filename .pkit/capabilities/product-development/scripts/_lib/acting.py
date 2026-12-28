@@ -45,11 +45,22 @@ class Asked(Exception):
         self.question = question
 
 
+def _standard_input() -> str:
+    """The text standard input holds. Raises Refused where it is not UTF-8."""
+    if sys.stdin is None:
+        return ""
+    try:
+        return sys.stdin.buffer.read().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise Refused(f"standard input is not UTF-8: {exc}") from exc
+
+
 @dataclass
 class Context:
     """What a command runs with: the project, the day it acts on, whether a person sits at the
     terminal and how they are asked, where it prints, who acts, and, for a command that sets a
-    state, the moment it acts at."""
+    state, the moment it acts at; and how a command that takes long words on standard input reads
+    them."""
 
     root: Path
     on: date
@@ -59,6 +70,7 @@ class Context:
     err: TextIO
     whom: Callable[[], str | None]
     at: datetime | None = None
+    given: Callable[[], str] = _standard_input
     _who: str | None = field(default=None, init=False)
 
     @property
@@ -189,7 +201,7 @@ def judged(ctx: Context, data: Mapping[str, Any]) -> dict[str, Any]:
 
 def content(ctx: Context, files: Files, done: str) -> None:
     """Write content: held, then written, with no question. `done` says what was written."""
-    held = _held(files)
+    held = without_errors(files)
     writes.commit(ctx.root, files.written(), files.gone, files.folders, files.images)
     report(ctx, files, held, done)
 
@@ -197,13 +209,14 @@ def content(ctx: Context, files: Files, done: str) -> None:
 def act(ctx: Context, files: Files, done: str, *, question: str, decided: bool) -> None:
     """Record a judgement of the person's: held, asked, then written. `done` says what was
     recorded."""
-    held = _held(files)
+    held = without_errors(files)
     consent(ctx, question, decided)
     writes.commit(ctx.root, files.written(), files.gone, files.folders, files.images)
     report(ctx, files, held, done)
 
 
-def _held(files: Files) -> Held:
+def without_errors(files: Files) -> Held:
+    """Hold the write `files`. Raises Refused where it would add an error, naming each."""
     held = holding.hold(files)
     if held.added:
         count = len(held.added)

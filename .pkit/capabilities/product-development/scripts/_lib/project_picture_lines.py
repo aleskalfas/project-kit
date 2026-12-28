@@ -31,11 +31,12 @@ def of_report(held: Holdings, report: str) -> list[str]:
 
 def waiting(held: Holdings, exploration: str, indent: str) -> list[str]:
     """The lines that list each report on `exploration` whose pictures wait for the person's yes."""
-    return [
-        f"{indent}the pictures of {report} wait for your yes: until then, commit nothing its save "
-        f"wrote"
-        for report in project_pictures.waiting(held, exploration)
-    ]
+    return [f"{indent}{waits(report)}" for report in project_pictures.waiting(held, exploration)]
+
+
+def waits(report: str) -> str:
+    """That the pictures of `report` wait for the person's yes, and what waits with them."""
+    return f"the pictures of {report} wait for your yes: until then, commit nothing its save wrote"
 
 
 def _place(code: str, picture: Mapping[str, Any], given: list[Any]) -> str:

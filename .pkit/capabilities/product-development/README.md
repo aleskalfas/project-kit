@@ -178,7 +178,7 @@ This is a provisional release. Its data shapes may change between release candid
 ## What its first release does not do yet
 
 - **It holds principles, products with their context, intended experience, qualities, shaping, principle uses and product choices, your verdicts on the studies of principles and factors, the research notes saved beside them, the explorations you write to explore a field, with the reports that answer them, how such a field worked, place by place, and each product's element tree, its sketch requests, its sketches, the drawings you keep from them and how its sketches look, and nothing else of the chain yet.** How settled shaping points lead into principle uses and product choices, and checking a fact a shaping point rests on, come in later releases ([product-development:DEC-006-shaping-a-product], "Not decided here"). It shows what *needs a look* and which product choices are *at risk*, and takes your confirmation that a record or a verdict still holds. Experience tests and linking lean-business experiments to a principle use come in later releases. So a principle use's support is its principle's, since nothing is tested in the product yet, and a product choice is at risk only through a principle use that is *assumed*.
-- **No command writes a field place yet,** though each other record is written by one. `show`, `status` and the check read a field place. The commands that write it, a page of a product's places and the guide's steps come in later releases ([product-development:DEC-012-field-places]).
+- **A field place has no page yet, and the guide no steps for one.** You write one through the `pkit product place` commands, as "Writing down how a field worked" below says, and read it through `show`. A page of a product's places and the guide's steps come in later releases ([product-development:DEC-012-field-places]).
 - **A researcher of your own field** joins only once the general researcher comes back thin for a field a product in a real trial leans on ([product-development:DEC-003-product-research] point 6).
 - **It hands no work on in a fixed form.** Until a later record decides that form, you carry your product choices to the capabilities that build.
 - **The guide starts no sketcher.** A sketch draws elements of a product's element tree, on your yes to what it shows ([product-development:DEC-007-sketching-elements]). This release keeps the tree, your requests for a sketch and how a product's sketches look, gives the markup a sketch is written in, checks a page written for a request against it, in a browser you already have where one works, and saves a page that passes under its product, as "A saved sketch" below says. It ships one sketcher, which you start yourself on a request, as "The sketcher" below says. A drawing of an element you keep is used again in later sketches, as "Keeping drawings" below says. The skill has no step of its own for the tree: you, or the guide on your word, write it through the `pkit product element` commands, as "The element tree" below says. A request you write yourself, through the `pkit product sketch request` commands, as "Asking for a sketch" below says: the guide writes none while it can start no sketcher (point 9).
@@ -309,6 +309,38 @@ Findings are prose, and a picture shows what is visible. Neither says what a lev
 - **Its questions** stand apart from its statements, each guess with its reason, and what a finding claims beyond its passage. Each is open, answered or dropped, on your word. An answer stands as statements in the parts it was asked about.
 
 `show` gives a place with each statement beside its passage, and `status` lists each place with its open questions. A field place backs nothing, and nothing rests on it (point 4).
+
+#### Writing down how a field worked
+
+You see every statement beside its passage before you say yes, and what is written is exactly what you saw (point 3). Say the reports on old espresso machines hold a manual's words on the lever, and you want to keep what they say:
+
+```
+pkit product place draft cafe --slug baristas-side <<'DRAFT'
+name: The barista's side
+account:
+  purpose: not-found
+used-things:
+  - name: Brewing lever
+    purpose:
+      - words: It pressed the water through the coffee.
+        sources: [lever-manual]
+questions:
+  - question: What was the second lever for?
+    guess:
+      words: It let the steam out
+      why: It sits by the boiler
+DRAFT
+```
+
+It shows "It pressed the water through the coffee" with the sentence of the manual it rests on and the page that was read, says *not found* for what the place was for, and names each part *not written yet*. Nothing is written. Correct a word and draft again, or say yes: `pkit product place write cafe--fp-001-baristas-side`.
+
+- **One document for a whole place.** The draft goes in on standard input, so many statements with their sources need no long command line, and no file of yours. It names its parts as the place's file does. A step names a used thing by its name, or by its number once it has one. `pkit product place draft --help` shows the whole form.
+- **A change names only what it writes anew.** Draft with the place's id, and a used thing there already by its `number`. Each part you give replaces the one that stood, and the draft shows both. The place keeps which parts each yes wrote, who said it and when.
+- **What a statement needs.** At least one source in the product's evidence file. One without is refused: mark the part `not-found`, or ask a question. A guess goes only into a question, with its reason.
+- **A question ends** in a draft too: `dropped`, with why, or `answered-in`, the parts its answer stands in, which must hold statements. The draft shows them with their passages.
+- **The yes holds for what you saw.** Where the place, a passage or a number changed since, `place write` refuses, and you draft again. The draft waits in `.agent-workspace/product-development/places/` of this checkout, one for each place, until it is written.
+- **Wrong or double?** `place set-aside` sets a place or a used thing aside, with why and what takes its place. It stays readable, and the command names each step that still names it.
+- **When to commit it.** No earlier than its reports: where a place names a picture or a source of a report whose pictures wait for your yes, the command says so.
 
 #### Pictures the researcher has looked at
 
@@ -872,6 +904,9 @@ Each answers to `pkit product <command>`; `--help` gives its flags and what it r
 | `research state-rights <report>` | Records the `--licence` or the `--owner`, or both, you found for each picture `--picture` names, in place of what you said before, and says whether the picture may stand in a project others can read. Refuses a picture removed, and a statement that would leave one standing against the rule. Your word: asked at a terminal, and needs `--person-decided` off one. |
 | `research remove-pictures <report>` | Removes each picture `--picture` names, from the project and from this computer, and says that history keeps what was committed. Your word: asked at a terminal, and needs `--person-decided` off one. |
 | `research set-aside <note>` | Sets a research note or a report aside, so it waits on you no longer, in the research file of what it serves, with who and the day, and writes a report's exploration's Markdown copy again. It moves no support. Your act: asked at a terminal, and needs `--person-decided` off one. |
+| `place draft <product>` or `<place>` | Shows a draft of a new field place, with `--slug`, or of a change to one, each statement with its passage, each mark, each part not written yet, and for a change what stood before, as "Writing down how a field worked" above says. The draft is one YAML document on standard input. Writes nothing of the product, and keeps the draft in the agent workspace for `place write`. Refuses a statement with no source the evidence file holds, a mark beside statements, a thing in a picture its description does not name, a step naming a used thing the place lacks, an answer in a part that holds no statement, and whatever else would leave the check with an error. |
+| `place write <place>` | Writes the draft `place draft` showed, exactly as shown, with who said yes and when, and removes it. Refuses where no draft of the place waits in this checkout, and where the files changed so that it would write something else. Says where the place waits with a report whose pictures wait for your yes. Your word: asked at a terminal with the whole draft, and needs `--person-decided` off one. |
+| `place set-aside <id>` | Sets a field place, or one of its used things, aside with `--why`, and optionally `--replaced-by` with the place or the used thing that takes its place. Refuses one set aside already, and a replacement of another kind or product, or one set aside too. Your word, asked as above. |
 | `new-exploration <product>` | Writes an exploration with `--slug`, `--field`, `--cover`, `--depth`, `overview` or `deep-dive`, and `--purpose`, and optionally `--bounds`, and `--follows` with a report of the product and `--lead` with the number of its lead it follows from. Writes its Markdown copy beside it, and prints its id. Refuses a product the location does not hold, a slug of another form, and a report or a lead the product does not hold. Your word, once: asked at a terminal, and needs `--person-decided` off one. Records who gave it and when. |
 | `shaping point new <product>` | Writes a shaping point, open, with `--slug` and `--question`, and optionally `--option`, once for each option weighed, `--variation` with the variations it belongs to, `--replaces` with the skeleton point it replaces, `--informed-by` with the explorations and reports of the product that inform it, `--elements` with the elements it concerns, and `--note`. Prints its id. Refuses a replacing point of no variation, one replacing a point that is not the skeleton's or is set aside, or that another replacing point of its variation, not set aside, replaces already, and a record or a variation of another product, or folded in or split off. Your word: asked at a terminal, and needs `--person-decided` off one. |
 | `shaping point settle <id>` | Settles it with `--answer` and `--why`, and optionally `--qualities` with the qualities it answers, keeping the fingerprint of the intended experience and of each. Refuses one set aside: open it again first. Your judgement, asked as above. |
