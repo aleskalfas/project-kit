@@ -48,8 +48,9 @@ MORNING = datetime(2026, 12, 11, 9, 0, tzinfo=timezone(timedelta(hours=1)))
 
 #: The `_lib` modules the tests read, loaded with the commands so they share them.
 LIB_NAMES = (
-    *("acting", "backbone", "browser", "checks", "explorer_document", "fetching"),
+    *("acting", "backbone", "browser", "checks", "emitting", "explorer_document", "fetching"),
     *("field_pictures", "fingerprint", "holding", "ids", "markup", "model"),
+    "numbering",
     *("part_pictures", "picture_description", "picture_limits", "picture_viewer", "redrawing"),
     "sentences",
     "site_turns",

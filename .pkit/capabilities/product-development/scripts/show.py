@@ -14,25 +14,27 @@ product choices; the intended experience, with what it answers; a quality; a pri
 argument, its support from its principle's and the product choices that act through it, worked out
 from the choices that name it; a product choice, with what it rests on and whether it is at risk; an
 exploration, with its task, its purpose, what it follows from and its reports, each waiting or not;
-or a research note or a report, with its findings, and a report's leads and pictures, each it keeps
-with all that is said of it, whose word that is, its file, whether opening it waits for the
-person's word, and whether it is in the project (DEC-005 points 1 to 3; DEC-010 points 6 and 8); a
-shaping point, with its question, options, states and what informs it; a variation, with its states
-and its whole skeleton, each shaping point marked shared, replaced or its own; the record of where a
-product split off from a variation came from (DEC-006 points 2 to 6); an element, with its former
-names, its mark and what it stands for, its purpose, how it works, its container and what it
-contains, its history, the shaping points and product choices that name it, and the sketch requests
-that do, each with its behaviour notes naming it, found by its number whatever name the id gives,
-and each sketch and part that shows it (DEC-007 points 3 and 4), a product showing its element tree;
-a sketch request, with what it asks for, the version it redraws among it, its states and each start
-of a sketcher on it (DEC-007 point 5), a product showing its open ones; or a sketch, with what it
-serves, its question, its behaviour notes, those set aside among them, its parts, what its views
-show and its versions, each reason it needs a look by the name a request that redraws it answers it
-by (DEC-007 point 6), a product listing its own; or a kept view, with its words, what it was drawn
-from, what shows it, whether a new sketch may place it and what the person decided of it, an element
-listing its own, kept and retired (DEC-008 point 7); with who judged a record and when, where it is
-a judgement, whether it needs a look, and the person's confirmation that it still holds, or that a
-verdict does, where they gave one; read-only."""
+a field place, with its account, its used things and its questions, each statement with the passages
+it rests on, or one used thing of it (DEC-012 points 1 and 2); or a research note or a report, with
+its findings, and a report's leads and pictures, each it keeps with all that is said of it, whose
+word that is, its file, whether opening it waits for the person's word, and whether it is in the
+project (DEC-005 points 1 to 3; DEC-010 points 6 and 8); a shaping point, with its question,
+options, states and what informs it; a variation, with its states and its whole skeleton, each
+shaping point marked shared, replaced or its own; the record of where a product split off from a
+variation came from (DEC-006 points 2 to 6); an element, with its former names, its mark and what it
+stands for, its purpose, how it works, its container and what it contains, its history, the shaping
+points and product choices that name it, and the sketch requests that do, each with its behaviour
+notes naming it, found by its number whatever name the id gives, and each sketch and part that shows
+it (DEC-007 points 3 and 4), a product showing its element tree; a sketch request, with what it asks
+for, the version it redraws among it, its states and each start of a sketcher on it (DEC-007 point
+5), a product showing its open ones; or a sketch, with what it serves, its question, its behaviour
+notes, those set aside among them, its parts, what its views show and its versions, each reason it
+needs a look by the name a request that redraws it answers it by (DEC-007 point 6), a product
+listing its own; or a kept view, with its words, what it was drawn from, what shows it, whether a
+new sketch may place it and what the person decided of it, an element listing its own, kept and
+retired (DEC-008 point 7); with who judged a record and when, where it is a judgement, whether it
+needs a look, and the person's confirmation that it still holds, or that a verdict does, where they
+gave one; read-only."""
 
 from __future__ import annotations
 
@@ -46,6 +48,8 @@ from _lib import (
     confirmation,
     element_lines,
     field_picture_lines,
+    field_place_lines,
+    field_places,
     fingerprint,
     ids,
     kept_pictures,
@@ -117,9 +121,10 @@ def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="pkit product show",
         description="Show a principle, a product, its intended experience, a quality, a "
-        "factor, a principle use, a product choice, an exploration, a research note, a "
-        "report, a shaping point, a variation, where a product was split from, an element, a "
-        "sketch request, a sketch or a kept view, with its support where it has one. Read-only.",
+        "factor, a principle use, a product choice, an exploration, a field place or a used thing "
+        "of it, a research note, a report, a shaping point, a variation, where a product was split "
+        "from, an element, a sketch request, a sketch or a kept view, with its support where it "
+        "has one. Read-only.",
     )
     made.add_argument(
         "id",
@@ -127,6 +132,7 @@ def parser() -> argparse.ArgumentParser:
         "`habit-app--qu-001`, `habit-app--fa-001`, `habit-app--pu-001`, `habit-app--ch-001`, "
         "`habit-app--rn-001`, `bike-repair--ex-002-battery-failures` or "
         "`bike-repair--ex-002-battery-failures--01-roadside-repairs`, "
+        "`cafe--fp-001-baristas-side`, `cafe--fp-001-baristas-side--ut-003`, "
         "`bike-repair--sp-004-how-fast-we-arrive`, `bike-repair--va-002-cargo-bike-mechanic`, "
         "`bike-repair--el-004-spares-drawer`, an element's id read by its number, "
         "`bike-repair--rq-001-booking-screen`, `bike-repair--sk-001-booking-screen`, or "
@@ -153,6 +159,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     if found is not None and record_id in found.held.notes:
         _note(ctx, found.held, found.held.notes[record_id])
         return
+    used = ids.read_used_thing(record_id)
+    if found is not None and used is not None:
+        _used_thing(ctx, found, used)
+        return
     hit = found.held.find(record_id) if found is not None else None
     if found is None or hit is None:
         where = f"`{found.where.path}/`" if found is not None else "the location"
@@ -169,6 +179,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         _choice(ctx, found.held, record_id, hit.record)
     elif hit.kind == ids.EXPLORATION_NAMESPACE:
         _exploration(ctx, found.held, record_id, hit.record)
+    elif hit.kind == ids.FIELD_PLACE_NAMESPACE:
+        place = field_places.read(ctx.root, found.held, hit.record)
+        for line in field_place_lines.place_lines(place):
+            ctx.say(line)
     elif hit.kind in _LINES:
         for line in _LINES[hit.kind](found.held, record_id, hit.record):
             ctx.say(line)
@@ -216,8 +230,8 @@ def _experience(
 
 def _product(ctx: Context, held: Holdings, product: str) -> None:
     """A product: its intended experience, its qualities, its factors with their support, and the
-    rest it holds, its element tree, its open sketch requests, its sketches and its shaping among
-    them."""
+    rest it holds, its field places, its element tree, its open sketch requests, its sketches and
+    its shaping among them."""
     ctx.say(f"{product}  a product")
     experience = held.of_kind(ids.EXPERIENCE_NAMESPACE).get(ids.experience_id(product))
     if experience is None:
@@ -244,6 +258,10 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     ctx.say("  explorations:" if explorations else "  explorations: none yet")
     for exploration_id, record in explorations.items():
         ctx.say(f"    {record_lines.listed_exploration(exploration_id, record, held)}")
+    for line in field_place_lines.product_lines(
+        field_places.of_product(ctx.root, held, product), "  "
+    ):
+        ctx.say(line)
     for line in element_lines.product_lines(held, product, "  "):
         ctx.say(line)
     for line in sketch_request_lines.open_lines(held, product, "  "):
@@ -344,6 +362,22 @@ def _exploration(ctx: Context, held: Holdings, exploration_id: str, record: Reco
     for report_id, report in reports.items():
         ctx.say(f"    {report_id}  {_standing(held, report)}: {report.data.get('question', '')}")
     ctx.say(f"  copy: {layout.copy_path(record.rel)}")
+
+
+def _used_thing(ctx: Context, found: record_lines.Seen, used: ids.UsedThing) -> None:
+    """The used thing `used` of a field place, with its place. Raises Refused where the location
+    holds no such thing."""
+    record = found.held.of_kind(ids.FIELD_PLACE_NAMESPACE).get(used.place)
+    lines: list[str] = []
+    if record is not None:
+        place = field_places.read(ctx.root, found.held, record)
+        lines = field_place_lines.thing_lines(place, used.number)
+    if record is None or not lines:
+        used_id = ids.used_thing_id(used.place, used.number)
+        raise Refused(f"`{found.where.path}/` holds no used thing `{used_id}`")
+    for line in lines:
+        ctx.say(line)
+    ctx.say(f"  file: {record.rel}")
 
 
 def _note(ctx: Context, held: Holdings, note: Record) -> None:

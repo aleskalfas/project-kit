@@ -118,6 +118,20 @@ def report_on(held: model.Holdings, exploration_id: str, part: str) -> str | Non
     return None
 
 
+def reports_to(held: model.Holdings, note: model.Record, product: str | None) -> bool:
+    """Whether the note `note` is a report answering an exploration of `product` the location
+    holds."""
+    served = model.served_by(note)
+    if served is None or served[0] != ids.EXPLORATION_NAMESPACE:
+        return False
+    named = ids.named(served[1])
+    return (
+        named is not None
+        and named.product == product
+        and served[1] in held.of_kind(ids.EXPLORATION_NAMESPACE)
+    )
+
+
 def reports_of(held: model.Holdings, exploration_id: str) -> dict[str, model.Record]:
     """The reports answering the exploration `exploration_id`, by their ids, in id order."""
     return {

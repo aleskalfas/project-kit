@@ -10,12 +10,13 @@ serving, or a record or a note set aside naming, a kind of record the location h
 the core only warns of, and an exploration following a report or a lead that does not resolve; what
 a product's shaping holds broken (`shaping_checks`), what its element tree does (`element_checks`),
 what its sketch requests do (`sketch_request_checks`), what its saved sketches and kept views do,
-whose pages it reads (`sketch_saved_checks`, `kept_view_checks`), and what its field pictures do
-(`picture_checks`); and, as a warning, each judgement that needs a look (`looks`), and each Markdown
-copy of a report, an exploration or a product's shaping that differs from what it is generated from,
-or is missing (`copies`, `shaping_copy`). What is at risk, a factor's support and the findings taken
-against an earlier version are the status's, never the check's. Each finding's label is listed in
-the README's "The check"."""
+whose pages it reads (`sketch_saved_checks`, `kept_view_checks`), what its field pictures do
+(`picture_checks`), and what its field places do (`field_place_checks`); and, as a warning, each
+judgement that needs a look (`looks`), and each Markdown copy of a report, an exploration or a
+product's shaping that differs from what it is generated from, or is missing (`copies`,
+`shaping_copy`). What is at risk, a factor's support and the findings taken against an earlier
+version are the status's, never the check's. Each finding's label is listed in the README's "The
+check"."""
 
 from __future__ import annotations
 
@@ -29,6 +30,8 @@ from _lib import (
     copies,
     element_checks,
     elements,
+    field_place_checks,
+    field_places,
     ids,
     kept_view_checks,
     kept_views,
@@ -74,6 +77,7 @@ _NESTED: Mapping[str, Callable[[Mapping[str, Any]], list[Reference]]] = {
     ids.SKETCH_REQUEST_NAMESPACE: sketch_requests.references,
     ids.SKETCH_NAMESPACE: sketches.references,
     ids.VIEW_NAMESPACE: kept_views.references,
+    ids.FIELD_PLACE_NAMESPACE: field_places.references,
 }
 
 #: What the person does to a record that needs a look, where it is not edited, by its kind.
@@ -133,6 +137,7 @@ def check(root: Path) -> Report:
     found.extend(sketch_saved_checks.findings(root, held))
     found.extend(picture_checks.findings(root, held, visibility))
     found.extend(kept_view_checks.findings(root, held))
+    found.extend(field_place_checks.findings(root, held))
     found.extend(_copies(root, held))
     origin = "recorded" if where.recorded else "the default, not recorded yet"
     count = len(held.principles)
