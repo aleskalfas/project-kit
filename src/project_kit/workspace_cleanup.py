@@ -1,22 +1,22 @@
 """The clone's cleanup: `pkit workspace clean`, `pause` and `resume` (ADR-121 points 5
-to 9 and 12; COR-078).
+to 9 and 12; ADR-127 points 1 and 2; COR-078; COR-084).
 
-Three kinds of removal, each consented to apart in the project's configuration
-(`cleanup.standing-consents`, point 8): finished worktrees, worktrees untouched for 14
-days, and workspace entries untouched for 14 days. The cleanup removes by two routes:
+Three kinds of removal, each on or off apart in the project's configuration
+(`cleanup.standing-consents`): finished worktrees, worktrees untouched for 7 days, and
+workspace entries untouched for 14 days. The cleanup removes by two routes:
 
-- **unattended** (`run_unattended`), on the person's standing consent to each kind, read
-  as the default branch on the shared remote holds it (the strict reading, COR-054 point
-  5), and only once the clone has shown the consent's words and a landing has followed
-  (point 8). It takes no list, bound or confirmation from its call, judges no new item
-  past 60 seconds, and never fails its caller (point 9);
+- **unattended** (`run_unattended`), of the kinds that are on as the default branch on
+  the shared remote says (`standing_consents`), and only once the clone has shown the
+  kind's words and a landing has followed (point 8). It takes no list, bound or
+  confirmation from its call, judges no new item past 60 seconds, and never fails its
+  caller (point 9);
 - **on the person's word** (`run_named`), for the items a call names one by one, each
   shown by a listing recorded within 24 hours, every keep holding save those the call
   names for the item it names them for (point 5).
 
-Either way a worktree is parked in git first (`worktree_parking`), its workspace
-emptied through the workspace removal's tests (`workspace_remove`), checked against
-its parked copy, and only then removed by git.
+Either way a worktree is parked in git first (`worktree_parking`), its workspace put
+through the workspace removal's tests (`workspace_remove`), checked against its parked
+copy, and only then removed by git. An unfinished worktree's workspace is parked with it.
 
 What the cleanup keeps lies in the clone's common git directory, its alone (point 6):
 the mark of the words shown and the refusals (`pkit-consents.json`), the log
@@ -42,16 +42,11 @@ from project_kit import default_branch as db
 from project_kit import merged_heads, session_guard, workspace_remove
 from project_kit import workspace_usage as usage
 from project_kit import worktree_parking as parking
-from project_kit.project_config import PROJECT_CONFIG_RELPATH, read_config
-
-#: The kinds of removal a standing consent may cover, as their entries are named.
-FINISHED = "finished-worktrees"
-UNTOUCHED = "untouched-worktrees"
-OLD = "old-workspace-entries"
-KINDS = (FINISHED, UNTOUCHED, OLD)
+from project_kit.project_config import read_config
+from project_kit.standing_consents import FINISHED, KINDS, OLD, UNTOUCHED, Consents, read_consents
 
 #: The version of the words each clone shows; a change to them shows them again.
-WORDS_VERSION = 1
+WORDS_VERSION = 2
 
 #: The bounds of a run and of a lander's wait (point 9), a listing's life (point 5)
 #: and a lock's (point 9).
@@ -83,46 +78,58 @@ HELD_SHOWN = 5
 
 # ---- the words (point 8) -----------------------------------------------------------------
 
+_PLACE = (
+    "It is on unless the project turns it off, and takes only worktrees inside the "
+    "project's folder; where its entry says `true`, it takes those elsewhere too."
+)
+_KEPT = (
+    "Its branch is kept. It stays while something keeps it: a running program, uncommitted "
+    "work past 100 MB, ignored files no tool rebuilds, lasting state, a lock, an operation "
+    "in progress, commits nothing else reaches, or a repository or worktree inside it that "
+    "holds work kept nowhere else."
+)
 _PARKED = (
     "Before a worktree goes, its uncommitted and staged work, and the runtime files its "
     "components declare to park, are parked in git for 90 days; `pkit workspace restore "
-    "<name>` brings it back, and its commits stay on its branch."
+    "<name>` brings it back."
 )
-_LOST_WORKTREE = (
-    "Lost for good: the worktree's agent workspace, its caches and rebuildable folders, "
-    "the runtime files its components declare to go, its empty folders, its own "
-    "references, its HEAD's history and its file times, and a parked copy's changes once "
-    "its 90 days end."
+_LOST = (
+    "Not saved, and lost for good: a throwaway repository in its agent workspace, its caches "
+    "and rebuildable folders, the runtime files its components declare to go, its empty "
+    "folders, its own references, its HEAD's history and its file times, and a parked copy's "
+    "changes once its 90 days end."
 )
 _STOP = (
     "Keep a worktree with git's lock (`git worktree lock`). Stop this kind in this clone "
-    "at once with `pkit workspace pause {kind}`; withdraw it for the project by setting "
+    "at once with `pkit workspace pause {kind}`; turn it off for the project by setting "
     "`cleanup.standing-consents.{kind}` to false in a change the person authorises."
 )
 
 WORDS: dict[str, str] = {
     FINISHED: (
-        "Finished worktrees: after each landing, each linked worktree whose work merged, "
-        "as the backbone recorded or git shows, is removed once nothing in it changed for "
-        "two hours and nothing keeps it: another checkout inside it, a running program, "
-        "uncommitted work past 100 MB, ignored files no tool rebuilds, lasting state, a "
-        "lock, an operation in progress, or commits nothing else reaches. Its branch is "
-        f"kept. {_PARKED} {_LOST_WORKTREE} " + _STOP
+        "Finished worktrees: each linked worktree whose work merged, as the backbone recorded "
+        "or git shows, is removed with its landing, or at the first landing after it is no "
+        "longer in use. It waits two hours where a file of its agent workspace changed after "
+        "the merge, or, where no merge is recorded, where anything in it changed. A worktree "
+        "on no branch in its agent workspace goes too, parked, where nothing keeps it. "
+        f"{_PLACE} {_KEPT} {_PARKED} Its agent workspace's scratch files are not saved. "
+        f"{_LOST} {_STOP}"
     ),
     UNTOUCHED: (
         "Untouched worktrees: after each landing, each linked worktree nothing in which "
-        "changed for 14 days is removed, finished or not, unless the same keeps hold. Its "
-        f"branch is kept. {_PARKED} {_LOST_WORKTREE} " + _STOP
+        f"changed for 7 days is removed, finished or not. {_PLACE} {_KEPT} {_PARKED} An "
+        "unfinished worktree's agent workspace is parked with it, and counts towards the 100 "
+        f"MB; a finished one's is not saved. {_LOST} {_STOP}"
     ),
     OLD: (
         "Old workspace entries: after each landing, each entry of an agent workspace "
         "nothing in which changed for 14 days is deleted for good, an agent's proposal "
         "awaiting a person among them, unless it is a capability's lasting state or a "
-        "folder holding a `.pkit-keep` file at its top. Keep an entry by putting it in a "
-        "folder that holds `.pkit-keep`. Stop this kind in this clone at once with `pkit "
-        "workspace pause old-workspace-entries`; withdraw it for the project by setting "
-        "`cleanup.standing-consents.old-workspace-entries` to false in a change the person "
-        "authorises."
+        "folder holding a `.pkit-keep` file at its top. It is on only where its entry says "
+        "`true`. Keep an entry by putting it in a folder that holds `.pkit-keep`. Stop this "
+        "kind in this clone at once with `pkit workspace pause old-workspace-entries`; turn "
+        "it off for the project by setting `cleanup.standing-consents.old-workspace-entries` "
+        "to false in a change the person authorises."
     ),
 }
 
@@ -165,55 +172,6 @@ def space_limit(root: Path) -> tuple[int, str]:
     if parsed is None:
         return cast(int, usage.parse_size(DEFAULT_LIMIT)), DEFAULT_LIMIT
     return parsed, str(raw)
-
-
-# ---- the consents (point 8) ----------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Consents:
-    """The standing consents as the default branch on the shared remote holds them: the
-    kinds consented to, the commit read, and why none is read where none is."""
-
-    kinds: frozenset[str]
-    commit: str | None
-    problem: str | None
-
-
-def read_consents(root: Path) -> Consents:
-    """The consents at the tip of the default branch's remote-tracking reference, by the
-    strict reading; any fault reads as no consent to any kind (COR-078 point 3)."""
-    from project_kit import friction_discovery as fd
-    from project_kit.friction_git import CommitTree
-
-    branch = db.resolve_strict(root)
-    if branch.commit is None:
-        return Consents(frozenset(), None, branch.problem or "the default branch does not resolve")
-    with CommitTree(root, branch.commit) as tree:
-        config, unread = fd.read_mapping_at(root, tree, PROJECT_CONFIG_RELPATH.as_posix())
-    if unread is not None:
-        return Consents(frozenset(), branch.commit, f"the configuration at the tip {unread}")
-    block = config.get("cleanup")
-    if block is None:
-        return Consents(frozenset(), branch.commit, None)
-    if not isinstance(block, Mapping):
-        return Consents(frozenset(), branch.commit, "`cleanup` at the tip is not a mapping")
-    entries = cast(Mapping[str, Any], block).get("standing-consents")
-    if entries is None:
-        return Consents(frozenset(), branch.commit, None)
-    if not isinstance(entries, Mapping):
-        return Consents(frozenset(), branch.commit, "`cleanup.standing-consents` is not a mapping")
-    given: set[str] = set()
-    for kind, value in cast(Mapping[str, Any], entries).items():
-        if kind not in KINDS:
-            return Consents(
-                frozenset(), branch.commit, f"{kind!r} names no kind the backbone defines"
-            )
-        if not isinstance(value, bool):
-            return Consents(frozenset(), branch.commit, f"{kind} is {value!r}, not true or false")
-        if value:
-            given.add(kind)
-    return Consents(frozenset(given), branch.commit, None)
 
 
 # ---- the mark and the refusals (point 8) ---------------------------------------------------
@@ -434,6 +392,30 @@ class Removed:
     kind: str = ""
 
 
+def remove_with_inner(
+    reading: usage.Reading,
+    tree: usage.Worktree,
+    clearance: session_guard.Clearance,
+    *,
+    set_aside: frozenset[str] = frozenset(),
+) -> list[Removed]:
+    """Remove the worktree, first each one in its workspace that goes with it (ADR-127
+    point 2). One of those that stays keeps it."""
+    outcomes: list[Removed] = []
+    for linked in tree.takes:
+        if not os.path.lexists(linked.path):
+            continue  # an earlier item of the same call took it
+        if linked.name == half_removed(reading.common):
+            kept = Removed(linked.name, False, why="its removal did not finish")
+        else:
+            kept = remove_worktree(reading, linked, clearance)
+        outcomes.append(kept)
+        if not kept.removed:
+            why = f"the worktree {linked.name} in its workspace stays: {kept.why}"
+            return [*outcomes, Removed(tree.name, False, why=why)]
+    return [*outcomes, remove_worktree(reading, tree, clearance, set_aside=set_aside)]
+
+
 def remove_worktree(
     reading: usage.Reading,
     tree: usage.Worktree,
@@ -441,8 +423,8 @@ def remove_worktree(
     *,
     set_aside: frozenset[str] = frozenset(),
 ) -> Removed:
-    """Park the worktree, empty its workspace, check the copy, and have git remove it
-    (point 5's order). Anything that fails keeps it, its parked copy kept too."""
+    """Park the worktree, test and empty its workspace, check the copy, and have git
+    remove it (point 5's order). Anything that fails keeps it, its parked copy kept too."""
     common = reading.common
     runtime = [rel for rel, _ in tree.disposed.park_runtime]
     _write_json(common / REMOVING, {"worktree": tree.name, "at": reading.now})
@@ -490,11 +472,15 @@ def _empty_workspace(
     set_aside: frozenset[str],
 ) -> str | None:
     """Delete each entry of the worktree's workspace through the removal command's
-    tests, save what a keep set aside by name lets go with the worktree; why not."""
+    tests, save what goes with the worktree itself, by a keep set aside by name or as
+    ADR-127 point 2 lets it; why not. A workspace parked with its worktree is only
+    tested, since the check against its copy reads it: git then removes it."""
     lets_go = (usage.LASTING in set_aside, usage.MARKED in set_aside)
     paths: list[str] = []
     for entry in tree.entries:
         if (entry.lasting is not None and lets_go[0]) or (entry.marked and lets_go[1]):
+            continue
+        if entry.left_to_git:
             continue
         paths.append(str(entry.path))
     if not paths:
@@ -503,6 +489,8 @@ def _empty_workspace(
     if plan.refused:
         held = plan.refused[0]
         return f"its workspace's {held.given} was refused: {held.why}"
+    if tree.parks_workspace:
+        return None
     outcome = workspace_remove.remove(plan, clearance)
     if outcome.stopped:
         return f"emptying its workspace stopped: {outcome.stopped[0].why}"
@@ -642,7 +630,7 @@ def run_unattended(
 
 
 def _arm(run: Run, common: Path, consents: Consents) -> frozenset[str]:
-    """The kinds this run may remove: consented, shown in this clone at its words,
+    """The kinds this run may remove: on, shown in this clone at its words,
     and the default branch read at another commit since (point 8)."""
     run.consents = sorted(consents.kinds)
     if consents.problem is not None:
@@ -721,9 +709,9 @@ def _unattended(
             break
         judge.worktree(tree)
         _set_place(common, tree.name)
-        if tree.name == half or not tree.exists:
+        if tree.name == half or not tree.exists or tree.name in _gone(run):
             continue
-        kind = _covered(tree, worktree_kinds, moment)
+        kind = _covered(reading, tree, worktree_kinds, consents.given)
         if kind is None:
             continue
         if tree.keeps:
@@ -732,9 +720,9 @@ def _unattended(
         # Judging a large worktree may itself outlast the bound (point 9).
         if late():
             break
-        removed = remove_worktree(reading, tree, passage)
-        removed.kind = kind
-        (run.removed_worktrees if removed.removed else run.kept).append(removed)
+        for outcome in remove_with_inner(reading, tree, passage):
+            outcome.kind = kind
+            (run.removed_worktrees if outcome.removed else run.kept).append(outcome)
     judge.main()
     if OLD in armed:
         for entry in _candidate_entries(reading, run):
@@ -751,11 +739,22 @@ def _unattended(
         record_listing(reading)
 
 
-def _covered(tree: usage.Worktree, kinds: frozenset[str], now: float) -> str | None:
-    """The consented kind that covers removing `tree`, or None."""
+def _gone(run: Run) -> set[str]:
+    """The worktrees the run removed."""
+    return {removed.item for removed in run.removed_worktrees}
+
+
+def _covered(
+    reading: usage.Reading, tree: usage.Worktree, kinds: frozenset[str], given: frozenset[str]
+) -> str | None:
+    """The kind of `kinds` that covers removing `tree`, or None. One outside the project's
+    folder is covered only where an entry says `true`, so `given` holds the kind (COR-084
+    point 2)."""
+    if not reading.in_project(tree):
+        kinds = kinds & given
     if FINISHED in kinds and tree.finished is not None:
         return FINISHED
-    if UNTOUCHED in kinds and tree.untouched(now):
+    if UNTOUCHED in kinds and tree.untouched(reading.now):
         return UNTOUCHED
     return None
 
@@ -763,7 +762,7 @@ def _covered(tree: usage.Worktree, kinds: frozenset[str], now: float) -> str | N
 def _candidate_entries(reading: usage.Reading, run: Run) -> list[usage.Entry]:
     """The entries of the main checkout's workspace and of every worktree not removed,
     oldest first."""
-    gone = {r.item for r in run.removed_worktrees}
+    gone = _gone(run)
     entries = list(reading.entries)
     for tree in reading.worktrees:
         if tree.name not in gone and tree.name in reading.measured:
@@ -1093,12 +1092,14 @@ def run_named(
     judge.main()
     removed_branches: dict[str, str] = {}
     for item in items:
+        if any(removed.item == item for removed in named.removed):
+            continue  # it went with a worktree named before it
         aside = frozenset(set_aside.get(item, ()))
-        outcome = _named_item(reading, item, aside, clearance, moment)
-        (named.removed if outcome.removed else named.kept).append(outcome)
-        tree = reading.worktree(item)
-        if outcome.removed and tree is not None and tree.branch:
-            removed_branches[tree.branch] = tree.name
+        for outcome in _named_item(reading, item, aside, clearance, moment):
+            (named.removed if outcome.removed else named.kept).append(outcome)
+            tree = reading.worktree(outcome.item)
+            if outcome.removed and tree is not None and tree.branch:
+                removed_branches[tree.branch] = tree.name
     for branch_name in delete_branches:
         if branch_name not in removed_branches:
             named.kept.append(
@@ -1134,8 +1135,26 @@ def _named_item(
     aside: frozenset[str],
     clearance: session_guard.Clearance,
     now: float,
+) -> list[Removed]:
+    """Test one named item again and remove it, or say why it is kept: a worktree with
+    each one in its workspace that goes with it, which the listing showed."""
+    tree = reading.worktree(item)
+    if tree is not None and tree.exists:
+        holding = [k for k in tree.keeps if k.kind not in aside or not k.settable]
+        if holding:
+            return [Removed(item, False, why=f"{holding[0].kind}: {holding[0].why}")]
+        return remove_with_inner(reading, tree, clearance, set_aside=aside)
+    return [_named_other(reading, item, aside, clearance, now)]
+
+
+def _named_other(
+    reading: usage.Reading,
+    item: str,
+    aside: frozenset[str],
+    clearance: session_guard.Clearance,
+    now: float,
 ) -> Removed:
-    """Test one named item again and remove it, or say why it is kept."""
+    """As `_named_item`, of an item that is no standing worktree."""
     if item.startswith("parked:"):
         copy = next((p for p in reading.parked if p.item == item), None)
         if copy is None or not parking.drop(reading.main, copy.ref):
@@ -1155,20 +1174,14 @@ def _named_item(
         if holding:
             return Removed(item, False, why=f"{holding[0].kind}: {holding[0].why}")
         return remove_entry(reading, entry, clearance)
-    tree = reading.worktree(item)
-    if tree is None or not tree.exists:
-        return Removed(
-            item,
-            False,
-            why=(
-                "no worktree of that name stands; name `record:<name>` for a record whose "
-                "folder is gone"
-            ),
-        )
-    holding = [k for k in tree.keeps if k.kind not in aside or not k.settable]
-    if holding:
-        return Removed(item, False, why=f"{holding[0].kind}: {holding[0].why}")
-    return remove_worktree(reading, tree, clearance, set_aside=aside)
+    return Removed(
+        item,
+        False,
+        why=(
+            "no worktree of that name stands; name `record:<name>` for a record whose "
+            "folder is gone"
+        ),
+    )
 
 
 def _find_entry(reading: usage.Reading, item: str) -> usage.Entry | None:

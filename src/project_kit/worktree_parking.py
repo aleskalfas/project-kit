@@ -1,5 +1,5 @@
 """Parking a worktree's uncommitted work in git before it goes, and bringing it back
-(ADR-121 point 11).
+(ADR-121 point 11; ADR-127 point 1).
 
 Before any route removes a worktree, the run writes two commits, built in temporary
 indexes of the run's own, never the worktree's:
@@ -8,7 +8,8 @@ indexes of the run's own, never the worktree's:
   changes, and no runtime file;
 - the *parked commit*, which holds the worktree's files as `git add --all` would stage
   them, and, added by force past the ignore rules, the runtime files its tier declares
-  to park.
+  to park, and an unfinished worktree's agent workspace, its nested repositories and
+  rebuilt folders left out.
 
 Each has as its parent the commit the worktree stood on, where it has one, and the
 parked commit has the index commit as its second parent. The parked commit's message
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -75,6 +77,8 @@ def trees(tree: usage.Worktree, runtime: Sequence[str]) -> Trees:
         paths = [rel.rstrip("/") for rel in runtime]
         if paths:
             _add(tree.path, second, ["add", "--force", "--", *paths])
+        if tree.parks_workspace:
+            _add_files(tree.path, second, usage.workspace_files(tree))
         parked_tree = _write_tree(tree.path, second)
     return Trees(index_tree, parked_tree)
 
@@ -87,6 +91,27 @@ def _add(path: Path, index: Path, args: list[str]) -> None:
     done = usage.git(path, *args, env=_env(index))
     if done.returncode != 0:
         raise ParkingFailed(f"git {args[0]} failed: {done.stderr.strip()}")
+
+
+def _add_files(path: Path, index: Path, files: Sequence[str]) -> None:
+    """Add each of `files` as it stands, ignored or not. Their names are given to git as
+    data: a pattern in one matches nothing else, and any number of them fits."""
+    if not files:
+        return
+    try:
+        done = subprocess.run(
+            ["git", "update-index", "--add", "-z", "--stdin"],
+            cwd=path,
+            env={**os.environ, **_env(index)},
+            input=b"".join(os.fsencode(name) + b"\0" for name in files),
+            capture_output=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise ParkingFailed(f"git could not be run: {exc}") from None
+    if done.returncode != 0:
+        said = done.stderr.decode("utf-8", "replace").strip()
+        raise ParkingFailed(f"git update-index failed: {said}")
 
 
 def _write_tree(path: Path, index: Path) -> str:

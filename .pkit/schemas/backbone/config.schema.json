@@ -191,23 +191,23 @@
       }
     },
     "cleanup": {
-      "title": "The clone's cleanup (COR-078)",
-      "description": "The project's standing consents to the kinds of removal the backbone defines, and the size past which a clone's leftovers warn, in a top-level block COR-078 owns (point 3). No other record's key sits in it. The kinds' bounds are their record's (ADR-121) and the backbone's code, and no key here sets one.",
+      "title": "The clone's cleanup (COR-078, COR-084)",
+      "description": "Which of the kinds of removal the backbone defines run unasked, and the size past which a clone's leftovers warn, in a top-level block COR-078 owns (point 3). No other record's key sits in it. The kinds' bounds are their records' (ADR-121, ADR-127) and the backbone's code, and no key here sets one.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "standing-consents": {
-          "title": "The standing consents (COR-078 points 3 and 4)",
-          "description": "One entry for each kind of removal the person consents to, by its name, holding the person's yes (`true`) or no (`false`) and nothing else: `finished-worktrees`, `untouched-worktrees` and `old-workspace-entries` (ADR-121 point 8). Each kind's default, and the key's, is no consent. Read only as the default branch on the shared remote holds it, never from a working tree, and a fault reads as no consent. Written only by a person: by an edit in a change the person authorises, or by `pkit config set` at a terminal, which asks once and takes no `--yes` for it. No install, upgrade or migration writes it.",
+          "title": "The standing consents (COR-078 points 3 and 4; COR-084 point 2)",
+          "description": "One entry for each kind of removal, by its name, holding yes (`true`) or no (`false`) and nothing else: `finished-worktrees`, `untouched-worktrees` and `old-workspace-entries` (ADR-121 point 8). Where an entry is absent, a kind that first saves uncommitted work, each of the two of worktrees, is on for the worktrees inside the project's folder, once the default branch holds a version of the methodology with COR-084; the other is off. Read only as the default branch on the shared remote holds it, never from a working tree, and a fault turns every kind off. Written only by a person: by an edit in a change the person authorises, or by `pkit config set` at a terminal, which asks once and takes no `--yes` for it. No install, upgrade or migration writes it.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "finished-worktrees": {
-              "description": "Remove each worktree whose work merged and nothing keeps, its uncommitted work parked in git first (ADR-121 points 2, 3 and 11). Default `false`.",
+              "description": "Remove each worktree whose work merged and nothing keeps, with its landing, its uncommitted work parked in git first and its agent workspace not saved (ADR-121 points 2, 3 and 11; ADR-127 points 1 and 2). `false` turns it off, and `true` covers the worktrees outside the project's folder too. Default: on inside the project's folder.",
               "type": "boolean"
             },
             "untouched-worktrees": {
-              "description": "Remove each worktree untouched for 14 days that nothing keeps, finished or not, its uncommitted work parked in git first (ADR-121 points 3, 10 and 11). Default `false`.",
+              "description": "Remove each worktree untouched for 7 days that nothing keeps, finished or not, its uncommitted work and an unfinished one's agent workspace parked in git first (ADR-121 points 3, 10 and 11; ADR-127 points 1 and 2). `false` turns it off, and `true` covers the worktrees outside the project's folder too. Default: on inside the project's folder.",
               "type": "boolean"
             },
             "old-workspace-entries": {

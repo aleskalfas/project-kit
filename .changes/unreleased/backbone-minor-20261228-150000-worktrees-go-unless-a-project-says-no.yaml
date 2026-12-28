@@ -1,0 +1,23 @@
+component: backbone
+kind: minor
+custom:
+  category: Changed
+body: >
+  The clone's cleanup of worktrees is on unless you turn it off (COR-084,
+  ADR-127). Once your default branch holds this version, `finished-worktrees`
+  and `untouched-worktrees` with no entry in `cleanup.standing-consents` mean
+  yes, for the worktrees inside the project's folder. An entry of `true` also
+  covers those elsewhere, `false` turns a kind off, and
+  `old-workspace-entries` stays off without `true`. The upgrade removes
+  nothing, writes no setting, and says what a missing entry means. Every clone
+  shows the new words first and removes only after the next landing. A
+  finished worktree now goes with its landing, waiting two hours only where a
+  file of its workspace changed after the merge or no merge is recorded. Any
+  other goes after 7 days untouched, no longer 14, and its workspace is parked
+  with it, up to 100 MB in all, and comes back with `pkit workspace restore`.
+  An empty folder of a capability, a throwaway repository in the workspace and
+  an empty `.git` file no longer hold a worktree, nor does a linked worktree on
+  no branch in a finished one's workspace, which is parked and goes too. A
+  finished worktree's scratch files and a throwaway repository are not saved.
+  `pkit workspace usage` names what goes with each worktree, and its document
+  gains `repositories` and `takes`. No migration.
