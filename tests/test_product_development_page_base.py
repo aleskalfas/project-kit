@@ -378,3 +378,21 @@ def test_a_word_that_looks_like_a_place_in_a_block_stays_a_word(
         goes(page, EXPLORED[kind])
         assert "{held} <b>{words}</b>" in page.ask("() => document.querySelector('main').innerText")
     assert page.messages == []
+
+
+@pytest.mark.parametrize("given", ["{}", "{ words: undefined }"], ids=["none", "undefined"])
+def test_a_block_whose_place_is_given_nothing_is_an_error(shared: Any, given: str) -> None:
+    asks = f"""
+try {{ block('note', {given}); }} catch (error) {{ document.body.dataset.said = error.message; }}
+"""
+    script = _read(pd.CAPABILITY / "explorer/1-dom.js") + asks
+    page = shared.open(page_base.works("Bicycles", "", script, ""))
+    assert page.ask("() => document.body.dataset.said") == "the block note is given no words"
+
+
+def test_a_page_of_the_explorer_holds_no_empty_paragraph(explored: str, shared: Any) -> None:
+    page = shared.open(explored)
+    empty = "() => [...document.querySelectorAll('main p')].filter(e => !e.textContent).length"
+    for kind, at in EXPLORED.items():
+        goes(page, at)
+        assert page.ask(empty) == 0, kind
