@@ -6,20 +6,20 @@ date: 2026-12-11
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** the agents that write and review a project's code can follow written good practice for the kind of software at hand, such as a command-line tool or a page people open in a browser. They follow it only once a small file in the project says which kinds of software it holds, and in which folders. No person should have to write that file. So the agent that writes the code writes it too, and it counts only once a person has read it and accepted it. When work is about to add a project's first files of a new kind, the person is asked, in one line and before any code, whether to add that kind to the file first. If they say no, or nobody is there to ask, the work goes on, and adding it is suggested as later work.
+**In plain terms:** the agents that write and review a project's code can follow written good practice for the kind of software at hand, such as a command-line tool or a page people open in a browser. They follow it only once a small file in the project says which kinds of software it holds, and in which folders. The agent that writes the code writes that file too, and it counts only once a person has read and accepted it. Before work adds a project's first files of a new kind, the person is asked, in one line, whether to add that kind to the file first. If they say no, or nobody is there to ask, the work goes on, and adding it is suggested for later.
 
-Say a bicycle repair shop's project holds only a command-line tool, and a Task is to add its first web page, where customers see how far their repair is. Before any code, the session that starts the Task shows the person this text, and asks: "This is the project's first web page. Declare it first, so that the good practice for web pages applies to it?"
+Say a bicycle repair shop's project holds only a command-line tool, and a Task adds its first web page, where customers follow their repair. Before the Task starts, the session asks the person: "This will be a web page in `shop/`, the project's first. Declare it first, so that the good practice for web pages applies to it?" On a yes, the software-engineer writes a small change that adds:
 
 ```yaml
 web-frontend:
-  covers: ["web/**"]
+  covers: ["shop/**"]
 ```
 
-On a yes, a small change adds those lines and merges once the person authorises it. The page is then built and reviewed by that practice, such as staying usable on a small screen. On a no, the page is built without it, and a Task to declare it is suggested.
+The person reads those lines when they authorise its merge, which accepts them. The page is then built and reviewed by that practice, such as staying usable on a small screen. On a no, it is built without, and a Task to declare the kind is suggested.
 
 ## Context
 
-[software-engineering:DEC-013-pages-by-kind-of-software] has a project declare, in one file, which kinds of software its code is and which files each covers (point 2). This record calls that file the *declaration*, and the *software-engineer* is software-engineering's agent that writes code. Only a declared kind's page of good practice reaches the agents, and they read the declaration as it stood where a change began, so it must land before the code that relies on it (points 3 and 4). DEC-013 leaves open who writes it, and when.
+[software-engineering:DEC-013-pages-by-kind-of-software] has a project declare, in one file, which kinds of software its code is and which files each covers (point 2). That file is its *declaration*. The *software-engineer* is software-engineering's agent that writes code. Agents read only a declared kind's page of good practice, and take the declaration from the change's base, so it must land before the code that relies on it (points 3 and 4). DEC-013 leaves open who writes it, and when.
 
 Without an answer, a person has to learn the kinds' names and the form of a file pattern (project-kit#3968), or a project's first web page is built with no web practice and nobody is told (project-kit#4230).
 
@@ -27,13 +27,13 @@ Larger new work starts with a *foundation*: its accepted records, then a *walkin
 
 ## Decision
 
-**The software-engineer writes the declaration, in a change that holds no code, and that change merges only once a person has accepted its text. It comes before the first files of a kind: in a foundation, as a Task ahead of the walking skeleton; elsewhere, where the person says yes before the build starts.**
+**The software-engineer writes the declaration, in a change that holds no code, and that change merges only once a person has accepted its text. It comes before the first files of a kind: in a foundation, as a Task ahead of the walking skeleton; elsewhere, where the person says yes before the Task starts.**
 
 ### 1. The software-engineer writes it
 
-- **What it writes.** Each kind, by a name on software-engineering's list, with the files it covers, and the files it leaves out, each with its reason (DEC-013 point 2). It reads them from the code at the change's base and, for code not yet written, from the accepted records that place it. Where the person has said yes to a text (point 4), it writes that text and nothing more.
-- **A kind the list lacks** gets no entry. The agent says so, with the ways out DEC-013 point 1 gives.
-- **Whom this binds.** This record binds the software-engineer. What binds whoever plans, starts or lands the work goes into project-management's records (Implications). A person may still write the file.
+- **What it writes.** Each kind, by a name on software-engineering's list, with the files it covers, and the files it leaves out, each with its reason (DEC-013 point 2). It adds each exclusion another kind's entry then needs. It reads all this from the code at the change's base and, for code not yet written, from the accepted records that place it. After a yes (point 4), it declares that kind in that folder, and no other kind.
+- **A kind the list lacks** gets no entry and brings no question. The agent says so, with the ways out DEC-013 point 1 gives.
+- **Whom this binds.** The software-engineer. Project-management's records bind whoever plans, starts or lands the work (Implications). A person may still write the file.
 
 ### 2. It lands in a change of its own
 
@@ -47,58 +47,56 @@ A *declaration's Task* is one whose change edits the declaration and holds no co
 
 ### 4. Outside a foundation, the person is asked before a kind's first files
 
-Where a Task would write the project's first files of a kind of software, and the declaration does not cover them, the declaration comes first. Before any code is written, whoever starts the build shows the person the kind and the files it would cover, and asks in one line whether to declare it; on a yes, a declaration's Task lands first, and the Task that asked is built from a base that holds it. Where the person says no or cannot be reached, the build goes on as the declaration stands and names the follow-up.
+Where a Task would add the project's first files of a kind, and the declaration does not cover them, whoever starts it asks the person before it moves to In Progress. The question is one plain line: what the files will be, in which folder, and whether to declare the kind first.
 
-- **What is shown** is the exact text the declaration would gain.
-- **A yes** accepts that text, and has its Task filed and scheduled. It does not authorise the merge.
-- **A no** declines to wait, and refuses no declaration, so the follow-up is still filed for the person to schedule.
-- **Cannot be reached** means that no person answers in the session that starts the build. The question is not left waiting for one.
-- **Found only while building.** A builder that comes upon a kind's first files goes on, and names the follow-up. So does one whose change writes other files the declaration describes wrongly, such as more files of a kind that already stands undeclared. That follow-up's Task declares every kind the code at its base shows, and none is filed where an open Task already proposes it.
+- **A yes** is to the kind and the folder, not to a text or a merge. A declaration's Task is filed and scheduled, and the Task that asked waits on it ([project-management:DEC-085-issue-waits] point 1). The Task that asked then puts the kind's files in the declared folder, or another declaration's Task corrects the declaration first. Where the person refuses the declaration's change, the wait is removed, and the Task is built as the declaration stands.
+- **A no, or nobody to ask,** lets the build go on as the declaration stands, and a follow-up to declare the kind is filed for the person to schedule.
+- **Nobody to ask** is told as [software-engineering:DEC-004-skeleton-conventions-in-corpus] point 3 tells it: from the question itself, never from the task's wording, and a session another agent started cannot ask, unless the adapter declares that its question reaches the person. A session that can ask waits for the answer.
+- **Asked once.** Nobody asks where an open Task already proposes the kind: the new Task waits on that one if it is scheduled, and goes on if not. Nor where the person said no to the kind or refused it: the build goes on.
+- **Written down.** The yes or the no is a comment on the Task that asked, so another session sees it.
+- **A page a script writes.** Files a browser runs or shows are a web frontend's, whatever writes them. Where only a script holds the page, the kind covers that script.
+- **Found only while building.** A builder that comes upon a kind's first files, or writes other files the declaration describes wrongly, goes on and names the follow-up, which declares every kind the code at its base shows. None is filed where an open Task already proposes it, or the person refused it.
 
 ### 5. It never merges without the person
 
-- **An act of its own.** The person accepts the declaration's text, beside authorising the merge, which accepts nothing. The change merges only once the text at the head that merges is accepted. A yes under point 4 counts while the text is unchanged, and a changed text is accepted again.
-- **At every level.** No delegate accepts it, and no setting that lets changes merge without a person lets this one ([pkit:COR-072] point 13, [pkit:COR-082] point 1).
-- **A refusal lasts.** The agent writes a refused declaration again as the person says, or its change closes unmerged. What the person refused is not proposed again until a person asks. Files refused within a declared kind are left out there, with the person's reason, and any other refusal is recorded on the Task.
-- **Nobody to ask.** The change waits in review until a person accepts it, as a skeleton's entries do ([software-engineering:DEC-004-skeleton-conventions-in-corpus] point 3).
+- **One act, shown as such.** The person accepts the declaration's text in authorising its change's merge. They are shown the text as it stands at the head that merges, and told that authorising the merge accepts it. Any other authorisation does not merge it.
+- **At every level.** No delegate accepts it ([pkit:COR-072] point 13). No setting lets it merge without a person, since project-management makes the person's acceptance a condition of its own (Implications), which a standing authorisation must meet ([pkit:COR-072] point 5).
+- **A refusal lasts.** The agent rewrites a refused declaration as the person says, or its change closes unmerged. What the person refused is not proposed again until they ask. Files refused within a declared kind are left out there, with the person's reason. Any other refusal is recorded on the declaration's Task.
+- **Nobody to ask.** The change waits in review until a person accepts it.
 
 ## Rationale
 
-**Why the software-engineer.** A kind is read from the code and the records, which it reads anyway before it builds. The person is left the one judgement that is theirs: whether this practice should bind.
+**Why the software-engineer.** It reads the code and the records anyway. The person is left the judgement that is theirs: whether this practice should bind.
 
-**Why before the first files.** Later files copy the first ones, and a page declared afterwards binds only on later changes. Once a kind's files stand undeclared, that moment has passed, so a follow-up is enough.
+**Why before the first files, and before the Task starts.** Later files copy the first ones, and a page declared afterwards binds only on later changes. A builder may run where nobody can answer, and too late to put another Task first.
 
-**Why whoever starts the build asks.** A builder may run where nobody can answer, and by then the Task has started. Whoever starts it can still put another Task first.
+**Why the work goes on without a yes.** A project with no declaration is a valid state (DEC-013 point 2). Work nobody watches should not stop for a page it can gain later, nor for a follow-up nobody has scheduled.
 
-**Why the work goes on without a yes.** A project with no declaration is a valid state (DEC-013 point 2). Work nobody watches should not stop for a page it can gain later.
+**Why twice in a foundation.** Without a declaration, the skeleton that every slice copies would be built without its kinds' pages. A full one would settle where files lie, which is the skeleton's to settle.
 
-**Why twice in a foundation.** Without a declaration, the skeleton that every slice copies would be built and judged without its kinds' pages. A full one would settle, before any code, where files lie, which is the skeleton's to settle. So the first holds only what is known, and the second follows the code.
+**Why always a person.** The declaration decides what every later change to its files is judged by. Where changes merge without a person, nothing else would surely stop this one: the list of what always waits does not name it ([pkit:COR-082] point 2).
 
-**Why always a person.** The declaration decides what every later change to its files is judged by. Authorising a merge does not show that anyone read it. Where changes merge without a person, nothing else would surely stop this one: at the lighter settings no list of files holds a change, only what it does ([pkit:COR-082] point 3).
-
-**The cost.** The person answers one question and authorises one more merge for each new kind, and the Task that asked waits for that merge. A no, or nobody to ask, leaves the first files built without their page. A foundation gains one Task, or two. Nothing but the person catches a kind misread.
+**The cost.** For each new kind, the person answers a question, reads a text and authorises one more merge. The session waits for the answer, and its Task for a whole change to land. Another folder than the one agreed costs one more change. A no, or nobody to ask, leaves the first files, which later ones copy, built without their page. A foundation gains one Task, or two, and its slices wait for the second. A script that writes a page is bound whole, its other work included. Nothing but the person catches a kind misread, and nothing a question not asked. Until the hold at landing is built, only whoever lands the change keeps an unread text out.
 
 ### Alternatives considered
 
-- **Every build goes on, and only a follow-up is named.** Rejected: a kind's first files would always be built without its page.
-- **Every build stops until the kind is declared.** Rejected: it would halt work nobody watches, and projects that chose to declare nothing.
+- **Only a follow-up is named.** Rejected: a kind's first files would always be built without its page.
+- **Every build stops until the kind is declared.** Rejected: it would halt work nobody watches.
 - **The builder adds the declaration to its own change.** Rejected: it would not bind there (DEC-013 point 4).
-- **Installing software-engineering writes it or asks.** Rejected: a command cannot judge what code is to those who use it, and an install may run with nobody there.
-- **The person writes it.** Rejected as the default: they would have to learn its form, for no judgement their acceptance does not already give.
+- **Installing software-engineering writes it.** Rejected: a command cannot judge what code is to its users.
+- **The person writes it, or accepts its exact text when asked.** Rejected: they would have to learn its form, for no judgement the merge does not ask.
 
 ## Implications
 
 - **Edits to accepted records,** made in this change once a person accepts this record ([pkit:COR-066] point 5). Accepting this record accepts them:
   - **DEC-013 point 2,** narrowed: "and none stops for the absence." becomes *and none stops for the absence, save before the first files of a kind (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 4).*
   - **DEC-013's Implications,** "Not decided here": "and whether a walking skeleton proposes the project's declaration of kinds, which would bind from the change after the skeleton's (point 4)." becomes *and who writes the project's declaration of kinds, and when (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer]).*
-  - **[project-management:DEC-063-task-builder] point 1,** widened by a last bullet: *__The first files of a kind of software take their declaration first,__ where software-engineering is installed. Outside a foundation, whoever starts a Task's first build, a lead or a session of a project with no topology among them, sees before any code is written whether the Task would write the project's first files of a kind that its declaration of kinds does not cover. They then show the person the exact text that would declare it, and ask in one line whether to. A yes accepts that text and has a Task for it filed and scheduled, but authorises no merge. That Task lands first, and the Task that asked is built from a base that holds it. On a no, or where no person answers in the session, the build goes on, and the follow-up is named (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 4).*
-  - **DEC-063 point 7,** narrowed: in the bullet "Then the seat.", "files the follow-ups for the person to schedule," becomes *files the follow-ups for the person to schedule, save one that an open Task already proposes or that the person refused on an earlier Task, as whoever files them where no seat runs does too (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] points 4 and 5),*
-  - **DEC-060 point 2,** widened: after the bullet "The records first.", a new bullet: *__Then the declaration of kinds,__ where software-engineering is installed and the work brings a kind of software that the project's declaration does not cover. A Task before the walking skeleton, or before the first slice it is folded into, declares that kind as [software-engineering:DEC-015-kinds-declared-by-engineer] point 3 says. Where the skeleton's code then differs, a Task after it corrects the declaration, and the slices still to plan wait for it. Each change merges only once a person has accepted the declaration's text, an act of its own beside authorising the merge (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] points 3 and 5).*
-  - **DEC-060 point 3,** widened: after "or whether the foundation settles it by a record or by the skeleton.", it adds *Where software-engineering is installed, the plan also names each kind of software the work brings that the declaration of kinds does not cover (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 3).*
-  - **[project-management:DEC-055-pr-lists-answers] point 3,** widened: at the end of its first paragraph, it adds *Likewise, where an accepted record of an installed capability has a person accept a text in the change as an act of its own, such as a declaration of kinds or an entry of the conventions corpus, the change merges only once a person has accepted that text as it stands at the head that merges. Neither authorising the merge nor a standing authorisation gives that acceptance, at any level or step of the stops ([COR-072](../../../decisions/core/COR-072-delegation-levels.md) point 13, [COR-082](../../../decisions/core/COR-082-stops-at-the-merge.md) point 1) (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 5).*
-- **No companion record.** The edits to DEC-060 carry the foundation's part.
+  - **[project-management:DEC-063-task-builder] point 1,** widened by a last bullet: *__The first files of a kind of software take their declaration first,__ where software-engineering is installed. Outside a foundation, whoever starts a Task, a lead or a session of a project with no topology among them, sees before it moves to In Progress whether it would add the project's first files of a kind that software-engineering names and the declaration of kinds does not cover. If so, they ask the person whether to declare that kind first, in the folder the files go in, save where an open Task already proposes it, or the person said no to it or refused it. On a yes, a Task for the declaration is filed and scheduled. The Task that asked waits on it, as a Task does on a scheduled one that already proposes the kind, until it lands or the person refuses it. Otherwise the build goes on, and the follow-up is named. The yes or the no is a comment on the Task (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 4).*
+  - **DEC-063 point 7,** narrowed: in the bullet "Then the seat.", "files the follow-ups for the person to schedule," becomes *files the follow-ups for the person to schedule, save one to declare a kind of software that an open Task already proposes or the person refused (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 4),*
+  - **DEC-060 point 2,** widened: after the bullet "The records first.", a new bullet: *__Then the declaration of kinds,__ where software-engineering is installed and the work brings a kind of software that the project's declaration does not cover. A Task before the walking skeleton, or before the first slice it is folded into, declares that kind, which the first plan names. Where the skeleton's code then differs, a Task after it corrects the declaration, and the slices still to plan wait for it (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 3).*
+  - **[project-management:DEC-055-pr-lists-answers] point 3,** widened: at the end of its first paragraph, it adds *Two texts wait for a person at every level, as a condition of this capability's own ([COR-072](../../../decisions/core/COR-072-delegation-levels.md) point 5). A change to the project's declaration of kinds of software merges only where the person who authorises it was shown the declaration as it stands at the head that merges, and told that authorising the merge accepts it. A change that writes an entry of the conventions corpus which [project-management:DEC-060-foundation-before-slices] point 2 or 5 has a person accept merges only once they have (refinement per [software-engineering:DEC-015-kinds-declared-by-engineer] point 5).*
 - **Tasks, filed under project-kit#3628:**
-  - **software-engineering's:** the software-engineer's definition, the README and the user guide say who writes the declaration, when, and how a person asks for one.
-  - **project-management's:** planning a foundation, starting a build and filing follow-ups do as DEC-060 and DEC-063 then say, a refusal being recorded through the mechanism for machine-read notes ([project-management:DEC-101-machine-notes-one-mechanism] point 1).
-  - **The hold at landing,** project-management's: a check holds a change whose text no person has accepted, a declaration or a skeleton's entries alike. Until it is built, whoever lands the change holds it.
+  - **software-engineering's:** the software-engineer's definition, the README and the user guide say all this, and how a person asks for a declaration.
+  - **project-management's:** planning a foundation, starting a Task and filing follow-ups do as DEC-060 and DEC-063 then say. A comment a command reads back goes through the mechanism for machine-read notes ([project-management:DEC-101-machine-notes-one-mechanism] point 1).
+  - **The hold at landing,** project-management's: the landing command does as DEC-055 then says. Until it is built, whoever lands the change does.
 - **No migration:** no file a project owns changes. Each Task declares its changeset.
