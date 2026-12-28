@@ -519,7 +519,7 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 - **An `unchanged` reason** that does not hold against the change.
 - **A revalidation that replaces revalidations answered apart,** but does not hold against what changed since each of them (COR-062 point 7). That holds for its `unchanged` reason, and for an `updated` document.
 - **A deferral** the change writes or rewords, whose reason does not hold, or that names no open follow-up issue.
-- **A deferral the change drops,** where the document is still out of date in what it said. Another deferral there that says so settles it ([COR-085](../../decisions/core/COR-085-deferrals-kept-by-default.md) point 3).
+- **A deferral the change drops,** where the document is still out of date in what the deferral said. Another deferral there that says so settles it ([COR-085](../../decisions/core/COR-085-deferrals-kept-by-default.md) point 3).
 - **An `updated` document** with no sentence on what changed, or with one that does not match the diff. The sentence lies under the description's `## What changed in each updated document`.
 - **A revisit entry.** For a target that owes an answer, a revisit entry blocks in this case:
   - an entry the change writes with a new reason that does not hold against the change, or a `deferred` one that names no open follow-up

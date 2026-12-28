@@ -53,6 +53,7 @@ pkit:
         - COR-044#2
         - COR-057#5
         - COR-068
+        - COR-085#1
       artefact:
         - REQ-022
         - REQ-025

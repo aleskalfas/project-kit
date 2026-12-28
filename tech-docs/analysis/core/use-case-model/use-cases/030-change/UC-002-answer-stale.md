@@ -150,7 +150,7 @@ pkit:
 - **10a.** The reviewer finds a passage that does not hold:
   - a reason that does not hold against the change
   - a deferral that names no open follow-up
-  - a dropped deferral, where the artefact is still out of date in what it said and no other deferral there says so ([COR-085 point 3](../../../../../../.pkit/decisions/core/COR-085-deferrals-kept-by-default.md#3-the-reviewer-checks-that-each-is-settled))
+  - a dropped deferral, where the artefact is still out of date as the deferral said and no other deferral there says so ([COR-085 point 3](../../../../../../.pkit/decisions/core/COR-085-deferrals-kept-by-default.md#3-the-reviewer-checks-that-each-is-settled))
   - an `updated` artefact with no sentence, or one that does not match the diff
 
   The reviewer blocks the merge, and the path rejoins at step 4.

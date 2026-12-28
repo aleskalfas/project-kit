@@ -72,6 +72,9 @@ pkit:
         - src/project_kit/answer_files.py
         - src/project_kit/data_validate.py
         - src/project_kit/friction_check.py
+        - src/project_kit/friction_dropped.py
+        - src/project_kit/deferral_reasons.py
+        - src/project_kit/working_answers.py
         - src/project_kit/friction_validate.py
         - src/project_kit/friction_discovery.py
         - src/project_kit/friction_marks.py
