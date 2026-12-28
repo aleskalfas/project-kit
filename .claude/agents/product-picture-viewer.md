@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:624c30ef5ed48155df9fea0d838f99708d658bb6a6a01d7fbaba53c33ea9891f
+# pkit-digest: sha256:431de87c526355deb34d5ad3016563b93779377210dee3364c389782dd629b30
 # pkit-tool-access: tools: ["Read"]
 # pkit-overlay: {}
 name: product-picture-viewer
