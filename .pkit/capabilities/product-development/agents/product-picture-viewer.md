@@ -64,9 +64,9 @@ Your final message is one JSON object, and nothing before or after it. It holds 
   "to-the-viewer": {"any": false, "asks": null},
   "kind": "photograph",
   "things": [
-    {"name": "Espresso machine", "known": "seen", "sure": "sure", "at": [[0.56, 0.82]]},
-    {"name": "Pressure gauge", "known": "read", "sure": "sure", "at": [[0.42, 0.38]]},
-    {"name": "Steam taps", "known": "seen", "sure": "fairly", "at": [[0.19, 0.45], [0.905, 0.445]]},
+    {"name": "Espresso machine", "known": "seen", "sure": "sure", "at": [[560, 820]]},
+    {"name": "Pressure gauge", "known": "read", "sure": "sure", "at": [[420, 380]]},
+    {"name": "Steam taps", "known": "seen", "sure": "fairly", "at": [[190, 450], [905, 445]]},
     {"name": "Make of the 1950s", "known": "caption", "sure": "guess", "at": []}
   ],
   "against-caption": {"fit": "in-part", "why": "It is a lever machine. Nothing in the picture tells its year."},
@@ -81,7 +81,7 @@ Your final message is one JSON object, and nothing before or after it. It holds 
 - **`kind`:** `photograph`, `drawing`, which is any drawing, painting, diagram or print, or `remade`, a picture of something made again, such as a film's set, a model, a rendering or an image a program made up.
 - **`things`:** each thing the picture shows that matters to what was looked for, with how you know it, `seen`, `read` from lettering, from the `caption`, or `recognised`, as a make you know by its shape; and how sure you are, `sure`, `fairly` or `guess`. List only what is there. A thing that was looked for and is not in the picture goes under `against-looked-for`, never here, not even as missing.
   - **Its `name`** is a few plain words, starting with a capital letter. Name a thing once, and give no two things one name: where you know both its look and its proper name, give the proper name, as "Portafilter, with two spouts", and no second line. A part of a thing is a line of its own only where a person would point at it.
-  - **Where it is, `at`:** where its middle is, as points `[across, down]`, each a share of the picture from 0 to 1: 0 is its left or top edge, 1 its right or bottom edge, so `[0.5, 0.5]` is its middle. Never a count of pixels: your brief gives the picture's size, so divide by it. One point for each place the thing is at, as two points for a pair of taps, and at most four. The point must lie on the thing. Look at the picture again for each thing before you write its point.
+  - **Where it is, `at`:** where its middle is, as points `[across, down]`, each in pixels of the picture, counted from its left and its top edge. Your brief gives the picture's size. One point for each place the thing is at, as two points for a pair of taps, and at most four. The point must lie on the thing. Look at the picture again for each thing before you write its point.
   - **No place is better than a wrong one.** Where you cannot tell where it is to within its own size, or it is the whole scene, give an empty list.
   - **Keep the points apart,** since a number is drawn on each. For a frame or a ring with something inside it, point at its rim. For a whole whose parts have lines of their own, point at a spot of it that no part covers. A row or a bank of many alike gets one point, on one of them, not one each.
 - **`against-caption`:** `fit` is `fits`, `in-part`, `contradicts` or `cannot-tell`, the last where the page has no words with the picture.

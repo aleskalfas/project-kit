@@ -1,7 +1,6 @@
 """A picture's file from the web handed to the imaging library, in a process of its own, and its
 pixels alone taken back (DEC-010 point 3). The program that process runs, `pictures/redraw.py`, pins
-the library. A picture that is kept is handed to it too, `squared`, for the copy an agent looks at
-(DEC-013 point 1).
+the library.
 
 - **Started before anything is fetched.** `Redrawing` starts one as it is entered, so a computer
   that lacks the library is told before a site is asked for anything. The library is never fetched
@@ -44,9 +43,6 @@ ENVIRONMENT = (
 )
 
 _READY = b"ready\n"
-
-#: The program's argument that asks for the square.
-_SQUARED = "squared"
 
 #: How long a process that was stopped has to be gone, in seconds.
 _GONE = 5.0
@@ -108,14 +104,12 @@ class Redrawn:
 
 class Redrawing:
     """The imaging library, ready for the next file while it is entered: `by` is the moment of the
-    monotonic clock by which all is done. Where it is to be `squared`, each new file shows its
-    picture in the middle of a plain grey square as wide as the picture's longer side. Entering it
-    raises NoLibrary, or NotRedrawn where it is not ready by then."""
+    monotonic clock by which all is done. Entering it raises NoLibrary, or NotRedrawn where it is
+    not ready by then."""
 
-    def __init__(self, limits: Limits, by: float, *, squared: bool = False) -> None:
+    def __init__(self, limits: Limits, by: float) -> None:
         self._limits = limits
         self._by = by
-        self._squared = squared
         self._ready: subprocess.Popen[bytes] | None = None
 
     def __enter__(self) -> Redrawing:
@@ -153,10 +147,9 @@ class Redrawing:
         """A process whose library is there, waiting for a file."""
         limits = self._limits
         most = (limits.pixels, limits.longer_side, limits.kept_bytes)
-        shape = (_SQUARED,) if self._squared else ()
         try:
             process = subprocess.Popen(
-                [*_START, *map(str, most), *shape],
+                [*_START, *map(str, most)],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

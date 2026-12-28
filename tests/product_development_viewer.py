@@ -44,9 +44,11 @@ SEEN: dict[str, Any] = {
     "against-looked-for": {"shown": "clearly", "why": "The whole handle is in view."},
 }
 
-#: What the viewer answers for that, its point in shares of the square it saw, which the picture
-#: fills.
-SAID: dict[str, Any] = {**SEEN, "things": [{**SEEN["things"][0], "at": [[0.42, 0.38]]}]}
+#: The width and the height, in pixels, of each picture the site gives.
+SIZE = (60, 40)
+
+#: What the viewer answers for that of a picture of this size, its point in pixels.
+SAID: dict[str, Any] = {**SEEN, "things": [{**SEEN["things"][0], "at": [[25.2, 15.2]]}]}
 
 #: How the backbone says that a looking run finished with nothing held against it.
 FINISHED: dict[str, Any] = {

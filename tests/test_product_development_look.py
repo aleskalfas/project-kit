@@ -27,6 +27,7 @@ from tests.product_development_viewer import (
     PART,
     PICTURES,
     REPORT,
+    SEEN,
     YES,
     Handed,
     Viewer,
@@ -143,16 +144,9 @@ def test_a_picture_is_taken_and_looked_at_and_kept_under_a_code(
     assert LEVER in handed.words and LOOKED_FOR in handed.words
     assert handed.argv[-2:] == ["--", "product-picture-viewer"]
     assert kept_files(here) == ["pic-001.png"]
-    kept, copy = (
-        Image.open(io.BytesIO(each))
-        for each in (
-            (here.root / PICTURES / "pic-001.png").read_bytes(),
-            handed.files["picture.png"],
-        )
-    )
-    assert (kept.size, copy.size) == ((60, 40), (60, 60))
-    [thing] = ledger(here)["pictures"]["pic-001"]["description"]["things"]
-    assert thing["at"] == [[420, 320]]
+    assert (here.root / PICTURES / "pic-001.png").read_bytes() == handed.files["picture.png"]
+    assert "60 pixels wide and 40 high" in handed.brief
+    assert ledger(here)["pictures"]["pic-001"]["description"] == SEEN
     assert not (here.root / DOCUMENTS / "look.yaml").exists()
 
 
@@ -341,16 +335,14 @@ def test_what_another_call_saw_meanwhile_stands(here: World, viewer: Viewer) -> 
     assert used(here) == (1, 2)
 
 
-def test_a_look_again_without_the_imaging_library_starts_no_run_and_says_so(
+def test_a_look_again_needs_no_imaging_library(
     here: World, viewer: Viewer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     viewer.answer = LATE
     look(here, pictures=[wanted()])
     viewer.answer = finished()
     monkeypatch.setattr(pd.LIB["redrawing"], "_START", ("false",))
-    said = look(here, pictures=[again()]).out
-    assert "pic-001: taken, and not looked at: no copy of it could be made to look at" in said
-    assert len(viewer.handed) == 1
+    assert "shown clearly" in look(here, pictures=[again()]).out
 
 
 def test_no_path_of_this_computer_reaches_the_researcher_or_the_record(

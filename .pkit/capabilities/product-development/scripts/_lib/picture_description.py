@@ -2,10 +2,10 @@
 DEC-013 point 1): the viewer answers with one JSON object, of these keys and no other, and each text
 is cut to its limit. Where a thing lies is the one part that breaks nothing: what of it is no point
 on the picture is dropped, since no place is better than a wrong one. It is also the one part a
-description holds otherwise than the answer: the viewer saw the picture in the middle of a square as
-wide as its longer side, and gives each point in shares of that square, from 0 to 1. The words are
-an agent's reading of a stranger's picture, so nothing of an answer that breaks the form is handed
-on, and why it does is said here in words of the command's own."""
+description holds otherwise than the answer: the viewer gives each point in pixels of the picture it
+saw, and a description holds it as thousandths of the picture, whatever its size. The words are an
+agent's reading of a stranger's picture, so nothing of an answer that breaks the form is handed on,
+and why it does is said here in words of the command's own."""
 
 from __future__ import annotations
 
@@ -80,22 +80,22 @@ class BrokenForm(Exception):
 
 def is_point(value: object) -> bool:
     """Whether `value` is a point on the picture, as a description holds it."""
-    return _is_pair(value, FULL)
+    return _lies_on(value, (FULL, FULL))
 
 
-def _is_pair(value: object, most: int) -> bool:
-    """Whether `value` is two numbers from 0 to `most`."""
+def _lies_on(value: object, size: tuple[int, int]) -> bool:
+    """Whether `value` is a point, two numbers, on what is of this `size`, its width and height."""
     return (
         isinstance(value, list)
         and len(value) == 2
         and all(isinstance(each, int | float) and not isinstance(each, bool) for each in value)
-        and all(0 <= each <= most for each in value)
+        and all(0 <= each <= most for each, most in zip(value, size, strict=True))
     )
 
 
 def read(answer: str, limits: LookLimits, size: tuple[int, int]) -> dict[str, Any]:
-    """The description the viewer's `answer` holds of a picture of this `size`, its width and its
-    height, whatever stands around the answer's one object. Raises BrokenForm."""
+    """The description the viewer's `answer` holds of a picture it saw in this `size`, its width and
+    its height, whatever stands around the answer's one object. Raises BrokenForm."""
     form = _Form(limits, size)
     try:
         said = json.loads(answer[answer.index("{") : answer.rindex("}") + 1])
@@ -181,25 +181,22 @@ class _Form:
             }
             first = found.setdefault(read[NAME].casefold(), read)
             if first is not read and (first[KNOWN], first[SURE]) == (read[KNOWN], read[SURE]):
-                first[AT] = self.held(first[AT] + read[AT])
+                first[AT] = self.first_of(first[AT] + read[AT])
         return list(found.values())
 
     def points(self, value: object) -> list[list[int]]:
-        """Where on the picture the answer's points in `value` lie, those that lie on it."""
+        """The answer's points in `value` that lie on the picture, as a description holds them."""
         given = value if isinstance(value, list) else []
-        return self.held([self.on_picture(each) for each in given if _is_pair(each, 1)])
+        return self.first_of(
+            [
+                [round(FULL * at / length) for at, length in zip(each, self._size, strict=True)]
+                for each in given
+                if _lies_on(each, self._size)
+            ]
+        )
 
-    def on_picture(self, shares: Sequence[float]) -> list[int]:
-        """A point in shares of the square as one of the picture, which it may lie beside."""
-        square = max(self._size)
-        return [
-            round(FULL * (share * square - (square - length) / 2) / length)
-            for share, length in zip(shares, self._size, strict=True)
-        ]
-
-    def held(self, points: Sequence[list[int]]) -> list[list[int]]:
-        """Those of `points` that lie on the picture, each once, as many as are kept."""
-        found = [each for each in points if is_point(each)]
-        return [each for at, each in enumerate(found) if each not in found[:at]][
+    def first_of(self, points: Sequence[list[int]]) -> list[list[int]]:
+        """Each of `points` once, as many as are kept."""
+        return [each for at, each in enumerate(points) if each not in points[:at]][
             : self._limits.points
         ]

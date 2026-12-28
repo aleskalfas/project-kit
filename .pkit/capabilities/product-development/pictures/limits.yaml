@@ -34,6 +34,13 @@ kept:
   longer-side: 2000
   megabytes: 1
 
+# How large a picture the agent that looks is handed at most: its longer side in pixels, and all its
+# pixels. A larger one is handed over as a smaller copy. The agent gives each point in pixels, and
+# up to this size no one resizes a picture on its way to the agent, which would move them.
+shown:
+  longer-side: 1400
+  megapixels: 1.1
+
 # How much one part of an exploration may look at, for each picture the person lets it keep, and how
 # much one call may ask for. A look that ended by time, or whose run could not start, gives its count
 # back, once for each picture, and for no more pictures of a part than it may look at.

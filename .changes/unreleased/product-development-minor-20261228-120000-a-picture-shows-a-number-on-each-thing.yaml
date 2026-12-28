@@ -11,12 +11,12 @@ body: >
   caption tells, looks different from what was seen clearly. For this the
   agent now also gives each picture a short title, names each thing once, and
   says where it lies by up to four points, or by none where it cannot tell. It
-  looks at a copy set in the middle of a plain grey square, which the imaging
-  library makes, so a look asked for again needs that library too. A look cost
-  up to 11 US cents where it was tried, and the question for the yes to
-  pictures counts with that. A report's sentence that starts by pointing back,
-  such as "They were read together", stands on the page with the sentence
-  before it. The record of a report's pictures gains `title` and, for each
-  thing, `at`, and every saved record stays valid: a picture looked at before
-  shows no number, and reads as it did but for a capital letter at the start of
-  each name. The next `pkit sync` deploys the picture viewer.
+  sees a large picture in a smaller copy, which the imaging library makes, so
+  such a one asked for again needs that library too. A look cost up to 11 US
+  cents where it was tried, and the question for the yes to pictures counts
+  with that. A report's sentence that starts by pointing back, such as "They
+  were read together", stands on the page with the sentence before it. The
+  record of a report's pictures gains `title` and, for each thing, `at`, and
+  every saved record stays valid: a picture looked at before shows no number,
+  and reads as it did but for a capital letter at the start of each name. The
+  next `pkit sync` deploys the picture viewer.
