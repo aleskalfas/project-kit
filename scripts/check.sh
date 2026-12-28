@@ -5,9 +5,9 @@
 # AND by CI (.github/workflows/checks.yml), so the gate can't drift between the
 # two. Add a check here once and both pick it up.
 #
-# The hook runs it whole, on one machine. CI runs a full run as four parts side
-# by side, which this script defines (ADR-078): two slices of the suite's
-# parallel pass, `--shard 1/2` and `--shard 2/2`, the quick checks, `--quick`,
+# The hook runs it whole, on one machine. CI runs a full run as parts side by
+# side, which this script defines (ADR-078): the slices of the suite's parallel
+# pass, `--shard i/N`, as many as the workflow says, the quick checks, `--quick`,
 # and the remainder, `--rest`. A job before them decides the form and pins the
 # base, and one job named `checks` passes only when every part said that it
 # passed.

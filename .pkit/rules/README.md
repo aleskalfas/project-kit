@@ -26,7 +26,7 @@ pkit:
         - ADR-076
         - ADR-077
         - ADR-123
-        - ADR-126
+        - ADR-130
       artefact:
         - .pkit/schemas/README.md#rule-set-files
         - .pkit/schemas/backbone-files.md#rule-set-files

@@ -821,17 +821,27 @@ def test_a_part_that_named_no_test_is_unjudged_while_another_part_names_one() ->
     assert misses.unjudged_parts(needs, {"slice-2": [], "rest": ["t1"]}) == ["slice-2"]
 
 
+def test_every_slice_is_judged_however_many_a_run_has_and_no_other_job() -> None:
+    needs = {
+        "decide": {"result": "failure"},
+        "slice-3": {"result": "cancelled"},
+        "slice-5": {"result": "failure"},
+    }
+
+    assert misses.unjudged_parts(needs, {}) == ["slice-3", "slice-5"]
+
+
 def test_the_rerun_step_judges_each_part_by_its_own_report(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Slice 2 timed out and wrote no report, while a test the remainder kept failed."""
+    """Slice 3 timed out and wrote no report, while a test the remainder kept failed."""
     rest = tmp_path / "reports" / "rest"
     (rest / "serial").mkdir(parents=True)
     (rest / "serial" / "ran.json").write_text(json.dumps({"tests": {}, "failed": ["t1"]}))
     monkeypatch.setattr(misses, "rerun", lambda failed, _scratch: list(failed))
     needs = {
         "slice-1": {"result": "success"},
-        "slice-2": {"result": "failure"},
+        "slice-3": {"result": "failure"},
         "rest": {"result": "failure"},
     }
     out = tmp_path / "out"
@@ -840,7 +850,7 @@ def test_the_rerun_step_judges_each_part_by_its_own_report(
         [
             "rerun",
             "--report",
-            f"slice-2={tmp_path / 'reports' / 'none'}",
+            f"slice-3={tmp_path / 'reports' / 'none'}",
             "--report",
             f"rest={rest}",
             "--out",
@@ -852,7 +862,7 @@ def test_the_rerun_step_judges_each_part_by_its_own_report(
     assert code == 0
     assert json.loads((out / misses.AGAIN).read_text()) == {
         "failed": ["t1"],
-        "unjudged": ["slice-2"],
+        "unjudged": ["slice-3"],
     }
 
 

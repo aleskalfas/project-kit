@@ -801,7 +801,7 @@ MODULES: dict[str, set[str]] = {
 
 def test_it_parses_as_python_3_9_and_imports_only_the_standard_library() -> None:
     """The runner imports the standard library and its own modules beside it, and each of
-    those the library and the modules `MODULES` gives it (ADR-120, ADR-123, ADR-126)."""
+    those the library and the modules `MODULES` gives it (ADR-120, ADR-123, ADR-130)."""
     library = set(sys.stdlib_module_names)
     assert _imported(RUNNER) <= {*library, *MODULES} - {"_sign_in_links"}
     for module, beside in MODULES.items():

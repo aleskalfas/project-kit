@@ -20,6 +20,7 @@ reads:
     - COR-021
     - COR-064
     - COR-066
+    - COR-072
     - COR-076
   paths:
     - .pkit/capabilities/project-management/README.md

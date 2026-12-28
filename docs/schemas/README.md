@@ -24,6 +24,7 @@ pkit:
         - "COR-051#6"
         - "COR-051#7"
         - "COR-066#1"
+        - "COR-072#9"
       artefact:
         - ACT-adopter
         - ACT-developer
@@ -179,6 +180,7 @@ Your project's backbone configuration is one file, `.pkit/project/config.yaml` <
 
 - **A key that holds one value:** set it with `pkit config set`. The command checks the whole result against the schema first, then asks before it writes. Off a terminal it needs `--yes`.
 - **A key that holds a list,** such as your places, `friction.places`: write it in the file by hand. `pkit config set` refuses it, and names the file.
+- **How much agents decide in your place,** the `delegation` setting: write it in the file by hand, in a change you authorise. `pkit config set` refuses it ([the reference, "Configuration file"](../../.pkit/cli/README.md#configuration-file)).
 - **The check:** `pkit validate` reads the whole file in its `configuration` member. It fails on an unknown key or a value the schema refuses, and warns of a place that matches nothing.
 - **No file:** without the file, every key takes its default, and validation passes.
 - **Your internal root and your rule sets:** your own rule sets lie under the internal documentation root, `docs.internal` ([the next task](#write-a-rule-set-of-your-own)). Set it with `pkit config set`, which keeps the sets in the root's old folder found. A root edited by hand leaves them behind, and validation fails on each ([the reference, "When the internal root changes"](../../.pkit/schemas/README.md#when-the-internal-root-changes)).

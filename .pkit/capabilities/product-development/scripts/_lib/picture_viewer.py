@@ -1,6 +1,6 @@
 """The look at one picture (DEC-010 point 4): the capability's picture viewer, an agent that can
 open two files and nothing else, started once for each picture through the backbone's looking run
-([pkit:ADR-126]). It is handed the picture and the words, its caption and what is looked for, and
+([pkit:ADR-130]). It is handed the picture and the words, its caption and what is looked for, and
 its answer comes back as a description, held to its form (`picture_description`), or as why there is
 none. No word of the viewer's stands in that why.
 
