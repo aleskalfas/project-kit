@@ -1,7 +1,7 @@
 ---
 id: ADR-129
 title: Sort product-development's code into folders by what it is for
-status: proposed
+status: accepted
 date: 2026-12-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 design-brief: true
