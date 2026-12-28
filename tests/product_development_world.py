@@ -85,6 +85,9 @@ COMMANDS = (
     "new_product",
     "new_quality",
     "pictures",
+    "place_draft",
+    "place_set_aside",
+    "place_write",
     "record_visibility",
     "research_add",
     "research_allow_pictures",
@@ -221,9 +224,10 @@ class World:
         answers: Sequence[bool] = (),
         who: str | None = PERSON,
         on: date = DAY,
+        given: str = "",
     ) -> Run:
-        """Run the command `command` with `argv`, a person at the terminal answering `answers` in
-        turn where `terminal`, a second after the run before it."""
+        """Run the command `command` with `argv`, `given` on its standard input, a person at the
+        terminal answering `answers` in turn where `terminal`, a second after the run before it."""
         at = MORNING + timedelta(seconds=self.ticks)
         self.ticks += 1
         left = list(answers)
@@ -242,6 +246,7 @@ class World:
             err=io.StringIO(),
             whom=lambda: who,
             at=at,
+            given=lambda: given,
         )
         script = SCRIPT[command]
         code = LIB["acting"].invoke(script.parser(), script.run, argv, ctx)
@@ -329,9 +334,10 @@ def set_up_once(
     return set_up
 
 
-def ok(here: World, command: str, *argv: str) -> str:
-    """Run a command that must succeed, and return what it printed."""
-    done = here.run(command, *argv)
+def ok(here: World, command: str, *argv: str, given: str = "") -> str:
+    """Run a command that must succeed, with `given` on its standard input, and return what it
+    printed."""
+    done = here.run(command, *argv, given=given)
     assert done.code == 0, done.err
     return done.out
 

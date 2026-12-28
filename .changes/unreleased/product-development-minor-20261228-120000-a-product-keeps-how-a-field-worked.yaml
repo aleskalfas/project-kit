@@ -20,4 +20,4 @@ body: >
   gives one number twice, under `study`, `refers`, `product` and the new
   label `number`. A product split off takes no field place. New schema,
   format 1: `product-development:field-place`, owning its namespace. Files
-  written before stay valid. No command writes a field place yet.
+  written before stay valid.

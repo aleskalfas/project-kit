@@ -203,6 +203,16 @@ commands:
       change:
         script: scripts/sketch_style_change.py
         help: "Change how a product's sketches look, one section of its style file at a time, <product> --section <heading> --words <text> (DEC-007 point 6), the words given replacing the section's whole. The file, `<product>--sketch-style.md`, keeps who and the moment. A product with none yet first gets a copy of the style the capability ships, with its reference drawing, which this command never changes. Sketches asked for later follow the change, and earlier ones stay as drawn. Refused for a section the style does not have, naming those it has, and words that hold a heading. Your word: asks at a terminal, needs --person-decided off one."
+  place:
+    draft:
+      script: scripts/place_draft.py
+      help: "Show a draft of how a field worked before you say yes to it, a new field place, <product> --slug, or a change to one, <place>, the draft one YAML document on standard input, whose form `--help` shows (DEC-012 points 1 to 3): each statement with the passage its sources quote and its page, each mark, each part not written yet, and for a change what stood there before. It may write the name, the account and the used things, each part whole, keep a question with its guess or what a finding claims, and answer or drop one. Writes nothing of the product: the draft waits in `.agent-workspace/product-development/places/` for `place write`. Refused for a statement with no source the product's evidence file holds, a mark beside statements, a thing in a picture its description does not name, a step naming a used thing the place lacks, an answer in a part that holds no statement, and whatever else would leave the check with an error."
+    write:
+      script: scripts/place_write.py
+      help: "Write the draft `place draft` showed, <place>, exactly as it was shown (DEC-012 point 3), with who said yes and the moment. Without your word it shows the draft again. Refused where no draft of the place waits in this checkout, and where the files changed so that it would write something else than was shown. Says so where the place names a picture or a source of a report whose pictures wait for your yes, since it is committed no earlier than they are. Your word: asks at a terminal, needs --person-decided off one."
+    set-aside:
+      script: scripts/place_set_aside.py
+      help: "Set a field place, or one of its used things, aside, <id> --why [--replaced-by <id>] (DEC-012 point 3), found wrong or double, with what takes its place, who and the moment. It stays, with all it says, and its number is never given again. Names each step that still names a used thing set aside. Refused for one set aside already, and a replacement of another kind or product, one the product does not hold, or one set aside too. Your word: asks at a terminal, needs --person-decided off one."
   view:
     keep:
       script: scripts/view_keep.py

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from _lib import field_pictures, field_places, ids, model, notes, project_pictures
 from _lib import picture_description as form
-from _lib.field_places import FieldPlace, Part, Shown, Statement
+from _lib.field_places import FieldPlace, Shown
 from _lib.findings import ERROR, Finding
 from _lib.model import Holdings
 from _lib.reading import as_list, as_mapping
@@ -67,7 +67,7 @@ class _Checking:
         return Finding(ERROR, f"{self.place.rel}#{at}", said, label)
 
     def _sources(self) -> Iterator[Finding]:
-        for statement in _statements(self.place):
+        for statement in self.place.statements:
             for index, source in enumerate(statement.sources):
                 if source.passage is not None:
                     continue
@@ -157,14 +157,3 @@ class _Checking:
                 )
                 yield self._found(f"{each.at}/{field_places.NUMBER}", message, "number")
             seen.add(each.number)
-
-
-def _statements(place: FieldPlace) -> Iterator[Statement]:
-    """Every statement of `place`, of its account and of its used things."""
-    account = place.account
-    parts: list[Part[Statement]] = [account.purpose, account.received, account.passed_on]
-    parts += [part for thing in place.used_things for part in thing.parts.values()]
-    for part in parts:
-        yield from part.holds
-    for step in account.steps.holds:
-        yield from step.statements
