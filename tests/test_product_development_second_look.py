@@ -384,6 +384,7 @@ def test_a_sketcher_is_given_what_the_record_says_and_what_waits_is_no_longer_to
     here: World,
 ) -> None:
     look_again(here, PLAIN)
+    assert list(waiting(here)) == [PLAIN]
     names_a_picture(here, PLAIN)
     request = f"{PRODUCT}--rq-001-the-machine"
     ok(here, "sketch_request_record_start", request, "--sketcher", "product-sketcher", DECIDED)
