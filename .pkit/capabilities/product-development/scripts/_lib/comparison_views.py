@@ -26,8 +26,8 @@ _BACK = '<p class="up"><a href="#known">Back to the table</a></p>'
 
 #: What the words of the views say, for the lines the page folds away on top.
 ABOUT = (
-    "<b>A model</b> is a type of thing from the field, a group of types, one single thing, or a "
-    "device built into others. You chose which are compared.",
+    "<b>A model</b> is one type of real thing, such as one make of machine, a group of types, one "
+    "single thing, or a device built into others. You chose which are compared.",
     "<b>3 of 5</b> counts what is known of a control in one model: one for each of its pieces, and "
     "one for what went wrong with the whole. For a control of no pieces, it counts one for each of "
     "its parts but what it was for. One that does not apply to the model is left out, and pictures "

@@ -70,7 +70,7 @@ SAID = {
     ACTED_ON: "what it acted on",
     SHOWED_EFFECT: "what showed the effect",
     WENT_WRONG: "what went wrong",
-    FIELD_PICTURES: "field pictures that show it",
+    FIELD_PICTURES: "pictures of the real thing",
     PIECES: "what it was made of",
     WORKED_TOGETHER: "how its pieces worked together",
     OTHER_NAMES: "other names for it",

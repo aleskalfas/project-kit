@@ -252,7 +252,7 @@ def test_show_says_who_said_yes_to_what_and_when_and_what_took_a_things_place(he
 
 
 def test_show_names_the_things_in_a_picture_that_are_the_used_thing(here: World) -> None:
-    assert _after(ok(here, "show", LEVER), "field pictures that show it:", 1) == [
+    assert _after(ok(here, "show", LEVER), "pictures of the real thing:", 1) == [
         f"{BAR}: brewing lever"
     ]
 

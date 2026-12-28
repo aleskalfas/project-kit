@@ -423,7 +423,7 @@ It shows each model with what it is, and the tie with the museum's sentence and 
 
 #### Reading the places on one page
 
-Say you want to know, on a train, what went wrong with the brewing lever. `pkit product place show cafe` builds one page of all the café's field places, which reads on a phone as on a wide screen (point 6):
+Say you want to know, on a train, what went wrong with the brewing lever. `pkit product place show cafe` builds one page of all the café's field places, called "How it worked in real life", which reads on a phone as on a wide screen (point 6):
 
 - **The order.** Where you compare models, first the two views that the next section tells of. Then the places, as a short list that leads to each. Then each place: its account, with the work as numbered steps, its things and its open questions. A step leads to the things used in it.
 - **Each thing is a card,** its other names on top, its parts one under another. One made of others lists its pieces, and each leads to its card. Where you compare models, the card leads to where the thing is compared. Where you compare none, it says itself how its pieces worked together.
