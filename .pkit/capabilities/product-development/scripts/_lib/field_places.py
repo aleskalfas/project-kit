@@ -99,6 +99,10 @@ _REPLACED_BY = Refs(
     single=True,
 )
 
+#: The folder of the agent workspace for what is built from field places and lies on this computer
+#: alone: the page of each product's, and each draft that waits for the person's yes.
+WORKSPACE = ".agent-workspace/product-development/places"
+
 T = TypeVar("T")
 
 

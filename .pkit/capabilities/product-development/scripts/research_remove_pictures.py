@@ -32,10 +32,10 @@ from datetime import date
 from _lib import (
     acting,
     field_pictures,
+    field_places,
     ids,
     person_page,
     picture_acts,
-    places_page,
     project_pictures,
 )
 from _lib.acting import Context
@@ -112,7 +112,7 @@ def _files(acted: Acted, codes: list[str]) -> list[str]:
             for code in codes
         ),
         person_page.lies_at(acted.part.rel, acted.report),
-        *(person_page.lies_at(places_page.WORKSPACE, product) for product in products),
+        *(person_page.lies_at(field_places.WORKSPACE, product) for product in products),
     ]
     return [rel for rel in held if (root / rel).is_file()]
 

@@ -15,9 +15,6 @@ from _lib.kept_pictures import Kept
 from _lib.page_text import line, text
 from _lib.record_lines import count
 
-#: The folder of the pages, a file for each product, relative to the project root.
-WORKSPACE = ".agent-workspace/product-development/places"
-
 _BACK = '<p class="up"><a href="#places">Back to the places</a></p>'
 _FOLDED = "What the marks say, and whose words these are"
 _ABOUT = (

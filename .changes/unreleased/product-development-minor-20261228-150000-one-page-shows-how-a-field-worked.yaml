@@ -4,7 +4,7 @@ custom:
   category: Added
 body: >
   One page shows how a field a product explored worked (#4193, DEC-012).
-  `pkit product show-places [<product>]` builds it, and opens it in the
+  `pkit product place show [<product>]` builds it, and opens it in the
   browser or, with `--no-open`, says where it lies. It reads on a phone as on
   a wide screen: the places as a list that leads to each, then each place
   with its account, the work as numbered steps, its things, each a card, and

@@ -1,4 +1,4 @@
-"""product-development's page of a product's field places (`pkit product show-places`, DEC-012 point
+"""product-development's page of a product's field places (`pkit product place show`, DEC-012 point
 6): the places as a list that leads to each; each with its account, its steps in their order, its
 things and its open questions; what holds nothing, and each of two statements that disagree, in the
 open; each statement with how many sources it has, and their passages folded away; each picture with
@@ -82,7 +82,7 @@ def here(bare: World) -> World:
 
 def page_of(here: World) -> str:
     """The page the command builds."""
-    ok(here, "show_places", PRODUCT, "--no-open")
+    ok(here, "place_show", PRODUCT, "--no-open")
     assert (here.root / PAGE).is_file(), f"`{PAGE}` was not written"
     return (here.root / PAGE).read_text(encoding="utf-8")
 
@@ -152,14 +152,14 @@ def test_one_command_builds_the_page_opens_it_and_changes_nothing_else(
     here: World, opened: list[str]
 ) -> None:
     before = snapshot(here.root)
-    said = ok(here, "show_places")
+    said = ok(here, "place_show")
     after = snapshot(here.root)
     assert after.keys() - before.keys() == {PAGE}
     assert {rel: held for rel, held in after.items() if rel != PAGE} == before
     assert PAGE in said
     lies = (here.root / PAGE).resolve().as_uri()
     assert opened == [lies]
-    assert lies in ok(here, "show_places", PRODUCT, "--no-open") and opened == [lies]
+    assert lies in ok(here, "place_show", PRODUCT, "--no-open") and opened == [lies]
 
 
 def test_the_places_stand_first_and_each_leads_to_its_own(here: World) -> None:
@@ -339,7 +339,7 @@ def test_a_picture_that_is_not_here_was_removed_or_that_no_record_holds_says_so(
     lay(here, place)
     (here.root / PICTURES / "pic-001.png").unlink()
     ok(here, "research_remove_pictures", REPORT, "--picture", "pic-002", DECIDED)
-    said = ok(here, "show_places", PRODUCT)
+    said = ok(here, "place_show", PRODUCT)
     root = markup_of(here)
     assert those(root, "img") == []
     for picture, thing, beside, why in (
@@ -431,7 +431,7 @@ def test_a_browser_shows_the_page_whole_at_a_phones_width_and_a_wide_one(
 def refused(here: World, *argv: str) -> str:
     """Why the command refused, having written nothing."""
     before = snapshot(here.root)
-    done = here.run("show_places", *argv)
+    done = here.run("place_show", *argv)
     assert done.code == 1, done.out
     assert snapshot(here.root) == before
     return done.err
@@ -447,7 +447,7 @@ def test_what_holds_no_field_place_is_refused(bare: World) -> None:
 def test_a_product_must_be_named_where_there_are_several(here: World) -> None:
     started(here, "teahouse")
     assert "name the product to show" in refused(here)
-    assert PRODUCT in ok(here, "show_places", PRODUCT)
+    assert PRODUCT in ok(here, "place_show", PRODUCT)
 
 
 def test_a_picture_whose_record_is_of_another_shape_is_refused(here: World) -> None:
@@ -471,4 +471,4 @@ def test_it_refuses_where_git_would_take_the_page_in(here: World) -> None:
     subprocess.run(["git", "init", "-q"], cwd=here.root, check=True)
     assert "git does not leave" in refused(here, PRODUCT)
     (here.root / ".gitignore").write_text(".agent-workspace/\n")
-    assert here.run("show_places", PRODUCT).code == 0
+    assert here.run("place_show", PRODUCT).code == 0

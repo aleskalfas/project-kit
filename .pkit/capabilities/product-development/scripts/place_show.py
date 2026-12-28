@@ -5,7 +5,7 @@
 #   "ruamel.yaml==0.19.1",
 # ]
 # ///
-"""product-development capability — show-places, `pkit product show-places [<product>]`: the page of
+"""product-development capability — place show, `pkit product place show [<product>]`: the page of
 a product's field places, which a person reads on a phone as on a wide screen (DEC-012 point 6):
 each place with its account, its used things and its questions, each statement with how many sources
 it has and their passages folded away, and the field pictures the things name. It writes the page
@@ -40,11 +40,11 @@ from _lib.writes import Refused
 
 def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
-        prog="pkit product show-places",
+        prog="pkit product place show",
         description="Build the page that shows how the field a product explored worked, place by "
         "place, each statement with its sources, and open it in your browser. The page loads "
         "nothing and runs no script, and nothing of the product is changed.",
-        epilog="Example: pkit product show-places cafe",
+        epilog="Example: pkit product place show cafe",
     )
     made.add_argument(
         "product",
@@ -65,11 +65,11 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     places = field_places.of_product(ctx.root, found.held, product)
     if not places:
         raise Refused(f"`{product}` holds no field place")
-    part_pictures.refuse_unless_left_out(ctx.root, places_page.WORKSPACE)
+    part_pictures.refuse_unless_left_out(ctx.root, field_places.WORKSPACE)
     named = places_page.pictures_of(places)
     kept = kept_pictures.named(ctx.root, found.held, named)
     page = places_page.of(product, places, kept, ctx.on)
-    rel = person_page.write(ctx.root, places_page.WORKSPACE, product, page)
+    rel = person_page.write(ctx.root, field_places.WORKSPACE, product, page)
     ctx.say(f"Built the page of the field places of `{product}`, as they now stand: `{rel}`.")
     for each in named:
         if each not in kept:

@@ -12,12 +12,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib import ids, writes
+from _lib import field_places, ids, writes
 from _lib.reading import as_mapping, as_text
 from _lib.writes import Refused
-
-#: The folder the drafts lie in.
-WORKSPACE = ".agent-workspace/product-development/places"
 
 
 @dataclass(frozen=True)
@@ -42,7 +39,7 @@ def lies_at(place_id: str) -> str:
             f"`{place_id}` is no field place's id, such as `cafe--fp-001-baristas-side`, which "
             f"`pkit product place draft` prints"
         )
-    return f"{WORKSPACE}/{place_id}.json"
+    return f"{field_places.WORKSPACE}/{place_id}.json"
 
 
 def keep(root: Path, place_id: str, document: str, shown: Sequence[str]) -> None:
