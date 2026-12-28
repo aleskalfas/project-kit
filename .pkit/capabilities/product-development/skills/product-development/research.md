@@ -141,7 +141,7 @@ A report whose pictures were looked at is gone through on one page, which you an
 
 **A second look, for pictures without numbers** ([product-development:DEC-013-numbers-on-pictures] point 3). A picture kept before the agent gave places has no numbers on it, and nobody may have looked at one at all. Each can be looked at once more, in place of what is said of it now. Only the product guide, or the person, runs this.
 
-1. **When to offer it.** Once, where a report's pictures show no numbers and the person goes through them, asks for numbers, or asks what is where. Do it before step 9, so that the report goes into the project with the new descriptions, and before step 10, since a picture a sketch request names is refused. Pictures in the project already can have it too.
+1. **When to offer it.** Once, where a report's pictures show no numbers and the person goes through them, asks for numbers, or asks what is where. Do it before step 9, so that the report goes into the project with the new descriptions, and before step 10, since a picture a sketch request or a field place names is refused. Pictures in the project already can have it too.
 2. **Ask with the cost.** Run the command below without `--person-decided`: it looks at none, and prints how many looks it takes, what they may cost at most, and which pictures it refuses, each with why. Tell the person which pictures, that highest cost, and that each goes to the model's provider again, such as "I can have the 14 pictures looked at once more, at most some one and a half US dollars. Each goes to the model's provider again. Shall I?" On their yes, run it with the flag:
 
    ```
