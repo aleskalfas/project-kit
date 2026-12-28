@@ -45,9 +45,7 @@ class Project:
 
     @property
     def requires_python(self) -> frozenset[versions.Clause]:
-        # A script's block gives it in no table.
-        holder = tables.table(self.document, "project") or self.document
-        said = tables.optional_text(holder, "requires-python")
+        said = tables.optional_text(tables.table(self.document, "project"), "requires-python")
         return versions.clauses(said or "")
 
 
@@ -69,44 +67,20 @@ def own(
 
 
 def asks(project: Project) -> Iterator[tuple[str, Where | None]]:
-    """Each requirement of the file, with the extra or the group that asks for it. A group asks
-    for what those it includes do. uv tells no groups apart in a root with no project."""
+    """Each requirement of the file, with the extra or the group that asks for it."""
     standard = tables.table(project.document, "project")
     for text in tables.items(standard, "dependencies"):
         yield text, None
     extras = tables.table(standard, "optional-dependencies")
-    for name in extras:
-        for text in tables.items(extras, name):
-            yield text, ("extra", normal(name))
     groups = tables.table(project.document, "dependency-groups")
-    asking = including(groups)
-    in_groups = [
-        (text, group)
-        for name in groups
-        for text in tables.items(groups, name)
-        if isinstance(text, str)
-        for group in sorted(asking[normal(name)])
-    ]
-    in_groups += [(text, "dev") for text in tables.items(project.uv, "dev-dependencies")]
-    for text, group in in_groups:
-        yield text, ("group", group) if "project" in project.document else None
-
-
-def including(groups: Mapping[str, Any]) -> dict[str, set[str]]:
-    """Each group, with itself and those that include it, directly or through others."""
-    includes = {
-        normal(name): {
-            normal(str(entry["include-group"]))
-            for entry in tables.items(groups, name)
-            if isinstance(entry, Mapping) and "include-group" in entry
-        }
-        for name in groups
-    }
-    found = {name: {name} for name in includes}
-    for reached in found.values():
-        while more := {name for name, inner in includes.items() if inner & reached} - reached:
-            reached |= more
-    return found
+    for key, held in (("extra", extras), ("group", groups)):
+        for name in held:
+            for text in tables.items(held, name):
+                # A group may include another, whose own list gives its packages.
+                if isinstance(text, str):
+                    yield text, (key, normal(name))
+    for text in tables.items(project.uv, "dev-dependencies"):
+        yield text, ("group", "dev")
 
 
 def grouped(holder: Mapping[str, Any], key: str) -> list[Mapping[str, Any]]:

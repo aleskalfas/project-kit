@@ -7,51 +7,45 @@ from elsewhere, so the file's own words decide.
 from __future__ import annotations
 
 import posixpath
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from typing import Any
 
-from _lib import declared, requirements, tables, uv_sources
-from _lib.declared import Declared
+from _lib import (
+    declared,
+    requirements,
+    tables,
+    uv_project,
+    uv_settings,
+    uv_sources,
+    uv_workspace,
+)
+from _lib.declared import PROJECT, Declared
 from _lib.locks import Lock
-from _lib.names import FormError, normal
-from _lib.uv_asks import Asks
-from _lib.uv_taking import UvTaking
-from _lib.uv_workspace import READINGS
+from _lib.names import normal, required
+from _lib.uv_project import Project, Where
 
 _Documents = Mapping[str, Mapping[str, Any]]
 
-
-class OwnPackages:
-    """The packages that the files of `documents` take from the project's own folders."""
-
-    def __init__(self, documents: _Documents) -> None:
-        self._documents = documents
-        #: What uv takes by each `uv.lock`, by its path, as each release of uv reads the files.
-        self._by_uv: dict[str, list[UvTaking]] = {}
-
-    def holds(self, d: Declared, file: str, locks: Collection[Lock]) -> bool:
-        """Whether `file`, which declares the package, takes it from the folder where each of
-        `locks` that holds it as the project's own has it. Where that cannot be told, it does
-        not."""
-        holding = [lock for lock in locks if d.package in lock.own]
-        try:
-            return bool(holding) and all(self._takes(d, file, lock) for lock in holding)
-        except FormError:
-            return False
-
-    def _takes(self, d: Declared, file: str, lock: Lock) -> bool:
-        if posixpath.basename(lock.path) != "uv.lock" or d.keyed:
-            return _by_poetry_or_pdm(d, file, lock, self._documents)
-        if lock.path not in self._by_uv:
-            asks = (Asks(lock, self._documents, reading) for reading in READINGS)
-            self._by_uv[lock.path] = [UvTaking(each) for each in asks]
-        return all(taking.from_its_folder(d, file) for taking in self._by_uv[lock.path])
+#: A requirement as written, with the extra or the group it stands in.
+_Asked = tuple[str, Where | None]
 
 
-def _by_poetry_or_pdm(d: Declared, file: str, lock: Lock, documents: _Documents) -> bool:
+def is_own(d: Declared, file: str, locks: Collection[Lock], documents: _Documents) -> bool:
+    """Whether `file`, which declares the package, takes it from the folder where each of
+    `locks` that holds it as the project's own has it. Where that cannot be told, it does not."""
+    holding = [lock for lock in locks if d.package in lock.own]
+    try:
+        return bool(holding) and all(_takes(d, file, lock, documents) for lock in holding)
+    except ValueError:
+        return False
+
+
+def _takes(d: Declared, file: str, lock: Lock, documents: _Documents) -> bool:
     folder, tool = lock.own[d.package], posixpath.basename(lock.path)
     if d.keyed:
         return _by_poetry(d.package, file, documents[file], folder)
+    if tool == "uv.lock":
+        return _by_uv(d, file, lock, documents)
     if tool == "pdm.lock" and _overridden_by_pdm(d.package, documents[file]):
         return False
     address = requirements.read(d.requirement).address
@@ -63,7 +57,48 @@ def _by_poetry_or_pdm(d: Declared, file: str, lock: Lock, documents: _Documents)
 
 
 def _is_at(place: str, folder: str) -> bool:
-    return uv_sources.same_place(posixpath.normpath(place), folder)
+    return posixpath.normpath(place) == folder
+
+
+def _by_uv(d: Declared, file: str, lock: Lock, documents: _Documents) -> bool:
+    """Whether each requirement of the file for the package, and each override of it in force,
+    takes it from its folder, as each release of uv reads the workspaces."""
+    is_script = posixpath.basename(file) != PROJECT
+    at = file if is_script else posixpath.join(lock.folder, PROJECT)
+    root = Project(posixpath.dirname(at), documents.get(at, {}), [])
+    asked = _named(d.package, _asked_by(file, documents[file]))
+    if d.requirement not in (text for text, _ in asked):
+        return False  # It stands in a table uv does not read.
+    overrides = ((text, None) for text in tables.items(root.uv, "override-dependencies"))
+    judged = [(givers, asked) for givers in uv_workspace.givers_as_read(documents, file)]
+    judged.append(([root], _named(d.package, overrides)))
+    return all(
+        uv_sources.said_by(givers, root.uv, lock).give_own_folder(text, where)
+        for givers, named in judged
+        for text, where in named
+    )
+
+
+def _asked_by(file: str, document: Mapping[str, Any]) -> Iterator[_Asked]:
+    """Each requirement uv reads in the file, with the extra or the group it stands in, once for
+    each: what a group holds stands also in those that include it."""
+    if posixpath.basename(file) != PROJECT:
+        yield from ((text, None) for text in tables.items(document, "dependencies"))
+        return
+    for text in tables.items(tables.table(document, "build-system"), "requires"):
+        yield text, None
+    includers = uv_settings.including(tables.table(document, "dependency-groups"))
+    for text, where in uv_project.asks(Project(posixpath.dirname(file), document, [])):
+        if where is None or where[0] != "group":
+            yield text, where
+        elif "project" not in document:
+            yield text, None  # uv tells no groups apart in a file with no project.
+        else:
+            yield from ((text, ("group", g)) for g in includers.get(where[1], {where[1]}))
+
+
+def _named(package: str, asked: Iterable[_Asked]) -> list[_Asked]:
+    return [(text, where) for text, where in asked if normal(required(str(text))) == package]
 
 
 def _by_poetry(package: str, file: str, document: Mapping[str, Any], folder: str) -> bool:

@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import unquote, urlsplit, urlunsplit
 
-from _lib import markers, requirements, tables, versions
+from _lib import requirements, tables, versions
 from _lib.locks import GIT, PATH, REGISTRY, URL, Lock
 from _lib.names import FormError, normal
 from _lib.requirements import Requirement
@@ -118,58 +118,47 @@ Given = tuple[str, Mapping[str, Any]]
 class Sources:
     """What the files say of where one project's packages are taken from: `given`, the sources
     of each package, each with the folder of the file that gives it; `indexes`, each index's
-    address by its name; `members`, the folder of each of the lock's own packages; `folder`,
-    the lock's; and `aside`, the packages whose sources a setting has uv leave out."""
+    address by its name; `members`, the folder of each of the lock's own packages; and
+    `folder`, the lock's."""
 
     given: Mapping[str, list[Given]]
     indexes: Mapping[str, str]
     members: Mapping[str, str]
     folder: str
-    aside: frozenset[str] = frozenset()
 
     def asked(self, text: str, where: Where | None) -> tuple[set[Asked], set[Asked]]:
         """What a lock made for the requirement `text` must hold, and what it may hold.
         `where` is the extra or the group that asks for it, as `("extra", "excel")`."""
         requirement = requirements.read(text)
-        plain = {self._unsaid(requirement)}
-        forms = self._forms(requirement)
-        if not forms:
+        if requirement.address is not None:
+            must = {_direct(requirement, requirement.address, self.folder)}
+            return must, must
+        given = self.given.get(requirement.package, [])
+        plain = {_plain(requirement)}
+        if not given:
             return plain, plain
+        forms = [(self._form(requirement, folder, source), source) for folder, source in given]
         may = {form for form, _ in forms}
         if any(key in source for _, source in forms for key in ("marker", "extra", "group")):
             may |= plain
-        must = {
-            form
-            for form, source in forms
-            if _applies(source, where)
-            and not markers.disjoint(requirement.marker, str(source.get("marker", "")))
-        }
+        must = {form for form, source in forms if _applies(source, where)}
         return must or plain, may
 
-    def taken(self, text: str, where: Where | None, at: markers.Environment) -> set[Asked]:
-        """What uv takes for the requirement `text` of `where` in the environment `at`: each
-        source that applies there or, where none does, what the requirement says alone."""
+    def give_own_folder(self, text: str, where: Where | None) -> bool:
+        """Whether the requirement `text` of `where` is taken from the folder the lock holds its
+        package in, by a rule plainer than uv's: each source of the package is that folder,
+        under no marker, and one limited to an extra or a group is limited to `where`."""
         requirement = requirements.read(text)
-        if not markers.read(requirement.marker).holds(at):
-            return set()
-        found = {
-            form
-            for form, source in self._forms(requirement)
-            if _applies(source, where) and marker_of(source).holds(at)
-        }
-        return found or {self._unsaid(requirement)}
-
-    def _unsaid(self, requirement: Requirement) -> Asked:
-        """What is asked for where no source of the package applies."""
-        if requirement.address is not None:
-            return _direct(requirement, requirement.address, self.folder)
-        return _plain(requirement)
-
-    def _forms(self, requirement: Requirement) -> list[tuple[Asked, Mapping[str, Any]]]:
-        """What each source of the package asks for, beside the source. uv takes a source over
-        the address a requirement gives."""
         given = self.given.get(requirement.package, [])
-        return [(self._form(requirement, folder, source), source) for folder, source in given]
+        if requirement.address is not None or not given:
+            return False
+        own = _local(requirement, "", self.members[requirement.package])
+        return all(
+            self._form(requirement, folder, source) == own
+            and "marker" not in source
+            and _applies(source, where)
+            for folder, source in given
+        )
 
     def _form(self, requirement: Requirement, folder: str, source: Mapping[str, Any]) -> Asked:
         for kind in (GIT, URL):
@@ -207,11 +196,7 @@ def said_by(projects: Iterable[Project], settings: Mapping[str, Any], lock: Lock
     if settings.get("no-sources") is True:
         aside |= set(given)
     kept = {package: sources for package, sources in given.items() if package not in aside}
-    return Sources(kept, indexes, lock.own, lock.folder, frozenset(aside & set(given)))
-
-
-def marker_of(source: Mapping[str, Any]) -> markers.Marker:
-    return markers.read(tables.optional_text(source, "marker") or "")
+    return Sources(kept, indexes, lock.own, lock.folder)
 
 
 def _applies(source: Mapping[str, Any], where: Where | None) -> bool:

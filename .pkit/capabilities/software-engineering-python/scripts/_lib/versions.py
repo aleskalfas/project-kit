@@ -9,7 +9,6 @@ import math
 import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
-from typing import TypeVar
 
 from _lib.names import FormError
 
@@ -25,8 +24,6 @@ _CLAUSE = re.compile(r"(?P<operator>~=|===|==|!=|<=|>=|<|>)(?P<version>.+?)(?P<s
 
 #: Each spelling of a pre-release's kind, by the one form of it.
 _PRE = {"alpha": "a", "beta": "b", "preview": "rc", "pre": "rc", "c": "rc"}
-
-_Part = TypeVar("_Part", int, float)
 
 #: A place between final versions, just before one, `(release, 0)`, or just after, `(release, 1)`.
 _Place = tuple[tuple[float, ...], int]
@@ -59,7 +56,7 @@ class Clause:
     parts: int = 0
 
 
-def _trimmed(release: tuple[_Part, ...]) -> tuple[_Part, ...]:
+def _trimmed(release: tuple[int, ...]) -> tuple[int, ...]:
     end = len(release)
     while end and release[end - 1] == 0:
         end -= 1
@@ -117,13 +114,6 @@ def reach(bounds: Collection[Clause]) -> tuple[_Place, _Place]:
         if end >= last:
             last = min(last, start)
     return first, last
-
-
-def takes(clause: Clause, release: tuple[float, ...]) -> bool:
-    """Whether the clause takes the final version of that release."""
-    start, end = _span(clause)
-    trimmed = _trimmed(release)
-    return (start <= (trimmed, 0) and (trimmed, 1) <= end) is not (clause.operator == "!=")
 
 
 def _span(clause: Clause) -> tuple[_Place, _Place]:

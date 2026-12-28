@@ -5,13 +5,17 @@ custom:
 body: >
   The Python bundle sees two more ways a change moves where a package is taken
   from (#4183). A package of the project's own repository is left out of the
-  dependencies only while the file takes it from the folder its lock file holds
-  it in. Once a change has uv, Poetry or PDM take it from elsewhere, it is a
-  dependency that no lock file pins. For uv, that is told by the group, the
-  extra and the marker each source names, and by what uv installs together. A
-  `uv.lock` no longer counts as stale for a source that never applies, or for
-  one that uv takes over a requirement's address. A `uv.toml` that sets an
-  index, or another setting that says where packages are taken from, is named as
-  `unread`. What a file asks for now also shows what the root of its uv
-  workspace, and a `uv.toml` at or above it, say of where packages are taken
-  from. A workspace pattern with many `**` no longer makes the bundle slow.
+  dependencies only while the file takes it from the folder its lock file
+  holds it in. Once a change has uv, Poetry or PDM take it from elsewhere, it
+  is a dependency that no lock file pins. For uv, a plain rule tells that, so
+  a package uv still takes from its folder is reported without need where it
+  has several sources or one under a marker, where an address gives or
+  overrides it, where it is a workspace's member under `no-sources`, where the
+  file names it alone and another file gives its folder, where its source is
+  limited to a group or an extra and the file also asks for it elsewhere, or,
+  for Poetry and PDM too, where a whole path gives it. A `uv.toml` that sets
+  an index, or another setting that says where packages are taken from, is
+  named as `unread`. What a file asks for now also shows what the root of its
+  uv workspace, and a `uv.toml` at or above it, say of where packages are
+  taken from. A workspace pattern with many `**` no longer makes the bundle
+  slow.

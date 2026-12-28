@@ -11,7 +11,7 @@ from typing import Any
 from _lib import requirements, tables, versions
 from _lib.locks import PYPI, REGISTRY, Lock
 from _lib.names import normal
-from _lib.uv_project import Project, including
+from _lib.uv_project import Project
 from _lib.uv_sources import index_address, same_place
 
 #: Each mode, with the lock's key for it and the one in force unsaid.
@@ -34,7 +34,7 @@ _ENVIRONMENTS = {
 _LISTS = ("extra-index-url", "find-links")
 
 #: One side of a conflict: the package, `extra`, `group` or `project`, and that one's name.
-Side = tuple[str, str, str]
+_Side = tuple[str, str, str]
 
 #: What `dependency-metadata` says of one package: its name, its version, what it requires, a
 #: marker aside, and the versions of Python it takes.
@@ -56,7 +56,7 @@ def differing(
     for key, held in _ENVIRONMENTS.items():
         if not _as_many(root.uv, key, made, held):
             yield key
-    if _conflicts(made, "") != conflicts(root, members):
+    if not _same_conflicts(root, members, made):
         yield "conflicts"
     if _names(root.uv, "exclude-dependencies") != _names(manifest, "excludes"):
         yield "exclude-dependencies"
@@ -102,15 +102,15 @@ def _metadata(holder: Mapping[str, Any]) -> set[_Metadata]:
 # --- conflicts ------------------------------------------------------------------------------
 
 
-def conflicts(root: Project, members: Collection[Project]) -> set[frozenset[Side]]:
-    """The files' own conflicts and those that follow from the groups of the root. uv reads none
-    of a root with no project of its own."""
+def _same_conflicts(root: Project, members: Collection[Project], made: Mapping[str, Any]) -> bool:
+    """Whether the lock holds the files' own conflicts and those that follow from the groups of
+    the root. uv reads none of a root with no project of its own."""
     named = [member for member in members if member.name]
     given = {found for member in named for found in _conflicts(member.uv, member.name)}
-    return given | _following(given, root)
+    return _conflicts(made, "") == given | _following(given, root)
 
 
-def _conflicts(holder: Mapping[str, Any], package: str) -> set[frozenset[Side]]:
+def _conflicts(holder: Mapping[str, Any], package: str) -> set[frozenset[_Side]]:
     """Each set of sides, those that name no package of `package`."""
     return {
         frozenset(_side(side, package) for side in tables.tables({"conflicts": sides}, "conflicts"))
@@ -118,7 +118,7 @@ def _conflicts(holder: Mapping[str, Any], package: str) -> set[frozenset[Side]]:
     }
 
 
-def _side(given: Mapping[str, Any], package: str) -> Side:
+def _side(given: Mapping[str, Any], package: str) -> _Side:
     of = normal(tables.optional_text(given, "package") or package)
     for kind in ("extra", "group"):
         if kind in given:
@@ -126,7 +126,7 @@ def _side(given: Mapping[str, Any], package: str) -> Side:
     return of, "project", ""
 
 
-def _following(given: set[frozenset[Side]], root: Project) -> set[frozenset[Side]]:
+def _following(given: set[frozenset[_Side]], root: Project) -> set[frozenset[_Side]]:
     """The conflicts that follow from the `given` ones: a group that includes a side's group
     stands in that side's place. As uv does, a group is of the first package that gives it
     as a side, or of the root's."""
@@ -136,13 +136,30 @@ def _following(given: set[frozenset[Side]], root: Project) -> set[frozenset[Side
             of_package.setdefault(name, package)
     includers = including(tables.table(root.document, "dependency-groups"))
 
-    def in_place(side: Side) -> list[Side]:
+    def in_place(side: _Side) -> list[_Side]:
         package, kind, name = side
         if kind != "group" or of_package[name] != package:
             return [side]
         return [(of_package.get(g, root.name), kind, g) for g in includers.get(name, {name})]
 
     return {frozenset(s) for sides in given for s in product(*(in_place(one) for one in sides))}
+
+
+def including(groups: Mapping[str, Any]) -> dict[str, set[str]]:
+    """Each group, with itself and those that include it, directly or through others."""
+    includes = {
+        normal(name): {
+            normal(str(entry["include-group"]))
+            for entry in tables.items(groups, name)
+            if isinstance(entry, Mapping) and "include-group" in entry
+        }
+        for name in groups
+    }
+    found = {name: {name} for name in includes}
+    for reached in found.values():
+        while more := {name for name, inner in includes.items() if inner & reached} - reached:
+            reached |= more
+    return found
 
 
 # --- indexes --------------------------------------------------------------------------------

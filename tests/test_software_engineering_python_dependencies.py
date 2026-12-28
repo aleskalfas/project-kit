@@ -139,8 +139,8 @@ lib = [
 ]
 """
 
-#: What a project asks of `lib`, what its file says beside that, and whether uv then takes `lib`
-#: from the folder the lock holds it in, and from nowhere else.
+#: What a project asks of `lib`, what its file says beside that, and whether each source the file
+#: gives is then the folder the lock holds `lib` in.
 TAKEN = {
     "path": ("lib", BY_PATH, True),
     "path-as-written": ("lib", BY_PATH.replace("libs/lib", "./libs/lib/"), True),
@@ -150,7 +150,11 @@ TAKEN = {
         "[tool.uv.sources]\nLib = { workspace = true }\n",
         True,
     ),
-    "address-on-disk": ("lib @ file:///${PROJECT_ROOT}/libs/lib", "", True),
+    "overridden-by-name": (
+        "lib",
+        BY_PATH + '[tool.uv]\noverride-dependencies = ["lib>=1"]\n',
+        True,
+    ),
     "another-overridden": (
         "lib",
         BY_PATH + '[tool.uv]\noverride-dependencies = ["httpx>=1"]\n',
@@ -158,17 +162,26 @@ TAKEN = {
     ),
     "name-alone": ("lib", "", False),
     "address": ("lib @ https://example.org/lib.whl", "", False),
-    # uv takes a source over the address beside it.
-    "address-and-source": ("lib @ https://example.org/lib.whl", BY_PATH, True),
+    "address-on-disk": ("lib @ file:///${PROJECT_ROOT}/libs/lib", BY_PATH, False),
+    # uv takes the index over the address.
+    "address-on-disk-beside-an-index": (
+        "lib @ file:///${PROJECT_ROOT}/libs/lib",
+        '[tool.uv.sources]\nlib = { index = "other" }\n'
+        '[[tool.uv.index]]\nname = "other"\nurl = "https://index.example/simple"\n',
+        False,
+    ),
     "wheel": ("lib", BY_PATH.replace("libs/lib", "wheels/lib.whl"), False),
     "outside": ("lib", BY_PATH.replace("libs/lib", "../libs/lib"), False),
+    "whole-path": ("lib", BY_PATH.replace("libs/lib", "/elsewhere/lib"), False),
+    "marker": ("lib", BY_PATH.replace(" }", ", marker = \"os_name == 'nt'\" }"), False),
+    "malformed-address": ("lib", '[tool.uv.sources]\nlib = { git = "https://[x/lib" }\n', False),
     "two-sources": ("lib", BY_TWO_SOURCES, False),
     "no-sources": ("lib", BY_PATH + "[tool.uv]\nno-sources = true\n", False),
     "no-source-of-it": ("lib", BY_PATH + '[tool.uv]\nno-sources-package = ["Lib"]\n', False),
     "overridden": (
         "lib",
         BY_PATH + '[tool.uv]\noverride-dependencies = ["lib @ https://x/lib.whl"]\n',
-        True,
+        False,
     ),
     "unreadable": ("lib @", BY_PATH, False),
 }
@@ -185,6 +198,69 @@ def test_a_package_is_the_projects_own_only_where_its_file_takes_it_from_there(
     }
     found = _ask(tmp_path, files)
     assert _direct(found) == (set() if own else {("lib", "code", None)})
+
+
+GROUP = '[dependency-groups]\ndev = ["lib"]\n'
+EXTRA = '[project.optional-dependencies]\nx = ["lib"]\n'
+APP = '[project]\nname = "app"\n'
+
+
+def _limited_to(limit: str) -> str:
+    return BY_PATH.replace(" }", f", {limit} }}")
+
+
+#: What a file holds beside a source limited to a group or an extra, and whether `lib` is then the
+#: project's own: only where each requirement for it stands in that group or extra alone.
+LIMITED = {
+    "its-group": (APP + GROUP, 'group = "dev"', True),
+    "its-group-spelled-otherwise": (APP + GROUP, 'group = "Dev"', True),
+    "its-extra": (APP + EXTRA, 'extra = "x"', True),
+    "uvs-own-group": (APP + '[tool.uv]\ndev-dependencies = ["lib"]\n', 'group = "dev"', True),
+    "another-group": (APP + GROUP, 'group = "docs"', False),
+    "an-extra-of-its-groups-name": (APP + GROUP, 'extra = "dev"', False),
+    "beside-no-group": (APP + 'dependencies = ["lib"]\n' + GROUP, 'group = "dev"', False),
+    "beside-a-build": (
+        APP + GROUP + '[build-system]\nrequires = ["lib"]\n',
+        'group = "dev"',
+        False,
+    ),
+    # Where the two groups conflict, uv takes what the including one asks for from an index.
+    "group-another-includes": (
+        APP + GROUP + 'all = [{ include-group = "dev" }]\n',
+        'group = "dev"',
+        False,
+    ),
+    "overridden": (
+        APP + GROUP + '[tool.uv]\noverride-dependencies = ["lib>=1"]\n',
+        'group = "dev"',
+        False,
+    ),
+    # uv tells no groups apart in a workspace's root that is no project.
+    "no-project": (GROUP + "[tool.uv.workspace]\nmembers = []\n", 'group = "dev"', False),
+}
+
+
+@pytest.mark.parametrize(("tables", "limit", "own"), LIMITED.values(), ids=LIMITED)
+def test_a_source_limited_to_a_group_or_an_extra_counts_for_that_one_alone(
+    tmp_path: Path, tables: str, limit: str, own: bool
+) -> None:
+    files = {"pyproject.toml": tables + _limited_to(limit), "uv.lock": OWN_LIB}
+    assert {name for name, _, _ in _direct(_ask(tmp_path, files))} == (set() if own else {"lib"})
+
+
+def test_a_marker_in_a_package_a_build_or_a_script_takes_leaves_both_the_projects_own(
+    tmp_path: Path,
+) -> None:
+    script = '# /// script\n# dependencies = ["lib"]\n# [tool.uv.sources]\n'
+    files = {
+        "pyproject.toml": f'{APP}[build-system]\nrequires = ["lib"]\n{BY_PATH}',
+        "tool.py": script + '# lib = { path = "libs/lib" }\n# ///\n',
+        "libs/lib/pyproject.toml": '[project]\nname = "lib"\n'
+        "dependencies = [\"other; sys_platform == 'linux'\"]\n"
+        '[tool.uv.sources]\nother = { path = "../other" }\n',
+        "uv.lock": OWN_LIB + _uv("other", source='directory = "libs/other"'),
+    }
+    assert _ask(tmp_path, files)["direct"] == []
 
 
 def _with_lib_in(file: str) -> str:
@@ -224,6 +300,11 @@ ELSEWHERE = {
     "pdm-path": ("pdm.lock", ON_DISK, True),
     "pdm-name": ("pdm.lock", STANDARD.format(asked="lib"), False),
     "pdm-address": ("pdm.lock", STANDARD.format(asked="lib @ git+https://x/lib"), False),
+    "pdm-whole-path": (
+        "pdm.lock",
+        STANDARD.format(asked="lib @ file:///elsewhere/lib"),
+        False,
+    ),
     "pdm-overridden": (
         "pdm.lock",
         ON_DISK + '[tool.pdm.resolution.overrides]\nLib = "https://x/lib.whl"\n',
