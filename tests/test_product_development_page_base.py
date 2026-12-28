@@ -3,8 +3,8 @@ outer page in two kinds, each under its own policy and with every shared look; t
 stays in its block or its page (point 5), and each block is written only where it is made (point 4);
 and that both pages that only show work on a phone, as far as the base holds them (point 6).
 
-A style is held to point 5 once it stands in `pages/`, and so is each style a command makes: moving a
-page's own style there is all it takes to have it held too. Only the last test needs a browser."""
+A style is held to point 5 once it stands in `pages/`, and so is each style a command makes: moving
+a page's own style there is all it takes to have it held too. Only the last test needs a browser."""
 
 from __future__ import annotations
 
@@ -82,7 +82,8 @@ def policy(page: str) -> dict[str, str]:
     """What the policy of `page` says, which stands before all else it holds."""
     first = head(page).tags[0]
     assert first.get("http-equiv") == "Content-Security-Policy"
-    return dict(each.strip().split(" ", 1) for each in (first.get("content") or "").split(";"))
+    parts = (each.strip().partition(" ") for each in str(first.get("content")).split(";"))
+    return {what: held for what, _, held in parts}
 
 
 def test_a_page_that_only_shows_runs_no_script_and_one_that_works_only_what_it_holds() -> None:
