@@ -138,7 +138,7 @@ def test_the_explorers_scripts_ask_for_each_block_the_base_holds_empty_and_for_n
 ) -> None:
     scripts = "".join(_read(file) for file in sorted((pd.CAPABILITY / "explorer").glob("?-*.js")))
     asked = set(re.findall(r"\b(?:block|listing)\('([\w-]+)'", scripts))
-    assert asked == templates(explored).keys()
+    assert asked and asked == templates(explored).keys()
 
 
 def test_every_page_holds_every_shared_look_the_bases_first_and_its_own_last() -> None:

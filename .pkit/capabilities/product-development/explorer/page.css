@@ -121,7 +121,7 @@
 .explorer-look .explorer-item{padding-top:0;align-content:start}
 
 @media (pointer:coarse){
-.explorer-item,.explorer-list .explorer-item,.explorer-state{min-height:44px}
+.explorer-item:has(.explorer-name-way),.explorer-state{min-height:44px}
 .explorer-state{min-width:44px}
 }
 @media (min-width:900px){
