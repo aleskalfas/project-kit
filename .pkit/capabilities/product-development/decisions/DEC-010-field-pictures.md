@@ -31,7 +31,7 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 - **A *field picture*** shows how something in the field was, and is kept by a report.
 - **A *description*** is what the helper of point 4 saw in it, marked as an agent's reading.
 - **Its id** is its report's and a number that is never given again: `cafe--ex-001-espresso-machines--02-lever-machines--pic-003`.
-- **One record of a report's pictures,** written by its save: for each, its page, address and caption, when it was fetched, a digest of its file, its rights (point 7), its description, and whether it is in the project.
+- **One record of a report's pictures,** written by its save: for each, its page, address and caption, when it was fetched, a digest of its file, its rights (point 7), its description, the models it shows, once the person said which (refinement per [product-development:DEC-014-models-of-a-field]), and whether it is in the project.
 - **It moves nothing,** as its report does (DEC-005 point 3). A fact read from it is researched as any other before the person rests on it.
 
 ### 2. The researcher looks, and searches on
@@ -83,7 +83,7 @@ Not tried: a researcher that starts a look under its deny and searches on from i
 ### 6. On the computer first, then in the project
 
 - **First on the computer,** in the capability's own folder of the agent workspace. The command fetches nothing where version control does not leave that folder out. A page or a picture the person asked to see is also in the conversation it was sent to (refinement per [product-development:DEC-011-pages-sent]).
-- **One page for looking,** which a command writes for the guide: a report's pictures with their descriptions, what the things in them were for where a field place says so (refinement per [product-development:DEC-012-field-places]), owners and licences, all words shown as text and by whose they are. It loads nothing else and runs no script.
+- **One page for looking,** which a command writes for the guide: a report's pictures with their descriptions, what the things in them were for where a field place says so (refinement per [product-development:DEC-012-field-places]), the models they show (refinement per [product-development:DEC-014-models-of-a-field]), owners and licences, all words shown as text and by whose they are. It loads nothing else and runs no script.
 - **Into the project on a second yes,** once the person has looked. One command puts them beside the report: in a private project each the person did not drop, in a public one those of point 7 alone. The others stay on the computer. No commit holds new pictures or descriptions before that yes.
 - **Whether others can read the project** is the person's to say, when pictures are first to go in, and is recorded and said again each time.
 - **From private to public,** the command that records it refuses while a picture without a stated open licence stands in the project, and names each. History keeps what was committed, and it says so.

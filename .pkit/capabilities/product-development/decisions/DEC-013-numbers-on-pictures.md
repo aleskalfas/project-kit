@@ -42,7 +42,7 @@ Say a photo of a 1950s café bar shows a lever, a gauge and two taps. The page s
   - was removed, was changed, or has no file in this checkout;
   - holds words that address whoever looks, by the first look, so that no second look can take that warning away;
   - is named by a sketch request or another record, which rests on the description as it is.
-- **The new description waits on the computer** until the person has looked at it on the page and says yes. Then it takes the old one's place, whole, in the record, the report and its copy, with who said yes and the day. Where the person says no, or the look fails, the old one stays.
+- **The new description waits on the computer** until the person has looked at it on the page and says yes. Then it takes the old one's place, whole, in the record, the report and its copy, with who said yes and the day. Which models the picture shows stays as it was (refinement per [product-development:DEC-014-models-of-a-field]). Where the person says no, or the look fails, the old one stays.
 
 ## Rationale
 
