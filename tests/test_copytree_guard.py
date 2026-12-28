@@ -51,6 +51,7 @@ HOLDS_NO_PYTHON = {
     "test_pm_seats.py": {"CAPABILITY / 'schemas'"},
     "test_pm_session_guard_integration.py": {"CAP_SRC / 'schemas'", "CAP_SRC / 'templates'"},
     "test_pm_use_case_citations.py": {"CAPABILITY_ROOT / folder"},
+    "test_product_development_picture_purposes.py": {"folder"},
     "test_release.py": {"pending"},
     "test_schemas_authoring.py": {"tmp_path / '.pkit'"},
     "test_visual_communication_add.py": {"FOUNDATIONS", "TEST_PARTS", "built"},
