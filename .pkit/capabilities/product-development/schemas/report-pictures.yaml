@@ -11,17 +11,18 @@
 #   looked for; `fetched-at`; its `file`, with a digest; its `rights`, the owner and the licence
 #   as named, each `from` the `file`, the `page` or the `person`, with who and the day, an empty
 #   list where nothing names one, which is read as all rights reserved; its `description`, or
-#   `not-looked-at`, why it has none; `in-project`, whether its file lies in the project; and
-#   `removed`, who removed it and the day, where the person did.
+#   `not-looked-at`, why it has none; `second-look`, where its description is a second look's, who
+#   said yes to it and the day; `in-project`, whether its file lies in the project; and `removed`,
+#   who removed it and the day, where the person did.
 # - `description` — what the capability's picture viewer, an agent, saw: a `title`; what is
 #   `visible`; the `lettering` that belongs to what is shown; `to-the-viewer`, whether any words
 #   address whoever looks, an AI or a program, and what they ask, which nobody follows; its
 #   `kind`; the `things` it shows, each `at` up to four points on the picture, across and down in
 #   thousandths of it; and the picture `against-caption` and `against-looked-for`, each with why.
 #
-# `pkit product research add` writes it with the report, and `take-in-pictures`, `state-rights`
-# and `remove-pictures` beside it change it on the person's word. The body below is the reference
-# instance: valid, the schema's self-test.
+# `pkit product research add` writes it with the report, and `take-in-pictures`,
+# `take-in-descriptions`, `state-rights` and `remove-pictures` beside it change it on the person's
+# word. The body below is the reference instance: valid, the schema's self-test.
 
 pkit_schema: product-development:report-pictures
 schema_version: 1
@@ -77,4 +78,7 @@ pictures:
       against-looked-for:
         shown: clearly
         why: All five pins are in view, close up.
+    second-look:
+      by: A. Person
+      on: "2026-12-28"
     in-project: true

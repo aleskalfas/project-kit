@@ -12,6 +12,7 @@ from typing import Any
 from _lib import field_pictures, ids, layout, notes, picture_rights
 from _lib.model import Holdings, Record
 from _lib.reading import as_mapping, as_text
+from _lib.writes import Refused
 
 #: The key a record of pictures keeps each yes under that took some in, or none, by their codes.
 GIVEN = "given"
@@ -48,6 +49,30 @@ def recorded(held: Holdings, picture_id: str) -> Mapping[str, Any] | None:
     record = held.pictures.get(read.report) if read is not None else None
     entries = notes.picture_entries(record.data) if record is not None else []
     return next((each for each in entries if each.get(field_pictures.ID) == picture_id), None)
+
+
+def read_id(picture_id: str) -> ids.FieldPicture:
+    """`picture_id` read. Raises Refused where it is of another form."""
+    read = ids.read_picture(picture_id)
+    if read is None:
+        raise Refused(
+            f"`{picture_id}` is no field picture's id: give its report's id and its code there, "
+            f"joined by `--`, such as `cafe--ex-001-espresso-machines--01-lever-machines--pic-003`"
+        )
+    return read
+
+
+def found(held: Holdings, picture_id: str) -> Mapping[str, Any]:
+    """The field picture `picture_id` as its report's record holds it. Raises Refused where no
+    record does, or where the id is of another form."""
+    report = read_id(picture_id).report
+    picture = recorded(held, picture_id)
+    if picture is None:
+        raise Refused(
+            f"no record holds the field picture `{picture_id}`: `pkit product show {report}` "
+            f"lists those the report keeps"
+        )
+    return picture
 
 
 def by_digest(held: Holdings, product: str) -> dict[str, str]:

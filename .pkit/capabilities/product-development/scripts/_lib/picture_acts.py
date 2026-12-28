@@ -1,5 +1,6 @@
 """What the commands share by which the person decides on a report's pictures (DEC-010 points 6 and
-7), taking them in, stating their rights and removing them: the report's record, read under the
+7; DEC-013 point 3), taking them or a new description of them in, stating their rights and removing
+them: the report's record, read under the
 capability's lock; the pictures a command names, by their codes; the bytes of one as the look kept
 it; and the record written again, with the report's Markdown copy where it differs, as one does that
 an earlier version of the capability wrote."""
@@ -8,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -56,12 +57,22 @@ class Acted:
         digest = picture[field_pictures.FILE].get(field_pictures.SHA256)
         return image if field_pictures.digest(image) == digest else None
 
-    def put(self, changed: Mapping[str, Mapping[str, Any]], **more: Any) -> None:
+    def put(
+        self,
+        changed: Mapping[str, Mapping[str, Any]],
+        *,
+        note: Mapping[str, Any] | None = None,
+        **more: Any,
+    ) -> None:
         """Write the record with each picture `changed` names in place of what it holds, and the
-        keys `more`, and the report's Markdown copy."""
+        keys `more`; the report as `note`, where that is given; and the report's Markdown copy."""
         pictures = [dict(changed.get(code, each)) for code, each in self.pictures.items()]
         self.files.put(self.record.rel, {**self.record.data, **more, notes.PICTURES: pictures})
-        recording.put_copies(self.files, self.held, self.held.notes[self.report])
+        report = self.held.notes[self.report]
+        if note is not None:
+            self.files.put(report.rel, note)
+            report = replace(report, data=note)
+        recording.put_copies(self.files, self.held, report)
 
     @property
     def copied(self) -> str:

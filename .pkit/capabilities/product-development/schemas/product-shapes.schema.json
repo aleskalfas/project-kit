@@ -95,6 +95,23 @@
       "type": "string",
       "pattern": "^pic-[0-9]{3,}$(?!\\n)"
     },
+    "second-look": {
+      "description": "The person's yes to a field picture's description that came of a second look: who said yes and the day (DEC-013 point 3).",
+      "type": "object",
+      "required": [
+        "by",
+        "on"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/person"
+        },
+        "on": {
+          "$ref": "#/$defs/day"
+        }
+      }
+    },
     "field-picture-id": {
       "description": "A field picture's id: its report's and its code there, such as `cafe--ex-001-espresso-machines--02-lever-machines--pic-003` (DEC-010 point 1).",
       "type": "string",

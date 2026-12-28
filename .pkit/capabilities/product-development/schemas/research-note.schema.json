@@ -167,6 +167,10 @@
           "description": "Why nobody looked at a picture the look kept.",
           "$ref": "product-shapes.schema.json#/$defs/text"
         },
+        "second-look": {
+          "description": "Where its description is a second look's: who said yes to it and the day.",
+          "$ref": "product-shapes.schema.json#/$defs/second-look"
+        },
         "owner": {
           "description": "The picture's owner, where the page's text names one.",
           "$ref": "product-shapes.schema.json#/$defs/text"
@@ -183,6 +187,9 @@
       "dependentRequired": {
         "owner": [
           "rights-note"
+        ],
+        "second-look": [
+          "description"
         ],
         "licence": [
           "rights-note"
@@ -221,7 +228,8 @@
             "const": "address and caption taken from the fetching tool's output, not checked against the page"
           },
           "description": false,
-          "not-looked-at": false
+          "not-looked-at": false,
+          "second-look": false
         }
       }
     }

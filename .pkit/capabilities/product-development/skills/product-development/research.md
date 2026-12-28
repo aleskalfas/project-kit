@@ -90,7 +90,7 @@ Split the task into parts, each a question within it, such as one on what fails 
 pkit product research allow-pictures <id> --part <slug> --keep <number> --person-decided
 ```
 
-Give `--part` once for each part. It records the yes beside the exploration, and puts on this computer the imaging library the look needs. Where it cannot, it records nothing and says why: tell the person, and start the batch without pictures if they wish. Never run a look yourself: the capability denies it to you.
+Give `--part` once for each part. It records the yes beside the exploration, and puts on this computer the imaging library the look needs. Where it cannot, it records nothing and says why: tell the person, and start the batch without pictures if they wish. Never run `pkit product research look` yourself: the capability denies it to you.
 
 Give each researcher, in the background, the exploration's id, its task as `pkit product show <id> --task` prints it, and the part it answers: its slug and its question, in the person's words; and, where the person said yes to pictures, how many the part may keep, such as "at most 20 pictures". Give it nothing else of the product, and never the purpose: that command prints none of it. Say what a search reveals, and that a prompt may come, as step 1 says.
 
@@ -138,6 +138,27 @@ A report whose pictures were looked at is gone through on one page, which you an
 6. **Its rights.** An owner or a licence nobody names is read as all rights reserved, and a page's licence may be that of its text alone. The copies are here to study, which laws treat differently: say so, and that this is no legal advice.
 
 **Where they lie.** The project holds no copy until the person's second yes takes them in. Until then they lie on the computer the research ran on, and in any conversation a page or a picture was sent to. No other checkout has them, and removing that one removes its copies: say so before the person counts on them. Those that went in are in every checkout, and the page and `show` read them from the project there. Where `show` says that a picture's file is not in this checkout, tell the person, and offer the picture's page, which `show` links.
+
+**A second look, for pictures without numbers** ([product-development:DEC-013-numbers-on-pictures] point 3). A picture kept before the agent gave places has no numbers on it, and nobody may have looked at one at all. Each can be looked at once more, in place of what is said of it now. Only the product guide, or the person, runs this.
+
+1. **When to offer it.** Once, where a report's pictures show no numbers and the person goes through them, asks for numbers, or asks what is where. Do it before step 9, so that the report goes into the project with the new descriptions, and before step 10, since a picture a sketch request names is refused. Pictures in the project already can have it too.
+2. **Ask with the cost.** Run the command below without `--person-decided`: it looks at none, and prints how many looks it takes, what they may cost at most, and which pictures it refuses, each with why. Tell the person which pictures, that highest cost, and that each goes to the model's provider again, such as "I can have the 14 pictures looked at once more, at most some one and a half US dollars. Each goes to the model's provider again. Shall I?" On their yes, run it with the flag:
+
+   ```
+   pkit product research look-again <picture>... --person-decided
+   ```
+
+   Each picture is given by its id, the report's id and its code joined by `--`.
+3. **Run it again for those it says are left,** with the command it prints, until none is. The one yes covers every picture you named, however many runs that takes. One whose look failed is not among them: say why it failed, and look at it again only on a new yes.
+4. **Show them what came of it.** Build the page as above, `pkit product research show-pictures <report>`. Each picture with a new description is marked as waiting, and its details still give what the report says now. `show` gives you the same words and the same numbers. Say that nothing of the project has changed yet, and that the page marks which are new.
+5. **Ask which to turn down,** by their codes, such as one whose title is wrong. Run the command below without `--person-decided` first, and tell the person what it prints: which descriptions take the old ones' place, and which pictures keep the old one, with why. On their yes, run it with the flag:
+
+   ```
+   pkit product research take-in-descriptions <report> --leave-out <code> --person-decided
+   ```
+
+   It changes the report, its Markdown copy and its record of pictures. Build the page again, since the one before shows them as waiting.
+6. **Then commit** as step 9 says: where the report's pictures still wait for the person's yes, with that yes, and where they had it before, the three files this changed, as "Committing as you go" in `product-development.md` says.
 
 Once the person has looked through them, go on with step 9.
 

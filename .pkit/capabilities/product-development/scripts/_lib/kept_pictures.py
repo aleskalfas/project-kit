@@ -2,8 +2,8 @@
 each with all that is said of it, after whose word it is; how it shows what was looked for, by which
 they are ordered; why the guide waits for the person's word before it opens it; and its file, where
 this checkout holds it as the look kept it, on this computer or in the project. One the person
-removed has none. The page of a report's pictures and `show` both tell it from here, so they say the
-same. It writes nothing."""
+removed has none. One whose new description, by a second look, waits for the person's yes is told by
+that one (`with_waiting`). It writes nothing."""
 
 from __future__ import annotations
 
@@ -82,7 +82,8 @@ class Kept:
     where it need not; and its file, or why there is none to open. Some of what is said stands
     apart too: the things in it and how it stands against what was looked for, none where nobody
     looked, the title the agent that looked gave it, None where it gave none, and its caption, its
-    page and its licence. What was `seen` holds no thing's number, since it may be written down."""
+    page and its licence. What was `seen` holds no thing's number, since it may be written down.
+    Where it `awaits_yes`, all this is by a new description that waits for the person's yes."""
 
     code: str
     kind: str
@@ -99,6 +100,7 @@ class Kept:
     caption: Said
     page: Said
     licence: Said
+    awaits_yes: bool = False
 
     @property
     def said(self) -> tuple[Said, ...]:
@@ -125,7 +127,25 @@ def of_report(root: Path, held: Holdings, report_id: str) -> tuple[Kept, ...]:
         raise Refused(
             f"`{record.rel}` is not of its schema's shape: `pkit validate` says where"
         ) from exc
-    return tuple(sorted(found, key=lambda each: SHOWN.index(each.shown)))
+    return in_order(found)
+
+
+def in_order(pictures: Iterable[Kept]) -> tuple[Kept, ...]:
+    """The `pictures` of a report as they are told, those that show what was looked for first."""
+    return tuple(sorted(pictures, key=lambda each: SHOWN.index(each.shown)))
+
+
+def with_waiting(picture: Kept, description: Mapping[str, Any]) -> Kept:
+    """`picture` as the new `description`, which waits for the person's yes, tells it, beside what
+    the report says of it until then. Raises KeyError, TypeError, ValueError or AttributeError where
+    the description has another shape than its schema's."""
+    before = Said(
+        "The report still says of it",
+        picture.seen[0].words if picture.seen else picture.waits or "",
+    )
+    return replace(
+        picture, **_as_seen(description), found=(before, *picture.found), awaits_yes=True
+    )
 
 
 def named(root: Path, held: Holdings, picture_ids: Iterable[str]) -> dict[str, Kept]:
@@ -175,41 +195,61 @@ def not_looked_at(held: Holdings, exploration_id: str) -> dict[str, list[str]]:
 
 def _kept(part: PartPictures, record: Record, report_id: str, picture: Mapping[str, Any]) -> Kept:
     code = picture[field_pictures.ID].removeprefix(ids.picture_id(report_id, ""))
-    seen = picture.get(field_pictures.DESCRIPTION)
-    if seen is None:
-        shown = UNSEEN
-        why = one_line(picture[field_pictures.NOT_LOOKED_AT][field_pictures.WORDS])
-        waits = f"nobody looked at it: {why}"
-    else:
-        shown = seen[form.LOOKED_FOR][form.SHOWN]
-        waits = _addressed(seen[form.TO_THE_VIEWER])
     kind = picture[field_pictures.FILE][field_pictures.KIND]
-    if not ids.is_picture_code(code) or shown not in SHOWN or kind not in field_pictures.SUFFIXES:
-        raise ValueError(f"{code}, {shown}, {kind}")
+    if not ids.is_picture_code(code) or kind not in field_pictures.SUFFIXES:
+        raise ValueError(f"{code}, {kind}")
+    description = picture.get(field_pictures.DESCRIPTION)
+    told = (
+        _unseen(picture[field_pictures.NOT_LOOKED_AT])
+        if description is None
+        else _as_seen(description)
+    )
     if removed := project_pictures.removal(picture):
-        shown, waits, file, missing = REMOVED, None, None, f"it was {removed}"
+        told |= {"shown": REMOVED, "waits": None}
+        file, missing = None, f"it was {removed}"
     else:
         file, missing = _file(part, record, code, picture)
-    title = seen.get(form.TITLE) if seen else None
-    things = picture_things.of(seen) if seen else ()
     caption, page, licence = _caption(picture), _page(picture), _licence(picture)
     return Kept(
         code=code,
         kind=kind,
-        shown=shown,
         looked_for=one_line(picture[field_pictures.LOOKED_FOR]),
-        seen=tuple(_seen(seen, things)) if seen else (),
         found=tuple(_found(picture, caption, page, licence)),
-        waits=waits,
         file=file,
         missing=missing,
-        title=one_line(title) if title else None,
-        things=things,
-        against=_against(seen[form.LOOKED_FOR]) if seen else None,
         caption=caption,
         page=page,
         licence=licence,
+        **told,
     )
+
+
+def _as_seen(description: Mapping[str, Any]) -> dict[str, Any]:
+    """What a `Kept` holds by the `description` of its picture."""
+    looked_for, title = description[form.LOOKED_FOR], description.get(form.TITLE)
+    if looked_for[form.SHOWN] not in SHOWN:
+        raise ValueError(looked_for[form.SHOWN])
+    things = picture_things.of(description)
+    return {
+        "shown": looked_for[form.SHOWN],
+        "waits": _addressed(description[form.TO_THE_VIEWER]),
+        "seen": tuple(_seen(description, things)),
+        "title": one_line(title) if title else None,
+        "things": things,
+        "against": _against(looked_for),
+    }
+
+
+def _unseen(missing: Mapping[str, Any]) -> dict[str, Any]:
+    """What a `Kept` holds in its place where nobody looked."""
+    return {
+        "shown": UNSEEN,
+        "waits": f"nobody looked at it: {one_line(missing[field_pictures.WORDS])}",
+        "seen": (),
+        "title": None,
+        "things": (),
+        "against": None,
+    }
 
 
 def _addressed(viewer: Mapping[str, Any]) -> str | None:
@@ -310,6 +350,13 @@ def _found(picture: Mapping[str, Any], caption: Said, page: Said, licence: Said)
     ]
     if notice := rights.get(field_pictures.NOTICE):
         said.append(Said("The notice in its file", one_line(notice)))
+    if yes := picture.get(field_pictures.SECOND_LOOK):
+        said.append(
+            Said(
+                "Its description is a second look's",
+                f"taken in on the word of {one_line(yes['by'])} on {yes['on']}",
+            )
+        )
     return said
 
 

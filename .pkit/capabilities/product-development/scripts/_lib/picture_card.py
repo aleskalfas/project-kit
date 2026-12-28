@@ -35,6 +35,9 @@ _OPEN = 3
 
 _AGENT = "by the agent that looked"
 
+#: That what is told of a picture is by a new description, which waits.
+_AWAITS = '<span class="state new">New description, waiting for your yes</span>'
+
 
 def small(picture: Kept) -> str:
     """The picture small, leading to its card, with its name, its warning and its code."""
@@ -51,6 +54,7 @@ def small(picture: Kept) -> str:
     return (
         f'<li><a href="#{picture.code}">{shown}<span class="about">'
         f'<b dir="auto">{escape(_name(picture))}</b>{_state(picture)}{warned}'
+        f"{_awaits(picture)}"
         f'<span class="code">{picture.code}</span></span></a></li>'
     )
 
@@ -67,7 +71,7 @@ def card(picture: Kept, folder: str, told: Sequence[str]) -> str:
         f'<article class="picture" id="{picture.code}">\n'
         f'<header><h2 dir="auto">{escape(_name(picture))}</h2>'
         f'<p><span class="code">{picture.code}</span>{_state(picture)}'
-        f'<span class="soft">{named}</span></p>{waits}</header>\n'
+        f'{_awaits(picture)}<span class="soft">{named}</span></p>{waits}</header>\n'
         f'{_large(picture, folder)}\n<div class="said">'
         f"{_told(told)}{_things(picture)}{_against(picture)}"
         f'<p class="soft" dir="auto">From {_words(picture.page)}. '
@@ -94,6 +98,10 @@ def _state(picture: Kept) -> str:
     """How it shows what was looked for, or that nobody looked."""
     words, look = _STATES[picture.shown]
     return f'<span class="state {look}">{words}</span>'
+
+
+def _awaits(picture: Kept) -> str:
+    return _AWAITS if picture.awaits_yes else ""
 
 
 def _large(picture: Kept, folder: str) -> str:

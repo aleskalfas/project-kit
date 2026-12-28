@@ -26,6 +26,8 @@ details p{max-width:90ch;margin-top:8px}
 .state.full{color:var(--full)}
 .state.part{color:var(--part)}
 .state.warn{color:var(--warn);font-weight:600}
+.state.new{color:var(--accent);font-weight:600}
+.awaits{margin-top:12px;padding:8px 12px;border-left:4px solid var(--accent)}
 
 .picture{display:flex;flex-direction:column;gap:18px;margin-bottom:24px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:10px}
 .picture:target{border-color:var(--accent)}

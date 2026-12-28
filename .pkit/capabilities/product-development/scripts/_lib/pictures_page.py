@@ -54,6 +54,7 @@ def of(note: Mapping[str, Any], kept: Sequence[Kept], pages: Mapping[str, str], 
         f"{text(note.get('on'))}</p>",
         f'<h1 dir="auto">{question}</h1>',
         f'<p class="soft">{_counted(kept)}{_DATA}{_numbers(kept)}</p>',
+        *_awaiting(kept),
         f'<details class="soft"><summary>{_FOLDED}</summary><p>{escape(_ABOUT)}</p></details>',
         "</header>",
         "<main>",
@@ -92,6 +93,19 @@ def _numbers(kept: Sequence[Kept]) -> str:
     """What the numbers are for, where a picture shows any."""
     shown = any(thing.number for each in kept if each.file for thing in each.things)
     return _NUMBERS if shown else ""
+
+
+def _awaiting(kept: Sequence[Kept]) -> list[str]:
+    """That new descriptions wait for the person's yes, where any does."""
+    many = sum(each.awaits_yes for each in kept)
+    if not many:
+        return []
+    which = "1 picture was" if many == 1 else f"{many} pictures were"
+    return [
+        f'<p class="awaits">{which} looked at once more. What is said here of each so marked is '
+        f"new, and waits for your yes. Until then the report keeps what it said, which stands "
+        f"under its details.</p>"
+    ]
 
 
 def _told(note: Mapping[str, Any], picture: Kept, pages: Mapping[str, str]) -> list[str]:
