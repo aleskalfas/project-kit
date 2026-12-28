@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" role="img" aria-labelledby="name">
+  <title id="name">You open the hub. It reads from the project's settings what comes first, and asks the backbone for the apps. Capabilities register their apps through the backbone, which asks each app for its pages. The hub then writes its own pages, a list and a page around each app, which show the pages the capabilities made.</title>
+  <style>
+    text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
+    .name { font-size: 18px; font-weight: 600; fill: #16191f; }
+    .box { fill: #ffffff; stroke: #16191f; stroke-width: 1.5; }
+    .main { fill: #e8f0fc; stroke: #1f5fbf; stroke-width: 2.5; }
+    .line { fill: none; stroke: #16191f; stroke-width: 1.5; marker-end: url(#arrow); }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16191f"/>
+    </marker>
+  </defs>
+  <rect width="760" height="330" fill="#ffffff"/>
+
+  <!-- The person who uses it -->
+  <circle class="box" cx="70" cy="50" r="18"/>
+  <path class="box" d="M36,106 Q36,72 70,72 Q104,72 104,106 Z"/>
+  <text class="name" x="70" y="132">You</text>
+  <line class="line" x1="116" y1="80" x2="236" y2="80"/>
+  <text x="176" y="71">1 open it</text>
+
+  <!-- The part this work builds -->
+  <rect class="main" x="240" y="40" width="210" height="80" rx="8"/>
+  <text class="name" x="345" y="74">Hub</text>
+  <text x="345" y="98">shows one app at a time</text>
+
+  <!-- What the hub writes -->
+  <rect class="box" x="560" y="40" width="190" height="80" rx="8"/>
+  <text class="name" x="655" y="74">Hub's pages</text>
+  <text x="655" y="98">the list, each app</text>
+  <line class="line" x1="450" y1="80" x2="556" y2="80"/>
+  <text x="503" y="71">4 writes</text>
+
+  <!-- Where the project says the order -->
+  <rect class="box" x="10" y="225" width="190" height="80" rx="8"/>
+  <text class="name" x="105" y="259">Settings</text>
+  <text x="105" y="283">in the project</text>
+  <polyline class="line" points="150,225 150,105 236,105"/>
+  <text x="84" y="177">what is first</text>
+
+  <!-- What carries the asking between the hub and the capabilities -->
+  <rect class="box" x="240" y="225" width="210" height="80" rx="8"/>
+  <text class="name" x="345" y="259">Backbone</text>
+  <text x="345" y="283">collects for the hub</text>
+  <line class="line" x1="300" y1="120" x2="300" y2="221"/>
+  <text x="230" y="177">2 asks for apps</text>
+  <line class="line" x1="390" y1="225" x2="390" y2="124"/>
+  <text x="444" y="177">apps, pages</text>
+
+  <!-- Who makes the apps and their pages -->
+  <rect class="box" x="560" y="225" width="190" height="80" rx="8"/>
+  <text class="name" x="655" y="259">Capabilities</text>
+  <text x="655" y="283">make their own pages</text>
+  <line class="line" x1="560" y1="248" x2="454" y2="248"/>
+  <text x="507" y="239">register</text>
+  <line class="line" x1="450" y1="282" x2="556" y2="282"/>
+  <text x="503" y="303">3 asks</text>
+  <line class="line" x1="655" y1="120" x2="655" y2="221"/>
+  <text x="593" y="177">5 shows pages</text>
+</svg>
