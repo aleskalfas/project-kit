@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TypeVar
 
+from _lib import cited, ids
 from _lib.plain_text import one_line
 from _lib.writes import Refused
 
@@ -58,3 +59,15 @@ def each_once(named: Sequence[object], what: str) -> None:
     twice = [each for index, each in enumerate(named) if each in named[:index]]
     if twice:
         raise Refused(f"the draft writes the {what} {twice[0]} twice: write it once")
+
+
+def sources(entry: Mapping[str, Any], at: str, without: str) -> list[str]:
+    """The slugs of the evidence records `entry` lists under `sources`, each once. Raises Refused
+    where it lists none, saying what is to be done `without` one."""
+    given = entry.get(cited.SOURCES)
+    if not isinstance(given, list) or not given:
+        raise Refused(f"{at} names no source: {without}")
+    wrong = [str(each) for each in given if not isinstance(each, str) or not ids.is_slug(each)]
+    if wrong:
+        raise Refused(f"{at}: `{wrong[0]}` is no slug of an evidence record")
+    return list(dict.fromkeys(given))

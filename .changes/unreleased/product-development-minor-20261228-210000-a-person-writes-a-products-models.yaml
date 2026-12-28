@@ -1,0 +1,22 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A person writes down the models a product's field knows, and says which of
+  them each picture shows (#4206, DEC-014). `pkit product models draft` takes
+  the models and their ties as one YAML document on standard input, and shows
+  each model with what it is and whether it is compared, each tie with the
+  passage its sources quote and its page, and for a change what stood before.
+  `pkit product models write` then writes exactly what was shown, on the
+  person's yes, and refuses where the files changed meanwhile. A change may
+  set a model or a tie aside, shown with why, what takes its place, and every
+  field place, picture and tie that still names it. A tie with no source is
+  refused, as is one that cannot be, such as of a model to itself. `pkit
+  product models compare` chooses which models are compared. `pkit product
+  research state-models` records which models a report's pictures show, or that
+  nothing says which, several in one go, each with where that came from: the
+  caption, the page, a maker's plate the picture viewer read, or the person.
+  What the viewer only recognised is refused. Each write keeps who said yes and
+  when, and says where it waits with a report whose pictures wait for the
+  person's yes.
