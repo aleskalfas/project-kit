@@ -504,6 +504,96 @@ def test_a_stale_lock_names_no_secret(world: World) -> None:
     assert "secret" not in json.dumps(document)
 
 
+#: A project that keeps `sheets` in its own repository, by its path or in its workspace, and what
+#: a change makes of the project's own file, or of the one above it.
+OWN_LOCK = "version = 1\n\n" + "".join(
+    (
+        _pin("app", source='virtual = "."'),
+        '[package.metadata]\nrequires-dist = [{ name = "sheets", directory = "libs/sheets" }]\n\n',
+        _pin("sheets", source='directory = "libs/sheets"'),
+    )
+)
+BY_PATH = '[tool.uv.sources]\nsheets = { path = "libs/sheets" }\n'
+BY_GIT = '[tool.uv.sources]\nsheets = { git = "https://example.org/sheets" }\n'
+
+
+@pytest.mark.parametrize("touched", [False, True], ids=["lock-untouched", "lock-touched"])
+@pytest.mark.parametrize(
+    ("asked", "beside"),
+    [
+        ("sheets", BY_GIT),
+        ("sheets @ git+https://example.org/sheets", ""),
+        ("sheets", ""),
+        ("sheets", BY_PATH + "[tool.uv]\nno-sources = true\n"),
+    ],
+    ids=["source", "address", "registry", "sources-set-aside"],
+)
+def test_a_package_of_the_projects_own_made_remote_fails(
+    world: World, asked: str, beside: str, touched: bool
+) -> None:
+    before = _files(code=["sheets"])["pyproject.toml"] + BY_PATH
+    member = '[project]\nname = "sheets"\n'
+    files = {"pyproject.toml": before, "uv.lock": OWN_LOCK, "libs/sheets/pyproject.toml": member}
+    world.repo.commit("a package of its own", {**files, TABLE: _table("sheets")})
+    world.repo.git("branch", "--force", "before")
+    given = ("--base", "before", "--before-install")
+    world.repo.write({"pyproject.toml": before + "[tool.other]\n"})
+    assert world.fails(*given) == set()
+    after = _files(code=[asked])["pyproject.toml"] + beside
+    lock = OWN_LOCK + ("# touched\n" if touched else "")
+    world.repo.write({"pyproject.toml": after, "uv.lock": lock})
+    stale = {("stale-lock", "uv.lock")} if touched else set()
+    assert world.fails(*given) == {("unpinned", "sheets")} | stale
+
+
+def test_a_package_the_workspaces_root_makes_remote_fails(world: World) -> None:
+    root = '[tool.uv.workspace]\nmembers = ["libs/*"]\n[tool.uv.sources]\nsheets = {}\n'
+    local = root.replace("{}", "{ workspace = true }")
+    files = {
+        "pyproject.toml": local,
+        "libs/app/pyproject.toml": _files(code=["sheets"])["pyproject.toml"],
+        "libs/sheets/pyproject.toml": '[project]\nname = "sheets"\n',
+        "uv.lock": "version = 1\n\n"
+        + _pin("app", source='virtual = "libs/app"')
+        + _pin("sheets", source='virtual = "libs/sheets"'),
+        TABLE: _table("sheets"),
+    }
+    world.repo.commit("a workspace", files)
+    world.repo.git("branch", "--force", "before")
+    remote = root.replace("{}", '{ git = "https://example.org/sheets" }')
+    world.repo.write({"pyproject.toml": remote})
+    assert world.fails("--base", "before", "--before-install") == {("unpinned", "sheets")}
+
+
+UV_INDEX = '[[index]]\nurl = "https://index.example/simple"\n'
+
+
+@pytest.mark.parametrize("committed", [False, True], ids=["working-tree", "commit"])
+def test_a_uv_toml_that_names_an_index_fails(world: World, committed: bool) -> None:
+    world.repo.write({"uv.toml": 'cache-dir = ".cache/uv"\n'})
+    assert world.fails() == set()
+    # A change that also moves a package, and locks again.
+    change = {**CHANGE, "uv.toml": UV_INDEX}
+    given: tuple[str, ...] = ("--before-install",)
+    if committed:
+        base = world.repo.head()
+        given += ("--base", base, "--head", world.repo.commit("another index", change))
+    else:
+        world.repo.write(change)
+    assert ("unread", "uv.toml") in world.fails(*given)
+
+
+def test_a_uv_toml_removed_with_the_index_it_named_fails(world: World) -> None:
+    world.repo.commit("another index", {"uv.toml": UV_INDEX, TABLE: _table("attrs")})
+    world.repo.git("branch", "--force", "before")
+    given = ("--base", "before", "--before-install")
+    world.repo.write({"src/app.py": "print()\n"})
+    assert world.fails(*given) == set()
+    (world.repo.root / "uv.toml").unlink()
+    # uv then takes the packages of every script below it from elsewhere too.
+    assert ("unpinned", "attrs") in world.fails(*given)
+
+
 @pytest.mark.process(RECORDS)
 def test_a_plugin_into_a_check_tool_fails(world: World, environment: Path) -> None:
     _install(environment, "attrs")
@@ -741,6 +831,37 @@ def test_a_language_whose_registry_nobody_reads_fails_where_it_names_packages(
 ) -> None:
     _node(world, body)
     assert world.fails() == found
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "git+https://someone:secret@example.org/lib",
+        "git+https://someone:the/secret@example.org/lib",
+        "git+https://someone:the secret@example.org/lib",
+        "git+https://someone:the`secret@example.org/lib",
+        "https://example.org/lib.whl?token=secret",
+    ],
+)
+def test_why_a_file_was_not_read_names_no_secret(world: World, address: str) -> None:
+    # uv, Poetry and PDM each refuse a requirement that starts so, and so does the reader.
+    lint = f"[tool.pdm.dev-dependencies]\nlint = [{json.dumps('-e ' + address)}]\n"
+    world.repo.write({"pyproject.toml": BASE["pyproject.toml"] + lint})
+    _, document = world.check("--before-install")
+    (finding,) = document["findings"]
+    (unread,) = document["languages"][0]["unread"]
+    assert (finding["condition"], finding["file"]) == ("unread", "pyproject.toml")
+    for said in (finding["message"], unread["why"]):
+        assert "names no package in a form this command reads" in said
+        assert "secret" not in said
+
+
+def test_why_a_language_gave_no_answer_names_no_secret(world: World) -> None:
+    _node(world, "sys.exit('cannot read https://someone:secret@example.org/lib')")
+    _, document = world.check("--before-install")
+    (finding,) = document["findings"]
+    assert (finding["condition"], "cannot read https" in finding["message"]) == ("no-answer", True)
+    assert "secret" not in json.dumps(document)
 
 
 @pytest.mark.parametrize("digests", [["sha512:a"], []], ids=["a-file", "no-file"])

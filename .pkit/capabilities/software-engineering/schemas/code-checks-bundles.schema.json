@@ -480,7 +480,7 @@
               }
             },
             "direct": {
-              "description": "Each package a file declares, once for each file, purpose and requirement. A package kept in the project's own repository is none (DEC-016 point 1).",
+              "description": "Each package a file declares, once for each file, purpose and requirement. A package kept in the project's own repository is none (DEC-016 point 1), while the file takes it from there: once a change has the file take it from elsewhere, it is one, though the lock left behind still holds it as the project's own.",
               "type": "array",
               "items": { "$ref": "#/$defs/direct" }
             },

@@ -110,7 +110,10 @@ def test_a_package_of_the_projects_own_repository_is_no_dependency(tmp_path: Pat
         + _uv("attrs")
     )
     member = '[project]\nname = "lib"\ndependencies = ["attrs"]\n'
-    app = '[project]\nname = "app"\ndependencies = ["lib", "httpx"]\n'
+    app = (
+        '[project]\nname = "app"\ndependencies = ["lib", "httpx"]\n'
+        "[tool.uv.sources]\nlib = { workspace = true }\n"
+    )
     files = {"uv.lock": lock, "pyproject.toml": app, "packages/lib/pyproject.toml": member}
     found = _ask(tmp_path, files)
     # The workspace's lock pins what its member declares.
@@ -121,6 +124,151 @@ def test_a_package_of_the_projects_own_repository_is_no_dependency(tmp_path: Pat
         "httpx": "registry",
         "attrs": "registry",
     }
+
+
+OWN_LIB = (
+    "version = 1\n\n"
+    + _uv("app", source='virtual = "."')
+    + _uv("lib", source='editable = "libs/lib"')
+)
+BY_PATH = '[tool.uv.sources]\nlib = { path = "libs/lib" }\n'
+BY_TWO_SOURCES = """[tool.uv.sources]
+lib = [
+  { path = "libs/lib", marker = "os_name == 'nt'" },
+  { git = "https://example.org/lib", marker = "os_name != 'nt'" },
+]
+"""
+
+#: What a project asks of `lib`, what its file says beside that, and whether uv then takes `lib`
+#: from the folder the lock holds it in, and from nowhere else.
+TAKEN = {
+    "path": ("lib", BY_PATH, True),
+    "path-as-written": ("lib", BY_PATH.replace("libs/lib", "./libs/lib/"), True),
+    "workspace": (
+        "lib",
+        '[tool.uv.workspace]\nmembers = ["libs/*"]\n'
+        "[tool.uv.sources]\nLib = { workspace = true }\n",
+        True,
+    ),
+    "address-on-disk": ("lib @ file:///${PROJECT_ROOT}/libs/lib", "", True),
+    "another-overridden": (
+        "lib",
+        BY_PATH + '[tool.uv]\noverride-dependencies = ["httpx>=1"]\n',
+        True,
+    ),
+    "name-alone": ("lib", "", False),
+    "address": ("lib @ https://example.org/lib.whl", BY_PATH, False),
+    "wheel": ("lib", BY_PATH.replace("libs/lib", "wheels/lib.whl"), False),
+    "outside": ("lib", BY_PATH.replace("libs/lib", "../libs/lib"), False),
+    "two-sources": ("lib", BY_TWO_SOURCES, False),
+    "no-sources": ("lib", BY_PATH + "[tool.uv]\nno-sources = true\n", False),
+    "no-source-of-it": ("lib", BY_PATH + '[tool.uv]\nno-sources-package = ["Lib"]\n', False),
+    "overridden": (
+        "lib",
+        BY_PATH + '[tool.uv]\noverride-dependencies = ["lib @ https://x/lib.whl"]\n',
+        False,
+    ),
+    "unreadable": ("lib @", BY_PATH, False),
+}
+
+
+@pytest.mark.parametrize(("asked", "beside", "own"), TAKEN.values(), ids=TAKEN)
+def test_a_package_is_the_projects_own_only_where_its_file_takes_it_from_there(
+    tmp_path: Path, asked: str, beside: str, own: bool
+) -> None:
+    files = {
+        "pyproject.toml": f'[project]\nname = "app"\ndependencies = ["{asked}"]\n{beside}',
+        "libs/lib/pyproject.toml": '[project]\nname = "lib"\n',
+        "uv.lock": OWN_LIB,
+    }
+    found = _ask(tmp_path, files)
+    assert _direct(found) == (set() if own else {("lib", "code", None)})
+
+
+def _with_lib_in(file: str) -> str:
+    """What `file`, a lock of Poetry's or PDM's, holds of a `lib` of the project's own."""
+    if file == "pdm.lock":
+        held = 'path = "./libs/lib"\n[metadata]\nlock_version = "4.5.0"\n'
+    else:
+        held = (
+            '[package.source]\ntype = "directory"\nurl = "libs/lib"\n'
+            '[metadata]\nlock-version = "2.1"\n'
+        )
+    return f'[[package]]\nname = "lib"\nversion = "1.0"\n{held}'
+
+
+IN_POETRY = "[tool.poetry.dependencies]\nlib = {given}\n"
+STANDARD = '[project]\ndependencies = ["{asked}"]\n'
+ON_DISK = STANDARD.format(asked="lib @ file:///${PROJECT_ROOT}/libs/lib")
+ELSEWHERE = {
+    "poetry-path": ("poetry.lock", IN_POETRY.format(given='{ path = "libs/lib" }'), True),
+    "poetry-git": ("poetry.lock", IN_POETRY.format(given='{ git = "https://x/lib" }'), False),
+    "poetry-version": ("poetry.lock", IN_POETRY.format(given='"^1.0"'), False),
+    "poetry-two": (
+        "poetry.lock",
+        IN_POETRY.format(given='[{ path = "libs/lib" }, { git = "https://x/lib" }]'),
+        False,
+    ),
+    "poetry-standard": (
+        "poetry.lock",
+        STANDARD.format(asked="lib") + IN_POETRY.format(given='{ path = "libs/lib" }'),
+        True,
+    ),
+    "poetry-standard-address": (
+        "poetry.lock",
+        STANDARD.format(asked="lib @ git+https://x/lib"),
+        False,
+    ),
+    "pdm-path": ("pdm.lock", ON_DISK, True),
+    "pdm-name": ("pdm.lock", STANDARD.format(asked="lib"), False),
+    "pdm-address": ("pdm.lock", STANDARD.format(asked="lib @ git+https://x/lib"), False),
+    "pdm-overridden": (
+        "pdm.lock",
+        ON_DISK + '[tool.pdm.resolution.overrides]\nLib = "https://x/lib.whl"\n',
+        False,
+    ),
+}
+
+
+@pytest.mark.parametrize(("lock", "pyproject", "own"), ELSEWHERE.values(), ids=ELSEWHERE)
+def test_poetrys_and_pdms_files_say_whether_a_package_is_the_projects_own(
+    tmp_path: Path, lock: str, pyproject: str, own: bool
+) -> None:
+    found = _ask(tmp_path, {"pyproject.toml": pyproject, lock: _with_lib_in(lock)})
+    assert {name for name, _, _ in _direct(found)} == (set() if own else {"lib"})
+
+
+def test_a_script_takes_a_package_from_where_its_own_block_says(tmp_path: Path) -> None:
+    script = '# /// script\n# dependencies = ["lib"]\n{source}# ///\n'
+    source = '# [tool.uv.sources]\n# lib = {{ path = "{path}" }}\n'
+    app = '[project]\nname = "app"\ndependencies = ["lib"]\n' + BY_PATH
+    files = {
+        "pyproject.toml": app,
+        "uv.lock": OWN_LIB,
+        "own.py": script.format(source=source.format(path="libs/lib")),
+        "other.py": script.format(source=""),
+    }
+    direct = _ask(tmp_path, files)["direct"]
+    assert [(d["file"], d["package"]) for d in direct] == [("other.py", "lib")]
+
+
+def test_each_declaration_gives_what_the_files_above_it_say(tmp_path: Path) -> None:
+    index = 'index-url = "https://{}/simple"\n'
+    member = '[project]\nname = "lib"\ndependencies = ["attrs"]\n'
+    root = f'[tool.uv]\n{index.format("root")}[tool.uv.workspace]\nmembers = ["libs/*"]\n'
+    files = {
+        "pyproject.toml": root,
+        "uv.toml": index.format("settings"),
+        "libs/lib/pyproject.toml": member,
+        "other/uv.toml": index.format("other"),
+    }
+    (direct,) = _ask(tmp_path, files)["direct"]
+    named = '{{"index-url": "https://{}/simple"}}'
+    said = [
+        f'"{at}": {named.format(host)}'
+        for at, host in (("pyproject.toml", "root"), ("uv.toml", "settings"))
+    ]
+    assert direct["requirement"] == f"attrs, under {{{', '.join(said)}}}"
 
 
 def test_each_declaration_gives_what_its_file_asks_for_and_from_where(tmp_path: Path) -> None:
@@ -326,6 +474,15 @@ def test_a_source_pdms_lock_does_not_name_is_unknown(tmp_path: Path) -> None:
         ("pyproject.toml", '[project]\ndynamic = ["dependencies"]\n'),
         ("pyproject.toml", '[tool.hatch.envs.test]\ndependencies = ["pytest"]\n'),
         ("pyproject.toml", '[tool.pdm.dev-dependencies]\nd = ["-e file:///x#egg=own"]\n'),
+        ("pyproject.toml", '[tool.uv.workspace]\nmembers = "libs/*"\n'),
+        ("app/uv.toml", 'index-url = "https://index.example/simple"\n'),
+        ("uv.toml", '[[index]]\nurl = "https://index.example/simple"\n'),
+        ("uv.toml", 'find-links = ["wheels"]\n'),
+        ("uv.toml", 'override-dependencies = ["six @ https://x/six.whl"]\n'),
+        ("uv.toml", '[pip]\nextra-index-url = ["https://index.example/simple"]\n'),
+        ("uv.toml", "no-sources = true\n"),
+        ("uv.toml", "index-url = \n"),
+        ("uv.toml", 'pip = "x"\n'),
         ("uv.lock", "version = 2\n"),
         ("uv.lock", 'version = 1\n[[package]]\nversion = "1"\n'),
         ("poetry.lock", '[metadata]\nlock-version = "3.0"\n'),
@@ -335,13 +492,18 @@ def test_a_source_pdms_lock_does_not_name_is_unknown(tmp_path: Path) -> None:
 def test_a_file_the_answer_does_not_hold_is_named_with_why(
     tmp_path: Path, file: str, text: str
 ) -> None:
-    (unread,) = _ask(tmp_path, {file: text})["unread"]
-    assert unread["file"] == file
-    assert unread["why"]
+    unread = _ask(tmp_path, {file: text})["unread"]
+    assert [entry["file"] for entry in unread] == [file]
+    assert all(entry["why"] for entry in unread)
 
 
 def test_a_settings_file_that_names_no_package_is_not_named(tmp_path: Path) -> None:
-    files = {"tox.ini": "[pytest]\naddopts = -q\n", "setup.cfg": "[flake8]\n", "setup.py": ""}
+    files = {
+        "tox.ini": "[pytest]\naddopts = -q\n",
+        "setup.cfg": "[flake8]\n",
+        "setup.py": "",
+        "uv.toml": 'cache-dir = ".cache/uv"\n[pip]\nstrict = true\n',
+    }
     assert _ask(tmp_path, files)["unread"] == []
 
 

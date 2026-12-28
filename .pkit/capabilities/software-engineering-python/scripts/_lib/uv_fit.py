@@ -16,7 +16,7 @@ from _lib.declared import PROJECT
 from _lib.locks import Lock
 from _lib.names import normal
 from _lib.uv_project import Project
-from _lib.uv_sources import Asked, Given, Sources, index_address, recorded
+from _lib.uv_sources import Asked, Sources, recorded, said_by
 from _lib.uv_workspace import READINGS, Workspaces
 
 #: Each list of `[tool.uv]` that bounds every package, by the lock's key for it.
@@ -62,11 +62,11 @@ def _differences(lock: Lock, made: Mapping[str, Any], workspaces: Workspaces) ->
     if joined:
         yield f"it was not made for the workspace's members now: {', '.join(sorted(joined))}"
     for project in projects:
-        sources = _sources(workspaces.givers(project), lock)
+        sources = said_by(workspaces.givers(project), own.uv, lock)
         packages = _differing(project, sources, lock.folder)
         if packages:
             yield f"it was not made for what {project.file} asks of {', '.join(packages)}"
-    yield from _bounds(own, _sources([own], lock), manifest)
+    yield from _bounds(own, said_by([own], own.uv, lock), manifest)
     sharing = [p for p in projects if p.name in workspace or p.folder == own.folder]
     yield from _python(sharing, made)
     for key in uv_settings.differing(own, sharing, lock, made):
@@ -75,22 +75,6 @@ def _differences(lock: Lock, made: Mapping[str, Any], workspaces: Workspaces) ->
     taken = uv_settings.elsewhere(own, givers, lock)
     if taken is not None:
         yield f"it takes {taken}, where the files do not have uv look"
-
-
-def _sources(projects: list[Project], lock: Lock) -> Sources:
-    """What the files of `projects` say of their sources, a later one's over an earlier's."""
-    given: dict[str, list[Given]] = {}
-    indexes: dict[str, str] = {}
-    for project in projects:
-        sources = tables.table(project.uv, "sources")
-        for name in sources:
-            one = isinstance(sources[name], Mapping)
-            listed = [sources[name]] if one else tables.tables(sources, name)
-            given[normal(name)] = [(project.folder, source) for source in listed]
-        for index in tables.tables(project.uv, "index"):
-            if "name" in index:
-                indexes[tables.text(index, "name")] = index_address(tables.text(index, "url"))
-    return Sources(given, indexes, lock.own, lock.folder)
 
 
 def _asks(project: Project) -> Iterator[tuple[str, _Where | None]]:

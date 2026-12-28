@@ -733,7 +733,7 @@ It fails where one name is a near-spelling of a more used package's. It also fai
   - `languages`: each language read, with `languages[].id` and `languages[].registry`, and:
     - `languages[].files`: the files the change touches that name or lock packages, and that the check read. The check says nothing of any other file.
     - `languages[].packages`: each package judged, with its version.
-    - `languages[].unread`: each file of the project that names packages the check could not read, with why. One the change touches fails the check.
+    - `languages[].unread`: each file of the project that names packages the check could not read, with why. One the change touches fails the check. The reason shows no address, since an address may hold a password or a token.
   - `findings`: what fails, with `findings[].condition`, `findings[].language`, `findings[].package`, `findings[].version`, `findings[].file` and `findings[].message`.
 - **Exit codes:** `0` when it passed, `1` when something fails or could not be read, `2` on a usage error or bounds it cannot read.
 
@@ -829,7 +829,7 @@ The check of libraries needs two answers for each language: which packages the p
 
 A bundle of the floor's slot may answer one more request, `ask: dependencies`, with no network. The floor's check never makes it. The answer's form is `dependencies-answer` in `schemas/code-checks-bundles.schema.json`. The keys of its one object, `dependencies`:
 
-- `direct[]`: each package a file declares, with its `purpose`, `code`, `checks`, `build` or `script`. `direct[].requirement` is what the file asks for, such as `pendulum>=3`, with what the file says of where the package is taken from. `direct[].lock` is the lock file that pins it, or `null`. A package kept in the project's own repository is none.
+- `direct[]`: each package a file declares, with its `purpose`, `code`, `checks`, `build` or `script`. `direct[].requirement` is what the file asks for, such as `pendulum>=3`, with what the file says of where the package is taken from. `direct[].lock` is the lock file that pins it, or `null`. A package kept in the project's own repository is none, while the file takes it from there.
 - `locked[]`: each package a lock file pins, with its version, its source and its files' digests. `locked[].checks` says whether the project's check tools or tests run it.
 - `plugins[]`: each plugin an installed package declares into a check tool, and that package. `plugins[].named` says whether the tool's settings name it.
 - `files[]`: each file the answer was read from.

@@ -6,15 +6,16 @@ under the file's `[tool.uv.sources]`, and what the lock says it was made for.
 from __future__ import annotations
 
 import posixpath
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 from _lib import requirements, tables, versions
-from _lib.locks import GIT, PATH, REGISTRY, URL
+from _lib.locks import GIT, PATH, REGISTRY, URL, Lock
 from _lib.names import FormError, normal
 from _lib.requirements import Requirement
+from _lib.uv_project import Project
 
 #: The keys that say which state, or which folder, of an address is taken.
 _STATE = ("rev", "tag", "branch", "subdirectory")
@@ -161,13 +162,34 @@ class Sources:
         return self.indexes[name]
 
 
+def said_by(projects: Iterable[Project], settings: Mapping[str, Any], lock: Lock) -> Sources:
+    """What the files of `projects` say of their sources, a later one's over an earlier's, under
+    the `settings` in force, a `[tool.uv]` that may set every source aside, or some."""
+    given: dict[str, list[Given]] = {}
+    indexes: dict[str, str] = {}
+    for project in projects:
+        sources = tables.table(project.uv, "sources")
+        for name in sources:
+            one = isinstance(sources[name], Mapping)
+            listed = [sources[name]] if one else tables.tables(sources, name)
+            given[normal(name)] = [(project.folder, source) for source in listed]
+        for index in tables.tables(project.uv, "index"):
+            if "name" in index:
+                indexes[tables.text(index, "name")] = index_address(tables.text(index, "url"))
+    aside = {normal(str(name)) for name in tables.items(settings, "no-sources-package")}
+    if settings.get("no-sources") is True:
+        aside |= set(given)
+    kept = {package: sources for package, sources in given.items() if package not in aside}
+    return Sources(kept, indexes, lock.own, lock.folder)
+
+
 def _applies(source: Mapping[str, Any], where: tuple[str, str] | None) -> bool:
     """Whether a source that may name an extra or a group is for a requirement of `where`."""
     named = [(key, normal(str(source[key]))) for key in ("extra", "group") if key in source]
     return not named or where in named
 
 
-def _on_disk(address: str) -> str | None:
+def on_disk(address: str) -> str | None:
     """The path of an address on the machine's own disk, from the lock's folder where it names
     that, and otherwise whole. None for any other address."""
     if "://" in address and not address.startswith("file:"):
@@ -179,7 +201,7 @@ def _on_disk(address: str) -> str | None:
 
 def _direct(requirement: Requirement, address: str, folder: str) -> Asked:
     """A requirement that gives its own address, a git one's state after its `@`."""
-    path = _on_disk(address)
+    path = on_disk(address)
     if path is not None:
         return _local(requirement, folder, path)
     if not address.startswith("git+"):
