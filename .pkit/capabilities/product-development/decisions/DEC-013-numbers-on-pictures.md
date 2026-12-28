@@ -6,9 +6,9 @@ date: 2026-12-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
-**In plain terms:** the agent that looks at a picture also gives it a short title, and points at each thing it names. So the page of pictures puts a number on each thing, the same number as on its line, and a tap on one leads to the other. A picture kept before this can be looked at once more, on the person's yes.
+**In plain terms:** the agent that looks at a picture also gives it a short title, and points at each thing it names. So the page of pictures gives each thing a number beside the picture, the same number as on its line, and a tap on one leads to the other. A picture kept before this can be looked at once more, on the person's yes.
 
-Say a photo of a 1950s café bar shows a lever, a gauge and two taps. The page says "2 Pressure gauge", and a 2 stands on the gauge. The person says "what is number 2 for?", and the guide knows which thing they mean.
+Say a photo of a 1950s café bar shows a lever, a gauge and two taps. The page says "2 Pressure gauge", and a line leads from a 2 beside the picture to the gauge. The person says "what is number 2 for?", and the guide knows which thing they mean.
 
 ## Context
 
