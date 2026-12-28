@@ -1,8 +1,8 @@
 """The views of a product as the sketch explorer shows them, as plain values (product-development
 DEC-008 points 1, 3, 7 and 8): each by its code, those a sketch places and those the person kept,
 retired ones among them. Each has what it was told to show, by the person where they kept it and
-else by its sketcher; the views it was drawn from and those drawn from it; every place it stands in;
-what the person decided of it; and the page of the frame it is shown in."""
+else by its sketcher, and a short name; the views it was drawn from and those drawn from it; every
+place it stands in; what the person decided of it; and the page of the frame it is shown in."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from _lib import (
     element_values,
     elements,
     explorer_frames,
+    explorer_names,
     ids,
     kept_views,
     may_stand,
@@ -75,6 +76,7 @@ def of_product(root: Path, held: Holdings, product: str, versions: Iterable[Vers
     for view in known.kept.values():
         _take_kept(shown, view, known, tree, named)
     _lead_on(shown.views)
+    _name(shown.views)
     pages = KeptPages(root, known.kept)
     for code in known.kept:
         _give(shown, code, explorer_frames.kept(pages, code))
@@ -167,6 +169,14 @@ def _lead_on(views: Mapping[str, dict[str, Any]]) -> None:
             for each in view[key]:
                 if each in views:
                     views[each][back].append(code)
+
+
+def _name(views: Mapping[str, dict[str, Any]]) -> None:
+    """Give each of `views` the short name a list gives it under its element."""
+    for view in views.values():
+        kept = ids.read_kept(view["kept"]["id"]) if view["kept"] else None
+        element = ids.element_name(view["element"])
+        view["name"] = explorer_names.of_view(kept and kept.short, view["shows"], element)
 
 
 # --- its drawing ----------------------------------------------------------------------------------

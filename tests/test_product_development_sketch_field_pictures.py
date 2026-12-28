@@ -420,6 +420,6 @@ def test_a_browser_lists_the_pictures_on_the_requests_page_and_reaches_for_none(
         "return words.includes(id) && words; }",
         CLEAR,
     )
-    assert f"{CLEAR}: {LEVER}" in words
+    assert f"{LEVER}\n\n{CLEAR}" in words  # The words, and the id below them.
     assert opened.ask("() => document.querySelectorAll('main img').length") == 0
     assert left(opened) == [] and opened.messages == []

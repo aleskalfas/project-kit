@@ -1,0 +1,22 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  In every list of the sketch explorer a person sees where one thing ends
+  and the next begins (#4176). Each thing `pkit product explore` lists has
+  a short name in bold, what more to know in a quiet line or two below it,
+  its code, and a line between it and the next, and a tap anywhere on it
+  opens its page. The views in the list beside the page stand under the
+  element each shows: a kept one by the short name the person gave it, any
+  other by the first words of what it shows. Long words are cut in a list and
+  stand whole on the thing's own page, and finding by name still reads all
+  of them. A storyboard's parts stand under their frames, and parts,
+  former names, reasons for a look and what nobody described stand each on
+  a line of its own.
+  On a phone, a sketch on the page is a preview of its drawing, and a tap
+  opens it over the whole window, with its outline under the drawing rather
+  than squeezed beside it.
+  A part picked in a sketch's outline on the explorer has a button, "Open
+  its page", which leads to the page of the element it shows, and the way
+  back returns to the sketch (#4185).
