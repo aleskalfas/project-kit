@@ -12,6 +12,8 @@ pkit:
         - .pkit/schemas/harness-support.schema.json
         - .pkit/schemas/tool-access.yaml
         - .pkit/schemas/tool-access.schema.json
+        - .pkit/schemas/harness-permissions.yaml
+        - .pkit/schemas/harness-permissions.schema.json
         - .pkit/adapters/claude-code/permission-enforcement.yaml
         - .pkit/adapters/claude-code/session.yaml
         - .pkit/agents/tool_access.py
@@ -25,6 +27,8 @@ pkit:
         - src/project_kit/capabilities.py
         - src/project_kit/carried_rules.py
         - src/project_kit/cli.py
+        - src/project_kit/delegation/permission_signs.py
+        - src/project_kit/delegation/narrowing.py
         - src/project_kit/harness_session.py
         - src/project_kit/harness_support.py
         - src/project_kit/install.py
@@ -65,6 +69,7 @@ pkit:
         - ADR-123
         - "ADR-125#1"
         - "ADR-125#2"
+        - "ADR-126#5"
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -111,6 +116,7 @@ Each adapter is one folder under `.pkit/adapters/`, named after its harness:
     ├── harness-support.yaml         # its support declaration
     ├── permission-enforcement.yaml  # its enforcement declaration
     ├── tool-access.json             # its declaration of tool access, where it deploys agents
+    ├── harness-permissions.json     # its description of the files its harness takes permissions from
     ├── <scripts>                    # the scripts the lifecycle calls, and the files they read
     └── settings/
         ├── core/                    # a settings baseline, merged into its harness's settings
@@ -170,6 +176,7 @@ Beside its scripts, an adapter states what its harness does in declarations, fil
   - **Its form:** no schema shapes it, so it follows the Claude Code adapter's file. Under `dimensions`, each dimension names its `layer` and its `enforcement`, which is `native`, `runtime` or `none`.
   - **Who reads it:** `pkit permissions diff` reads the declaration of each adapter the backbone manifest registers, in that adapter's folder, and names each dimension one declares enforced `none`. Where more than one adapter is registered, it names each such dimension under its adapter's name. It names a registered adapter that has no declaration, or one that declares no dimension, as declaring nothing, never as enforcing every dimension.
 - **Its declaration of tool access,** `tool-access.json`: its harness's terms for an agent's tool access. An adapter that deploys agents declares it ("The declaration of tool access" below).
+- **Its description of its harness's permissions,** `harness-permissions.json`: the committed files its harness takes permissions from ("The description of a harness's permissions" below). It says which of their parts allow, ask or deny.
 - **Its declaration of a session,** `session.yaml`: how a command finds its session, with that session's process and address ("The declaration of a session" below).
 - **How its harness reaches a capability's rules:** `loaded_rules:`, a key of its `package.yaml` ("How a capability's rules reach a session" below).
 - **Its agent runner:** the command its `package.yaml` registers as `run-agent` ("The agent runner" below).
@@ -205,6 +212,27 @@ How the fields are read:
   - an adapter whose declaration admits a withheld entry, while its support declaration does not answer `session-agent-withheld-tools` as achievable for some version
 
 What the Claude Code adapter declares, and what it refuses, are in [its README](claude-code/README.md), "Tool access" under `deploy-agents.sh`.
+
+### The description of a harness's permissions
+
+A person may let a change merge without asking them ([COR-072](../decisions/core/COR-072-delegation-levels.md)). A program must then see where a change lets the harness allow more, and the backbone knows no harness. So an adapter describes, in `harness-permissions.json`, the committed files its harness takes permissions from, the deployed agents' among them. For example, Claude Code's description says that an item added under `permissions.allow` of `.claude/settings.json` allows more.
+
+- **Which adapter ships it:** each one. Where a registered adapter ships none, or one not in its shape, nobody can tell what a change allows, so a person decides each merge.
+- **Its format:** JSON. Its shape is `.pkit/schemas/harness-permissions.schema.json`, and `.pkit/schemas/harness-permissions.yaml` says what each field holds. `pkit validate` fails one that does not fit it.
+
+Its fields:
+
+- `schema_version`: the version of the shape, `1`.
+- `files`: each file, or an empty list where the harness takes permissions from no committed file. Each holds:
+  - `file`: a path or a glob from the project's root. It is read by its format: JSON, TOML, YAML, or a Markdown file's front matter. A link is followed to the file it leads to.
+  - `allow`: the parts that allow. An item added counts, and one removed does not.
+  - `ask` and `deny`: the parts that make the harness ask or deny. An item removed counts, and one added does not.
+  - `counts`: the parts of which every difference counts, such as a hook or a sandbox's settings. `*` names every part the three above do not.
+  - `unlisted_allowed`: `true` where the harness allows everything once the file holds none of the `allow` parts, as for an agent that names no tool.
+
+A part is names joined by dots, such as `permissions.allow`, with `*` for any name or list item.
+
+**Who reads it.** `pkit delegation levels` reads it for a change ([the command reference, "The signs in a change"](../cli/README.md#delegation-levels-path----base-ref---head-rev-options---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It reads the description twice: at the default branch's tip, and at what the change's merge would leave ([ADR-126](../../tech-docs/architecture/decisions/ADR-126-delegation-setting.md) point 5). A change that takes a part out of a description, or alters one, waits for a person too. It would hide what a later change does.
 
 ### The declaration of a session
 
