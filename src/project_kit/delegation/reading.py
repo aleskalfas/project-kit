@@ -4,8 +4,9 @@ holds it, with what a checkout or the person's word lowers, and who fills each r
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Generator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -124,21 +125,28 @@ def _read(root: Path, started_in: Path, lower: Sequence[str]) -> Reading:
         why = branch.problem or f"the default branch {branch.name!r} resolves to no commit."
         return Reading(branch, faults=(Fault("", why),))
     with CommitTree(root, branch.commit) as tree:
-        tip = _state_at(root, tree)
-        delegate, reviewers = _roles(root, tree, tip)
+        tip = setting_at(root, tree)
+        found = reading_of(root, tree, branch, tip)
     lowerings = [
         lowering
         for checkout in _checkouts(started_in)
         if (lowering := _lowered_in(checkout, branch.commit, tip)) is not None
     ]
+    return replace(found, lowerings=(*lowerings, *(_by_word(word) for word in lower)))
+
+
+def reading_of(
+    root: Path, tree: fd.RepositoryTree, branch: db.DefaultBranch, state: SettingAt
+) -> Reading:
+    """The setting `state` that the files `tree` hold, with who fills each role there."""
+    delegate, reviewers = _roles(root, tree, state)
     return Reading(
         branch,
-        tip.setting,
-        tip.faults,
-        (*lowerings, *(_by_word(word) for word in lower)),
-        delegate,
-        reviewers,
-        tip.friction_delegate,
+        state.setting,
+        state.faults,
+        delegate=delegate,
+        merge_reviewers=reviewers,
+        friction_delegate=state.friction_delegate,
     )
 
 
@@ -146,7 +154,7 @@ def _read(root: Path, started_in: Path, lower: Sequence[str]) -> Reading:
 
 
 @dataclass(frozen=True)
-class _State:
+class SettingAt:
     """What one state's configuration says of the delegation. `written` is the block and
     each key that may be it misspelt, so two states that agree there hold one setting."""
 
@@ -157,7 +165,11 @@ class _State:
     friction_delegate: Any = None
     held: bool = True  # False where a file is there and gives no bytes, so nothing agrees
 
-    def agrees_with(self, other: _State) -> bool:
+    @property
+    def has_block(self) -> bool:
+        return self.written is not None and BLOCK in self.written
+
+    def agrees_with(self, other: SettingAt) -> bool:
         if not (self.held and other.held):
             return False
         if self.text == other.text:
@@ -179,7 +191,7 @@ class _OneFile:
         return {path: self.raw if path == _CONFIG else None for path in paths}
 
 
-def _state_at(root: Path, tree: fd.RepositoryTree) -> _State:
+def setting_at(root: Path, tree: fd.RepositoryTree) -> SettingAt:
     raw = tree.read_bytes([_CONFIG]).get(_CONFIG)
     try:
         config, unread = fd.read_mapping_at(root, tree, _CONFIG)
@@ -188,10 +200,10 @@ def _state_at(root: Path, tree: fd.RepositoryTree) -> _State:
         config, unread = {}, f"does not parse as YAML ({type(exc).__name__})"
     if unread is not None:
         fault = Fault("", f"{_CONFIG} {unread}.")
-        return _State(raw, None, faults=(fault,), held=raw is not None)
+        return SettingAt(raw, None, faults=(fault,), held=raw is not None)
     setting, faults = read_block(config)
     written = {key: value for key, value in config.items() if key == BLOCK or is_near_miss(key)}
-    return _State(raw, written, setting, faults, friction_delegate(config))
+    return SettingAt(raw, written, setting, faults, friction_delegate(config))
 
 
 # --- the roles (point 3) ---------------------------------------------------------------
@@ -199,7 +211,9 @@ def _state_at(root: Path, tree: fd.RepositoryTree) -> _State:
 _MANIFEST = "manifest.yaml"
 
 
-def _roles(root: Path, tree: CommitTree, tip: _State) -> tuple[Role | None, tuple[Role, ...]]:
+def _roles(
+    root: Path, tree: fd.RepositoryTree, tip: SettingAt
+) -> tuple[Role | None, tuple[Role, ...]]:
     """Who the tip's setting names, each with why it fills no role, where it fills none."""
     declared = tip.setting.declaration
     names = [name for name in (declared.delegate, *declared.merge_reviewers) if name is not None]
@@ -222,9 +236,19 @@ def _roles(root: Path, tree: CommitTree, tip: _State) -> tuple[Role | None, tupl
     return delegate, reviewers
 
 
-def _unfilled_at(root: Path, tree: CommitTree, names: Collection[str]) -> dict[str, str | None]:
+def _unfilled_at(
+    root: Path, tree: fd.RepositoryTree, names: Collection[str]
+) -> dict[str, str | None]:
     """Why each of `names` is no agent of the state `tree`, or `None` where it is one: the
     picker's answer in a stand-in root (ADR-087 point 2), by this project's own picker."""
+    with stand_in_root(tree) as stand_in:
+        return unfilled_in(stand_in, names, modules=root / ".pkit")
+
+
+@contextmanager
+def stand_in_root(tree: fd.RepositoryTree) -> Generator[Path]:
+    """A temporary folder that holds what the picker reads of the state `tree`. Raises
+    `NoAnswer` where none can be made."""
     wanted = [path for path in tree.files() if _in_stand_in(path)]
     try:
         with tempfile.TemporaryDirectory(prefix="pkit-delegation-") as folder:
@@ -233,7 +257,7 @@ def _unfilled_at(root: Path, tree: CommitTree, names: Collection[str]) -> dict[s
                 if raw is not None:
                     (stand_in / path).parent.mkdir(parents=True, exist_ok=True)
                     (stand_in / path).write_bytes(raw)
-            return unfilled_in(stand_in, names, modules=root / ".pkit")
+            yield stand_in
     except OSError as exc:
         raise NoAnswer(f"no stand-in root can be made: {exc}.") from exc
 
@@ -298,7 +322,7 @@ def _checkouts(started_in: Path) -> list[Path]:
     return list(dict.fromkeys([started, folder]))
 
 
-def _lowered_in(checkout: Path, tip: str, held: _State) -> Lowering | None:
+def _lowered_in(checkout: Path, tip: str, held: SettingAt) -> Lowering | None:
     """What the configuration in `checkout`'s working tree lowers, where it was changed
     there since the checkout's branch left the tip. Where that commit cannot be told, the
     block counts as changed unless it is the one the tip holds."""
@@ -308,24 +332,24 @@ def _lowered_in(checkout: Path, tip: str, held: _State) -> Lowering | None:
     left = _left_at(checkout, tip)
     if left is not None:
         with CommitTree(checkout, left) as tree:
-            if now.agrees_with(_state_at(checkout, tree)):
+            if now.agrees_with(setting_at(checkout, tree)):
                 return None
     return Lowering(CHECKOUT, now.setting, checkout.as_posix(), now.faults)
 
 
-def _in_working_tree(checkout: Path) -> _State:
+def _in_working_tree(checkout: Path) -> SettingAt:
     try:
         raw = (checkout / PROJECT_CONFIG_RELPATH).read_bytes()
     except (FileNotFoundError, NotADirectoryError):
         # A checkout that is gone holds nothing that can be read; one without the file
         # holds no block.
         if checkout.is_dir():
-            return _State(None, {})
-        return _State(None, None, faults=(Fault("", f"{checkout} is not there."),), held=False)
+            return SettingAt(None, {})
+        return SettingAt(None, None, faults=(Fault("", f"{checkout} is not there."),), held=False)
     except OSError as exc:
         why = f"{_CONFIG} cannot be read ({exc.strerror or exc})."
-        return _State(None, None, faults=(Fault("", why),), held=False)
-    return _state_at(checkout, _OneFile(raw))
+        return SettingAt(None, None, faults=(Fault("", why),), held=False)
+    return setting_at(checkout, _OneFile(raw))
 
 
 def _left_at(checkout: Path, tip: str) -> str | None:

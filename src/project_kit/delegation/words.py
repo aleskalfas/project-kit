@@ -13,6 +13,7 @@ from typing import Any, cast
 
 from project_kit.clone_files import read_json, write_json
 from project_kit.decisions_landing import NoAnswer
+from project_kit.delegation import levels
 from project_kit.delegation.reading import Reading, said
 from project_kit.delegation.setting import Level, Stops
 from project_kit.friction_check import printable
@@ -20,7 +21,7 @@ from project_kit.project_config import PROJECT_CONFIG_RELPATH
 from project_kit.workspace_usage import common_dir
 
 #: Raised by hand when the wording changes what it says, never for a mended phrase.
-WORDS_VERSION = 1
+WORDS_VERSION = 2
 
 #: The version of the document, as `levels.SCHEMA_VERSION` is.
 SCHEMA_VERSION = 1
@@ -60,10 +61,13 @@ class _Stated:
     delegate: str | None
     merge_reviewers: tuple[str, ...]
     merge_publishes: bool | tuple[str, ...] | None
+    untold: tuple[str, ...]  # what a merge needs told and is not, at land (`_UNTOLD`)
 
     @classmethod
     def of(cls, reading: Reading) -> _Stated:
         setting = reading.setting
+        lands = Level.LAND in (setting.level, *(area.level for area in setting.areas))
+        told = {"tests": setting.tests, "packages": setting.packages}
         return cls(
             setting.level,
             setting.stops,
@@ -71,6 +75,7 @@ class _Stated:
             reading.deciding_delegate,
             reading.deciding_reviewers,
             setting.declaration.merge_publishes,
+            tuple(key for key, value in told.items() if lands and value is None),
         )
 
     @property
@@ -82,6 +87,7 @@ class _Stated:
             "delegate": self.delegate,
             "merge_reviewers": list(self.merge_reviewers),
             "merge_publishes": self.merge_publishes,
+            "untold": list(self.untold),
         }
         digest = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
         return f"{WORDS_VERSION}:{digest}"
@@ -90,11 +96,13 @@ class _Stated:
     def highest(self) -> Level:
         return max([self.level, *(level for _name, _paths, level in self.areas)])
 
-    @property
-    def hands_on(self) -> bool:
-        """Whether anything is decided in the person's place. No merge is, until the signs
-        that hold one are read (project-kit#4196)."""
-        return self.highest >= Level.ANSWER and self.delegate is not None
+
+def _hands_on(stated: _Stated, reading: Reading) -> bool:
+    """Whether anything is decided in the person's place: an answer, or a merge that no
+    change holds."""
+    answers = stated.highest >= Level.ANSWER and stated.delegate is not None
+    merges = stated.highest == Level.LAND and reading.shared
+    return answers or (merges and not levels.setting_reasons(reading))
 
 
 def _words(stated: _Stated, reading: Reading) -> tuple[str, ...]:
@@ -139,8 +147,8 @@ def _merges(stated: _Stated) -> list[str]:
     lines = [
         "At the level land a change is meant to merge without asking you, once its checks pass "
         + (f"and {reviewers} approve it." if reviewers else "and the merge reviewers approve it."),
-        "No merge is handed on yet, since this backbone cannot read what in a change must wait "
-        "for you.",
+        "It merges so only through a component of the project that merges on this setting, and "
+        "only where nothing found in the change must wait for you. What cannot be read waits.",
         _STOPS[stated.stops],
         "At every step these wait for you: this setting, which branch is the default one, a "
         "release, a consent, a decision or a rule, and code from outside the project.",
@@ -157,8 +165,17 @@ def _merges(stated: _Stated) -> list[str]:
             "The setting does not say that merges neither release nor publish, so no merge is "
             "handed on."
         )
+    if stated.untold:
+        untold = " or ".join(_UNTOLD[key] for key in stated.untold)
+        lines.append(f"The setting does not say {untold}, so no merge is handed on.")
     return lines
 
+
+#: What a merge needs the setting to tell, by the setting's key.
+_UNTOLD: Mapping[str, str] = {
+    "tests": "where the project's tests lie",
+    "packages": "which files name its packages",
+}
 
 _STOPS: Mapping[Stops, str] = {
     Stops.FULL: (
@@ -197,8 +214,9 @@ def show(started_in: Path, reading: Reading) -> Shown:
         raise NoAnswer(f"{started_in} is in no git repository, so no clone can hold the mark.")
     mark = common / MARK
     if _marked(mark) == version:
-        why = None if stated.hands_on else "the setting hands nothing on"
-        return Shown(words, version, True, stated.hands_on, why, mark)
+        decides = _hands_on(stated, reading)
+        why = None if decides else "the setting hands nothing on"
+        return Shown(words, version, True, decides, why, mark)
     try:
         write_json(mark, {"schema_version": MARK_VERSION, "words": version})
     except OSError as exc:

@@ -82,7 +82,8 @@ def levels_command(
 
     For each PATH, a file from the project's root: its level, and whether the delegate
     decides an answer on it that no change owes. For a change, named by --base and --head:
-    whether its merge is handed on, and each reason it is not.
+    whether its merge is handed on, each reason it is not, and each sign found in it that
+    waits for a person or, with the stops at off, is marked for the report.
 
     The setting is read at the default branch's tip, never from a change, and any fault in
     it reads ask. This command fetches nothing.
