@@ -94,7 +94,7 @@ _AMISS = """(held, pressed, least) => {
   const laid = what => [...document.querySelectorAll(what)].filter(e => e.getClientRects().length);
   const named = each => `${each.localName}.${each.className.baseVal ?? each.className}`;
   const wide = document.documentElement.clientWidth;
-  const past = laid(held).filter(each => !each.closest('.scroll *'))
+  const past = laid(held).filter(each => !each.closest('.places-scroll *'))
     .filter(each => {
       const { left, right } = each.getBoundingClientRect(); return left < -1 || right > wide + 1; })
     .map(each => `${named(each)} reaches past the window`);
@@ -103,8 +103,10 @@ _AMISS = """(held, pressed, least) => {
     const more = after.position === 'absolute' ? after : { width: 0, height: 0 };
     return [Math.max(box.width, parseFloat(more.width)), Math.max(box.height, parseFloat(more.height))];
   };
-  const sentence = each => each.localName === 'a' && getComputedStyle(each).display === 'inline'
-    && each.parentElement.textContent.trim() !== each.textContent.trim();
+  const inline = each => each.nodeType === Node.TEXT_NODE
+    || each.nodeType === Node.ELEMENT_NODE && getComputedStyle(each).display.startsWith('inline');
+  const sentence = each => each.localName === 'a' && inline(each) && [...each.parentElement.childNodes]
+    .some(other => other !== each && inline(other) && other.textContent.trim());
   const small = laid(pressed).filter(each => !sentence(each)).flatMap(each => {
     const [across, down] = room(each);
     const enough = each.closest('.picture-numbers-place') ? 34 : least;

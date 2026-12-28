@@ -3,15 +3,16 @@ with a colour of its own, and with its name in words wherever it stands; and the
 alone, made by a tap and with no script. What belongs to one model carries its look and stands in
 what `alone` holds, so that the choice of another leaves it out. The style that follows the choice
 is made here, and each name in it begins with the page's, `places` (ADR-128 point 5). The colours
-are those of `models.css`; after its last one they start again."""
+are those of `pages/places.css`; after its last one they start again."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from _lib import page_base
 from _lib.field_models import FieldModels, Model
-from _lib.page_text import line, text
+from _lib.page_text import line
 
 #: How many colours the style holds.
 _TINTS = 8
@@ -36,7 +37,7 @@ class Compared:
     @property
     def look(self) -> str:
         """The names what belongs to it has in the style."""
-        return f"places-of {_one(self)} tint-{(self.number - 1) % _TINTS + 1}"
+        return f"places-of {_one(self)} places-tint-{(self.number - 1) % _TINTS + 1}"
 
 
 def of(models: FieldModels) -> tuple[Compared, ...]:
@@ -51,8 +52,8 @@ def shared(several: Iterable[Compared]) -> str:
 
 def named(each: Compared) -> str:
     """The name of the model, in its colour, leading to all that is known of it."""
-    name = line(each.model.name)
-    return f'<p class="name"><a href="#{text(each.id)}" dir="auto">{name}</a></p>'
+    way = page_base.way(f"#{each.id}", line(each.model.name), as_held=True)
+    return f'<p class="places-name">{way}</p>'
 
 
 def alone(compared: Sequence[Compared], held: Sequence[str]) -> list[str]:
@@ -71,7 +72,8 @@ def alone(compared: Sequence[Compared], held: Sequence[str]) -> list[str]:
     )
     return [
         chosen,
-        f'<div class="places-choose"><p>One model alone, or all of them:</p>{labels}</div>',
+        '<div class="places-choose"><p class="places-choose-says">One model alone, or all of them:'
+        f"</p>{labels}</div>",
         *(
             f'<label class="places-chosen {_one(each)}" for="{_EVERY}">Only '
             f"<bdi>{line(each.model.name)}</bdi>. <u>Show all models</u></label>"

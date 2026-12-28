@@ -104,9 +104,11 @@ def notice(words: str, look: str) -> str:
     return f'<p class="base-notice {look}" dir="auto">{words}</p>'
 
 
-def way(address: str, words: str) -> str:
-    """A link alone on its line."""
-    return f'<a class="base-way" href="{escape(address)}" dir="auto">{words}</a>'
+def way(address: str, words: str, *, as_held: bool = False) -> str:
+    """A link alone on its line. Where it is `as_held`, as in a heading, what holds it gives its
+    letters their size and colour."""
+    look = "base-way base-way-as-held" if as_held else "base-way"
+    return f'<a class="{look}" href="{escape(address)}" dir="auto">{words}</a>'
 
 
 def listed(entries: Iterable[str], look: str) -> str:

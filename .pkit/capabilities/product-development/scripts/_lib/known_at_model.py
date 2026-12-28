@@ -29,17 +29,17 @@ def whose(related: Sequence[Related]) -> str:
     if not related:
         return ""
     said = field_models.known_of(related, lambda each: f"<bdi>{text(each.name)}</bdi>")
-    return f'<span class="tied">{capital(said)}</span>'
+    return f'<span class="places-tied">{capital(said)}</span>'
 
 
 def smalls(shown: Iterable[Through[Shown]], pictures: Mapping[str, Placed]) -> str:
     """The pictures `shown`, small, each that comes across a tie with whose it is; empty where there
     is none."""
-    lines = "".join(
-        place_pictures.small(pictures[one.what.picture], one.what, whose(one.whose))
+    lines = [
+        place_pictures.small(pictures[one.what.picture], one.what, whose(one.whose), less=True)
         for one in shown
-    )
-    return f'<ul class="smalls">{lines}</ul>' if lines else ""
+    ]
+    return page_base.listed(lines, page_base.ROOM) if lines else ""
 
 
 def nothing_applies(parts: Iterable[PartAt]) -> str:
@@ -57,7 +57,7 @@ def not_applying(parts: Iterable[PartAt]) -> tuple[str, ...]:
 
 def gaps(missing: Iterable[Missing], does_not_apply: Sequence[str] = ()) -> str:
     """Why nothing is said of the model itself, each reason once with the parts it holds for, those
-    of one thing alone."""
+    of one thing alone; empty where none is given."""
     by_reason: dict[str, list[str]] = {}
     for each in missing:
         what = field_places.SAID[each.part] if each.part is not None else "the whole piece"
@@ -65,10 +65,11 @@ def gaps(missing: Iterable[Missing], does_not_apply: Sequence[str] = ()) -> str:
     if does_not_apply:
         reason = field_places.MARKS[field_places.DOES_NOT_APPLY]
         by_reason[reason] = [field_places.SAID[key] for key in does_not_apply]
-    return "".join(
-        f'<p class="lacks">{statement_markup.mark(reason, "span")} {", ".join(parts)}</p>'
+    lacks = "".join(
+        f'<p class="places-lacks">{statement_markup.mark(reason, "span")} {", ".join(parts)}</p>'
         for reason, parts in by_reason.items()
     )
+    return f'<div class="places-gaps">{lacks}</div>' if lacks else ""
 
 
 def _is_said(part: PartAt) -> bool:

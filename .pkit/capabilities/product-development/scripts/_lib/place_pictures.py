@@ -73,19 +73,21 @@ def style(pictures: Iterable[Placed]) -> str:
     )
 
 
-def small(picture: Placed, shown: Shown, whose: str = "") -> str:
+def small(picture: Placed, shown: Shown, whose: str = "", *, less: bool = False) -> str:
     """The picture small beside a used thing, with what the agent that looked named in it that is
-    that thing, as `shown` says, and the markup that says `whose` it is, where that needs saying."""
+    that thing, as `shown` says, and the markup that says `whose` it is, where that needs saying. It
+    takes `less` room where models stand beside one another."""
     there = picture.kept is not None and picture.kept.file is not None
     image = (
-        f'<span class="thumb {_look(picture)}"></span>'
+        f'<span class="places-thumb {_look(picture)}"></span>'
         if there
-        else '<span class="thumb none">Not shown</span>'
+        else '<span class="places-thumb places-thumb-none">Not shown</span>'
     )
+    look = "places-small places-small-less" if less else "places-small"
     return (
-        f'<li><a class="small" href="#{text(picture.id)}">{image}<span class="about">'
-        f'<b dir="auto">See {text(picture.title)}</b>'
-        f"{_named_there(picture, shown)}{_warned(picture)}{whose}</span></a></li>"
+        f'<a class="{look}" href="#{text(picture.id)}">{image}<span class="places-small-says">'
+        f'<b class="places-small-title" dir="auto">See {text(picture.title)}</b>'
+        f"{_named_there(picture, shown)}{_warned(picture)}{whose}</span></a>"
     )
 
 
@@ -94,12 +96,13 @@ def whole(picture: Placed, shown: Shown, what: str, whose: str = "") -> str:
     says, and whose the picture is, folded away."""
     kept = picture.kept
     if kept is None or kept.file is None:
-        image = f'<span class="gone">Not shown: {text(picture_frame.why_not_shown(kept))}</span>'
+        why = text(picture_frame.why_not_shown(kept))
+        image = f'<span class="places-figure-gone">Not shown: {why}</span>'
     else:
         ratio = f"{kept.file.width}/{kept.file.height}"
         image = (
-            f'<span class="whole {_look(picture)}" role="img" aria-label="{text(picture.title)}" '
-            f'style="--ratio:{ratio}"></span>'
+            f'<span class="places-whole {_look(picture)}" role="img" '
+            f'aria-label="{text(picture.title)}" style="--places-ratio:{ratio}"></span>'
         )
     rights = (
         page_base.fold("About this picture", page_base.facts(_rights(kept)))
@@ -107,7 +110,8 @@ def whole(picture: Placed, shown: Shown, what: str, whose: str = "") -> str:
         else ""
     )
     return (
-        f'<figure class="shows"><a href="#{text(picture.id)}">{image}</a><figcaption>'
+        f'<figure class="places-figure"><a class="places-figure-way" href="#{text(picture.id)}">'
+        f'{image}</a><figcaption class="places-figure-says">'
         f'<b dir="auto">{line(what)}</b><span dir="auto">{text(picture.title)}</span>'
         f"{_named_there(picture, shown)}{_warned(picture)}{whose}{rights}</figcaption></figure>"
     )

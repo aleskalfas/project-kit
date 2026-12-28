@@ -1,0 +1,17 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  All of the page of a product's field places, "How it worked in real life",
+  now stands on the shared base (#4222, ADR-128), and a real browser holds it
+  to a phone's window, upright and sideways. Every word on it stays. On a
+  phone, all a finger taps on it is now 44 pixels high and wide: the names at
+  the edges of the table, the choice of one model, the ways to each view, the
+  things a step names, and links in headings and lists. In a window narrower
+  than 900 pixels, such as a phone's held sideways, the models, the things and
+  the pictures stand one under another. A model's name above what is known of
+  it is underlined, as in the table, and small spaces change. Its two
+  styles, `places.css` and `models.css` in `pictures/`, are now one,
+  `pages/places.css`, and an upgrade removes the old files an earlier candidate
+  may have left. Build a page again to see it so.

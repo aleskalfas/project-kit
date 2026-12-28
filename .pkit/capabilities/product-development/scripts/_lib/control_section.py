@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from _lib import (
+    comparison_board,
     comparison_table,
     field_places,
     models_beside,
@@ -34,13 +35,12 @@ def of(control: Control, compared: Sequence[Compared], pictures: Mapping[str, Pl
         _piece(number, each, control, compared, pictures)
         for number, each in enumerate(control.pieces, 1)
     )
-    return (
-        f'<section class="board control" id="{text(comparison_table.anchor(control))}">'
-        f'<h3 dir="auto">{line(whole.thing.name)}</h3>{_kept_at(whole)}'
-        f"{thing_markup.names(whole.thing)}"
-        f"<h4>{line(field_places.SAID[_PURPOSE])}</h4>{told}{_together(control)}{pieces}"
-        f"{_whole(control, compared, pictures)}"
-        f"{of_no_compared_model.told(control, pictures)}</section>"
+    under = f"{_kept_at(whole)}{thing_markup.names(whole.thing)}"
+    return comparison_board.of(
+        comparison_table.anchor(control),
+        f"{comparison_board.top(whole.thing.name, under)}"
+        f"{comparison_board.head(field_places.SAID[_PURPOSE])}{told}{_together(control)}{pieces}"
+        f"{_whole(control, compared, pictures)}{of_no_compared_model.told(control, pictures)}",
     )
 
 
@@ -55,7 +55,7 @@ def _together(control: Control) -> str:
     if not control.pieces:
         return ""
     told = thing_markup.together(control.whole.thing, control.written_since)
-    return f"<h4>{line(field_places.SAID[field_places.WORKED_TOGETHER])}</h4>{told}"
+    return f"{comparison_board.head(field_places.SAID[field_places.WORKED_TOGETHER])}{told}"
 
 
 def _piece(
@@ -67,7 +67,7 @@ def _piece(
 ) -> str:
     found = piece.found
     name = line(piece.named.name or piece.named.id)
-    head = f'<h4 class="part">{number}. <bdi>{name}</bdi></h4>'
+    head = comparison_board.part(f"{number}. <bdi>{name}</bdi>")
     if found is None or piece.gone is not None:
         why = (
             "It was set aside, and this control still names it. What it said was found wrong or "
@@ -75,10 +75,11 @@ def _piece(
             if piece.gone == SET_ASIDE
             else "The product does not hold it, so nothing is known of it."
         )
-        return f'<div class="piece">{head}{page_base.warning(why)}</div>'
+        return f'<div class="places-piece">{head}{page_base.warning(why)}</div>'
     elsewhere = _kept_at(found) if found.place.id != control.whole.place.id else ""
     return (
-        f'<div class="piece">{head}{elsewhere}{thing_markup.names(found.thing)}{_general(found)}'
+        f'<div class="places-piece">{head}{elsewhere}{thing_markup.names(found.thing)}'
+        f"{_general(found)}"
         f"{_beside(found, control, compared, pictures, field_places.THING_PARTS)}</div>"
     )
 
@@ -111,7 +112,7 @@ def _whole(control: Control, compared: Sequence[Compared], pictures: Mapping[str
             if key == field_places.WENT_WRONG or (key != _PURPOSE and each.part.written)
         ]
     beside = _beside(whole, control, compared, pictures, keys)
-    return f'<div class="piece"><h4 class="part">{head}</h4>{beside}</div>'
+    return f'<div class="places-piece">{comparison_board.part(head)}{beside}</div>'
 
 
 def _beside(

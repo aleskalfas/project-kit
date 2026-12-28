@@ -81,3 +81,27 @@ def test_the_modules_the_base_of_the_pages_took_in_are_removed_where_they_are_th
 
         left = {each.name for each in lib.iterdir()}
         assert left == {"page_base.py", *(old if theirs else ())}
+
+
+@pytest.mark.parametrize("theirs", [False, True])
+def test_the_old_styles_of_the_page_of_field_places_are_removed_where_they_are_the_capabilitys(
+    tmp_path: Path, theirs: bool
+) -> None:
+    folder = tmp_path / ".pkit/capabilities/product-development/pictures"
+    folder.mkdir(parents=True)
+    old = {
+        "places.css": ".steps>li::before{content:counter(step);position:absolute}\n",
+        "models.css": "\n/* The two views of a field's models: each control across them, and each "
+        "with all its controls. */\n",
+    }
+    for name, held in old.items():
+        (folder / name).write_text("/* another's */\n" if theirs else held, encoding="utf-8")
+    (folder / "limits.yaml").write_text("# the capability's\n", encoding="utf-8")
+
+    for _ in range(2):
+        upgraded(tmp_path, "0.2.0/005-the-page-of-real-life-moves-its-styles.sh")
+
+        assert {each.name for each in folder.iterdir()} == {
+            "limits.yaml",
+            *(old if theirs else ()),
+        }

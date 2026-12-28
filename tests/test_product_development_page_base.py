@@ -17,7 +17,7 @@ import pytest
 
 from tests import product_development_world as pd
 from tests.in_process import load
-from tests.product_development_pages import WINDOWS, amiss
+from tests.product_development_pages import PRESSED, WINDOWS, amiss
 from tests.product_development_pages import pages as build
 from tests.test_product_development_browser import shared_browser_in
 
@@ -285,9 +285,10 @@ def shared(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
 
 @pytest.mark.parametrize("window", WINDOWS.values(), ids=WINDOWS)
 @pytest.mark.parametrize("name", PAGES)
-def test_nothing_runs_off_the_side_and_a_finger_has_room_on_all_that_is_shared(
+def test_nothing_runs_off_the_side_and_a_finger_has_room_on_all_that_has_moved(
     pages: dict[str, str], shared: Any, name: str, window: Any
 ) -> None:
     """Until a page's own style has moved, what is its own is asked for no room for a finger."""
-    pressed = "summary, a[class^='base-'], :is(a, label)[class^='picture-numbers-']"
+    of_the_blocks = "summary, a[class^='base-'], :is(a, label)[class^='picture-numbers-']"
+    pressed = PRESSED if name in OWN else of_the_blocks
     assert amiss(shared, pages[name], window, pressed) == []

@@ -96,8 +96,9 @@ def _group(
     if not (said or marks or figures or above):
         return ""
     lines = page_base.facts([said, marks]) if said or marks else ""
-    shown = f'<div class="gallery">{figures}</div>' if figures else ""
-    return f'<div class="places-apart"><h4>{group.head}</h4>{above}{lines}{shown}</div>'
+    shown = f'<div class="places-gallery">{figures}</div>' if figures else ""
+    head = f'<h4 class="places-apart-head">{group.head}</h4>'
+    return f'<div class="places-apart">{head}{above}{lines}{shown}</div>'
 
 
 def _marks(things: Sequence[ThingCompared]) -> str:

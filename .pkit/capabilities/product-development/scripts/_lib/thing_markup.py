@@ -5,7 +5,7 @@ on that was written anew since."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from _lib import field_places, page_base, statement_markup
 from _lib.field_comparison import WrittenSince
@@ -27,32 +27,35 @@ def names(thing: UsedThing) -> str:
         for each in thing.other_names
     )
     return (
-        f'<div class="also"><p>Also called: {said}</p>'
+        f'<div class="places-also"><p>Also called: {said}</p>'
         f"{page_base.fold('Where these names are from', whence)}</div>"
     )
+
+
+def steps(told: Iterable[str]) -> str:
+    """What was done step by step, each with its number."""
+    lines = "".join(f'<li class="places-step">{each}</li>' for each in told)
+    return f'<ol class="places-steps">{lines}</ol>'
 
 
 def made_of(pieces: Sequence[Mention], names: Mapping[str, str]) -> str:
     """What a thing was made of, each piece leading to its card, in the order they worked. `names`
     holds the name of each used thing on the page, by its id."""
     said = "".join(
-        f'<li><a href="#{text(each.id)}" dir="auto">{line(names[each.id])}</a></li>'
+        f"<li>{page_base.way(f'#{each.id}', line(names[each.id]))}</li>"
         if each.id in names
         else f'<li dir="auto">{line(each.name or each.id)}, {_gone(each)}</li>'
         for each in pieces
     )
-    return f'<ol class="made-of">{said}</ol>'
+    return f'<ol class="places-made-of">{said}</ol>'
 
 
 def together(thing: UsedThing, since: Sequence[WrittenSince]) -> str:
     """How the pieces of the thing worked together, and what of it was written anew `since`."""
     if not thing.worked_together:
         return statement_markup.mark(field_places.NOT_WRITTEN)
-    steps = "".join(f'<li><p dir="auto">{line(each)}</p></li>' for each in thing.worked_together)
-    return (
-        f'<div class="together"><ol class="steps">{steps}</ol>{page_base.note(_GUIDES)}'
-        f"{_anew(since)}</div>"
-    )
+    told = steps(f'<p dir="auto">{line(each)}</p>' for each in thing.worked_together)
+    return f'<div class="places-together">{told}{page_base.note(_GUIDES)}{_anew(since)}</div>'
 
 
 def _whose(name: OtherName) -> str:

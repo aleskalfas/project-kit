@@ -20,7 +20,7 @@ from _lib.record_lines import count
 #: What the page is called, for any product, and what it says of itself.
 _TITLE = "How it worked in real life"
 _WHAT = "The real {} your product draws on, put together from your research reports."
-_BACK = f'<div class="up">{page_base.way("#places", "Back to the places")}</div>'
+_BACK = f'<div class="places-after">{page_base.way("#places", "Back to the places")}</div>'
 _FOLDED = "What the marks say, and whose words these are"
 _ABOUT = (
     "<b>Not found:</b> no passage kept for the product says it.",
@@ -79,7 +79,7 @@ def of(
         *_pictures(list(pictures.values())),
         *_set_aside(places, names),
     ]
-    looks = page_base.look("pictures/places.css") + comparison_views.style(comparison)
+    looks = page_base.look("pages/places.css") + comparison_views.style(comparison)
     style = looks + place_pictures.style(pictures.values())
     return page_base.shows(title, header, main, style)
 
@@ -96,11 +96,11 @@ def _listed(places: Sequence[FieldPlace], pictures: int) -> str:
     if not lines:
         return '<p id="places">No field place is in use.</p>'
     led = "".join(
-        f'<li><a href="#{text(where)}"><b dir="auto">{name}</b>'
+        f'<li><a class="places-jump-way" href="#{text(where)}"><b dir="auto">{name}</b>'
         f"{page_base.note(beside, 'span')}</a></li>"
         for where, name, beside in lines
     )
-    return f'<nav id="places" aria-label="The places"><ul class="jump">{led}</ul></nav>'
+    return f'<nav id="places" aria-label="The places"><ul class="places-jump">{led}</ul></nav>'
 
 
 def _pictures(pictures: Sequence[place_pictures.Placed]) -> list[str]:
@@ -108,8 +108,8 @@ def _pictures(pictures: Sequence[place_pictures.Placed]) -> list[str]:
         return []
     cards = "\n".join(place_pictures.card(each) for each in pictures)
     return [
-        f'<section id="pictures">\n<h2>The pictures</h2>\n<div class="cards">{cards}</div>\n'
-        "</section>",
+        '<section class="places-section" id="pictures">\n<header class="places-section-head">'
+        f'<h2>The pictures</h2></header>\n<div class="places-cards">{cards}</div>\n</section>',
         _BACK,
     ]
 
@@ -124,6 +124,5 @@ def _set_aside(places: Sequence[FieldPlace], names: Mapping[str, str]) -> list[s
     if not aside:
         return []
     many = count(len(aside), "place set aside", "places set aside")
-    return [
-        f'<div class="past">{page_base.fold(many, page_base.listed(aside, page_base.LINES))}</div>'
-    ]
+    held = page_base.fold(many, page_base.listed(aside, page_base.LINES))
+    return [f'<div class="places-after">{held}</div>']

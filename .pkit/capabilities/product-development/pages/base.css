@@ -42,8 +42,10 @@ summary{cursor:pointer}
 .base-notice-doubt{border-color:var(--base-doubt)}
 .base-notice-warn{border-color:var(--base-warn);color:var(--base-warn)}
 
-/* A link alone on its line: `way`. <a class="base-way"> */
+/* A link alone on its line: `way`. <a class="base-way">, or <a class="base-way base-way-as-held">
+   where what holds it gives the size and the colour of its letters. */
 .base-way{display:block;width:fit-content;min-width:44px;max-width:100%;padding:var(--base-press-room) 0;font-size:15px;line-height:1.45}
+.base-way-as-held{color:inherit;font-size:inherit}
 
 /* A list: `listed`.
    <ul class="base-list base-list-dots"><li class="base-list-entry"></li></ul> */

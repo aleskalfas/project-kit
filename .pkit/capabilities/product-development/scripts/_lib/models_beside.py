@@ -31,10 +31,10 @@ def of(
     unknown: list[Compared] = []
     for each in compared:
         if held := _cell(thing, control, each, pictures, keys, whole_at):
-            cells += f'<div class="cell {each.look}">{named(each)}{held}</div>'
+            cells += f'<div class="places-cell {each.look}">{named(each)}{held}</div>'
         else:
             unknown.append(each)
-    beside = f'<div class="cells">{cells}</div>' if cells else ""
+    beside = f'<div class="places-cells">{cells}</div>' if cells else ""
     return beside + _nothing(thing, control, unknown, keys)
 
 
@@ -110,16 +110,15 @@ def _nothing(
         f'<span class="{each.look}"><bdi>{line(each.model.name)}</bdi></span>' for each in unknown
     )
     why = [
-        f'<div class="{each.look}">{named(each)}'
+        f'<div class="places-why {each.look}">{named(each)}'
         f"{known_at_model.gaps(_missing(thing, control, each), known_at_model.not_applying(parts))}"
         "</div>"
         for each in unknown
         for parts in [thing.parts_at(each.id, keys)]
     ]
-    opened = f'<div class="why">{"".join(why)}</div>'
     return (
-        f'<div class="nothing {compared_models.shared(unknown)}">'
-        f"{page_base.fold(f'Nothing known yet: {names}', opened, quiet=True)}</div>"
+        f'<div class="places-nothing {compared_models.shared(unknown)}">'
+        f"{page_base.fold(f'Nothing known yet: {names}', ''.join(why), quiet=True)}</div>"
     )
 
 
