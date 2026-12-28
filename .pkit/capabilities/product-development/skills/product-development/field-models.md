@@ -28,7 +28,7 @@ Models first, then the places, then each control, then the pictures, then the pa
 
 ## 1. The models, and how they belong together
 
-Go through the reports that bear on it, and list each model a source names, in the passage or in its page's title. A name that only a finding gives is a question, not a model. Each is one of four:
+Go through the reports that bear on it, and list each model a source names, in the passage or in its page's title, and each that the caption or the page of a kept picture names, which `pkit product show <report>` gives. A name that only a finding gives is a question, not a model. Each is one of four:
 
 | In the talk | `kind` |
 |---|---|
@@ -145,7 +145,8 @@ A picture reaches a control on the page through two things you ask the person: t
    pkit product research state-models <report> --shows <code> <model> caption|page|plate|person --not-said <code>
    ```
 
-   A picture that shows two models gets `--shows` once for each. It takes no picture into the project: that stays the second yes of `research.md`, step 9.
+   A picture that shows two models gets `--shows` once for each. A model the list lacks goes into the list first, as step 1 says, and need not be compared. This takes no picture into the project: that stays the second yes of `research.md`, step 9.
+5. **Say where each will stand:** at its piece, beside its model. One of a model they do not compare, or of none that is said, stands at the end of the control.
 
 ## 5. Send or open the page
 
