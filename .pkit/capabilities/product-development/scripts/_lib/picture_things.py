@@ -66,6 +66,12 @@ def of(description: Mapping[str, Any]) -> tuple[Thing, ...]:
     )
 
 
+def called(name: str) -> str:
+    """The name of a thing as all that tells of it writes it, from the `name` a file holds. So the
+    name a person copies from the page is the description's, though an earlier one opens small."""
+    return capital(one_line(name))
+
+
 def told(things: Iterable[Thing], *, numbered: bool) -> str:
     """The `things` in one line, each with how the agent knows it and how sure it is, and after its
     number where they are `numbered`."""
@@ -84,5 +90,5 @@ def _thing(thing: Mapping[str, Any], number: int | None = None) -> Thing:
     known, sure, points = thing[form.KNOWN], thing[form.SURE], thing.get(form.AT) or ()
     if known not in _KNOWN or sure not in _SURE or not all(map(form.is_point, points)):
         raise ValueError(f"{known}, {sure}, {points}")
-    name = capital(one_line(thing[form.NAME]))
-    return Thing(name, known, sure, tuple((across, down) for across, down in points), number)
+    places = tuple((across, down) for across, down in points)
+    return Thing(called(thing[form.NAME]), known, sure, places, number)

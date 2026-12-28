@@ -138,6 +138,14 @@ def test_the_check_names_each_thing_a_place_names_that_is_not_there(
     assert errors(here) == [(label, f"{PLACE_FILE}#{pointer}")]
 
 
+def test_a_thing_may_be_named_as_the_page_of_its_picture_tells_it(here: World) -> None:
+    held = here.read(f"{FOLDER}/notes/{REPORT}.pictures.yaml")
+    assert held["pictures"][0]["description"]["things"][0]["name"] == "brewing lever"
+    assert "Brewing lever" in ok(here, "show", REPORT)
+    lay(here, _put(data(), "/used-things/0/field-pictures/0/things/0", "Brewing lever"))
+    assert errors(here) == []
+
+
 def test_a_place_whose_products_evidence_file_is_gone_is_an_error_at_each_source(
     here: World,
 ) -> None:
