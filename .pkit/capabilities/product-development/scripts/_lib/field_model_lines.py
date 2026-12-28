@@ -26,7 +26,9 @@ def product_lines(models: FieldModels, indent: str) -> list[str]:
     lines = [f"{indent}models of its field:"]
     for each in models.models:
         lines.append(f"{indent}  {listed(each)}")
-        lines += [f"{indent}    {_tie(models, tie)}" for tie in each.ties if tie.set_aside is None]
+        lines += [
+            f"{indent}    {tie_said(models, tie)}" for tie in each.ties if tie.set_aside is None
+        ]
     return lines
 
 
@@ -119,14 +121,15 @@ def status_lines(
 _UNASKED = "nobody was asked which model"
 
 
-def _tie(models: FieldModels, tie: Tie) -> str:
+def tie_said(models: FieldModels, tie: Tie) -> str:
+    """How prose says the tie `tie` of a model of `models`."""
     said = field_models.SAID_TIES.get(tie.tie, tie.tie)
     return f"{said} {called(models.mention(tie.to))}"
 
 
 def _tie_whole(models: FieldModels, tie: Tie) -> list[str]:
     return [
-        f"    {tie.number}. {_tie(models, tie)} ({tie.to}){_tie_aside(tie)}",
+        f"    {tie.number}. {tie_said(models, tie)} ({tie.to}){_tie_aside(tie)}",
         *(f"         {cited_line(source)}" for source in tie.sources),
         *given(tie.given, "       "),
     ]

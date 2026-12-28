@@ -38,6 +38,7 @@ from datetime import date, datetime
 
 from _lib import (
     acting,
+    drafts,
     field_place_document,
     field_place_draft_lines,
     field_place_drafts,
@@ -117,7 +118,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     named = ids.named(target)
     is_place = named is not None and named.kind == ids.FIELD_PLACE_NAMESPACE
     _slug_fits(slug, is_place=is_place)
-    handed = _handed(ctx)
+    handed = drafts.handed(ctx, field_place_drafts.COMMAND)
     document = field_place_document.read(handed)
     with numbering.locked(ctx.root):
         files = writes.Files(ctx.root, writes.for_writing(ctx.root))
@@ -160,17 +161,6 @@ def _slug_fits(slug: str | None, *, is_place: bool) -> None:
             f"`{slug}` is no slug: lower-case words of letters and digits, the first beginning "
             f"with a letter, joined by single hyphens, such as `baristas-side`"
         )
-
-
-def _handed(ctx: Context) -> str:
-    """The draft on standard input. Raises Refused where there is none."""
-    handed = "" if ctx.terminal else ctx.given()
-    if not handed.strip():
-        raise Refused(
-            "nothing is on standard input: hand the draft over there, as `pkit product place draft "
-            "--help` shows"
-        )
-    return handed
 
 
 def main() -> int:

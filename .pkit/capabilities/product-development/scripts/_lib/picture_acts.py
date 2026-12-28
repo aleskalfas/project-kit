@@ -1,7 +1,7 @@
 """What the commands share by which the person decides on a report's pictures (DEC-010 points 6 and
-7; DEC-013 point 3), taking them or a new description of them in, stating their rights and removing
-them: the report's record, read under the
-capability's lock; the pictures a command names, by their codes; the bytes of one as the look kept
+7; DEC-013 point 3; DEC-014 point 2), taking them or a new description of them in, stating their
+rights and the models they show, and removing them: the report's record, read under the capability's
+lock; the pictures a command names, by their codes; the bytes of one as the look kept
 it; and the record written again, with the report's Markdown copy where it differs, as one does that
 an earlier version of the capability wrote."""
 

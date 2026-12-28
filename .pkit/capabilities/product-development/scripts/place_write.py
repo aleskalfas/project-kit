@@ -36,6 +36,7 @@ from datetime import date, datetime
 
 from _lib import (
     acting,
+    drafts,
     field_place_document,
     field_place_draft_lines,
     field_place_drafts,
@@ -47,10 +48,10 @@ from _lib import (
     writes,
 )
 from _lib.acting import Context
-from _lib.field_place_drafts import Kept
+from _lib.drafts import Kept
 from _lib.field_place_writes import Planned
 from _lib.model import Holdings
-from _lib.writes import Files, Refused
+from _lib.writes import Files
 
 
 def parser() -> argparse.ArgumentParser:
@@ -76,8 +77,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         held = recording.held(files)
         planned = _planned(ctx, files, held, place_id, kept)
         shown = field_place_draft_lines.lines(planned)
-        if field_place_drafts.digest(shown) != kept.shown:
-            raise _shown_otherwise(place_id)
+        if drafts.digest(shown) != kept.shown:
+            raise drafts.shown_otherwise(place_id, field_place_drafts.COMMAND)
         whole = "\n".join(shown)
         acting.act(
             ctx,
@@ -103,16 +104,8 @@ def _planned(ctx: Context, files: Files, held: Holdings, place_id: str, kept: Ke
         assert named is not None and named.product is not None and slug is not None
         planned = field_place_writes.new(ctx, files, held, named.product, slug, document)
     if planned is None or planned.after.id != place_id:
-        raise _shown_otherwise(place_id)
+        raise drafts.shown_otherwise(place_id, field_place_drafts.COMMAND)
     return planned
-
-
-def _shown_otherwise(place_id: str) -> Refused:
-    return Refused(
-        f"the files changed since the draft of `{place_id}` was shown, so it would write something "
-        f"else than was shown: hand it to `pkit product place draft` again, which shows it as it "
-        f"now is"
-    )
 
 
 def main() -> int:

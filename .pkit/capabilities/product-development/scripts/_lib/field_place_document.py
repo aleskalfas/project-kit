@@ -23,9 +23,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, TypeVar
+from typing import Any
 
 from _lib import field_places, given_document, ids
+from _lib.draft_values import each_once as _each_once
+from _lib.draft_values import mapping as _mapping
+from _lib.draft_values import number as _number
+from _lib.draft_values import optional_list as _optional_list
+from _lib.draft_values import words as _words
 from _lib.plain_text import one_line
 from _lib.writes import Refused
 
@@ -46,8 +51,6 @@ ACCOUNT_PARTS = (
     field_places.RECEIVED,
     field_places.PASSED_ON,
 )
-
-T = TypeVar("T")
 
 
 @dataclass(frozen=True)
@@ -286,44 +289,6 @@ def _answer_part(value: object, at: str) -> AnswerPart:
     return AnswerPart(part, thing)
 
 
-# --- the values, each refused where it is another -----------------------------------------------
-
-
-def _mapping(value: object, keys: tuple[str, ...], at: str) -> Mapping[str, Any]:
-    named = ", ".join(f"`{key}`" for key in keys)
-    if not isinstance(value, Mapping):
-        raise Refused(f"{at} is no mapping of {named}")
-    unknown = [str(key) for key in value if key not in keys]
-    if unknown:
-        raise Refused(f"{at} holds `{unknown[0]}`, and only these may stand there: {named}")
-    return value
-
-
-def _optional_list(
-    data: Mapping[str, Any], key: str, read_one: Callable[[object, str], T], at: str = ""
-) -> tuple[T, ...]:
-    """Each entry of the list `data` holds under `key`, none where it leaves the key out."""
-    where = f"{at}, `{key}`" if at else f"`{key}`"
-    entries = data.get(key, [])
-    if not isinstance(entries, list) or (key in data and not entries):
-        raise Refused(f"{where} is no list of one or more entries")
-    return tuple(read_one(each, f"{where}, entry {index}") for index, each in enumerate(entries, 1))
-
-
-def _words(entry: Mapping[str, Any], key: str, at: str) -> str:
-    value = entry.get(key)
-    words = one_line(value) if isinstance(value, str) else ""
-    if not words:
-        raise Refused(f"{at} gives no words as `{key}`")
-    return words
-
-
-def _number(value: object, at: str) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-        raise Refused(f"{at}: `{value}` is no number, a whole one from 1")
-    return value
-
-
 def _named(value: object, at: str) -> str:
     """A used thing, by its id or its name."""
     if isinstance(value, str) and one_line(value):
@@ -332,9 +297,3 @@ def _named(value: object, at: str) -> str:
         f"{at}: `{value}` names no used thing: give its id, such as "
         f"`cafe--fp-001-baristas-side--ut-003`, or, at this place, its name"
     )
-
-
-def _each_once(numbers: list[int], what: str) -> None:
-    twice = sorted({each for each in numbers if numbers.count(each) > 1})
-    if twice:
-        raise Refused(f"the draft writes the {what} {twice[0]} twice: write it once")

@@ -6,7 +6,7 @@ another name and neither is out of date."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from _lib import field_models, field_pictures, ids, notes, project_pictures
@@ -32,6 +32,17 @@ SAID_FROM = {
     "person": "by the person's own knowledge",
 }
 
+#: What a picture shows, as its record keeps it: each model by its id with where that came from, or
+#: that none is said.
+Shows = str | Sequence[Mapping[str, str]]
+
+
+def saying(picture: Mapping[str, Any], shows: Shows, by: str, on: str) -> dict[str, Any]:
+    """`picture` with what it `shows`, by the word of `by` on the day `on`, in place of what was
+    said before."""
+    said = shows if isinstance(shows, str) else [dict(each) for each in shows]
+    return {**picture, MODELS: {SHOWS: said, BY: by, ON: on}}
+
 
 def named(picture: Mapping[str, Any]) -> list[str]:
     """The id of each model `picture` is said to show."""
@@ -46,19 +57,27 @@ def of(models: FieldModels, picture: Mapping[str, Any]) -> Of | None:
     return models.of(named(picture))
 
 
-def told(models: FieldModels, picture: Mapping[str, Any]) -> str | None:
-    """How prose says which models `picture` shows, each with where that came from, and on whose
-    word; None where there is nothing to ask."""
-    shown, kept = of(models, picture), as_mapping(picture.get(MODELS))
-    if shown is None or not shown.asked:
-        return shown.missing if shown is not None else None
+def shown(models: FieldModels, picture: Mapping[str, Any]) -> str | None:
+    """How prose says which models `picture` shows, each with where that came from; None where there
+    is nothing to ask."""
+    found = of(models, picture)
+    if found is None:
+        return None
     whence = [SAID_FROM.get(str(as_mapping(each).get(FROM)), "") for each in _shows(picture)]
     said = [
         f"{one_line(each.name or each.id)}, {where}"
-        for each, where in zip(shown.models, whence, strict=True)
+        for each, where in zip(found.models, whence, strict=True)
     ]
-    word = f"on the word of {one_line(str(kept.get(BY, '')))} on {kept.get(ON, '')}"
-    return f"{'; '.join(said) or shown.missing}, {word}"
+    return "; ".join(said) or found.missing
+
+
+def told(models: FieldModels, picture: Mapping[str, Any]) -> str | None:
+    """How prose says which models `picture` shows, each with where that came from, and on whose
+    word; None where there is nothing to ask."""
+    said, kept = shown(models, picture), as_mapping(picture.get(MODELS))
+    if said is None or not kept:
+        return said
+    return f"{said}, on the word of {one_line(str(kept.get(BY, '')))} on {kept.get(ON, '')}"
 
 
 def unasked(held: Holdings, models: FieldModels, product: str) -> dict[str, list[str]]:
@@ -70,8 +89,8 @@ def unasked(held: Holdings, models: FieldModels, product: str) -> dict[str, list
             read = ids.read_picture(picture.get(field_pictures.ID))
             if read is None or read.product != product or project_pictures.removal(picture):
                 continue
-            shown = of(models, picture)
-            if shown is not None and not shown.asked:
+            of_models = of(models, picture)
+            if of_models is not None and not of_models.asked:
                 found.setdefault(report_id, []).append(read.code)
     return found
 
