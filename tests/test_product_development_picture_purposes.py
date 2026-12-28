@@ -253,7 +253,9 @@ def test_two_reports_pictures_of_one_code_keep_their_numbers_apart(here: World) 
         copied = here.root / f"{FOLDER}/notes/{OTHER_REPORT}{suffix}"
         copied.write_text(text.replace(REPORT, OTHER_REPORT), encoding="utf-8")
     folder = here.root / PICTURES
-    shutil.copytree(folder, folder.with_name("steam-machines"))
+    shutil.copytree(
+        folder, folder.with_name("steam-machines"), ignore=shutil.ignore_patterns("__pycache__")
+    )
     place = here.read(f"{FOLDER}/{PLACE}.yaml")
     other = BAR.replace(REPORT, OTHER_REPORT)
     place["used-things"][0]["field-pictures"].append({"picture": other, "things": ["Drip tray"]})
