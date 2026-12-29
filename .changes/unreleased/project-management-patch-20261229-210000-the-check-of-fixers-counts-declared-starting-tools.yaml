@@ -1,0 +1,10 @@
+component: project-management
+kind: patch
+custom:
+  category: Changed
+body: >
+  The check of which agents may be fixers also counts each tool that the
+  Claude Code adapter's declaration names as starting an agent. An agent
+  granted such a tool is no fixer, as one granted `Agent` or `Task` already
+  is none. Where the backbone or the adapter names no such tool, the check
+  is as it was, so no newer backbone is needed (ADR-124).

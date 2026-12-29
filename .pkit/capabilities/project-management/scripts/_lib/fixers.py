@@ -27,8 +27,9 @@ the same functions:
     own entry, which the project can mend, and reported for a capability's.
   - an entry whose deployed agent claims paths (`owns`), lists no tools (the
     harness then grants it every tool), or holds a tool that changes existing
-    files or starts agents (`CHANGING_TOOLS`, `STARTING_TOOLS`). A tool that
-    writes new files stays, for its workspace.
+    files or starts agents (`CHANGING_TOOLS`, `STARTING_TOOLS` and the tools
+    the adapter declares as starting an agent). A tool that writes new files
+    stays, for its workspace.
 - **The grant list** (`answers_of`, `record`, `answers_at`, `grant_change`,
   `change_between`): each agent the person was asked about, the types it was
   granted and the types it was refused. A type has at most one answer for an
@@ -68,7 +69,7 @@ from pathlib import Path
 from typing import Any
 
 from _lib import agents as agent_files
-from _lib import backbone
+from _lib import backbone, starting_tools
 from _lib import document_keys as keys
 
 try:  # ruamel is declared by every pm script's PEP 723 header.
@@ -120,7 +121,9 @@ COMMAND_SUPPLIES = "command "
 #: The tools a fixer may not hold, in the harness's own names: those of the one
 #: adapter that deploys agents (`_lib/agents`). A fixer only proposes, so it
 #: changes no existing file and starts no agent. `Write`, which writes new
-#: files, stays for its workspace (DEC-056 point 1).
+#: files, stays for its workspace (DEC-056 point 1). `STARTING_TOOLS` is a floor:
+#: `check` adds the tools the adapter's declaration names, so a declaration that
+#: names none, or cannot be read, never empties it (ADR-124 point 4).
 CHANGING_TOOLS = frozenset({"Edit", "MultiEdit", "NotebookEdit"})
 STARTING_TOOLS = frozenset({"Agent", "Task"})
 
@@ -398,11 +401,15 @@ def check(point: Point, repo_root: Path, types: TypesReader = read_types) -> lis
                 registry.append(str(exc))
         return registry[0]
 
-    return [Checked(e, tuple(_problems(e, repo_root, registered))) for e in point.entries]
+    starting = STARTING_TOOLS | starting_tools.declared(repo_root)
+    return [Checked(e, tuple(_problems(e, repo_root, registered, starting))) for e in point.entries]
 
 
 def _problems(
-    entry: Entry, repo_root: Path, registered: Callable[[], Mapping[str, str] | str]
+    entry: Entry,
+    repo_root: Path,
+    registered: Callable[[], Mapping[str, str] | str],
+    starting: frozenset[str],
 ) -> list[Problem]:
     found: list[Problem] = []
     if not entry.project:
@@ -443,7 +450,7 @@ def _problems(
         return found
     for tools, what in (
         (CHANGING_TOOLS, "changes existing files"),
-        (STARTING_TOOLS, "starts agents"),
+        (starting, "starts agents"),
     ):
         held = sorted(set(definition.tool_names) & tools)
         if held:
