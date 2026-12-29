@@ -82,7 +82,6 @@ if TYPE_CHECKING:
         friction_since,
         friction_write,
         pull_request_landing,
-        recorded_processes,
         release_candidate,
         scratchpads,
         session_guard,
@@ -92,6 +91,7 @@ if TYPE_CHECKING:
         workspace_usage,
         worktree_parking,
     )
+    from project_kit import recorded_processes as recorded_processes_mod
     from project_kit import refs as refs_mod
     from project_kit import write_categories as write_categories_mod
     from project_kit.agents import stamp_new_agent
@@ -1717,11 +1717,13 @@ def harness_session_command(replies: tuple[str, ...], as_json: bool) -> None:
     """The harness session whose shell runs this command, as the adapter declares it.
 
     Reads the one registered adapter's `session.yaml` as data (ADR-100 point 9),
-    and gives the session's process by the name the backbone gives it, only once a
-    null signal finds it in this command's process space, and its messaging
-    address only where it names that process (ADR-103 point 5). Each `--reply`
-    is brought into the address's form. Read-only; exit 0 whenever it read, the
-    document saying what it found.
+    and gives the session's process by the name the backbone gives it, only where
+    this command descends from it, it runs the program the harness names and it
+    is not the first of this command's process space (ADR-125 point 3). Its
+    messaging address is given only where it names that process, once a null
+    signal finds it here (ADR-103 point 5). Each `--reply` is brought into the
+    address's form. Read-only; exit 0 whenever it read, the document saying what
+    it found.
     """
     import json
     import os
@@ -1762,7 +1764,7 @@ def recorded_process() -> None:
     """
 
 
-def _process_reader() -> tuple[recorded_processes.Reader, recorded_processes.System]:
+def _process_reader() -> tuple[recorded_processes_mod.Reader, recorded_processes_mod.System]:
     """This command as one that names and reads processes, and the system it runs on."""
     from project_kit import harness_session, recorded_processes
 

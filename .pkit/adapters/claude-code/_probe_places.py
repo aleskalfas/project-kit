@@ -13,7 +13,7 @@ import shlex
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -69,15 +69,12 @@ def default_pkit() -> str:
     return "pkit"
 
 
-def call_pkit(
-    pkit: list[str], *args: str, given: str = "", env: Mapping[str, str] | None = None
-) -> tuple[str | None, str]:
+def call_pkit(pkit: list[str], *args: str, given: str = "") -> tuple[str | None, str]:
     """What `pkit` printed, given `given` on its standard input, or None with why."""
     try:
         done = subprocess.run(
             [*pkit, *args],
             cwd=CHECKOUT,
-            env=env,
             input=given,
             capture_output=True,
             text=True,
