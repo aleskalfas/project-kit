@@ -313,14 +313,15 @@ it.
 newest.
 
 - **While a run goes on,** each test's `tmp_path` is removed as the test passes,
-  after its other fixtures are torn down. What a fixture of a wider scope made, and
-  the adopter templates, stay until the run ends.
+  after its other fixtures are torn down. An empty folder holds its place, so no later
+  test of the run is given the same path. What a fixture of a wider scope made, what a
+  test wrote beside its folder, and the adopter templates stay until the run ends.
 - **A failing run** keeps the `tmp_path` of each test that failed, in its
-  setting-up or its own call, and what its wider fixtures made, but no adopter
-  template. A test that was skipped or failed as expected keeps nothing, and one
-  that fails only in its tearing-down loses its folder. pytest keeps the last three
-  failing runs (`pyproject.toml`), and the last two once a later run passed, whose
-  own number counts as the third.
+  setting-up or its own call, what its wider fixtures made, and what any test wrote
+  beside its folder, but no adopter template. A test that was skipped or failed as
+  expected keeps nothing, and one that fails only in its tearing-down loses its
+  folder. pytest keeps the last three failing runs (`pyproject.toml`), and the last two
+  once a later run passed, whose own number counts as the third.
 - **To keep every test's files,** as to look into one that passed, run
   `uv run pytest -o tmp_path_retention_policy=all tests/test_<module>.py`. Under
   `--basetemp DIR` the run's files lie in DIR, and what is left there stays.

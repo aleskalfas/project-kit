@@ -80,6 +80,21 @@ def test_fails_as_expected(tmp_path):
 """
 )
 
+#: What a test may rest on, though the folder of the one before it is gone: that no path is
+#: given twice, as a cache kept by path needs, nor one beside a folder and named after it.
+NAMED_AFTER = """
+import pytest
+
+GIVEN = set()
+
+
+@pytest.mark.parametrize("number", range(3))
+def test_writes_beside_its_folder(tmp_path, number):
+    assert tmp_path not in GIVEN
+    GIVEN.add(tmp_path)
+    (tmp_path.parent / f"{tmp_path.name}-beside").mkdir()
+"""
+
 #: One failing test, so a run that stops at its first failure always keeps the same file.
 FAILS_FIRST = """
 def test_fails(tmp_path):
@@ -207,6 +222,11 @@ def test_a_run_that_passed_leaves_nothing(start: Start, temp_root: Path, workers
     assert _kept(temp_root) == []
 
 
+def test_no_folder_is_given_twice_in_a_run(start: Start, temp_root: Path) -> None:
+    assert _ended(start(NAMED_AFTER)) == pytest.ExitCode.OK
+    assert _kept(temp_root) == []
+
+
 @pytest.mark.parametrize("workers", ["0", "2"])
 def test_a_failing_run_keeps_its_failed_tests_folders(
     start: Start, temp_root: Path, workers: str
@@ -215,6 +235,7 @@ def test_a_failing_run_keeps_its_failed_tests_folders(
     [run] = _kept(temp_root)
     assert _failed_tests_files(run) == ["look-here", "look-here-too"]
     assert list(run.rglob("kept")) == []  # what the tests that did not fail wrote
+    assert [p for p in run.rglob("test_*") if p.is_dir() and not any(p.iterdir())] == []
     assert list(run.rglob(leftovers.TEMPLATES)) == []
 
 

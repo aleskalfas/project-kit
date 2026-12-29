@@ -17,6 +17,10 @@ folder.
   first. The next run could then take the number, and lose its own lock to the first
   run's exit.
 - **A kept folder loses its adopter templates,** which every test holds a copy of.
+- **No test is given a folder another had.** pytest numbers a test's folder one above the
+  highest there, so it would give a removed folder's path again, and the later test would
+  meet what the earlier wrote beside it, or a cache kept by path. An empty folder holds
+  the number until the run ends.
 
 A run given `--basetemp` clears nothing. One whose `tmp_path_retention_policy` is `all`
 keeps its folder however its tests ended.
@@ -77,6 +81,7 @@ class Leftovers:
         self._pid = os.getpid()
         self._folder: Path | None = None
         self._running: IO[str] | None = None
+        self._holding_numbers: list[Path] = []
         self._test_failed = False
         self._stopped_by_hand = False
 
@@ -106,6 +111,19 @@ class Leftovers:
             item.stash.setdefault(tmppath_result_key, {})["call"] = not report.failed
         return report
 
+    def pytest_fixture_post_finalizer(self, fixturedef: pytest.FixtureDef[Any]) -> None:
+        """Put an empty folder in the place of a `tmp_path` pytest has just removed."""
+        if fixturedef.argname != "tmp_path" or fixturedef.cached_result is None:
+            return
+        folder = fixturedef.cached_result[0]
+        if folder is None:  # its setting-up failed
+            return
+        try:
+            folder.mkdir(mode=0o700)
+        except (FileExistsError, FileNotFoundError):  # kept, or the root removed by hand
+            return
+        self._holding_numbers.append(folder)
+
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         self._test_failed = self._test_failed or report.failed
 
@@ -115,7 +133,10 @@ class Leftovers:
     @pytest.hookimpl(tryfirst=True)
     def pytest_sessionfinish(self, session: pytest.Session) -> None:
         """Mark the folder before the summary is out, so whoever read which tests failed
-        finds their files, whatever ends the process then."""
+        finds their files, whatever ends the process then, and no empty folder among them."""
+        for folder in self._holding_numbers:
+            with contextlib.suppress(OSError):  # written to since, or removed
+                folder.rmdir()
         if self._is_worker or self._folder is None:
             return
         failed = self._test_failed and not self._stopped_by_hand
