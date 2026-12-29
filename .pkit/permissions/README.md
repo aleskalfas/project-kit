@@ -52,6 +52,7 @@ pkit:
         - "COR-084#2"
         - "ADR-127#1"
         - "ADR-127#2"
+        - "ADR-127#3"
       artefact:
         - .pkit/cli/README.md#surface
         - .pkit/cli/README.md#agents-rules-capabilitycommand---agent-agent---json
@@ -424,7 +425,7 @@ Every checkout of a project has one agent workspace: `.agent-workspace/` at its 
 - **No shell command is the workspace's.** A redirect, a here-document or an `rm` into the folder is judged like any other shell write, the leading-`cd` strip included ("Compound commands" above). A remainder with a redirect into the folder still abstains. Write intermediate files with the file tools.
 - **Files leave through `pkit workspace remove`, never through `rm`.** The command tests each path after the shell expanded it, and removes nothing unless every path lies inside the folder ([the CLI README, `workspace remove`](../cli/README.md#workspace-remove-path---dry-run)). The permission model decides it as it decides any `pkit` command, so the workspace privilege does not cover it. Agents remove what they wrote through it, and what others wrote only through `pkit workspace clean`.
   - Through `pkit workspace clean`, agents remove only the items the operator names at the time. An unattended run removes only the kinds that are on for the project.
-  - That command also removes finished worktrees, worktrees untouched for 7 days and entries untouched for 14 days. An unattended run takes the worktrees unless the project turns that off. It takes the entries only where the project turns that on.
+  - That command also removes finished worktrees, worktrees untouched for 7 days, or sooner past the project's size limit, and entries untouched for 14 days. An unattended run takes the worktrees unless the project turns that off. It takes the entries only where the project turns that on.
   - Before a worktree goes, the command parks its uncommitted changes and the runtime files its components declare to park. It parks an unfinished worktree's own workspace too. `pkit workspace restore` brings all of it back.
   - What else it removes is gone for good, such as a finished worktree's workspace and a throwaway repository in any worktree's. So keep nothing in the workspace that must outlive the change. The command is no security boundary ([the CLI README, "Workspace commands"](../cli/README.md#workspace-commands)).
   - A folder entry with `.pkit-keep` at its top is never removed for its age unless the operator's word sets its marker aside by name.
