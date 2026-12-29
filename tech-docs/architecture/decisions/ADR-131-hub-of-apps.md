@@ -1,7 +1,7 @@
 ---
 id: ADR-131
 title: Capabilities register their apps through the backbone, and a small hub capability opens them all at one address
-status: proposed
+status: accepted
 date: 2026-12-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 design-brief: true
