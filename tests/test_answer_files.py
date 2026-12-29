@@ -9,7 +9,9 @@ validation over it.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import random
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
@@ -32,7 +34,7 @@ from project_kit.friction_discovery import (
     SetAside,
     discover_artefacts,
 )
-from project_kit.friction_git import BlobReader
+from project_kit.friction_git import BlobReader, blob_id
 from tests.adopter_repo import AdopterRepo, GitRepo
 from tests.friction_documents import (
     CONFIG,
@@ -240,12 +242,12 @@ def _live(
     declared: Sequence[Anchor] = (CLI, CORE),
     targets: Sequence[Anchor] | None = None,
 ) -> af.Liveness:
-    present = {e.file for e in entries}
+    present = frozenset(e.file for e in entries)
     voided = {(f"{r}.yaml", f"{n}.yaml") for r, n in void}
     return af.liveness(
         entries,
         present,
-        lambda reader, named: (reader, named) not in voided,
+        lambda reader, names: frozenset(n for n in names if (reader, n) not in voided),
         declared=declared,
         targets=targets,
     )
@@ -353,8 +355,178 @@ def test_an_answer_stays_replaced_while_one_that_read_it_is_present() -> None:
 def test_an_uncommitted_entry_honours_a_name_of_a_file_head_holds() -> None:
     head = {"x.yaml": af.read_answer_file("x.yaml", answers(entry(at=T1)).encode())}
     names = af.WorkingNames(head, None)
-    assert names.honoured("y.yaml", "x.yaml")
-    assert not names.honoured("y.yaml", "z.yaml")
+    assert names.honoured("y.yaml", frozenset({"x.yaml", "z.yaml"})) == {"x.yaml"}
+
+
+def test_a_name_carried_at_head_is_historys_to_honour_in_the_working_tree(
+    timeline: Timeline,
+) -> None:
+    """A name the file carried at HEAD is judged by history, and one the working tree adds
+    to the file by whether HEAD holds the file it names (COR-062 point 5)."""
+    timeline.start({GUIDE: bare_guide()})
+    # `y` names `x` before `x` is added, so history does not agree with that name.
+    timeline.commit("answer naming ahead", {answer_path("y"): answers(entry(at=T2, read=("x",)))})
+    head = timeline.commit(
+        "answer", {answer_path("x"): answers(entry(at=T1)), answer_path("w"): answers(entry())}
+    )
+    with _answer_history(timeline.adopter.root, head) as history:
+        names = af.WorkingNames(history.head(head).files, history.names)
+        asked = frozenset({"x.yaml", "w.yaml", "gone.yaml"})
+        assert names.honoured("y.yaml", asked) == {"w.yaml"}
+        assert names.honoured("new.yaml", asked) == {"x.yaml", "w.yaml"}
+
+
+def _plainly_live(
+    entries: Sequence[af.Entry], present: frozenset[str], voided: frozenset[tuple[str, str]]
+) -> af.Liveness:
+    """`liveness` as COR-062 points 4, 5 and 7 say it, each question asked of every pair of
+    entries: what the reading that looks them up is held to."""
+    ordered = tuple(sorted(entries, key=lambda e: (e.file, e.index)))
+
+    def names(entry: af.Entry, file: str) -> bool:
+        return file != entry.file and file in entry.read
+
+    def reads(entry: af.Entry, file: str) -> bool:
+        return (
+            names(entry, file)
+            and file in present
+            and (entry.file, file) not in voided
+            and not any(o.file == file and names(o, entry.file) for o in ordered)
+        )
+
+    def replaced(entry: af.Entry, anchor: Anchor | None) -> bool:
+        return any(
+            reads(o, entry.file)
+            and (o.revalidation is not None or anchor in {d.anchor for d in o.deferrals})
+            for o in ordered
+        )
+
+    revalidations = tuple(
+        e for e in ordered if e.revalidation is not None and not replaced(e, None)
+    )
+    deferrals = tuple((e, d) for e in ordered for d in e.deferrals if not replaced(e, d.anchor))
+    return af.Liveness(
+        ordered,
+        {e: frozenset(file for file in e.read if reads(e, file)) for e in ordered},
+        revalidations,
+        deferrals,
+        tuple(
+            (e, r)
+            for e in ordered
+            for r in e.revisits
+            if not any(
+                reads(o, e.file) and r.anchor in {other.anchor for other in o.revisits}
+                for o in ordered
+            )
+        ),
+        frozenset(
+            (e, d)
+            for e, d in deferrals
+            if any(r.file == e.file or reads(r, e.file) for r in revalidations)
+        ),
+        tuple(
+            (first, second)
+            for at, first in enumerate(revalidations)
+            for second in revalidations[at + 1 :]
+            if first.file != second.file
+        ),
+    )
+
+
+def test_answers_made_at_random_are_judged_as_the_record_says_it() -> None:
+    """Which answer stands is what a person is told is still true, so the judgement, which
+    looks up who read what, is held to one that asks every pair (project-kit#4293): files
+    naming each other, themselves, a file the state does not hold and one history voids, and
+    two entries of one file."""
+    chance = random.Random(4293)
+    judged_apart = replaced = 0
+    for _ in range(400):
+        files = [f"f{n}" for n in range(chance.randint(1, 7))]
+        entries: list[af.Entry] = []
+        for file in files:
+            described = [
+                entry(
+                    at=chance.choice([None, T1, T2, T3]),
+                    read=chance.sample([*files, "gone"], chance.randint(0, len(files))),
+                    deferred=[(a, "until #7") for a in (CLI, CORE) if chance.random() < 0.4],
+                    revisited=[
+                        (a, "unchanged", "still") for a in (CLI, CORE) if chance.random() < 0.3
+                    ],
+                )
+                for _entry_of_the_file in range(chance.choice([1, 1, 1, 2]))
+            ]
+            raw = answers(*described).encode()
+            entries.extend(af.read_answer_file(f"{file}.yaml", raw).entries)
+        chance.shuffle(entries)
+        void = [(r, n) for r in files for n in files if chance.random() < 0.1]
+        found = _live(entries, void=void)
+        plain = _plainly_live(
+            entries,
+            frozenset(e.file for e in entries),
+            frozenset((f"{r}.yaml", f"{n}.yaml") for r, n in void),
+        )
+        assert found == plain
+        for e in found.entries:
+            assert found.replaced(e) == bool(found.replacers(e))
+            assert found.replacers(e) == tuple(
+                o for o in plain.entries if e.file in plain.reads[o] and o.revalidation is not None
+            )
+        judged_apart += bool(found.apart)
+        replaced += any(found.replaced(e) for e in found.entries)
+    assert judged_apart > 50 and replaced > 50  # both outcomes were met
+
+
+def _blob_at_head(timeline: Timeline, path: str) -> str:
+    """The object id of the file at `path` in the last commit."""
+    return timeline.adopter.git("rev-parse", f"HEAD:{path}").stdout.strip()
+
+
+def test_one_content_under_two_names_is_parsed_once_and_keeps_each_name(
+    timeline: Timeline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run's files are kept by content, and each is given under the name asked for. A
+    link with the same text is no file, whichever is read first (project-kit#4293)."""
+    text = answers(entry(at=T1))
+    timeline.start({GUIDE: bare_guide(), answer_path("one"): text})
+    root = timeline.adopter.root
+    blob = _blob_at_head(timeline, answer_path("one"))
+    parsed: list[bytes] = []
+    read = af.read_answer_file
+
+    def reading(name: str, raw: bytes | None) -> af.AnswerFile:
+        if raw is not None:
+            parsed.append(raw)
+        return read(name, raw)
+
+    monkeypatch.setattr(af, "read_answer_file", reading)
+    with contextlib.closing(BlobReader(root)) as blobs:
+        files = af.ParsedFiles(blobs)
+        assert files.version(("120000", blob), "link.yaml").problem == "cannot be read"
+        found = [
+            files.version(("100644", blob), "one.yaml"),
+            files.version(("100644", blob), "two.yaml"),
+            files.content("three.yaml", text.encode()),
+        ]
+        assert files.version(("120000", blob), "link.yaml").problem == "cannot be read"
+    names = ["one.yaml", "two.yaml", "three.yaml"]
+    assert [f.name for f in found] == names
+    assert [e.file for f in found for e in f.entries] == names
+    assert parsed == [text.encode()]
+
+
+def test_a_file_the_working_tree_holds_is_not_read_from_git_again(timeline: Timeline) -> None:
+    text = answers(entry(at=T1))
+    timeline.start({GUIDE: bare_guide(), answer_path("one"): text})
+    blob = _blob_at_head(timeline, answer_path("one"))
+    assert blob_id(text.encode()) == blob
+
+    class _NoBlobs:
+        def read_object(self, obj: str) -> bytes | None:
+            raise AssertionError(f"asked git for {obj}")
+
+    files = af.ParsedFiles(cast(BlobReader, _NoBlobs()))
+    held = files.content("one.yaml", text.encode())
+    assert files.version(("100644", blob), "one.yaml") is held
 
 
 # --- the whole-repository check reads answer files -----------------------------------
@@ -1097,7 +1269,7 @@ def test_an_artefact_no_entry_names_is_judged_without_its_links() -> None:
     one = af.read_answer_file("one.yaml", answers(entry("docs/other.md", at=T1)).encode())
     state = af.StateAnswers(
         {"one.yaml": one},
-        lambda _reader, _named: True,
+        lambda _reader, names: names,
         lambda artefact: (artefact.location,),
     )
 

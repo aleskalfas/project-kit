@@ -129,23 +129,25 @@ _INDICATORS = frozenset("-?:,[]{}#&*!|>'\"%@`")
 _ESCAPE = re.compile(r'\\(?:["\\/bfnrt]|u(?![dD][89a-fA-F])[0-9a-fA-F]{4})')
 _ANY_ESCAPE = re.compile(r"\\.?")
 #: A plain scalar inside a flow collection, as this reading takes one: no flow
-#: indicator or quote in it, a hash only after a character that is no space, and a
+#: indicator in it, a hash or a quote only after a character that is no space, and a
 #: colon only before a character that continues the scalar.
 _FLOW_PLAIN = re.compile(
     r"[^ ,\[\]{}#'\":]"
-    r"(?:[^ ,\[\]{}#'\":]|[ ]+(?=[^ #,\[\]{}])|(?<=[^ ])#|:(?=[^ ,\[\]{}]))*"
+    r"(?:[^ ,\[\]{}#'\":]|[ ]+(?=[^ #,\[\]{}])|(?<=[^ ])[#'\"]|:(?=[^ ,\[\]{}]))*"
     r"[ ]*"
 )
 #: A key of a flow mapping, and the space after its colon.
 _FLOW_KEY = re.compile(rf"(?P<key>{_KEY}): +")
 #: A double-quoted scalar on one line, to its closing quote.
-_DOUBLE_QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"')
+_DOUBLE_QUOTED = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"')
 #: A single-quoted scalar on one line, to its closing quote.
-_SINGLE_QUOTED = re.compile(r"'(?:[^']|'')*'")
+_SINGLE_QUOTED = re.compile(r"'[^']*(?:''[^']*)*'")
 #: What may follow a value on its line: a comment.
 _COMMENT = re.compile(r" +#.*")
 #: The longest simple key YAML reads.
 _LONGEST_KEY = 1024
+#: What stands for no value in a line that is no entry with a plain scalar (`_line`).
+_NO_SCALAR: Any = object()
 
 
 class _Unsure(Exception):
@@ -168,17 +170,7 @@ def load(text: str, fallback: Callable[[], Any]) -> Any:
 
 def _read(text: str) -> Any:
     """The text read here; raises `_Unsure` where it is not in the plain block form."""
-    if _UNSURE_CHARACTERS.search(text):
-        raise _Unsure
-    lines: list[tuple[int, str]] = []
-    for raw in text.split("\n"):
-        line = raw.rstrip(" ")
-        content = line.lstrip(" ")
-        if not content or content.startswith("#"):
-            continue
-        if line.startswith(("---", "...", "%")):
-            raise _Unsure
-        lines.append((len(line) - len(content), content))
+    lines = [line for line in map(_line, text.split("\n")) if line is not None]
     if not lines:
         raise _Unsure
     reader = _Lines(lines)
@@ -188,10 +180,41 @@ def _read(text: str) -> Any:
     return value
 
 
+@functools.lru_cache(maxsize=1 << 14)
+def _line(raw: str) -> tuple[int, str, Any] | None:
+    """One line as this reading takes it, `None` for a blank one or a comment: its indent,
+    its content, and, where it is a block sequence's entry that is a plain scalar whole on
+    the line, that scalar's value, else `_NO_SCALAR`. Each line's text is read once: the
+    files of a tree write the same lines over and over, such as the names in `read`."""
+    if _UNSURE_CHARACTERS.search(raw):
+        raise _Unsure
+    line = raw.rstrip(" ")
+    content = line.lstrip(" ")
+    if not content or content.startswith("#"):
+        return None
+    if line.startswith(("---", "...", "%")):
+        raise _Unsure
+    return len(line) - len(content), content, _scalar_entry(content)
+
+
+def _scalar_entry(content: str) -> Any:
+    """The value of a sequence's entry written as `content`, where it is a plain scalar,
+    else `_NO_SCALAR`: whatever this is not sure of is left to `_Lines.sequence`."""
+    if not content.startswith("- "):
+        return _NO_SCALAR
+    text = content[2:].lstrip(" ")
+    if text[0] in "\"'[{" or (":" in text and _KEY_LINE.fullmatch(text)):
+        return _NO_SCALAR
+    try:
+        return _value(text)
+    except Exception:  # refused where the sequence reads it, as any other entry is
+        return _NO_SCALAR
+
+
 class _Lines:
     """The non-blank, non-comment lines of a text, read from `at` on."""
 
-    def __init__(self, lines: list[tuple[int, str]]) -> None:
+    def __init__(self, lines: list[tuple[int, str, Any]]) -> None:
         self.lines = lines
         self.at = 0
 
@@ -212,7 +235,15 @@ class _Lines:
         """A block sequence whose entries' dashes stand at `column`."""
         items: list[Any] = []
         while self.at < len(self.lines):
-            indent, content = self.lines[self.at]
+            for at in range(self.at, len(self.lines)):
+                indent, content, scalar = self.lines[at]
+                if indent != column or scalar is _NO_SCALAR:
+                    self.at = at
+                    break
+                items.append(scalar)
+            else:
+                self.at = len(self.lines)
+                break
             if indent < column:
                 break
             if indent > column or not content.startswith("- "):

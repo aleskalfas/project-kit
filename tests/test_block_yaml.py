@@ -103,6 +103,15 @@ EDGES = [
     "a: []\nb: {}\nc: [ ]\nd: { }\n",
     "a: [x, y]\nb: [x,y]\nc: [ x  y , z ]\nd: [x:y, pkit::a]\ne: [RS-1#x]\n",
     "a: [x #y]\n",
+    "a: [won't-do closes, x']\nb: [say\"so\", x\"]\nc: {d: isn't it, e: f}\n",
+    "a: [x 'y', z]\n",
+    'a: [x "y", z]\n',
+    "a: [x:'y', z]\n",
+    'a: [x:"y", z]\n',
+    "a: ['x'y, z]\n",
+    "a: [x'#y, z]\n",
+    "a: [x': y]\n",
+    "a: [x, don't\n",
     "a: [x, , y]\n",
     "a: [x, y, ]\n",
     "a: [x: y]\n",
@@ -186,6 +195,38 @@ def test_a_text_in_the_form_is_read_without_the_loader() -> None:
         '      unchanged-because: "it holds: still"\n'
     )
     assert here and found == expected
+
+
+def test_a_quote_inside_a_flow_scalar_is_read_without_the_loader() -> None:
+    """An apostrophe in a word of a flow list, as a page's list of links writes one, ends
+    nothing: the loader reads it as text (project-kit#4293)."""
+    expected, found, here = _both("a: [won't-do closes, x]\nb: {c: isn't it}\n")
+    assert here and found == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "- x\n\t- y\n",
+        "- x\n- y\x07\n",
+        "- x\n- a: b: c\n",
+        "- x\n  - y\n",
+        "- x\n -y\n",
+        "- x\n- >-\n  y\n",
+        "- x\nb: y\n",
+        "a:\n  - x\n  - y\n - z\n",
+        "- 2026-01-01\n- 12\n- null\n- true\n- x # c\n-  y\n",
+    ],
+)
+def test_a_line_read_before_is_judged_again_where_it_stands(text: str) -> None:
+    """A line is read once for every text that writes it, and what it is still depends on
+    the text around it: read after a text that holds each of its lines soundly, or after
+    itself, a text reads as the loader reads it (project-kit#4293)."""
+    for line in text.splitlines():
+        _both(line.strip() + "\n")
+    for _again in range(2):
+        expected, found, _here = _both(text)
+        assert found == expected
 
 
 @pytest.mark.parametrize(
@@ -295,6 +336,7 @@ _SCALARS = [
     "{a: [b, c]}", "[\"x\", 'y']", "[a #b]", "[RS-1#x]", "{a: b, a: c}", "*alias", "&anchor x",
     "!tag x", "!!str 1", "|", ">-", "%x", "@x", "`x`", "é", "a\u00a0b", "#x", "x # c", "x #",
     "=", "<<", "a, b", "a [b]", "a]b", "{a: b} x", "[a] # c", '"q" # c', "'q' #c", "x\ty",
+    "[don't, a\"b]", "[a 'b']", "{a: b'c}", "[a:'b']",
 ]  # fmt: skip
 
 
