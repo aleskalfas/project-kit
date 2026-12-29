@@ -25,6 +25,8 @@ whether each one's tool starts an agent (ADR-124 point 3). In a grant, an entry 
 such a tool names an agent category, neither required nor optional: undefined, it
 refuses nothing and is stated as None (`stated_mapping_with`). What it grants is
 the check of COR-079 point 4's to say, `agent_categories.py` beside this module.
+An argument that holds a placeholder and is not one whole names agents, never a
+category; `partial_placeholders` says which entries hold one.
 
 **What the overlay gives.** `read` reads the overlay's text, which its caller
 holds; `read_file` reads the file as it stands. Each text is parsed once in a
@@ -117,6 +119,8 @@ POLICY_KEYS: tuple[str, ...] = ("model", "effort")
 
 _CHANNELS = dict(FIELDS)
 _FRONT_MATTER = re.compile(r"^---\n(.*?\n)---\n", re.DOTALL)
+# A placeholder in the argument of a tool, whose category an empty one does not name.
+_IN_ARGUMENT = re.compile(r"<([^<>]*)>")
 _NULL_SPELLINGS = ("", "~", "null", "Null", "NULL")
 _NULL_TAG = "tag:yaml.org,2002:null"
 _MERGE_TAG = "tag:yaml.org,2002:merge"
@@ -206,13 +210,27 @@ def access_placeholders(
     access: Any, starting_tools: Collection[str]
 ) -> tuple[AccessPlaceholder, ...]:
     """Each entry of *access*, the reader of tool access's whole answer, whose argument
-    is a placeholder whole, in the order written. *starting_tools* are the tools the
+    is one placeholder whole, in the order written. *starting_tools* are the tools the
     adapter declares as starting an agent. A placeholder that is part of an argument is
-    none."""
+    none, two in one argument among them."""
     return tuple(
-        AccessPlaceholder(entry, category, access.form, entry.tool in starting_tools)
+        AccessPlaceholder(entry, whole.group(1), access.form, entry.tool in starting_tools)
         for entry in access.entries
-        if (category := placeholder(entry.argument)) is not None
+        if (whole := _IN_ARGUMENT.fullmatch(entry.argument or "")) and whole.group(1)
+    )
+
+
+def partial_placeholders(access: Any, starting_tools: Collection[str]) -> tuple[Any, ...]:
+    """Each entry of *access* whose tool is one of *starting_tools* and whose argument
+    holds a placeholder without being one that names a category whole, in the order
+    written: such an argument is read as agents' names (ADR-124 point 3)."""
+    whole = {held.entry for held in access_placeholders(access, starting_tools)}
+    return tuple(
+        entry
+        for entry in access.entries
+        if entry.tool in starting_tools
+        and entry not in whole
+        and _IN_ARGUMENT.search(entry.argument or "")
     )
 
 

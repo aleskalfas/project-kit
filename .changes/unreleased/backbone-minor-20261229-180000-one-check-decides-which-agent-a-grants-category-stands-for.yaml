@@ -10,7 +10,11 @@ body: >
   or none and which part failed. It also holds the one test of whether a deploy
   refuses a definition: `pkit refs validate` takes its finding on tool access
   from it, and an adapter whose deploy would refuse for another cause has the
-  test gain that cause first. An adapter's `tool-access.json` may move to
+  test gain that cause first. Validation reports, too, a definition whose tool
+  access cannot be judged since the deploy reads no front matter in it, such as
+  one whose closing `---` has a blank after it, and, under version 2 below, an
+  entry whose argument holds a category's placeholder beside anything else. An
+  adapter's `tool-access.json` may move to
   version 2, which names the harness's tools that start an agent and how far
   each was measured to be narrowed to the agents a grant names; version 1 stays
   read, with its meaning, so no project's state changes and there is no

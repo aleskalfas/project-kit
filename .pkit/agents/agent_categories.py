@@ -20,7 +20,13 @@ module never starts the `pkit` command, whose caller hands it over.
 refuses a definition's text: its tool access, a withheld list that names an agent
 category among it, its front matter, its agent's name, a required category the
 overlay names nothing for, and a write grant that reaches what sync overwrites
-(COR-073 point 2). A deploy of agents refuses for no other cause (ADR-087 point 4).
+(COR-073 point 2). A deploy of agents refuses a text for no other cause (ADR-087
+point 4). The one refusal it makes before it reads a text, of an agent whose place
+holds two, is the picker's, and `candidate_refusal` gives it.
+
+**A category written so that nothing reads it as one** (`misread_categories`), such
+as two in one argument, refuses nothing here: the argument is read as agents' names
+(ADR-124 point 3). Validation reports it, in this module's words.
 
 **The candidate's parts alone** (`candidate_fault`, `candidate_refusal`) are for the
 parts that write a choice rather than read one.
@@ -33,7 +39,8 @@ the check answers now.
 definition a deploy reads, or the one a run starts, names an agent category.
 
 **What it cannot tell** raises `CannotTell`: a module beside this one, the overlay or
-the adapter's declaration of tool access that cannot be read.
+the adapter's declaration of tool access that cannot be read. The deploy's refusal
+raises its kind `AccessUntold` where even the tool access could not be judged.
 
 Propagated neutral code at the root of the agents area: sync copies it into every
 project, and it imports nothing of the `pkit` command or an adapter. Only the
@@ -119,6 +126,11 @@ class CannotTell(Exception):
     this module answers can be told; the message says which, and why."""
 
 
+class AccessUntold(CannotTell):
+    """What cannot be read keeps the deploy's refusal from judging the tool access, so a
+    caller that asks only of that has no answer."""
+
+
 class Definition(NamedTuple):
     """A definition that may name agent categories: its agent's name, its place as the
     picker names it (`project`, `core` or `capability:<name>`), and its text."""
@@ -181,34 +193,17 @@ def deploy_refusal(
     not. *overlay_text* stands in for the project's overlay where a caller holds one.
 
     The tool access is judged first, so a definition refused for it is refused for it
-    whatever else it gets wrong, and the overlay is read only after. Raises `CannotTell`.
+    whatever its name and categories get wrong, and the overlay is read only after. A
+    front matter that does not read is the one cause that leaves the harness's part of
+    the tool access unjudged. Raises `CannotTell`, `AccessUntold` where the tool access
+    could not be judged.
     """
-    reader, values = _access_reader(), _overlay_reader()
-    declaration = _declaration(adapter_folder)
     try:
-        access = reader.tool_access(text)
-    except reader.Refused as exc:
-        return Refusal(TOOL_ACCESS, str(exc))
-    front, unread = _front_matter(text)
-    if front is None:
-        return Refusal(FRONT_MATTER, unread, access=access)
-    placeholders = _placeholders(access, declaration)
-    withheld = next(
-        (held for held in placeholders if held.form == reader.WITHHOLD and held.starts_agent), None
-    )
-    if withheld is not None:
-        return Refusal(
-            TOOL_ACCESS,
-            f"`{reader.WITHHOLD}` names `{withheld.entry}`, an agent category, and a withheld "
-            "list never names one: it gives every tool it does not name (COR-079 point 3)",
-            access=access,
-        )
-    problem = reader.access_refusal(
-        access, list(front), declaration, frozenset(held.entry for held in placeholders)
-    )
-    if problem is not None:
-        why = f"{declaration.harness} cannot enforce or translate it: {problem}"
-        return Refusal(TOOL_ACCESS, why, access=access)
+        refused, access, front = _access_judged(adapter_folder, text)
+    except CannotTell as exc:
+        raise AccessUntold(str(exc)) from None
+    if refused is not None:
+        return refused
     written = front.get("name")
     if written is not None and str(written) != name:
         return Refusal(
@@ -218,8 +213,45 @@ def deploy_refusal(
             (f"Fix: write `name: {name}`, or rename the file to the name it gives.",),
             access,
         )
-    refused = _category_refusal(tree, name, values.named_categories(front), overlay_text)
+    named = _overlay_reader().named_categories(front)
+    refused = _category_refusal(tree, name, named, overlay_text)
     return None if refused is None else refused._replace(access=access)
+
+
+def _access_judged(
+    adapter_folder: Path, text: str
+) -> tuple[Refusal | None, Any, Mapping[str, Any]]:
+    """The refusal of *text* for its tool access, or for the front matter that keeps it
+    from being judged, or None; beside it the tool access and the front matter, as read."""
+    reader, declaration = _access_reader(), _declaration(adapter_folder)
+    try:
+        access = reader.tool_access(text)
+    except reader.Refused as exc:
+        return Refusal(TOOL_ACCESS, str(exc)), None, {}
+    front, unread = _front_matter(text)
+    if front is None:
+        return Refusal(FRONT_MATTER, unread, access=access), access, {}
+    problem = _access_problem(access, front, declaration)
+    refused = None if problem is None else Refusal(TOOL_ACCESS, problem, access=access)
+    return refused, access, front
+
+
+def _access_problem(access: Any, front: Mapping[str, Any], declaration: Any) -> str | None:
+    """Why the harness of *declaration* takes no such *access*, or None."""
+    reader = _access_reader()
+    placeholders = _placeholders(access, declaration)
+    withheld = next(
+        (held for held in placeholders if held.form == reader.WITHHOLD and held.starts_agent), None
+    )
+    if withheld is not None:
+        return (
+            f"`{reader.WITHHOLD}` names `{withheld.entry}`, an agent category, and a withheld "
+            "list never names one: it gives every tool it does not name (COR-079 point 3)"
+        )
+    problem = reader.access_refusal(
+        access, list(front), declaration, frozenset(held.entry for held in placeholders)
+    )
+    return problem and f"{declaration.harness} cannot enforce or translate it: {problem}"
 
 
 def _category_refusal(
@@ -271,6 +303,30 @@ def agent_categories(adapter_folder: Path, text: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(held.category for held in granted if held.starts_agent))
 
 
+def misread_categories(adapter_folder: Path, text: str) -> tuple[str, ...]:
+    """One sentence for each entry of the tool access of the definition whose whole text is
+    *text* that holds a placeholder and names no category, since its argument is not one
+    category's placeholder alone: what is wrong, and how to write it. None for a
+    definition whose tool access the reader refuses. Raises `CannotTell`."""
+    reader, declaration = _access_reader(), _declaration(adapter_folder)
+    try:
+        access = reader.tool_access(text)
+    except reader.Refused:
+        return ()
+    entries = _overlay_reader().partial_placeholders(access, _starting(declaration))
+    return tuple(
+        f"`{access.form}` names `{entry}`, whose argument is not one category's placeholder "
+        "alone, so it is read as agents' names and reaches no category (COR-079 point 3): "
+        + (
+            "take it out, since a withheld list never names a category"
+            if access.form == reader.WITHHOLD
+            else f"give each category an entry of its own, as `{entry.tool}(<capability.category>)`"
+            ", apart from any entry that names an agent"
+        )
+        for entry in entries
+    )
+
+
 def names_agent_category(tree: Path, adapter_folder: Path, agent: str | None = None) -> bool:
     """Whether a definition the deploy of the adapter at *adapter_folder* reads names an
     agent category, or, with *agent*, whether the one that is that agent does.
@@ -319,8 +375,11 @@ def _granted(declaration: Any, text: str) -> tuple[Any, ...]:
 
 
 def _placeholders(access: Any, declaration: Any) -> tuple[Any, ...]:
-    starting = {tool.tool for tool in declaration.starting_tools}
-    return _overlay_reader().access_placeholders(access, starting)
+    return _overlay_reader().access_placeholders(access, _starting(declaration))
+
+
+def _starting(declaration: Any) -> frozenset[str]:
+    return frozenset(tool.tool for tool in declaration.starting_tools)
 
 
 # --- the check --------------------------------------------------------------------------
@@ -660,7 +719,10 @@ def _front_matter(text: str) -> tuple[Mapping[str, Any] | None, str]:
 
     between = _overlay_reader().front_matter_text(text)
     if between is None:
-        return None, "agent file has no frontmatter"
+        return None, (
+            "agent file has no frontmatter the deploy reads: it opens and closes with a line of "
+            "`---` alone, with no blank after it and a line break at its end"
+        )
     try:
         read = YAML(typ="rt", pure=True).load(between)
     except (YAMLError, ValueError) as exc:
@@ -731,7 +793,14 @@ def _overlay_reader() -> ModuleType:
     return _beside(
         _OVERLAY_READER,
         "overlay_values",
-        ("read", "read_file", "named_categories", "access_placeholders", "escaped"),
+        (
+            "read",
+            "read_file",
+            "named_categories",
+            "access_placeholders",
+            "partial_placeholders",
+            "escaped",
+        ),
     )
 
 

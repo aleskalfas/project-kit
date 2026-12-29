@@ -2719,6 +2719,10 @@ def _infer_target_root(path: Path) -> Path | None:
     return None
 
 
+#: What `_tool_accesses` calls of the tree's `agent_categories.py`.
+_CATEGORY_CHECK = ("deploy_refusal", "misread_categories", "AccessUntold")
+
+
 def _tool_accesses(
     artifacts: list[Artifact], target_root: Path, *, manifest_parses: bool
 ) -> tuple[dict[Path, Callable[[str], bool]], list[Issue]]:
@@ -2726,9 +2730,9 @@ def _tool_accesses(
 
     The reader, `.pkit/agents/tool_access.py`, reads each definition's tool access
     from its text (ADR-086 point 2). Its findings come back beside: a definition it
-    refuses; one that an adapter which deploys agents refuses for its tool access, as
-    the tree's one test of a deploy's refusal answers it (`agent_categories`, ADR-124
-    point 2); and such an adapter's own findings (`_adapter_declarations`, point 6).
+    refuses; what an adapter which deploys agents finds of its tool access
+    (`_adapter_access_findings`); and such an adapter's own findings
+    (`_adapter_declarations`, point 6).
     Where there is an agent to read and the command cannot reach the reader or that
     test, they are one finding at its path (point 5). The adapters are read only where there
     is an agent to read, since it is the reader that reads their declarations, and
@@ -2747,7 +2751,7 @@ def _tool_accesses(
     try:
         reader = agent_tool_access.load_reader(target_root, functions)
         location = agent_categories.MODULE
-        check = agent_categories.load(target_root, ("deploy_refusal",)) if adapters else None
+        check = agent_categories.load(target_root, _CATEGORY_CHECK) if adapters else None
     except agent_tool_access.Unreachable as exc:
         return {}, [Issue(location=location.as_posix(), diagnosis=f"{exc}.")]
     declared, issues = _adapter_declarations(reader, adapters, target_root)
@@ -2769,33 +2773,39 @@ def _tool_accesses(
         if check is None:
             continue
         for adapter in declared:
-            why = _tool_access_refusal(check, target_root, adapter, art, text)
-            if why is None:
-                continue
-            issues.append(
-                Issue(
-                    location=_location(art, target_root),
-                    diagnosis=f"the {adapter} adapter refuses its tool access, since {why}. Its "
-                    "deploy and agent runner refuse the agent until it is mended (ADR-086 "
-                    "point 6).",
-                )
-            )
+            found = _adapter_access_findings(check, target_root, adapter, art, text)
+            # What keeps every agent from being judged is one finding, not one for each.
+            issues.extend(issue for issue in found if issue not in issues)
     return holds, issues
 
 
-def _tool_access_refusal(
+def _adapter_access_findings(
     check: ModuleType, target_root: Path, adapter: str, art: Artifact, text: str
-) -> str | None:
-    """Why *adapter*'s deploy refuses the tool access of the agent *art*, whose text is
-    *text*, or None: the answer of the tree's one test of a deploy's refusal. The test
-    judges the tool access first, so any other cause, and what it cannot tell past it,
-    such as an overlay that does not read, are for the checks that report them."""
+) -> list[Issue]:
+    """What *adapter* finds of the tool access of the agent *art*, whose text is *text*, as
+    the tree's one test of a deploy's refusal answers it (ADR-124 point 2): that its
+    deploy refuses the tool access; that the front matter does not read, or a module of
+    the tree is missing, so the tool access is not judged; and each entry written so that
+    its category is not read as one (point 3). The test judges the tool access before the
+    name and the overlay, so any other cause, and what it cannot tell past it, such as an
+    overlay that does not read, are for the checks that report them."""
     folder = target_root / ".pkit" / "adapters" / adapter
+    location = _location(art, target_root)
     try:
         refusal = check.deploy_refusal(target_root, folder, art.path.stem, text)
+    except check.AccessUntold as exc:
+        why = f"no agent's tool access is judged as its deploy judges it: {exc}."
+        return [Issue(location=agent_categories.MODULE.as_posix(), diagnosis=why)]
     except check.CannotTell:
-        return None
-    return refusal.why if refusal is not None and refusal.cause == check.TOOL_ACCESS else None
+        refusal = None
+    said = [f"{misread}." for misread in check.misread_categories(folder, text)]
+    verbs = {check.TOOL_ACCESS: "refuses", check.FRONT_MATTER: "cannot judge"}
+    if refusal is not None and refusal.cause in verbs:
+        said.append(
+            f"the {adapter} adapter {verbs[refusal.cause]} its tool access, since {refusal.why}. "
+            "Its deploy and agent runner refuse the agent until it is mended (ADR-086 point 6)."
+        )
+    return [Issue(location=location, diagnosis=diagnosis) for diagnosis in said]
 
 
 def _adapter_declarations(

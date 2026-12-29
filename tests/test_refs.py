@@ -1772,6 +1772,51 @@ def test_a_definitions_other_faults_are_no_finding_on_its_tool_access(kit_target
     assert "Wrokflow" in found.diagnosis
 
 
+@pytest.mark.parametrize("closing", ["--- \n# A\n", "---\t\n# A\n", "---"])
+@pytest.mark.parametrize("access", ["withheld: [Wrokflow]\n", "tools: [read-file]\n"])
+def test_a_front_matter_the_deploy_does_not_read_hides_no_tool_access(
+    kit_target: Path, closing: str, access: str
+) -> None:
+    """A blank after the closing line, or no line break, which the reader of tool access and
+    this command read past and the deploy does not."""
+    _adapters(kit_target, ("claude-code", "deploy"))
+    text = f"---\nname: a\ndescription: x\n{access}{closing}"
+    _write_agent(kit_target, "project", "a", text)
+    [found] = [i for i in refs.validate_corpus(kit_target) if i.kind == refs.TOOL_ACCESS]
+    assert found.location == ".pkit/agents/project/a.md"
+    assert "claude-code adapter cannot judge its tool access" in found.diagnosis
+    assert "a line of `---` alone" in found.diagnosis
+
+
+@pytest.mark.parametrize("how", ["older", "missing"])
+def test_a_half_synced_tree_hides_no_tool_access(kit_target: Path, how: str) -> None:
+    """One finding, whatever the number of agents, where a module the test needs is behind."""
+    _adapters(kit_target, ("claude-code", "deploy"))
+    _write_agent(kit_target, "project", "b", "---\nname: b\ndescription: x\n---\n# B\n")
+    values = kit_target / ".pkit" / "agents" / "overlay_values.py"
+    if how == "older":
+        text = values.read_text(encoding="utf-8")
+        values.write_text(text.replace("def access_placeholders(", "def _older("), "utf-8")
+    else:
+        values.unlink()
+    [found] = _access_findings(kit_target, "withheld: [Wrokflow]\n")
+    assert found.location == ".pkit/agents/agent_categories.py"
+    assert "overlay_values.py" in found.diagnosis and "pkit sync" in found.diagnosis
+
+
+def test_two_categories_in_one_entry_are_an_error_that_says_how_to_write_them(
+    kit_target: Path,
+) -> None:
+    _adapters(kit_target, ("claude-code", "deploy"))
+    access = "tools: ['Agent(<p.sketcher>, <p.painter>)']\n"
+    assert _access_findings(kit_target, access) == []  # version 1 names no such tool
+    _measured(kit_target, "claude-code", several=True)
+    [found] = _access_findings(kit_target, access)
+    assert found.location == ".pkit/agents/project/a.md"
+    assert "give each category an entry of its own" in found.diagnosis
+    assert _access_findings(kit_target, "tools: [Agent(<p.sketcher>), Agent(<p.painter>)]\n") == []
+
+
 def test_a_tree_without_the_test_of_a_deploys_refusal_is_an_error(kit_target: Path) -> None:
     _adapters(kit_target, ("claude-code", "deploy"))
     (kit_target / ".pkit" / "agents" / "agent_categories.py").unlink()

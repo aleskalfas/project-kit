@@ -41,7 +41,14 @@ RESEARCHER = "product-researcher"
 CHOSEN = "quick-sketcher"
 GRANT = f"[Read, Agent({RESEARCHER}), Agent(<{CATEGORY}>)]"
 
-FUNCTIONS = ("check", "deploy_refusal", "candidate_fault", "candidate_refusal", "out_of_date")
+FUNCTIONS = (
+    "check",
+    "deploy_refusal",
+    "misread_categories",
+    "candidate_fault",
+    "candidate_refusal",
+    "out_of_date",
+)
 
 
 # --- staging ----------------------------------------------------------------------------
@@ -486,6 +493,59 @@ def test_a_grant_of_names_the_harness_does_not_narrow_is_refused(repo: AdopterRe
     assert refusal.access.names("Agent")
     alone = _definition(GUIDE, f"tools: [Agent(<{CATEGORY}>)]\n")
     assert refused(repo.root, world.adapter(repo), GUIDE, alone) is None
+
+
+TWO_IN_ONE = f"Agent(<{CATEGORY}>, <product.painter>)"
+
+
+def test_two_categories_in_one_entry_are_names_and_no_category(repo: AdopterRepo) -> None:
+    """The entry is refused where one naming two agents is, though the overlay names an
+    agent for each category, and what is wrong with it says how to write it."""
+    module = _load(repo)
+    world.write_overlay(repo, {CATEGORY: [CHOSEN], "product.painter": [CHOSEN]})
+    adapter = world.adapter(repo)
+    front = f"tools: [Read, '{TWO_IN_ONE}']\n"
+    text = _definition(GUIDE, front)
+    assert module.agent_categories(adapter, text) == ()
+    world.write_guide(repo, f"[Read, '{TWO_IN_ONE}']")
+    assert not module.names_agent_category(repo.root, adapter, GUIDE)
+    assert _check(repo, front=front) == {}
+    assert module.deploy_refusal(repo.root, adapter, GUIDE, text) is None
+    [said] = module.misread_categories(adapter, text)
+    assert f"`{TWO_IN_ONE}`" in said and "`Agent(<capability.category>)`" in said
+    world.measured(repo, several=False)
+    refusal = module.deploy_refusal(repo.root, adapter, GUIDE, text)
+    assert refusal is not None and refusal.cause == "tool-access"
+    assert f"`{TWO_IN_ONE}`" in refusal.why
+    apart = _definition(GUIDE, f"tools: [Agent(<{CATEGORY}>), Agent(<product.painter>)]\n")
+    assert module.agent_categories(adapter, apart) == (CATEGORY, "product.painter")
+    assert module.misread_categories(adapter, apart) == ()
+
+
+def test_two_categories_in_one_withheld_entry_are_told_to_go(repo: AdopterRepo) -> None:
+    module, adapter = _load(repo), world.adapter(repo)
+    text = _definition(GUIDE, f"withheld: ['{TWO_IN_ONE}']\n")
+    refusal = module.deploy_refusal(repo.root, adapter, GUIDE, text)
+    assert refusal is not None and refusal.cause == "tool-access"
+    [said] = module.misread_categories(adapter, text)
+    assert "take it out" in said
+
+
+def test_only_what_hides_the_tool_access_leaves_it_untold(repo: AdopterRepo) -> None:
+    """An overlay that does not read is met past the tool access, and a tree whose modules
+    are not in step before it."""
+    text = _definition(GUIDE, "owns: [<docs>]\n")
+    module, adapter = _load(repo), world.adapter(repo)
+    world.write_overlay_text(repo, "docs: [\n")
+    with pytest.raises(module.CannotTell) as past:
+        module.deploy_refusal(repo.root, adapter, GUIDE, text)
+    assert not isinstance(past.value, module.AccessUntold)
+    values = repo.pkit / "agents" / "overlay_values.py"
+    older = values.read_text(encoding="utf-8").replace("def access_placeholders(", "def _older(")
+    values.write_text(older, encoding="utf-8")
+    module = _load(repo)
+    with pytest.raises(module.AccessUntold, match="has no access_placeholders"):
+        module.deploy_refusal(repo.root, adapter, GUIDE, text)
 
 
 @pytest.mark.parametrize("how", ["overlay", "declaration", "no declaration", "module"])

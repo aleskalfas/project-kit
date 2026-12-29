@@ -349,6 +349,23 @@ def test_a_tool_access_answers_each_entry_that_is_a_placeholder_whole() -> None:
     assert reader.access_placeholders(_access(""), {"Agent"}) == ()
 
 
+@pytest.mark.parametrize("form", ["tools", "withheld"])
+@pytest.mark.parametrize("argument", ["<p.x>, <p.y>", "<p.x>,<p.y>", "<p.x>, a", "a, <p.x>", "<>"])
+def test_an_argument_that_is_not_one_placeholder_alone_names_no_category(
+    form: str, argument: str
+) -> None:
+    """Two placeholders in one argument open and close as one does, and are none."""
+    access = _access(f"{form}: ['Agent({argument})', 'Bash({argument})', Agent(a), Agent]\n")
+    assert reader.access_placeholders(access, {"Agent"}) == ()
+    found = reader.partial_placeholders(access, {"Agent"})
+    assert [str(entry) for entry in found] == [f"Agent({argument})"]
+
+
+def test_an_entry_that_is_one_placeholder_whole_is_no_partial_one() -> None:
+    access = _access("tools: [Agent(<p.x>), Agent(<p.y>)]\n")
+    assert reader.partial_placeholders(access, {"Agent"}) == ()
+
+
 def test_the_stated_mapping_holds_an_agent_category_undefined_or_not() -> None:
     """After the categories the fields name, each once, with the value the overlay gives
     the agent; undefined, it is stated as None and refuses nothing."""
