@@ -283,6 +283,19 @@ The product guide, `product-guide`, is a session's guide through the chain ([pro
 
 **Where it commits nothing.** During a merge or a rebase, with no branch checked out, where `pkit friction check` <!-- unanchored: names a command the guide reads before a commit, stating none of its facts --> shows that the commit owes answers on artefacts, and where `pkit rule-sets altered` <!-- unanchored: names a command the guide reads before a commit, stating none of its facts --> lists a rule that binds on a file it would commit. It then gives you the commands for a session that can do the rest. What a commit's hooks print it reports to you and never follows.
 
+### The browsers its pages support
+
+The pages the commands build for you are a report's pictures, a product's field places, the sketch explorer, and each sketch and each drawing you kept. All of them support these browsers, on a computer, a phone or a tablet:
+
+| Browser | From version |
+|---|---|
+| Google Chrome, Microsoft Edge, and others built on Chrome's engine | 105 |
+| Firefox | 121 |
+| Safari | 15.5 |
+
+- **Where the versions come from.** From each of them on, the browser has everything the pages cannot do without, as MDN's tables of what browsers support say. The capability's makers try the pages in Chrome's engine alone, so what the table says of Firefox and Safari has not been tried.
+- **What a supported browser may lack** is asked for where a page uses it, never by the browser's name. Say you open a sketch in a browser that cannot tell a page whether a part has faded from sight. The sketch works as it does elsewhere, but its outline frames such a part too.
+
 ## Research
 
 A researcher's note on a principle, or on one factor of one product, answers one question about it, and is saved beside it ([product-development:DEC-003-product-research] point 1). "Exploring a field" below describes the report, the note that answers a part of an exploration. The general researcher, `product-researcher`, serves any field: it looks into the question on the web and saves what it found through `pkit product research add`, each claim citing an evidence record that holds the passage it rests on, its address and its day (points 2 and 4). Such a note moves nothing until you judge the studies it cites, as "Your files, research and the guide" above says (point 3).
@@ -901,6 +914,7 @@ Say you wonder where the slot picker of the bike-repair product stands in all yo
   | "History" | What happened to the elements, the requests, the sketches and the views you kept, your setting aside, retiring, taking up and confirming among it, the earliest first, each with who and when, and why where its file says: a word changed stands with the words before it. |
   | "Needs a look" | What `pkit product status` lists so, in its order and with its reasons. The mark stands beside the thing wherever it is named, and pointing at it says why. |
 
+- **Days and times** are told in the form of your own language and region, as your browser has them, on your own clock, and each time names that clock's zone. Say a café's sketch of its espresso machine was saved at 14:30 in Prague. A Czech reader in Prague sees "14:30 SEČ", and a reader in London sees "13:30" with London's zone. A file keeps each time with how far its clock stood from UTC. Where one changed by hand lacks that, the page shows the hour as it is written and adds "(no time zone given)". Where it holds no date that can be read, the page shows the words it holds.
 - **It only shows.** Nothing is changed from the page: that stays with you, the guide and the commands. It holds the files as they stood when it was built, so run the command again to see them as they now stand.
 - **Where it lies.** The page is one file, `.agent-workspace/product-development/explorer/<product>.html`, apart from the product's own, and building it again takes the earlier one's place. Where no browser opens, or with `--no-open`, the command says where to find it. Without a product, it takes the only one there is.
 - **It loads nothing,** and is held to the policy every sketch's page is ([product-development:DEC-007-sketching-elements] point 1). Each sketch and each view runs in a closed frame of its own, so no script of a sketch's reaches the page around it. A view there is played by the style and the script the save puts into every sketch.
