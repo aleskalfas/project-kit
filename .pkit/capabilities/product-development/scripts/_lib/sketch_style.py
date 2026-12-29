@@ -19,9 +19,8 @@ from _lib.reading import ReadError, as_list, as_mapping, load_yaml
 from _lib.writes import Files, Refused
 
 #: What the capability ships: the style in words, and its reference drawing.
-_SHIPPED = Path(__file__).resolve().parents[2] / "sketching"
-DEFAULT_WORDS = _SHIPPED / "default-style.md"
-DEFAULT_DRAWING = _SHIPPED / "default-style.html"
+DEFAULT_WORDS = Path(__file__).resolve().parents[2] / "sketching" / "default-style.md"
+DEFAULT_DRAWING = Path(__file__).resolve().parents[2] / "sketching" / "default-style.html"
 
 #: What a fingerprint of a style is taken of.
 STYLE = "sketch-style"

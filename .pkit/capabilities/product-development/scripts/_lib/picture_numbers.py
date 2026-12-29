@@ -1,6 +1,6 @@
 """A field picture with a number for each thing an agent named in it, and the list of those things,
 on each page that shows it large (DEC-013 point 2). Their look is
-`pages/blocks/picture_numbers.css`.
+`picture_numbers.css`.
 
 A number stands beside the picture, in a strip above or below it (`picture_strips`), and a thin line
 leads from it to a small ring at each place its thing lies at, so that nothing covers what the

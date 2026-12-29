@@ -1,7 +1,7 @@
 """What a part of a field place holds, as each page that shows one writes it (DEC-012 points 2 and
 6): a statement with those it holds for, which models it is of and how many sources it has, their
 passages folded away; and the mark of a part that holds nothing. Their look is
-`pages/blocks/statement_markup.css`."""
+`statement_markup.css`."""
 
 from __future__ import annotations
 

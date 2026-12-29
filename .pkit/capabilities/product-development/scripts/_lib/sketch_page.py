@@ -19,9 +19,8 @@ from _lib import ids, kinds, markup
 from _lib import sketch_requests as requests
 from _lib.reading import as_list, as_mapping
 
-_SHIPPED = Path(__file__).resolve().parents[2] / "sketching"
-STYLE = _SHIPPED / "page.css"
-SCRIPT = _SHIPPED / "page.js"
+STYLE = Path(__file__).resolve().parents[2] / "sketching" / "page.css"
+SCRIPT = Path(__file__).resolve().parents[2] / "sketching" / "page.js"
 
 #: What the browser holds the page to. A picture or a font may come as data within the page.
 POLICY = (

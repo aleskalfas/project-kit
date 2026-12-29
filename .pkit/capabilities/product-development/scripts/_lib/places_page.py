@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import date
+from pathlib import Path
 
 from _lib import comparison_views, field_places, page_base, place_pictures, place_section
 from _lib.field_comparison import Comparison
@@ -16,6 +17,8 @@ from _lib.field_places import FieldPlace
 from _lib.kept_pictures import Kept
 from _lib.page_text import line, text
 from _lib.phrasing import count
+
+_STYLE = Path(__file__).resolve().parents[2] / "pages" / "places.css"
 
 #: What the page is called, for any product, and what it says of itself.
 _TITLE = "How it worked in real life"
@@ -75,7 +78,7 @@ def of(
         *_pictures(list(pictures.values()), unnumbered),
         *_set_aside(places, names),
     ]
-    looks = page_base.look("pages/places.css") + comparison_views.style(comparison)
+    looks = _STYLE.read_text(encoding="utf-8") + comparison_views.style(comparison)
     style = looks + place_pictures.style(pictures.values())
     return page_base.shows(title, header, main, style)
 

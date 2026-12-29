@@ -16,8 +16,8 @@ Where the product has models, each statement and each mark says which it is of, 
 *not asked yet* (DEC-014 point 2). A used thing may name the pieces it was made of, how they worked
 together and its other names, and what it and a piece seem to say alike is pointed out (point 3).
 
-The draft is one YAML document that names its parts as a place's file does (`_lib/
-field_place_document.py` gives its form), so a whole place, or a change to several of its parts, is
+The draft is one YAML document that names its parts as a place's file does (`field_place_document`
+gives its form), so a whole place, or a change to several of its parts, is
 handed over in one go. It writes nothing of the product: the draft waits in the agent workspace,
 `.agent-workspace/product-development/places/`, one for each place, a new one taking an earlier
 one's place.

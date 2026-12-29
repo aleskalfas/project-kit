@@ -13,8 +13,8 @@ and its page, and for a change what stood there before; and each model or tie se
 what takes its place, and every field place, picture and tie that still names it. `pkit product
 models write` then writes exactly what was shown, on the person's yes.
 
-The draft is one YAML document that names its parts as the list's file does (`_lib/
-field_model_document.py` gives its form), so many models are handed over in one go. It writes
+The draft is one YAML document that names its parts as the list's file does (`field_model_document`
+gives its form), so many models are handed over in one go. It writes
 nothing of the product: the draft waits in the agent workspace,
 `.agent-workspace/product-development/models/`, one for each product, a new one taking an earlier
 one's place.

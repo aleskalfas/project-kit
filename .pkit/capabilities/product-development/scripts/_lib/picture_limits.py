@@ -1,5 +1,5 @@
 """The limits a picture taken from a page is held to, and those of the look at it, read from
-`pictures/limits.yaml`, their one place (DEC-010 points 3 to 5)."""
+`limits.yaml`, their one place (DEC-010 points 3 to 5)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ _MILLION = 1_000_000
 
 @dataclass(frozen=True)
 class Limits:
-    """What `pictures/limits.yaml` holds, in seconds, bytes and pixels: how long one call has; what
+    """What `limits.yaml` holds, in seconds, bytes and pixels: how long one call has; what
     is received, `silent` being how long a site may say nothing and `reading` how long a page's
     markup may take to read; how many pixels are unpacked, and in how long; and the longer side and
     the weight of what is kept."""

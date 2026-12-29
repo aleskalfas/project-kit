@@ -13,14 +13,14 @@ cost at most, and says that each picture goes to the model's provider again.
 
 Each picture is looked at as the first look was, with the same caption and the same words for what
 was looked for, in a run of its own by the capability's picture viewer, as many at once as one call
-may ask for (`_lib/looking_again.py`). What the call's time leaves no room for is named, with the
+may ask for (`looking_again`). What the call's time leaves no room for is named, with the
 command to run again: the one yes covers all it names. A look that failed leaves its picture as it
 was.
 
-The new descriptions wait on this computer (`_lib/waiting_descriptions.py`), and nothing of the
+The new descriptions wait on this computer (`waiting_descriptions`), and nothing of the
 project changes: `take-in-descriptions` takes them in, on the person's second yes.
 
-A picture is refused, with why, and the others are looked at (`_lib/second_looks.py`): one that was
+A picture is refused, with why, and the others are looked at (`second_looks`): one that was
 removed or changed, or has no file in this checkout, whose words address whoever looks, whose
 description says already where its things are or is a second look's, or that a sketch request names.
 Neither the counts of a part's looks nor that its report is saved holds here.
