@@ -61,6 +61,10 @@ pkit:
         - "ADR-090#4"
         - ADR-095
         - ADR-099
+        - "ADR-100#5"
+        - "ADR-100#6"
+        - "ADR-100#9"
+        - "ADR-100#11"
         - ADR-102
         - ADR-103
         - ADR-105
@@ -874,7 +878,7 @@ It writes the harness's version and each measurement's result to `results.md` in
 
 ### The probe of a run's lock (`probe-run-lock.py`)
 
-The register of a clone's runs is to tell by a lock that a run goes on, where it cannot read the run's processes ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) points 1 and 2). `probe-run-lock.py` confirms on a platform what that rests on. Three commands share the work, each in a place a reading comes from. In a session, have the agent run the first in the background and then the second, each as a command of its own. Run the third in a terminal of your own. All three run from the same checkout:
+The register of a clone's runs tells by a lock that a run goes on, where it cannot read the run's processes ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) points 1 and 2). `probe-run-lock.py` confirms on a platform what that rests on. Three commands share the work, each in a place a reading comes from. In a session, have the agent run the first in the background and then the second, each as a command of its own. Run the third in a terminal of your own. All three run from the same checkout:
 
 ```sh
 python3 .pkit/adapters/claude-code/probe-run-lock.py hold
@@ -905,7 +909,7 @@ Four options change how the commands run:
 
 ### The probe of the session (`probe-session.py`)
 
-The register of a clone's runs is to count a run as the agent's where its command finds the session whose shell runs it, and to tell by a process's name when a run has ended ([ADR-100](../../../tech-docs/architecture/decisions/ADR-100-runs-in-seat-clone.md) points 6, 9 and 11). `probe-session.py` confirms on a platform what that rests on. Its results hold no path, no address and no sign-in.
+The register of a clone's runs counts a run as the agent's where its command finds the session whose shell runs it, and tells by a process's name when a run has ended ([ADR-100](../../../tech-docs/architecture/decisions/ADR-100-runs-in-seat-clone.md) points 6, 9 and 11). `probe-session.py` confirms on a platform what that rests on. Its results hold no path, no address and no sign-in.
 
 **A process's name.** One command, run anywhere, starts no agent:
 
@@ -959,7 +963,7 @@ How a command finds the Claude Code session whose shell runs it, which the backb
 - **The session's process** is the one `CLAUDE_PID` names in each command's environment: the process the session's shell runs under, which holds the session's messaging socket and ends when the session ends (DEC-084's Context, measurement 10).
 - **The program it runs** is the one whose path `CLAUDE_CODE_EXECPATH` holds. By it, and by descending from the process, a command shows that the process is the session's and not another one under the same id ([ADR-125](../../../tech-docs/architecture/decisions/ADR-125-runs-told-by-lock.md) point 3). So `pkit harness session` gives the process on macOS outside the sandbox. Inside the sandbox on Linux, where each command has a process space of its own, it finds the session and gives no process. The probe of the session above measured both, with Claude Code 2.1.358.
 - **The messaging address** is the path `CLAUDE_CODE_MESSAGING_SOCKET` holds, a local socket named after that process, as `/tmp/cc-socks/<id>.sock`. Each message the session sends carries it as its reply address, `from="uds:<address>"` (measurement 9). The declaration admits only that form, so an address in a user's folder is not given and reaches no tracker.
-- **No platform reads a process by its id alone.** On macOS a start time reads wherever a command reads its process space whole, which a command outside the sandbox does. The methodology's command runs there only where the installed `uv` needs it ([ADR-014](../../../tech-docs/architecture/decisions/ADR-014-macos-sandbox-platform-stance.md) point 2, [ADR-027](../../../tech-docs/architecture/decisions/ADR-027-required-sandbox-exclusion-auto-apply.md) point 8). Inside the sandbox the boot does not read, so every reading there cannot tell, and the id alone would not help (ADR-103's measurements 13 and 16). Linux is not measured.
+- **No platform reads a process by its id alone.** On macOS a start time reads wherever a command reads its process space whole, which a command outside the sandbox does. The methodology's command runs there only where the installed `uv` needs it ([ADR-014](../../../tech-docs/architecture/decisions/ADR-014-macos-sandbox-platform-stance.md) point 2, [ADR-027](../../../tech-docs/architecture/decisions/ADR-027-required-sandbox-exclusion-auto-apply.md) point 8). Inside the sandbox the boot does not read, so every reading there cannot tell, and the id alone would not help (ADR-103's measurements 13 and 16). On Linux, reading by the id alone is not measured.
 
 The address and the process change when the session restarts, `--continue` and `--resume` included, while its name stays.
 
@@ -991,7 +995,7 @@ The adapter's support declaration ([COR-047](../../decisions/core/COR-047-harnes
 
 The per-adapter enforcement-capability declaration (per COR-028): which dimensions of the permission model this harness realizes natively, via the hook (runtime, fail-open), or not at all (reported for the OS/container layer). `pkit permissions diff` reads it to label declared intent the harness cannot faithfully enforce.
 
-Its `members-not-mended` names code that runs outside the sandbox and still rests on what a sandboxed command can write, which no record has mended yet ([ADR-095](../../../tech-docs/architecture/decisions/ADR-095-hook-out-of-reach.md) points 1 and 7). It holds the two ADR-100 point 5 names: how a command finds the project-management capability's runtime folder, and the writer of a clone's identity and key there. The list is not whole yet, and no command reads it.
+Its `members-not-mended` names code that runs outside the sandbox and still rests on what a sandboxed command can write, which no record has mended yet ([ADR-095](../../../tech-docs/architecture/decisions/ADR-095-hook-out-of-reach.md) points 1 and 7). It holds two of those ADR-100 point 5 names, beside the code the commands load: how a command finds the project-management capability's runtime folder, and the writer of a clone's identity and key there. The list is not whole yet.
 
 ## How adopters use this adapter
 
