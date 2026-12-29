@@ -1,9 +1,9 @@
 """The sketch explorer's page, the one page that works on the base every page stands on (ADR-128
-points 2 and 3): the document it shows, with the look and the scripts of the capability's
-`explorer/` folder, which work nothing out that the document could say, and write no block of the
-base's themselves. It is held to the policy of a saved sketch's page (product-development DEC-007
-point 1), and each sketch and view on it to that and a frame of its own. Every word of the product's
-reaches the page as data, which its script writes as text and never as markup."""
+points 2 and 3): the document it shows, with the look and the scripts that lie beside this module,
+which work nothing out that the document could say, and write no block of the base's themselves. It
+is held to the policy of a saved sketch's page (product-development DEC-007 point 1), and each
+sketch and view on it to that and a frame of its own. Every word of the product's reaches the page
+as data, which its script writes as text and never as markup."""
 
 from __future__ import annotations
 

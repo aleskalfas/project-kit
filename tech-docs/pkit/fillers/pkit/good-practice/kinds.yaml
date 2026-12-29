@@ -30,15 +30,14 @@ value:
         reason: No command is registered for it. pyright starts it in place of the project's interpreter.
   web-frontend:
     covers:
-      # The styles, scripts and markup of product-development's pages.
-      - .pkit/capabilities/product-development/pages/**
-      - .pkit/capabilities/product-development/explorer/**
-      - .pkit/capabilities/product-development/sketching/*.css
-      - .pkit/capabilities/product-development/sketching/*.js
-      - .pkit/capabilities/product-development/sketching/*.html
+      # The styles, scripts and markup of product-development's pages, each beside the
+      # module that reads it.
+      - .pkit/capabilities/product-development/scripts/_lib/**/*.css
+      - .pkit/capabilities/product-development/scripts/_lib/**/*.js
+      - .pkit/capabilities/product-development/scripts/_lib/**/*.html
       # The modules that write its pages' markup, a saved sketch's and those the
-      # sketch check opens among them. Each is named, since they share a folder with
-      # those that only collect.
+      # sketch check opens among them. Each is named, since most folders hold modules
+      # that write none, too.
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/compared_models.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/comparison_board.py
       - .pkit/capabilities/product-development/scripts/_lib/pages/places/comparison_table.py
