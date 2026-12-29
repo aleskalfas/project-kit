@@ -23,11 +23,15 @@ pkit:
         - .pkit/agents/core/rule-set-reviewer.md
         - .pkit/agents/core/methodology-reviewer.md
         - .pkit/adapters/claude-code/harness-support.yaml
+        - .pkit/adapters/claude-code/tool-access.json
         - .pkit/agents/project/overlay.yaml
         - .pkit/agents/tool_access.py
         - src/project_kit/agent_tool_access.py
         - .pkit/agents/overlay_values.py
         - src/project_kit/agent_overlay_values.py
+        - .pkit/agents/agent_categories.py
+        - src/project_kit/agent_categories.py
+        - src/project_kit/agents_pkit.py
         - .pkit/agents/definition_source.py
         - .pkit/lifecycle/capability_records.py
         - src/project_kit/agent_definitions.py
@@ -73,6 +77,7 @@ pkit:
         - ADR-088
         - ADR-110
         - ADR-126
+        - "COR-079#4"
       artefact:
         - .pkit/agents/hooks.md#
         - .pkit/agents/storyboards.md#
@@ -129,6 +134,7 @@ The area holds the definitions core ships and those the project writes, each in 
 ├── storyboards.md               # a page beside it
 ├── tool_access.py               # the reader of an agent's tool access ("Tool access")
 ├── overlay_values.py            # the one reader of the overlay's values ("How an overlay entry is read")
+├── agent_categories.py          # the check of an agent category ("A grant that names an agent category")
 ├── core/                        # core's definitions, refreshed by every sync
 │   ├── <name>.md                # flat form: a definition with no helper
 │   └── <name>/                  # folder form: a definition with helpers beside it
@@ -145,7 +151,7 @@ The area holds the definitions core ships and those the project writes, each in 
 - **`core/`** is core's. Sync refreshes it, and the project never edits it (COR-001).
 - **`project/`** is the project's own. Sync reads it to deploy the definitions, and never writes it.
 - **Both `core/` and `project/`** follow COR-003's universal pattern.
-- **`tool_access.py`** is code, not a definition, so it sits at the area's root rather than in `core/` or `project/`. Sync copies the file with the area, and the adapters find the file at `.pkit/agents/tool_access.py` ("Tool access" below). `overlay_values.py` sits beside it for the same reason ("How an overlay entry is read" below).
+- **`tool_access.py`** is code, not a definition, so it sits at the area's root rather than in `core/` or `project/`. Sync copies the file with the area, and the adapters find the file at `.pkit/agents/tool_access.py` ("Tool access" below). For the same reason, `overlay_values.py` ("How an overlay entry is read" below) and `agent_categories.py` ("A grant that names an agent category" below) sit beside it.
 - **`overlay.yaml`** stands at the top of `project/`. Its per-agent overrides sit inside it, under `overrides:`.
 - **A capability's definitions** take the same two forms in its own `agents/` folder, `.pkit/capabilities/<capability>/agents/` (COR-017, COR-026).
 
@@ -229,9 +235,65 @@ How the tool access is written:
 
 **The adapter** writes the reader's answer in the keys of the adapter's harness, never the author's text. The adapter declares that harness's terms as data, in `tool-access.json` in the adapter's folder. Those terms are the harness's keys, the forms a tool's name takes and the harness's built-in tools. The terms also give the withheld entries the harness was measured to withhold.
 
+**Version 2 of the declaration** adds the tools that start an agent. It says of each how far the harness was measured to narrow it to the agents a grant names. The reader reads both versions.
+
 **What the adapter refuses.** Against the adapter's declaration, the reader makes the adapter's refusals, since a withheld list fails open. The reader refuses a withheld list the harness cannot withhold, or whose names the adapter cannot translate. [The adapters README, "What an adapter declares as data"](../adapters/README.md#what-an-adapter-declares-as-data), says what the declaration holds. The adapter's README says what the adapter refuses, and "Deploy mechanics" below says what a refusal does at deploy.
 
-**The validator** reports as an error each definition whose tool access the reader refuses. It makes the adapter's refusals too, reading the declaration of every registered adapter that deploys agents, and names the adapter that refuses. It also reports an error for such an adapter with no declaration the reader reads. It does so too for an adapter whose declaration admits a withheld entry that the adapter's support declaration does not answer as achievable.
+**A grant that names agents** is refused where the declaration names its tool, and the harness was not measured to narrow it to that many. The harness would let the agent start any.
+
+**The validator** reports as an error each definition whose tool access the reader refuses. It makes the refusals of every registered adapter that deploys agents too, and names the adapter. For those it asks the one test of a deploy's refusal ("A grant that names an agent category" below).
+
+Where that test cannot judge the tool access, the validator says so as an error. There are two such cases:
+
+- the deploy does not read the front matter, as where its closing `---` has a blank after it
+- the tree lacks a module the test needs, or holds an older one
+
+The validator also reports an error for such an adapter with no declaration the reader reads. It does so too for an adapter whose declaration admits a withheld entry that the adapter's support declaration does not answer as achievable.
+
+### A grant that names an agent category
+
+A capability's agent may start an agent the project chose. Its grant then names an *agent category* where it would name an agent, such as `Agent(<product.sketcher>)`. The capability declares the category beside the connection point whose entries are the candidates, and the project's overlay holds the one it chose ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md)).
+
+`agent_categories.py` is the one check of which agent the entry stands for. It answers the agent's name to write, or none and the first part that failed.
+
+- **Where the entry counts.** It stands in a grant, its whole argument is the category's placeholder, and its tool is one the adapter's declaration names as starting an agent. One entry names one category.
+- **Where it does not.** An argument of such a tool that holds a placeholder beside anything else, a second placeholder included, is read as agents' names. It reaches no category, and the validator reports it as an error that says how to write it. `Agent(<product.sketcher>, <product.painter>)` is written as two entries, `Agent(<product.sketcher>)` and `Agent(<product.painter>)`.
+- **Who may name the category:** an agent of the capability that declares it, and an agent of the project's own.
+- **What the check reads:**
+  - the overlay
+  - the adapter's declaration
+  - the picker's answer
+  - the text of the chosen agent's definition
+  - the document `pkit agents candidates --json` prints for the category, which the caller hands over, since the module never runs `pkit`
+- **An undefined category, or an empty list,** is no failure. The grant reaches no agent through it.
+- **Any other value** is written only where each of these holds, checked in this order:
+  1. the value is one agent's name
+  2. the definition may name the category
+  3. the category is an agent category, and follows a point
+  4. the adapter declares the entry's tool as one that starts an agent
+  5. the point's side could be read
+  6. the project's file for the point parses
+  7. the agent is a candidate at the point's current version, and is not suppressed
+  8. one filler alone gives it, or the project's file does
+  9. the definition that is the agent of that name is the one the candidate vouches for
+  10. the deploy refuses that definition for nothing
+  11. the harness was measured to narrow the tool
+  12. where the harness was measured for one name only, the entry would name one
+- **It never refuses the definition that names it.** Where a part fails, or cannot be told, no entry is written, and the definition deploys with the rest of its grant.
+
+**The deploy's refusal, in one test.** The same module says whether a deploy refuses a definition's text, and for which cause:
+
+- its tool access
+- its front matter
+- its agent's name
+- a required category the overlay leaves undefined
+- a write grant that reaches what sync overwrites
+
+A withheld list that names an agent category is refused for its tool access, since it gives every tool it does not name. [The adapters README, "Primitives the lifecycle calls"](../adapters/README.md#primitives-the-lifecycle-calls), binds every deploy to these causes for a definition's text. One refusal comes before any text is read, and is not among them: that of an agent whose place holds both layouts ("Deploy mechanics" below).
+
+**Before a deploy or a run,** the backbone asks the module whether a definition names an agent category. Only then does it hand the deploy or the runner a `pkit` of its own to ask. The adapters README's "Primitives the lifecycle calls" says what it hands over, and what happens where it cannot.
+
+**What does not use it yet.** The Claude Code adapter's declaration is at version 1, which names no tool as starting an agent. So no grant deployed there reaches an agent through a category.
 
 ## Body conventions
 
@@ -442,6 +504,8 @@ Every part reads the overlay through one module, the agents area's reader of ove
 - **Aliases and merge keys** resolve.
 - **An overlay that does not read** is one whose text does not parse or holds a key twice in one mapping. So is one whose top level, `overrides` or override for one agent is no mapping. Then what it gives a category cannot be told, for any agent. Every command, check and report says so, naming why, and the deploy leaves every copy as it is.
 - **An overlay that names nothing** still reads: one absent, empty or of comments alone. So do an `overrides` with no value, and an agent's key under it with no value.
+
+Given the reader of tool access's answer, the reader also says which of its entries hold a category's placeholder as their whole argument. An agent category is stated to the agent like any other, and undefined, it refuses nothing.
 
 The reader compares no value as a path. Where a part compares a path the overlay gives, it compares by the ownership module's rule, on both sides ([the lifecycle README, "The ownership predicates"](../lifecycle/README.md#the-ownership-predicates-ownershippy)).
 

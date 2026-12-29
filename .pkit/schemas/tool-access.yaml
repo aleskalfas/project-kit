@@ -10,9 +10,9 @@
 # so the three refuse alike (ADR-086 point 6). The declaration is JSON, since the
 # agent runner reads it under the system's Python. Its fields:
 #
-#   schema_version:  the version of this shape; the reader refuses one it does
-#                    not read, and a change of shape takes a new version and a
-#                    migration
+#   schema_version:  the version of this shape, 1 or 2; the reader refuses one it
+#                    does not read, and a change of shape takes a new version,
+#                    with a migration where a project's state must change
 #   harness:         the harness's name, as a refusal says it
 #   keys:            the harness's key for each form, `tools` (a grant) and
 #                    `withheld` (a withheld list): the key the deploy writes
@@ -24,6 +24,22 @@
 #                    one only where its support declaration answers
 #                    `session-agent-withheld-tools` as achievable
 #                    (`harness-support.yaml`, ADR-085 point 3)
+#   agent_starting_tools: version 2 alone, which requires it, possibly empty: the
+#                    harness's tools that start an agent (ADR-124 point 4), each
+#                    named once its harness was measured for it, whatever the
+#                    measurement found, and never before. Each gives:
+#       tool:                     its name, one of `known_tools`, in a form that
+#                                 takes an argument
+#       one_name_narrows:         whether an argument naming one agent was
+#                                 measured to narrow the tool to it
+#       several_names_narrow:     the same for an argument naming several
+#       several_names_separators: each text measured to stand between two names,
+#                                 such as ", ", the one a deploy writes first;
+#                                 none where several do not narrow the tool
+#
+# Under version 1 no tool is said to start an agent: a grant that names one stands,
+# and no agent category is written into a grant. Under version 2 a grant that
+# narrows a named tool to more names than were measured to hold is refused.
 #
 # A shape holds a `pattern`, a regular expression in Python's dialect that
 # matches a whole name; `argument`, whether an argument in parentheses may narrow

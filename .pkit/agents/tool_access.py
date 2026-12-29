@@ -24,10 +24,15 @@ reads a newer answer as its own (ADR-086 point 5).
 **What an adapter declares.** Which tools a harness has, the forms its names
 take, which withheld entries it can enforce, and its own keys. This module
 knows none of them: each adapter that deploys agents declares them as data, in
-`tool-access.json` in its folder (ADR-086 point 4). `read_declaration` reads
-one, and `harness_refusal` makes the adapter's refusals against it, so the
-adapter's deploy and runner, which give it their own adapter's declaration, and
-the reference validator, which gives it each one, refuse alike (point 6).
+`tool-access.json` in its folder (ADR-086 point 4). `adapter_declaration` reads
+one, and `access_refusal` makes the adapter's refusals against it, so every part
+that asks refuses alike (point 6).
+
+**Its two versions.** Version 2 adds the harness's tools that start an agent, each
+with whether an argument that names agents was measured to narrow it (ADR-124
+point 4). `read_declaration` and `harness_refusal`, the names from before it, read
+and judge version 1 alone, and refuse version 2 as unreadable, so an older caller
+never judges version 2 by version 1's rules.
 
 Propagated neutral code at the root of the agents area: sync copies it into
 every project, and it imports nothing of the `pkit` command or an adapter.
@@ -59,9 +64,11 @@ _VERB = {GRANT: "granted", WITHHOLD: "withheld"}
 #: adapter's folder, whose presence is the declaration (ADR-086 point 4).
 DECLARATION = "tool-access.json"
 
-#: The version of a declaration's shape this reader reads. A change of shape
-#: takes a new version, and ships its migration (ADR-086 point 4).
+#: The version of a declaration's shape `read_declaration` reads, and those
+#: `adapter_declaration` does. A change of shape takes a new version, and ships its
+#: migration where a project's state must change (ADR-086 point 4).
 DECLARATION_VERSION = 1
+DECLARATION_VERSIONS = (1, 2)
 
 #: The keys of a declaration. `$schema` points an editor at its schema,
 #: `.pkit/schemas/tool-access.schema.json`; every other key is required.
@@ -74,6 +81,11 @@ _DECLARATION_KEYS = (
     "known_tools",
     "withheld_admits",
 )
+
+#: The key version 2 adds, required and possibly empty: the tools that start an
+#: agent. And the keys of one of them, each required.
+_STARTING_KEY = "agent_starting_tools"
+_STARTING_KEYS = ("tool", "one_name_narrows", "several_names_narrow", "several_names_separators")
 
 #: The keys of a shape a declaration gives, each required.
 _SHAPE_KEYS = ("pattern", "argument", "description")
@@ -94,6 +106,11 @@ _NAME = r"[A-Za-z][A-Za-z0-9_-]*"
 #: An entry: one of the harness's tools, by a name in the reader's grammar, and
 #: at most one argument in parentheses after it.
 _ENTRY = re.compile(rf"({_NAME})(?:\((.*)\))?", re.DOTALL)
+
+#: An argument that names one agent: a text with nothing in it a harness could
+#: read as a wildcard or as what separates two names. A `<category>` placeholder
+#: that is part of an argument reads as a name (COR-075 point 8).
+_ONE_AGENT = re.compile(r"[\w.:/@<>-]+")
 
 #: The first characters of a value or an entry the reader does not take as a
 #: plain one: YAML's indicators of a mapping, an anchor, an alias, a tag, a
@@ -165,6 +182,35 @@ class Shape(NamedTuple):
         return self.names(entry.tool) and (entry.argument is None or self.argument)
 
 
+class StartingTool(NamedTuple):
+    """A tool of the harness that starts an agent, as its harness was measured
+    (ADR-124 point 4): whether an argument naming one agent narrows the tool to it,
+    whether one naming several does, and each text measured to stand between two
+    names, the one a deploy writes first. False always means measured, and does not
+    hold: an adapter names no tool it has not measured."""
+
+    tool: str
+    one: bool
+    several: bool
+    separators: tuple[str, ...] = ()
+
+    def narrows(self, names: int) -> bool:
+        """Whether an argument that gives *names* agents was measured to narrow the
+        tool to them."""
+        return self.one if names == 1 else self.several
+
+    def names(self, argument: str) -> tuple[str, ...] | None:
+        """The agents *argument* names, or None where it names several in no form the
+        harness was measured to hold."""
+        if _ONE_AGENT.fullmatch(argument):
+            return (argument,)
+        for separator in self.separators:
+            parts = tuple(argument.split(separator))
+            if all(_ONE_AGENT.fullmatch(part) for part in parts):
+                return parts
+        return None
+
+
 class Declaration(NamedTuple):
     """An adapter's declaration of tool access (ADR-086 point 4).
 
@@ -172,7 +218,8 @@ class Declaration(NamedTuple):
     harness's key for each form, `GRANT` and `WITHHOLD`. `name_forms` are the
     forms a tool's name may take, `known_tools` the harness's built-in tools by
     name, and `withheld_admits` the shapes of the withheld entries the harness
-    was measured to withhold, which may be none.
+    was measured to withhold, which may be none. `starting_tools` are the tools
+    that start an agent, none under version 1, which does not speak of them.
     """
 
     harness: str
@@ -180,6 +227,13 @@ class Declaration(NamedTuple):
     name_forms: tuple[Shape, ...]
     known_tools: frozenset[str]
     withheld_admits: tuple[Shape, ...]
+    version: int = DECLARATION_VERSION
+    starting_tools: tuple[StartingTool, ...] = ()
+
+    def starting_tool(self, tool: str) -> StartingTool | None:
+        """What was measured of *tool*, or None where the declaration does not name it
+        as one that starts an agent."""
+        return next((known for known in self.starting_tools if known.tool == tool), None)
 
 
 def tool_access(text: str) -> Access:
@@ -267,14 +321,43 @@ def declaration_path(adapter_folder: str | os.PathLike[str]) -> Path:
     return Path(adapter_folder) / DECLARATION
 
 
-def read_declaration(adapter_folder: str | os.PathLike[str]) -> Declaration | None:
+def adapter_declaration(adapter_folder: str | os.PathLike[str]) -> Declaration | None:
     """The declaration of tool access of the adapter whose folder is
-    *adapter_folder*, or None where it declares none.
+    *adapter_folder*, at any of `DECLARATION_VERSIONS`, or None where it declares none.
 
     Raises `BadDeclaration`, naming why, where the declaration cannot be read:
     a file that is not JSON or writes a key twice, a schema version or a key
     the reader does not know, a key missing, or a value not of its shape.
     """
+    document = _document(adapter_folder)
+    return None if document is None else _declaration(document)
+
+
+def read_declaration(adapter_folder: str | os.PathLike[str]) -> Declaration | None:
+    """`adapter_declaration`'s answer for version 1 alone, for a caller from before
+    version 2. Raises `BadDeclaration` for any other version too."""
+    document = _document(adapter_folder)
+    if document is None:
+        return None
+    version = document.get("schema_version")
+    if isinstance(version, bool) or version != DECLARATION_VERSION:
+        raise BadDeclaration(_not_version_1(version))
+    return _declaration(document)
+
+
+def _not_version_1(version: Any) -> str:
+    """What the names from before version 2 say of a declaration at another version."""
+    why = (
+        f"its schema version is {json.dumps(version)}, and this reader reads version "
+        f"{DECLARATION_VERSION} only"
+    )
+    if version in DECLARATION_VERSIONS:
+        why += " under this name; `adapter_declaration` reads it, and `access_refusal` judges by it"
+    return why
+
+
+def _document(adapter_folder: str | os.PathLike[str]) -> dict[str, Any] | None:
+    """The JSON object the adapter's declaration holds, or None where it declares none."""
     path = declaration_path(adapter_folder)
     if not os.path.lexists(path):
         return None
@@ -286,22 +369,87 @@ def read_declaration(adapter_folder: str | os.PathLike[str]) -> Declaration | No
         document = json.loads(text, object_pairs_hook=_unique_keys)
     except json.JSONDecodeError as exc:
         raise BadDeclaration(f"it is not JSON ({exc})") from None
-    return _declaration(document)
+    if not isinstance(document, dict):
+        raise BadDeclaration("it is not a JSON object")
+    return document
 
 
-def harness_refusal(
-    access: Access, fields: Collection[str], declaration: Declaration
+def access_refusal(
+    access: Access,
+    fields: Collection[str],
+    declaration: Declaration,
+    placeholders: frozenset[Entry],
 ) -> str | None:
     """Why the declaration's harness cannot enforce or translate *access*, or
-    None where it can (ADR-086 point 4).
+    None where it can (ADR-086 point 4, ADR-124 point 4).
 
     *access* is `tool_access`'s answer for a definition, and *fields* the
     top-level keys of its front matter. Refused are the harness's own key held
     beside the form that translates to it; a withheld name the declaration does
     not know as one of the harness's built-in tools; a tool's name in no form
     the declaration gives, or narrowed by an argument where its form takes none;
-    and a withheld entry the declaration does not admit.
+    a withheld entry the declaration does not admit; and a granted entry that
+    narrows a tool that starts an agent to more names than the harness was
+    measured to hold.
+
+    *placeholders* are the entries whose whole argument is a category's
+    placeholder, as the reader of overlay values answers them. The last refusal
+    leaves them out: the check of COR-079 point 4 decides what they grant. A text
+    that holds none, such as a resolved one, gives an empty set.
     """
+    problem = _untranslated(access, fields, declaration)
+    if problem is not None or access.form != GRANT:
+        return problem
+    for entry in access.entries:
+        if entry in placeholders:
+            continue
+        problem = _unheld_names(entry, declaration)
+        if problem is not None:
+            return f"`{access.form}` names `{entry}`, {problem}"
+    return None
+
+
+def harness_refusal(
+    access: Access, fields: Collection[str], declaration: Declaration
+) -> str | None:
+    """`access_refusal`'s answer for a version-1 declaration, for a caller from before
+    version 2; a declaration at another version is refused."""
+    if declaration.version != DECLARATION_VERSION:
+        why = _not_version_1(declaration.version)
+        return f"the adapter's declaration of tool access cannot be read: {why}"
+    return _untranslated(access, fields, declaration)
+
+
+def _unheld_names(entry: Entry, declaration: Declaration) -> str | None:
+    """Why the grant's *entry*, which names agents, would let its agent start others, or
+    None where its tool is not named as starting one or was measured to be narrowed."""
+    tool = declaration.starting_tool(entry.tool)
+    if tool is None or entry.argument is None:
+        return None
+    names = tool.names(entry.argument)
+    if names is not None and tool.narrows(len(names)):
+        return None
+    harness = declaration.harness
+    if names is None and tool.several:
+        forms = " or ".join(f"`{entry.tool}(a{separator}b)`" for separator in tool.separators)
+        return (
+            f"and {harness} was measured to narrow `{entry.tool}` to several agents only in "
+            f"the form {forms}: write the names so"
+        )
+    if names is not None and len(names) == 1:
+        return (
+            f"and {harness} was measured not to narrow `{entry.tool}` to the one agent it "
+            "names, so it could start any: take the entry out"
+        )
+    fix = "name one agent" if tool.one else "take the entry out"
+    return (
+        f"and {harness} was measured not to narrow `{entry.tool}` to several agents, so it "
+        f"could start any: {fix}"
+    )
+
+
+def _untranslated(access: Access, fields: Collection[str], declaration: Declaration) -> str | None:
+    """The refusals both versions of a declaration make."""
     if access.form is None:
         return None
     own = declaration.keys[access.form]
@@ -361,32 +509,96 @@ def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return document
 
 
-def _declaration(document: Any) -> Declaration:
+def _declaration(document: dict[str, Any]) -> Declaration:
     """The declaration *document* holds, read as JSON."""
-    if not isinstance(document, dict):
-        raise BadDeclaration("it is not a JSON object")
     version = document.get("schema_version")
-    if isinstance(version, bool) or version != DECLARATION_VERSION:
+    if isinstance(version, bool) or version not in DECLARATION_VERSIONS:
+        read = " and ".join(str(known) for known in DECLARATION_VERSIONS)
         raise BadDeclaration(
-            f"its schema version is {json.dumps(version)}, and this reader reads version "
-            f"{DECLARATION_VERSION} only"
+            f"its schema version is {json.dumps(version)}, and this reader reads versions {read}"
         )
-    unknown = sorted(set(document) - set(_DECLARATION_KEYS))
+    keys = _DECLARATION_KEYS if version == 1 else (*_DECLARATION_KEYS, _STARTING_KEY)
+    unknown = sorted(set(document) - set(keys))
     if unknown:
         raise BadDeclaration(f"it holds keys this reader does not know: {', '.join(unknown)}")
-    missing = [key for key in _DECLARATION_KEYS[1:] if key not in document]
+    missing = [key for key in keys[1:] if key not in document]
     if missing:
         raise BadDeclaration(f"it lacks {', '.join(missing)}")
     harness = document["harness"]
     if not isinstance(harness, str) or not harness.strip():
         raise BadDeclaration("its `harness` is not a harness's name")
+    name_forms = _shapes(document["name_forms"], "name_forms")
+    known_tools = _known_tools(document["known_tools"])
     return Declaration(
         harness=harness,
         keys=_harness_keys(document["keys"]),
-        name_forms=_shapes(document["name_forms"], "name_forms"),
-        known_tools=_known_tools(document["known_tools"]),
+        name_forms=name_forms,
+        known_tools=known_tools,
         withheld_admits=_shapes(document["withheld_admits"], "withheld_admits"),
+        version=int(version),
+        starting_tools=_starting_tools(document.get(_STARTING_KEY, []), name_forms, known_tools),
     )
+
+
+def _starting_tools(
+    value: Any, name_forms: tuple[Shape, ...], known_tools: frozenset[str]
+) -> tuple[StartingTool, ...]:
+    """The tools that start an agent, each once, a known tool whose form takes an
+    argument."""
+    if not isinstance(value, list):
+        raise BadDeclaration(f"its `{_STARTING_KEY}` is not a list")
+    tools: list[StartingTool] = []
+    for item in value:
+        tool = _starting_tool(item)
+        if any(tool.tool == other.tool for other in tools):
+            raise BadDeclaration(f"its `{_STARTING_KEY}` names {tool.tool} twice")
+        if tool.tool not in known_tools:
+            raise BadDeclaration(
+                f"its `{_STARTING_KEY}` names {tool.tool}, which is not among its `known_tools`"
+            )
+        if not any(shape.takes(Entry(tool.tool, "a")) for shape in name_forms):
+            raise BadDeclaration(
+                f"its `{_STARTING_KEY}` names {tool.tool}, whose name takes no form in its "
+                "`name_forms` that an argument may narrow"
+            )
+        tools.append(tool)
+    return tuple(tools)
+
+
+def _starting_tool(item: Any) -> StartingTool:
+    """One tool that starts an agent, with what was measured of it."""
+    where = f"its `{_STARTING_KEY}`"
+    if not isinstance(item, dict):
+        raise BadDeclaration(f"{where} holds {json.dumps(item)}, which is not an object")
+    unknown = sorted(set(item) - set(_STARTING_KEYS))
+    if unknown:
+        raise BadDeclaration(
+            f"{where} holds a tool with keys the reader does not know: {', '.join(unknown)}"
+        )
+    missing = [field for field in _STARTING_KEYS if field not in item]
+    if missing:
+        raise BadDeclaration(f"{where} holds a tool that lacks {', '.join(missing)}")
+    tool, one, several, separators = (item[field] for field in _STARTING_KEYS)
+    if not isinstance(tool, str):
+        raise BadDeclaration(f"{where} holds {json.dumps(tool)}, which is not a tool's name")
+    if not isinstance(one, bool) or not isinstance(several, bool):
+        raise BadDeclaration(
+            f"{where} says of {tool} whether a narrowing holds by something other than true or "
+            "false"
+        )
+    if not isinstance(separators, list) or bool(separators) != several:
+        raise BadDeclaration(
+            f"{where} gives {tool} `several_names_separators`, a list of the texts measured to "
+            "stand between two names, where several names narrow it, and an empty one where "
+            "they do not"
+        )
+    for separator in separators:
+        if not isinstance(separator, str) or _ONE_AGENT.fullmatch(f"a{separator}b"):
+            raise BadDeclaration(
+                f"{where} gives {tool} the separator {json.dumps(separator)}, which could be "
+                "part of one agent's name"
+            )
+    return StartingTool(tool, one, several, tuple(separators))
 
 
 def _harness_keys(value: Any) -> dict[str, str]:

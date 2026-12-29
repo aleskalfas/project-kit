@@ -16,7 +16,11 @@ starts the harness (ADR-066 point 1). This module is that command's work:
   standard input, the caller's environment unchanged but for the run's
   deadline, from the project root, bounded by the run's limit plus
   `RUNNER_MARGIN_SECONDS`, the time the runner keeps to end the harness and
-  answer. A confined run's runner runs from the clone's root instead, and
+  answer. The environment gains one thing more where the definition the run starts
+  names an agent category: a `pkit` of this backbone's own, first on the runner's
+  path, or the variable that tells its resolver to ask none (`agents_pkit`,
+  ADR-124 point 1). Every form takes it alike, a looking run too. A confined
+  run's runner runs from the clone's root instead, and
   Python writes no bytecode there, so the check reads no file the runner's
   own imports wrote. An unconfined run whose folder is a project's root, such
   as a clone at a commit, takes the runner that project registers and runs it
@@ -95,6 +99,7 @@ from typing import Any, cast
 from project_kit import (
     agent_confinement,
     agent_policy,
+    agents_pkit,
     carried_rules,
     command_runner,
     looking_runs,
@@ -103,6 +108,7 @@ from project_kit import (
     validators,
 )
 from project_kit.agent_confinement import CHECK_NOT_RUN, Check, Confinement
+from project_kit.agent_run_bounds import MAX_LIMIT_SECONDS, RUNNER_MARGIN_SECONDS
 from project_kit.command_runner import END_GRACE_SECONDS, Ending, registered_commands
 from project_kit.looking_runs import Handed
 from project_kit.manifest import read_backbone_manifest
@@ -119,14 +125,6 @@ RUNNER_REFERENCE = "run-agent"
 REQUEST_VERSION = 1
 ANSWER_VERSION = 1
 DOCUMENT_VERSION = 1
-
-#: The time the runner keeps, past the run's limit, to end the harness and
-#: answer. The backbone stops the runner only once this too has passed.
-RUNNER_MARGIN_SECONDS = 30
-
-#: The longest limit a run takes: a week. It keeps every wait on the run well
-#: inside what the operating system's timers take.
-MAX_LIMIT_SECONDS = 7 * 24 * 60 * 60
 
 #: The effort levels a run may set, the methodology's vocabulary (the agents
 #: README, "Model and effort"), held once in `agent_policy`.
@@ -480,15 +478,43 @@ def run_agent(target_root: Path, request: Request) -> AgentRun:
     found = _runner_of(root, request)
     if isinstance(found, AgentRun):
         return found
-    run = command_runner.run_command(
-        found.script,
-        [],
-        cwd=root,
-        bound_seconds=request.limit_seconds + RUNNER_MARGIN_SECONDS,
-        stdin=json.dumps(request.as_json()).encode("utf-8"),
-        grace_seconds=END_GRACE_SECONDS,
-    )
-    return _read(request.agent, found.adapter, run)
+    _run, answered = _start(target_root, root, found, request, request.as_json())
+    return answered
+
+
+def _start(
+    target_root: Path,
+    tree: Path,
+    runner: Runner,
+    request: Request,
+    payload: Mapping[str, Any],
+    variables: Mapping[str, str] | None = None,
+) -> tuple[command_runner.CommandRun, AgentRun]:
+    """Start `runner` from the root of `tree`, the project the run reads, with `payload` as
+    its request, and read its answer.
+
+    The caller's environment is unchanged, but for `variables`, the run's deadline and,
+    where the definition the run starts names an agent category, what `agents_pkit` hands
+    the runner so that its resolver reaches this backbone (ADR-066 point 6). It is the
+    runner's alone: a confined and a looking run's harness gets an environment its runner
+    builds apart, and an unconfined one's runner keeps it out (the adapters README, "The
+    agent runner"). A warning goes with the run's diagnostics, and refuses nothing."""
+    with agents_pkit.for_run(target_root, tree, runner.adapter, request.agent) as handed:
+        run = command_runner.run_command(
+            runner.script,
+            [],
+            cwd=tree,
+            extra_env={**(variables or {}), **handed.set},
+            drop_env=handed.dropped,
+            bound_seconds=request.limit_seconds + RUNNER_MARGIN_SECONDS,
+            stdin=json.dumps(payload).encode("utf-8"),
+            grace_seconds=END_GRACE_SECONDS,
+        )
+    answered = _read(request.agent, runner.adapter, run)
+    if handed.warning is None:
+        return run, answered
+    diagnostics = "\n".join(part for part in (handed.warning, answered.diagnostics) if part)
+    return run, dataclasses.replace(answered, diagnostics=diagnostics)
 
 
 def _refused(
@@ -570,7 +596,7 @@ def _run_confined(target_root: Path, request: Request) -> AgentRun:
     refused, and its check is not run."""
     try:
         with agent_confinement.confinement(target_root, cast("str", request.commit)) as made:
-            return _run_in(made, request)
+            return _run_in(target_root, made, request)
     except agent_confinement.Refused as refused:
         return _refused(request, refused.reason, cause=refused.cause)
 
@@ -596,15 +622,8 @@ def _run_in_review_clone(target_root: Path, request: Request, review: ReviewerCl
             ).as_json(
                 seat_permissions={"seat_clone": str(seat), "settings_folder": str(made.rules)}
             )
-            run = command_runner.run_command(
-                found.script,
-                [],
-                cwd=made.clone,
-                bound_seconds=request.limit_seconds + RUNNER_MARGIN_SECONDS,
-                stdin=json.dumps(payload).encode("utf-8"),
-                grace_seconds=END_GRACE_SECONDS,
-            )
-            return _read(request.agent, found.adapter, run)
+            _run, answered = _start(target_root, made.clone, found, request, payload)
+            return answered
     except agent_confinement.Refused as refused:
         return _refused(request, refused.reason, cause=refused.cause)
 
@@ -621,17 +640,10 @@ def _run_looking(target_root: Path, request: Request) -> AgentRun:
         return found
     try:
         with looking_runs.folder(target_root, request.looks) as folder:
-            run = command_runner.run_command(
-                found.script,
-                [],
-                cwd=target_root,
-                bound_seconds=request.limit_seconds + RUNNER_MARGIN_SECONDS,
-                stdin=json.dumps(request.as_json(looking=folder)).encode("utf-8"),
-                grace_seconds=END_GRACE_SECONDS,
-            )
+            payload = request.as_json(looking=folder)
+            run, answered = _start(target_root, target_root, found, request, payload)
     except agent_confinement.Refused as refused:
         return _refused(request, refused.reason, runner=found.adapter, cause=refused.cause)
-    answered = _read(request.agent, found.adapter, run)
     if answered.ending != FINISHED:
         return dataclasses.replace(answered, output="")
     word = looking_runs.word(run.document)
@@ -648,7 +660,7 @@ def _run_looking(target_root: Path, request: Request) -> AgentRun:
     return dataclasses.replace(answered, output="", withheld=word.withheld)
 
 
-def _run_in(made: Confinement, request: Request) -> AgentRun:
+def _run_in(target_root: Path, made: Confinement, request: Request) -> AgentRun:
     """Run a confined request in the clone `made` holds, then check the clone and
     copy the run's files.
 
@@ -691,16 +703,8 @@ def _run_in(made: Confinement, request: Request) -> AgentRun:
     payload = dataclasses.replace(request, brief=brief).as_json(
         confined=agent_confinement.request_block(made, projection, excluded), carried=carried
     )
-    run = command_runner.run_command(
-        found.script,
-        [],
-        cwd=made.clone,
-        extra_env={"PYTHONDONTWRITEBYTECODE": "1", **HELD_OFFLINE},
-        bound_seconds=request.limit_seconds + RUNNER_MARGIN_SECONDS,
-        stdin=json.dumps(payload).encode("utf-8"),
-        grace_seconds=END_GRACE_SECONDS,
-    )
-    answered = _read(request.agent, found.adapter, run)
+    variables = {"PYTHONDONTWRITEBYTECODE": "1", **HELD_OFFLINE}
+    _run, answered = _start(target_root, made.clone, found, request, payload, variables)
     check = agent_confinement.check(made.clone, before)
     check = check.with_refusals(agent_confinement.copy_files(made.workspace, files_to))
     return dataclasses.replace(

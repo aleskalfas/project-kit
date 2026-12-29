@@ -14,8 +14,19 @@ placeholder whole (`placeholder`). `owns`, `needs`, `answers`, and `reads`'
 `paths` and `records` are required: a category one of them names that the
 overlay names nothing for refuses the agent. `reads.patterns` is optional: a
 category only it names is dropped where the overlay names nothing. A
-placeholder anywhere else names no category. The categories come in the order
-the front matter first names each, its fields read as written.
+placeholder anywhere else names no category, save in the tool access, as the
+next paragraph says. The categories come in the order the front matter first
+names each, its fields read as written.
+
+**What a tool access names.** Given the reader of tool access's answer and the
+tools an adapter declares as starting an agent, `access_placeholders` says which
+entries hold a category's placeholder as their whole argument, in which form, and
+whether each one's tool starts an agent (ADR-124 point 3). In a grant, an entry of
+such a tool names an agent category, neither required nor optional: undefined, it
+refuses nothing and is stated as None (`stated_mapping_with`). What it grants is
+the check of COR-079 point 4's to say, `agent_categories.py` beside this module.
+An argument that holds a placeholder and is not one whole names agents, never a
+category; `partial_placeholders` says which entries hold one.
 
 **What the overlay gives.** `read` reads the overlay's text, which its caller
 holds; `read_file` reads the file as it stands. Each text is parsed once in a
@@ -77,7 +88,7 @@ import functools
 import json
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -108,6 +119,8 @@ POLICY_KEYS: tuple[str, ...] = ("model", "effort")
 
 _CHANNELS = dict(FIELDS)
 _FRONT_MATTER = re.compile(r"^---\n(.*?\n)---\n", re.DOTALL)
+# A placeholder in the argument of a tool, whose category an empty one does not name.
+_IN_ARGUMENT = re.compile(r"<([^<>]*)>")
 _NULL_SPELLINGS = ("", "~", "null", "Null", "NULL")
 _NULL_TAG = "tag:yaml.org,2002:null"
 _MERGE_TAG = "tag:yaml.org,2002:merge"
@@ -179,6 +192,45 @@ def named_categories(front_matter: object) -> tuple[Named, ...]:
     return tuple(
         Named(category, REQUIRED if category in required else OPTIONAL, tuple(named_in))
         for category, named_in in fields.items()
+    )
+
+
+class AccessPlaceholder(NamedTuple):
+    """An entry of a tool access whose whole argument is a category's placeholder:
+    the entry as the reader of tool access gives it, the category, the form it stands
+    in, and whether its tool is declared as starting an agent."""
+
+    entry: Any
+    category: str
+    form: str
+    starts_agent: bool
+
+
+def access_placeholders(
+    access: Any, starting_tools: Collection[str]
+) -> tuple[AccessPlaceholder, ...]:
+    """Each entry of *access*, the reader of tool access's whole answer, whose argument
+    is one placeholder whole, in the order written. *starting_tools* are the tools the
+    adapter declares as starting an agent. A placeholder that is part of an argument is
+    none, two in one argument among them."""
+    return tuple(
+        AccessPlaceholder(entry, whole.group(1), access.form, entry.tool in starting_tools)
+        for entry in access.entries
+        if (whole := _IN_ARGUMENT.fullmatch(entry.argument or "")) and whole.group(1)
+    )
+
+
+def partial_placeholders(access: Any, starting_tools: Collection[str]) -> tuple[Any, ...]:
+    """Each entry of *access* whose tool is one of *starting_tools* and whose argument
+    holds a placeholder without being one that names a category whole, in the order
+    written: such an argument is read as agents' names (ADR-124 point 3)."""
+    whole = {held.entry for held in access_placeholders(access, starting_tools)}
+    return tuple(
+        entry
+        for entry in access.entries
+        if entry.tool in starting_tools
+        and entry not in whole
+        and _IN_ARGUMENT.search(entry.argument or "")
     )
 
 
@@ -430,6 +482,17 @@ def stated_mapping(front_matter: object, overlay: Overlay, agent: str) -> dict:
         named.category: overlay.given(agent, named.category).values
         for named in named_categories(front_matter)
     }
+
+
+def stated_mapping_with(
+    front_matter: object, overlay: Overlay, agent: str, agent_categories: Iterable[str]
+) -> dict:
+    """`stated_mapping`, with each agent category the definition's grant names after
+    the categories its front matter's fields name."""
+    mapping = stated_mapping(front_matter, overlay, agent)
+    for category in agent_categories:
+        mapping.setdefault(category, overlay.given(agent, category).values)
+    return mapping
 
 
 def escaped(json_text: str) -> str:

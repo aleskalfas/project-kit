@@ -60,6 +60,7 @@ pkit:
         - "ADR-092#9"
         - "ADR-092#4"
         - "software-engineering:DEC-005#4"
+        - "ADR-124#1"
       artefact:
         - .pkit/lifecycle/manifest.md#backbone-manifest-projectpkitmanifestyaml
         - .pkit/lifecycle/manifest.md#where-a-capabilitys-manifest-lives
@@ -118,7 +119,7 @@ The upgrade command transitions an adopter project to a target backbone version.
 8. **Derivable state.** Each component's setup primitive re-applies the kit-side spec at its current version and the adopter's config, idempotently:
    - the capabilities' rules index rendered again
    - merge delivery in its tier that asks nothing
-   - deploy
+   - deploy. Where a grant names an agent category, that deploy gets a `pkit` of the running backbone's own ([the adapters README, "Primitives the lifecycle calls"](../adapters/README.md#primitives-the-lifecycle-calls) <!-- unanchored: points the reader on to the page that says what the deploy is handed -->)
    - `.pkit/.gitignore` <!-- unanchored: names the file the step reads or writes, not its content --> rendered again
    - pkit's private region of the local exclude file where the project is private
    - the agent workspace

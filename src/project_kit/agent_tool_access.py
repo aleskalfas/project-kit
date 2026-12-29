@@ -36,40 +36,59 @@ READER = Path(".pkit") / "agents" / "tool_access.py"
 SESSION_AGENT_WITHHELD = "session-agent-withheld-tools"
 
 
+#: The reader in words, as a refusal names it.
+READER_IN_WORDS = "the reader of an agent's tool access"
+
+
 class Unreachable(Exception):
     """The tree holds no reader the command can call; the message names the fix."""
 
 
 def load_reader(target_root: Path, functions: Sequence[str]) -> ModuleType:
-    """The reader of the tree at *target_root*, holding each of *functions*.
-
-    Loading writes nothing into the tree: no bytecode is left beside the module,
-    since the commands that read it, validation among them, write nothing.
-    Raises `Unreachable` where the tree holds no reader, where it cannot load,
-    or where it lacks one of *functions*.
-    """
-    path = target_root / READER
-    if not path.is_file():
+    """The reader of the tree at *target_root*, holding each of *functions*. Raises
+    `Unreachable`, as `load_module` does."""
+    if not (target_root / READER).is_file():
         raise Unreachable(
             f"the project's tree holds no reader of an agent's tool access at {READER}, "
             f"so no definition's tool access can be read; {behind(target_root)}"
         )
-    spec = importlib.util.spec_from_file_location("pkit_agents_tool_access", path)  # noqa: TID251  # the reader is the project's .pkit tree's own, not this package's
+    return load_module(target_root, READER, READER_IN_WORDS, functions)
+
+
+def load_module(
+    target_root: Path, module_path: Path, in_words: str, functions: Sequence[str]
+) -> ModuleType:
+    """The agents area's module at *module_path* in the tree at *target_root*, which a
+    refusal names by *in_words*, holding each of *functions*.
+
+    Loading writes nothing into the tree: no bytecode is left beside the module,
+    since the commands that read it, validation among them, write nothing.
+    Raises `Unreachable` where the tree holds no such module, where it cannot load,
+    or where it lacks one of *functions*.
+    """
+    path = target_root / module_path
+    if not path.is_file():
+        raise Unreachable(
+            f"the project's tree does not hold {in_words}, {module_path}; {behind(target_root)}"
+        )
+    spec = importlib.util.spec_from_file_location(f"pkit_agents_{module_path.stem}", path)  # noqa: TID251  # the module is the project's .pkit tree's own, not this package's
     if spec is None or spec.loader is None:
-        raise Unreachable(f"{READER} cannot be loaded; {behind(target_root)}")
+        raise Unreachable(f"{module_path} cannot be loaded; {behind(target_root)}")
     module = importlib.util.module_from_spec(spec)
     previous = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
     try:
         spec.loader.exec_module(module)
     except Exception as exc:
-        raise Unreachable(f"{READER} cannot be loaded ({exc}); {behind(target_root)}") from None
+        raise Unreachable(
+            f"{module_path} cannot be loaded ({exc}); {behind(target_root)}"
+        ) from None
     finally:
         sys.dont_write_bytecode = previous
     missing = [name for name in functions if not callable(getattr(module, name, None))]
     if missing:
         raise Unreachable(
-            f"the reader of an agent's tool access at {READER} has no {', '.join(missing)}, "
+            f"{in_words} at {module_path} has no {', '.join(missing)}, "
             f"which this command calls; {behind(target_root)}"
         )
     return module

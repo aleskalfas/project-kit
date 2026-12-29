@@ -14,7 +14,8 @@ queries:
   or the overlay sets for one, is a value the harness accepts (#1047).
 - Tool access: every agent's tool access is one the tree's reader,
   `.pkit/agents/tool_access.py`, reads, and one every registered adapter that
-  deploys agents takes, by that adapter's declaration of tool access; such an
+  deploys agents takes, by that adapter's declaration of tool access and the tree's
+  one test of a deploy's refusal, `.pkit/agents/agent_categories.py`; such an
   adapter with no readable declaration, or admitting a withheld entry its support
   declaration does not answer as achievable, is reported, and so is a reader the
   command cannot reach; a key outside an agent definition's fields is warned of
@@ -86,6 +87,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 from project_kit import (
+    agent_categories,
     agent_definitions,
     agent_overlay_values,
     agent_policy,
@@ -2717,18 +2719,22 @@ def _infer_target_root(path: Path) -> Path | None:
     return None
 
 
+#: What `_tool_accesses` calls of the tree's `agent_categories.py`.
+_CATEGORY_CHECK = ("deploy_refusal", "misread_categories", "AccessUntold")
+
+
 def _tool_accesses(
     artifacts: list[Artifact], target_root: Path, *, manifest_parses: bool
 ) -> tuple[dict[Path, Callable[[str], bool]], list[Issue]]:
     """Whether each agent holds a tool, by its file, as the tree's reader answers it.
 
     The reader, `.pkit/agents/tool_access.py`, reads each definition's tool access
-    from its text (ADR-086 point 2), and makes an adapter's refusals against the
-    adapter's declaration of tool access (point 4). Its findings come back beside:
-    a definition it refuses, or that an adapter which deploys agents refuses, and
-    such an adapter's own findings (`_adapter_declarations`, point 6). Where there
-    is an agent to read and the command cannot reach the reader, they are one
-    finding at the reader's path (point 5). The adapters are read only where there
+    from its text (ADR-086 point 2). Its findings come back beside: a definition it
+    refuses; what an adapter which deploys agents finds of its tool access
+    (`_adapter_access_findings`); and such an adapter's own findings
+    (`_adapter_declarations`, point 6).
+    Where there is an agent to read and the command cannot reach the reader or that
+    test, they are one finding at its path (point 5). The adapters are read only where there
     is an agent to read, since it is the reader that reads their declarations, and
     only where *manifest_parses*, since the backbone manifest registers them. An
     agent whose access could not be read is left out of the answer, so no check
@@ -2740,16 +2746,20 @@ def _tool_accesses(
     adapters = agent_tool_access.agent_adapters(target_root) if manifest_parses else []
     functions = ("tool_access", "holds", "Refused")
     if adapters:
-        functions += ("read_declaration", "declaration_path", "harness_refusal", "BadDeclaration")
+        functions += ("adapter_declaration", "declaration_path", "BadDeclaration")
+    location = agent_tool_access.READER
     try:
         reader = agent_tool_access.load_reader(target_root, functions)
+        location = agent_categories.MODULE
+        check = agent_categories.load(target_root, _CATEGORY_CHECK) if adapters else None
     except agent_tool_access.Unreachable as exc:
-        return {}, [Issue(location=agent_tool_access.READER.as_posix(), diagnosis=f"{exc}.")]
-    declarations, issues = _adapter_declarations(reader, adapters, target_root)
+        return {}, [Issue(location=location.as_posix(), diagnosis=f"{exc}.")]
+    declared, issues = _adapter_declarations(reader, adapters, target_root)
     holds: dict[Path, Callable[[str], bool]] = {}
     for art in agents:
+        text = art.path.read_text(encoding="utf-8")
         try:
-            access = reader.tool_access(art.path.read_text(encoding="utf-8"))
+            access = reader.tool_access(text)
         except reader.Refused as exc:
             issues.append(
                 Issue(
@@ -2760,37 +2770,59 @@ def _tool_accesses(
             )
             continue
         holds[art.path] = functools.partial(reader.holds, access)
-        for adapter, declaration in declarations:
-            problem = reader.harness_refusal(access, art.fields, declaration)
-            if problem is None:
-                continue
-            issues.append(
-                Issue(
-                    location=_location(art, target_root),
-                    diagnosis=f"the {adapter} adapter refuses its tool access, since "
-                    f"{declaration.harness} cannot enforce or translate it: {problem}. Its "
-                    "deploy and agent runner refuse the agent until it is mended (ADR-086 "
-                    "point 6).",
-                )
-            )
+        if check is None:
+            continue
+        for adapter in declared:
+            found = _adapter_access_findings(check, target_root, adapter, art, text)
+            # What keeps every agent from being judged is one finding, not one for each.
+            issues.extend(issue for issue in found if issue not in issues)
     return holds, issues
+
+
+def _adapter_access_findings(
+    check: ModuleType, target_root: Path, adapter: str, art: Artifact, text: str
+) -> list[Issue]:
+    """What *adapter* finds of the tool access of the agent *art*, whose text is *text*, as
+    the tree's one test of a deploy's refusal answers it (ADR-124 point 2): that its
+    deploy refuses the tool access; that the front matter does not read, or a module of
+    the tree is missing, so the tool access is not judged; and each entry written so that
+    its category is not read as one (point 3). The test judges the tool access before the
+    name and the overlay, so any other cause, and what it cannot tell past it, such as an
+    overlay that does not read, are for the checks that report them."""
+    folder = target_root / ".pkit" / "adapters" / adapter
+    location = _location(art, target_root)
+    try:
+        refusal = check.deploy_refusal(target_root, folder, art.path.stem, text)
+    except check.AccessUntold as exc:
+        why = f"no agent's tool access is judged as its deploy judges it: {exc}."
+        return [Issue(location=agent_categories.MODULE.as_posix(), diagnosis=why)]
+    except check.CannotTell:
+        refusal = None
+    said = [f"{misread}." for misread in check.misread_categories(folder, text)]
+    verbs = {check.TOOL_ACCESS: "refuses", check.FRONT_MATTER: "cannot judge"}
+    if refusal is not None and refusal.cause in verbs:
+        said.append(
+            f"the {adapter} adapter {verbs[refusal.cause]} its tool access, since {refusal.why}. "
+            "Its deploy and agent runner refuse the agent until it is mended (ADR-086 point 6)."
+        )
+    return [Issue(location=location, diagnosis=diagnosis) for diagnosis in said]
 
 
 def _adapter_declarations(
     reader: ModuleType, adapters: list[str], target_root: Path
-) -> tuple[list[tuple[str, Any]], list[Issue]]:
-    """The declaration of tool access of each adapter in *adapters*, which deploy
-    agents, as the reader reads it, beside a finding for each such adapter that
+) -> tuple[list[str], list[Issue]]:
+    """Each adapter in *adapters*, which deploy agents, whose declaration of tool access
+    the reader reads, at any version it knows, beside a finding for each that
     declares none, whose declaration cannot be read, or that admits a withheld entry
     while its support declaration does not answer a session's agent withheld tools
     as achievable for some version (ADR-085 point 3, ADR-086 point 6)."""
-    declarations: list[tuple[str, Any]] = []
+    declared: list[str] = []
     issues: list[Issue] = []
     for adapter in adapters:
         folder = target_root / ".pkit" / "adapters" / adapter
         location = Path(reader.declaration_path(folder)).relative_to(target_root).as_posix()
         try:
-            declaration = reader.read_declaration(folder)
+            declaration = reader.adapter_declaration(folder)
         except reader.BadDeclaration as exc:
             issues.append(
                 Issue(
@@ -2813,12 +2845,12 @@ def _adapter_declarations(
                 )
             )
             continue
-        declarations.append((adapter, declaration))
+        declared.append(adapter)
         if declaration.withheld_admits:
             unmeasured = _unmeasured_admission(target_root, adapter)
             if unmeasured is not None:
                 issues.append(Issue(location=f"{location}/withheld_admits", diagnosis=unmeasured))
-    return declarations, issues
+    return declared, issues
 
 
 def _unmeasured_admission(target_root: Path, adapter: str) -> str | None:

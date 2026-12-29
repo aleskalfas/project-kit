@@ -14,7 +14,7 @@ import pytest
 from click.testing import CliRunner
 from packaging.version import Version
 
-from project_kit import __version__, sync, upgrade
+from project_kit import __version__, backbone_pkit, sync, upgrade
 from project_kit import migrations as migrations_mod
 from project_kit.cli import main as pkit_main
 from project_kit.install import find_source_kit
@@ -541,15 +541,15 @@ def test_the_runner_falls_back_to_the_temporary_folder(
         )
         impostor.chmod(0o755)
         monkeypatch.setenv("PATH", f"{same}{os.pathsep}{os.environ['PATH']}")
-        make = migrations_mod._make_runner_folder
+        make = backbone_pkit._make_folder
 
-        def _not_runnable_in_the_project(where: Path | None) -> Path:
-            folder = make(where)
+        def _not_runnable_in_the_project(where: Path | None, home: backbone_pkit.Home) -> Path:
+            folder = make(where, home)
             if where is not None:
                 (folder / "pkit").chmod(0o644)
             return folder
 
-        monkeypatch.setattr(migrations_mod, "_make_runner_folder", _not_runnable_in_the_project)
+        monkeypatch.setattr(backbone_pkit, "_make_folder", _not_runnable_in_the_project)
     script = _script(scripts, 'command -v pkit > "$ROOT/where"\npkit --version > "$ROOT/direct"\n')
 
     execute_migration_scripts([script], project, label="test")
@@ -572,7 +572,7 @@ def test_a_runner_pkit_of_another_version_stops_before_any_script(
     with another version, in both places, stops the run."""
     project, _, scripts = decoyed
     script = _script(scripts, 'touch "$ROOT/ran"\n')
-    monkeypatch.setattr(migrations_mod, "__version__", "0.0.0")
+    monkeypatch.setattr(backbone_pkit, "__version__", "0.0.0")
 
     with pytest.raises(click.ClickException) as raised:
         execute_migration_scripts([script], project, label="test")

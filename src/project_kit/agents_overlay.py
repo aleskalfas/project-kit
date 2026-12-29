@@ -76,6 +76,7 @@ from project_kit import (
     agent_definitions,
     agent_overlay_values,
     agent_policy,
+    agents_pkit,
     cli_render,
     docs_roots,
     lifecycle_ownership,
@@ -2074,11 +2075,13 @@ def _deploy_agent(
             f"Run `pkit init` first, or run `pkit sync` manually to deploy the agent."
         )
 
-    result = subprocess.run(
-        [str(deploy_script)],
-        cwd=target_root,
-        capture_output=False,
-    )
+    with agents_pkit.deploy_environment(target_root, deploy_script.parent.name) as env:
+        result = subprocess.run(
+            [str(deploy_script)],
+            cwd=target_root,
+            capture_output=False,
+            env=env,
+        )
     if result.returncode != 0:
         raise click.ClickException(
             f"deploy-agents.sh exited with status {result.returncode}. "
