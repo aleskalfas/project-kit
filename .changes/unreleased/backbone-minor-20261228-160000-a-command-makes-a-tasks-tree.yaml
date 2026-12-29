@@ -1,0 +1,14 @@
+component: backbone
+kind: minor
+custom:
+  category: Added
+body: >
+  `pkit workspace add <name>` makes a Task's working tree (ADR-127 point 4). It
+  runs the clone's unattended cleanup, whose failure is a warning, fetches the
+  default branch, and makes the tree at its tip, detached, in
+  `.pkit-local/trees/<name>` of the main checkout, or at `--path`. It refuses
+  inside a Linux sandbox and names your own terminal, and asks for `--path`
+  around a bare repository. `pkit init` and `pkit sync` now make
+  `.pkit-local/`, with a `.gitignore` of its own that ignores all of it, so no
+  file of your project changes. The folder is refused where it is a link, git
+  tracks any of it, or another account can write it. The CLI reference says so.

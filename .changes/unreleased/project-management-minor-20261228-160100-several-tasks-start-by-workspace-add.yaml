@@ -1,0 +1,10 @@
+component: project-management
+kind: minor
+custom:
+  category: Changed
+  requires_backbone: release
+body: >
+  The skill's step that starts several Tasks at once now makes each worktree
+  with `pkit workspace add <name>`, in `.pkit-local/trees/`, in place of
+  `git worktree add` by hand (ADR-127). The command clears old worktrees first
+  and makes the new one at the default branch's tip on the host.
