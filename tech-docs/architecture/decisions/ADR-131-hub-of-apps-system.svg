@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -100 760 430" role="img" aria-labelledby="name">
-  <title id="name">You open the hub, and it shows you the list of apps at one address. It reads from the project's settings what comes first, and asks the backbone for the apps. Capabilities register their apps through the backbone, which asks each app for its pages. Where an app needs a server, its capability brings one, and the hub reads from it. Asked to, the hub also packs everything into one file to send to your phone.</title>
+  <title id="name">You open the hub, and it shows you the list of apps at one address. It reads from the project's settings what comes first, and asks the backbone for the apps and the state of pkit. Capabilities register their apps through the backbone, which asks each app for its pages. Where an app needs a server, its capability brings one, which listens on a port of its own, and the hub reads from it. Asked to, the hub also packs everything into one file to send to your phone.</title>
   <style>
     text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
     .name { font-size: 18px; font-weight: 600; fill: #16191f; }
@@ -31,7 +31,7 @@
   <!-- The server an app may bring, which the hub only reads from at first -->
   <rect class="box" x="560" y="40" width="190" height="80" rx="8"/>
   <text class="name" x="655" y="74">App's server</text>
-  <text x="655" y="98">only where needed</text>
+  <text x="655" y="98">on a port of its own</text>
   <line class="line" x1="450" y1="80" x2="556" y2="80"/>
   <text x="503" y="71">reads from</text>
 
@@ -40,7 +40,7 @@
   <text class="name" x="655" y="-46">One file</text>
   <text x="655" y="-22">to send to your phone</text>
   <polyline class="line" points="345,40 345,-40 556,-40"/>
-  <text x="450" y="-49">5 packs, if asked</text>
+  <text x="450" y="-49">4 packs, if asked</text>
 
   <!-- Where the project says the order -->
   <rect class="box" x="10" y="225" width="190" height="80" rx="8"/>
@@ -56,7 +56,8 @@
   <line class="line" x1="300" y1="120" x2="300" y2="221"/>
   <text x="230" y="177">2 asks for apps</text>
   <line class="line" x1="390" y1="225" x2="390" y2="124"/>
-  <text x="444" y="177">apps, pages</text>
+  <text x="446" y="167">apps, pages,</text>
+  <text x="446" y="187">pkit's state</text>
 
   <!-- Who makes the apps and their pages -->
   <rect class="box" x="560" y="225" width="190" height="80" rx="8"/>
