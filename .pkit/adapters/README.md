@@ -225,7 +225,7 @@ Its fields:
 
 - `schema_version`: the version of the shape, `1`.
 - `files`: each file, or an empty list where the harness takes permissions from no committed file. Each holds:
-  - `file`: a path or a glob from the project's root. It is read by its format: JSON, TOML, YAML, or a Markdown file's front matter. A link is followed to the file it leads to.
+  - `file`: a path or a glob from the project's root. It is read by its format: JSON, TOML, YAML, or a Markdown file's front matter. A link is followed to the file it leads to. Where a change writes one that leads to no file it can read, nobody can tell what the change allows, so a person decides.
   - `allow`: the parts that allow. An item added counts, and one removed does not.
   - `ask` and `deny`: the parts that make the harness ask or deny. An item removed counts, and one added does not.
   - `counts`: the parts of which every difference counts, such as a hook or a sandbox's settings. `*` names every part the three above do not.
@@ -233,7 +233,9 @@ Its fields:
 
 A part is names joined by dots, such as `permissions.allow`, with `*` for any name or list item.
 
-**Who reads it.** `pkit delegation levels` reads it for a change ([the CLI reference, "The signs in a change"](../cli/README.md#delegation-levels-path----base-ref---head-rev-options---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It reads the description twice: at the default branch's tip, and at what the change's merge would leave. A change that takes a part out of a description, or alters one, waits for a person too. It would hide what a later change does.
+**Who reads it.** `pkit delegation levels` reads it for a change ([the CLI reference, "The signs in a change"](../cli/README.md#delegation-levels-path----base-ref---head-rev-options---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). It reads the description twice: at the default branch's tip, and at what the change's merge would leave.
+
+**What a person sees of the description itself.** A change that drops or alters a file's entry waits for a person too, since it could hide what a later change does. For example, a part added to `deny` is no longer one that `counts: ["*"]` covers. A new entry does not wait.
 
 ### The declaration of a session
 

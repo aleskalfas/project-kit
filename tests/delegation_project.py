@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from tests.adopter_repo import GitRepo
+from tests.backbone_documents import document_of, invoke
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ".pkit/project/config.yaml"
@@ -133,3 +134,24 @@ def worktree(repo: GitRepo, name: str) -> GitRepo:
     folder = repo.root.parent / name
     repo.git("worktree", "add", "-q", "-b", name, str(folder), "main")
     return GitRepo(folder)
+
+
+def change_answered(repo: GitRepo, head: str | None = None) -> dict[str, Any]:
+    """The answer for the change `head` holds, HEAD unless named, judged in a checkout of
+    the tip, as a component that merges judges it. HEAD is on `main` before and after."""
+    head, tip = head or repo.head(), repo.git("rev-parse", "origin/main").stdout.strip()
+    repo.git("checkout", "-q", "--detach", tip)
+    named = ("--base", "main", "--head", head, "--host-tip", tip)
+    answer = document_of(invoke("delegation", "levels", *named, "--json"))
+    repo.git("checkout", "-q", "main")
+    return answer["change"]
+
+
+def signs_found(signs: list[dict[str, Any]]) -> dict[str, str]:
+    """Each sign read, with what it found."""
+    return {each["sign"]: "; ".join(each["what"]) for each in signs if each["read"]}
+
+
+def signs_unread(signs: list[dict[str, Any]]) -> dict[str, str]:
+    """Each sign that could not be read, with what the answer says of it."""
+    return {each["sign"]: each["says"] for each in signs if not each["read"]}

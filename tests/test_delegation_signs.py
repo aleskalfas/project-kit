@@ -13,7 +13,7 @@ import pytest
 
 from project_kit.delegation import levels
 from tests.adopter_repo import GitRepo
-from tests.backbone_documents import document_of, invoke
+from tests.backbone_documents import invoke
 from tests.delegation_project import (
     CONFIG,
     DESCRIBED,
@@ -22,9 +22,12 @@ from tests.delegation_project import (
     MANIFEST,
     REPO_ROOT,
     SCHEMA,
+    change_answered,
     copied,
     project,
     push,
+    signs_found,
+    signs_unread,
 )
 
 Files = Mapping[str, str | None]
@@ -129,27 +132,7 @@ def _entered(made: GitRepo, monkeypatch: pytest.MonkeyPatch) -> GitRepo:
 def _of_change(repo: GitRepo, files: Files) -> dict[str, Any]:
     """The answer for a change of `files`, committed on what the remote's tip holds."""
     repo.commit("a change", files)
-    return _answer(repo)
-
-
-def _answer(repo: GitRepo) -> dict[str, Any]:
-    """The answer for the change HEAD holds, judged in a checkout of the tip, as a
-    component that merges judges it."""
-    head, tip = repo.head(), repo.git("rev-parse", "origin/main").stdout.strip()
-    repo.git("checkout", "-q", "--detach", tip)
-    named = ("--base", "main", "--head", head, "--host-tip", tip)
-    answer = document_of(invoke("delegation", "levels", *named, "--json"))
-    repo.git("checkout", "-q", "main")
-    return answer["change"]
-
-
-def _found(signs: list[dict[str, Any]]) -> dict[str, str]:
-    """Each sign read, with what it found."""
-    return {each["sign"]: "; ".join(each["what"]) for each in signs if each["read"]}
-
-
-def _unread(signs: list[dict[str, Any]]) -> dict[str, str]:
-    return {each["sign"]: each["says"] for each in signs if not each["read"]}
+    return change_answered(repo)
 
 
 def _config(more: str) -> dict[str, str]:
@@ -198,6 +181,29 @@ ALWAYS: list[tuple[Files, str, str]] = [
         "place-lost",
         ".acme/settings.json",
     ),
+    # A part added to one role leaves `counts: ["*"]`, so a later change there is unseen.
+    (
+        {
+            DESCRIPTION: _described(
+                [_SETTINGS_FILE | {"deny": ["hooks", "permissions.deny"]}, _AGENT_FILES]
+            )
+        },
+        "place-lost",
+        ".acme/settings.json",
+    ),
+    (
+        {
+            DESCRIPTION: _described(
+                [
+                    _SETTINGS_FILE,
+                    {"file": _AGENT_FILES["file"], "allow": _AGENT_FILES["allow"]},
+                    {"file": _AGENT_FILES["file"], "unlisted_allowed": True},
+                ]
+            )
+        },
+        "place-lost",
+        ".acme/agents/**/*.md",
+    ),
     ({DESCRIPTION: None}, "place-lost", ".acme/settings.json"),
     ({".pkit/version-pin": "9.9.9\n"}, "version-target", "version pin"),
     ({MANIFEST: f"backbone_version: 9.9.9\n{REGISTRY}"}, "version-target", "backbone's version"),
@@ -233,8 +239,8 @@ def test_what_waits_for_a_person_holds_the_merge_with_the_stops_at_off(
 ) -> None:
     off = {path: _at_off(text) if path == CONFIG else text for path, text in files.items()}
     change = _of_change(at_off, off)
-    assert what in _found(change["holds"]).get(sign, "")
-    assert sign not in _found(change["marked"])
+    assert what in signs_found(change["holds"]).get(sign, "")
+    assert sign not in signs_found(change["marked"])
     assert (change["handed_on"], levels.SIGNS) == (False, change["reasons"][0]["reason"])
 
 
@@ -302,6 +308,11 @@ LOOSENS: list[tuple[Files, str, str]] = [
         "harness",
         "no longer says what it allows",
     ),
+    (
+        {".acme/agents/worker.md": _agent("worker", "tools:\n")},
+        "harness",
+        "no longer says what it allows",
+    ),
     ({".acme/agents/new.md": _agent("new", "tools: [Net]\n")}, "harness", "new.md allows Net"),
 ]
 
@@ -311,7 +322,7 @@ def test_what_loosens_a_guard_holds_the_merge_at_few(
     repo: GitRepo, files: Files, sign: str, what: str
 ) -> None:
     change = _of_change(repo, files)
-    assert what in _found(change["holds"]).get(sign, "")
+    assert what in signs_found(change["holds"]).get(sign, "")
     assert (change["handed_on"], change["marked"]) == (False, [])
     said = next(each["says"] for each in change["holds"] if each["sign"] == sign)
     assert said in [each["says"] for each in change["reasons"]]
@@ -324,7 +335,7 @@ def test_what_loosens_a_guard_marks_the_merge_at_off(at_off: GitRepo) -> None:
             loosened.setdefault(path, text)
     change = _of_change(at_off, loosened)
     assert (change["handed_on"], change["reasons"], change["holds"]) == (True, [], [])
-    assert set(_found(change["marked"])) == {sign for _files, sign, _what in LOOSENS}
+    assert set(signs_found(change["marked"])) == {sign for _files, sign, _what in LOOSENS}
 
 
 def test_what_only_narrows_and_what_says_nothing_of_a_guard_is_handed_on(repo: GitRepo) -> None:
@@ -355,6 +366,89 @@ def test_what_only_narrows_and_what_says_nothing_of_a_guard_is_handed_on(repo: G
     assert change["handed_on"]
 
 
+@pytest.mark.parametrize(
+    ("path", "key", "before", "after"),
+    [
+        (
+            "package.json",
+            "dependencies.*",
+            '{"dependencies": {"lodash": "^1.0.0"}}',
+            '{"dependencies": {"evil": "^1.0.0"}}',
+        ),
+        (
+            "Cargo.toml",
+            "dependencies.*.version",
+            '[dependencies]\nserde = {version = "1"}\n',
+            '[dependencies]\nevil = {version = "1"}\n',
+        ),
+        (
+            "sources.toml",
+            "tool.uv.sources.*",
+            '[tool.uv.sources]\ngood = {path = "x"}\n',
+            '[tool.uv.sources]\nevil = {path = "x"}\n',
+        ),
+    ],
+)
+def test_another_package_under_any_name_is_seen_though_its_value_is_the_same(
+    repo: GitRepo, path: str, key: str, before: str, after: str
+) -> None:
+    _name_packages(repo, path, key, before)
+    change = _of_change(repo, {path: after})
+    assert f"`{key}` in {path}" in signs_found(change["holds"]).get("package", "")
+    assert not change["handed_on"]
+
+
+def test_an_item_of_a_list_that_names_no_package_is_none_wherever_it_stands(
+    repo: GitRepo,
+) -> None:
+    before = "steps: [{uses: a@1}, {uses: b@1}]\n"
+    _name_packages(repo, "flow.yml", "steps.*.uses", before)
+    assert _of_change(repo, {"flow.yml": "steps: [{run: x}, {uses: a@1}, {uses: b@1}]\n"})[
+        "handed_on"
+    ]
+
+
+def _name_packages(repo: GitRepo, path: str, key: str, held: str) -> None:
+    """Have the default branch hold a file whose part `key` names packages."""
+    entry = f'    - file: {path}\n      keys: ["{key}"]\n  declaration:'
+    repo.commit("packages", {CONFIG: LAND.replace("  declaration:", entry), path: held})
+    push(repo)
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ('{"hookUrls": []}', "{}"),
+        ("{}", '{"hookUrls": []}'),
+        ('{"sandbox": {}}', "{}"),
+        ("{}", '{"sandbox": {}}'),
+    ],
+)
+def test_a_counted_part_written_empty_counts_as_it_comes_or_goes(
+    repo: GitRepo, before: str, after: str
+) -> None:
+    repo.commit("settings", {SETTINGS: before})
+    push(repo)
+    change = _of_change(repo, {SETTINGS: after})
+    assert "says otherwise in" in signs_found(change["holds"]).get("harness", "")
+
+
+def test_a_part_that_only_held_what_was_allowed_goes_with_it_unseen(repo: GitRepo) -> None:
+    repo.commit("settings", {SETTINGS: '{"permissions": {"allow": ["Run(ls)"]}}'})
+    push(repo)
+    assert _of_change(repo, {SETTINGS: "{}"})["handed_on"]
+
+
+def test_what_one_server_may_run_and_another_then_may_is_seen(repo: GitRepo) -> None:
+    servers = {"file": "servers.json", "allow": ["servers.*.tools"]}
+    held = '{"servers": {"%s": {"tools": ["run"]}}}'
+    described = _described([_SETTINGS_FILE, _AGENT_FILES, servers])
+    repo.commit("servers", {DESCRIPTION: described, "servers.json": held % "good"})
+    push(repo)
+    change = _of_change(repo, {"servers.json": held % "other"})
+    assert "allows run in `servers.other.tools`" in signs_found(change["holds"]).get("harness", "")
+
+
 def test_a_changed_rule_set_and_a_raised_budget_are_decisions(repo: GitRepo) -> None:
     rules = (
         "---\nname: PM\ntitle: House rules\nversion: 1.0.0\npkit: {{rule-set: {{loaded: true}}}}\n"
@@ -364,11 +458,11 @@ def test_a_changed_rule_set_and_a_raised_budget_are_decisions(repo: GitRepo) -> 
     repo.commit("a rule set", {RULES: rules.format(budget=10), CONFIG: LAND + place})
     push(repo)
     more = {RULES: rules.format(budget=20), CONFIG: LAND + place.replace("100", "200")}
-    found = _found(_of_change(repo, more)["holds"]).get("decision", "")
+    found = signs_found(_of_change(repo, more)["holds"]).get("decision", "")
     assert f"the rules of {RULES} are changed" in found
     assert "the budget rule-sets.plain-file-budget is raised from 100 to 200 words" in found
     lowered = _of_change(repo, {RULES: rules.format(budget=10), CONFIG: LAND + "rule-sets: {}\n"})
-    assert "budget rule-sets.plain-file-budget is taken away" in _found(lowered["holds"]).get(
+    assert "budget rule-sets.plain-file-budget is taken away" in signs_found(lowered["holds"]).get(
         "decision", ""
     )
 
@@ -379,14 +473,14 @@ def test_a_submodule_added_or_moved_brings_code_in_and_one_taken_out_does_not(
     def submodule(commit: str) -> dict[str, Any]:
         repo.git("update-index", "--add", "--cacheinfo", f"160000,{commit},vendor/x")
         repo.git("commit", "-q", "-m", "a submodule")
-        return _answer(repo)
+        return change_answered(repo)
 
-    assert "vendor/x is added" in _found(submodule("1" * 40)["holds"]).get("package", "")
+    assert "vendor/x is added" in signs_found(submodule("1" * 40)["holds"]).get("package", "")
     push(repo)
-    assert "vendor/x is moved" in _found(submodule("2" * 40)["holds"]).get("package", "")
+    assert "vendor/x is moved" in signs_found(submodule("2" * 40)["holds"]).get("package", "")
     repo.git("rm", "-q", "--cached", "vendor/x")
     repo.git("commit", "-q", "-m", "no submodule")
-    assert _answer(repo)["handed_on"]
+    assert change_answered(repo)["handed_on"]
 
 
 def test_an_agent_chosen_between_capabilities_gains_every_tool_it_has(repo: GitRepo) -> None:
@@ -396,7 +490,7 @@ def test_an_agent_chosen_between_capabilities_gains_every_tool_it_has(repo: GitR
     push(repo)
     chosen = f"{REGISTRY}{other}agent_choices: {{cook: inn}}\n"
     change = _of_change(repo, {MANIFEST: chosen})
-    assert "becomes the agent cook, gets Net" in _found(change["holds"]).get("agent-tool", "")
+    assert "becomes the agent cook, gets Net" in signs_found(change["holds"]).get("agent-tool", "")
 
 
 def test_a_harness_s_file_is_read_through_a_link(repo: GitRepo) -> None:
@@ -405,12 +499,14 @@ def test_a_harness_s_file_is_read_through_a_link(repo: GitRepo) -> None:
     os.symlink("../../shared/linked.md", link)
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "a link")
-    assert "linked.md allows Net" in _found(_answer(repo)["holds"]).get("harness", "")
+    assert "linked.md allows Net" in signs_found(change_answered(repo)["holds"]).get("harness", "")
     link.unlink()
     os.symlink("/etc/hosts", link)
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "a link out")
-    assert "out of the repository" in _unread(_answer(repo)["holds"]).get("harness", "")
+    assert "out of the repository" in signs_unread(change_answered(repo)["holds"]).get(
+        "harness", ""
+    )
 
 
 #: What leaves a sign unread: the change, the sign and what the answer says of it.
@@ -435,7 +531,7 @@ def test_a_sign_that_cannot_be_read_holds_the_merge_with_the_stops_at_off(
     at_off: GitRepo, files: Files, sign: str, says: str
 ) -> None:
     change = _of_change(at_off, files)
-    assert says in _unread(change["holds"]).get(sign, "")
+    assert says in signs_unread(change["holds"]).get(sign, "")
     assert not change["handed_on"]
 
 
@@ -445,8 +541,10 @@ def test_an_adapter_that_never_described_its_files_leaves_its_sign_unread(
     repo.commit("no description", {DESCRIPTION: None})
     push(repo)
     change = _of_change(repo, {"src/app.py": "app = 2\n"})
-    assert set(_unread(change["holds"])) == {"harness"}
-    assert "the adapter acme ships no description" in _unread(change["holds"]).get("harness", "")
+    assert set(signs_unread(change["holds"])) == {"harness"}
+    assert "the adapter acme ships no description" in signs_unread(change["holds"]).get(
+        "harness", ""
+    )
 
 
 def test_a_place_either_state_names_is_looked_at(repo: GitRepo) -> None:
@@ -458,7 +556,7 @@ def test_a_place_either_state_names_is_looked_at(repo: GitRepo) -> None:
         SCHEMA: _schema("cleanup.space-limit"),
         **_config("cleanup: {space-limit: 9GB}\n"),
     }
-    found = _found(_of_change(repo, lost)["holds"])
+    found = signs_found(_of_change(repo, lost)["holds"])
     assert "allows Net" in found.get("harness", "")
     assert "`cleanup.space-limit`" in found.get("consent", "")
     repo.git("checkout", "-q", "-B", "main", "origin/main")
@@ -466,7 +564,7 @@ def test_a_place_either_state_names_is_looked_at(repo: GitRepo) -> None:
         DESCRIPTION: _described([_SETTINGS_FILE, _AGENT_FILES, {"file": "x.json", "allow": ["a"]}]),
         "x.json": '{"a": ["Net"]}',
     }
-    found = _found(_of_change(repo, brought)["holds"])
+    found = signs_found(_of_change(repo, brought)["holds"])
     assert found == {"harness": "x.json allows Net"}
 
 
@@ -478,7 +576,7 @@ def test_the_change_is_read_as_its_merge_into_the_tip_lands(repo: GitRepo) -> No
     repo.commit("another landed", {SETTINGS: _settings(allow=["Net"])})
     push(repo)
     repo.checkout("work")
-    assert _answer(repo)["handed_on"]
+    assert change_answered(repo)["handed_on"]
 
 
 def test_the_view_for_a_person_names_what_holds_and_what_is_marked(at_off: GitRepo) -> None:

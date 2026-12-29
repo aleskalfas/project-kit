@@ -179,6 +179,10 @@ class CommitTree:
     def files(self) -> Sequence[str]:
         return self._files
 
+    def submodules(self) -> Sequence[str]:
+        """The path of each submodule, which `files` leaves out."""
+        return [path for path in self._entries if path not in self._blobs]
+
     def entry(self, path: str) -> TreeEntry | None:
         """The mode and object at `path` — a file's, or a gitlink's — or `None`."""
         return self._entries.get(path)

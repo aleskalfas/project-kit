@@ -8,9 +8,9 @@
 # of their parts allow, ask, deny or otherwise count. `pkit delegation levels` compares
 # those parts at the default branch's tip with what the change's merge would leave. Where
 # a registered adapter ships no description, nobody can tell, so a person decides each
-# merge. A part the change takes out of a description, or alters there, waits for a person
-# too, since it would hide what a later change does. The description is JSON, like the
-# adapter's declaration of tool access. Its fields:
+# merge. A file's entry the change takes out of a description, or alters there, waits for a
+# person too, since it could hide what a later change does. The description is JSON, like
+# the adapter's declaration of tool access. Its fields:
 #
 #   schema_version:  the version of this shape; a reader takes none it does not know
 #   files:           each file, or an empty list where the harness takes permissions from

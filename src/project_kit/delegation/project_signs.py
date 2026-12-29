@@ -3,17 +3,19 @@ and code from outside (ADR-126 point 5)."""
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator
+from collections.abc import Iterator
 from typing import Any
 
+from project_kit import decisions_check_diff as numbering
 from project_kit import decisions_landing
+from project_kit import friction_discovery as fd
 from project_kit import loaded_rule_sets as lr
 from project_kit.commit_contributions import ABSENT
 from project_kit.delegation.compared import MANIFEST, Compared, Look, State, listed
 from project_kit.delegation.config_signs import setting_of
-from project_kit.delegation.parts import located, written_as
+from project_kit.delegation.other_names import altered_at, unread_at
+from project_kit.delegation.parts import located, only, written_as
 from project_kit.delegation.setting import PackageFile
-from project_kit.friction_discovery import pattern_matcher
 
 #: Where a project records the version it pins, and the tree the version it holds.
 _VERSION_FILES = {
@@ -37,19 +39,15 @@ def releases(change: Compared, look: Look) -> None:
         for state in change.states:
             named = state.once(setting_of).setting.declaration.merge_publishes
             patterns |= set(named) if isinstance(named, tuple) else set()
-        look.found += _matching(change.altered, patterns)
-
-
-def _matching(paths: Collection[str], patterns: Collection[str]) -> list[str]:
-    matchers = [pattern_matcher(pattern) for pattern in patterns]
-    return [path for path in sorted(paths) if any(matches(path) for matches in matchers)]
+        look.found += altered_at(change, look, *sorted(patterns))
 
 
 # --- a version's target ----------------------------------------------------------------
 
 
 def versions_moved(change: Compared, look: Look) -> None:
-    look.found += [said for path, said in _VERSION_FILES.items() if path in change.altered]
+    look.found += [said for path, said in _VERSION_FILES.items() if altered_at(change, look, path)]
+    unread_at(change, look, MANIFEST)
     with look.part():
         before, after = (state.mapping(MANIFEST) for state in change.states)
         for key, said in _REGISTRY.items():
@@ -61,7 +59,9 @@ def versions_moved(change: Compared, look: Look) -> None:
             for component in state.components
             if "manifest" in component
         }
-        for path in sorted(manifests.keys() & change.altered.keys()):
+        for path in sorted(manifests):
+            if not altered_at(change, look, path):
+                continue
             with look.part():
                 look.found += _recorded_moves(change, path, manifests[path])
 
@@ -76,9 +76,21 @@ def _recorded_moves(change: Compared, path: str, name: str) -> Iterator[str]:
 # --- a decision ------------------------------------------------------------------------
 
 
+#: Where every project keeps its records and rule sets, and its components theirs.
+_DECISION_FILES = (
+    ".pkit/decisions/**",
+    ".pkit/rule-sets/**",
+    ".pkit/capabilities/*/decisions/**",
+    ".pkit/capabilities/*/rule-sets/**",
+)
+
+
 def decisions(change: Compared, look: Look, head: str) -> None:
     """What the landing check finds, with each change to an accepted record, a rule-set
     file and a budget. A budget taken away bounds nothing any more, so it counts as raised."""
+    unread_at(change, look, *_DECISION_FILES)
+    for state in change.states:
+        unread_at(change, look, *_decision_folders(state))
     try:
         landing = decisions_landing.check(change.root, change.tip.tree.commit, head)
     except decisions_landing.NoAnswer as exc:
@@ -100,6 +112,17 @@ def decisions(change: Compared, look: Look, head: str) -> None:
             look.found.append(f"the budget {budget.set_by} is taken away")
 
 
+def _decision_folders(state: State) -> Iterator[str]:
+    """Where the project itself says its decisions and its rule sets lie."""
+    folder, _unread = numbering.adr_folder_at(state.root, state.tree)
+    if folder is not None:
+        yield folder
+    settings = fd.read_friction_settings(state.root, state.tree)
+    yield f"{settings.internal_root}/{fd.RULE_SETS_SEGMENT}"
+    for each in fd.rule_set_places(state.root, settings, state.tree):
+        yield each.pattern
+
+
 def _cited(name: str, path: str) -> str:
     """A capability's record with its capability's name, since each numbers its own."""
     parts = path.split("/")
@@ -118,6 +141,7 @@ def packages(change: Compared, look: Look) -> None:
             look.found.append(f"the submodule {path} is {how}")
         elif path == _MODULES and after[0] != ABSENT:
             look.found.append(f"where submodules come from, in {_MODULES}")
+    unread_at(change, look, _MODULES)
     with look.part():
         entries: set[PackageFile] = set()
         for state in change.states:
@@ -125,7 +149,7 @@ def packages(change: Compared, look: Look) -> None:
         if change.tip.once(setting_of).setting.packages is None:
             look.unread.append("the setting does not say which files name the project's packages")
         for entry in sorted(entries, key=lambda one: (one.file, one.keys or ())):
-            for path in _matching(change.altered, [entry.file]):
+            for path in altered_at(change, look, entry.file):
                 with look.part():
                     found = [path] if entry.keys is None else _parts_moved(change, path, entry.keys)
                     look.found += [each for each in found if each not in look.found]
@@ -133,13 +157,9 @@ def packages(change: Compared, look: Look) -> None:
 
 def _parts_moved(change: Compared, path: str, keys: tuple[str, ...]) -> list[str]:
     before, after = (_held(state, path) for state in change.states)
-    moved = [key for key in keys if _named(before, key) != _named(after, key)]
+    moved = [key for key in keys if written_as(only(before, key)) != written_as(only(after, key))]
     return [f"{listed([f'`{key}`' for key in moved])} in {path}"] if moved else []
 
 
 def _held(state: State, path: str) -> Any:
     return state.data(path) if path in state.files else {}
-
-
-def _named(data: Any, key: str) -> str:
-    return written_as(list(located(data, key).values()))

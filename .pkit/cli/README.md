@@ -1036,7 +1036,7 @@ delegation:
 ```
 
 - **`level`**, the project's: `ask`, a person decides every question; `answer`, the delegate decides the answers on artefacts that no change owes ([COR-064](../decisions/core/COR-064-answer-delegate.md) point 1); `land`, a change may also merge without asking. Absent: `ask`. Each level holds the ones below.
-- **`areas`**: by a name of yours, each with its `paths`, written as path anchors are, and its own `level`. A file takes the lowest level among the areas that match it, and the project's where none does.
+- **`areas`**: by a name of yours, each with its `paths`, written as path anchors are, and its own `level`. A file takes the lowest level among the areas that match it, and the project's where none does. An area that matches only in another letter case counts where it is lower.
 - **`declaration.delegate`**: the agent that decides those answers. None by default, and then a person decides each.
 - **What a merge without you needs**, beside `land` on every file it alters:
   - `stops`: how often it still stops, `full`, `few` or `off`. Absent: `few`. `full` hands no merge on yet.
@@ -1852,7 +1852,7 @@ A component that merges makes a clean checkout of the tip for each run, and runs
 | `default-branch` | another name in `repository.default-branch` | always |
 | `release` | any difference in a file `declaration.merge-publishes` names | always |
 | `consent` | another value of a key the configuration's schema marks with `x-pkit-person-sees`, or another agent chosen in the overlay where a grant leaves the choice to it | always |
-| `place-lost` | such a mark, or a part of an adapter's description, taken away or altered | always |
+| `place-lost` | such a mark, or a file's entry in an adapter's description, taken away or altered | always |
 | `version-target` | the registry of components, a version or pin recorded for the backbone or a component, or the project's version pin | always |
 | `decision` | a record or rule that lands proposed or is made accepted, an accepted record edited or removed, a rule-set file changed, a budget raised or taken away | always |
 | `package` | a part `packages` names, by any difference, a submodule added or moved, or `.gitmodules` | always |
@@ -1863,7 +1863,9 @@ A component that merges makes a clean checkout of the tip for each run, and runs
 
 - **What is compared:** the default branch's tip with what git's merge of the change would leave. The places to look are read at both, and what either names is looked at, so a change cannot hide what it does by dropping a place.
 - **What only narrows is no sign:** in the permission files and the harness's, a deny or an ask added, an allow without a scope removed, and a description's text. An allow with a scope also denies outside it, so removing one counts.
-- **A sign that cannot be read** keeps the merge with a person at every step: a file it opens does not parse, a reading it needs gives no answer, `packages` is not stated, or an installed adapter ships no description.
+- **A sign that cannot be read** keeps the merge with a person at every step: a file it opens does not parse, a reading it needs gives no answer, `packages` is not stated, or an installed adapter ships no description. So does a change that may reach a watched file under another name:
+  - **In another letter case,** such as `.claude/Settings.json`, which some file systems open as `.claude/settings.json`.
+  - **Through a link:** an edit to the file a link at the watched place leads to, or a new link there that leads to no file the change's merge would hold. Only the links to a harness's files are followed.
 - **What no sign sees:** a check, a reviewer or a rule loosened in code or in words, an ordinary setting, a plain rules file, vendored code, a package named where `packages` does not say, such as in a script's own header, and a consent in a component's own file. The merge's reviewers answer for these.
 
 ### `delegation words [--started-in <dir>] [--json]`

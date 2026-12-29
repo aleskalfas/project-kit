@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
-from project_kit.delegation.parts import located, without, written_as
+from project_kit.delegation.parts import ANY, located, without, written_as
 
 DESCRIPTION = "description"
 _VERSION = "schema_version"
@@ -161,7 +161,8 @@ def harness_changes(described: Described, before: Any, after: Any) -> list[str]:
 
 
 def _found(data: Any, names: Sequence[str]) -> bool:
-    return any(located(data, name) for name in names)
+    """Whether one of the parts is there with a value: a key alone names nothing."""
+    return any(value is not None for name in names for value in located(data, name).values())
 
 
 def _items_gained(before: Any, after: Any, names: Sequence[str]) -> list[str]:
@@ -170,12 +171,18 @@ def _items_gained(before: Any, after: Any, names: Sequence[str]) -> list[str]:
     return [text for key, text in _items(after, names).items() if key not in was]
 
 
-def _items(data: Any, names: Sequence[str]) -> dict[str, str]:
-    found: dict[str, str] = {}
+def _items(data: Any, names: Sequence[str]) -> dict[tuple[str, str], str]:
+    """Each item by its text, and by its place too where the part's name stands for more
+    than one: what one server may run, another then may not."""
+    found: dict[tuple[str, str], str] = {}
     for name in names:
-        for value in located(data, name).values():
+        several = ANY in name.split(".")
+        for at, value in located(data, name).items():
             held = cast(list[Any], value) if isinstance(value, list) else [value]
-            found |= {written_as(item): _said(item) for item in held if item is not None}
+            for item in held:
+                if item is not None:
+                    said = f"{_said(item)} in `{at}`" if several else _said(item)
+                    found[at if several else "", written_as(item)] = said
     return found
 
 
@@ -190,13 +197,15 @@ def _counting_changes(described: Described, before: Any, after: Any) -> list[str
     found: list[str] = []
     for name in described.counts:
         old, new = located(was, name), located(now, name)
+        whole = located(before, name) | located(after, name)
         for at in [*new, *(at for at in old if at not in new)]:
             if _is_text_of(at.rpartition(".")[2], old.get(at), new.get(at)):
                 continue
             if at in old and at in new:
                 differs = bool(_differences(old[at], new[at], at))
             else:  # what the parts read above leave empty says nothing of its own
-                differs = written_as(old.get(at, new.get(at))) not in ("{}", "[]")
+                left = written_as(old.get(at, new.get(at)))
+                differs = left not in ("{}", "[]") or left == written_as(whole[at])
             if differs:
                 found.append(f"says otherwise in `{at}`")
     return list(dict.fromkeys(found))

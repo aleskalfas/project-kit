@@ -8,6 +8,7 @@ from typing import Any, cast
 
 from project_kit import default_branch as db
 from project_kit.delegation.compared import CONFIG, Compared, Look, State, Unread, listed
+from project_kit.delegation.other_names import unread_at
 from project_kit.delegation.parts import ANY, located, written_as
 from project_kit.delegation.raises import raised
 from project_kit.delegation.reading import SettingAt, said, setting_at
@@ -22,6 +23,7 @@ _LOCAL = "#/"
 
 
 def setting_raised(change: Compared, look: Look) -> None:
+    unread_at(change, look, CONFIG)
     with look.part():
         before, after = change.tip.once(setting_of), change.landing.once(setting_of)
         look.found += [each.says for each in raised(before, after)]
@@ -37,6 +39,7 @@ def setting_of(state: State) -> SettingAt:
 
 
 def default_branch_changed(change: Compared, look: Look) -> None:
+    unread_at(change, look, CONFIG)
     with look.part():
         names = [_default_branch(state) for state in change.states]
         if written_as(names[0]) != written_as(names[1]):
@@ -53,6 +56,7 @@ def _default_branch(state: State) -> Any:
 
 def marked_keys(change: Compared, look: Look) -> None:
     """Each marked key whose value differs, a key either state marks counting."""
+    unread_at(change, look, CONFIG)
     with look.part():
         marks = change.tip.once(_marks) | change.landing.once(_marks)
         if not marks:
@@ -72,6 +76,7 @@ def _text_at(found: Mapping[str, Any], at: str) -> str | None:
 
 
 def marks_lost(change: Compared, look: Look) -> None:
+    unread_at(change, look, SCHEMA)
     with look.part():
         lost = change.tip.once(_marks) - change.landing.once(_marks)
         if lost:

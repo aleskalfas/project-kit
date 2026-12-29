@@ -17,7 +17,8 @@ from typing import Any, cast
 from project_kit import agent_definitions, agent_overlay_values, agent_tool_access
 from project_kit.decisions_landing import NoAnswer
 from project_kit.delegation.compared import Compared, Look, State, Unread, listed
-from project_kit.delegation.reading import stand_in_root
+from project_kit.delegation.other_names import altered_at, unread_at
+from project_kit.delegation.reading import STAND_IN_FILES, stand_in_root
 from project_kit.document_parts import parse_front_matter
 
 _OVERLAY = agent_overlay_values.OVERLAY.as_posix()
@@ -76,7 +77,6 @@ class _Pair:
 
 
 def _pairs(change: Compared) -> Iterator[_Pair]:
-    change.refuse_links(_FOLDER)
     before, after = change.tip.once(_definitions), change.landing.once(_definitions)
     for key, now in after.items():
         was = before.get(key)
@@ -92,6 +92,7 @@ def _pairs(change: Compared) -> Iterator[_Pair]:
 
 
 def tools_gained(change: Compared, look: Look) -> None:
+    unread_at(change, look, *STAND_IN_FILES)
     with look.part():
         for pair in _pairs(change):
             if pair.was is not None and pair.was.text == pair.now.text:
@@ -139,6 +140,7 @@ def _gained(reader: Any, pair: _Pair) -> str | None:
 
 
 def writes_gained(change: Compared, look: Look) -> None:
+    unread_at(change, look, *STAND_IN_FILES, _OVERLAY)
     with look.part():
         same_overlay = _OVERLAY not in change.altered
         for pair in _pairs(change):
@@ -192,7 +194,7 @@ def chosen_agents(change: Compared, look: Look) -> None:
     """Each overlay category that holds an agent the project chose, whose value differs. A
     category is one where a definition's grant leaves the choice to it, as the whole
     argument of a tool (COR-079 point 3)."""
-    if _OVERLAY not in change.altered:
+    if not altered_at(change, look, _OVERLAY):
         return
     with look.part():
         categories: set[str] = set()

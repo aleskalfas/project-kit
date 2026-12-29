@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import os
 import posixpath
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import Callable, Collection, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import Any, TypeVar, cast
+from typing import Any, Self, TypeVar, cast
 
 from project_kit import commit_contributions as contributions
 from project_kit import friction_discovery as fd
@@ -48,21 +48,27 @@ class Look:
             self.unread.append(str(exc))
 
 
-class State:
+class _Readings:
+    """What was read of one thing, each reading made once for every sign that asks."""
+
+    def __init__(self) -> None:
+        self._kept: dict[Any, Any] = {}
+
+    def once(self, make: Callable[[Self], _T]) -> _T:
+        if make not in self._kept:
+            self._kept[make] = make(self)
+        return cast(_T, self._kept[make])
+
+
+class State(_Readings):
     """The files of one state, each read as the sign that opens it needs."""
 
     def __init__(self, root: Path, name: str, tree: CommitTree, blobs: BlobReader) -> None:
+        super().__init__()
         self.root = root
         self.name = name  # in words, for a sentence
         self.tree = tree
         self._blobs = blobs
-        self._kept: dict[Any, Any] = {}
-
-    def once(self, make: Callable[[State], _T]) -> _T:
-        """What `make` reads of this state, read once for every sign that asks."""
-        if make not in self._kept:
-            self._kept[make] = make(self)
-        return cast(_T, self._kept[make])
 
     @cached_property
     def files(self) -> frozenset[str]:
@@ -100,15 +106,12 @@ class State:
     def links(self) -> Mapping[str, str]:
         """Each link the state holds, with the path it leads to, from the repository's
         root (`leads_out`)."""
-        found: dict[str, str] = {}
+        written: dict[str, str] = {}
         for path in self.tree.files():
             entry = self.tree.entry(path)
             if entry is not None and entry[0] == LINK_MODE:
-                raw = self._blobs.read_object(entry[1])
-                written = os.fsdecode(raw or b"")
-                led = posixpath.normpath(posixpath.join(posixpath.dirname(path), written))
-                found[path] = "../" if led == ".." else led
-        return found
+                written[path] = os.fsdecode(self._blobs.read_object(entry[1]) or b"")
+        return {path: _led(path, text, written) for path, text in written.items()}
 
     # --- the registry ---
 
@@ -122,10 +125,11 @@ class State:
         return tuple(cast(Mapping[str, Any], entry) for entry in entries)
 
 
-class Compared:
+class Compared(_Readings):
     """The tip and the landing state, with what differs between them."""
 
     def __init__(self, root: Path, tip: State, landing: State) -> None:
+        super().__init__()
         self.root = root
         self.tip = tip
         self.landing = landing
@@ -141,13 +145,6 @@ class Compared:
             contributions.raw_diff(self.root, self.tip.tree.commit, self.landing.tree.commit)
         )
 
-    def refuse_links(self, folder: str) -> None:
-        """Raise where the change puts a link in `folder`: what the methodology reads there
-        may follow it, and no reading at a commit does."""
-        for path, (_before, after) in self.altered.items():
-            if after[0] == LINK_MODE and path.startswith(f"{folder}/"):
-                raise Unread(f"{path} is a link, which this reading does not follow")
-
 
 @contextmanager
 def compared(root: Path, tip: str, landing: str) -> Generator[Compared]:
@@ -161,6 +158,23 @@ def compared(root: Path, tip: str, landing: str) -> Generator[Compared]:
         )
     finally:
         blobs.close()
+
+
+#: Where a link leads that this reading takes as out of the repository.
+_OUT = "../"
+
+
+def _led(path: str, written: str, links: Collection[str]) -> str:
+    """Where the link at `path` leads, whose text is `written`. One that goes down another
+    of `links` and up again counts as out: where it comes up is the other's to say."""
+    if written.startswith("/"):
+        return written
+    at = posixpath.dirname(path)
+    for step in written.split("/"):
+        if step == ".." and at in links:
+            return _OUT
+        at = posixpath.normpath(posixpath.join(at, step))
+    return _OUT if at == ".." else at
 
 
 def leads_out(led: str) -> bool:

@@ -50,6 +50,26 @@ def _under(holder: Any, step: str) -> list[tuple[str, Any]]:
     return []
 
 
+def only(data: Any, name: str) -> list[Any]:
+    """`data` with nothing left but the parts `name` finds, or an empty list where it finds
+    none. The names on the way stay, so a value that moved to another name differs, and a
+    list's places do not, so an item that says nothing here may come before another."""
+    return _taken(data, name.split("."))
+
+
+def _taken(holder: Any, steps: Sequence[str]) -> list[Any]:
+    if not steps:
+        return [holder]
+    found = [
+        (key, inner)
+        for key, value in _under(holder, steps[0])
+        for inner in _taken(value, steps[1:])
+    ]
+    if not found:
+        return []
+    return [dict(found) if isinstance(holder, Mapping) else [inner for _key, inner in found]]
+
+
 def without(data: Any, names: Sequence[str]) -> Any:
     """`data` with each part that one of `names` finds left out."""
     for name in names:

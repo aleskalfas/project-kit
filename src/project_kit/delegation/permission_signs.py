@@ -13,6 +13,7 @@ from project_kit.delegation.narrowing import (
     harness_changes,
     model_changes,
 )
+from project_kit.delegation.other_names import altered_at, beneath, may_lead_to, unread_at
 from project_kit.friction_discovery import pattern_matcher
 
 #: The permission model's grants, profiles, privileges, run rules and settings: the
@@ -34,10 +35,8 @@ _ROLES = ("allow", "ask", "deny", "counts")
 
 
 def permissions_changed(change: Compared, look: Look) -> None:
-    with look.part():
-        change.refuse_links(".pkit")
-    for path in sorted(change.altered):
-        if not path.endswith(_DATA) or not any(pattern_matcher(p)(path) for p in MODEL_FILES):
+    for path in altered_at(change, look, *MODEL_FILES):
+        if not path.lower().endswith(_DATA):
             continue
         with look.part():
             before, after = (
@@ -76,7 +75,9 @@ def _described(data: Any) -> Iterator[Described]:
         file, unlisted = fields.get("file"), fields.get("unlisted_allowed", False)
         if not isinstance(file, str) or not file or not isinstance(unlisted, bool):
             raise ValueError("describes a file in a form its schema does not give")
-        allow, ask, deny, counts = (tuple(_names(fields.get(role, []))) for role in _ROLES)
+        allow, ask, deny, counts = (
+            tuple(sorted(set(_names(fields.get(role, []))))) for role in _ROLES
+        )
         yield Described(file, allow, ask, deny, counts, unlisted)
 
 
@@ -101,24 +102,20 @@ def _names(value: Any) -> Iterator[str]:
 
 
 def descriptions_lost(change: Compared, look: Look) -> None:
-    """Each part of a description the change takes away or alters. One added is none."""
+    """Each entry of a description the change takes away or alters, whole: a part added to
+    one role may take it out of another. An entry added is none, as each is read alone."""
+    unread_at(change, look, f".pkit/adapters/*/{DESCRIPTION_FILE}")
     with look.part():
-        before, after = (_parts_described(state) for state in change.states)
+        before, after = (_entries_described(state) for state in change.states)
         look.found += [
             f"{file} in the description of the adapter {adapter}"
-            for adapter, file in sorted({(each[0], each[1]) for each in before - after})
+            for adapter, file in sorted({(name, each.file) for name, each in before - after})
         ]
 
 
-def _parts_described(state: State) -> set[tuple[str, str, str, str]]:
-    found: set[tuple[str, str, str, str]] = set()
-    for adapter, files in state.once(_descriptions).items():
-        for each in files or ():
-            parts = zip(_ROLES, (each.allow, each.ask, each.deny, each.counts), strict=True)
-            found |= {(adapter, each.file, role, name) for role, names in parts for name in names}
-            if each.unlisted_allowed:
-                found.add((adapter, each.file, "unlisted_allowed", ""))
-    return found
+def _entries_described(state: State) -> set[tuple[str, Described]]:
+    described = state.once(_descriptions)
+    return {(adapter, each) for adapter, files in described.items() for each in files or ()}
 
 
 # --- what the harness reads ------------------------------------------------------------
@@ -129,12 +126,11 @@ def harness_allows_more(change: Compared, look: Look) -> None:
         described = {each for state in change.states for each in _all_described(state)}
         for each in sorted(described, key=lambda one: one.file):
             with look.part():
-                before, after = (
-                    _read_by_harness(change, state, each.file) for state in change.states
-                )
+                before, after = (_read_by_harness(state, each.file) for state in change.states)
                 for path in sorted(before.keys() | after.keys()):
                     with look.part():
                         look.found += _file_changes(change, each, path, before, after)
+                unread_at(change, look, each.file, followed=before.keys() | after.keys())
 
 
 def _all_described(state: State) -> Iterator[Described]:
@@ -168,34 +164,17 @@ def _file_changes(
     return [f"{path} {each}" for each in harness_changes(described, held[0], held[1])]
 
 
-def _read_by_harness(change: Compared, state: State, pattern: str) -> dict[str, str]:
+def _read_by_harness(state: State, pattern: str) -> dict[str, str]:
     """Each file a harness finds at the pattern, with the file it is: another where a link
-    leads there, since a harness follows one. A link the change writes that leads out of
-    the repository is unread, and one it leaves alone shows nothing of the change."""
+    leads there, since a harness follows one."""
     matches = pattern_matcher(pattern)
     found = {path: path for path in state.files if matches(path) and path not in state.links}
     for link, led in state.links.items():
-        if not _may_lead_to(link, pattern):
+        if leads_out(led) or not may_lead_to(link, pattern):
             continue
-        if leads_out(led):
-            if link in change.altered:
-                raise Unread(f"{link} is a link out of the repository, at {state.name}")
-            continue
-        reached = {
-            link + path.removeprefix(led): path
-            for path in state.files
-            if path == led or path.startswith(f"{led}/")
-        }
+        reached = {link + path.removeprefix(led): path for path in beneath(state.files, led)}
         through = [real for real in reached.values() if real in state.links]
         if through or any(led.startswith(f"{other}/") for other in state.links):
             raise Unread(f"{link} leads through another link, at {state.name}")
         found |= {path: real for path, real in reached.items() if matches(path)}
     return found
-
-
-def _may_lead_to(link: str, pattern: str) -> bool:
-    """Whether a file at the pattern may lie at the link or beneath it."""
-    parts = pattern.split("/")
-    fixed = next((i for i, part in enumerate(parts) if set(part) & set("*?[")), len(parts))
-    literal = "/".join(parts[:fixed])
-    return f"{link}/".startswith(f"{literal}/" if literal else "") or literal.startswith(f"{link}/")

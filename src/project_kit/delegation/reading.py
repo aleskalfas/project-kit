@@ -262,6 +262,16 @@ def stand_in_root(tree: fd.RepositoryTree) -> Generator[Path]:
         raise NoAnswer(f"no stand-in root can be made: {exc}.") from exc
 
 
+#: Where the files the picker reads lie, as patterns. `_in_stand_in` picks among them.
+STAND_IN_FILES = (
+    ".pkit/manifest.yaml",
+    ".pkit/agents/**",
+    ".pkit/capabilities/*/manifest.yaml",
+    ".pkit/capabilities/*/project/manifest.yaml",
+    ".pkit/capabilities/*/agents/**",
+)
+
+
 def _in_stand_in(path: str) -> bool:
     """Whether the picker reads `path`: the registry, a component's manifest or an agent's
     definition."""
