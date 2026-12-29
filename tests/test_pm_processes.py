@@ -135,3 +135,13 @@ def test_two_names_are_compared_by_the_backbone() -> None:
     unknown = {**document, "pairs": [{"names": [P41, P41], "answer": "both", "why": "?"}]}
     assert pr.compare(P41, P41, run=Backbone(unknown)) == pr.CANNOT_TELL
     assert pr.compare(P41, P41, run=Backbone(code=1)) == pr.CANNOT_TELL
+
+
+def test_a_process_is_named_by_its_id_and_the_boot_given_with_why_not() -> None:
+    backbone = Backbone({"schema_version": 1, "names": [{"id": 41, "name": P41, "why": None}]})
+    assert pr.name(41, run=backbone) == pr.Given(P41)
+    assert backbone.calls == [(["pkit", "recorded-process", "name", "--json"], {"ids": [41]})]
+    none = Backbone({"schema_version": 1, "boot": None, "why": "it does not read"})
+    assert pr.boot(run=none) == pr.Given(None, "it does not read")
+    older = pr.name(41, run=Backbone(code=2, stderr="Error: No such command 'name'."))
+    assert older.text is None and "may predate it" in (older.why or "")

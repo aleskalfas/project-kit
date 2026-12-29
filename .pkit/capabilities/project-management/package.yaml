@@ -18,6 +18,8 @@ aliases:
 # journals under `project/process/` are not declared here: the process engine
 # writes them, and the backbone ignores them unless the project chose to commit
 # them (`process.journal` in `.pkit/project/config.yaml`, COR-033 point 7).
+# The clone's runtime folder holds its identity, its lists and the register of its
+# agent's runs, entries and locks alike, each named `*.json` (ADR-100 point 5).
 runtime_ignore:
   - .pkit/capabilities/project-management/project/instance/*.json
 commands:
