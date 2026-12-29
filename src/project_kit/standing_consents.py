@@ -13,6 +13,8 @@ never from a working tree.
 - **`true`** covers a kind's worktrees wherever they lie, and is the only yes for the
   kind that deletes for good, old workspace entries.
 - **A fault is no consent to any kind:** a removal never rests on a guess.
+- **The size limit that removes** is read with them, at the same tip (COR-084 point 3). One
+  that does not read leaves the kinds on, and lets nothing go by size.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from typing import Any, cast
 
 from project_kit import default_branch as db
 from project_kit import friction_discovery as fd
+from project_kit import space_limit
 from project_kit import workspace_usage as usage
 from project_kit.document_parts import parse_front_matter
 from project_kit.friction_git import CommitTree
@@ -46,12 +49,14 @@ _MANIFEST = ".pkit/manifest.yaml"
 @dataclass(frozen=True)
 class Consents:
     """The kinds that are on: `kinds`, and among them `given`, those an entry says `true`
-    for; the commit read; and why none is on where the reading failed."""
+    for; the commit read; why none is on where the reading failed; and `limit`, the size
+    limit past which they remove sooner, or why it does not read."""
 
     kinds: frozenset[str]
     commit: str | None
     problem: str | None
     given: frozenset[str] = frozenset()
+    limit: space_limit.SpaceLimit | str = "the default branch was not read"
 
     def reaching(self, kinds: frozenset[str], *, inside: bool) -> frozenset[str]:
         """Those of `kinds` that reach a worktree: each where it lies `inside` the project's
@@ -75,7 +80,8 @@ def read_consents(root: Path) -> Consents:
         return Consents(frozenset(), branch.commit, entries)
     given = frozenset(kind for kind, value in entries.items() if value)
     absent = frozenset(kind for kind in on_where_absent if kind not in entries)
-    return Consents(given | absent, branch.commit, None, given)
+    limit = space_limit.declared(config)
+    return Consents(given | absent, branch.commit, None, given, limit)
 
 
 def _entries(config: Mapping[str, Any]) -> dict[str, bool] | str:
@@ -138,7 +144,9 @@ def upgrade_note(root: Path) -> list[str]:
         "The clone's cleanup is now on where the project says nothing (COR-084). "
         f"`cleanup.standing-consents` has no entry for {' or '.join(absent)}, which means yes "
         "from the landing of this upgrade on, for the worktrees inside the project's folder. "
-        "Uncommitted work is parked in git first, for 90 days.",
+        "Uncommitted work is parked in git first, for 90 days. Past the size limit, "
+        f"`cleanup.space-limit` ({space_limit.DEFAULT.written} where the project sets none), "
+        "worktrees go sooner.",
         "The upgrade itself removes nothing and changes no setting. Each clone shows what a "
         "cleanup removes, and removes only after the next landing. To turn a kind off, set its "
         "entry to `false`.",

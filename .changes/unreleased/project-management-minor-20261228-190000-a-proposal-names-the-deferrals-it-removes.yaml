@@ -1,0 +1,13 @@
+component: project-management
+kind: minor
+custom:
+  category: Changed
+  requires_backbone: release
+body: >
+  A fixer's proposal may name the deferrals it would remove because what each
+  says is mended, in a new optional field of its answer, `settled` (COR-085,
+  #4219). `show-proposals` shows them, and `apply-proposals` passes each to `pkit
+  friction revalidate` as `--settled`. Every other deferral on the document is
+  now kept. Before, accepting a proposal removed each deferral its `keep` left
+  out. No fixer has to change. It needs the backbone this release ships, whose
+  command takes `--settled`.

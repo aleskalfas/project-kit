@@ -199,8 +199,12 @@ def _proposal(item: proposals.Waiting, number: int, total: int) -> None:
             )
     else:
         say(f"  what changed: {fields['sentence']}")
+    settled = fields.get("settled") or []
+    removed = ", ".join(settled) if settled else "none; every deferral is kept"
+    say(f"  deferrals removed, since what each says is mended: {removed}")
     keep = fields.get("keep") or []
-    say(f"  deferrals kept: {', '.join(keep) if keep else 'none; every deferral is removed'}")
+    if keep:
+        say(f"  deferrals the fixer names as kept: {', '.join(keep)}")
     first = fields.get("first") or []
     if first:
         say("  before it is recorded, you:")

@@ -75,7 +75,7 @@ The answer folder sits at one path on the project-owned side of the methodology'
 
 An answer on an artefact is live while it answers something and no other answer replaces it. Replacing it takes naming its file, by a name that history agrees with.
 - **By kind.**
-  - A revalidation replaces the revalidations it read. It also replaces each deferral it read that it does not re-state.
+  - A revalidation replaces the revalidations it read. It also replaces each deferral it read that it does not re-state. The writing command re-states each one, unless it is told that what the deferral says is mended (refinement per COR-085).
   - A deferral replaces only the deferral of its own anchor that it read.
   - A revisit entry replaces only the entry for its own target that it read.
 

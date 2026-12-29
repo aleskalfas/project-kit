@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from project_kit import (
+    cleanup_touches,
     inner_checkouts,
     merged_heads,
     parked_workspace,
@@ -136,8 +137,8 @@ class Keep:
 class Disposed:
     """What a worktree's removal does with its uncommitted and ignored files (point 3):
     `park`, what the parked copy keeps, an unfinished worktree's workspace among it;
-    `go`, the runtime files declared to go; `rebuilt`, the folders a tool rebuilds; and
-    `repositories`, those of its workspace that go unsaved, each with its size."""
+    `go`, the runtime files declared to go; `rebuilt`, the folders a tool rebuilds that hold
+    no checkout; and `repositories`, those of its workspace that go unsaved, each with its size."""
 
     park_changed: list[tuple[str, int]] = field(default_factory=lambda: [])
     park_runtime: list[tuple[str, int]] = field(default_factory=lambda: [])
@@ -528,7 +529,13 @@ def read_worktree(
         return []
     declarations = visibility.cleanup_declarations(tree.path)
     rebuilt_names = {folder: holds for folder, holds in declarations.rebuilt}
-    walked = walk(tree.path, counted, skip=[t.path for t in inner], rebuilt_names=rebuilt_names)
+    walked = walk(
+        tree.path,
+        counted,
+        skip=[t.path for t in inner],
+        rebuilt_names=rebuilt_names,
+        own=cleanup_touches.of_worktree(reading.common, tree.name),
+    )
     latest = walked.latest
     for name in ("index", "HEAD"):
         with contextlib.suppress(OSError):
@@ -536,8 +543,7 @@ def read_worktree(
     tree.size = walked.size
     tree.latest = latest
     # Git is asked only once the times are read.
-    _resolve_head(tree, reading)
-    _finished(tree, reading)
+    settle_finished(tree, reading)
     tree.state = branch_state(tree, reading)
     entries = _entries(tree.name, tree.path, walked)
     rows, unread = _status(tree.path)
@@ -553,6 +559,11 @@ def read_worktree(
             Keep(DECLARATIONS, f"what its components declare cannot be read: {declarations.unread}")
         )
     disposed = _dispose(tree.path, rows, walked, declarations)
+    top = os.path.realpath(tree.path)
+    checkouts = [*walked.nested, *(os.path.relpath(os.path.realpath(t.path), top) for t in inner)]
+    disposed.rebuilt = inner_checkouts.apart_from_checkouts(
+        disposed.rebuilt, walked.rebuilt(), checkouts
+    )
     if tree.parks_workspace:
         disposed.park_workspace = parked_workspace.files_to_park(walked)
     tree.disposed = disposed
@@ -564,6 +575,13 @@ def read_worktree(
     keeps += [Keep(NESTED, held.why, ((held.folder, 0),)) for held in holding]
     tree.keeps = keeps
     return entries
+
+
+def settle_finished(tree: Worktree, reading: Reading) -> None:
+    """Say of `tree` whether its work merged, as git shows it now. It walks no file, so it
+    also serves for a worktree this run has not judged."""
+    _resolve_head(tree, reading)
+    _finished(tree, reading)
 
 
 def _resolve_head(tree: Worktree, reading: Reading) -> None:

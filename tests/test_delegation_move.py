@@ -132,6 +132,51 @@ def test_what_no_exact_edit_fits_is_left_for_a_person(tmp_path: Path, config: st
     assert "delegation.declaration.delegate" in "\n".join(found.says)
 
 
+#: The name beside another key, in YAML's explicit form, whose lines no exact edit takes out.
+EXPLICIT = "friction:\n  ? delegate\n  : keeper\n  mode: enforcing\n"
+SETTING = "delegation:\n  declaration: {delegate: keeper}\n"
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        pytest.param(EXPLICIT, id="explicit-key-first"),
+        pytest.param(
+            "friction:\n  mode: enforcing\n  ? delegate\n  : keeper\n", id="explicit-key-last"
+        ),
+        pytest.param(
+            "base: &shared\n  delegate: keeper\n  mode: enforcing\nfriction: *shared\n",
+            id="the-block-is-an-alias",
+        ),
+        pytest.param(
+            "base: &shared {delegate: keeper}\nfriction:\n  <<: *shared\n  mode: enforcing\n",
+            id="the-name-comes-through-a-merge-key",
+        ),
+        pytest.param(
+            "friction: &shared\n  delegate: keeper\nother: *shared\n",
+            id="another-key-shares-the-block",
+        ),
+    ],
+)
+def test_a_move_that_would_change_another_setting_is_left_for_a_person(
+    tmp_path: Path, config: str
+) -> None:
+    found = _plan(tmp_path, config)
+    assert (found.action, found.text) == (move.BY_HAND, None)
+    assert "Move 'keeper' by hand from `friction.delegate`" in found.says[1]
+
+
+def test_a_name_the_setting_holds_already_is_left_for_a_person_to_remove(tmp_path: Path) -> None:
+    found = _plan(tmp_path, SETTING + EXPLICIT)
+    assert (found.action, found.text) == (move.BY_HAND, None)
+    assert "Remove `friction.delegate` by hand" in found.says[1]
+
+
+def test_a_name_in_the_explicit_form_goes_with_the_block_it_held_alone(tmp_path: Path) -> None:
+    found = _plan(tmp_path, f"{SETTING}friction:\n  ? delegate\n  : keeper\nname: x\n")
+    assert (found.action, found.text) == (move.REMOVE, f"{SETTING}name: x\n")
+
+
 @pytest.mark.parametrize("config", [None, "", "name: x\n", "friction: {mode: warning}\n", AFTER])
 def test_with_no_name_in_the_old_place_there_is_nothing_to_move(
     tmp_path: Path, config: str | None
@@ -175,6 +220,15 @@ def test_the_migration_leaves_two_names_and_says_so(tmp_path: Path) -> None:
     repo = project(tmp_path, config, remote=False)
     assert "[warn]" in _migrate(repo)
     assert (repo.root / CONFIG).read_text(encoding="utf-8") == config
+
+
+@pytest.mark.usefixtures("pkit_on_path")
+def test_the_migration_keeps_a_setting_beside_a_name_it_cannot_take_out(tmp_path: Path) -> None:
+    repo = project(tmp_path, EXPLICIT, remote=False)
+    said = _migrate(repo)
+    assert "[warn]" in said
+    assert "Move 'keeper' by hand from `friction.delegate`" in said
+    assert (repo.root / CONFIG).read_text(encoding="utf-8") == EXPLICIT
 
 
 def test_with_no_plan_to_read_the_migration_warns_and_writes_nothing(

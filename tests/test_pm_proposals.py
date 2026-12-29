@@ -284,6 +284,13 @@ def test_the_writer_is_built_from_the_answer_s_fields(lib) -> None:
         "--",
         "docs/a.md",
     ]
+    mended = _answer("docs/a.md", settled=["path:src/y.py", "record:COR-001"])
+    assert proposals.writer_argv("docs/a.md", mended)[5:9] == [
+        "--settled",
+        "path:src/y.py",
+        "--settled",
+        "record:COR-001",
+    ]
     unchanged = _answer("-odd.md", outcome="unchanged", justification="It holds; $(rm -rf /)")
     argv = proposals.writer_argv("-odd.md", unchanged)
     assert argv[4:7] == ["unchanged", "--because", "It holds; $(rm -rf /)"]
@@ -492,7 +499,7 @@ def test_show_brings_the_batch_and_sets_aside_what_no_longer_holds(
     lib, queue, world, monkeypatch, capsys
 ) -> None:
     _proposals, _drift, _dq, _contract = lib
-    queue.propose("docs/a.md")
+    queue.propose("docs/a.md", answer=_answer("docs/a.md", settled=["record:COR-001"]))
     queue.propose(
         "docs/u.md",
         answer=_answer(
@@ -513,10 +520,11 @@ def test_show_brings_the_batch_and_sets_aside_what_no_longer_holds(
     out = capsys.readouterr().out
     assert "proposal 1 of 2: `docs/a.md` — living-docs:page, from living-docs" in out
     assert "  what changed: The page names the new flag." in out
-    assert (
-        "the writer, word for word: pkit friction revalidate --outcome updated --yes -- docs/a.md"
-        in out
-    )
+    writer = "pkit friction revalidate --outcome updated --settled record:COR-001 --yes"
+    assert f"the writer, word for word: {writer} -- docs/a.md" in out
+    removed = "deferrals removed, since what each says is mended"
+    assert f"{removed}: record:COR-001" in out
+    assert f"{removed}: none; every deferral is kept" in out
     assert "    | PR #3 renamed the flag on purpose." in out
     assert "    | -The flag is --old." in out
     assert "  because: Held by <the defect reference>." in out
