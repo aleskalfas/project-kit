@@ -73,8 +73,10 @@ scanning) and deliberately ignores capability origin.
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import sys
+from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from types import ModuleType
 
@@ -842,17 +844,30 @@ def _registered_capability_origin(root: Path, name: str) -> str | None:
 
 
 # What `_registered_capability_origins` answers for a manifest that does not read.
-_UNREADABLE: dict[str, str] = {}
+_UNREADABLE: Mapping[str, str] = {}
 
 
-def _registered_capability_origins(root: Path) -> dict[str, str]:
+def _registered_capability_origins(root: Path) -> Mapping[str, str]:
     """Each registered capability's recorded origin, by name: empty where no
     manifest is, and `_UNREADABLE`, itself empty, where one does not read."""
     manifest = root / ".pkit" / "manifest.yaml"
     if not manifest.is_file():
         return {}
     try:
-        data = _load_yaml(manifest.read_text(encoding="utf-8")) or {}
+        text = manifest.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return _UNREADABLE
+    return _origins_in(text)
+
+
+@functools.lru_cache(maxsize=8)
+def _origins_in(manifest_text: str) -> Mapping[str, str]:
+    """`_registered_capability_origins`' answer for a manifest's text. Kept by the text,
+    never by the path: a command asks about hundreds of files and parses the manifest
+    once, and one that rewrites the manifest between two questions still gets the new
+    answer."""
+    try:
+        data = _load_yaml(manifest_text) or {}
     except Exception:
         return _UNREADABLE
     if not isinstance(data, dict):

@@ -1125,7 +1125,7 @@ def compared_foundations(tmp: Path, later: Change, earlier: Change | None = None
     return compared(root, "foundations", "1.0.0", "1.1.0")
 
 
-def test_the_foundations_being_built_add_the_size_axis_device_which_breaks_their_release_1_0_0(
+def test_the_foundations_being_built_only_add_to_their_release_1_0_0(
     tmp_path: Path,
 ) -> None:
     """The version being built of the foundations, compared with their release 1.0.0, adds
@@ -1134,12 +1134,10 @@ def test_the_foundations_being_built_add_the_size_axis_device_which_breaks_their
     line, `size.line`, the shapes a notation maps a concept to, the lengths of a run's sign
     and ground, an order's roles with their pairs, the type of a page's title,
     `type.title`, and the type of running text read before the body, `type.lead`, and
-    changes nothing else. A brand may now hold an axis of its own, whose name a new shared
-    axis may meet, so `device` breaks their release 1.0.0 (DEC-004 point 5): it landed in
-    their release 1.1.0 before brands could hold their own axes (DEC-021 point 9). The rest
-    are additions: a new component, a new role with a default (DEC-003 point 1, DEC-022
-    point 8, DEC-036 point 3, DEC-032 point 8), a new shape (DEC-036 point 7) and a new pair
-    (DEC-008 point 7)."""
+    changes nothing else. Each is an addition: a new shared axis with its default, whose name
+    no brand's own axis can meet (DEC-057 point 3), a new component, a new role with a default
+    (DEC-003 point 1, DEC-022 point 8, DEC-036 point 3, DEC-032 point 8), a new shape
+    (DEC-036 point 7) and a new pair (DEC-008 point 7)."""
     root = project(tmp_path)
     copy_library(root, RELEASED_FOUNDATIONS, "foundations", "1.0.0")
     built = str(libraries.read_library(FOUNDATIONS).version)
@@ -1147,10 +1145,7 @@ def test_the_foundations_being_built_add_the_size_axis_device_which_breaks_their
 
     found = compared(root, "foundations", "1.0.0", built)
 
-    assert said(found.breaks) == [
-        "shared axis `device`: is new, a name a brand's own axis may hold, which then fails "
-        "(DEC-004 point 5)"
-    ]
+    assert said(found.breaks) == []
     assert said(found.additions) == [
         "`foundations/catalogue`: is new (DEC-003 point 1)",
         "`foundations/catalogue-case`: is new (DEC-003 point 1)",
@@ -1166,6 +1161,7 @@ def test_the_foundations_being_built_add_the_size_axis_device_which_breaks_their
         "shared role `space.sign-gap`: is new, with a default (DEC-004 point 5)",
         "shared role `type.lead`: is new, with a default (DEC-004 point 5)",
         "shared role `type.title`: is new, with a default (DEC-004 point 5)",
+        "shared axis `device`: is new (DEC-004 point 5)",
         "shape `circle`: is new (DEC-036 point 7)",
         "shape `diamond`: is new (DEC-036 point 7)",
         "shape `hexagon`: is new (DEC-036 point 7)",
@@ -1175,7 +1171,7 @@ def test_the_foundations_being_built_add_the_size_axis_device_which_breaks_their
         "pair `family.order.text` on `family.order.first`: is new (DEC-008 point 7)",
         "pair `family.order.text` on `family.order.last`: is new (DEC-008 point 7)",
     ]
-    assert found.segment == "major"
+    assert found.segment == "minor"
 
 
 def roles(data: Any) -> Any:
@@ -1280,11 +1276,8 @@ FOUNDATIONS_CASES: dict[str, tuple[Change, Change | None, list[str], str | None]
             density={"kind": "size", "modes": ["compact", "roomy"], "default": "roomy"}
         ),
         None,
-        [
-            "shared axis `density`: is new, a name a brand's own axis may hold, which then "
-            "fails (DEC-004 point 5)"
-        ],
-        None,
+        [],
+        "shared axis `density`: is new (DEC-004 point 5)",
     ),
     "a pair's level lowered": (
         lambda d: put(d["pairs"][0], "level", "large-text"),
@@ -1705,7 +1698,7 @@ def compared_own(tmp: Path, earlier: Change | None, later: Change | None) -> Any
 
 
 def season(**given: Any) -> Change:
-    """A value axis of the brand's own, `season`, its two modes taking no source of their
+    """A value axis of the brand's own, `own-season`, its two modes taking no source of their
     own, or as `given` says (`giving_own_axis`)."""
     contexts = {"summer": [], "winter": []}
     return lambda folder: giving_own_axis(folder, **{"contexts": contexts, **given})
@@ -1715,7 +1708,7 @@ def test_a_brands_own_new_axis_with_a_default_is_an_addition(tmp_path: Path) -> 
     found = compared_own(tmp_path, None, season())
     assert (said(found.breaks), said(found.additions)) == (
         [],
-        ["axis `season`: is new (DEC-004 point 5)"],
+        ["axis `own-season`: is new (DEC-004 point 5)"],
     )
     assert found.segment == "minor"
 
@@ -1723,18 +1716,21 @@ def test_a_brands_own_new_axis_with_a_default_is_an_addition(tmp_path: Path) -> 
 @pytest.mark.parametrize(
     ("later", "breaks"),
     [
-        (None, ["axis `season`: is removed (DEC-004 point 5)"]),
+        (None, ["axis `own-season`: is removed (DEC-004 point 5)"]),
         (
-            season(name="weather"),
-            ["axis `season`: is removed (DEC-004 point 5)"],
+            season(name="own-weather"),
+            ["axis `own-season`: is removed (DEC-004 point 5)"],
         ),
         (
             season(default="winter"),
-            ["axis `season`: takes `winter` by default, where it took `summer` (DEC-004 point 5)"],
+            [
+                "axis `own-season`: takes `winter` by default, where it took `summer` "
+                "(DEC-004 point 5)"
+            ],
         ),
         (
             season(kind="size"),
-            ["axis `season`: is a size axis, where it was a value axis (DEC-004 point 5)"],
+            ["axis `own-season`: is a size axis, where it was a value axis (DEC-004 point 5)"],
         ),
     ],
     ids=["removed", "renamed", "default", "kind"],

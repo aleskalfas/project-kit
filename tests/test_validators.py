@@ -30,6 +30,7 @@ import shutil
 import stat
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 from click.testing import CliRunner
@@ -566,7 +567,8 @@ def test_a_timeout_kills_the_process_group_and_does_not_wait_on_the_grandchild(
     outcome = _member(adopter.root, "cap:thing").run(adopter.root)
     elapsed = time.monotonic() - started
     assert elapsed < 15, elapsed  # not the grandchild's sixty seconds
-    assert [f.message for f in outcome.errors] == ["command 'check' did not answer within 1 s."]
+    [error] = outcome.errors
+    assert "command 'check' did not answer within 1 s." in error.message
     grandchild = int(
         (adopter.root / ".pkit" / "capabilities" / "cap" / "scripts" / "check.py.pid").read_text()
     )
@@ -579,6 +581,37 @@ def test_a_timeout_kills_the_process_group_and_does_not_wait_on_the_grandchild(
     else:
         os.kill(grandchild, 9)
         pytest.fail("the grandchild survived the process-group kill")
+
+
+@pytest.mark.parametrize(
+    ("broken", "verdict"),
+    [
+        (False, "1 validator(s) gave no answer in time; 0 other error(s) found."),
+        (True, "1 validator(s) gave no answer in time; 1 other error(s) found."),
+    ],
+    ids=["alone", "beside-an-error"],
+)
+def test_a_validator_out_of_time_fails_and_reads_apart_from_one_that_found_an_error(
+    adopter: AdopterRepo, monkeypatch: pytest.MonkeyPatch, broken: bool, verdict: str
+) -> None:
+    _register(adopter.root, "slow", script_body="import time\ntime.sleep(60)\n")
+    found = {"severity": "error", "location": "docs/a.md", "message": "cites nothing."}
+    answer = {"summary": [], "findings": [found] if broken else []}
+    _register(adopter.root, "quick", script_body=_answering(answer))
+    run = validators.run_command
+
+    def bounded(script: Path, *args: Any, **kwargs: Any) -> command_runner.CommandRun:
+        # The slow one alone is held to a short bound, so the other answers on any machine.
+        if script.is_relative_to(adopter.root / ".pkit" / "capabilities" / "slow"):
+            kwargs["bound_seconds"] = 0.2
+        return run(script, *args, **kwargs)
+
+    monkeypatch.setattr(validators, "run_command", bounded)
+    result = CliRunner().invoke(main, ["validate", "--only", "slow:thing", "--only", "quick:thing"])
+    assert result.exit_code == 1, result.output
+    assert "  slow:thing\n    gave no answer in time.\n" in result.output
+    assert "→ gave no answer in time: command 'check' did not answer within 0.2 s." in result.output
+    assert result.output.rstrip().endswith(verdict)
 
 
 # --- no base named for one run reaches a query (ADR-058 point 7; COR-052 point 6) ----

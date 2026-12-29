@@ -59,7 +59,7 @@ The landing command derives the answers at the head it merges. Before it stops r
 - **Each friction setting** the change alters, as it was and as it is. The friction settings decide what the check asks: the places it reads and the files it leaves out (COR-050 points 1, 7 and 14). They are no part of the change check's list, and the command reads them beside it. A change to the delegate's name is not shown at the merge, which #2122 tracks.
 - **How many files** the change check could not read.
 
-It prints no line for any other answer, such as a document still accurate. Beside these lines it prints each revalidation the merge would leave answered apart, as DEC-055 point 3 has it, and each change to the fixers' grant list (DEC-056 point 2). This is information, not a gate: a change with answers merges under the same authorisation as any other.
+It prints no line for any other answer, such as a document still accurate. Beside these lines it prints each revalidation the merge would leave answered apart, as DEC-055 point 3 has it, and each change to the fixers' grant list (DEC-056 point 2). This is information, not a gate: a change with answers merges under the same authorisation as any other. Where a run may merge on the delegation setting, these lines go into the merge's record (refinement per DEC-109).
 
 A run authorised up front prints these lines after the authorisation, so two of them hold it at the ready stop:
 

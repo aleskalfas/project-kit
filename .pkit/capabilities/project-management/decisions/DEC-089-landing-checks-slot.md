@@ -6,6 +6,8 @@ date: 2026-12-01
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
 
+> **Partially superseded by [DEC-109](DEC-109-merges-on-the-setting.md).** Where a run may merge on the person's delegation setting, the default branch names the checks, they run before the review, and one that fails sends the change back. Overturned there: point 3's "From the tree the landing command runs in", as to the entries, and "After the review, before the check of the merge"; point 5's "that it only slows this merge"; and point 7's "never refuses the merge".
+
 **In plain terms:** a capability, or the project, can have the command that lands a pull request run a check of its own on the change, such as software-engineering's floor of checks. It fills a slot this capability provides with an entry naming the check's command. The landing command runs each check on two commits, the head and its base, with the checks and tools of the checkout it runs from, so a change cannot switch off or rewrite the check that judges its own merge. What a check finds that the change added, and a check that gives no answer, are shown whole as a warning that only slows this merge: the project's own gate, such as the checks its branch protection requires, is what holds a merge. A person at a terminal is asked after the warning. A run authorised up front stops ready, unless its authorisation names the warning by the short code the stop printed. Nothing here refuses a merge.
 
 Say a change adds a file its formatter would change, and nothing in the project's CI runs the floor. The landing command lists that file under the floor's check, says the warning only slows this merge, and stops ready with a code. The person reads it, and either lands the change with that code or sends it back.

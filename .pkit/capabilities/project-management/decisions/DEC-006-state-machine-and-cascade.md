@@ -13,6 +13,8 @@ source:
 
 > **Partially superseded by [DEC-062](DEC-062-axes-chosen-in-the-map.md).** Where a project's substrate map puts state on its board, the board's Status is the source of an open issue's position, and a closed issue stays Done by its native close. Overturned there: the State machine's "the native primitives the canonical state is inferred from", and its sentences that a board's Status field is a projection the agent maintains and that native wins. Where a present map omits state or marks it `unsupported`, the agent maintains no projection on the board, so two sentences are overturned there too: the one that it does, and the Implications' "Where a board exists and the state is native, the card's Status follows the move back". Each stands as the default, for every other project.
 
+> **Partially superseded by [DEC-109](DEC-109-merges-on-the-setting.md).** Where a run may merge on the person's delegation setting, the setting authorises each merge it lets through. Overturned there: "User (per-PR approval)" for Review → Done; "are per-issue and in-session — no standing "go ahead with everything" applies in a later turn"; and "user authorises merge" in the closure triggers.
+
 ## Context
 
 Every issue moves through some sequence of states from filing to closure. The capability needs to fix what those states are, who authorises each transition (since the agent runs most state changes, but the commitments at either end — scheduling the work, and ending it — need explicit human gates), and how parent issues respond when their children's states change. Without this, agent behaviour around state changes is non-deterministic and the cascade across the hierarchy in [project-management:DEC-004-six-level-hierarchy] has no defined propagation rule.

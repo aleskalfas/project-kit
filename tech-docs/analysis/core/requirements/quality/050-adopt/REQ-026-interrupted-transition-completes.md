@@ -17,6 +17,7 @@ pkit:
         - src/project_kit/upgrade.py
         - src/project_kit/install.py
         - src/project_kit/status.py
+        - src/project_kit/status_backbone.py
         - src/project_kit/capabilities.py
         - tests/test_upgrade.py
         - tests/test_install.py
