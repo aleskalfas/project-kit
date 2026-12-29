@@ -14,6 +14,7 @@ pkit:
         - src/project_kit/package_validate.py
         - src/project_kit/capability_plans.py
         - src/project_kit/point_questions.py
+        - src/project_kit/agent_appointments.py
         - src/project_kit/connections.py
         - src/project_kit/cli.py
         - .pkit/lifecycle/capability_records.py
@@ -32,6 +33,7 @@ pkit:
         - "COR-051#3"
         - "COR-053#6"
         - COR-061
+        - "COR-079#8"
         - "ADR-059"
         - "ADR-065#7"
         - "ADR-065#11"
@@ -135,6 +137,8 @@ agent_choices:
   - It never fails the upgrade when the answer cannot be read. It warns, and names the command.
 
 **The defaults its write categories declare.** Before the deploy, install writes each default the capability's write categories declare into the agents overlay. Register and install in the methodology's source write them too. What it writes, and when it asks, is in [the agents README, "A capability's write categories"](../agents/README.md#a-capabilitys-write-categories) <!-- unanchored: points the reader on to the page that says how a default is written, a pointer and no statement of it -->.
+
+**The agents it lets the project choose.** Next, still before the deploy, install names an agent in each agent category the capability declares and the project gave none. It writes only on a person's yes, and register and install in the methodology's source do the same. Whom it names, and what counts as the yes, is in [the agents README, "Appointing an agent"](../agents/README.md#appointing-an-agent) <!-- unanchored: points the reader on to the page that says how an agent is chosen, a pointer and no statement of it -->.
 
 **The questions its points declare.** Install ends, after the deploy, with the questions of the points the capability defines and of the points its contributions reach ([COR-061](../decisions/core/COR-061-point-questions.md)). They are asked where a person can answer, and printed otherwise ([`manifest.md`, "A data point's question"](manifest.md#a-data-points-question)).
 

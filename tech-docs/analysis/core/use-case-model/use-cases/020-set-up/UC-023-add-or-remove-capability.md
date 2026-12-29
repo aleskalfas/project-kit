@@ -36,6 +36,7 @@ pkit:
         - src/project_kit/capability_fetch.py
         - src/project_kit/agents_overlay.py
         - src/project_kit/write_categories.py
+        - src/project_kit/agent_appointments.py
         - src/project_kit/declared_rule_sets.py
         - src/project_kit/point_questions.py
         - src/project_kit/manifest.py
@@ -61,6 +62,7 @@ pkit:
         - ADR-076#6
         - ADR-088#3
         - ADR-088#5
+        - COR-079#8
       artefact:
         - ACT-adopter
         - ACT-operator
@@ -169,6 +171,7 @@ pkit:
 - **15c.** The adopter declines. The system writes nothing, and the use case ends.
 - **20a.** A path of a default holds content already. Where a person can reply, the system asks once for the run, listing each category with its paths and its owner. With nobody to reply, or on a no, it leaves that category unset, and names `pkit agents reconcile --write` and `pkit agents adopt <agent>`.
 - **20b.** The capability's [query command](../../../glossary.md#term-query-command--query-command) gives no result, or names a path the system refuses, such as one in what [sync](../../../glossary.md#term-sync--sync) manages ([ADR-088 point 3](../../../../../architecture/decisions/ADR-088-capability-default-write-paths.md#3-a-writer-checks-the-whole-answer-before-it-writes)). The system leaves the category unset, and says why. The install goes on, and the adapter skips the category's owner ([UC-027](UC-027-find-agent-definition-deployed.md) variant 6a).
+- **20c.** The capability lets the project choose the agent for a job, and the [overlay](../../../glossary.md#term-overlay--overlay) names none for it. Where a person can reply, the system asks whether to name the default agent there, or the only one offered. On a yes, or with `--agent-categories`, it writes that agent's name before the deploy. Otherwise it writes nothing, and names `pkit agents appoint` ([COR-079 point 8](../../../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#8-who-writes-the-category)).
 
 **Postconditions:**
 
@@ -184,5 +187,6 @@ pkit:
 - No collision is settled silently: the [source repository](../../../glossary.md#term-source-repository--source-repository) refuses it, and elsewhere the adopter chooses for each ([COR-017](../../../../../../.pkit/decisions/core/COR-017-capability-pattern.md) and `capabilities.py`).
 - An override removes only a file that git holds as it stands, so git can give it back (`capabilities.py`).
 - The install never writes over a file of the project's to create its [rule set](../../../glossary.md#term-rule-set--rule-set) (COR-017 and `declared_rule_sets.py`).
+- No install names the agent for a job without a person's yes to that write ([COR-079 point 8](../../../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#8-who-writes-the-category) and `agent_appointments.py`).
 - The install never writes over a value the [overlay](../../../glossary.md#term-overlay--overlay) gives a category, and never fails on a default ([ADR-088 point 5](../../../../../architecture/decisions/ADR-088-capability-default-write-paths.md#5-install-provisions-the-query-writes-the-defaults-then-deploys)).
 - Uninstall never deletes a [capability](../../../glossary.md#term-capability--capability)'s subtree in the source repository ([ADR-059](../../../../../architecture/decisions/ADR-059-methodology-source-repository.md) and `cli.py`).

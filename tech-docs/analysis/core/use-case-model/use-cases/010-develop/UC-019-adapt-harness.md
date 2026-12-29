@@ -121,6 +121,7 @@ pkit:
 - **9a.** A script exits with an error. The system stops with `adapter primitive <script> exited with status <n>. See the output above for details.` The author mends the script, and the path rejoins at step 8.
 - **10a.** The support declaration breaks its schema, such as an `at-cost` entry with no `cost`. [Validation](../../../glossary.md#term-validation--validation) reports it and fails, and `pkit harness report` exits with status `3`. The author mends the declaration, and the path rejoins at step 10.
 - **10b.** An adapter that step 14 names has no `tool-access.json` that validation can read. Or the adapter's `tool-access.json` lists a tool to withhold while the adapter's support declaration does not grade `session-agent-withheld-tools` as achievable for some harness version. Validation reports either fault and fails, naming the adapter. The author mends the adapter, and the path rejoins at step 10.
+- **10c.** The adapter's `tool-access.json` and its support declaration disagree on whether the harness holds an agent to the agents its `tools:` list names. Validation fails, naming the adapter and the tool, and the path goes on as in 10b.
 
 **Postconditions:**
 

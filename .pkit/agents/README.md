@@ -32,6 +32,11 @@ pkit:
         - .pkit/agents/agent_categories.py
         - src/project_kit/agent_categories.py
         - src/project_kit/agents_pkit.py
+        - src/project_kit/agent_appointments.py
+        - src/project_kit/agent_category_plan.py
+        - src/project_kit/agent_grants.py
+        - src/project_kit/agent_grant_report.py
+        - src/project_kit/agent_start_answers.py
         - .pkit/agents/definition_source.py
         - .pkit/lifecycle/capability_records.py
         - src/project_kit/agent_definitions.py
@@ -77,7 +82,12 @@ pkit:
         - ADR-088
         - ADR-110
         - ADR-126
+        - "COR-079#3"
         - "COR-079#4"
+        - "COR-079#5"
+        - "COR-079#6"
+        - "COR-079#8"
+        - "COR-079#9"
       artefact:
         - .pkit/agents/hooks.md#
         - .pkit/agents/storyboards.md#
@@ -248,7 +258,9 @@ Where that test cannot judge the tool access, the validator says so as an error.
 - the deploy does not read the front matter, as where its closing `---` has a blank after it
 - the tree lacks a module the test needs, or holds an older one
 
-The validator also reports an error for such an adapter with no declaration the reader reads. It does so too for an adapter whose declaration admits a withheld entry that the adapter's support declaration does not answer as achievable.
+The validator also reports an error for such an adapter with no declaration the reader reads. It does so too where the adapter's declaration and its support declaration disagree ([the adapters README, "What an adapter declares as data"](../adapters/README.md#what-an-adapter-declares-as-data)).
+
+It warns of a grant that names agents, such as `Agent(business-researcher)`, in a tool the adapter does not declare as starting an agent. That the harness starts no other agent then rests on two harness requirements, `session-agent-start-narrowed` and `helper-start-narrowed`. The warning gives the adapter's answer to each (COR-079 point 6). The agent deploys as before.
 
 ### A grant that names an agent category
 
@@ -280,6 +292,22 @@ A capability's agent may start an agent the project chose. Its grant then names 
   11. the harness was measured to narrow the tool
   12. where the harness was measured for one name only, the entry would name one
 - **It never refuses the definition that names it.** Where a part fails, or cannot be told, no entry is written, and the definition deploys with the rest of its grant.
+
+**What validation says of such an entry.** Each finding names what mends it (COR-079 points 3 and 9):
+
+- **An error:**
+  - the definition may not name the category, or it is no agent category
+  - the overlay's value is not one agent's name
+  - no filler of the point gives the agent, out-of-step ones counted
+- **A warning:**
+  - the overlay names nothing for the category
+  - the chosen agent dropped out, such as where its filler targets an older version of the point
+  - the harness was not measured to hold the entry
+  - the category's placeholder stands in a tool the adapter does not declare as starting an agent
+  - a deployed copy records another agent than the check gives now
+- **Nothing** for an empty list, which is the project's choice of no agent.
+
+"Appointing an agent" below says who fills the category.
 
 **The deploy's refusal, in one test.** The same module says whether a deploy refuses a definition's text, and for which cause:
 
@@ -403,6 +431,7 @@ Commands an agent returns are run by one of these:
   - an adapter that deploys agents with no declaration the reader reads, or a reader the command cannot reach
   - a name whose winning place holds both layouts, or a definition whose front matter gives another name than its file's ("Name-collision precedence" below)
   - a name the picker cannot tell, or a picker the command cannot reach
+  - an error on an agent category ("A grant that names an agent category" above)
 - **The exceptions** warn in both commands:
   - a cited point its record does not hold
   - a cited operational rule that is missing or retired
@@ -410,6 +439,8 @@ Commands an agent returns are run by one of these:
   - a dotted category in the overlay that no installed capability declares ("Adopter overlay" below)
   - a key in an agent's definition that is none of the definition's fields ("Frontmatter schema" above)
   - a collision between two capabilities no choice of the project's settles, and a choice that decides nothing ("Name-collision precedence" below)
+  - a warning on an agent category ("A grant that names an agent category" above)
+  - a grant that names agents in a tool an adapter does not declare as starting one ("Tool access" above)
 
 **What the backward check leaves out.** It is meant for reads whose place an overlay can move, so three kinds of path in a body need no declaration:
 
@@ -496,7 +527,7 @@ Every category a definition names resolves through the overlay, at the top level
 
 ### How an overlay entry is read
 
-Every part reads the overlay through one module, the agents area's reader of overlay values, `.pkit/agents/overlay_values.py`. Its callers are the deploy and the agent runner, `pkit agents` with its `reconcile` and `adopt`, and the reference graph's checks. So are the writers of a capability's defaults, the documentation roots, the stamping and numbering of ADRs, and a capability's own checks. None reads a value itself, so every part starts from the same text for each value (COR-075 point 9):
+Every part reads the overlay through one module, the agents area's reader of overlay values, `.pkit/agents/overlay_values.py`. Its callers are the deploy and the agent runner, `pkit agents` with its `reconcile`, `adopt` and `appoint`, and the reference graph's checks. So are the writers of a capability's defaults, the documentation roots, the stamping and numbering of ADRs, and a capability's own checks. None reads a value itself, so every part starts from the same text for each value (COR-075 point 9):
 
 - **An entry is the text written,** whatever its tag and whatever YAML would read it as. So `1.10`, `010`, `true` and `2026-01-01` are those texts, and a quoted `"null"` is the text `null`.
 - **Null names nothing:** a key with no value, `~`, or `null` unquoted, an override's key with no value included, which replaces the top-level value with nothing. A null within a list is no entry.
@@ -557,6 +588,32 @@ A capability declares the categories its agents write, and install writes each o
   - `pkit agents adopt <agent>` writes each category the agent owns, the answer or `[]`. It creates no folder and moves nothing.
 - **Upgrade writes no default.** `pkit capabilities upgrade` and `pkit upgrade` deploy as before, so the deploy skips an owner whose category is undefined and names the fill commands.
 
+### Appointing an agent
+
+An agent category holds the one agent the project chose for a job, such as drawing sketches ("A grant that names an agent category" above). The choice says which agent another agent may start. So each command that writes it needs a person's yes to that one write (COR-079 point 8).
+
+**`pkit agents appoint <category> <agent>`** makes the choice, whatever the category holds. Say `product`'s guide starts the sketcher the project chose, and the person wants the one capability `quick` offers:
+
+```bash
+pkit agents appoint product.sketcher quick-sketcher
+```
+
+1. **It checks the agent.** It refuses one that is no candidate, or whose name several fillers give. It refuses one whose definition is not the one its filler vouches for, too. It says why, writes nothing, and names who can be chosen.
+2. **It shows the choice:** the value now and after, and which agent may then start the chosen one. It also shows who offers that agent, and what they declare of it.
+3. **It asks once** at a terminal. `--yes` gives the answer instead. Off a terminal without `--yes`, it refuses with exit 1 and writes nothing.
+4. **It writes the choice** at the overlay's top level, as the project's own value. An agent's own override of the category wins over it, and the command names each.
+5. **It runs the deploy.** A session that is running keeps its earlier grant until it is restarted.
+
+- **`pkit agents appoint <category> --none`** writes the empty list, so the grant reaches no agent through the category.
+- **A choice with no effect yet** is written all the same. That is so where only the harness fails, or where the deploy refuses the agent's definition. The command says why the deploy writes no agent.
+- **Where no agent was chosen,** two commands name one, before their deploy or yours. They are `pkit capabilities install`, with `register`, for the capability's own categories, and `pkit agents reconcile --write`:
+  - **Whom they name:** the point's default. Without one, they name its one candidate, where no filler is out of step.
+  - **On which yes:** they ask once for each category at a terminal, or take `--agent-categories`. `--write` alone never carries it. Without the yes they write nothing, and name `pkit agents appoint`.
+  - **What they write:** a line with the written mark ("A capability's write categories" above).
+- **No command moves a choice** but `appoint`. `pkit agents` shows where a line still as written differs from the point's default now.
+
+**When an agent may pass `--yes` or `--agent-categories`.** Only on the person's word, given for this write in the agent's own conversation with them. A broader instruction is no such word, nor is a standing authorisation, nor one another agent passes on. A definition that may run either command carries this rule.
+
 ### Diagnosing + repairing the overlay
 
 Three commands diagnose and repair the overlay, each described below (COR-013). The two that write fill a category with its conventional folder where it has one.
@@ -572,6 +629,15 @@ Three commands diagnose and repair the overlay, each described below (COR-013). 
 `pkit agents` reports each definition as deployable or skipped, with each category it lacks, and its effective model and effort. It warns of each unknown override too, and, in an `UNDECLARED CAPABILITY CATEGORIES` section, of each dotted category no installed capability declares ("Adopter overlay" above). It is the discoverable surface for "why didn't my agent show up?". It writes nothing, since the deploy is the sync's.
 
 It also asks the query of each line still as written ("A capability's write categories" above). Where the answer differs, it shows the line, the answer and `pkit agents reconcile`. Where there is no answer, it says why.
+
+**The agents each grant reaches.** Where a grant names an agent category, or rests on a narrowing no adapter says was measured, `pkit agents` and `pkit status` both show these:
+
+- each deployed copy whose mark records another agent than the check gives now, which `pkit sync` writes again
+- for each such grant and adapter, the agent the overlay names, and whether the grant reaches it, or why not and what mends it
+- who can be chosen: each candidate, its filler, whose definition it is and what the filler declares
+- each candidate the deploy refuses, or has not deployed yet
+- the adapter's answers to the three harness requirements the reach rests on, with the versions measured (COR-079 point 6)
+- each grant of named agents the validator warns of ("Tool access" above)
 
 **Each hint acts.** Under a skipped agent, each hint names a command that acts on the category where it is undefined:
 
@@ -614,7 +680,7 @@ An optional category with no conventional folder is no prerequisite: `adopt` lea
 
 #### `pkit agents reconcile [--write]`
 
-`pkit agents reconcile` surfaces each category a definition names and the overlay leaves undefined into `overlay.yaml`. It is a dry run by default, and `--write` writes. A capability's write category comes first, and is written or moved from its default ("A capability's write categories" above).
+`pkit agents reconcile` surfaces each category a definition names and the overlay leaves undefined into `overlay.yaml`. It is a dry run by default, and `--write` writes. An agent category with no agent chosen comes first, on a yes of its own ("Appointing an agent" above). A capability's write category comes next, and is written or moved from its default ("A capability's write categories" above).
 
 A category is *missing* where a value at the top level would reach an agent that lacks it. Its top-level key is absent, or there with no value. A category defined only in one agent's override is missing for the other agents. Every other category takes one of these states, through detect-then-fill logic:
 
@@ -625,7 +691,7 @@ A category is *missing* where a value at the top level would reach an agent that
 5. **Key absent, required, with no conventional folder:** a commented stub is appended, such as `# architecture-docs:`, with `<path/relative/to/project/root>` guidance. The agent stays skipped until a path is set and sync runs, or until `adopt` creates the conventional folder.
 6. **Key absent, with a commented stub already there:** nothing is appended again, and the guidance splits by channel. A required stub is reported as action needed, since the agent is skipped until a path is set or `adopt` creates the conventional layout. An optional stub gets the same guidance framed as optional, since the agent deploys already.
 7. **A bare key in an agent's own override:** listed as `overrides.<agent>.<category>`, and nothing is written into an override. The override wins over the top level for its agent, so no value recorded there reaches the agent. Set the key's paths, or remove the key so the top level reaches the agent.
-8. **Defined** for every agent that names it, with paths or an explicit `[]`: nothing is written, and no value the project set is overwritten. Only then does the command report the overlay complete.
+8. **Defined** for every agent that names it, with paths or an explicit `[]`: nothing is written, and no value the project set is overwritten. Only then, and with an agent or `[]` in each agent category, does the command report the overlay complete.
 
 More of `reconcile`:
 

@@ -32,6 +32,7 @@ pkit:
         - src/project_kit/agents_overlay.py
         - src/project_kit/docs_roots.py
         - src/project_kit/write_categories.py
+        - src/project_kit/agent_appointments.py
         - src/project_kit/install.py
         - .pkit/permissions/decide.py
         - .pkit/adapters/claude-code/merge-claude-md.sh
@@ -48,6 +49,7 @@ pkit:
         - ADR-034#1
         - ADR-088#3
         - ADR-088#6
+        - COR-079#8
       artefact:
         - ACT-adopter
         - ACT-ai-agent
@@ -116,6 +118,8 @@ pkit:
 - **9b.** A missing category has no folder in the project to fill it with, so the system appends it commented out, for the adopter to set. Until the adopter sets it, the [adapter](../../../glossary.md#term-adapter--adapter) skips each agent definition that needs it. Where each unset overlay category of such an agent definition has a conventional folder, the adapter names `pkit agents adopt <agent>`, which creates the folder. Otherwise it names setting the paths in the overlay, or `pkit agents reconcile --write` ([UC-020](../010-develop/UC-020-own-skill-or-agent.md) variant 9a).
 - **9c.** A capability declares the category for its agent definitions' writes. The system fills it with the paths the capability's [query command](../../../glossary.md#term-query-command--query-command) gives, or with an empty list where it declares none ([ADR-088 point 6](../../../../../architecture/decisions/ADR-088-capability-default-write-paths.md#6-the-fill-commands-write-defaults-reconcile-moves-them-and-pkit-agents-reports-them)). A value the system wrote earlier, which nobody has edited since, it moves to the paths the query command now gives. Where the query command gives no result, or names a refused path ([ADR-088 point 3](../../../../../architecture/decisions/ADR-088-capability-default-write-paths.md#3-a-writer-checks-the-whole-answer-before-it-writes)), it writes nothing for the category, and says why.
 - **9d.** The overlay gives the category as a key with no value, which leaves it unset. Where variant 9a or the category's folder fills it, the system writes that value on the key's own line. Otherwise it appends nothing, unlike in variant 9b, and names the key for the adopter to set.
+- **9e.** A capability lets the project choose the agent for a job, and the overlay names none for it. The system asks whether to name the default agent, or the only one offered, or takes `--agent-categories` as the yes. Without a yes, it writes nothing for the job ([COR-079 point 8](../../../../../../.pkit/decisions/core/COR-079-agent-grant-from-point.md#8-who-writes-the-category)).
+- **9f.** The adopter chooses another agent for such a job with `pkit agents appoint`. The system asks for a yes to the choice, writes it into the overlay and deploys the agent definitions.
 - **10a.** The adopter changed only the [harness](../../../glossary.md#term-harness--harness)'s settings, and runs `pkit merge` instead. The system runs each adapter's [merge delivery](../../../glossary.md#term-merge-delivery--merge-delivery) of the settings alone, and prints `Merge complete.`.
 - **10b.** The adopter runs `pkit merge --dry-run`. The system prints `would run` and each adapter's script of merge delivery, and runs none of them (REQ-009).
 - **10c.** The adopter runs `pkit merge <adapter>` for an adapter the project does not hold. The system refuses with `no installed adapter matches the requested target(s): <names>`, and runs nothing.

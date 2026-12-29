@@ -102,6 +102,7 @@ pkit:
         - "COR-079#1"
         - "COR-079#2"
         - "COR-079#7"
+        - "COR-079#8"
         - "ADR-124#1"
         - "ADR-127#3"
 ---
@@ -1149,6 +1150,7 @@ connections:
   - **A suppression of a name no filler gives** is a warning, since it may be a misspelling. An inert filler's names count as given.
 - **Who gives a name.** The point reports each name's *givers*: each capability filler that names it, an inert one included, and the default, which counts as its definer. A capability's entry replaces the default's with no collision, so a name both give has two givers. A name with several is settled only by the project filler giving it. An unselected provider's contribution is not delivered, so it gives none.
 - **Reading it.** `pkit agents candidates <category>` answers for a category, and `pkit connections resolve` carries the same facts of the point as `agent_point` ([the CLI README, "agents candidates"](../cli/README.md#agents-candidates-category---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
+- **Choosing one.** A person appoints the project's choice, which goes into the category. Which commands write it, and on whose yes, is in [the agents README, "Appointing an agent"](../agents/README.md#appointing-an-agent) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->.
 - **Raising the version.** The description and the schema state the promise. A change to it that a kept candidate could break raises the point's version, in words or in schema. Each filler then drops out until it declares the new version.
 
 ### A data point's question
