@@ -4,18 +4,21 @@ and point 2)."""
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from pathlib import Path
 
 from project_kit import workspace_usage as usage
 
 
-def of_clone(common: Path) -> Path:
-    """The project's folder, from the clone's common git directory: the main checkout with
-    its git folder, or the git folder alone in a clone without one."""
+def of_clone(common: Path, main: Path) -> tuple[Path, ...]:
+    """The folders that make up the project's folder: the main checkout `main` with the
+    clone's common git directory, which may lie apart from it, or that directory alone in a
+    clone without a main checkout."""
     bare = usage.git(common, "rev-parse", "--is-bare-repository").stdout.strip()
-    return common.parent if common.name == ".git" and bare == "false" else common
+    return (main, common) if bare == "false" else (common,)
 
 
-def holds(folder: Path, checkout: Path) -> bool:
-    """Whether `checkout` lies inside the project's folder `folder`, links followed."""
-    return Path(os.path.realpath(checkout)).is_relative_to(os.path.realpath(folder))
+def holds(folders: Iterable[Path], checkout: Path) -> bool:
+    """Whether `checkout` lies inside one of the project's `folders`, links followed."""
+    real = Path(os.path.realpath(checkout))
+    return any(real.is_relative_to(os.path.realpath(folder)) for folder in folders)

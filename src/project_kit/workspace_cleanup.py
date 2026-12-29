@@ -554,7 +554,7 @@ def _unattended(
         now=moment,
     )
     judge = usage.Judge(reading, protected(root))
-    folder = project_folder.of_clone(common)
+    folders = project_folder.of_clone(common, reading.main)
 
     def late() -> bool:
         return clock() - began >= RUN_SECONDS
@@ -578,7 +578,7 @@ def _unattended(
         gone = removal.gone(run.removed_worktrees)
         if tree.name == half or not tree.exists or tree.name in gone:
             continue
-        inside = project_folder.holds(folder, tree.path)
+        inside = project_folder.holds(folders, tree.path)
         kind = _covered(tree, consents.reaching(worktree_kinds, inside=inside), moment)
         if kind is None:
             continue

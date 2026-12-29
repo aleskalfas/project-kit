@@ -331,9 +331,26 @@ def common_dir(cwd: Path) -> Path | None:
     return Path(text).resolve() if done.returncode == 0 and text else None
 
 
-def main_checkout(common: Path) -> Path:
-    """The main checkout: the folder that holds the common git directory."""
-    return common.parent
+def main_checkout(common: Path, near: Iterable[Path] = ()) -> Path:
+    """The main checkout: the folder whose `.git` is the common git directory, or a file
+    that names it where it lies apart. Git records where that folder is for a submodule
+    alone, so it is looked for above each path of `near` first. Where none is found, the
+    folder of a `.git`, or else the git directory itself, where git commands still reach
+    this clone and no repository around it."""
+    for path in near:
+        real = Path(os.path.realpath(path))
+        for folder in (real, *real.parents):
+            if _is_main_checkout(folder, common):
+                return folder
+    recorded = checkout_of(common)
+    if recorded is not None and _is_main_checkout(recorded, common):
+        return recorded
+    return common.parent if common.name == ".git" else common
+
+
+def _is_main_checkout(folder: Path, common: Path) -> bool:
+    marker = os.path.realpath(folder / ".git")
+    return marker == os.path.realpath(common) or _points_back(folder, common)
 
 
 def checkout_of(path: Path) -> Path | None:
@@ -1166,7 +1183,8 @@ def prepare(
     common = common_dir(start)
     if common is None:
         raise ValueError(f"{start} lies in no git repository")
-    main = main_checkout(common)
+    worktrees = registered(common)
+    main = main_checkout(common, [start, *(tree.path for tree in worktrees)])
     return Reading(
         main=main,
         common=common,
@@ -1174,7 +1192,7 @@ def prepare(
         default_branch=default_branch,
         default_commit=default_commit,
         default_problem=default_problem,
-        worktrees=registered(common),
+        worktrees=worktrees,
         entries=[],
         parked=parked(main),
         records=merged_heads.read(main),

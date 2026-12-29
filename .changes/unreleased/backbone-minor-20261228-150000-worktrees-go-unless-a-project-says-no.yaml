@@ -20,4 +20,7 @@ body: >
   no branch in a finished one's workspace, which is parked and goes too. A
   finished worktree's scratch files and a throwaway repository are not saved.
   `pkit workspace usage` names what goes with each worktree, and its document
-  gains `repositories` and `takes`. No migration.
+  gains `repositories` and `takes`. In a submodule, or a clone whose git folder
+  lies apart from its checkout, `pkit workspace usage`, `clean` and `restore`
+  now read and change that clone, never the repository around its git folder.
+  No migration.

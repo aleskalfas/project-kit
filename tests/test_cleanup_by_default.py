@@ -174,6 +174,67 @@ def test_without_a_main_checkout_only_worktrees_in_the_git_folder_go_unasked(
     assert _removed(here, 15 * DAY) == ["wt-within"]
 
 
+def _with_its_git_folder_apart(tmp_path: Path, kind: str, config: str = "") -> GitRepo:
+    """A clone as `_project` builds it, its git folder not in its checkout: moved to a
+    folder of its own, or into the repository that holds the clone as a submodule."""
+    outer = tmp_path / "outer"
+    clone = _project(outer, config)
+    if kind == "separate":
+        (tmp_path / "store").mkdir()
+        clone.git("init", "-q", f"--separate-git-dir={tmp_path / 'store' / 'project'}")
+    else:
+        holder = GitRepo.init(outer)
+        holder.commit("the outer repository's own", {"outer.txt": "outer\n"})
+        holder.git("submodule", "add", "-q", str(outer / "origin.git"), clone.root.name)
+        holder.git("submodule", "absorbgitdirs", clone.root.name)
+    assert (clone.root / ".git").is_file()
+    return clone
+
+
+@pytest.mark.parametrize("kind", ["separate", "submodule"])
+def test_with_the_git_folder_apart_worktrees_in_it_or_in_the_checkout_go_unasked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    clone = _with_its_git_folder_apart(tmp_path, kind)
+    common = Path(_run(clone.root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    inside = _tree(clone, "wt-inside", "feat/inside")
+    _tree(clone, "", "feat/within", at=common / "trees" / "wt-within")
+    # Beside the checkout: in a submodule's case, inside the outer repository.
+    beside = _tree(clone, "", "release/1", at=clone.root.parent / "release-1.x")
+    _arm(clone)
+    assert sorted(_removed(clone, 15 * DAY)) == ["wt-inside", "wt-within"]
+    assert beside.root.is_dir()
+    monkeypatch.chdir(clone.root)
+    done = CliRunner().invoke(main, ["workspace", "restore", "wt-inside"])
+    assert done.exit_code == 0, done.output
+    assert inside.current_branch() == "feat/inside"
+
+
+def test_a_submodules_cleanup_reads_its_own_checkout_and_nothing_of_the_outer_repository(
+    tmp_path: Path,
+) -> None:
+    clone = _with_its_git_folder_apart(tmp_path, "submodule")
+    clone.write({".agent-workspace/draft.txt": "a proposal\n"})
+    beside = _tree(clone, "", "release/1", at=clone.root.parent / "release-1.x")
+    outer = GitRepo(clone.root.parent)
+    outer.git("update-ref", f"{usage.PARKED_PREFIX}wt-outer/20260101T000000Z", "HEAD")
+    reading = _read(beside)
+    assert [entry.item for entry in reading.entries] == ["entry:./draft.txt"]
+    assert reading.parked == []
+
+
+def test_a_run_that_finds_no_main_checkout_still_removes_what_the_entry_covers(
+    tmp_path: Path,
+) -> None:
+    config = _entries(untouched_worktrees=True)
+    clone = _with_its_git_folder_apart(tmp_path, "separate", config)
+    here = _tree(clone, "", "feat/here", at=tmp_path / "wt-here")
+    _tree(clone, "", "release/1", at=tmp_path / "release-1.x")
+    _arm(clone)
+    # Nothing says where the checkout is: git keeps no record, and no worktree is in it.
+    assert _removed(here, 15 * DAY) == ["release-1.x"]
+
+
 # ---- each clone shows the new words --------------------------------------------------------
 
 
