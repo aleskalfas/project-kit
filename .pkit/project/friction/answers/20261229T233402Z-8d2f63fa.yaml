@@ -1,0 +1,52 @@
+answers:
+  - artefact: .pkit/lifecycle/migrations.md
+    read:
+      - 20261110T212240Z-c6177e80.yaml
+      - 20261111T085757Z-ec4f3511.yaml
+      - 20261111T215248Z-91725510.yaml
+      - 20261112T145713Z-62aec44a.yaml
+      - 20261113T074852Z-8d5346ed.yaml
+      - 20261113T140535Z-dad8bdc7.yaml
+      - 20261113T155900Z-499e23c9.yaml
+      - 20261113T162107Z-5e55cd43.yaml
+      - 20261113T181005Z-1533807d.yaml
+      - 20261113T194652Z-522f1d81.yaml
+      - 20261113T221124Z-bd48f436.yaml
+      - 20261114T165854Z-0aa5ab74.yaml
+      - 20261114T191856Z-f281d9f3.yaml
+      - 20261115T235027Z-ae2f6a42.yaml
+      - 20261116T135757Z-270a2f07.yaml
+      - 20261118T110156Z-9a08eba0.yaml
+      - 20261118T191220Z-3b107524.yaml
+      - 20261123T001151Z-75d67d5f.yaml
+      - 20261128T032307Z-6d94895d.yaml
+      - 20261128T120234Z-20c644e0.yaml
+      - 20261128T220026Z-96ee031a.yaml
+      - 20261130T195640Z-ff9b3049.yaml
+      - 20261201T121423Z-6e13c56a.yaml
+      - 20261201T152909Z-75a6fc26.yaml
+      - 20261202T003744Z-5581e7d1.yaml
+      - 20261202T012131Z-e13cac53.yaml
+      - 20261211T065117Z-1f2f448b.yaml
+      - 20261211T163153Z-85c75fce.yaml
+      - 20261211T222517Z-5e8cfec6.yaml
+      - 20261215T012257Z-a5e493a5.yaml
+      - 20261215T121745Z-9abce081.yaml
+      - 20261215T122138Z-1362822a.yaml
+      - 20261215T151911Z-60d47630.yaml
+      - 20261223T145138Z-ce8e37ed.yaml
+      - 20261226T194756Z-fc394e18.yaml
+      - 20261227T014047Z-adc90c7d.yaml
+      - 20261228T025713Z-8aa3894b.yaml
+      - 20261228T120248Z-23c14db7.yaml
+      - 20261228T121554Z-c475fc88.yaml
+      - 20261228T174828Z-41be270d.yaml
+      - 20261228T212905Z-e37bdab1.yaml
+      - 20261228T215122Z-f29067da.yaml
+      - 20261229T095955Z-4d44fb34.yaml
+      - 20261229T110612Z-4c335244.yaml
+      - 20261229T154820Z-c399e97d.yaml
+      - 20261229T180151Z-0925ded2.yaml
+    revalidated:
+      at: 2026-12-29T23:34:02Z
+      outcome: updated

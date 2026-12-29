@@ -24,6 +24,7 @@ pkit:
         - COR-053#3
         - COR-053#8
         - COR-070#3
+        - "COR-079#8"
         - ADR-065#7
         - ADR-122#6
       artefact:

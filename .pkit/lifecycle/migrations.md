@@ -6,6 +6,7 @@ pkit:
     anchors:
       path:
         - src/project_kit/migrations.py
+        - src/project_kit/cli.py
         - src/project_kit/backbone_pkit.py
         - src/project_kit/scaffolds.py
         - src/project_kit/visibility.py
