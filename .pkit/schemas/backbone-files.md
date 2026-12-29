@@ -8,6 +8,7 @@ pkit:
         - .pkit/schemas/backbone/**
         - src/project_kit/backbone_schemas.py
         - src/project_kit/config_validate.py
+        - src/project_kit/delegation/**
         - src/project_kit/package_validate.py
         - src/project_kit/data_points.py
         - src/project_kit/data_validate.py
@@ -45,6 +46,8 @@ pkit:
         - COR-069
         - "COR-078#3"
         - "COR-078#10"
+        - "COR-072#9"
+        - "COR-084#2"
         - "COR-067#1"
         - "COR-067#2"
         - ADR-056
@@ -158,11 +161,12 @@ The backbone configuration file, at the fixed path the CLI reference's "Configur
 - `decisions`: the key that turns the landing check's refusal on ([COR-066](../decisions/core/COR-066-accepted-before-landing.md) point 4)
 - `docs`
 - `friction`
+- `delegation`: how much agents decide in a person's place ([COR-072](../decisions/core/COR-072-delegation-levels.md)). Its values are read, and its faults found, by `project_kit.delegation`, and the schema states the same shape for an editor
 - `connections`
 - `process`: the logging of journals ([COR-033](../decisions/core/COR-033-process-substrate.md) point P7)
 - `repository`: the default branch ([COR-054](../decisions/core/COR-054-default-branch.md))
 - `rule-sets`: the budget of the project's own rules file, while it is a plain file ([COR-069](../decisions/core/COR-069-rules-word-budget.md) point 3)
-- `cleanup`: the standing consents to the clone's kinds of removal and the size limit past which it warns ([COR-078](../decisions/core/COR-078-standing-removal-consent.md) points 3 and 10)
+- `cleanup`: which of the clone's kinds of removal run unasked, and the size limit past which the cleanup warns ([COR-078](../decisions/core/COR-078-standing-removal-consent.md) points 3 and 10). The two kinds of worktrees run unless the key turns them off ([COR-084](../decisions/core/COR-084-one-place-and-cleanup.md) point 2)
 - `project`: a block reserved for the project's own records
 
 It refuses unknown keys at every level the backbone owns, and takes no version key.

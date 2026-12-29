@@ -25,6 +25,7 @@ pkit:
         - COR-064#3
         - COR-064#4
         - COR-064#5
+        - COR-072#4
         - COR-013
         - COR-017
         - COR-031
@@ -82,7 +83,7 @@ pkit:
 
 - **4a.** The developer declines an answer. Nothing writes it, and the artefact stays as it was.
 - **4b.** The developer changes an answer's words. The words the developer gives are the ones written, since the developer has seen them and accepted them.
-- **4c.** The default branch's configuration names a delegate. The delegate decides each answer in the developer's place, from what the files hold, and never one it drafted (COR-064 points [1](../../../../../../.pkit/decisions/core/COR-064-answer-delegate.md#1-the-answers-a-delegate-decides) and [3](../../../../../../.pkit/decisions/core/COR-064-answer-delegate.md#3-never-on-an-answer-it-drafted-and-from-what-the-files-hold)). It refers to the developer an answer only an account could settle, such as whether a change was meant. The developer is told afterwards what it decided, as information ([COR-064 point 5](../../../../../../.pkit/decisions/core/COR-064-answer-delegate.md#5-the-person-is-told-not-asked)).
+- **4c.** The default branch's configuration names a delegate, at the level `answer` or higher for the answer's file ([COR-072 point 4](../../../../../../.pkit/decisions/core/COR-072-delegation-levels.md#4-answer-the-delegate-decides-the-answers-no-change-owes)). The delegate decides each such answer in the developer's place, from what the files hold, and never one it drafted (COR-064 points [1](../../../../../../.pkit/decisions/core/COR-064-answer-delegate.md#1-the-answers-a-delegate-decides) and [3](../../../../../../.pkit/decisions/core/COR-064-answer-delegate.md#3-never-on-an-answer-it-drafted-and-from-what-the-files-hold)). It refers to the developer an answer only an account could settle, such as whether a change was meant. The developer is told afterwards what it decided, as information ([COR-064 point 5](../../../../../../.pkit/decisions/core/COR-064-answer-delegate.md#5-the-person-is-told-not-asked)).
 - **6a.** Such an answer is `updated`. The reviewer still checks its sentence against the diff, and blocks where the sentence is missing or wrong ([software-engineering DEC-002 point 1](../../../../../../.pkit/capabilities/software-engineering/decisions/DEC-002-code-review-panel.md#1-the-panel)).
 - **6b.** The merge gate does not require the `docs-reviewer` for the pull request, such as an unclassified pull request that changes only documents. No reviewer names the answers, and the use case ends at step 5.
 - **6c.** The change is committed straight to the default branch, with no pull request. The developer, as the person the agent works for, decided each answer at step 4, and the use case ends at step 5.

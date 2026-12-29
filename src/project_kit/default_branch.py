@@ -79,9 +79,12 @@ import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from project_kit.project_config import PROJECT_CONFIG_RELPATH, read_config
+
+if TYPE_CHECKING:
+    from project_kit.config_at_commit import KeyAtCommit
 
 #: The configuration block and key the default branch is declared under (point 1).
 BLOCK = "repository"
@@ -385,6 +388,31 @@ def resolve_strict(target_root: Path) -> DefaultBranch:
     return branch
 
 
+def resolve_reviewed(target_root: Path) -> DefaultBranch:
+    """The default branch for the delegation reading (ADR-126 point 2): the strict mode's
+    answer (`resolve_strict`) where the repository has a remote, whatever its name.
+
+    Without one, the local branch, only where the configuration at that branch's tip
+    declares it, or declares none and it is the default name. A value there that is no
+    branch name declares neither, so it is refused."""
+    if _has_any_remote(target_root):
+        return resolve_strict(target_root)
+    branch = resolve(target_root, standing=True)
+    if branch.commit is None:
+        return branch
+    at_tip = _declaration_at(target_root, branch.commit)
+    if at_tip.warning is not None:
+        return _strictly_refused(branch, at_tip.warning)
+    if at_tip.value != branch.name:
+        return _strictly_refused(
+            branch,
+            f"the working tree's configuration names {branch.name!r} as the default branch, "
+            f"but the configuration at its tip ({branch.commit[:_SHORT]}) names "
+            f"{str(at_tip.value)!r}",
+        )
+    return branch
+
+
 def _strictly_refused(branch: DefaultBranch, problem: str) -> DefaultBranch:
     """`branch` with no commit, refused by the strict reading for `problem`."""
     return DefaultBranch(branch.name, branch.source, None, None, None, problem, branch.warning)
@@ -394,11 +422,17 @@ def declared_at(target_root: Path, commit: str) -> str:
     """The default branch the configuration at `commit` declares: its
     `repository.default-branch`, or `main` where it declares none or a value that is no
     branch name, as a reading reads it (COR-048 point 4)."""
+    return str(_declaration_at(target_root, commit).value)
+
+
+def _declaration_at(target_root: Path, commit: str) -> KeyAtCommit:
+    """The declaration as the configuration at `commit` holds it, with why a value there
+    was read as the default."""
     from project_kit.config_at_commit import key_at
     from project_kit.friction_git import CommitTree
 
     with CommitTree(target_root, commit) as tree:
-        found = key_at(
+        return key_at(
             target_root,
             tree,
             DOTTED_KEY,
@@ -406,7 +440,6 @@ def declared_at(target_root: Path, commit: str) -> str:
             accepts=is_branch_name,
             expected="a branch name",
         )
-    return str(found.value)
 
 
 def remote_head(target_root: Path, remote: str) -> str | None:
@@ -891,6 +924,13 @@ def is_shallow(target_root: Path) -> bool:
 def _has_remote(target_root: Path, remote: str) -> bool:
     completed = _git(target_root, "remote", "get-url", remote)
     return completed is not None and completed.returncode == 0
+
+
+def _has_any_remote(target_root: Path) -> bool:
+    """Whether the repository names a remote; a git that cannot say reads as one, since a
+    reader then rests on nothing nobody reviewed."""
+    completed = _git(target_root, "remote")
+    return completed is None or completed.returncode != 0 or bool(completed.stdout.strip())
 
 
 def _unborn(target_root: Path, name: str) -> bool:
