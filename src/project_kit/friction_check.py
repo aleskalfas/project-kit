@@ -927,6 +927,11 @@ class Diff:
         return {e.path: e.old_path for e in self.entries if e.old_path is not None}
 
     @cached_property
+    def index(self) -> PathIndex:
+        """`paths`, for finding those a pattern matches."""
+        return PathIndex(self.paths)
+
+    @cached_property
     def by_path(self) -> dict[str, DiffEntry]:
         return {e.path: e for e in self.entries}
 
@@ -1740,8 +1745,11 @@ def _path_reading(
     changed = tuple(
         sorted(
             rel
-            for rel in diff.paths - own
-            if stood(rel) and (stands(rel) or rel in moved.gone) and file_changed(rel, head, base)
+            for rel in diff.index.matching(anchor.value)
+            if rel not in own
+            and stood(rel)
+            and (stands(rel) or rel in moved.gone)
+            and file_changed(rel, head, base)
         )
     )
     touched = frozenset(

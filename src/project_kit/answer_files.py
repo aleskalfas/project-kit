@@ -486,7 +486,7 @@ def _entry(name: str, index: int, item: Any) -> Entry | None:
         return None
     read_value = fields.get(READ_KEY)
     read = (
-        tuple(dict.fromkeys(r for r in cast(list[Any], read_value) if isinstance(r, str)))
+        tuple(dict.fromkeys([r for r in cast(list[Any], read_value) if isinstance(r, str)]))
         if isinstance(read_value, list)
         else ()
     )
@@ -751,7 +751,7 @@ class HistoryNames:
         found = self._reads.get(state[1])
         if found is None:
             parsed = self._parsed.version(state, name)
-            found = frozenset(read for entry in parsed.entries for read in entry.read)
+            found = frozenset[str]().union(*(entry.read for entry in parsed.entries))
             self._reads[state[1]] = found
         return found
 
@@ -800,7 +800,7 @@ class WorkingNames:
             return _among(names, self._held)
         carried = self._carried.get(reader)
         if carried is None:
-            carried = frozenset(named for entry in at_head.entries for named in entry.names)
+            carried = frozenset[str]().union(*(entry.names for entry in at_head.entries))
             self._carried[reader] = carried
         if names <= carried:
             return self._history.honoured(reader, names)
