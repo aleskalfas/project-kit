@@ -132,9 +132,9 @@ Each step keeps every word, and can land alone. The person sees each page it cha
 - **It lands no earlier than** DEC-012 and DEC-014, whose pages it moves.
 - **The first subject blocks** are the numbered picture, the picture card's frame and the statement with its sources. What a picture card says, and the small picture, are each page's own. A part shared later becomes a subject block or, if it knows no subject, a plain block.
 - **Where the parts live:**
-  - A new folder, `pages/`, holds the base's style, `base.css`, and the two showing pages' own styles. Its folder `blocks/` holds one style for each subject block, named as the module that writes the block.
+  - The base's module and its style, `base.css`, lie in `pages/base/` of the shared code. Each subject block's module and style, named alike, lie in `pages/blocks/`, and each page's own in that page's folder there, the explorer's among them (refinement per [ADR-129](ADR-129-product-development-folders.md)).
   - The base's module, `page_base.py`, takes the place of `still_page.py`. It reads every style in `blocks/`, so nobody keeps a list of them. In a page the base's style comes first, then the blocks', the page's own, and what the command makes, which is held to point 5 too. By that point the blocks' order never matters.
-  - The explorer's own style stays in `explorer/`. A saved sketch's, `sketching/page.css`, stays where and as it is.
+  - A saved sketch's style, `page.css`, stays as it is and lies in `sketches/saving/` (refinement per [ADR-129](ADR-129-product-development-folders.md)).
 - **The price of point 2** is a little unused style in each page, small beside one photo. That of point 3 is that less of the explorer fits on a screen, and that of point 5 is many more names.
 - **The numbers of point 6** all stand today. Where they differ, one is taken:
   - *360 pixels* is the narrowest window the tests of all three pages open. A saved sketch's own tests use 412, and stay as they are.
@@ -147,7 +147,7 @@ Each step keeps every word, and can land alone. The person sees each page it cha
   - on the page of real life, a step's links to the things used (34), the names at the table's edges (35 where they take one line), folds and links alone on a line (38 or less), and the choice of one model and the ways to each view (42 to 43)
   - in the explorer, the names of the overviews and folds (23), the buttons for a view's states (29), the search box (37), and the lines of its lists (28 to 43)
 - **How a template is made and filled:** the code that writes a block for the showing pages writes the template too, with a marked place wherever something goes in: words, a link, a sketch or another block. A row of a list, or of facts, is a template of its own. One helper in the scripts copies a template and fills its places, words always as text. A script asks for a block by the block's name, which the test of point 4 allows: it looks only at the names pieces are given for a style.
-- **Point 5 follows what binds a drawing in a sketch:** its names begin with its code, and each rule of its style ends on one of them ([product-development:DEC-008-element-views] point 6). The new test calls the part of the sketch check that judges this, in `sketch_view_names.py`, where it stands.
+- **Point 5 follows what binds a drawing in a sketch:** its names begin with its code, and each rule of its style ends on one of them ([product-development:DEC-008-element-views] point 6). The new test calls the part of the sketch check that judges this, in `sketch_view_names.py`, which lies in `sketches/checks/` (refinement per [ADR-129](ADR-129-product-development-folders.md)).
 - **One model shown alone** works by names on what belongs to that model. They are the page's, so a shared block, such as a fold, stands in a piece of the page's that carries them.
 - **A photo's data** stands in a style once for all its small pictures, under a name of the page's, and once in its card, as today, never on each picture.
 - **Tests that need no browser:** those of points 4 and 5, and one that keeps the explorer's policy equal to a saved sketch's, since sketches play inside it. They read the styles, the text of the commands and scripts, and pages built from samples. That the scripts fill a template rightly is seen by the explorer's own tests, which need a browser.
@@ -158,5 +158,5 @@ Each step keeps every word, and can land alone. The person sees each page it cha
 - **While the pages move,** an old style stays until no page needs it. Until a page's own style has moved, its old rules for plain things, such as every small heading, may still reach the new blocks. So each step shows the person every page it changes, on a phone and a wide screen.
 - **For whoever adds a page,** the base's style opens with points 4, 5 and 6 in a few lines, and shows how each plain block is written.
 - **It is no design loop** (project-kit's own rule 5). Where two values differ, point 3 says which is taken, and the person's look before and after finds faults, never a new look.
-- **The capability's README** names the folder `pages/`, in its list and its anchors.
+- **The capability's README** names the folders of the shared code, in its list and its anchors (refinement per [ADR-129](ADR-129-product-development-folders.md)).
 - **Each step carries its own papers,** since it can land alone: a migration where it removes or renames a file the capability ships, as the one for its renamed modules did, and a changeset that says how the pages it moves change.
