@@ -40,7 +40,8 @@ def show(capability_root: Path, pace: Pace | None, *, run: Callable[..., Any]) -
         return False
     if pace is None:
         print(
-            f"slots: {register_lines.slots(count.taken)} taken, and none free until this clone's seat is confirmed"
+            f"slots: {register_lines.slots(count.taken)} taken, and none free until this "
+            "clone's seat is confirmed"
         )
     else:
         print(f"slots: {register_lines.taken(count, pace.slots)}")
