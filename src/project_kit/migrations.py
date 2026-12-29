@@ -47,12 +47,7 @@ from __future__ import annotations
 import contextlib
 import os
 import re
-import shlex
-import shutil
-import stat
 import subprocess
-import sys
-import tempfile
 from collections.abc import Callable, Generator, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -63,7 +58,7 @@ from packaging.version import InvalidVersion, Version
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from project_kit import __version__, cli_render, lifecycle_ownership
+from project_kit import backbone_pkit, cli_render, lifecycle_ownership
 from project_kit.friction_git import SHORT, CommitTree
 
 _VERSION_DIR_RE = re.compile(r"^\d+\.\d+\.0$")
@@ -82,9 +77,6 @@ RUNNER_PARENT = ".pkit/.migration-runner"
 
 # The prefix of each run's own folder, in the project folder or the temporary one.
 _RUNNER_PREFIX = "pkit-migration-"
-
-# How long the probe of the runner's `pkit` may take before it counts as failed.
-_PROBE_TIMEOUT_SECONDS = 120
 
 # A path under one of these prefixes is considered kit-owned (changes
 # propagate to adopters via sync or upgrade). Paths under prefix's
@@ -384,146 +376,27 @@ def runner_pkit(target_root: Path, label: str) -> Generator[dict[str, str]]:
     """The environment of a set of migration scripts, with the runner's `pkit`
     first on its `PATH`, for the length of the block (ADR-065 point 14).
 
-    The runner's `pkit` runs this pkit's code under this interpreter, with
-    `-P`, so the project's root never shadows the package, and never enters
-    the router. It lies in a fresh folder of its own inside `RUNNER_PARENT`,
-    which `.pkit/.gitignore` ignores. Before the first script the runner asks
-    a bare `pkit` for its version, as a script would. The answer counts only
-    when the runner's own `pkit` gave it, with this pkit's version. Where the
-    project folder cannot be made or written, or is not a folder only this
-    user can write, or its `pkit` gives no such answer, the runner makes its
-    folder in the temporary folder and asks again. A failure there too stops
-    the run before any script runs. The environment also holds `ROOT` and the
-    migration marker. Its folder is removed on every exit, and the project
-    folder too once it is empty.
+    The runner's `pkit` is the running backbone's own (`backbone_pkit`), in a fresh
+    folder inside `RUNNER_PARENT`, which `.pkit/.gitignore` ignores, else in the
+    temporary folder. A failure in both stops the run before any script runs. The
+    environment also holds `ROOT` and the migration marker. The project folder is
+    removed too once it is empty.
     """
-    project_parent = target_root / RUNNER_PARENT
-    failures: list[str] = []
-    for parent in (project_parent, None):
-        try:
-            folder = _make_runner_folder(parent)
-        except OSError as exc:
-            failures.append(f"{_display(parent, target_root)}: {exc.strerror or exc}")
-            continue
-        try:
-            env = _scripts_environment(target_root, folder)
-            failed = _probe_runner_pkit(env, target_root, folder)
-            if failed is None:
-                yield env
-                return
-        finally:
-            _remove_runner_folder(folder, parent)
-        failures.append(f"{_display(folder, target_root)}: {failed}")
-    lines = [
-        f"the migration runner's `pkit` cannot run, so no {label} migration ran "
-        "(ADR-065 point 14).",
-        f"In the project: {failures[0]}",
-        f"In the temporary folder: {failures[-1]}",
-        "A folder that forbids running files is the usual cause. Set TMPDIR to a folder "
-        "where files can run, which chooses where the temporary folder lies, and run the "
-        "command again.",
-    ]
-    raise click.ClickException("\n       ".join(lines))
-
-
-def _make_runner_folder(parent: Path | None) -> Path:
-    """A fresh folder holding the runner's `pkit`, in `parent`, or in the
-    temporary folder when `parent` is None. The project folder is made only
-    inside an existing `.pkit/`, and used only when it is a folder, not a
-    link, that this user owns and no one else can write."""
-    if parent is not None:
-        with contextlib.suppress(FileExistsError):
-            parent.mkdir(mode=0o700)
-        held = os.lstat(parent)
-        if (
-            not stat.S_ISDIR(held.st_mode)
-            or held.st_uid != os.getuid()
-            or held.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
-        ):
-            raise OSError(f"not a folder that only this user owns and can write: {parent}")
-    folder = Path(tempfile.mkdtemp(prefix=_RUNNER_PREFIX, dir=parent))
-    try:
-        shim = folder / "pkit"
-        shim.write_text(
-            f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -P -m project_kit "$@"\n',
-            encoding="utf-8",
-        )
-        shim.chmod(0o755)
-    except OSError:
-        _remove_runner_folder(folder, parent)
-        raise
-    return folder
-
-
-def _scripts_environment(target_root: Path, folder: Path) -> dict[str, str]:
-    """The inherited environment, with `ROOT`, the runner's `pkit` first on
-    `PATH`, and the migration marker."""
-    env = dict(os.environ)
-    inherited = env.get("PATH") or os.defpath
-    env["PATH"] = f"{folder}{os.pathsep}{inherited}"
-    env["ROOT"] = str(target_root)
-    env[MIGRATION_ENV] = "1"
-    return env
-
-
-def _probe_runner_pkit(env: dict[str, str], target_root: Path, folder: Path) -> str | None:
-    """None when a bare `pkit`, run as a script runs it, is the runner's own in
-    `folder` and answers with this pkit's version; otherwise what it found or
-    answered, or why it could not run. A folder whose path holds the `PATH`
-    separator splits on `PATH`, so it never counts. Another `pkit` found first
-    is never run."""
-    shim = str(folder / "pkit")
-    if os.pathsep in str(folder):
-        return f"its path holds {os.pathsep!r}, which splits it on PATH"
-    try:
-        found = _bash(env, target_root, "command -v pkit").stdout.strip()
-        if found != shim:
-            return f"a bare `pkit` is {found or 'not found'}, not the runner's {shim}"
-        probe = _bash(env, target_root, "pkit --version")
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return str(exc)
-    answer = probe.stdout.strip()
-    if probe.returncode == 0 and answer.split()[-1:] == [__version__]:
-        return None
-    errors = probe.stderr.strip().splitlines()
-    said = answer or (errors[-1] if errors else "nothing")
-    return f"`pkit --version` exited {probe.returncode} and said {said!r}, not {__version__}"
-
-
-def _bash(env: dict[str, str], target_root: Path, command: str) -> subprocess.CompletedProcess[str]:
-    """Run one probe command as a script's shell would: bash, the scripts'
-    environment, the project's root as the working folder."""
-    return subprocess.run(
-        ["bash", "-c", command],
-        env=env,
-        cwd=target_root,
-        capture_output=True,
-        text=True,
-        timeout=_PROBE_TIMEOUT_SECONDS,
-        check=False,
-    )
-
-
-def _remove_runner_folder(folder: Path, parent: Path | None) -> None:
-    """Remove the run's folder, and the project folder once it is empty."""
-    shutil.rmtree(folder, ignore_errors=True)
-    if parent is not None:
-        with contextlib.suppress(OSError):
-            parent.rmdir()
-
-
-def _display(path: Path | None, target_root: Path) -> str:
-    """A folder as the stop names it: relative to the project where it lies
-    inside it, and the temporary folder itself where none could be made there."""
-    if path is None:
-        try:
-            return tempfile.gettempdir()
-        except OSError:
-            return "the temporary folder, which cannot be found"
-    try:
-        return str(path.relative_to(target_root))
-    except ValueError:
-        return str(path)
+    variables = {"ROOT": str(target_root), MIGRATION_ENV: "1"}
+    home = backbone_pkit.Home(RUNNER_PARENT, _RUNNER_PREFIX)
+    with backbone_pkit.first_on_path(target_root, home, variables) as made:
+        if isinstance(made, backbone_pkit.NotMade):
+            lines = [
+                f"the migration runner's `pkit` cannot run, so no {label} migration ran "
+                "(ADR-065 point 14).",
+                f"In the project: {made.in_project}",
+                f"In the temporary folder: {made.in_temporary}",
+                "A folder that forbids running files is the usual cause. Set TMPDIR to a folder "
+                "where files can run, which chooses where the temporary folder lies, and run the "
+                "command again.",
+            ]
+            raise click.ClickException("\n       ".join(lines))
+        yield made
 
 
 def report_pending_migrations(
