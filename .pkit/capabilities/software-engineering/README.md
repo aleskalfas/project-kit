@@ -176,7 +176,7 @@ The conventions corpus is the project's own coding standards, kept where the pro
 
 - **`command-line-tool`:** a program run as a command, by people and by scripts. Its page is [`good-practice/command-line-tool.md`](good-practice/command-line-tool.md).
 - **`library`:** code that other code imports and calls. Its page is [`good-practice/library.md`](good-practice/library.md).
-- **`web-frontend`:** code that runs in a browser, for a person. Its page is [`good-practice/web-frontend.md`](good-practice/web-frontend.md). It also says how pages are put together, from one shared base, components and styles that reach only their own component.
+- **`web-frontend`:** code that runs in a browser, for a person. Its page is [`good-practice/web-frontend.md`](good-practice/web-frontend.md). It also says how pages are put together, from one shared base, components, and styles that reach only the component or the page they belong to.
 
 ### The point of pages
 

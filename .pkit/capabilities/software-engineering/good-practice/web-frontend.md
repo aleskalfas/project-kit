@@ -7,7 +7,7 @@ This page holds only what a web frontend adds to software-engineering's general 
 ## How pages are put together
 
 - `[advisory]` What several pages show alike, such as the outer frame, the colours, the text sizes and lists, lives in one shared base that says nothing of the subject, each kind of thing shown is a component of its own, and a page only chooses and arranges them (component-based design).
-- `[advisory]` A style outside the shared base applies to one component only and lies beside that component's code, so no page restyles a component and no style is written to undo another (scoped styles).
+- `[advisory]` A style outside the shared base applies to one component only, or to how one page arranges its components, and lies beside that code, so no page restyles a component and no style is written to undo another (scoped styles).
 
 ## Elements and access
 
