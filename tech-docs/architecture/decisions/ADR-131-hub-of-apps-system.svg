@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -100 760 430" role="img" aria-labelledby="name">
-  <title id="name">You open the hub. It reads from the project's settings what comes first, and asks the backbone for the apps. Capabilities register their apps through the backbone, which asks each app for its pages. The hub then writes its own page, which holds the list and shows the pages the capabilities made. Asked to, it also packs everything into one file to send to your phone.</title>
+  <title id="name">You open the hub, and it shows you the list of apps at one address. It reads from the project's settings what comes first, and asks the backbone for the apps. Capabilities register their apps through the backbone, which asks each app for its pages. Where an app needs a server, its capability brings one, and the hub reads from it. Asked to, the hub also packs everything into one file to send to your phone.</title>
   <style>
     text { font: 15px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a5260; text-anchor: middle; }
     .name { font-size: 18px; font-weight: 600; fill: #16191f; }
@@ -18,27 +18,29 @@
   <circle class="box" cx="70" cy="50" r="18"/>
   <path class="box" d="M36,106 Q36,72 70,72 Q104,72 104,106 Z"/>
   <text class="name" x="70" y="132">You</text>
-  <line class="line" x1="116" y1="80" x2="236" y2="80"/>
-  <text x="176" y="71">1 open it</text>
+  <line class="line" x1="116" y1="56" x2="236" y2="56"/>
+  <text x="176" y="47">1 open it</text>
+  <line class="line" x1="240" y1="84" x2="120" y2="84"/>
+  <text x="176" y="75">3 the list</text>
 
   <!-- The part this work builds -->
   <rect class="main" x="240" y="40" width="210" height="80" rx="8"/>
   <text class="name" x="345" y="74">Hub</text>
-  <text x="345" y="98">shows one app at a time</text>
+  <text x="345" y="98">one address, all apps</text>
 
-  <!-- What the hub writes -->
+  <!-- The server an app may bring, which the hub only reads from at first -->
   <rect class="box" x="560" y="40" width="190" height="80" rx="8"/>
-  <text class="name" x="655" y="74">Hub's page</text>
-  <text x="655" y="98">the list, each app</text>
+  <text class="name" x="655" y="74">App's server</text>
+  <text x="655" y="98">only where needed</text>
   <line class="line" x1="450" y1="80" x2="556" y2="80"/>
-  <text x="503" y="71">4 writes</text>
+  <text x="503" y="71">reads from</text>
 
   <!-- The copy to send, made only when asked for -->
   <rect class="box" x="560" y="-80" width="190" height="80" rx="8"/>
   <text class="name" x="655" y="-46">One file</text>
   <text x="655" y="-22">to send to your phone</text>
   <polyline class="line" points="345,40 345,-40 556,-40"/>
-  <text x="450" y="-49">6 packs, if asked</text>
+  <text x="450" y="-49">5 packs, if asked</text>
 
   <!-- Where the project says the order -->
   <rect class="box" x="10" y="225" width="190" height="80" rx="8"/>
@@ -63,7 +65,7 @@
   <line class="line" x1="560" y1="248" x2="454" y2="248"/>
   <text x="507" y="239">register</text>
   <line class="line" x1="450" y1="282" x2="556" y2="282"/>
-  <text x="503" y="303">3 asks</text>
-  <line class="line" x1="655" y1="120" x2="655" y2="221"/>
-  <text x="593" y="177">5 shows pages</text>
+  <text x="503" y="303">2 asks</text>
+  <line class="line" x1="655" y1="225" x2="655" y2="124"/>
+  <text x="609" y="177">bring it</text>
 </svg>
