@@ -116,7 +116,7 @@ pkit:
 **Other actors:**
 
 - **AI agent** (`core:ACT-ai-agent`): the [builder agent](../../../glossary.md#term-builder-agent--builder-agent) the build command starts for the [Task](../../../glossary.md#term-task--task), which leaves each write to GitHub to the worker ([DEC-063 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-063-task-builder.md#4-the-builder-runs-in-a-sandboxed-clone-of-its-own-under-rules-that-leave-the-seats-writes-to-the-seat)).
-- **Operator** (`core:ACT-operator`): is asked before a command changes a repository other than the session's own, so no such write happens silently ([core:REQ-012](../../../../core/requirements/functional/REQ-012-ask-before-another-repository.md)).
+- **Operator** (`core:ACT-operator`): makes each choice a Task meets that only a person can make, once the worker tells the operator of it ([DEC-082 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#5-a-new-task-is-the-next-that-nothing-blocks-nearest-the-work-just-done)). The operator is also asked before a command changes a repository other than the session's own, so no such write happens silently ([core:REQ-012](../../../../core/requirements/functional/REQ-012-ask-before-another-repository.md)).
 
 **Preconditions:**
 
@@ -128,7 +128,13 @@ pkit:
 - The [project](../../../../core/glossary.md#term-project--project) has project-management installed, and the CLI registers `pkit pm` and the commands of `pkit pm` ([COR-017](../../../../../../.pkit/decisions/core/COR-017-capability-pattern.md) and [COR-021](../../../../../../.pkit/decisions/core/COR-021-capability-command-dispatch.md)).
 - The [harness](../../../../core/glossary.md#term-harness--harness) hosts the worker's session in the worker's own [clone](../../../glossary.md#term-clone--clone) ([COR-047](../../../../../../.pkit/decisions/core/COR-047-harness-requirement-declaration.md) and [DEC-059 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#4-a-clone-takes-a-seat-by-its-name-or-the-first-free-seat)).
 
-**Trigger:** The worker builds no other [Task](../../../glossary.md#term-task--task) in its session, no work of its own needs mending, and Tasks wait to be built. Its other Tasks may still be in their checks, in review or with a person ([DEC-082 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#2-every-subagent-takes-a-slot-whatever-starts-it)).
+**Trigger:** All of these hold:
+
+- The worker builds no other [Task](../../../glossary.md#term-task--task) in its session.
+- No work of the worker's own needs mending.
+- Tasks wait to be built.
+
+The worker's other Tasks may still be in their checks, in review or with a person ([DEC-082 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#2-every-subagent-takes-a-slot-whatever-starts-it)).
 
 **Main path:**
 
@@ -173,7 +179,7 @@ pkit:
 - **4a.** The Task is assigned to another person's account. `start-work` refuses, points to `handoff-issue`, and changes nothing (`start-work.py`).
 - **4b.** The map binds the state to the board, and the Task's card no longer places the Task, or the board cannot be read. `start-work` refuses, as `UC-061` variant 4c describes, and changes nothing ([DEC-051 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-051-axis-carriage-activation.md#6-a-board-carried-state-is-read-from-the-boards-status-and-never-guessed)).
 - **5a.** Another instance owns the Task already, or takes the Task at the same instant. The path goes on as `UC-085` describes.
-- **7a.** The Task meets a choice that only a person can make. The worker pushes what is built, puts the question on the Task and tells the person. The Task keeps its owner, and the worker takes its next ready Task meanwhile ([DEC-082 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#5-a-new-task-is-the-next-that-nothing-blocks-nearest-the-work-just-done)). Once the person has chosen, the path rejoins at step 9.
+- **7a.** The Task meets a choice that only a person can make. The worker pushes what is built, and tells the operator of the question it puts on the Task. The Task keeps its owner, and the worker takes its next ready Task meanwhile ([DEC-082 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#5-a-new-task-is-the-next-that-nothing-blocks-nearest-the-work-just-done)). Once the operator has chosen, the path rejoins at step 9.
 - **9a.** The check before a push finds that the ownership lapsed, or passed to another [clone](../../../glossary.md#term-clone--clone). Where another seat's ownership of a lower number counts beside the worker's, the system first ends the worker's ownership ([DEC-086 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-086-owner-summary.md#5-a-take-keeps-its-claim-only-where-it-wins)). The worker parks the work on a separate branch, and writes nothing to the Task's branch or pull request. The worker says on the Task where the parked work lies ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)).
 
 > [!WARNING]
