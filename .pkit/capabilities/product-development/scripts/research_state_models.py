@@ -20,7 +20,7 @@ leaves it as it is.
 
 It is no yes to the pictures: a report whose pictures wait for the person's second yes may be
 answered before it or after. It says so where the record is not to be committed yet: for that yes,
-or since it names a model that no commit holds yet (point 5).
+or since it names a model, by this answer or an earlier one, that no commit holds yet (point 5).
 
 Refused, writing nothing: no picture given, or one given both ways; a report or a picture the
 location does not hold, and a picture that was removed; a model the product's list lacks or that is
@@ -120,8 +120,9 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             != each
         }
         already = _already([code for code in shows if code not in changed])
+        waits = _waiting(ctx, acted, product, models, {**acted.pictures, **changed})
         if not changed:
-            ctx.say(f"Nothing changed.{already}")
+            ctx.say("\n".join([f"Nothing changed.{already}", *waits]))
             return
         acted.put(changed)
         told = "\n".join(
@@ -129,7 +130,6 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
             for code, picture in changed.items()
             for line in _picture(models, code, acted.pictures[code], picture)
         )
-        waits = _waiting(ctx, acted, product, models, changed)
         acting.act(
             ctx,
             acted.files,
@@ -259,11 +259,11 @@ def _waiting(
     acted: Acted,
     product: str,
     models: FieldModels,
-    changed: Mapping[str, Mapping[str, Any]],
+    pictures: Mapping[str, Mapping[str, Any]],
 ) -> list[str]:
-    """What to say of all the record of pictures waits with: its own report, until the person's
-    second yes; and, where it names a model, the reports the list of models waits with, and that
-    list, until a commit holds the model."""
+    """What to say of all the record of pictures waits with, by all the `pictures` it then holds:
+    its own report, until the person's second yes; and, where it names a model, the reports the list
+    of models waits with, and that list, until a commit holds the model."""
     report = ids.read_report(acted.report)
     assert report is not None
     lines: list[str] = []
@@ -272,11 +272,11 @@ def _waiting(
             f"Not to commit yet: {project_picture_lines.waits(acted.report)}, what you said here "
             f"among it."
         )
-    named = {
-        model_id: one_line(models.by_id[model_id].name)
-        for each in changed.values()
-        for model_id in picture_models.named(each)
-    }
+    named: dict[str, str] = {}
+    for each in pictures.values():
+        for model_id in picture_models.named(each):
+            own = models.by_id.get(model_id)
+            named[model_id] = one_line(own.name) if own is not None else model_id
     if named:
         assert models.rel is not None
         lines += uncommitted.lines(ctx.root, acted.record.rel, {models.rel: named})

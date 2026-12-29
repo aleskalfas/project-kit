@@ -697,7 +697,9 @@ def test_a_picture_that_names_a_model_of_a_list_that_waits_waits_with_it(here: W
     waits = f"Not to commit yet: {WAITS}, nor `{LIST_FILE}`, which names what it found, nor "
     say = ("research_state_models", other)
     assert f"{waits}`{record}`" in ok(here, *say, "--shows", "pic-003", FAEMA, "page", DECIDED)
-    assert "Not to commit yet" not in ok(here, *say, "--not-said", "pic-003", DECIDED)
+    assert f"{waits}`{record}`" in ok(here, *say, "--not-said", "pic-003", DECIDED)
+    every = ("--not-said", *pictures(here))
+    assert "Not to commit yet" not in ok(here, *say, *every, DECIDED)
 
 
 def test_a_picture_that_names_a_model_not_committed_says_that_its_record_waits(
@@ -710,7 +712,9 @@ def test_a_picture_that_names_a_model_not_committed_says_that_its_record_waits(
     )
     assert waits in lines(ok(here, *ANSWER, DECIDED))
     not_said = ("research_state_models", REPORT, "--not-said", "pic-003")
-    assert "no commit holds yet" not in ok(here, *not_said, DECIDED)
+    still = waits.replace("; Pump switch", "")
+    assert still in lines(ok(here, *not_said, DECIDED))
+    assert still in lines(ok(here, *not_said))
     repo.git("add", LIST_FILE)
     repo.git("commit", "-q", "-m", "the models")
     assert "no commit holds yet" not in ok(here, *ANSWER, DECIDED)

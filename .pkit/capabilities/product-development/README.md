@@ -152,6 +152,7 @@ pkit:
         - .pkit/permissions/README.md#a-deny-holds-against-the-forms-of-its-command
         - .pkit/permissions/README.md#grants-and-verdicts
         - .pkit/permissions/README.md#the-read-only-text-filters-and-uv-run
+        - .pkit/permissions/README.md#what-keeps-a-grant-from-allowing
         - .pkit/permissions/README.md#a-redirection-that-writes-no-file
         - .pkit/permissions/README.md#the-agent-workspace
         - docs/permissions/README.md#allow-a-command
@@ -275,7 +276,7 @@ The product guide, `product-guide`, is a session's guide through the chain ([pro
 
 - **Whose calls they are.** Where the guide is the default agent, the permission model judges every call of a session as the guide's, `agent:product-guide`, the commands you type into it included, so a grant to `operator` does not reach them. A session started with `--agent` may be judged as the project's default agent or as `operator` instead ([the permission model, "Default-agent subject resolution"](../../permissions/README.md#default-agent-subject-resolution)).
 - **What to grant.** Beside loading its skill, starting the researcher and sending you a page, the guide's calls are `pkit` commands, `git`, its commits among them, and reading and searching files, which the privileges `kit`, `vcs`, `repo-read` and `text-filter` recognize ([the privilege catalog](../../schemas/privilege-catalog.yaml), and for `text-filter`, [the permission model, "The read-only text filters and `uv run`"](../../permissions/README.md#the-read-only-text-filters-and-uv-run)). A grant of each to `all` covers them, and, where the guide is the default agent, so does a grant to the guide alone, such as `pkit permissions grant agent:product-guide kit` ([the permission guide, "Allow a command"](../../../docs/permissions/README.md#allow-a-command)).
-- **Which posture.** Keep the default, lenient posture (point 6). A strict posture denies a call no grant allows ([the permission model, "Grants and verdicts"](../../permissions/README.md#grants-and-verdicts)), and some of the guide's calls are such: loading its skill and sending you a page, which no privilege recognizes; a command that carries your words where they hold a construct that keeps every grant from allowing, such as a parenthesis or a dollar sign; and `pkit product place draft` and `pkit product models draft`, whose draft goes in as a here-document ([the permission model, "A redirection that writes no file"](../../permissions/README.md#a-redirection-that-writes-no-file)). Under the lenient posture, such a call goes to Claude Code's own settings, into which the merge writes an allow for each deployed skill ([the Claude Code adapter's README, "What the merge keeps under `permissions`"](../../adapters/claude-code/README.md#what-the-merge-keeps-under-permissions)).
+- **Which posture.** Keep the default, lenient posture (point 6). A strict posture denies a call no grant allows ([the permission model, "Grants and verdicts"](../../permissions/README.md#grants-and-verdicts)), and some of the guide's calls are such: loading its skill and sending you a page, which no privilege recognizes; a command that carries your words where they hold a construct that keeps every grant from allowing, such as a parenthesis or a dollar sign ([the permission model, "What keeps a grant from allowing"](../../permissions/README.md#what-keeps-a-grant-from-allowing)); and `pkit product place draft` and `pkit product models draft`, whose draft goes in as a here-document ([the permission model, "A redirection that writes no file"](../../permissions/README.md#a-redirection-that-writes-no-file)). Under the lenient posture, such a call goes to Claude Code's own settings, into which the merge writes an allow for each deployed skill ([the Claude Code adapter's README, "What the merge keeps under `permissions`"](../../adapters/claude-code/README.md#what-the-merge-keeps-under-permissions)).
 
 **It commits on your word, and never pushes** (point 8). Your one yes in a session has it commit as the session goes, never in another session: each step of the chain in a commit of its own, with a conventional message that says what you decided, such as `feat(product): add the principle that a missed day keeps progress`, signed as your project signs. It names each path it commits, the files of the location a `pkit product` command wrote or removed and the capability's configuration file where a command wrote it, and leaves the rest of your work, staged or not, as it is. Each time, it says which files it commits, with the message. It makes no branch, changes no setting of version control, skips no hook and turns off no signing. A report whose pictures an agent looked at waits for a yes of its own, as "Pictures in the project" below says. Publishing the commits is yours: it never pushes.
 
@@ -338,7 +339,7 @@ You need no command for it. Say you explore how the lever machines of 1950s caf√
 4. **What you know yourself is a guess here,** until a passage says it. Say "the gauge showed the boiler, that is obvious", and the guide looks for a passage. Where there is none, it keeps a question with your guess and your reason.
 5. **You read it on one page,** which the guide opens, or sends you where you are away from the computer.
 6. **The open questions go back to research,** on your yes, as one more part of the exploration. The researcher is given the questions without the guesses, and without what a finding claims beyond its passage, since either would lead the search.
-7. **It is committed no earlier than its reports.** Where a report's pictures still wait for your yes to go into the project, a place that names one of them or cites one of its sources waits with it.
+7. **It is committed no earlier than what it names,** as "When to commit it" says, at the end of "Writing down how a field worked" below.
 
 #### Comparing models with the guide
 
@@ -355,7 +356,7 @@ It asks one thing at a time. While a draft waits for your answer it drafts nothi
 
 #### Writing down how a field worked
 
-These are the commands the guide runs, which you can run yourself. You see every statement beside its passage before you say yes, and what is written is exactly what you saw (point 3). Say the reports on old espresso machines hold a manual's words on the lever, and you want to keep what they say:
+These are the commands the guide runs, which you can run yourself. What your yes says is in step 3 of "With the guide" above, and what is written is exactly what the draft showed you (point 3). Say the reports on old espresso machines hold a manual's words on the lever, and you want to keep what they say:
 
 ```
 pkit product place draft cafe --slug baristas-side <<'DRAFT'
