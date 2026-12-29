@@ -502,6 +502,9 @@ def _by_size(run: Run, step: SizeStep) -> None:
         return
     run.cleared += did.cleared
     run.said += [f"{cleared.item}: {cleared.why}" for cleared in did.cleared if cleared.why]
+    if did.removed:
+        sooner = ", ".join(removed.item for removed in did.removed)
+        run.said.append(f"went sooner, past the size limit of {step.limit.written}: {sooner}")
     run.warning += did.warning
     for outcome in [*did.removed, *did.kept]:
         outcome.kind = UNTOUCHED

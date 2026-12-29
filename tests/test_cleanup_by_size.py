@@ -102,6 +102,7 @@ def test_then_the_longest_untouched_worktrees_go_parked_until_the_clone_is_under
     trees = [_sized(clone, f"wt-{n}", work=300, rebuilt=100) for n in (1, 2, 3, 4)]
     run = _run_after(clone, 2 * DAY)
     assert _gone(run) == ["wt-1", "wt-2"]
+    assert "went sooner, past the size limit of 700KB: wt-1, wt-2" in run.said
     assert not any(_environment(tree) for tree in trees)
     parking.restore(clone.root, "wt-1", None, None)
     assert (trees[0].root / "draft.bin").stat().st_size == 300 * KB
@@ -213,7 +214,7 @@ def test_where_removing_every_worktree_would_not_be_enough_none_goes_and_the_run
 
     monkeypatch.setattr(usage.Judge, "worktree", touched)
     run = _run_after(clone, 2 * DAY)
-    assert any("so none was removed" in line for line in run.warning)
+    assert any("so none of them was removed" in line for line in run.warning)
     assert _gone(run) == [] and busy.root.is_dir()
 
 

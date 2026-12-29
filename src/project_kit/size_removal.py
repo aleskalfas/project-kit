@@ -228,7 +228,9 @@ class SizeStep:
 
     def _chosen(self) -> list[usage.Worktree] | None:
         """The longest untouched worktrees that together bring the clone under the limit, or
-        all that may go where none do; None where the run's time ended first."""
+        all that may go where that is not enough; None where the run's time ended first."""
+        if self.late():
+            return None
         chosen: list[usage.Worktree] = []
         for tree, found in self._known():
             if self._left_after(chosen) <= self.limit.size:
@@ -252,7 +254,7 @@ class SizeStep:
         return (
             f"The worktrees the cleanup may remove by size take {usage.human(self.counted())}, "
             f"past the limit of {self.limit.written}. Removing each unfinished one untouched "
-            f"for a day would still leave {left}, so none was removed."
+            f"for a day would still leave {left}, so none of them was removed."
         )
 
     def _remove(self, tree: usage.Worktree) -> list[removal.Removed] | None:
