@@ -1,0 +1,377 @@
+# Which folder of product-development's shared code each module goes to (ADR-129), until the move
+# has landed: `scripts/product_development_move.py` moves by it, and the test of the folders' order,
+# `tests/test_product_development_folders.py`, reads it. A new module is added here, in the folder
+# whose job it has.
+#
+# The main folders stand in their order, and each uses only itself and those before it. In `pages/`,
+# `base/` comes first, then `blocks/`, then the pages, and no page uses another's folder. `files` are
+# what one module alone reads, such as a style, each by its place today in the capability.
+folders:
+  common:
+    holds: >-
+      Reading, writing and numbering files, and where each file lies. It knows of a record only
+      its name, its place and which others it names.
+    modules:
+      - config
+      - emitting
+      - findings
+      - given_document
+      - ids
+      - layout
+      - listing
+      - location
+      - markup
+      - model
+      - numbering
+      - phrasing
+      - plain_text
+      - reading
+      - root
+      - workspace
+      - writes
+  records:
+    holds: >-
+      What a person writes down, such as principles and choices, and how each is saved and
+      confirmed.
+    modules:
+      - acting
+      - canonical
+      - confirmation
+      - editing
+      - fingerprint
+      - holding
+      - kinds
+      - look
+      - record_looks
+      - recording
+      - references
+      - resting
+      - risk
+      - starting
+      - support
+      - uses
+      - words
+  records/shaping:
+    holds: >-
+      A product's shaping points and variations.
+    modules:
+      - shaping
+      - shaping_checks
+      - shaping_copy
+      - shaping_lines
+      - shaping_writes
+  records/elements:
+    holds: >-
+      A product's element tree.
+    modules:
+      - element_checks
+      - element_lines
+      - element_values
+      - element_writes
+      - elements
+  research:
+    holds: >-
+      Research notes and reports.
+    modules:
+      - copies
+      - evidence
+      - note_document
+      - notes
+      - sentences
+  pictures:
+    holds: >-
+      Finding a picture, looking at it, and its rights.
+    modules:
+      - field_pictures
+      - part_pictures
+      - picture_acts
+      - picture_checks
+      - picture_limits
+      - picture_rights
+      - picture_things
+      - picture_yes
+      - project_picture_lines
+      - project_pictures
+      - report_pictures
+    files:
+      - pictures/limits.yaml
+  pictures/taking:
+    holds: >-
+      Getting a picture from the web.
+    modules:
+      - fetching
+      - in_time
+      - page_pictures
+      - picture_taking
+      - redrawing
+      - site_turns
+      - web_address
+  pictures/looking:
+    holds: >-
+      Having an agent look at a picture.
+    modules:
+      - look_document
+      - looking_again
+      - picture_description
+      - picture_looking
+      - picture_viewer
+  real_use:
+    holds: >-
+      Places where things are used, the models found there, and what joins them to the pictures of
+      a report.
+    modules:
+      - cited
+      - draft_values
+      - drafts
+      - field_picture_lines
+      - kept_pictures
+      - persons_yes
+  real_use/places:
+    holds: >-
+      How people worked, place by place.
+    modules:
+      - field_place_checks
+      - field_place_commits
+      - field_place_document
+      - field_place_draft_lines
+      - field_place_drafts
+      - field_place_lines
+      - field_place_namers
+      - field_place_repeats
+      - field_place_waiting
+      - field_place_writes
+      - field_places
+      - things_at_places
+      - uncommitted
+  real_use/models:
+    holds: >-
+      The models of a field, and what is known of each.
+    modules:
+      - field_comparison
+      - field_model_checks
+      - field_model_document
+      - field_model_draft_lines
+      - field_model_drafts
+      - field_model_lines
+      - field_model_names
+      - field_model_waiting
+      - field_model_writes
+      - field_models
+      - picture_models
+  sketches:
+    holds: >-
+      Asking for a sketch, checking and saving it, and the drawings kept from it.
+    modules:
+      - drawing_decided
+      - drawn_on
+      - sketch_decided
+      - sketch_lines
+      - sketch_looks
+      - sketch_marks
+      - sketch_style
+      - sketch_versions
+      - sketches
+    files:
+      - sketching/default-style.html
+      - sketching/default-style.md
+  sketches/requests:
+    holds: >-
+      What the person asks of a sketcher.
+    modules:
+      - sketch_anew_writes
+      - sketch_asked
+      - sketch_drawable
+      - sketch_field_pictures
+      - sketch_redraw_writes
+      - sketch_request_asking
+      - sketch_request_checks
+      - sketch_request_lines
+      - sketch_request_writes
+      - sketch_requests
+      - sketch_start_pictures
+  sketches/checks:
+    holds: >-
+      Judging a page a sketcher hands in.
+    modules:
+      - script_uses
+      - sketch_carried_checks
+      - sketch_checks
+      - sketch_faults
+      - sketch_field_picture_checks
+      - sketch_hand_back_checks
+      - sketch_limits
+      - sketch_note_checks
+      - sketch_outside_checks
+      - sketch_part_checks
+      - sketch_placing
+      - sketch_placing_checks
+      - sketch_redraw_checks
+      - sketch_view_checks
+      - sketch_view_names
+      - sketch_whole_check
+      - stylesheet
+      - transforms
+    files:
+      - sketching/limits.yaml
+  sketches/opening:
+    holds: >-
+      Opening that page in a browser.
+    modules:
+      - browser
+      - browser_folder
+      - sketch_alone
+      - sketch_beside
+      - sketch_open_checks
+      - sketch_opened_lines
+      - sketch_opening
+      - sketch_pictures
+      - sketch_planted
+      - sketch_reading
+      - sketch_states
+    files:
+      - sketching/alone.js
+      - sketching/reading.js
+  sketches/saving:
+    holds: >-
+      Saving a sketch's page, and reading it back.
+    modules:
+      - sketch_before
+      - sketch_folder
+      - sketch_handed
+      - sketch_page
+      - sketch_saved
+      - sketch_saved_checks
+      - sketch_saving
+    files:
+      - sketching/page.css
+      - sketching/page.js
+  sketches/kept_views:
+    holds: >-
+      The drawings the person keeps from sketches.
+    modules:
+      - kept_pages
+      - kept_view_checks
+      - kept_view_lines
+      - kept_view_page
+      - kept_views
+      - may_stand
+      - view_writes
+  application:
+    holds: >-
+      What combines several parts, sketches among them, to do one job, such as the full check, and
+      builds no page a person opens.
+    modules:
+      - checks
+      - running
+      - splitting
+  application/status:
+    holds: >-
+      Where the person stands, and what needs a look.
+    modules:
+      - looks
+      - record_lines
+  application/second_look:
+    holds: >-
+      Which pictures may be looked at once more, and their new words until the person's yes.
+    modules:
+      - picture_unnumbered
+      - second_looks
+      - waiting_descriptions
+  application/explorer:
+    holds: >-
+      What the sketch explorer shows, collected as one document.
+    modules:
+      - explorer_document
+      - explorer_frames
+      - explorer_history
+      - explorer_names
+      - explorer_sketches
+      - explorer_views
+    files:
+      - explorer/relay.js
+  pages:
+    holds: >-
+      Each page a person opens. A page only draws: it reads none of the person's files.
+    modules:
+      - person_page
+  pages/base:
+    holds: >-
+      What every page stands on, which knows no product.
+    modules:
+      - page_base
+      - page_text
+    files:
+      - pages/base.css
+  pages/blocks:
+    holds: >-
+      The parts more than one page shows, each with its style.
+    modules:
+      - picture_frame
+      - picture_numbers
+      - picture_strips
+      - statement_markup
+    files:
+      - pages/blocks/picture_frame.css
+      - pages/blocks/picture_numbers.css
+      - pages/blocks/statement_markup.css
+  pages/pictures:
+    holds: >-
+      The page of a report's pictures.
+    modules:
+      - picture_card
+      - picture_purposes
+      - pictures_page
+    files:
+      - pages/pictures.css
+  pages/places:
+    holds: >-
+      The page of real use.
+    modules:
+      - compared_models
+      - comparison_board
+      - comparison_table
+      - comparison_views
+      - control_section
+      - known_at_model
+      - model_section
+      - models_beside
+      - of_no_compared_model
+      - place_pictures
+      - place_section
+      - places_page
+      - thing_markup
+    files:
+      - pages/places.css
+  pages/explorer:
+    holds: >-
+      The page of the sketch explorer.
+    modules:
+      - explorer_page
+      - explorer_parts
+    files:
+      - explorer/1-dom.js
+      - explorer/2-words.js
+      - explorer/3-frames.js
+      - explorer/3-picked.js
+      - explorer/3-sketches.js
+      - explorer/4-history.js
+      - explorer/5-things.js
+      - explorer/6-list-place.js
+      - explorer/6-overviews.js
+      - explorer/7-explorer.js
+      - explorer/body.html
+      - explorer/page.css
+
+# Lie directly in `_lib/`: the tests of every capability find `backbone` there by its exact name.
+stay:
+  - backbone
+
+# The documents that name a module or a file by its path, each path written anew by the move.
+name-files:
+  - .claude/agents/product-sketcher.md
+  - .pkit/capabilities/product-development/README.md
+  - .pkit/capabilities/product-development/agents/product-sketcher.md
+  - .pkit/capabilities/product-development/package.yaml
+  - .pkit/capabilities/product-development/schemas/pictures-yes.schema.json
+  - .pkit/capabilities/product-development/schemas/product-shapes.schema.json
+  - tech-docs/pkit/fillers/pkit/good-practice/kinds.yaml
