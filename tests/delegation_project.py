@@ -118,7 +118,13 @@ def project(folder: Path, config: str | None, *, remote: bool = True) -> GitRepo
 def copied(built: GitRepo, folder: Path) -> GitRepo:
     """A copy of a project one test built, with its remote, for another to change. Building
     one takes a dozen runs of git, and copying it takes none."""
-    shutil.copytree(built.root.parent, folder, symlinks=True, dirs_exist_ok=True)
+    shutil.copytree(
+        built.root.parent,
+        folder,
+        symlinks=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+        dirs_exist_ok=True,
+    )
     return GitRepo(folder / built.root.name)
 
 
