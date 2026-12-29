@@ -18,7 +18,7 @@ from click.testing import CliRunner, Result
 
 from project_kit import workspace_add
 from project_kit.cli import main
-from tests.adopter_repo import GitRepo, sign_nothing
+from tests.adopter_repo import DEFAULT_AUTHOR, GitRepo, sign_nothing
 
 CONSENTING = "cleanup:\n  standing-consents:\n    finished-worktrees: true\n"
 
@@ -57,6 +57,8 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Host:
     pusher.git("push", "-q", str(remote), "main")
     clone = GitRepo(tmp_path / "clone")
     sign_nothing(clone.root)
+    clone.git("config", "user.name", DEFAULT_AUTHOR.name)
+    clone.git("config", "user.email", DEFAULT_AUTHOR.email)
     monkeypatch.chdir(clone.root)
     return Host(remote, pusher, clone)
 
