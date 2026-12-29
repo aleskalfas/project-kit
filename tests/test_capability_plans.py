@@ -694,8 +694,8 @@ def test_an_install_ends_by_naming_the_capability_that_would_answer_the_one_inst
 
     assert result.exit_code == 0, result.output
     assert result.output.endswith(
-        f"\n\n  suggested    {DOCS} (role without a provider): docs-a (kit-shipped) provides "
-        "the role — see `pkit capabilities show docs-a`\n"
+        "\n\n  suggested    docs-a (kit-shipped) would give evidence: a provider of the "
+        "documentation role — see `pkit capabilities show docs-a`\n"
     )
     assert caps.is_installed(repo.root, "evidence")
     assert not caps.is_installed(repo.root, "docs-a")  # a suggestion is never an action
@@ -726,7 +726,8 @@ def test_an_install_names_no_need_of_another_installed_capability(
 def test_an_install_names_a_shared_need_and_one_of_a_point_it_defines(
     repo: AdopterRepo, kit_source: Path
 ) -> None:
-    """A role two capabilities target, and a point the installed one accepts data at."""
+    """A role two capabilities target, and a point the installed one accepts data at:
+    two capabilities answer them, so each has a line."""
     _incubated(repo, _package("triage", _depends_on(f"{ANALYSIS}:review")))
     provider = _docs_provider()
     provider["connections"].update(_depends_on(f"{ANALYSIS}:review"))
@@ -736,11 +737,41 @@ def test_an_install_names_a_shared_need_and_one_of_a_point_it_defines(
     result = CliRunner().invoke(main, ["capabilities", "install", "docs-a"])
 
     assert result.exit_code == 0, result.output
+    assert "evidence (kit-shipped) would give docs-a: documentation readers — see" in result.output
     assert (
-        f"{READERS} (unfilled point): evidence (kit-shipped) contributes to it at version 1"
+        "analyst (kit-shipped) would give docs-a: a provider of the analysis role — see"
         in result.output
     )
-    assert f"{ANALYSIS} (role without a provider): analyst (kit-shipped)" in result.output
+
+
+def test_an_install_names_a_capability_that_answers_several_needs_on_one_line(
+    repo: AdopterRepo, kit_source: Path
+) -> None:
+    """`reviews` fills a point, provides a role and is the upstream of a process."""
+    provider = _docs_provider()
+    provider["connections"].update(_depends_on(f"{ANALYSIS}:review"))
+    provider["connections"]["extensions"]["depends-on"]["entries"].append(
+        {"process": "reviews:triage"}
+    )
+    _in_source(kit_source, provider)
+    contributes = _consumer()["connections"]["extensions"]["contributes"]
+    _in_source(
+        kit_source,
+        _package("reviews", {"roles": [ANALYSIS], "extensions": {"contributes": contributes}}),
+    )
+    runner = CliRunner()
+
+    result = runner.invoke(main, ["capabilities", "install", "docs-a"])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.count("suggested") == 1
+    assert result.output.endswith(
+        "\n\n  suggested    reviews (kit-shipped) would give docs-a: documentation readers, "
+        "a provider of the analysis role, a process it depends on — see "
+        "`pkit capabilities show reviews`\n"
+    )
+    # The status report still shows each need on a line of its own.
+    assert runner.invoke(main, ["status"]).output.count("see `pkit capabilities show reviews`") == 3
 
 
 def test_an_install_with_nothing_to_suggest_says_nothing_of_it(

@@ -49,7 +49,8 @@ are left out of the difference.
 reads it, and so does any other view of the wiring that shows them — the
 graph and the end of an install among them — rather than suggesting on its
 own. Each suggestion says whose need it answers, so an install shows only the
-installed capability's (`suggestions_after_install`, ADR-131).
+installed capability's, one line for each capability that would answer it
+(`suggestions_after_install`, ADR-131).
 """
 
 from __future__ import annotations
@@ -74,7 +75,7 @@ from project_kit.friction_discovery import (
     discover_artefacts,
     read_friction_settings,
 )
-from project_kit.package_validate import POINT_SEPARATOR, Severity
+from project_kit.package_validate import POINT_SEPARATOR, ROLE_QUALIFIER, Severity
 
 # The operations a plan is computed for.
 INSTALL = "install"
@@ -793,6 +794,7 @@ class Suggestion:
     capability: str
     origin: str
     how: str
+    gives: str  # what it would give those who need it, in words, not an address
 
 
 def suggestions(wiring: cx.Wiring, candidates: Iterable[Candidate]) -> tuple[Suggestion, ...]:
@@ -826,6 +828,7 @@ def suggestions(wiring: cx.Wiring, candidates: Iterable[Candidate]) -> tuple[Sug
                         candidate.name,
                         candidate.origin,
                         how,
+                        _without_publisher(p.address).replace(POINT_SEPARATOR, " "),
                     )
                 )
     for role in wiring.roles:
@@ -842,6 +845,7 @@ def suggestions(wiring: cx.Wiring, candidates: Iterable[Candidate]) -> tuple[Sug
                         candidate.name,
                         candidate.origin,
                         "provides the role",
+                        f"a provider of the {_without_publisher(role.role)} role",
                     )
                 )
     missing: dict[str, list[cx.Binding]] = {}
@@ -859,6 +863,7 @@ def suggestions(wiring: cx.Wiring, candidates: Iterable[Candidate]) -> tuple[Sug
                         candidate.name,
                         candidate.origin,
                         "is the upstream a process depends on",
+                        "a process it depends on",
                     )
                 )
     return tuple(out)
@@ -867,6 +872,12 @@ def suggestions(wiring: cx.Wiring, candidates: Iterable[Candidate]) -> tuple[Sug
 def _declarers(bindings: Iterable[cx.Binding]) -> tuple[str, ...]:
     """The components declaring the counterparts of `bindings`, each once, sorted."""
     return tuple(sorted({b.counterpart.capability for b in bindings}))
+
+
+def _without_publisher(address: str) -> str:
+    """A role or a point's address without its publisher: `docs:readers` of
+    `pkit::docs:readers`."""
+    return address.partition(ROLE_QUALIFIER)[2]
 
 
 def suggest(target_root: Path, source_kit: Path) -> tuple[Suggestion, ...]:
@@ -884,14 +895,19 @@ def suggestion_line(suggestion: Suggestion) -> str:
 
 
 def suggestions_after_install(target_root: Path, source_kit: Path, name: str) -> str:
-    """The text the install of `name` ends with: each suggestion that would answer
-    `name`, set apart from the lines before, or nothing (ADR-131). The needs of the
-    other installed capabilities are the status report's to show. Read it after the
-    install's questions, since an answer recorded there may have met a need."""
+    """The text the install of `name` ends with: one line for each capability that
+    would answer `name`, whatever number of its needs it answers, set apart from the
+    lines before, or nothing (ADR-131). The needs of the other installed capabilities
+    are the status report's to show. Read it after the install's questions, since an
+    answer recorded there may have met a need."""
+    gives: dict[tuple[str, str], list[str]] = {}
+    for s in suggest(target_root, source_kit):
+        if name in s.needed_by:
+            gives.setdefault((s.capability, s.origin), []).append(s.gives)
     lines = [
-        f"  {'suggested':<12} {suggestion_line(s)}\n"
-        for s in suggest(target_root, source_kit)
-        if name in s.needed_by
+        f"  {'suggested':<12} {capability} ({origin}) would give {name}: {', '.join(given)} "
+        f"— see `pkit capabilities show {capability}`\n"
+        for (capability, origin), given in gives.items()
     ]
     return "".join(["\n", *lines]) if lines else ""
 

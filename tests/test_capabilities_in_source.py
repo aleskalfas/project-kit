@@ -363,7 +363,7 @@ def test_install_in_the_source_names_a_capability_that_would_answer_it(source_re
 
     assert result.exit_code == 0, result.output
     assert (
-        "suggested pkit::shelving (role without a provider): shelf (kit-shipped) provides the role"
+        f"suggested shelf (kit-shipped) would give {_NAME}: a provider of the shelving role — see"
         in _output(result)
     )
     assert not caps.is_installed(source_repo, "shelf")

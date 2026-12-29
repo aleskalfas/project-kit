@@ -31,6 +31,7 @@ pkit:
         - COR-041
         - "COR-051#3"
         - "COR-053#6"
+        - "COR-053#8"
         - COR-061
         - "ADR-059"
         - "ADR-065#7"
@@ -38,6 +39,7 @@ pkit:
         - ADR-087
         - "ADR-088#5"
         - ADR-040
+        - ADR-131
       artefact:
         - .pkit/lifecycle/manifest.md#discovery-what-a-capability-would-connect-to
         - .pkit/lifecycle/manifest.md#a-data-points-question
@@ -142,7 +144,7 @@ agent_choices:
 - Register ends with them too, where it registers the capability.
 - A capability already registered, or adopted in place, is asked nothing.
 
-**What would answer the capability.** Last, install names each capability on hand and not installed that would answer an unmet need of the one it installed. It is the suggestion `pkit status` makes ([COR-053](../decisions/core/COR-053-connection-points.md) point 8), and installs and fetches nothing. `--dry-run` and register make none.
+**What would answer the capability.** Last, install names each capability on hand and not installed that would answer an unmet need of the one it installed. It is a suggestion alone, as those `pkit status` makes, and installs and fetches nothing ([COR-053](../decisions/core/COR-053-connection-points.md) point 8). Register names none.
 
 **In the methodology's source repository, run by its own code,** the capability's subtree lies in the tree that the running code installs from. The source is the destination, so install places none of the capability's files.
 

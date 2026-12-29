@@ -99,6 +99,7 @@ pkit:
         - "ADR-122#6"
         - ADR-121
         - "ADR-127#3"
+        - ADR-131
 ---
 
 # Manifest schema
