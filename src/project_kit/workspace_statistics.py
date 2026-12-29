@@ -3,7 +3,7 @@ prints with no item (ADR-121 point 1): their lines, largest first, and their doc
 (ADR-097).
 
 They render the one reading of the clone (`workspace_usage`), the limit and the state
-of each consent the cleanup keeps (`workspace_cleanup`), and change nothing.
+of each kind the cleanup keeps (`workspace_cleanup`), and change nothing.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from typing import Any
 
 from project_kit import workspace_cleanup as cleanup
 from project_kit import workspace_usage as usage
+from project_kit import worktree_removal as removal
 
 
 def usage_lines(reading: usage.Reading, root: Path) -> list[str]:
@@ -35,6 +36,7 @@ def usage_lines(reading: usage.Reading, root: Path) -> list[str]:
             out.append(
                 f"    kept: {keep.kind}: {keep.why}{': ' + files if files else ''}{set_aside}"
             )
+        out += _goes_with(tree)
     entries = list(reading.entries)
     for tree in reading.worktrees:
         if tree.keeps:
@@ -43,13 +45,22 @@ def usage_lines(reading: usage.Reading, root: Path) -> list[str]:
         keeps = entry.keeps(now)
         age = entry.age_days(now)
         status = ", ".join(k.kind for k in keeps) or (
-            "untouched for 14 days" if entry.old(now) else "in use"
+            f"untouched for {usage.ENTRY_DAYS} days" if entry.old(now) else "in use"
         )
         out.append(f"  {entry.item}: {usage.human(entry.size)}, {age} days, {status}")
     for copy in sorted(reading.parked, key=lambda p: p.time):
         past = " (past its 90 days)" if copy.expired(now) else ""
         out.append(f"  {copy.item}: {usage.human(copy.size)} parked{past}")
     return out
+
+
+def _goes_with(tree: usage.Worktree) -> list[str]:
+    """What stands in the worktree's workspace and would go with it (ADR-127 point 2)."""
+    out = [
+        f"    goes with it, not saved: the repository {rel} ({usage.human(size)})"
+        for rel, size in tree.disposed.repositories
+    ]
+    return out + [f"    goes with it, parked: the worktree {t.name}" for t in tree.takes]
 
 
 def _tree_line(tree: usage.Worktree, now: float) -> str:
@@ -69,28 +80,28 @@ def _tree_line(tree: usage.Worktree, now: float) -> str:
 
 
 def consent_lines(root: Path, common: Path) -> list[str]:
-    """For each kind, whether the project consents, and whether this clone has shown
-    the words, armed or stopped it, and when the last unattended run was."""
+    """For each kind, whether it is on, by an entry or by none, and whether this clone has
+    shown the words, armed or stopped it, and when the last unattended run was."""
     consents = cleanup.read_consents(root)
     mark = cleanup.read_mark(common)
     out: list[str] = []
     if consents.problem is not None:
         out.append(f"No standing consent is read: {consents.problem}")
     for kind in cleanup.KINDS:
-        given = kind in consents.kinds
+        on = "consented" if kind in consents.given else "on, no entry turning it off"
         state = "not consented"
-        if given and isinstance(mark, cleanup.Mark):
+        if kind in consents.kinds and isinstance(mark, cleanup.Mark):
             entry = mark.kinds.get(kind, {})
             if entry.get("refused"):
-                state = "consented, stopped in this clone"
+                state = f"{on}, stopped in this clone"
             elif entry.get("words") != cleanup.WORDS_VERSION:
-                state = "consented, its words not yet shown in this clone"
+                state = f"{on}, its words not yet shown in this clone"
             elif entry.get("commit") == consents.commit:
-                state = "consented, waiting for the next landing"
+                state = f"{on}, waiting for the next landing"
             else:
-                state = "consented, armed"
-        elif given:
-            state = f"consented, but {mark}"
+                state = f"{on}, armed"
+        elif kind in consents.kinds:
+            state = f"{on}, but {mark}"
         out.append(f"{kind}: {state}")
     last = cleanup.last_unattended(common)
     if last is None:
@@ -102,7 +113,7 @@ def consent_lines(root: Path, common: Path) -> list[str]:
         out.append(f"Last unattended run: {days} days ago.")
         if days >= 14:
             out.append("None ran in the last 14 days; run `pkit workspace clean --unattended`.")
-    half = cleanup.half_removed(common)
+    half = removal.half_removed(common)
     if half is not None:
         out.append(f"Half-removed: {half}; name it to finish its removal.")
     out.append(
@@ -142,6 +153,8 @@ def usage_document(reading: usage.Reading, root: Path) -> dict[str, Any]:
                 "unfinished": tree.unfinished,
                 "untouched": tree.untouched(now),
                 "keeps": [keep.as_json() for keep in tree.keeps],
+                "takes": [linked.item for linked in tree.takes],
+                "repositories": [rel for rel, _ in tree.disposed.repositories],
             }
             for tree in reading.worktrees
         ],
