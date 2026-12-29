@@ -18,7 +18,7 @@ deferred-builds:
 
 - **First: the hub,** with a section about pkit itself and visual-communication's catalogue. Sketches join once their branch lands.
 - **Second: an app with a server,** project-management's board, only to look at. You start it by a command, and a port of its own lets you open it without the hub too.
-- **Later, if you ask: buttons,** after core's rules change. What needs your word, such as Done or upgrading pkit, waits until the hub can tell your click from an agent's.
+- **Later, once you ask: buttons,** after core's rules change. What needs your word, such as Done or upgrading pkit, waits until the hub can tell your click from an agent's.
 - **You see one address,** such as `http://localhost:24810/`, on your computer only. One app fills the screen, and a round button brings the list back.
 - **Each app has a name of its own behind it,** so no other can read its data.
 - **Apps register through the backbone,** and the hub, a small capability, is optional.
@@ -85,7 +85,7 @@ A bicycle shop's project lists Sketches, product-development's app, first in the
 
 ### 7. Later, the hub starts servers, and buttons work
 
-- **Built once** you have used an app's server started by hand, and ask for the hub to start it and for buttons. Core's records change first.
+- **Built once** you have used an app's server started by hand, and ask for the hub to start it and for buttons. It waits because that server may change what core's records must allow, and they change first.
 - **The hub starts a server** when you open its app, and stops it with itself.
 - **A button runs a pkit command an agent may run unasked,** such as moving a card to In Progress.
 - **What needs your word,** such as Done, shows the command to type, until those records can tell your click from an agent's.
@@ -106,7 +106,7 @@ A bicycle shop's project lists Sketches, product-development's app, first in the
 - **It never says that all is well.** What could not be read says "could not tell", and `pkit validate` finds more.
 - **The backbone answers** each time you open it, but looks for a newer version once an hour at most. The note comes after the list, since it can take a while.
 - **To upgrade or install,** it shows the command to type.
-- **Chosen over** a page made earlier, which goes out of date.
+- **Chosen over** a page made earlier.
 
 ### 10. Later, buttons in the section about pkit
 
@@ -120,7 +120,7 @@ A bicycle shop's project lists Sketches, product-development's app, first in the
 - **The running hub on your phone,** which would open it to the network.
 - **Windows,** where pkit does not run directly today.
 - **A project's own apps.**
-- **Ready-made tools and databases** behind an app, until one needs them.
+- **Ready-made tools and databases** behind an app.
 
 ## Rationale
 
@@ -139,10 +139,10 @@ A bicycle shop's project lists Sketches, product-development's app, first in the
 - **That home is decided now, and shipped with the second step.** In the first step the hub alone listens, so it carries the code for its port and its guard in its own folder. The path and the names of a module that capabilities load become a lasting interface, and no app's server has tried one yet. The second step moves the code to the backbone, and the hub then names that release of the backbone in its `requires_backbone`. The ports are computed the same way, so the hub's address stays. Its lock file moves too, so the new hub tries the lock at the old place as well, and finds a hub still running from before.
 - **Saying that the hub is missing.** `pkit status` can do it today: it suggests a capability that ships with pkit and provides a role an installed one registers under (COR-053 point 8). `pkit capabilities install` says nothing of the kind. So the first step has the install end with the same line for the capability it installed, where there is one. It is a suggestion alone, and installs nothing.
 - **What point 6 rests on:** a command a person runs, which needs no change to core's rules, so servers need not wait for point 7. The backbone passes it to the terminal and sets it no time limit. The only command of another capability the hub runs is the app's listing, a query, through the backbone's means. Passing on a browser's request to read asks a server to answer, never to act, so it is not what [COR-077](../../../.pkit/decisions/core/COR-077-networked-slot-reads.md) point 5 leaves to a record of its own. That holds only while a request to read changes nothing, in the project or in a service, which an app declares and its review judges. The first request that changes something waits for point 7's records. COR-077 governs commands an entry names, not a server a person started, so the listing says which outside service a server reads, and the hub shows it beside the app.
-- **What point 7 waits for:** a core record, and the architecture records that carry it out. They may be drafted earlier, and are accepted only once point 7's start holds, since the first server may change them. The record that decides how point 7 is built names it under `takes-up`. They change what an entry may name:
+- **What point 7 waits for:** a core record, and the architecture records that carry it out. They are drafted once point 7's start holds, since the first server may change them. The record that decides how point 7 is built names it under `takes-up`. They change what an entry may name:
   - A command an entry names is a query: it ends within a bound and changes nothing ([COR-052](../../../.pkit/decisions/core/COR-052-slots.md) points 6 and 8). A server the hub starts does neither. [COR-077](../../../.pkit/decisions/core/COR-077-networked-slot-reads.md) point 5 leaves a way for one component to have another act to a record of its own.
   - Only one module runs an entry's command, under a time bound ([ADR-057](ADR-057-backbone-engines-and-command-limits.md) point 2; [ADR-111](ADR-111-slot-entry-command-means.md) point 4). It would gain a run bounded by its caller's life instead.
-- **What point 10 waits for:** a core record that says how a person's click is told from an agent's. Upgrading and installing are the backbone's own commands, and no entry names them, so point 10 needs none of what point 7 changes for entries. Where both points come to need that record, it is one record, and the point whose start holds first has it accepted. The record that decides how point 10 is built names it under `takes-up`.
+- **What point 10 waits for:** a core record that says how a person's click is told from an agent's. Upgrading and installing are the backbone's own commands, and no entry names them, so point 10 needs none of what point 7 changes for entries. Where both points come to need that record, it is one record, and the point whose start holds first has it drafted and accepted. The record that decides how point 10 is built names it under `takes-up`.
 - **What binds the records that points 7 and 10 wait for,** which settle the rest:
   - **A proof on each change.** Refusing foreign names is not enough once a request changes something, since another program or web page can send one straight to a port. So no server takes a change without a proof that these records decide. The guard checks it, so no app does. An app opened straight has none, so it stays to read.
   - **No option that states the person's word,** such as `--yes` or `--bypass`, is ever given by a press. So a command that asks for that word refuses, as `pkit pm move-issue` does today for a card moved to Done, and the app shows the command to type.
@@ -209,7 +209,8 @@ A bicycle shop's project lists Sketches, product-development's app, first in the
   - Another account on the computer could read the pages of a running hub.
   - A closed frame with no name was weighed too, in place of a name for each app. A server shown in one could not know its own page.
 - **How point 6 holds:**
-  - **The guard** is a module the backbone ships in the project's `.pkit/` folder, in Python and with its standard library alone, as its other shared modules are. No area there fits it, so it takes a folder named for its purpose (ADR-003). A project may already keep an area of its own under that name, so the upgrade that brings the folder stops there first, as it does today for `lifecycle`. An app's server loads it from there, and writes only its answers. The hub loads it too, with the names of its apps among those it admits. The guard asks for the app's port, holds the app's lock while it runs, listens on `127.0.0.1` and `::1` alone, and hands the app only the requests it lets through. A second start finds the lock taken, and gives the running server's address. Inside a Linux sandbox it refuses, as the hub does.
+  - **What an agent could change.** The hub, the servers and the guard run from the checkout, and the files that name ports and hold locks lie there too. A sandboxed command can write all of these. So it could change what a server does once the person starts it, or have the hub show another program in an app's place. That is the gap [ADR-095](ADR-095-hook-out-of-reach.md) point 1 names for such code. project-kit#3213 is to close it for all of it, and this record does not.
+  - **The guard** is a module the backbone ships in the project's `.pkit/` folder, in Python and with its standard library alone, as its other shared modules are. It lies in `lifecycle`, beside the modules capabilities already load from there. A folder of its own would say its purpose better (ADR-003), but no release adds an area until the full check of area names is built ([ADR-065](ADR-065-upgrade-runs-the-transition.md) point 13; project-kit#1600), and the second step need not wait for that. An app's server loads it from there, and writes only its answers. The hub loads it too, with the names of its apps among those it admits. The guard asks for the app's port, holds the app's lock while it runs, listens on `127.0.0.1` and `::1` alone, and hands the app only the requests it lets through. A second start finds the lock taken, and gives the running server's address. Inside a Linux sandbox it refuses, as the hub does.
   - **What it refuses.** A request whose `Host` is not `localhost`, `127.0.0.1` or `[::1]` with the server's own port, which stops a rebound name; any request but one to read; a two-way connection; and what another page asks for, by the rule on `Sec-Fetch-Site` above, here with no frame let through. The hub checks the name and the page a request came from, then passes the request on under the server's own name and without those headers.
   - **What it writes.** The same protective headers as at the hub, `Cross-Origin-Resource-Policy` among them, in place of the app's own.
   - **What it does not stop.** Another web page can still open an app's page, or send a request to read from a browser that does not say whose page asks, and neither gives it an answer it can use. So the guard holds only while reading changes nothing, which an app declares and its review judges.
@@ -237,7 +238,6 @@ A bicycle shop's project lists Sketches, product-development's app, first in the
 - **The backbone's reference** states the document `pkit status --json` prints and, from the second step, `pkit ports` and how a server loads the guard and asks for its port, since a capability needs that without the hub.
 - **What a listing answers.** It says of each thing it lists what kind it is and, for a file, when it was made. A file is the only kind at first, so a server can join as a second. For a server it gives no port, which the hub knows itself. It gives the command that starts it, the outside service it reads and, where its capability made one, the file of a still picture with its date. The hub lists a kind it does not know as needing a newer hub.
 - **The work,** sliced once this record is accepted. The first step:
-  - drafts of the records points 7 and 10 wait for, as a Task of their own that claims nothing;
   - in the backbone, the line an install ends with where a capability that is not installed would answer the one it installed; and `pkit status` restructured into one reading, with `--json`;
   - the hub capability, with the code for its port and its guard, its connection point, its commands `open` and `pack`, its page and the section about pkit. First it tries what no trial has shown: a click in Firefox, Safari, the back button, point 4's names and closed frames in each, what each sends as `Sec-Fetch-Site` for a frame, for the frame's own requests and for another site's page, a hub an agent starts as a background call, and the packed file on a phone. It tries them with its own page and a sketch, since visual-communication's pieces are tried in Chrome alone ([visual-communication:DEC-074-supports-chrome-alone] point 2);
   - in visual-communication, a listing command, its entry and the optional dependency, with a first catalogue in project-kit to show;
