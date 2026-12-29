@@ -110,13 +110,13 @@ Chosen over a written rule alone, which nobody notices breaking.
 
 Both wait until the changes already open to these files have landed.
 
-Chosen over one folder at a time, which edits the same lines again and again, and over moving first, which must excuse wrong uses meanwhile.
+Chosen over one folder at a time, which edits the same lines repeatedly, and over moving first, which must excuse wrong uses meanwhile.
 
 ### 8. What is left out
 
 - **What the code does.** No large file is split, and no page changes.
 - **Other capabilities,** which keep one flat folder.
-- **A hub or menu.** pkit will offer a shared one later, for which these pages are rewritten.
+- **A hub or menu.** pkit may later offer a shared one, and these pages would then be drawn anew for it.
 
 ## Rationale
 
