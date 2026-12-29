@@ -9300,8 +9300,8 @@ def _install_from(
     capability's dependencies, the ranges installed capabilities declare on it,
     its mandatory upstreams and its rule-set names — then the collisions, the
     copy and registration, the rule set, the write categories' defaults, the
-    deploy and the points' questions. Nothing is written before every gate has
-    passed.
+    deploy, the points' questions and what would answer the capability. Nothing
+    is written before every gate has passed.
     """
     from project_kit import capabilities as caps
 
@@ -9462,8 +9462,12 @@ def _install_from(
         # capability's query commands, so an offline `pkit validate` answers
         # without a `pkit sync` first (#1090).
         _deploy_capability(target_root, source_kit, name)
-    # Last, the questions its points declare (COR-061).
+    # The questions its points declare (COR-061).
     _ask_point_questions(target_root, name, dry_run=dry_run, source=capability_source)
+    if not dry_run:
+        from project_kit import capability_plans as plans
+
+        click.echo(plans.suggestions_after_install(target_root, source_kit, name), nl=False)
 
 
 def _install_capability_in_source(
@@ -9509,6 +9513,10 @@ def _install_capability_in_source(
     if not dry_run:
         _deploy_capability(target_root, source_kit, name)
     _ask_point_questions(target_root, name, dry_run=dry_run, source=capability_source)
+    if not dry_run:
+        from project_kit import capability_plans as plans
+
+        click.echo(plans.suggestions_after_install(target_root, source_kit, name), nl=False)
 
 
 def _write_declared_defaults(
