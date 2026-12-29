@@ -1120,7 +1120,7 @@ def test_written_answers_read_back_identically_and_validate_in_the_pure_layer(
             context = f"seed {seed}, step {step}:\n{text}\n---->\n{after}"
             assert found.document == {af.ANSWERS_KEY: [entry]}, context
             assert af.shape_findings(found, schema) == [], context
-            judged = af.liveness(found.entries, {name}, lambda _reader, _named: True)
+            judged = af.liveness(found.entries, frozenset({name}), lambda _reader, names: names)
             assert judged.revalidations == (found.entries if "at" in revalidated else ()), context
             assert [d.anchor for _e, d in judged.deferrals] == [
                 Anchor(e["anchor"]["kind"], e["anchor"]["value"])

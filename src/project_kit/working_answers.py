@@ -28,7 +28,7 @@ def working_answers(
     read: an artefact has its own location alone. Ask the state inside the block."""
     head = commit_of(target_root, "HEAD") if present else None
     if head is None:
-        yield af.StateAnswers(present, lambda _reader, _named: False, _own_location)
+        yield af.StateAnswers(present, lambda _reader, _names: frozenset(), _own_location)
         return
     history = read_history(target_root, head)
     moved_from = af.working_renames(target_root)
