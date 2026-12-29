@@ -78,7 +78,7 @@ The release's comparison reads a new shared axis of the foundations, with its de
   - **DEC-004 point 11, "Fails validation"** comes to add an axis of a brand's own whose name does not take the prefix, and an axis of the foundations whose name does or is `own` alone.
   - **DEC-021 point 3, "A marked name"** comes to add that no marked name the engine holds starts with the word `own`.
   - **DEC-021 point 9, "A new shared axis is an addition while no brand can hold an axis of its own"** comes to say that a new shared axis is an addition, since each axis of a brand's own takes the prefix and no shared axis does.
-  - **DEC-021's Implications, "Point 3's form lands with its proof",** comes to say that the next final release of the capability fixes the form.
+  - **DEC-021 point 9, "Point 3's form lands with its proof",** comes to say that the next final release of the capability fixes the form.
   - **DEC-021's Rationale, "Why the axis does not hold the first release":** its sentence "The clash the record of brands guards against needs a brand's own axis, which format 1 refuses." comes to read "No brand's own axis can meet the name `device`, since each takes the prefix `own-`, which no shared axis's name takes."
   - **DEC-021's Implications, "Left open", "A brand's own axes"** comes to leave open only a mode a brand adds to a shared size axis, since it could meet a later shared mode.
 - **Left as they stand:**

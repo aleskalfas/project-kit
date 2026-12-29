@@ -92,7 +92,7 @@ A component reads the size the piece is drawn at, whatever room its placer gives
 - **A new shared axis is an addition,** since each axis of a brand's own takes the prefix `own-` and no shared axis does (refinement per [visual-communication:DEC-057-own-axis-prefix]).
 - **So the first release does not wait.** The axis goes into the version being built after it.
 - **The axis stays unreleased until it is proved.** Its version waits for the Task of the first web page, which draws one at two sizes. Whoever maintains the capability holds that.
-- **Point 3's form lands with its proof.** The next release of the capability fixes the form (DEC-003 point 3). So the change that builds it tests it on a page alone at two sizes.
+- **Point 3's form lands with its proof.** The next final release of the capability fixes the form (DEC-003 point 3) (refinement per [visual-communication:DEC-057-own-axis-prefix]). So the change that builds it tests it on a page alone at two sizes.
 
 ## Rationale
 
