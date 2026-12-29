@@ -47,6 +47,7 @@ pkit:
         - ADR-095
         - ADR-099
         - "ADR-122#1"
+        - "ADR-130#2"
         - COR-078
         - ADR-121
         - "COR-084#2"
@@ -120,6 +121,8 @@ The model grants privileges to subjects, and the decision core gives each tool c
   - **A mention meets none.** The reading errs away from a mention, so a commit message that names such a command meets nothing. Where the reading is in doubt, it gives no verdict of its own.
   - **The tools they judge.** They judge the calls of the shell tool, the PowerShell tool and the monitor tool alike. The grants and the guardrails judge the shell tool's calls alone.
   - **Apart from `decide()`.** They change no verdict of `decide()`, so `pkit permissions probe` does not report them. Only the backbone's catalog declares a lock ("Capability-contributed privilege *definitions*" below).
+- **The adapter's own verdicts** rest on no grant either, and hold whatever the model allows. `pkit permissions probe` reports none of them. [The Claude Code adapter's README, "Live permission enforcement"](../adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy), names each.
+  - **The guard on the clones that judge a change.** Those clones are to lie in `.pkit-local/guarded/`. Claude Code's hook denies a file tool's write there, in every mode and from any checkout.
 - **A fault** while the hook decides drops only the judgement that rests on it, and never denies, so the hook fails open. Where the model will not load, the hook judges by the guardrails alone, beside the core's own verdicts. The harness's native rules still refuse the forms of the guardrails' commands they name, ask before the locked commands' plain forms and deny naming folders. That is the double lock ([the Claude Code adapter's README, "Live permission enforcement"](../adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy)).
 - **What the harness cannot enforce** is reported, never dropped (COR-028 point 3). The adapter declares what its harness enforces, and `pkit permissions diff` names the model's intent beyond it, such as network egress in Claude Code.
 - **One loader, one core.** The hook and the `pkit permissions` commands build the model through the same loader. `pkit permissions probe` decides through the same core as the hook.
