@@ -1,7 +1,7 @@
 ---
 id: DEC-015
 title: The software-engineer writes the declaration of kinds, and a person accepts it
-status: proposed
+status: accepted
 date: 2026-12-11
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
