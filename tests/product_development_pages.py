@@ -1,6 +1,7 @@
 """The pages product-development builds for a person, as the tests of their shared base find them
-(ADR-128): both pages that only show, built from the café, with all that stands on them at once;
-the windows each page is held to; and what of a page falls short of a small screen there."""
+(ADR-128): both pages that only show, built from the café, and the sketch explorer, built from the
+coffee cart, each with all that stands on it at once; the windows each page is held to; and what of
+a page falls short of a small screen there."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from typing import Any
 import pytest
 
 from tests import product_development_world as pd
+from tests import test_product_development_explore as cart
 from tests import test_product_development_picture_purposes as purposes
 from tests import test_product_development_pictures_page as pictures
 from tests.in_process import route_pkit
@@ -37,6 +39,9 @@ WINDOWS = {
 
 #: Words no line of a phone holds.
 LONG = "lever-" * 30
+
+#: One word no line of a phone holds, with nowhere to break it.
+UNBROKEN = "lever" * 40
 
 #: On whose word a picture shows a model, and the day.
 SAID = {"by": pd.PERSON, "on": "2026-12-12"}
@@ -110,6 +115,51 @@ def _page_of_places(here: World) -> str:
     return purposes.places_page(here)
 
 
+#: A page of the explorer for each kind of thing it shows, and for an address that names none.
+EXPLORED = {
+    "first": "",
+    "history": "history",
+    "looks": "looks",
+    "element": cart.STAND,
+    "element-retired-view": cart.HOUSES,
+    "sketch": cart.SKETCH,
+    "earlier-version": cart.V1,
+    "view": cart.BARISTA_VIEW,
+    "view-retired": cart.HOUSES_VIEW,
+    "request": cart.FIRST,
+    "request-open": cart.OPEN,
+    "redraw": cart.NOON,
+    "experience": cart.EXPERIENCE,
+    "nothing": "nowhere",
+}
+
+
+def explorer(root: Path, words: str = UNBROKEN) -> str:
+    """The sketch explorer of the coffee cart, built in a project under `root`, with all it tells
+    of: views kept, retired and marked, what nobody described, a note set aside, an annotation, a
+    field picture, and `words` wherever a person writes some."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(webbrowser, "open", lambda _: True)
+        here = pd.world(root, patch)
+        cart.with_a_street_sketched(here)
+        ok(here, "sketch_note_set_aside", f"{cart.SKETCH}--n1", "--why", words, DECIDED)
+        cart.asked_at_noon(here)
+        cart.with_views_kept(here)
+        for name, more in {
+            cart.STAND: {"purpose": words, "how-it-works": words},
+            cart.BARISTA_KEPT: {"shows": words, "undescribed": [words, "A lamp"]},
+            cart.FIRST: {
+                "question": words,
+                "field-pictures": [{"picture": f"{cart.CART}--{words}", "words": words}],
+                "annotations": [{"number": 1, "words": words}],
+            },
+            cart.NOON: {"asks": words},
+        }.items():
+            file = f"{cart.HOME}/{name}.yaml"
+            write(here.root, file, {**here.read(file), **more})
+        return cart.page_of(here, "--no-open")
+
+
 #: With every fold open, each thing that `held` selects and that reaches past the window, and each
 #: that `pressed` selects and that has less than `least` pixels each way for a finger, with how much
 #: it has. A link within a sentence is asked for none, and a number beside a picture for 34 across,
@@ -150,4 +200,9 @@ def amiss(browser: Any, text: str, window: Window, pressed: str = PRESSED) -> li
     of what `pressed` selects among what a person presses. Nothing is asked of what a mouse
     presses."""
     shown = Shown(browser.open(text, (window.width, window.height)), window)
+    return amiss_in(shown, window, pressed)
+
+
+def amiss_in(shown: Shown, window: Window, pressed: str = PRESSED) -> list[str]:
+    """The same of a page already `shown` in `window`, as it stands."""
     return shown.ask(_AMISS, "body *", pressed, FINGER if window.touched else 0)

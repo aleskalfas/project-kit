@@ -1,10 +1,12 @@
 """The base product-development's pages for a person stand on (`_lib/page_base.py`, ADR-128): its
 outer page in two kinds, each under its own policy and with every shared look; that each look
 stays in its block or its page (point 5), and each block is written only where it is made (point 4);
-and that both pages that only show work on a phone, as far as the base holds them (point 6).
+that the sketch explorer stands on it as the page that works, its scripts filling the templates the
+base puts there (point 3); and that all three pages work on a phone (point 6).
 
 A style is held to point 5 once it stands in `pages/`, and so is each style a command makes: moving
-a page's own style there is all it takes to have it held too. Only the last test needs a browser."""
+a page's own style there is all it takes to have it held too. The explorer's own stands beside its
+scripts and is held as well. The last tests need a browser."""
 
 from __future__ import annotations
 
@@ -17,9 +19,11 @@ import pytest
 
 from tests import product_development_world as pd
 from tests.in_process import load
-from tests.product_development_pages import PRESSED, WINDOWS, amiss
+from tests.product_development_pages import EXPLORED, PRESSED, WINDOWS, amiss, amiss_in, explorer
 from tests.product_development_pages import pages as build
 from tests.test_product_development_browser import shared_browser_in
+from tests.test_product_development_explore import goes
+from tests.test_product_development_sketch_page_sizes import Shown
 
 page_base, sketch_page, stylesheet, view_names, markup = load(
     "product-development", "page_base", "sketch_page", "stylesheet", "sketch_view_names", "markup"
@@ -33,7 +37,9 @@ SHARED = {"base": FOLDER / "base.css"} | {
 }
 #: Each page's own style that has moved, by what its names begin with.
 OWN = {file.stem: file for file in sorted(FOLDER.glob("*.css")) if file.stem != "base"}
-CODES = {**SHARED, **OWN}
+#: The page that works, whose own style stands beside its scripts.
+EXPLORER = {"explorer": pd.CAPABILITY / "explorer/page.css"}
+CODES = {**SHARED, **OWN, **EXPLORER}
 PAGES = ("pictures", "places")
 
 _NAME = re.compile(r"[.#](-?[A-Za-z_][\w-]*)")
@@ -44,6 +50,12 @@ _BRACKETS = re.compile(r"\[[^\]]*\]")
 def pages(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
     """Both pages that only show, by the name each one's own style has."""
     return build(tmp_path_factory.mktemp("pages"))
+
+
+@pytest.fixture(scope="module")
+def explored(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """The sketch explorer."""
+    return explorer(tmp_path_factory.mktemp("explorer"))
 
 
 def begins(name: str, code: str) -> bool:
@@ -103,6 +115,30 @@ def test_a_page_that_only_shows_runs_no_script_and_one_that_works_only_what_it_h
 
 def test_a_page_that_works_is_held_as_the_saved_sketches_that_play_in_it_are() -> None:
     assert sketch_page.POLICY == page_base.WORKS
+
+
+def test_the_explorer_comes_from_the_base_as_a_page_that_works(explored: str) -> None:
+    assert policy(explored) == policy(page_base.works("", "", "", ""))
+    assert head(explored).tags[0].get("content") == sketch_page.POLICY
+    held = "".join(_read(file) for file in (*SHARED.values(), *EXPLORER.values()))
+    assert looks(explored).lstrip("\n") == held
+
+
+def templates(page: str) -> dict[str, Any]:
+    """Each block `page` holds empty for its scripts, by the name they ask for it with."""
+    return {
+        str(tag.get("data-block")): tag
+        for tag in markup.read(page).root.all()
+        if tag.name == "template"
+    }
+
+
+def test_the_explorers_scripts_ask_for_each_block_the_base_holds_empty_and_for_no_other(
+    explored: str,
+) -> None:
+    scripts = "".join(_read(file) for file in sorted((pd.CAPABILITY / "explorer").glob("?-*.js")))
+    asked = set(re.findall(r"\b(?:block|listing)\('([\w-]+)'", scripts))
+    assert asked and asked == templates(explored).keys()
 
 
 def test_every_page_holds_every_shared_look_the_bases_first_and_its_own_last() -> None:
@@ -301,3 +337,62 @@ def test_nothing_runs_off_the_side_and_a_finger_has_room_on_all_that_has_moved(
     of_the_blocks = "summary, a[class^='base-'], :is(a, label)[class^='picture-numbers-']"
     pressed = PRESSED if name in OWN else of_the_blocks
     assert amiss(shared, pages[name], window, pressed) == []
+
+
+@pytest.mark.parametrize(("asked", "scrolls"), [("no-preference", "smooth"), ("reduce", "auto")])
+def test_a_page_scrolls_smoothly_only_where_the_persons_system_asks_for_no_less_motion(
+    shared: Any, monkeypatch: pytest.MonkeyPatch, asked: str, scrolls: str
+) -> None:
+    monkeypatch.setitem(pd.LIB["browser"].READER, "prefers-reduced-motion", asked)
+    page = shared.open(page_base.shows("Bicycles", [], [], ""))
+    how = "() => getComputedStyle(document.documentElement).scrollBehavior"
+    assert page.ask(how) == scrolls
+
+
+#: Each class on what the page holds, its frames' own pages left out, a list for each piece.
+NAMES = "() => [...document.querySelectorAll('[class]')].map(each => [...each.classList])"
+
+
+@pytest.mark.parametrize("window", WINDOWS.values(), ids=WINDOWS)
+def test_the_explorer_works_on_a_phone_on_each_kind_of_thing_it_shows(
+    explored: str, shared: Any, window: Any
+) -> None:
+    page = shared.open(explored, (window.width, window.height))
+    shown = Shown(page, window)
+    found = {}
+    for kind, at in EXPLORED.items():
+        goes(page, at)
+        found[kind] = amiss_in(shown, window)
+        for names in shown.ask(NAMES):
+            assert len({owner(name, "") for name in names}) == 1, (kind, names)
+    assert {kind: faults for kind, faults in found.items() if faults} == {}
+    assert page.messages == []
+
+
+def test_a_word_that_looks_like_a_place_in_a_block_stays_a_word(
+    shared: Any, tmp_path: Path
+) -> None:
+    """And one that looks like markup, wherever a person's words go into a block."""
+    page = shared.open(explorer(tmp_path, "{held} <b>{words}</b>"))
+    for kind in ("element", "view", "request"):
+        goes(page, EXPLORED[kind])
+        assert "{held} <b>{words}</b>" in page.ask("() => document.querySelector('main').innerText")
+    assert page.messages == []
+
+
+@pytest.mark.parametrize("given", ["{}", "{ words: undefined }"], ids=["none", "undefined"])
+def test_a_block_whose_place_is_given_nothing_is_an_error(shared: Any, given: str) -> None:
+    asks = f"""
+try {{ block('note', {given}); }} catch (error) {{ document.body.dataset.said = error.message; }}
+"""
+    script = _read(pd.CAPABILITY / "explorer/1-dom.js") + asks
+    page = shared.open(page_base.works("Bicycles", "", script, ""))
+    assert page.ask("() => document.body.dataset.said") == "the block note is given no words"
+
+
+def test_a_page_of_the_explorer_holds_no_empty_paragraph(explored: str, shared: Any) -> None:
+    page = shared.open(explored)
+    empty = "() => [...document.querySelectorAll('main p')].filter(e => !e.textContent).length"
+    for kind, at in EXPLORED.items():
+        goes(page, at)
+        assert page.ask(empty) == 0, kind

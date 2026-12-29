@@ -1,6 +1,7 @@
-"""The sketch explorer's page, one HTML file that loads nothing: the document it shows, with the
-look and the scripts of the capability's `explorer/` folder, which work nothing out that the
-document could say. It is held to the policy of a saved sketch's page (product-development DEC-007
+"""The sketch explorer's page, the one page that works on the base every page stands on (ADR-128
+points 2 and 3): the document it shows, with the look and the scripts of the capability's
+`explorer/` folder, which work nothing out that the document could say, and write no block of the
+base's themselves. It is held to the policy of a saved sketch's page (product-development DEC-007
 point 1), and each sketch and view on it to that and a frame of its own. Every word of the product's
 reaches the page as data, which its script writes as text and never as markup."""
 
@@ -10,25 +11,17 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from _lib import explorer_parts, sketch_page
+from _lib import explorer_parts, page_base
 
 
 def of(document: Mapping[str, Any]) -> str:
     """The page that shows `document`."""
     # No tag can open or close inside the page's own script element.
     held = json.dumps(document, ensure_ascii=False).replace("<", "\\u003c")
-    look, body, script = (
-        explorer_parts.text("page.css"),
-        explorer_parts.text("body.html"),
+    data = f'<script type="application/json" data-document>{held}</script>'
+    return page_base.works(
+        "Sketch explorer",
+        explorer_parts.text("body.html") + data,
         explorer_parts.scripts(),
-    )
-    return (
-        '<!DOCTYPE html>\n<html lang="en">\n<head>\n'
-        f'<meta http-equiv="Content-Security-Policy" content="{sketch_page.POLICY}">\n'
-        '<meta charset="utf-8">\n'
-        '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
-        f"<title>Sketch explorer</title>\n<style>\n{look}</style>\n</head>\n"
-        f"<body>\n{body}"
-        f'<script type="application/json" data-document>{held}</script>\n'
-        f"<script>\n(() => {{\n'use strict';\n{script}}})();\n</script>\n</body>\n</html>\n"
+        explorer_parts.text("page.css"),
     )

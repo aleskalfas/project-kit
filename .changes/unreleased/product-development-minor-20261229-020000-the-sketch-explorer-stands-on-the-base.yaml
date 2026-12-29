@@ -1,0 +1,20 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  The sketch explorer, the page `pkit product explore` builds, now stands on
+  the base the other pages for you share (#4223, ADR-128), and a real browser
+  holds it to a phone's window, upright and sideways. Every word on it stays.
+  Its text and its headings are larger, so a little less fits on a screen, its
+  title is a little smaller, links within sentences are underlined, and its
+  colours shift slightly. On a phone, all a finger taps on it is now 44 pixels
+  high and wide: the names of the overviews, the buttons for a view's states,
+  the search box, what is folded away and each line of its lists. In a window
+  narrower than 900 pixels, the search box and the list of everything are
+  folded away under one line above the page, "Find by name, or pick from the
+  list", which opens them and closes again once you pick a thing. Words before
+  and after a change stand one under the other there. Sketches and kept
+  drawings show as before. On the pages that only show, a link within the page
+  no longer scrolls smoothly where your system asks for less motion. Build a
+  page again to see it so.
