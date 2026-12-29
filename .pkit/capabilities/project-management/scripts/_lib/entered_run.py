@@ -13,6 +13,7 @@ runs: it is said, and the entry counts as it last stood, or by its lock.
 
 from __future__ import annotations
 
+import functools
 import os
 import sys
 import threading
@@ -21,7 +22,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import TracebackType
 
-from _lib import processes, register_files
+from _lib import agent_runs, processes, register_files
 from _lib import register_entries as entries
 
 
@@ -55,6 +56,10 @@ class EnteredRun:
     @property
     def slots(self) -> int:
         return self._entry.slots
+
+    def part(self, what: str) -> agent_runs.Entry:
+        """This entry, as the run command of ``what``, a reviewer or a fixer, reaches it."""
+        return agent_runs.Entry(self.lock, functools.partial(self.started, what), self.ended)
 
     def started(self, what: str, pid: int) -> None:
         """Name the run command ``pid``, which runs ``what``, in the entry."""

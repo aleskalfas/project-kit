@@ -129,6 +129,14 @@ Where reviewers work:
   A seat's clone is one whose runtime folder names a seat, and never a linked
   worktree; elsewhere, reviewers work in the project's root, as above.
 
+The agent's call (DEC-082 point 7, `_lib.agent_call`):
+  Where a session of the project's harness runs the command, the review is held to the
+  pace that binds in this clone. It takes the slots free when it starts, no more than
+  `--parallel` and its reviewers, enters itself in the register of the clone's runs, and
+  runs its other reviewers in turn within them. Where no slot is free, no reviewer runs.
+  With `--helper <entry>`, it runs within the share of the helper that calls it. A
+  person's own run is held to nothing and entered nowhere.
+
 Exit codes:
   0  every required reviewer invoked + comment posted, or skipped as fresh;
      or the PR requires no local reviewer
@@ -151,6 +159,8 @@ Exit codes:
      the branch, resolve the clash, push and run it again (DEC-090 point 3)
   6  the change clashes a third time, after two merges of the base that each
      resolved a clash, so no reviewer ran: ask the person (DEC-090 point 8)
+  7  on the agent's call, no slot is free, so no reviewer ran: run it again once
+     one is (DEC-082 point 7)
 
 Clashes between changes ([project-management:DEC-090-clashes-caught-before-review]):
   Before any reviewer runs, where one would, the change is tested on its base and
@@ -166,6 +176,7 @@ Clashes between changes ([project-management:DEC-090-clashes-caught-before-revie
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -180,6 +191,7 @@ from ruamel.yaml import YAML
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import (
+    agent_call,
     agent_runs,
     bootstrap_gate,
     change_base,
@@ -193,10 +205,12 @@ from _lib import (
     reviewer_readings,
     session_guard,
     settled_readings,
+    state_issues,
 )
 from _lib.agent_verdicts import PATH_LOCAL, gate_candidates, is_incomplete, stamp_verdict
 from _lib.audit import short_sha
 from _lib.author_delta import author_delta, base_kept
+from _lib.entered_run import EnteredRun
 from _lib.escaped_output import escaping
 from _lib.gh import gh_get_issue, gh_run, load_adopter_config
 from _lib.membership import (
@@ -417,6 +431,9 @@ class ReviewRun:
     #: What the test of the change on its base and the changes ahead of it found
     #: before the reviewers ran (DEC-090 point 3); None where it was not made.
     clash: clashes.Outcome | None = None
+    #: Why no slot was free for a review on the agent's call, so no reviewer ran
+    #: (DEC-082 point 7); empty otherwise.
+    no_slot: str = ""
 
 
 #: The exits of a review a clash stops before any reviewer runs (DEC-090 points 3
@@ -424,6 +441,8 @@ class ReviewRun:
 EXIT_HELD = 4
 EXIT_BASE_CLASH = 5
 EXIT_CLASHED_TWICE = 6
+#: The exit of a review on the agent's call that finds no slot free.
+EXIT_NO_SLOT = 7
 _CLASH_EXITS = {
     clashes.HELD: EXIT_HELD,
     clashes.BASE: EXIT_BASE_CLASH,
@@ -540,6 +559,7 @@ def review(
         "change ahead goes ahead of it, and a change stopped on a third clash goes on. "
         "Posted on the PR as an audit comment.",
     )
+    agent_call.add_argument(parser)
     session_guard.add_override_argument(parser)
     args = parser.parse_args(argv)
     if branch_reading is not None and branch_reading.issue != args.issue_number:
@@ -828,6 +848,27 @@ def review(
             )
 
     readings = reviewer_readings.planned(to_run, settled.taken)
+    entered: EnteredRun | None = None
+    if readings:
+        try:
+            entered = agent_call.enter_review(
+                capability_root,
+                f"the review of #{args.issue_number}",
+                reviewers=len(readings),
+                cap=parallel,
+                helper=args.helper,
+                login=invoker.github_login,
+                login_cause=invoker.unresolved_cause,
+                gh=state_issues.runner(config),
+            )
+        except agent_call.NotStarted as why:
+            for name in to_run:
+                blocks[name].say(f"  [{name}] not run — {why}.", file=sys.stderr)
+            if why.full:
+                run.no_slot = str(why)
+            else:
+                run.reason = str(why)
+            to_run, readings = [], []
     said = {reading: _Block() for reading in readings}
 
     def review_one(reading: reviewer_readings.Reading) -> tuple[str | None, str]:
@@ -850,16 +891,23 @@ def review(
                 issue=args.issue_number,
                 base_read=base_read,
                 own_brief=reading.own_brief,
+                entry=entered.part(reading.reviewer) if entered is not None else None,
             )
         except Exception as exc:
             said[reading].say(f"  [{reading.reviewer}] invocation error: {exc}", file=sys.stderr)
             return None, ""
+        finally:
+            if entered is not None:
+                entered.done()
 
     results: dict[str, joined_verdict.Joined] = {}
     if to_run:
         shown = short_sha(reviewed) if reviewed else "a head that could not be read"
         print(f"  reviewing {shown}: {reviewer_readings.listed(to_run, settled.taken)}", flush=True)
-        results = _joined(_run_at_once(readings, parallel, review_one), said, blocks)
+        cap = entered.slots if entered is not None else parallel
+        with entered if entered is not None else contextlib.nullcontext():
+            outcomes = _run_at_once(readings, cap, review_one)
+        results = _joined(outcomes, said, blocks)
 
     # After the reviews, the head is read again: a verdict is posted against
     # the head its reviewer saw either way, and the native review only while
@@ -927,6 +975,8 @@ def review(
         run.exit_code = 2
     elif run.clash is not None and run.clash.stops:
         run.exit_code = _CLASH_EXITS[run.clash.kind]
+    elif run.no_slot:
+        run.exit_code = EXIT_NO_SLOT
     elif failures > 0 or run.moved_to is not None:
         run.exit_code = 3
     return run
@@ -1097,6 +1147,7 @@ def _invoke_agent(
     issue: int | None = None,
     base_read: change_base.BaseRead | None = None,
     own_brief: str = "",
+    entry: agent_runs.Entry | None = None,
 ) -> tuple[str | None, str]:
     """Run a reviewer agent against the PR diff.
 
@@ -1136,6 +1187,9 @@ def _invoke_agent(
     (`reviewer_readings.Reading.own_brief`); "" for a reviewer's only reading with no
     focus.
 
+    `entry` is the review's in the register of the clone's runs, None for a person's
+    review, which is entered nowhere.
+
     `say` writes each line this reports, as `print` does (its default):
     `review-pr` passes the reviewer's block, so that the lines of reviewers
     run at once do not interleave (#1594). It is called from the thread the
@@ -1160,11 +1214,11 @@ def _invoke_agent(
 
     if clone is None:
         run = agent_runs.run_agent(
-            name, prompt, folder=folder, limit_seconds=timeout, effort=effort
+            name, prompt, folder=folder, limit_seconds=timeout, effort=effort, entry=entry
         )
     else:
         run = agent_runs.run_in_review_clone(
-            name, prompt, clone=clone, limit_seconds=timeout, effort=effort
+            name, prompt, clone=clone, limit_seconds=timeout, effort=effort, entry=entry
         )
     if run.ending == agent_runs.REFUSED:
         say(f"  [{name}] invocation refused: {run.reason}", file=sys.stderr)

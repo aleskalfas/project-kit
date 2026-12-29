@@ -31,10 +31,11 @@ Usage:
 
 Exit codes:
   0  entered: its name is on standard output
-  1  refused: membership, or a seat that cannot be confirmed
+  1  refused: membership, a seat that cannot be confirmed, or a register that cannot be
+     read or written
   2  usage error: the capability is not found or not bootstrapped, or the arguments
   3  not entered: no session of the project's harness runs this command
-  4  not entered: fewer slots are free than the share, or the register cannot be read
+  4  not entered: fewer slots are free than the share
 """
 
 from __future__ import annotations
@@ -48,6 +49,7 @@ from typing import Any
 _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE))
 from _lib import (
+    agent_call,
     backbone,
     bootstrap_gate,
     clone_pace,
@@ -168,6 +170,8 @@ def enter(
     except instance_claims.Unconfirmed as exc:
         _say(f"[refused] {VERB}: {exc} Nothing was entered.")
         return 1
+    for warning in agent_call.pace_warnings(binding):
+        _say(f"warn: {warning}")
     folder = register.folder_of(capability_root)
     pace = binding.pace.slots
     try:
@@ -182,8 +186,8 @@ def enter(
         _say(*register_lines.apart(full.count, folder))
         return NOT_FREE
     except register_files.Unsafe as exc:
-        _say(f"[not entered] {VERB}: the register of this clone's runs cannot be read: {exc}.")
-        return NOT_FREE
+        _say(f"[refused] {VERB}: the register of this clone's runs cannot be read: {exc}.")
+        return 1
     _say(*register_lines.apart(count, folder))
     print(entry.name)
     _say(

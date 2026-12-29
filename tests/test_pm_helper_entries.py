@@ -48,6 +48,7 @@ def _enter(
     share: int = 1,
     called: str = "the helper",
     seats: list[dict] | None = None,
+    ceiling: str = "3",
 ) -> int:
     return ENTER.enter(
         root,
@@ -56,7 +57,7 @@ def _enter(
         login="me",
         gh=FakeRepo(),
         run=backbone,
-        git=paces._git("subagents: 3\n", seats),
+        git=paces._git(f"subagents: {ceiling}\n", seats),
         versions=paces.VERSIONS,
     )
 
@@ -94,6 +95,14 @@ def test_a_share_past_the_free_slots_is_refused(
     assert printed.out == ""
     assert "pace 3, the ceiling: 2 of 3 slots taken, 1 free" in printed.err
     assert _enter(desk, backbone, share=1) == 0
+
+
+def test_a_ceiling_that_does_not_read_gives_one_slot_and_says_why(
+    desk: Path, backbone: Backbone, capsys: Any
+) -> None:
+    assert _enter(desk, backbone, share=2, ceiling="none") == ENTER.NOT_FREE
+    assert "warn: `subagents` does not read" in capsys.readouterr().err
+    assert _enter(desk, backbone, share=1, ceiling="none") == 0
 
 
 def test_no_helper_is_entered_where_no_session_is_found(
