@@ -286,7 +286,7 @@ def read_by_place(names: Sequence[str], modules: Sequence[ModuleType]) -> dict[s
 def test_the_move_writes_each_path_anew_where_a_document_names_it(moved: Path) -> None:
     """Each document names every file of the shared code by where it now lies."""
     lib = f"{pdm.LIB}/"
-    sketcher = _text(moved / ".claude/agents/product-sketcher.md")
+    sketcher = _text(moved / pdm.CAPABILITY / "agents/product-sketcher.md")
     assert f"- {lib}sketches/checks/limits.yaml\n" in sketcher
     assert "sketching/" not in sketcher
     kinds = _text(moved / "tech-docs/pkit/fillers/pkit/good-practice/kinds.yaml")

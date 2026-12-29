@@ -24,12 +24,13 @@ import pytest
 from PIL import Image, ImageCms
 from PIL.PngImagePlugin import PngInfo
 
-from tests.in_process import CAPABILITIES, REPO, load
+from tests.in_process import CAPABILITIES, REPO
+from tests.product_development_library import load_named
 from tests.product_development_site import imaging_library
 
 __all__ = ["imaging_library"]
 
-redrawing, picture_limits = load("product-development", "redrawing", "picture_limits")
+redrawing, picture_limits = load_named("redrawing", "picture_limits")
 
 PROGRAM = CAPABILITIES / "product-development" / "pictures" / "redraw.py"
 LIMITS = picture_limits.read()

@@ -15,12 +15,12 @@ from typing import Any
 
 import pytest
 
-from tests.in_process import load
+from tests.product_development_library import load_named
 from tests.product_development_site import PUBLIC, UNCERTIFIED, Web, certificate, no_proxy, web
 
 __all__ = ["certificate", "web"]
 
-(fetching,) = load("product-development", "fetching")
+(fetching,) = load_named("fetching")
 
 FILE = "https://cafe.example/lever.txt"
 

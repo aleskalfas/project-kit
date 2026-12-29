@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 
-from tests.in_process import load
+from tests.product_development_library import load_named
 
-page_pictures, web_address = load("product-development", "page_pictures", "web_address")
+page_pictures, web_address = load_named("page_pictures", "web_address")
 
 PAGE = "https://cafe.example/machines/old.html"
 

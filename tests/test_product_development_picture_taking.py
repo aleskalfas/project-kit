@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from tests.in_process import load
+from tests.product_development_library import load_named
 from tests.product_development_site import (
     PUBLIC,
     Web,
@@ -29,8 +29,8 @@ __all__ = ["certificate", "imaging_library", "web"]
 
 pytestmark = pytest.mark.process("a picture is taken by the library's own process, whole path held")
 
-taking, fetching, redrawing, picture_limits = load(
-    "product-development", "picture_taking", "fetching", "redrawing", "picture_limits"
+taking, fetching, redrawing, picture_limits = load_named(
+    "picture_taking", "fetching", "redrawing", "picture_limits"
 )
 
 PAGE = "https://cafe.example/machines/old.html"

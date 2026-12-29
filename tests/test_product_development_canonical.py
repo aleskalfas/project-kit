@@ -11,11 +11,9 @@ import math
 
 import pytest
 
-from tests.in_process import load
+from tests.product_development_library import load_named
 
-(canonical, fingerprint, reading) = load(
-    "product-development", "canonical", "fingerprint", "reading"
-)
+(canonical, fingerprint, reading) = load_named("canonical", "fingerprint", "reading")
 
 
 def test_the_rfc_8785_example_gives_its_canonical_text() -> None:

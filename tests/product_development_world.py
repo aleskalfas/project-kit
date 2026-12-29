@@ -27,7 +27,8 @@ import pytest
 from ruamel.yaml import YAML
 
 from tests import adopter_repo
-from tests.in_process import CAPABILITIES, load, route_pkit
+from tests.in_process import CAPABILITIES, route_pkit
+from tests.product_development_library import load_named
 
 CAPABILITY = CAPABILITIES / "product-development"
 
@@ -136,7 +137,7 @@ COMMANDS = (
     "view_take_up",
 )
 
-_LOADED = load("product-development", *LIB_NAMES, *(f"{name}.py" for name in COMMANDS))
+_LOADED = load_named(*LIB_NAMES, *(f"{name}.py" for name in COMMANDS))
 LIB: dict[str, ModuleType] = dict(zip(LIB_NAMES, _LOADED[: len(LIB_NAMES)], strict=True))
 SCRIPT: dict[str, ModuleType] = dict(zip(COMMANDS, _LOADED[len(LIB_NAMES) :], strict=True))
 

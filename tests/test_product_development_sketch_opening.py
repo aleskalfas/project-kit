@@ -14,8 +14,9 @@ from typing import Any
 import pytest
 
 from tests import product_development_world as pd
-from tests.in_process import load, run_main
+from tests.in_process import run_main
 from tests.product_development_browser import logged, stand_in
+from tests.product_development_library import load_named
 from tests.product_development_world import World
 from tests.test_product_development_browser import SANDBOX_WORDS
 from tests.test_product_development_sketch_check import (
@@ -158,7 +159,7 @@ def test_validation_starts_no_browser(
     here: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """`pkit validate` runs the capability's check, `check.py`, whatever a sketcher left."""
-    its_browser, check_script = load("product-development", "browser", "check.py")
+    its_browser, check_script = load_named("browser", "check.py")
     program = stand_in(tmp_path / "stand-in")
     known = its_browser.Known("Stand-in", {sys.platform: (str(program),)}, ())
     monkeypatch.setattr(its_browser, "KNOWN", (known,))

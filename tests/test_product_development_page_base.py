@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 from tests import product_development_world as pd
-from tests.in_process import load
+from tests.product_development_library import load_named
 from tests.product_development_pages import (
     EXPLORED,
     PRESSED,
@@ -35,8 +35,8 @@ from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_explore import goes
 from tests.test_product_development_sketch_page_sizes import Shown
 
-page_base, sketch_page, stylesheet, view_names, markup = load(
-    "product-development", "page_base", "sketch_page", "stylesheet", "sketch_view_names", "markup"
+page_base, sketch_page, stylesheet, view_names, markup = load_named(
+    "page_base", "sketch_page", "stylesheet", "sketch_view_names", "markup"
 )
 
 FOLDER = pd.CAPABILITY / "pages"
