@@ -1,7 +1,7 @@
 """The frame of a field picture's card, on each page that shows the picture large (DEC-010 point 6;
-DEC-012 point 6): its title, the picture with the numbers of its things (`picture_numbers`) or why
-it is not shown, any warning, and what the page says of it. Its look is
-`pages/blocks/picture_frame.css`."""
+DEC-012 point 6): its title, the picture with the numbers of its things (`picture_numbers`), or why
+it has none (`picture_unnumbered`) or is not shown, any warning, and what the page says of it. Its
+look is `pages/blocks/picture_frame.css`."""
 
 from __future__ import annotations
 
@@ -17,14 +17,16 @@ def of(
     said: str,
     *,
     level: int,
+    unnumbered: str,
     under: str = "",
     opens: str = "",
     beneath: str = "",
 ) -> str:
     """The card of `picture`, None where no record holds it, which `anchor` names on the page: its
     `title` as a heading of the `level`, with the markup `under` that, and all that is `said` of it.
-    Without numbers the picture leads to the address it `opens`, where that is given. What stands
-    `beneath` it is left out with a picture that is not shown."""
+    Without numbers the picture leads to the address it `opens`, where that is given. What is
+    `unnumbered` says why it has none, empty where nothing is to be said. That and what stands
+    `beneath` the picture are left out with one that is not shown."""
     waits = (
         f'<div class="picture-frame-waits">{page_base.notice(line(picture.waits), page_base.WARN)}'
         "</div>"
@@ -34,7 +36,7 @@ def of(
     return page_base.box(
         '<div class="picture-frame"><header class="picture-frame-head">'
         f'<h{level} class="picture-frame-title" dir="auto">{text(title)}</h{level}>'
-        f"{under}{waits}</header>\n{_figure(anchor, picture, opens, beneath)}\n"
+        f"{under}{waits}</header>\n{_figure(anchor, picture, opens, _why(unnumbered) + beneath)}\n"
         f'<div class="picture-frame-said">{said}</div></div>',
         tag="article",
         anchor=anchor,
@@ -44,6 +46,12 @@ def of(
 def why_not_shown(picture: Kept | None) -> str:
     """Why there is no picture to show."""
     return "no record holds it" if picture is None else picture.missing or ""
+
+
+def _why(unnumbered: str) -> str:
+    if not unnumbered:
+        return ""
+    return f'<div class="picture-frame-unnumbered">{page_base.note(text(unnumbered))}</div>'
 
 
 def _figure(anchor: str, picture: Kept | None, opens: str, beneath: str) -> str:

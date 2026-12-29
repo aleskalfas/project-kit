@@ -54,15 +54,15 @@ def of(
     kept: Sequence[Kept],
     pages: Mapping[str, str],
     at_places: Mapping[str, Sequence[AtPlace]],
+    unnumbered: Mapping[str, str],
     folder: str,
 ) -> str:
     """The page, to lie in `folder`, of the pictures of the report `note`: those it has `kept`, and
     those it links, each by its page, whose address `pages` gives by the slug the report names it
-    by. `at_places` holds the used things of field places a picture shows, by its id."""
-    shown = {
-        each.code: at_places.get(ids.picture_id(str(note.get("id")), each.code), ())
-        for each in kept
-    }
+    by. `at_places` holds the used things of field places a picture shows, and `unnumbered` why it
+    has no numbers, where that is to be said, each by its id."""
+    named = {each.code: ids.picture_id(str(note.get("id")), each.code) for each in kept}
+    shown = {code: at_places.get(picture_id, ()) for code, picture_id in named.items()}
     question = text(note.get("question"))
     header = [
         page_base.note(
@@ -82,7 +82,13 @@ def of(
             "</ul>",
             '<div class="pictures-cards">',
             *(
-                picture_card.card(each, folder, _told(note, each, pages), shown[each.code])
+                picture_card.card(
+                    each,
+                    folder,
+                    _told(note, each, pages),
+                    shown[each.code],
+                    unnumbered.get(named[each.code], ""),
+                )
                 for each in kept
             ),
             "</div>",

@@ -48,11 +48,12 @@ def of(
     places: Sequence[FieldPlace],
     comparison: Comparison,
     kept: Mapping[str, Kept],
+    unnumbered: Mapping[str, str],
     on: date,
 ) -> str:
     """The page of the field `places` of `product`, as they stand on the day `on`, with the
-    `comparison` of what they hold across its models, and what is `kept` of the pictures they show,
-    by their ids."""
+    `comparison` of what they hold across its models, what is `kept` of the pictures they show, and
+    why one is `unnumbered`, where that is to be said, both by their ids."""
     in_use = _in_use(places)
     names = {place.id: place.name for place in in_use} | {
         thing.id: thing.name for place in in_use for thing in place.in_use
@@ -76,7 +77,7 @@ def of(
             f"{place_section.section(place, names, pictures, at_cards)}\n{_BACK}"
             for place in in_use
         ),
-        *_pictures(list(pictures.values())),
+        *_pictures(list(pictures.values()), unnumbered),
         *_set_aside(places, names),
     ]
     looks = page_base.look("pages/places.css") + comparison_views.style(comparison)
@@ -103,10 +104,12 @@ def _listed(places: Sequence[FieldPlace], pictures: int) -> str:
     return f'<nav id="places" aria-label="The places"><ul class="places-jump">{led}</ul></nav>'
 
 
-def _pictures(pictures: Sequence[place_pictures.Placed]) -> list[str]:
+def _pictures(
+    pictures: Sequence[place_pictures.Placed], unnumbered: Mapping[str, str]
+) -> list[str]:
     if not pictures:
         return []
-    cards = "\n".join(place_pictures.card(each) for each in pictures)
+    cards = "\n".join(place_pictures.card(each, unnumbered.get(each.id, "")) for each in pictures)
     return [
         '<section class="places-section" id="pictures">\n<header class="places-section-head">'
         f'<h2>The pictures</h2></header>\n<div class="places-cards">{cards}</div>\n</section>',

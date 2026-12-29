@@ -74,9 +74,12 @@ def small(picture: Kept) -> str:
     )
 
 
-def card(picture: Kept, folder: str, told: Sequence[str], shown: Sequence[AtPlace]) -> str:
+def card(
+    picture: Kept, folder: str, told: Sequence[str], shown: Sequence[AtPlace], unnumbered: str
+) -> str:
     """The card of `picture` on a page that lies in `folder`; the report's sentences that cite its
-    page are `told`, and the used things of field places it shows are `shown`."""
+    page are `told`, the used things of field places it shows are `shown`, and what is `unnumbered`
+    says why it has no numbers, empty where nothing is to be said."""
     by = "named from what an agent saw" if picture.seen else "named from its page's words"
     named = "named by the agent that looked" if picture.title else by
     under = (
@@ -98,6 +101,7 @@ def card(picture: Kept, folder: str, told: Sequence[str], shown: Sequence[AtPlac
         _name(picture),
         said,
         level=2,
+        unnumbered=unnumbered,
         under=under,
         opens=way,
         beneath=page_base.way(way, f"Open {picture.code} alone, in its full size"),
