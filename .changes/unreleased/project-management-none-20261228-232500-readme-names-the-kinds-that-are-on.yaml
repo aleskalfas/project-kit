@@ -1,0 +1,6 @@
+component: project-management
+kind: none
+body: >
+  The README says that a landing's cleanup takes the kinds of removal that
+  are on for the project, as the backbone's change of the same release has
+  them (#4201). The landing commands are unchanged.
