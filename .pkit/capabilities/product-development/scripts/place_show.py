@@ -35,6 +35,7 @@ from _lib import (
     kept_pictures,
     part_pictures,
     person_page,
+    picture_unnumbered,
     places_page,
     record_lines,
 )
@@ -75,7 +76,8 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     kept = kept_pictures.named(ctx.root, found.held, named)
     models = field_models.of_product(ctx.root, found.held, product)
     comparison = field_comparison.of(found.held, models, places)
-    page = places_page.of(product, places, comparison, kept, ctx.on)
+    unnumbered = picture_unnumbered.why(found.held, kept)
+    page = places_page.of(product, places, comparison, kept, unnumbered, ctx.on)
     rel = person_page.write(ctx.root, field_places.WORKSPACE, product, page)
     ctx.say(f"Built the page of the field places of `{product}`, as they now stand: `{rel}`.")
     for each in named:
