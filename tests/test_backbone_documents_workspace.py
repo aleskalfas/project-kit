@@ -20,6 +20,7 @@ from project_kit import merged_heads
 from project_kit import workspace_cleanup as cleanup
 from project_kit import workspace_usage as usage
 from project_kit import worktree_parking as parking
+from project_kit.rebuilt_folders import Cleared
 from tests.adopter_repo import GitRepo
 from tests.backbone_documents import JSON_OPTION, document_of, invoke
 from tests.document_contracts import Contract, Form, check
@@ -161,6 +162,11 @@ CLEAN = Contract(
                 "armed[]": "str",
                 "removed": "list",
                 "removed[]": "object",
+                "cleared": "list",
+                "cleared[]": "object",
+                "cleared[].item": "str",
+                "cleared[].size": "int",
+                "cleared[].why": "str",
                 "removed_parked": "list",
                 "removed_parked[]": "str",
                 "kept": "list",
@@ -255,6 +261,7 @@ def _run() -> dict[str, Any]:
     return cleanup.Run(
         removed_worktrees=[gone],
         removed_entries=[cleanup.Removed("entry:./old.txt", True, size=2)],
+        cleared=[Cleared("wt-full", 5, "cache could not be deleted: permission denied")],
         removed_parked=["parked:wt-old@1"],
         kept=[kept],
         said=["stopped finished-worktrees in this clone"],

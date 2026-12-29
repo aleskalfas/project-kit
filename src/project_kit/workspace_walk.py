@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from project_kit import nested_repository
+from project_kit.cleanup_touches import Touch
 from project_kit.workspace import WORKSPACE_DIR
 
 #: The file whose presence at a folder entry's top keeps the entry (point 4).
@@ -93,6 +94,12 @@ def changed_at(info: os.stat_result) -> float:
     return max(info.st_mtime, info.st_ctime)
 
 
+def touched_at(rel: str, info: os.stat_result, own: Mapping[str, Touch]) -> float:
+    """When `rel` last changed, the cleanup's `own` changes aside."""
+    touch = own.get(rel)
+    return touch.before if touch is not None and touch.stands(info) else changed_at(info)
+
+
 def walk(
     top: Path,
     counted: Counted,
@@ -100,6 +107,7 @@ def walk(
     skip: Iterable[Path] = (),
     rebuilt_names: Mapping[str, Sequence[str]] | None = None,
     workspace: bool = False,
+    own: Mapping[str, Touch] | None = None,
 ) -> Walked:
     """Walk the folder `top`, following no link: its size, its latest change, the
     bytes held directly in each folder, the folders carrying a cache-directory tag,
@@ -108,18 +116,20 @@ def walk(
     the agent workspace's entries, each one's latest change.
 
     An empty `.git` file marks no checkout (ADR-127 point 2). `skip` names the
-    registered worktrees inside `top`, whose files are their own. A
+    registered worktrees inside `top`, whose files are their own, and `own` the changes the
+    cleanup itself made in folders of `top`, which count as none. A
     walk of a worktree skips its own `.git` file; `workspace` walks only its agent
     workspace, as the main checkout's is walked."""
     walked = Walked()
     skipped = {os.path.realpath(p) for p in skip}
     names = rebuilt_names or {}
+    own_changes = own or {}
     base = top / WORKSPACE_DIR if workspace else top
     try:
-        own = os.lstat(base)
+        base_info = os.lstat(base)
     except OSError:
         return walked
-    walked.latest = changed_at(own)
+    walked.latest = touched_at("", base_info, own_changes)
     stack: list[str] = [""]
     while stack:
         rel = stack.pop()
@@ -142,7 +152,7 @@ def walk(
                 walked.unreadable.append(child_rel)
                 _note_entry_unreadable(walked, child_rel, f"cannot be read: {exc.strerror or exc}")
                 continue
-            changed = changed_at(info)
+            changed = touched_at(child_rel, info, own_changes)
             walked.latest = max(walked.latest, changed)
             _note_entry(walked, child_rel, changed)
             if stat.S_ISDIR(info.st_mode):
