@@ -38,8 +38,9 @@ Pointer:
    `<capability>.<word>`, its owner is an agent the capability ships whose
    `owns` names it and no other agent of the capability's does, and its default
    query declares the query contract and no `reads`, while an adapter declares
-   none (ADR-088 point 1) — a contribution names `command` or `value` but not both,
-   documentation locations are
+   none (ADR-088 point 1) — an agent point says what COR-079 point 1 has one say,
+   and its default is a candidate (`agent_points.package_problems`) — a
+   contribution names `command` or `value` but not both, documentation locations are
    relative sub-paths, friction places lie inside a declared location or the
    project and held folders inside a declared location, the target of each
    derived link a place declares compiles as a regular expression (COR-050
@@ -132,6 +133,7 @@ from ruamel.yaml import YAML
 
 from project_kit import (
     agent_overlay_values,
+    agent_points,
     lifecycle_ownership,
     process_dependencies,
     process_journal,
@@ -614,6 +616,9 @@ def _repository_findings(
     connections = raw.get("connections")
     if isinstance(connections, Mapping):
         findings.extend(_connection_findings(connections, component_dir, leaves))
+        owner = _component_name(raw, expected_name, component_dir)
+        for pointer, message in agent_points.package_problems(raw, owner, component_dir):
+            _error(pointer, message)
 
     # The generated `depends-on` list against the process definitions it is
     # generated from (COR-053 point 4): whether or not the package declares a

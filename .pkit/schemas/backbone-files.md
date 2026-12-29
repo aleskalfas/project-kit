@@ -210,7 +210,10 @@ Its findings, of three severities ([the lifecycle reference, "How a data point r
   - an envelope at another version than its point's, reported under `versions`
   - a value the point's schema refuses
   - removals on a `single` point
-- **A warning:** a file under the prefix whose path names no point.
+  - an entry of the file that is no candidate, on a point whose entries are candidate agents ([the lifecycle reference](../lifecycle/manifest.md#a-point-whose-entries-are-candidate-agents))
+- **Warnings:**
+  - a file under the prefix whose path names no point
+  - on such a point, a `remove` of a name no filler gives
 - **A report:** a filler whose point no active provider defines. It is inert: its envelope is checked, and its value never read.
 
 ### `friction-answers.schema.json`

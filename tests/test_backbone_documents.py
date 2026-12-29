@@ -28,6 +28,7 @@ from typing import Any
 import click
 import pytest
 
+from project_kit import agent_points as ap
 from project_kit import answer_files as af
 from project_kit import connections as cx
 from project_kit import data_points as dp
@@ -50,6 +51,7 @@ from project_kit import slot_commands as sc
 from project_kit.cli import main
 from project_kit.config_at_commit import KeyAtCommit
 from project_kit.validators import Finding, Severity
+from tests import test_agent_points as agent_point_tests
 from tests import test_answer_files as answer_tests
 from tests import test_backbone_documents_account as account_documents
 from tests import test_backbone_documents_components as component_documents
@@ -489,6 +491,65 @@ def test_the_numbering_check_document_holds_its_contract(
 
 # --- `pkit connections resolve --json` ----------------------------------------------------
 
+#: What an agent point says beside its value (`agent_points.as_document`), by key:
+#: `pkit connections resolve` carries it under `agent_point`, and `pkit agents
+#: candidates` beside the category.
+AGENT_POINT_KEYS: Mapping[str, str] = {
+    "category": "str",
+    "project_file": "object",
+    "project_file.path": "str",
+    "project_file.present": "bool",
+    "project_file.readable": "bool",
+    "project_file.version": "int|null",
+    "project_file.why": "str",
+    "candidates": "list",
+    "candidates[]": "object",
+    "candidates[].name": "str",
+    "candidates[].filler": "str",
+    "candidates[].place": "str",
+    "candidates[].version": "int",
+    "candidates[].promise": ANY,
+    "refused": "list",
+    "refused[]": "object",
+    "refused[].name": "str|null",
+    "refused[].filler": "str",
+    "refused[].reason": "str",
+    "refused[].why": "str",
+    "suppressed": "list",
+    "suppressed[]": "object",
+    "suppressed[].name": "str",
+    "suppressed[].reason": "str",
+    "names": "list",
+    "names[]": "object",
+    "names[].name": "str",
+    "names[].givers": "list",
+    "names[].givers[]": "str",
+    "names[].by_project": "bool",
+    "inert": "list",
+    "inert[]": "object",
+    "inert[].filler": "str",
+    "inert[].why": "str",
+    "inert[].names_read": "bool",
+    "default": "str|null",
+    "only_candidate": "str|null",
+}
+
+#: Why an entry of an agent point is no candidate.
+NO_CANDIDATE = frozenset(
+    {
+        "suppressed",
+        "version",
+        "malformed",
+        "place",
+        "no-promise",
+        "no-definition",
+        "inert-filler",
+        "project-file",
+        "collision",
+        "point-unresolved",
+    }
+)
+
 DATA_POINT = Contract(
     name="pkit connections resolve --json",
     version=1,
@@ -542,6 +603,8 @@ DATA_POINT = Contract(
                 "fillers[].reads[].ref": "str|null",
                 "fillers[].reads[].commit": "str|null",
                 "fillers[].reads[].shallow": "bool",
+                "agent_point": "object|null",
+                **{f"agent_point.{key}": types for key, types in AGENT_POINT_KEYS.items()},
             }
         ),
         "undefined": Form(
@@ -570,13 +633,15 @@ DATA_POINT = Contract(
                 "selection-needed",
                 "selection-unmatched",
                 "definer-defect",
+                "project-file-unreadable",
             }
         ),
+        "agent_point.refused[].reason": NO_CANDIDATE,
         "fillers[].source": frozenset({"project filler", "contribution", "default"}),
         "fillers[].state": frozenset({"taken", "inert", "passed over"}),
         "fillers[].reads[].state": frozenset({"history", "settled"}),
     },
-    payloads=frozenset({"value", "entries[].value"}),
+    payloads=frozenset({"value", "entries[].value", "agent_point.candidates[].promise"}),
 )
 
 _ADDRESS = "pkit::work-tracking:doc-check"
@@ -617,6 +682,22 @@ def _point(
         why="why",
         set_aside=(dp.SetAside("three", "it names no file"), dp.SetAside(None, "it has no id")),
         networked=networked,
+        agents=None if value is None else _agents(),
+    )
+
+
+def _agents() -> ap.AgentPoint:
+    """What an agent point says, holding every key."""
+    return ap.AgentPoint(
+        category="project-management.checker",
+        project_file=ap.ProjectFile("docs/pkit/fillers/a.yaml", present=True, version=1),
+        candidates=(ap.Candidate("one", "living-docs", "capability:living-docs", 1, {"any": 1}),),
+        refused=(ap.Refused(None, "notes", ap.NoCandidate.MALFORMED, "it has no id"),),
+        suppressed=(("two", "not wanted"),),
+        names=(ap.GivenName("one", ("living-docs",), by_project=False),),
+        inert=(ap.InertFiller("notes", "it targets version 1", names_read=True),),
+        default="one",
+        only_candidate=None,
     )
 
 
@@ -635,6 +716,51 @@ def test_the_data_point_document_holds_its_contract(make_adopter_repo: Any) -> N
             "fillers[].source": (source.value for source in dp.FillerSource),
             "fillers[].state": (state.value for state in dp.FillerState),
             "fillers[].reads[].state": ("history", "settled"),
+            "agent_point.refused[].reason": (reason.value for reason in ap.NoCandidate),
+        },
+    )
+
+
+# --- `pkit agents candidates --json` --------------------------------------------------------
+
+AGENT_CANDIDATES = Contract(
+    name="pkit agents candidates --json",
+    version=1,
+    forms={
+        "answer": Form(
+            keys={
+                "schema_version": "int",
+                "declared": "bool",
+                "capability": "str|null",
+                "point": "str|null",
+                "follows_point": "bool",
+                "version": "int|null",
+                "outcome": "str|null",
+                "why": "str",
+                **AGENT_POINT_KEYS,
+                "project_file": "object|null",
+            }
+        )
+    },
+    sets={
+        "outcome": DATA_POINT.sets["outcome"] - {"undefined"},
+        "refused[].reason": NO_CANDIDATE,
+    },
+    payloads=frozenset({"candidates[].promise"}),
+)
+
+
+def test_the_agent_candidates_document_holds_its_contract(make_adopter_repo: Any) -> None:
+    repo = make_adopter_repo()
+    undeclared = document_of(invoke("agents", "candidates", "product.sketcher", JSON_OPTION))
+    agent_point_tests.stage_every_key(repo)
+    printed = document_of(invoke("agents", "candidates", "product.sketcher", JSON_OPTION))
+    check(
+        AGENT_CANDIDATES,
+        {"answer": [undeclared, printed]},
+        enumerations={
+            "outcome": (o.value for o in dp.Outcome if o is not dp.Outcome.UNDEFINED),
+            "refused[].reason": (reason.value for reason in ap.NoCandidate),
         },
     )
 
@@ -2664,6 +2790,7 @@ PINNED_HERE: Mapping[str, tuple[Contract, ...]] = {
     "decisions check-landing": (CHECK_LANDING,),
     "decisions check-diff": (CHECK_DIFF,),
     "connections resolve": (DATA_POINT,),
+    "agents candidates": (AGENT_CANDIDATES,),
     "connections run": (ENTRY_RUN,),
     "friction since": (FRICTION_SINCE,),
     "friction move-plan": (FRICTION_MOVE_PLAN,),

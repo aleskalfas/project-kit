@@ -259,6 +259,10 @@ See [`manifest.md`, "How the wiring is resolved"](manifest.md#how-the-wiring-is-
 
 See [`manifest.md`, "How a data point resolves"](manifest.md#how-a-data-point-resolves), with its part "Reading one point from a script".
 
+#### A point whose entries are candidate agents
+
+See [`manifest.md`, "A point whose entries are candidate agents"](manifest.md#a-point-whose-entries-are-candidate-agents).
+
 #### A data point's question
 
 See [`manifest.md`, "A data point's question"](manifest.md#a-data-points-question).

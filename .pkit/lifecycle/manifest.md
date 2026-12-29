@@ -41,6 +41,7 @@ pkit:
         - src/project_kit/connections.py
         - src/project_kit/data_points.py
         - src/project_kit/slot_commands.py
+        - src/project_kit/agent_points.py
         - src/project_kit/point_questions.py
         - src/project_kit/capability_plans.py
         - src/project_kit/status.py
@@ -98,6 +99,10 @@ pkit:
         - "ADR-122#5"
         - "ADR-122#6"
         - ADR-121
+        - "COR-079#1"
+        - "COR-079#2"
+        - "COR-079#7"
+        - "ADR-124#1"
 ---
 
 # Manifest schema
@@ -310,7 +315,7 @@ The table lists every key `.pkit/schemas/backbone/package.schema.json` knows, wi
 | `runtime_ignore` | A list of unique relative paths or globs: runtime-local files to git-ignore, aggregated into the pkit-owned `.pkit/.gitignore` <!-- unanchored: names the file the step reads or writes, not its content -->. The tier that writes a runtime file declares its pattern, whoever owns the directory it lands in. The backbone, which has no `package.yaml`, declares its own through a core-level seam. The process journals are among them: the backbone's engine writes them, and the backbone ignores them unless the project commits them. While they are committed, the render leaves out a component entry declaring them and names it in a comment line. The entry is warned too ("Validation: the package schema"). An entry is a glob, or a mapping of `pattern`, the glob, and `cleanup`. The `cleanup` is `park`, `go` or `keep`. It says what the clone's cleanup does with the files the glob matches in a worktree it removes. The clone's cleanup parks them in the worktree's parked copy, lets them go, or keeps the worktree. A bare glob reads `park`, and the render reads only the glob. | COR-033 P7 |
 | `rebuilt` | A list of folders a tool rebuilds. Each is a mapping of `folder` and `holds`. The `folder` is a folder's name, wherever in a worktree it lies. The `holds` are the file-name globs of the only files it may hold. Only the clone's cleanup reads it, and lets such a folder go with a worktree it removes. A folder holding any other file is not taken as rebuilt. The `rebuilt` key renders no ignore line. A component that brings a language declares that ecosystem's folders here. It then needs the backbone that reads `rebuilt` (`requires_backbone: release` in its changeset). | — |
 | `connections.roles` | A list of unique qualified role names, `<publisher>::<role>`: the roles this component provides. Every point it defines sits under one of them. | COR-053 points 1 and 3 |
-| `connections.extension-points.accepts` | A mapping from point address, `<publisher>::<role>:<point>`, to a data point this component defines. `schema_version`, `schema` and `description` are all required. `schema` is its companion JSON Schema, relative to the component's `schemas/`, and must exist. `combination`, `default`, `inert`, `mandatory` and `question` are optional. `combination` is `single`, `union` or `additive`, and `single` when absent. `default` is `{value, participation}`, both required: the definer's own value, and `always` or `alone` (see "How a data point resolves"). `inert` is `fallback` or `fail`, and `fallback` when absent. `question` is a command reference naming the leaf of this component's `commands:` tree that asks the person about the point and records the answer. That leaf carries neither value of `query-contract`, since it writes ("A data point's question", below). `networked` is optional too: `{person-decision: true \| false}`, its key required. It says the point accepts commands that read over the network. Its key says whether the point's answer backs a gate a person's decision passes. Only a point whose schema of an entry marks an entry's command may carry it ("A command a data point's entry names", below). | COR-053 point 2. COR-052 points 1 to 3, 5 and 6. COR-061 (`question`). COR-077 (`networked`). |
+| `connections.extension-points.accepts` | A mapping from point address, `<publisher>::<role>:<point>`, to a data point this component defines. `schema_version`, `schema` and `description` are all required. `schema` is its companion JSON Schema, relative to the component's `schemas/`, and must exist. `combination`, `default`, `inert`, `mandatory` and `question` are optional. `combination` is `single`, `union` or `additive`, and `single` when absent. `default` is `{value, participation}`, both required: the definer's own value, and `always` or `alone` (see "How a data point resolves"). `inert` is `fallback` or `fail`, and `fallback` when absent. `question` is a command reference naming the leaf of this component's `commands:` tree that asks the person about the point and records the answer. That leaf carries neither value of `query-contract`, since it writes ("A data point's question", below). `networked` is optional too: `{person-decision: true \| false}`, its key required. It says the point accepts commands that read over the network. Its key says whether the point's answer backs a gate a person's decision passes. Only a point whose schema of an entry marks an entry's command may carry it ("A command a data point's entry names", below). `agent-category` is optional too. It says the point's entries are candidate agents. It names the overlay category that holds the one the project chose ("A point whose entries are candidate agents", below). | COR-053 point 2. COR-052 points 1 to 3, 5 and 6. COR-061 (`question`). COR-077 (`networked`). COR-079 (`agent-category`). |
 | `connections.extension-points.offers` | A mapping from point address to a process or event this component offers. `kind` (`process` or `event`), `schema_version` and `description` are all required. `kind: process` also requires `process`, the offered definition's id. `kind: event` also requires `command`, `schema` and `subject`. `command` is the emitting command. `schema` is the payload's companion under `schemas/`, and must exist. `subject` is the payload field naming the subject. | COR-053 point 2 and COR-036 |
 | `connections.extensions.contributes` | A list of contributions to another role's data point. `point`, an address, and `schema_version` are required. The data comes as `value`, written here, or as `command`, a command filler whose `commands:` leaf must declare `query-contract: true`. An entry holds one of the two, not both. `description` and `mandatory` are optional. | COR-053 point 3. COR-052 points 2 and 6. |
 | `connections.extensions.subscribes` | A list of subscriptions to another role's event: `point`, `schema_version` and `command` (the subscriber), all required, plus optional `description` and `mandatory`. | COR-053 points 2, 3 and 9 |
@@ -368,6 +373,7 @@ Two callers run the validation on the same code: `pkit validate`, as its **`pack
   - A kind the backbone resolves itself (`path`, `record`, `artefact`) is refused at its `friction.kinds` entry.
   - A contribution names `command` or `value`, not both.
   - A write category's key holds a dot, and its part before the dot is the capability's name. Its `owner` is an agent the capability ships, whose `owns` names the category, and no other agent of the capability names it there. Its `default-query` names a leaf that declares the query contract and no `reads`. The key on an adapter is refused.
+  - An agent point's category is named after the capability, holds the choice for one point and is no write category. The point is `union`, inert `fallback`, and its default is one candidate that takes part `always`. An entry another capability contributes is not checked here. Only the point's resolution knows that it reaches an agent point, so the `connections` member reports it ("A point whose entries are candidate agents").
   - `docs.locations` paths, `friction` places, held folders and surface entries, and `footprint` and `runtime_ignore` entries are relative sub-paths, with no absolute path and no `..`. Every command `script` path is relative.
   - A place's or held folder's `location` is a declared one. A held folder names one, holds no `**` and ends in no glob. A tree without the package schema gets these from this check.
   - An offered process point names a definition of the component, by its `id`. Its `schema_version` equals that definition's `interface.version` where the definition declares one. A difference is located at the point's `schema_version`, and names both values and both files (COR-053 point 5).
@@ -826,7 +832,7 @@ remove:                 # optional, union / additive: removal overrides, each wi
   - A `single` point has one answer and takes no removal.
   - A removal that matches no entry is reported as information.
 - **Entries have ids.** A `union` or `additive` point's value is a list of entries. Each entry is a string, its own id, or a mapping carrying a string `id`, and no id comes twice in one filler. The point's companion schema describes the whole list. The ids are the backbone's requirement on top of it, since merging is by id.
-- **Errors the project can fix.** Each of these is a validation error whatever the point's inert policy (COR-052 point 2), and such a file answers nothing:
+- **Errors the project can fix.** Each of these is a validation error whatever the point's inert policy (COR-052 point 2), and such a file answers nothing. An agent point reads more of it ("A point whose entries are candidate agents", below):
   - a file that does not parse
   - a malformed envelope
   - a file targeting another version of the point
@@ -1001,9 +1007,9 @@ A defect of the project's own filler is an error whatever the policy (above), an
 
 | Severity | Finding |
 |---|---|
-| error | a project filler that does not parse, a malformed envelope, a value its point's schema refuses, or a `remove` on a `single` point. Each entry of the project's that a resolution set aside, located at the entry ("A command a data point's entry names"). The envelope at another version is the `versions` member's `[project filler version]`. Two capabilities supplying one id to a `union` point, and any collision in an `additive` point. An inert filler of a `fail` point |
-| warning | an inert capability filler or default of a `fallback` point. An out-of-step contribution is the `versions` member's warning, not repeated. A file under the fillers prefix that names no point. A point whose companion schema cannot be applied, which does not resolve. A schema that marks the fields of an entry's command in a form the backbone does not read is one |
-| info | a removal override that matches no entry of the other fillers |
+| error | a project filler that does not parse, a malformed envelope, a value its point's schema refuses, or a `remove` on a `single` point. Each entry of the project's that a resolution set aside, located at the entry ("A command a data point's entry names"). The envelope at another version is the `versions` member's `[project filler version]`. Two capabilities supplying one id to a `union` point, and any collision in an `additive` point. An inert filler of a `fail` point. On an agent point, each entry of the project's that is no candidate, and a contribution that names a command |
+| warning | an inert capability filler or default of a `fallback` point. An out-of-step contribution is the `versions` member's warning, not repeated. A file under the fillers prefix that names no point. A point whose companion schema cannot be applied, which does not resolve. A schema that marks the fields of an entry's command in a form the backbone does not read is one. On an agent point, each entry of a capability's or the default's that is no candidate, and a suppression of a name no filler gives |
+| info | a removal override that matches no entry of the other fillers, on any point but an agent point |
 | report | a project filler whose point no active provider defines: inert, its envelope checked, its value not read |
 
 Each of these is the `packages` member's error:
@@ -1090,6 +1096,56 @@ An entry of a `union` or `additive` data point may name a command for the point'
   - **The definer's defects,** each the `packages` member's error:
     - `networked` on a point whose schema marks no command. The point resolves as without it.
     - `person-decision: true` on a point whose marks admit the project's files. The point does not resolve, a schema it cannot apply. On a well-declared such point, a project's entry naming a file is set aside alone.
+
+### A point whose entries are candidate agents
+
+A capability may let a project choose which agent does one job for its own agents, such as drawing sketches ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md)). It defines a data point whose entries are candidate agents, an *agent point*. On the point it names the *agent category*, the overlay category that holds the one candidate the project chose. So the point says who may be chosen, and the overlay says who is.
+
+```yaml
+connections:
+  roles: [studio::sketching]
+  extension-points:
+    accepts:
+      studio::sketching:sketcher:
+        schema_version: 1
+        schema: sketcher.schema.json
+        description: Who draws the sketches. A sketcher uses no web tool, and saves only through `pkit studio save`.
+        combination: union
+        agent-category: studio.sketcher
+        default:
+          participation: always
+          value:
+            - id: studio-sketcher
+              place: capability:studio
+              schema_version: 1
+              promise: Uses no web tool, and saves only through `pkit studio save`.
+```
+
+- **What the declaration says.** `agent-category` makes the point an agent point, which only a capability defines:
+  - its value is the capability's name, a dot, then a word
+  - the point is `combination: union` and inert `fallback`
+  - its `default`, where it has one, is a list of one candidate that takes part `always`
+  - one category holds the choice for one point, and is no write category too
+- **An entry.** The point's companion schema gives each entry four fields:
+  - `id`: the agent's name, which every version of the schema keeps
+  - `place`: whose definition of that name the entry vouches for, `capability:<name>` or `project`. A capability's entry, and the default's, vouches for that capability's own. The project's entries name either.
+  - `schema_version`: the version of the point the entry targets
+  - `promise`: the filler's declaration that the agent keeps the point's promise, in the form the schema gives. It is trusted, and never empty.
+- **Written, never answered by a command.** A contribution gives its entries as `value`. One that names a `command` is an error, and the command is never run.
+- **Each entry is judged alone.** Where one is no candidate, its filler's other entries stand. The finding is an error at the project's entry, and a warning at a capability's. An entry is no candidate where:
+  - it lacks a field, or its filler names it twice
+  - the point's schema refuses it
+  - it targets another version of the point, whatever version its filler declares
+  - it vouches for a place its filler may not vouch for
+  - the place ships no agent of the name
+- **The project's file.** It overrides an entry by giving one of the same `id`, and `remove` suppresses a name:
+  - **Suppressions bind at any version** the file targets, so a point that moves on never lets a dropped candidate back. A name the file both gives and suppresses is no candidate.
+  - **An entry of the file that is no candidate still holds its name,** so no other filler's entry answers in its place.
+  - **A file that cannot be read blocks every candidate,** since what it suppresses is unknown. Such a file does not parse, has a malformed envelope, or gives a `value` that is no list. The point does not resolve, and its `outcome` is `project-file-unreadable`.
+  - **A suppression of a name no filler gives** is a warning, since it may be a misspelling. An inert filler's names count as given.
+- **Who gives a name.** The point reports each name's *givers*: each capability filler that names it, an inert one included, and the default, which counts as its definer. A capability's entry replaces the default's with no collision, so a name both give has two givers. A name with several is settled only by the project's file giving it. An unselected provider's contribution is not delivered, so it gives none.
+- **Reading it.** `pkit agents candidates <category>` answers for a category, and `pkit connections resolve` carries the same facts of the point as `agent_point` ([the CLI README, "agents candidates"](../cli/README.md#agents-candidates-category---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
+- **Raising the version.** The description and the schema state the promise. A change to it that a kept candidate could break raises the point's version, in words or in schema. Each filler then drops out until it declares the new version.
 
 ### A data point's question
 
