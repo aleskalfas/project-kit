@@ -221,8 +221,11 @@ def moved(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def copy_into(root: Path) -> None:
-    left_out = shutil.ignore_patterns("__pycache__", "project")
-    shutil.copytree(pd.CAPABILITY, root / pdm.CAPABILITY, ignore=left_out)
+    shutil.copytree(
+        pd.CAPABILITY,
+        root / pdm.CAPABILITY,
+        ignore=shutil.ignore_patterns("__pycache__", "project"),
+    )
     for rel in FOLDERS.documents:
         if not (root / rel).is_file():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
