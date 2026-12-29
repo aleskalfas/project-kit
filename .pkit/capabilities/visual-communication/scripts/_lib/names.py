@@ -91,10 +91,16 @@ def is_name(s: object) -> bool:
     return isinstance(s, str) and _NAME.match(s) is not None and s not in YAML_WORDS
 
 
+def takes_own_prefix(name: str) -> bool:
+    """Whether `name`, a name, takes the prefix of a brand's own axes: `own-` and a word or
+    more after it (DEC-057 point 1)."""
+    return name.startswith(f"{OWN}-")
+
+
 def starts_with_own(name: str) -> bool:
     """Whether the first word of `name`, a name, is `own`: it takes the prefix of a brand's
     own axes, or is `own` alone (DEC-057 point 2)."""
-    return name.split("-")[0] == OWN
+    return name == OWN or takes_own_prefix(name)
 
 
 def yaml_value(name: object) -> str | None:

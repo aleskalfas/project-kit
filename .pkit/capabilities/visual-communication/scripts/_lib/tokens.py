@@ -231,6 +231,7 @@ from _lib.names import (
     is_token_path,
     quoted,
     starts_with_own,
+    takes_own_prefix,
 )
 from _lib.outlines import CLOSE_IT, SIGN_OUTLINE, Outline, read_outline
 from _lib.reading import ReadError, read_json, read_yaml
@@ -2445,7 +2446,7 @@ class _BrandReader:
                 where,
             )
             return None
-        if not name.startswith(f"{OWN}-"):
+        if not takes_own_prefix(name):
             renamed = f"`{OWN}-` and a word or more" if name == OWN else f"`{OWN}-{name}`"
             vary = (
                 f", or leave out its `{EXTENSION}` to vary the shared axis of that name"
