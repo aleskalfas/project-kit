@@ -24,7 +24,7 @@ import sys
 from datetime import date
 from typing import Any
 
-from _lib import acting, ids, kinds, layout, model, numbering, recording, running, writes
+from _lib import acting, copies, ids, kinds, layout, model, numbering, recording, running, writes
 from _lib.acting import Context
 from _lib.model import Holdings, Record
 from _lib.reading import as_list, as_mapping, as_text
@@ -83,7 +83,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         rel = layout.product_record_path(files.location, product, exploration_id)
         files.put_new(rel, content)
         record = Record(rel, content)
-        recording.put_copies(files, held.with_record(ids.EXPLORATION_NAMESPACE, record), record)
+        copies.put(files, held.with_record(ids.EXPLORATION_NAMESPACE, record), record)
         copy = layout.copy_path(rel)
         acting.act(
             ctx,

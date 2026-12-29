@@ -115,7 +115,7 @@ def _records(
             continue
         record = model.Record(hit.record.rel, _confirmed(ctx, held, hit, because))
         files.put(record.rel, record.data)
-        recording.put_copies(files, held.with_record(hit.kind, record), record)
+        recording.put_shaping_copies(files, held.with_record(hit.kind, record), record)
         title = hit.record.data.get("title") or hit.record.data.get("question")
         called = f", {title}," if isinstance(title, str) and title else ""
         reasons = "; ".join(look.said() for look in found)

@@ -37,6 +37,7 @@ from _lib import (
     field_pictures,
     ids,
     kept_pictures,
+    notes,
     picture_acts,
     report_pictures,
     running,
@@ -94,7 +95,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
         changed = {
             code: {
                 **field_pictures.looked_at(acted.pictures[code], description),
-                field_pictures.SECOND_LOOK: yes,
+                notes.SECOND_LOOK: yes,
             }
             for code, description in found.going.items()
         }

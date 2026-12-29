@@ -385,7 +385,7 @@ def _found(picture: Mapping[str, Any], caption: Said, page: Said, licence: Said)
     ]
     if notice := rights.get(field_pictures.NOTICE):
         said.append(Said("The notice in its file", one_line(notice)))
-    if yes := picture.get(field_pictures.SECOND_LOOK):
+    if yes := picture.get(notes.SECOND_LOOK):
         said.append(
             Said(
                 "Its description is a second look's",

@@ -13,10 +13,11 @@ from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from _lib import field_pictures, ids, kinds, layout, model, notes
+from _lib import ids, kinds, layout, model, notes
 from _lib.model import Holdings, Record
 from _lib.phrasing import block, generated_from, line
 from _lib.reading import as_list, as_mapping, as_text
+from _lib.writes import Files
 
 #: The characters, beside spaces, line breaks and what is not printed, that an address holds for
 #: no copy to link it: each would end the link's `<...>` early, or escape the `>` that ends it, so
@@ -61,6 +62,18 @@ def expected(root: Path, held: Holdings) -> dict[str, str]:
         if built is not None:
             found[layout.copy_path(note.rel)] = built
     return found
+
+
+def put(files: Files, held_after: Holdings, *records: Record) -> None:
+    """Put into `files` the copy of each exploration and report of `records`, as the location's
+    files `held_after`, which the write would leave, build it; none for a note that is no report."""
+    for record in records:
+        if record.data.get("pkit_schema") == layout.EXPLORATION:
+            text: str | None = of_exploration(held_after, record)
+        else:
+            text = of_report(files.root, held_after, record)
+        if text is not None:
+            files.put_text(layout.copy_path(record.rel), text)
 
 
 def of_exploration(held: Holdings, record: Record) -> str:
@@ -231,7 +244,7 @@ def _picture(picture: Mapping[str, Any], sources: Mapping[str, Mapping[str, Any]
 
 def _second_look(picture: Mapping[str, Any]) -> str:
     """That what an agent saw is a second look's, on whose yes it stands here and the day."""
-    yes = as_mapping(picture.get(field_pictures.SECOND_LOOK))
+    yes = as_mapping(picture.get(notes.SECOND_LOOK))
     if not yes:
         return ""
     return f" (a second look, taken in by {_escaped(line(_text(yes, 'by')))} on {yes.get('on')})"

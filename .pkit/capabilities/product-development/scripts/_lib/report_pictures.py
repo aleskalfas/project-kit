@@ -147,7 +147,7 @@ def _seen_anew(entry: Mapping[str, Any], picture: Mapping[str, Any]) -> dict[str
         field_pictures.DESCRIPTION: picture[field_pictures.DESCRIPTION][
             picture_description.VISIBLE
         ],
-        field_pictures.SECOND_LOOK: picture[field_pictures.SECOND_LOOK],
+        notes.SECOND_LOOK: picture[notes.SECOND_LOOK],
     }
 
 

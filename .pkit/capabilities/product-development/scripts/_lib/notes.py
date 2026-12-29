@@ -32,6 +32,10 @@ SET_ASIDE = "set-aside"
 PICTURES = "pictures"
 PAGE = "page"
 
+#: The key a picture, in a report and in its record of them alike, keeps who said yes to a second
+#: look's description under, and the day (DEC-013 point 3).
+SECOND_LOOK = "second-look"
+
 #: The key a report keeps what was looked for and not found under.
 NOT_FOUND = "not-found"
 

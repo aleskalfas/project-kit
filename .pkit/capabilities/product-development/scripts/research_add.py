@@ -72,6 +72,7 @@ from typing import Any
 from _lib import (
     acting,
     config,
+    copies,
     evidence,
     ids,
     layout,
@@ -186,7 +187,7 @@ def _save(
         if put is not None:
             done, note = put
             if hit.kind == ids.EXPLORATION_NAMESPACE:
-                recording.put_copies(files, held.with_note(note), note, hit.record)
+                copies.put(files, held.with_note(note), note, hit.record)
                 done += f" Wrote its Markdown copy, `{layout.copy_path(note.rel)}`."
             acting.content(ctx, files, done)
     except Refused:

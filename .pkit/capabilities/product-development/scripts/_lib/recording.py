@@ -3,10 +3,10 @@ read with a refusal where they cannot be listed; the product a record goes into,
 must hold; a record the command acts on, which the location must hold, read under the capability's
 lock where the command changes it; the records a record names, each of the location and never of
 another product; a principle's, a factor's or an exploration's research file, as it stands or as it
-starts; the Markdown copies a write of a report, an exploration, a shaping point or a variation
-touches (DEC-005 point 2; DEC-006 point 8); and, once a principle's or a factor's words change,
-which verdicts judged it as it stood and now count for nothing until given again or confirmed. What
-a record rests on is `resting`'s."""
+starts; the Markdown copy a write of a shaping point or a variation touches (DEC-006 point 8); and,
+once a principle's or a factor's words change, which verdicts judged it as it stood and now count
+for nothing until given again or confirmed. What a record rests on is `resting`'s, and the copies of
+a report and an exploration `copies`'."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from _lib import copies, ids, layout, listing, model, numbering, shaping_copy, support, writes
+from _lib import ids, layout, listing, model, numbering, shaping_copy, support, writes
 from _lib.model import Holdings
 from _lib.references import Refs
 from _lib.writes import Files, Refused
@@ -119,24 +119,16 @@ def research_file(held_now: Holdings, hit: model.Found) -> tuple[str, dict[str, 
 _SHAPING = (layout.SHAPING_POINT, layout.VARIATION, layout.SPLIT_FROM)
 
 
-def put_copies(files: Files, held_after: Holdings, *records: model.Record) -> None:
-    """Put into `files` the Markdown copy of each exploration and report of `records`, and of the
-    shaping of the product of each shaping point and variation, as the location's files
-    `held_after`, which the write would leave, build it (DEC-005 point 2; DEC-006 point 8)."""
+def put_shaping_copies(files: Files, held_after: Holdings, *records: model.Record) -> None:
+    """Put into `files` the Markdown copy of the shaping of the product of each shaping point and
+    variation of `records`, as the location's files `held_after`, which the write would leave, build
+    it (DEC-006 point 8); none for a record of another kind."""
     for record in records:
-        if record.data.get("pkit_schema") in _SHAPING:
-            named = ids.named(record.data.get("id"))
-            if named is not None and named.product is not None:
-                product = named.product
-                text = shaping_copy.of_product(held_after, product)
-                files.put_text(layout.shaping_copy_path(files.location, product), text)
+        named = ids.named(record.data.get("id"))
+        if record.data.get("pkit_schema") not in _SHAPING or named is None or not named.product:
             continue
-        if record.data.get("pkit_schema") == layout.EXPLORATION:
-            text: str | None = copies.of_exploration(held_after, record)
-        else:
-            text = copies.of_report(files.root, held_after, record)
-        if text is not None:
-            files.put_text(layout.copy_path(record.rel), text)
+        text = shaping_copy.of_product(held_after, named.product)
+        files.put_text(layout.shaping_copy_path(files.location, named.product), text)
 
 
 def stopped(of: str, record_id: str, before: model.Record, research: model.Record | None) -> str:
