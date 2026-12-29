@@ -1447,7 +1447,7 @@ Explained in [VIEW-classification-of-issues](domain-model/020-classification-of-
 
 ## TERM-loop — loop
 
-**Example:** the agent of the [seat](#term-seat--seat) `api-worker` runs the worker's loop. Each round builds one [Task](#term-task--task) in the seat's [clone](#term-clone--clone) and opens its [pull request](../core/glossary.md#term-pull-request--pull-request), and the next round takes the next [ready Task](#term-ready-task--ready-task).
+**Example:** the agent of the [seat](#term-seat--seat) `api-worker` runs the worker's loop. Each round first goes on with the seat's Tasks in flight, such as one whose review asks for changes. It then builds the next [ready Task](#term-ready-task--ready-task) in the seat's [clone](#term-clone--clone), and opens its [pull request](../core/glossary.md#term-pull-request--pull-request).
 
 **Distinctions:**
 

@@ -29,6 +29,7 @@ pkit:
       path:
         - .pkit/capabilities/project-management/scripts/next-task.py
         - .pkit/capabilities/project-management/scripts/_lib/task_pool.py
+        - .pkit/capabilities/project-management/scripts/_lib/nearness.py
         - .pkit/capabilities/project-management/scripts/_lib/pools.py
         - .pkit/capabilities/project-management/scripts/_lib/board_answer.py
         - .pkit/capabilities/project-management/scripts/_lib/board_status.py
@@ -97,6 +98,8 @@ pkit:
         - ADR-074#6
         - project-management:DEC-085#8
         - project-management:DEC-085#11
+        - project-management:DEC-082#2
+        - project-management:DEC-082#5
         - project-management:DEC-094#1
         - project-management:DEC-094#2
       artefact:
@@ -125,7 +128,7 @@ pkit:
 - The [project](../../../../core/glossary.md#term-project--project) has project-management installed, and the CLI registers `pkit pm` and the commands of `pkit pm` ([COR-017](../../../../../../.pkit/decisions/core/COR-017-capability-pattern.md) and [COR-021](../../../../../../.pkit/decisions/core/COR-021-capability-command-dispatch.md)).
 - The [harness](../../../../core/glossary.md#term-harness--harness) hosts the worker's session in the worker's own [clone](../../../glossary.md#term-clone--clone) ([COR-047](../../../../../../.pkit/decisions/core/COR-047-harness-requirement-declaration.md) and [DEC-059 point 4](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#4-a-clone-takes-a-seat-by-its-name-or-the-first-free-seat)).
 
-**Trigger:** The worker has no [Task](../../../glossary.md#term-task--task) in flight, and Tasks wait to be built.
+**Trigger:** The worker builds no other [Task](../../../glossary.md#term-task--task) in its session, no work of its own needs mending, and Tasks wait to be built. Its other Tasks may still be in their checks, in review or with a person ([DEC-082 point 2](../../../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#2-every-subagent-takes-a-slot-whatever-starts-it)).
 
 **Main path:**
 
@@ -166,9 +169,11 @@ pkit:
 > [!WARNING]
 > **Not built yet:** nothing reads which seat alone may take a Task by its scope, so nothing warns of such a Task. DEC-045 point 5 decides the warning, and #2136 tracks it.
 
+- **3b.** The work of a Task `<N>` just freed the worker, which names it: `pkit pm next-task --after <N>`. The system then chooses by nearness to `<N>` first: a Task of its [Feature](../../../glossary.md#term-feature--feature), then of its [EPIC](../../../glossary.md#term-epic--epic), then of its Milestone, then any other. Among Tasks equally near, it chooses the highest in priority ([DEC-082 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#5-a-new-task-is-the-next-that-nothing-blocks-nearest-the-work-just-done)).
 - **4a.** The Task is assigned to another person's account. `start-work` refuses, points to `handoff-issue`, and changes nothing (`start-work.py`).
 - **4b.** The map binds the state to the board, and the Task's card no longer places the Task, or the board cannot be read. `start-work` refuses, as `UC-061` variant 4c describes, and changes nothing ([DEC-051 point 6](../../../../../../.pkit/capabilities/project-management/decisions/DEC-051-axis-carriage-activation.md#6-a-board-carried-state-is-read-from-the-boards-status-and-never-guessed)).
 - **5a.** Another instance owns the Task already, or takes the Task at the same instant. The path goes on as `UC-085` describes.
+- **7a.** The Task meets a choice that only a person can make. The worker pushes what is built, puts the question on the Task and tells the person. The Task keeps its owner, and the worker takes its next ready Task meanwhile ([DEC-082 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-082-pace-of-subagents.md#5-a-new-task-is-the-next-that-nothing-blocks-nearest-the-work-just-done)). Once the person has chosen, the path rejoins at step 9.
 - **9a.** The check before a push finds that the ownership lapsed, or passed to another [clone](../../../glossary.md#term-clone--clone). Where another seat's ownership of a lower number counts beside the worker's, the system first ends the worker's ownership ([DEC-086 point 5](../../../../../../.pkit/capabilities/project-management/decisions/DEC-086-owner-summary.md#5-a-take-keeps-its-claim-only-where-it-wins)). The worker parks the work on a separate branch, and writes nothing to the Task's branch or pull request. The worker says on the Task where the parked work lies ([DEC-059 point 9](../../../../../../.pkit/capabilities/project-management/decisions/DEC-059-topology-of-seats.md#9-a-tasks-claim-is-released-renewed-lapses-and-is-checked-again)).
 
 > [!WARNING]
