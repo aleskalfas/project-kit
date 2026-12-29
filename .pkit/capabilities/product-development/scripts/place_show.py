@@ -28,7 +28,6 @@ import sys
 from datetime import date
 
 from _lib import (
-    acting,
     field_comparison,
     field_models,
     field_places,
@@ -38,6 +37,8 @@ from _lib import (
     picture_unnumbered,
     places_page,
     record_lines,
+    running,
+    things_at_places,
 )
 from _lib.acting import Context
 from _lib.writes import Refused
@@ -72,7 +73,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     if not places:
         raise Refused(f"`{product}` holds no field place")
     part_pictures.refuse_unless_left_out(ctx.root, field_places.WORKSPACE)
-    named = places_page.pictures_of(places)
+    named = list(things_at_places.by_picture(places))
     kept = kept_pictures.named(ctx.root, found.held, named)
     models = field_models.of_product(ctx.root, found.held, product)
     comparison = field_comparison.of(found.held, models, places)
@@ -89,7 +90,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

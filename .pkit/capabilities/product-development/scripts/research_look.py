@@ -10,23 +10,23 @@ have pictures of a field looked at while a researcher still searches, for one pa
 exploration `<id>`, on the person's yes to pictures (DEC-010 points 2 to 5).
 
 It reads one document, which a researcher wrote in product-development's folder of the agent
-workspace, `.agent-workspace/product-development/research/` (`_lib/look_document.py` gives its
+workspace, `.agent-workspace/product-development/research/` (`look_document` gives its
 shape), and removes it once it answered. The document asks for one of two things:
 
 - **A page's pictures,** which it lists with the words beside each. Nobody looks at one.
 - **Up to three pictures,** each by its page and its caption or address there, with what is looked
-  for. It takes each from its page, its pixels alone (`_lib/picture_taking.py`), and has each looked
-  at in a run of its own by the capability's picture viewer (`_lib/picture_viewer.py`), all at once.
+  for. It takes each from its page, its pixels alone (`picture_taking`), and has each looked
+  at in a run of its own by the capability's picture viewer (`picture_viewer`), all at once.
   It answers with a code for each and, in short, what the picture shows, or why there is none, and
   keeps each picture it took, with the whole description, in the part's folder of the agent
   workspace, until the part's report is saved. One it took and nobody could look at is asked for
   again by its code: it stays the same picture, and its page is not asked again and not counted.
 
 A look that ended by time, or whose run could not start, gives its count back, once for each
-picture (`_lib/part_pictures.py`).
+picture (`part_pictures`).
 
 It names each site on standard error before it first asks it. All of a call is done, or given up,
-within the time `pictures/limits.yaml` gives it.
+within the time the pictures' `limits.yaml` gives it.
 
 It refuses, asking no site for anything: without the person's yes to pictures for that part; past
 the count of pages or of looks that yes allows; once the part's report is saved; for a code no look
@@ -55,7 +55,6 @@ from pathlib import Path
 from typing import Any
 
 from _lib import (
-    acting,
     field_picture_lines,
     field_pictures,
     ids,
@@ -70,6 +69,7 @@ from _lib import (
     recording,
     redrawing,
     report_pictures,
+    running,
     writes,
 )
 from _lib.acting import Context
@@ -266,7 +266,7 @@ def _keep(
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

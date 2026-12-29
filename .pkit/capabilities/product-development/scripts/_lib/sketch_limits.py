@@ -1,4 +1,4 @@
-"""The limits a view on a sketch is held to, read from `sketching/limits.yaml`, their one place
+"""The limits a view on a sketch is held to, read from `limits.yaml`, their one place
 (DEC-008 point 4; DEC-009 point 5). What the check reads from a page's text and what it measures in
 the open page are judged here, so the two agree at the edge: each limit gives way by its allowance,
 since two machines measure a hair apart (DEC-009 point 1)."""

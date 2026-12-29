@@ -249,7 +249,8 @@ def test_the_draft_is_read_from_standard_input(monkeypatch: pytest.MonkeyPatch) 
     handed = "name: The barista's side at the café\n"
     stream = io.TextIOWrapper(io.BytesIO(handed.encode("utf-8")), encoding="ascii")
     monkeypatch.setattr("sys.stdin", stream)
-    assert pd.LIB["acting"].real_context(pd.DAY).given() == handed
+    ctx = pd.LIB["acting"].real_context(pd.DAY, None, pd.LIB["running"].whole_check)
+    assert ctx.given() == handed
 
 
 def test_the_draft_the_skill_gives_as_its_example_is_taken_whole(bare: World) -> None:

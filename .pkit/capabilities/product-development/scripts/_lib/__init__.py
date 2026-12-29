@@ -8,3 +8,10 @@
 (`emitting`, `writes`, `acting`, `backbone`). Each fact two readers share is worked out in one
 module, so the check, the commands and the status never disagree, and none reads the clock: a
 command takes its day from where its script starts."""
+
+from pathlib import Path
+
+#: The program that makes a picture anew, started on its own and never used as a module. It stays in
+#: the capability's folder `pictures/`, since `uv` may keep its library by its path (ADR-129 point
+#: 4), so it is found from here, whatever folder the module that starts it lies in.
+REDRAW = Path(__file__).resolve().parents[2] / "pictures" / "redraw.py"

@@ -23,7 +23,7 @@ import sys
 from datetime import date
 from typing import Any
 
-from _lib import acting, fingerprint, ids, kinds, layout, recording, resting, writes
+from _lib import acting, fingerprint, ids, kinds, layout, recording, resting, running, writes
 from _lib.acting import Context
 from _lib.writes import Refused
 
@@ -97,7 +97,7 @@ def _content(data: dict[str, Any]) -> Any:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

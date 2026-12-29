@@ -18,7 +18,7 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, config, ids, kinds, layout, numbering, recording, writes
+from _lib import acting, config, ids, kinds, layout, numbering, recording, running, writes
 from _lib.acting import Context
 from _lib.writes import Refused
 
@@ -84,7 +84,7 @@ def _origin(ctx: Context, files: writes.Files, named: str | None) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

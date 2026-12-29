@@ -261,6 +261,20 @@ def served_by(research: Record) -> tuple[str, str] | None:
     return None
 
 
+def reports_to(held: Holdings, note: Record, product: str | None) -> bool:
+    """Whether the note `note` is a report answering an exploration of `product` the location
+    holds."""
+    served = served_by(note)
+    if served is None or served[0] != ids.EXPLORATION_NAMESPACE:
+        return False
+    named = ids.named(served[1])
+    return (
+        named is not None
+        and named.product == product
+        and served[1] in held.of_kind(ids.EXPLORATION_NAMESPACE)
+    )
+
+
 def evidence_slugs(root: Path, evidence_rel: str) -> set[str] | None:
     """The slugs of the records the evidence file `evidence_rel` holds, read as YAML and nothing
     more, since its shape is the evidence capability's; None where there is no such file, or it

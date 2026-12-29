@@ -27,7 +27,16 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, config, numbering, picture_acts, project_pictures, recording, writes
+from _lib import (
+    acting,
+    config,
+    numbering,
+    picture_acts,
+    project_pictures,
+    recording,
+    running,
+    writes,
+)
 from _lib.acting import Context
 from _lib.config import Visibility
 from _lib.writes import Files, Refused
@@ -106,7 +115,7 @@ def _done(now: Visibility) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

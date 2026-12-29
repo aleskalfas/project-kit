@@ -24,7 +24,7 @@ import sys
 from datetime import date, datetime
 from typing import Any
 
-from _lib import acting, elements, ids, kinds, recording, shaping, shaping_writes, writes
+from _lib import acting, elements, ids, kinds, recording, running, shaping, shaping_writes, writes
 from _lib.acting import Context
 from _lib.model import Holdings, Record
 from _lib.reading import as_list
@@ -164,7 +164,7 @@ def _belongs(
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

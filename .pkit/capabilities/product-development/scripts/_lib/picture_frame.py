@@ -1,7 +1,7 @@
 """The frame of a field picture's card, on each page that shows the picture large (DEC-010 point 6;
 DEC-012 point 6): its title, the picture with the numbers of its things (`picture_numbers`), or why
 it has none (`picture_unnumbered`) or is not shown, any warning, and what the page says of it. Its
-look is `pages/blocks/picture_frame.css`."""
+look is `picture_frame.css`."""
 
 from __future__ import annotations
 

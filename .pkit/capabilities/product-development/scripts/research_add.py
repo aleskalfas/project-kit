@@ -10,7 +10,7 @@ save a researcher's note on a principle or a factor, or a report on a part of an
 with the evidence records it cites, all or none (DEC-003 points 1 and 2; DEC-005 point 2).
 
 It reads one document, which a researcher wrote in product-development's folder of the agent
-workspace, `.agent-workspace/product-development/research/` (`_lib/note_document.py` gives its
+workspace, `.agent-workspace/product-development/research/` (`note_document` gives its
 shape), and refuses a file anywhere else. The id names the principle, factor or exploration
 the note serves, so the command, never the researcher, finds the folder the note and its records go
 in: the folder that holds what it serves. The note goes in that folder's folder of notes,
@@ -22,7 +22,7 @@ given within the exploration, and that slug, `<exploration>--<NN>-<slug>`; its l
 in their order, and its pictures carry the honest mark that their address and caption are the
 fetching tool's. Its Markdown copy is written beside it, and its exploration's again, since the
 exploration's list of reports changes. A picture the look kept it names by its code, and the save
-takes the rest from what the look kept (`_lib/report_pictures.py`): it writes the record of the
+takes the rest from what the look kept (`report_pictures`): it writes the record of the
 report's pictures beside the report, `<report>.pictures.yaml`, and an evidence record of each page,
 marked as read from the page's markup, and removes the files of the pictures the report does not
 keep (DEC-010 point 2).
@@ -72,6 +72,7 @@ from typing import Any
 from _lib import (
     acting,
     config,
+    copies,
     evidence,
     ids,
     layout,
@@ -81,6 +82,7 @@ from _lib import (
     numbering,
     recording,
     report_pictures,
+    running,
     writes,
 )
 from _lib.acting import Context
@@ -185,7 +187,7 @@ def _save(
         if put is not None:
             done, note = put
             if hit.kind == ids.EXPLORATION_NAMESPACE:
-                recording.put_copies(files, held.with_note(note), note, hit.record)
+                copies.put(files, held.with_note(note), note, hit.record)
                 done += f" Wrote its Markdown copy, `{layout.copy_path(note.rel)}`."
             acting.content(ctx, files, done)
     except Refused:
@@ -331,7 +333,7 @@ def _shown(root: Path, path: Path) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

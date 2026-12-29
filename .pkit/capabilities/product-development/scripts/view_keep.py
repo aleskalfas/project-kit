@@ -25,7 +25,16 @@ import sys
 from collections.abc import Sequence
 from datetime import date, datetime
 
-from _lib import acting, ids, kept_views, recording, sketch_folder, sketch_looks, view_writes
+from _lib import (
+    acting,
+    ids,
+    kept_views,
+    recording,
+    running,
+    sketch_folder,
+    sketch_looks,
+    view_writes,
+)
 from _lib.acting import Context
 from _lib.kept_views import View
 from _lib.model import Holdings
@@ -120,7 +129,7 @@ def _described(held: Holdings, made: Made) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today(), datetime.now().astimezone())
+    return running.main(parser(), run, date.today(), datetime.now().astimezone())
 
 
 if __name__ == "__main__":

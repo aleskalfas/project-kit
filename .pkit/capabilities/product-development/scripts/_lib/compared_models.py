@@ -3,7 +3,7 @@ with a colour of its own, and with its name in words wherever it stands; and the
 alone, made by a tap and with no script. What belongs to one model carries its look and stands in
 what `alone` holds, so that the choice of another leaves it out. The style that follows the choice
 is made here, and each name in it begins with the page's, `places` (ADR-128 point 5). The colours
-are those of `pages/places.css`; after its last one they start again."""
+are those of `places.css`; after its last one they start again."""
 
 from __future__ import annotations
 

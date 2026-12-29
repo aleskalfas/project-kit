@@ -34,7 +34,6 @@ import sys
 from datetime import date
 
 from _lib import (
-    acting,
     element_lines,
     field_comparison,
     field_model_lines,
@@ -47,12 +46,14 @@ from _lib import (
     picture_models,
     project_picture_lines,
     record_lines,
+    running,
     shaping_lines,
     sketch_lines,
     sketch_request_lines,
 )
 from _lib.acting import Context
 from _lib.model import Holdings
+from _lib.phrasing import count
 
 
 def parser() -> argparse.ArgumentParser:
@@ -105,11 +106,11 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
     explorations = held.of_product(product, ids.EXPLORATION_NAMESPACE)
     said = [
         "intended experience stated" if stated else "no intended experience yet",
-        record_lines.count(len(qualities), "quality", "qualities"),
-        record_lines.count(len(factors), "factor", "factors"),
-        record_lines.count(len(principle_uses), "principle use", "principle uses"),
-        record_lines.count(len(choices), "product choice", "product choices"),
-        record_lines.count(len(explorations), "exploration", "explorations"),
+        count(len(qualities), "quality", "qualities"),
+        count(len(factors), "factor", "factors"),
+        count(len(principle_uses), "principle use", "principle uses"),
+        count(len(choices), "product choice", "product choices"),
+        count(len(explorations), "exploration", "explorations"),
     ]
     ctx.say(f"  {product}  {'; '.join(said)}")
     for factor_id, record in factors.items():
@@ -154,7 +155,7 @@ def _product(ctx: Context, held: Holdings, product: str) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

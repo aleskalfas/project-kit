@@ -1,11 +1,14 @@
 """The pages product-development builds for a person, as the tests of their shared base find them
 (ADR-128): both pages that only show, built from the café, and the sketch explorer, built from the
 coffee cart, each with all that stands on it at once; the windows each page is held to; and what of
-a page falls short of a small screen there."""
+a page falls short of a small screen there; and how to draw a page once more, from what its command
+gave it alone."""
 
 from __future__ import annotations
 
+import contextlib
 import webbrowser
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +48,33 @@ UNBROKEN = "lever" * 40
 
 #: On whose word a picture shows a model, and the day.
 SAID = {"by": pd.PERSON, "on": "2026-12-12"}
+
+
+#: The module that draws each page, as the page's command holds it.
+DRAWS = {
+    "pictures": pd.SCRIPT["research_show_pictures"].pictures_page,
+    "places": pd.SCRIPT["place_show"].places_page,
+    "explorer": pd.SCRIPT["explore"].explorer_page,
+}
+
+
+@contextlib.contextmanager
+def drawn() -> Iterator[dict[str, Callable[[], str]]]:
+    """While pages are built, how to draw each once more from what its command gave it, by the
+    page's name."""
+    again: dict[str, Callable[[], str]] = {}
+
+    def kept(name: str, draw: Callable[..., str]) -> Callable[..., str]:
+        def of(*given: Any) -> str:
+            again[name] = lambda: draw(*given)
+            return draw(*given)
+
+        return of
+
+    with pytest.MonkeyPatch.context() as patch:
+        for name, module in DRAWS.items():
+            patch.setattr(module, "of", kept(name, module.of))
+        yield again
 
 
 def pages(root: Path) -> dict[str, str]:

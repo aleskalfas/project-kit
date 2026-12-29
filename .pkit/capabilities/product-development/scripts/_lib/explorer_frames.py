@@ -12,12 +12,15 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from _lib import explorer_parts, kept_view_page, layout, sketch_alone, sketch_page, sketch_saved
+from _lib import kept_view_page, layout, sketch_alone, sketch_page, sketch_saved
 from _lib import sketch_marks as marks
 from _lib.kept_pages import KeptPages
 from _lib.model import Record
 from _lib.sketch_alone import Alone
 from _lib.writes import Refused
+
+#: The script that carries a state over the frame's edge.
+RELAY = Path(__file__).resolve().parents[2] / "explorer" / "relay.js"
 
 #: The part's attribute that names the state of the view it holds (the README, "The markup").
 STATE = "data-state"
@@ -96,5 +99,5 @@ def _page(view: Alone, state: str) -> str:
         '<meta charset="utf-8"><title>A view</title></head><body>'
         f'<svg {marks.DRAWING} viewBox="{" ".join(f"{each:g}" for each in box)}">'
         f"<g{part}>{view.source}</g></svg>\n{sketch_page.shipped()}{_LOOK}\n"
-        f"<script>\n{explorer_parts.text('relay.js')}</script></body></html>"
+        f"<script>\n{RELAY.read_text(encoding='utf-8')}</script></body></html>"
     )

@@ -6,7 +6,7 @@
 # ]
 # ///
 """One picture from the web made anew from its pixels alone (DEC-010 point 3), in a process of its
-own, which the capability's `_lib/redrawing.py` starts: a file that breaks the imaging library
+own, which the capability's `redrawing` starts: a file that breaks the imaging library
 breaks no more than this.
 
 The pin above is raised with each security fix of the library for JPEG, PNG, WebP or GIF.

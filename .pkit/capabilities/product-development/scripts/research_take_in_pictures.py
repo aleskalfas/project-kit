@@ -36,7 +36,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from _lib import acting, field_pictures, picture_acts, picture_rights, project_pictures
+from _lib import acting, field_pictures, picture_acts, picture_rights, project_pictures, running
 from _lib.acting import Context
 from _lib.config import Visibility
 from _lib.picture_acts import Acted, quoted
@@ -206,7 +206,7 @@ def _told(found: Sorted, visibility: Visibility) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

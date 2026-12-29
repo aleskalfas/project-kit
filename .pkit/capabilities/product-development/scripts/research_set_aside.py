@@ -21,7 +21,7 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, ids, layout, model, notes, recording, writes
+from _lib import acting, copies, ids, layout, model, notes, recording, running, writes
 from _lib.acting import Context
 from _lib.reading import as_list, as_text
 from _lib.writes import Refused
@@ -75,7 +75,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     done = f"Set aside the {what} `{note_id}`, serving `{served[1]}`: `{rel}`."
     if served[0] == ids.EXPLORATION_NAMESPACE:
         after = held.with_research(served[1], model.Record(rel, written))
-        recording.put_copies(files, after, hit.record)
+        copies.put(files, after, hit.record)
         done += (
             f" Wrote its exploration's Markdown copy again, `{layout.copy_path(hit.record.rel)}`."
         )
@@ -90,7 +90,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

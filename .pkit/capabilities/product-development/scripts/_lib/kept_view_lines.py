@@ -22,11 +22,11 @@ from _lib import (
     sketch_looks,
     sketches,
 )
-from _lib.copies import line as _line
 from _lib.drawn_on import Known
 from _lib.element_values import Element
 from _lib.kept_views import View
 from _lib.model import Holdings, Record
+from _lib.phrasing import line as _line
 from _lib.reading import as_list, as_mapping, as_text
 
 

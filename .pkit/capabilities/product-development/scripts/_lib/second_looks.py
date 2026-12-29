@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from _lib import field_pictures, field_places, ids, picture_description, project_pictures
+from _lib import field_pictures, field_places, ids, notes, picture_description, project_pictures
 from _lib import sketch_requests as requests
 from _lib.kept_pictures import Kept
 from _lib.model import Holdings
@@ -75,7 +75,7 @@ def against(held: Holdings, picture_id: str, picture: Kept) -> str | Resting | N
     recorded = project_pictures.found(held, picture_id)
     if _addresses_whoever_looks(recorded):
         return ADDRESSES
-    if field_pictures.SECOND_LOOK in recorded:
+    if notes.SECOND_LOOK in recorded:
         return LOOKED_TWICE
     if any(thing.points for thing in picture.things):
         return PLACED

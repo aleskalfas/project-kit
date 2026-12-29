@@ -1,7 +1,7 @@
 """What an open sketch shows, read from the browser (DEC-009 points 4 and 5): the states it
 declares, a state named on what is to show it, the movement the browser lists held, and, in the
 drawing's own units, each part and annotation with whether it is seen, how each view stands, and how
-large each run of lettering stands in the direction it is squeezed most. `sketching/reading.js`
+large each run of lettering stands in the direction it is squeezed most. `reading.js`
 reads it beside the page's scripts, which cannot reach it. It judges nothing: `sketch_open_checks`
 does."""
 

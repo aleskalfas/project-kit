@@ -185,7 +185,7 @@ def write(
         files.put(record.rel, record.data)
         kind = model.KINDS[str(record.data.get("pkit_schema"))]
         held_after = held_after.with_record(kind, record)
-    recording.put_copies(files, held_after, *records)
+    recording.put_shaping_copies(files, held_after, *records)
     acting.act(ctx, files, done, question=question, decided=decided)
 
 

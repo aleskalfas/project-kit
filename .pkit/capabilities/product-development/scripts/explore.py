@@ -20,7 +20,7 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import acting, explorer_document, explorer_page, person_page, record_lines
+from _lib import explorer_document, explorer_page, person_page, record_lines, running
 from _lib.acting import Context
 from _lib.writes import Refused
 
@@ -59,7 +59,7 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":

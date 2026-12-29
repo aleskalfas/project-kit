@@ -50,11 +50,6 @@ class Placed:
         return self.kept.title if self.kept is not None and self.kept.title else self.code
 
 
-def named(places: Iterable[FieldPlace]) -> list[str]:
-    """The id of each picture the used things of `places` name, once each, in the page's order."""
-    return list(things_at_places.by_picture(places))
-
-
 def of(places: Iterable[FieldPlace], kept: Mapping[str, Kept]) -> dict[str, Placed]:
     """Each picture the used things of `places` name, by its id, with what `kept` holds of it."""
     return {

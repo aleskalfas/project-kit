@@ -37,6 +37,7 @@ from _lib import (
     person_page,
     picture_acts,
     project_pictures,
+    running,
 )
 from _lib.acting import Context
 from _lib.picture_acts import Acted, quoted
@@ -124,7 +125,7 @@ def _gone(files: list[str]) -> str:
 
 
 def main() -> int:
-    return acting.main(parser(), run, date.today())
+    return running.main(parser(), run, date.today())
 
 
 if __name__ == "__main__":
