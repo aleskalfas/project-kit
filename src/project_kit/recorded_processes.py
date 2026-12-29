@@ -651,6 +651,20 @@ def _names(values: list[object]) -> list[object]:
     return values
 
 
+def name_document(request: object, reader: Reader, system: System) -> dict[str, Any]:
+    """`pkit recorded-process name`'s document for ``request``: ``{"ids": [...]}``. A part
+    that learns of a process by its id, such as one it started, hands it over here, and
+    the rest of the name is read from the operating system (ADR-103 point 2)."""
+    ids = _list(request, "ids")
+    named: list[dict[str, Any]] = []
+    for pid in ids:
+        if not isinstance(pid, int) or isinstance(pid, bool):
+            raise FormError("each id is a whole number")
+        found = name(pid, reader, system)
+        named.append({"id": pid, "name": found.name, "why": found.why})
+    return {"schema_version": DOCUMENT_VERSION, "names": named}
+
+
 def read_document(request: object, reader: Reader, system: System) -> dict[str, Any]:
     """`pkit recorded-process read`'s document for ``request``: ``{"names": [...]}``."""
     names = _names(_list(request, "names"))

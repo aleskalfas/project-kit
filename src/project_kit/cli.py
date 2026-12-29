@@ -82,6 +82,7 @@ if TYPE_CHECKING:
         friction_since,
         friction_write,
         pull_request_landing,
+        recorded_processes,
         release_candidate,
         scratchpads,
         session_guard,
@@ -1753,11 +1754,24 @@ def recorded_process() -> None:
 
     `read` and `compare` each read a JSON request on standard input. `read`
     answers whether each named process is running, ended, or whether pkit cannot
-    tell, and `compare` whether two names name one process. A name is the one
-    `pkit harness session` gives, stored and passed whole. `boot` gives the boot
-    this command runs in, for a record that stays in the clone. Reference:
+    tell, and `compare` whether two names name one process. `name` gives the name
+    of a process by its id, as `pkit harness session` does of its session's; a name
+    is stored and passed whole. `boot` gives the boot this command runs in, for a
+    record that stays in the clone. Reference:
     `.pkit/cli/README.md`, "Recorded-process commands".
     """
+
+
+def _process_reader() -> tuple[recorded_processes.Reader, recorded_processes.System]:
+    """This command as one that names and reads processes, and the system it runs on."""
+    from project_kit import harness_session, recorded_processes
+
+    target_root = find_target_root()
+    if target_root is None:
+        raise click.ClickException("not in a project tree.")
+    system = recorded_processes.this_system()
+    found = harness_session.declaration(target_root)
+    return harness_session.reader(target_root, found, os.environ, system), system
 
 
 def _process_request(run: Callable[[object], dict[str, Any]]) -> dict[str, Any]:
@@ -1778,6 +1792,32 @@ def _process_request(run: Callable[[object], dict[str, Any]]) -> dict[str, Any]:
         raise click.ClickException(f"refused: {exc}") from exc
 
 
+@recorded_process.command("name")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def recorded_process_name(as_json: bool) -> None:
+    """Name each process a JSON request gives by its id.
+
+    Reads `{"ids": [<id>, ...]}` on standard input, and gives each its name, as this
+    command reads it: its process space, its id and its start time (ADR-103 point 2).
+    A process it cannot name, such as one that has exited, gets none, with why. For a
+    process the caller started or was told of, so its name can be recorded and read
+    later. Exit 1, with no document, on a request it refuses.
+    """
+    import json
+
+    from project_kit import recorded_processes
+
+    reader, system = _process_reader()
+    document = _process_request(lambda r: recorded_processes.name_document(r, reader, system))
+    if as_json:
+        click.echo(json.dumps(document, sort_keys=True))
+        return
+    for named in document["names"]:
+        click.echo(f"{named['id']}: {named['name'] or 'no name (' + str(named['why']) + ')'}")
+
+
 @recorded_process.command("read")
 @click.option(
     "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
@@ -1792,17 +1832,10 @@ def recorded_process_read(as_json: bool) -> None:
     a request it refuses.
     """
     import json
-    import os
 
-    from project_kit import harness_session, recorded_processes
+    from project_kit import recorded_processes
 
-    target_root = find_target_root()
-    if target_root is None:
-        raise click.ClickException("not in a project tree.")
-    system = recorded_processes.this_system()
-    reader = harness_session.reader(
-        target_root, harness_session.declaration(target_root), os.environ, system
-    )
+    reader, system = _process_reader()
     document = _process_request(lambda r: recorded_processes.read_document(r, reader, system))
     if as_json:
         click.echo(json.dumps(document, sort_keys=True))

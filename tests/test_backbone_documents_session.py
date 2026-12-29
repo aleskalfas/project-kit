@@ -52,6 +52,23 @@ SESSION = Contract(
     },
 )
 
+NAME = Contract(
+    name="pkit recorded-process name --json",
+    version=1,
+    forms={
+        "answer": Form(
+            keys={
+                "schema_version": "int",
+                "names": "list",
+                "names[]": "object",
+                "names[].id": "int",
+                "names[].name": "str|null",
+                "names[].why": "str|null",
+            }
+        )
+    },
+)
+
 READ = Contract(
     name="pkit recorded-process read --json",
     version=1,
@@ -147,6 +164,17 @@ def _named(system: FakeSystem, pid: int) -> str:
     return named.name
 
 
+def test_the_recorded_process_name_document_holds_its_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    system = FakeSystem(entries={42: rp.Entry(True, "100.0"), 43: rp.Entry(True, "2.0", True)})
+    _in_project(tmp_path, monkeypatch, system, DECLARED)
+    request = json.dumps({"ids": [42, 43, 7]})
+    document = document_of(invoke("recorded-process", "name", JSON_OPTION, stdin=request))
+    assert [named["name"] is not None for named in document["names"]] == [True, False, False]
+    check(NAME, {"answer": [document]})
+
+
 def test_the_recorded_process_read_document_holds_its_contract(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -191,6 +219,9 @@ def test_the_recorded_process_compare_document_holds_its_contract(
 @pytest.mark.parametrize(
     ("command", "request_"),
     [
+        ("name", '{"ids": "x"}'),
+        ("name", '{"ids": ["1"]}'),
+        ("name", '{"ids": [true]}'),
         ("read", '{"names": "x"}'),
         ("read", '{"names": [1]}'),
         ("compare", '{"pairs": [["a"]]}'),
@@ -216,6 +247,7 @@ def test_the_boot_document_holds_its_contract(monkeypatch: pytest.MonkeyPatch) -
 
 CONTRACTS: Mapping[str, tuple[Contract, ...]] = {
     "harness session": (SESSION,),
+    "recorded-process name": (NAME,),
     "recorded-process read": (READ,),
     "recorded-process compare": (COMPARE,),
     "recorded-process boot": (BOOT,),
