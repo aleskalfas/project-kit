@@ -2,7 +2,8 @@
 outer page in two kinds, each under its own policy and with every shared look; that each look
 stays in its block or its page (point 5), and each block is written only where it is made (point 4);
 that the sketch explorer stands on it as the page that works, its scripts filling the templates the
-base puts there (point 3); and that all three pages work on a phone (point 6).
+base puts there (point 3); that a page only draws, from what its command gave it (ADR-129 point 3);
+and that all three pages work on a phone (point 6).
 
 A style is held to point 5 once it stands in `pages/`, and so is each style a command makes: moving
 a page's own style there is all it takes to have it held too. The explorer's own stands beside its
@@ -11,7 +12,8 @@ scripts and is held as well. The last tests need a browser."""
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +21,15 @@ import pytest
 
 from tests import product_development_world as pd
 from tests.in_process import load
-from tests.product_development_pages import EXPLORED, PRESSED, WINDOWS, amiss, amiss_in, explorer
+from tests.product_development_pages import (
+    EXPLORED,
+    PRESSED,
+    WINDOWS,
+    amiss,
+    amiss_in,
+    drawn,
+    explorer,
+)
 from tests.product_development_pages import pages as build
 from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_explore import goes
@@ -46,16 +56,40 @@ _NAME = re.compile(r"[.#](-?[A-Za-z_][\w-]*)")
 _BRACKETS = re.compile(r"\[[^\]]*\]")
 
 
+@dataclass(frozen=True)
+class Built:
+    """Pages built from samples, by their names: each page, how to draw it once more, and the
+    folder that holds the files they were built from."""
+
+    pages: dict[str, str]
+    again: dict[str, Callable[[], str]]
+    root: Path
+
+
 @pytest.fixture(scope="module")
-def pages(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
+def showing(tmp_path_factory: pytest.TempPathFactory) -> Built:
+    root = tmp_path_factory.mktemp("pages")
+    with drawn() as again:
+        return Built(build(root), again, root)
+
+
+@pytest.fixture(scope="module")
+def working(tmp_path_factory: pytest.TempPathFactory) -> Built:
+    root = tmp_path_factory.mktemp("explorer")
+    with drawn() as again:
+        return Built({"explorer": explorer(root)}, again, root)
+
+
+@pytest.fixture(scope="module")
+def pages(showing: Built) -> dict[str, str]:
     """Both pages that only show, by the name each one's own style has."""
-    return build(tmp_path_factory.mktemp("pages"))
+    return showing.pages
 
 
 @pytest.fixture(scope="module")
-def explored(tmp_path_factory: pytest.TempPathFactory) -> str:
+def explored(working: Built) -> str:
     """The sketch explorer."""
-    return explorer(tmp_path_factory.mktemp("explorer"))
+    return working.pages["explorer"]
 
 
 def begins(name: str, code: str) -> bool:
@@ -75,6 +109,25 @@ def made_by_the_command(page: str) -> str:
     for file in sorted(pd.CAPABILITY.glob("**/*.css")):
         made = made.replace(_read(file), "")
     return made
+
+
+# --- a page only draws ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "built"), [("pictures", "showing"), ("places", "showing"), ("explorer", "working")]
+)
+def test_a_page_is_drawn_the_same_once_the_files_it_came_from_are_gone(
+    name: str, built: str, request: pytest.FixtureRequest
+) -> None:
+    """What draws a page has all it shows from the command, and reads none of the person's files."""
+    of: Built = request.getfixturevalue(built)
+    elsewhere = of.root.with_name(f"{of.root.name}-gone")
+    of.root.rename(elsewhere)
+    try:
+        assert of.again[name]() == of.pages[name]
+    finally:
+        elsewhere.rename(of.root)
 
 
 # --- the outer page ---------------------------------------------------------------------------
