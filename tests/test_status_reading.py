@@ -95,7 +95,11 @@ def _source_without(tmp_path_factory: pytest.TempPathFactory) -> Path:
     source = tmp_path_factory.mktemp("source")
     shipped = install.find_source_kit()
     shutil.copy(shipped / "VERSION", source / "VERSION")
-    shutil.copytree(shipped / "capabilities" / CAPABILITY, source / "capabilities" / CAPABILITY)
+    shutil.copytree(
+        shipped / "capabilities" / CAPABILITY,
+        source / "capabilities" / CAPABILITY,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     return source
 
 
