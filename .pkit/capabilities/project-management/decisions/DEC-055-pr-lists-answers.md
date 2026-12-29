@@ -8,6 +8,8 @@ author: Aleš Kalfas <kalfas.ales@gmail.com>
 
 > **Partially superseded by [DEC-065](DEC-065-answers-read-from-check.md).** A pull request's description carries no list of the answers its change wrote, and each reader derives the answers from the change check at the pull request's head. Overturned: points 1, 2 and 4 of this record, and each other passage of it that writes, carries, reads, prints or compares that list. Every other choice stands.
 
+> **Partially superseded by [DEC-109](DEC-109-merges-on-the-setting.md).** Where a run may merge on the person's delegation setting, a finding for a person holds no run, and a revalidation left answered apart goes back. Overturned there: the Decision's "it merges only if the run found, at its start, every verdict carrying such a finding, and each stands for the head the run merges"; point 3's "The findings' hold", as to such findings; and its "This is information, as the list is, and stops nothing".
+
 ## Context
 
 An agent building a change may give the answers its own change owes — the revalidations, deferrals and revisit entries the change check asks of it — without asking anyone first. A reviewer other than that agent checks them, and the pull request says what changed in each `updated` document. The person who authorises the merge is told what changed and what is left out of date, as information, not a gate: a change with answers merges under the same authorisation as any other (COR-050 point 3). The change check gives the list of answers in its machine-readable output (COR-050 point 12).

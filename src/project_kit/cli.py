@@ -85,6 +85,7 @@ if TYPE_CHECKING:
         release_candidate,
         scratchpads,
         session_guard,
+        workspace_add,
         workspace_cleanup,
         workspace_remove,
         workspace_statistics,
@@ -174,6 +175,7 @@ else:
     release_candidate = _OnFirstUse("project_kit.release_candidate")
     scratchpads = _OnFirstUse("project_kit.scratchpads")
     session_guard = _OnFirstUse("project_kit.session_guard")
+    workspace_add = _OnFirstUse("project_kit.workspace_add")
     workspace_cleanup = _OnFirstUse("project_kit.workspace_cleanup")
     workspace_remove = _OnFirstUse("project_kit.workspace_remove")
     workspace_statistics = _OnFirstUse("project_kit.workspace_statistics")
@@ -1310,6 +1312,7 @@ def workspace() -> None:
     agents keep their intermediate files (core rule 16).
 
     `pkit init` and `pkit sync` create it; `remove` takes files out of it.
+    `add` makes a Task's working tree in `.pkit-local/trees/` (ADR-127).
     `usage`, `clean`, `restore`, `pause` and `resume` read and clean up the
     clone's worktrees and workspace entries (ADR-121).
     Reference: `.pkit/cli/README.md`, "Workspace commands".
@@ -1335,6 +1338,48 @@ def _read_clone(root: Path, names: tuple[str, ...] | None = None) -> workspace_u
         default_problem=branch.problem,
         names=names,
     )
+
+
+@workspace.command("add")
+@click.argument("name")
+@click.option(
+    "--path",
+    "path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Where to make the tree, in place of `.pkit-local/trees/NAME`.",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+def workspace_add_command(name: str, path: Path | None, as_json: bool) -> None:
+    """Make a Task's working tree, such as `pkit workspace add 412`.
+
+    Clear what the clone's cleanup lets go, fetch the default branch, and make the
+    tree at its tip with no branch checked out, in `.pkit-local/trees/NAME` of the
+    main checkout, or at `--path`. A cleanup that fails is a warning. Around a bare
+    repository it asks for `--path`, and inside a Linux sandbox it refuses. What the
+    cleanup says goes to standard error. Exit 0; 1 when refused, with no tree made; 2
+    on a usage error.
+    """
+    import json
+
+    root = _clone_root()
+    try:
+        where = workspace_add.place(root, name, path.resolve() if path else None, os.environ)
+        passage = session_guard.clear(root, confirmed=False)
+        if isinstance(passage, session_guard.Refusal):
+            raise workspace_add.AddRefused(workspace_add.guard_refusal(passage))
+        added = workspace_add.add(root, where, lambda line: click.echo(line, err=True))
+    except workspace_add.AddRefused as exc:
+        if as_json:
+            click.echo(json.dumps({"schema_version": 1, "added": None, "refused": str(exc)}))
+            raise SystemExit(1) from None
+        raise click.ClickException(f"{str(exc).rstrip('.')}. No tree was made.") from None
+    if as_json:
+        click.echo(json.dumps(added.as_json(), indent=2, sort_keys=True))
+        return
+    click.echo(f"made {added.path}, detached at {added.commit[:12]}, the tip of {added.tip_of}")
+    if added.registered != name:
+        click.echo(f"the cleanup lists it as {added.registered}, the name git gave it")
 
 
 @workspace.command("usage")
@@ -5128,9 +5173,16 @@ def init(dry_run: bool, here: bool, yes: bool, root: Path | None, refuse_proposa
 
 
 @main.command()
-def status() -> None:
-    """Show how project-kit is wired in this project (read-only)."""
-    report_status()
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+@click.option(
+    "--check-release", is_flag=True, default=False, help="Also look up the latest release."
+)
+def status(as_json: bool, check_release: bool) -> None:
+    """Show how project-kit is wired in this project (read-only).
+
+    A part that cannot be read says "could not tell", with the reason.
+    """
+    report_status(as_json=as_json, check_release=check_release)
 
 
 @main.group("report", invoke_without_command=True)

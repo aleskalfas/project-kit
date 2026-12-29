@@ -20,6 +20,7 @@ pkit:
         - src/project_kit/provisioning.py
         - src/project_kit/visibility.py
         - src/project_kit/workspace.py
+        - src/project_kit/local_folder.py
         - src/project_kit/agents_overlay.py
         - src/project_kit/settings_consolidate.py
         - .pkit/lifecycle/ownership.py
@@ -122,6 +123,7 @@ The upgrade command transitions an adopter project to a target backbone version.
    - `.pkit/.gitignore` <!-- unanchored: names the file the step reads or writes, not its content --> rendered again
    - pkit's private region of the local exclude file where the project is private
    - the agent workspace
+   - `.pkit-local/`
    - provisioning
 
    The report lists each widening the settings merge brings ("What the settings merge widens", below).

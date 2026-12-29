@@ -47,6 +47,7 @@ class WorkspaceState:
     in_git: bool  # the project root is inside a git repository
     excluded: bool  # git ignores the folder, whichever rule does it
     symlinked: bool = False  # a symlink sits where the folder belongs
+    git_unread: str | None = None  # why git gave no answer where the project has a repository
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str] | None:
@@ -171,7 +172,24 @@ def inspect(root: Path) -> WorkspaceState:
     # the trailing slash asks about the folder even before it exists.
     result = _git(root, "check-ignore", "-q", f"{WORKSPACE_DIR}/")
     if result is None or result.returncode not in (0, 1):
-        return WorkspaceState(present=present, in_git=False, excluded=False, symlinked=symlinked)
+        return WorkspaceState(
+            present=present,
+            in_git=False,
+            excluded=False,
+            symlinked=symlinked,
+            git_unread=_git_unread(root, result),
+        )
     return WorkspaceState(
         present=present, in_git=True, excluded=result.returncode == 0, symlinked=symlinked
     )
+
+
+def _git_unread(root: Path, result: subprocess.CompletedProcess[str] | None) -> str | None:
+    """Why git, whose answer about `root` was `result`, could not tell, or `None` where
+    `root` lies in no repository: no `.git` stands at it or above it."""
+    top = root.resolve()
+    if not any((folder / ".git").exists() for folder in (top, *top.parents)):
+        return None
+    if result is None:
+        return "git is not installed"
+    return " ".join(result.stderr.split()) or f"git ended with {result.returncode}"
