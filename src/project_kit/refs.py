@@ -89,8 +89,11 @@ from ruamel.yaml.error import YAMLError
 from project_kit import (
     agent_categories,
     agent_definitions,
+    agent_grant_report,
+    agent_grants,
     agent_overlay_values,
     agent_policy,
+    agent_start_answers,
     agent_tool_access,
     agents_overlay,
     connections,
@@ -253,6 +256,16 @@ UNKNOWN_OVERRIDE = "unknown-override"
 # Nothing deploys from it, so a warning, beside the unknown overrides.
 UNDECLARED_CATEGORY = "undeclared-category"
 
+# A grant that names an agent category it may not name, or an overlay's choice of agent
+# that is not one agent's name or that no filler gives (COR-079 point 9): the deploy
+# writes no agent into the grant, so an error.
+AGENT_CATEGORY = "agent-category"
+
+# Anything else that leaves such a grant reaching no agent, a deployed copy out of date
+# with what it reaches, or a grant that rests on a narrowing no adapter says was measured
+# (COR-079 points 6 and 9): the agent deploys, so a warning.
+AGENT_REACH = "agent-reach"
+
 # An agent's tool access the tree's reader refuses, or an adapter that deploys
 # agents refuses; such an adapter with no declaration of tool access the reader
 # reads, or one admitting a withheld entry its support declaration does not answer
@@ -304,6 +317,7 @@ WARNING_KINDS = frozenset(
         UNDECLARED_CATEGORY,
         UNKNOWN_FIELD,
         AGENT_CHOICE,
+        AGENT_REACH,
     }
 )
 
@@ -410,7 +424,7 @@ def load_hook_providers(target_root: Path) -> list[Provider]:
 
 def validate_corpus(target_root: Path) -> list[Issue]:
     """Run bidirectional consistency + hook closure + same-tier collision + exactly-one-owner +
-    tool-access + definition-field + storyboard + capability-, rule-, address- and
+    tool-access + agents' reach + definition-field + storyboard + capability-, rule-, address- and
     point-citation + composes + agent-policy + `reads.patterns` form + unknown-override +
     undeclared-category checks."""
     artifacts = load_artifacts(target_root)
@@ -478,6 +492,8 @@ def check_corpus(
         issues.extend(_kind(_validate_unknown_overrides(target_root), UNKNOWN_OVERRIDE))
     if manifest_parses and overlay is not None:
         issues.extend(_kind(_validate_undeclared_categories(target_root), UNDECLARED_CATEGORY))
+    if manifest_parses and picked is not None and overlay is not None:
+        issues.extend(_validate_agent_reach(target_root, {i.location for i in access_issues}))
     return issues
 
 
@@ -560,11 +576,16 @@ def outcome(target_root: Path) -> Outcome:
     holds both layouts, a definition whose front matter gives another name than
     its file's, a name the picker cannot tell, a picker the command cannot reach, a
     backbone manifest that does not parse, a folder of the ADR records that cannot be
-    told — is an **error**. A citation of a point its record does not hold is a
+    told, a grant naming an agent category it may not name, an agent category that holds
+    anything but one agent's name or an agent no filler gives, an adapter whose two
+    declarations disagree on how far a tool that starts an agent is held — is an
+    **error**. A citation of a point its record does not hold is a
     **warning** too, read from prose as drift is, and
     so are an override the deploy ignores, a key outside an agent definition's
-    fields, a collision between capabilities no choice settles and a choice that
-    decides nothing, since the agent deploys regardless. `pkit refs validate`,
+    fields, a collision between capabilities no choice settles, a choice that
+    decides nothing, and whatever else leaves a grant reaching no agent the project
+    chose, or resting on a narrowing no adapter says was measured, since the agent
+    deploys regardless. `pkit refs validate`,
     the focused surface, keeps its stricter exit: it fails on any finding but those
     warnings.
     """
@@ -2813,9 +2834,11 @@ def _adapter_declarations(
 ) -> tuple[list[str], list[Issue]]:
     """Each adapter in *adapters*, which deploy agents, whose declaration of tool access
     the reader reads, at any version it knows, beside a finding for each that
-    declares none, whose declaration cannot be read, or that admits a withheld entry
+    declares none, whose declaration cannot be read, that admits a withheld entry
     while its support declaration does not answer a session's agent withheld tools
-    as achievable for some version (ADR-085 point 3, ADR-086 point 6)."""
+    as achievable for some version (ADR-085 point 3, ADR-086 point 6), or that says
+    otherwise than its support declaration how far a tool that starts an agent is held
+    to the agents named (ADR-124 point 4)."""
     declared: list[str] = []
     issues: list[Issue] = []
     for adapter in adapters:
@@ -2846,6 +2869,10 @@ def _adapter_declarations(
             )
             continue
         declared.append(adapter)
+        issues.extend(
+            Issue(location=f"{location}/agent_starting_tools", diagnosis=said)
+            for said in agent_start_answers.contradictions(target_root, adapter, declaration)
+        )
         if declaration.withheld_admits:
             unmeasured = _unmeasured_admission(target_root, adapter)
             if unmeasured is not None:
@@ -3844,6 +3871,25 @@ def _validate_undeclared_categories(target_root: Path) -> list[Issue]:
             "it.",
         )
         for found in agents_overlay.undeclared_capability_categories(target_root)
+    ]
+
+
+def _validate_agent_reach(target_root: Path, reported: Collection[str]) -> list[Issue]:
+    """Where a grant that starts agents, the overlay's choice, the agent point and a
+    deployed copy disagree (COR-079 point 9), in the words `pkit agents` uses
+    (`agent_grant_report`). Where that cannot be told, one finding says so, unless the
+    check of tool access did, at a location among *reported*."""
+    try:
+        found = agent_grant_report.findings(target_root)
+    except agent_grants.Untold as exc:
+        modules = [agent_categories.MODULE.as_posix(), agent_tool_access.READER.as_posix()]
+        if any(module in reported for module in modules):
+            return []
+        why = f"which agents a grant reaches cannot be told: {exc}."
+        return [Issue(modules[0], why, AGENT_REACH)]
+    return [
+        Issue(each.location, each.message, AGENT_CATEGORY if each.error else AGENT_REACH)
+        for each in found
     ]
 
 

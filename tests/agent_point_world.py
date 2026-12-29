@@ -200,3 +200,35 @@ def measured(
     ]
     document = {**shipped_declaration(), "schema_version": 2, "agent_starting_tools": named}
     (adapter(repo, name) / "tool-access.json").write_text(json.dumps(document), encoding="utf-8")
+
+
+def support_answers(
+    repo: AdopterRepo,
+    name: str = "claude-code",
+    *,
+    agents_named: str | None = "several",
+    grade: str = "supported",
+    versions: Any = ("2.1.358", "2.1.358"),
+) -> None:
+    """The adapter *name*'s support declaration, answering that a session's agent is held
+    to the agents its grant names, and a started helper is not."""
+    evidence = "One run of the probe."
+    narrowed: dict[str, Any] = {
+        "grade": grade,
+        "harness_versions": versions if isinstance(versions, str) else list(versions),
+        "evidence": evidence,
+    }
+    if agents_named is not None:
+        narrowed["agents_named"] = agents_named
+    helper = {**narrowed, "grade": "not-achievable"}
+    helper.pop("agents_named", None)
+    document = {
+        "schema_version": 1,
+        "requirements": {
+            "session-agent-start-narrowed": narrowed,
+            "helper-start-narrowed": helper,
+        },
+    }
+    (adapter(repo, name) / "harness-support.yaml").write_text(
+        json.dumps(document), encoding="utf-8"
+    )

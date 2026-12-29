@@ -65,6 +65,7 @@ from project_kit import capabilities as caps
 from project_kit import cli_render, validators
 from project_kit import connections as cx
 from project_kit import loaded_rules as lr
+from project_kit.agent_category_plan import Foreseen, foreseen
 from project_kit.command_runner import COMMANDS_KEY, command_leaves
 from project_kit.friction_discovery import (
     bare_type_collisions,
@@ -455,6 +456,9 @@ class InstallPlan:
     # Each command it registers that carries the declaration's networked value
     # (ADR-122 point 6), read from its package metadata alone.
     networked_commands: tuple[str, ...] = ()
+    # Each point it defines whose entries are candidate agents, with the agent its install
+    # would name in the point's agent category (COR-053 point 8).
+    agent_points: tuple[Foreseen, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -509,6 +513,7 @@ def plan_install(target_root: Path, candidate: Candidate) -> InstallPlan:
         role_blocks=role_block_changes(target_root, before, after),
         type_names=_type_names_taken(target_root, candidate),
         networked_commands=_networked_commands(candidate),
+        agent_points=foreseen(target_root, candidate.package),
     )
 
 
@@ -940,6 +945,12 @@ def render_install_plan(plan: InstallPlan) -> str:
                 f"slot that accepts that"
                 for command in plan.networked_commands
             ],
+        )
+    )
+    lines.extend(
+        _section(
+            "Agents you can choose",
+            [f"{each.point}, by <{each.category}>: {each.in_words}" for each in plan.agent_points],
         )
     )
     conflict_lines: list[str] = []

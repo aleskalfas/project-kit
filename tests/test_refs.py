@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
+from ruamel.yaml import YAML
 
 from project_kit import refs
 from project_kit.cli import main
@@ -1731,7 +1732,16 @@ def test_a_reader_that_reads_no_declaration_is_an_error_where_an_adapter_deploys
 
 def _measured(root: Path, adapter: str, *, several: bool) -> None:
     """The adapter's declaration at version 2: `Agent` measured to be narrowed to one agent,
-    and to several where *several* is set."""
+    and to several where *several* is set, as its support declaration then answers."""
+    support = root / ".pkit" / "adapters" / adapter / "harness-support.yaml"
+    answers = YAML(typ="safe").load(support.read_text(encoding="utf-8"))
+    answers["requirements"]["session-agent-start-narrowed"] = {
+        "grade": "supported",
+        "harness_versions": ["2.1.358", "2.1.358"],
+        "agents_named": "several" if several else "one",
+        "evidence": "One run of the probe.",
+    }
+    support.write_text(json.dumps(answers), encoding="utf-8")
     path = root / ".pkit" / "adapters" / adapter / "tool-access.json"
     agent = {
         "tool": "Agent",

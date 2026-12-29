@@ -78,6 +78,14 @@
           "type": "string",
           "minLength": 1,
           "description": "How the adapter's author knows the answer: a measurement, a test, the harness's documentation."
+        },
+        "agents_named": {
+          "type": "string",
+          "enum": [
+            "one",
+            "several"
+          ],
+          "description": "For an achievable answer to `session-agent-start-narrowed`, and only for one: how many agents one argument named where the narrowing was measured to hold. `one`: a single agent. `several`: a single agent, and several in one argument too. Left out, the answer covers a single agent. `pkit validate` checks the adapter's declaration of tool access against it (COR-079 point 5)."
         }
       },
       "if": {

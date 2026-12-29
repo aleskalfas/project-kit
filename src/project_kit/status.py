@@ -1091,6 +1091,28 @@ def _report_agents_inventory(target_root: Path) -> None:
         click.echo(line)
     for line in _unmatched_paths_lines(target_root):
         click.echo(line)
+    for line in _grant_lines(target_root):
+        click.echo(line)
+
+
+def _grant_lines(target_root: Path) -> list[str]:
+    """Which agents each grant reaches through the project's choice, who can be chosen
+    and what that rests on, in `pkit agents`' words (`agent_grant_report.blocks`).
+    Nothing where no grant starts an agent so, or where the overlay does not read,
+    which the optional categories' line already says."""
+    from project_kit import agent_grant_report, agent_grants
+
+    try:
+        blocks = agent_grant_report.blocks(target_root)
+    except agent_grants.OverlayUntold:
+        return []
+    except Exception as exc:  # a soft probe: status fails on none, and says what it lacks
+        return [f"    {'grants':<18} which agents each reaches cannot be told: {exc}"]
+    lines: list[str] = []
+    for block in blocks:
+        lines.append(f"    {block.heading} ({block.gloss}):")
+        lines += [f"      {line}" for line in block.lines]
+    return lines
 
 
 def _agent_findings(target_root: Path) -> AgentFindings | None:

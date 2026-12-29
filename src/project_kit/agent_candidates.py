@@ -31,6 +31,23 @@ from project_kit import connections as cx
 DOCUMENT_SCHEMA_VERSION = 1
 
 
+def declared_categories(target_root: Path, capability: str | None = None) -> tuple[str, ...]:
+    """The agent categories the installed capabilities declare, or *capability* alone,
+    each once, sorted."""
+    points = cx.shared_wiring(target_root).declarations.points
+    return tuple(
+        sorted(
+            {
+                point.agent_category
+                for point in points
+                if point.agent_category is not None
+                and agent_points.category_capability(point.agent_category) == point.provider
+                and capability in (None, point.provider)
+            }
+        )
+    )
+
+
 def candidates_document(target_root: Path, category: str) -> dict[str, Any]:
     """The answer for *category* in the project at *target_root*, as the CLI README's
     "`agents candidates`" states each key."""
@@ -110,7 +127,10 @@ def lines(document: Mapping[str, Any]) -> list[str]:
     category = document["category"]
     if not document["follows_point"]:
         return [f"{category}: no candidate — {document['why']}."]
-    out = [f"{category} holds the project's choice for {document['point']}"]
+    out = [
+        f"{category} holds the project's choice for {document['point']}, at version "
+        f"{document['version']}"
+    ]
     if document["why"]:
         out.append(f"  unresolved: {document['why']}")
     several = {
