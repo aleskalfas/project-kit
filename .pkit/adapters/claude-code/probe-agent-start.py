@@ -98,6 +98,9 @@ from _start_probe_traces import (
 
 HARNESS = "claude"
 
+#: What the harness calls itself where it prints its version.
+HARNESS_TITLE = "Claude Code"
+
 #: The flag without which the probe starts nothing.
 START_FLAG = "--start-claude"
 
@@ -319,6 +322,7 @@ def measure(probe: Probe, results: Results) -> None:
 
 
 def harness_version(harness: str, env: dict[str, str]) -> str:
+    """The version `harness` prints, where it says that it is Claude Code."""
     try:
         done = subprocess.run(
             [harness, "--version"],
@@ -332,15 +336,15 @@ def harness_version(harness: str, env: dict[str, str]) -> str:
     except (OSError, subprocess.SubprocessError) as exc:
         raise ProbeError(f"`{HARNESS} --version` could not run: {exc}") from None
     found = VERSION.search(done.stdout)
-    if found is None:
-        raise ProbeError(f"`{HARNESS} --version` gave no version")
+    if found is None or HARNESS_TITLE not in done.stdout:
+        raise ProbeError(f"`{HARNESS} --version` gave no version of {HARNESS_TITLE}")
     return found.group(0)
 
 
 def pinned(harness: str, env: dict[str, str]) -> tuple[str, str]:
     """The file every session runs, and its version. An update moves the command on the
-    PATH to another file, so it is the file the command stands for now, save where that one
-    does not run under its own name, as a version manager's does not."""
+    PATH to another file, so it is the file the command stands for now, save where that one,
+    run under its own name, is not Claude Code, as a version manager's is not."""
     file = os.path.realpath(harness)
     with contextlib.suppress(ProbeError):
         return file, harness_version(file, env)
@@ -477,7 +481,9 @@ def main(argv: list[str] | None = None) -> int:
         # The last registered runs first: the session ends, what it left goes, and the
         # person is told, however the probe ends.
         clearing.callback(stays.tell)
-        root = Path(tempfile.mkdtemp(prefix=f"pkit-probe-{names.token}-", dir=str(parent)))
+        made = tempfile.mkdtemp(prefix=f"pkit-probe-{names.token}-", dir=str(parent))
+        # Resolved, as the project's path is, so what is kept is known by one path.
+        root = Path(os.path.realpath(made))
         clearing.callback(stays.remove_scratch, root)
         try:
             project = make_project(root)

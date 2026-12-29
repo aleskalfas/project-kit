@@ -466,14 +466,19 @@ def test_each_answer_is_printed_with_its_reason_as_it_comes(tmp_path: Path) -> N
     assert "holds. started `alder`; refused `cedar`" in line
 
 
-def test_keep_leaves_the_records_and_says_where_but_no_agent(tmp_path: Path) -> None:
+@pytest.mark.parametrize("linked", [False, True], ids=["a folder", "a symlink to one"])
+def test_keep_leaves_the_records_and_says_where_but_no_agent(tmp_path: Path, linked: bool) -> None:
     stage = Stage(tmp_path, {})
+    if linked:
+        (tmp_path / "elsewhere").mkdir()
+        stage.cache.symlink_to(tmp_path / "elsewhere")
     done = stage.run("--start-claude", "--keep")
     assert done.returncode == 0, done.stdout + done.stderr
     kept = done.stdout.rpartition("Kept, ")[2]
-    [scratch] = stage.cache.iterdir()
+    scratch = [path.resolve() for path in stage.cache.iterdir()]
     [records] = stage.config.glob("projects/*")
-    assert str(scratch) in kept
+    assert [str(path) in kept for path in scratch] == [True]
+    assert (scratch[0] / "project").is_dir()
     assert str(records) in kept
     assert len(list(records.glob("*.jsonl"))) == stage.sessions()
     assert [*stage.own.parent.iterdir()] == [stage.own]
@@ -501,6 +506,25 @@ def test_every_session_runs_the_harness_the_first_one_ran(tmp_path: Path) -> Non
     done = stage.run("--start-claude", extra={"PATH": path})
     assert done.returncode == 0, done.stdout + done.stderr
     assert not command.is_symlink()
+
+
+def test_a_version_managers_command_runs_under_the_name_claude(tmp_path: Path) -> None:
+    """Such a command runs Claude Code only as `claude`; under its file's own name it is the
+    manager, which prints a version of its own."""
+    stage = Stage(tmp_path, {})
+    manager = tmp_path / "manager" / "manager"
+    manager.parent.mkdir()
+    manager.write_text(
+        f'#!/bin/sh\ncase "$0" in */claude) exec "{stage.bin / "claude"}" "$@" ;; esac\n'
+        "echo 7.7.7\n",
+        encoding="utf-8",
+    )
+    manager.chmod(0o755)
+    (manager.parent / "claude").symlink_to(manager)
+    path = f"{manager.parent}{os.pathsep}{os.environ['PATH']}"
+    done = stage.run("--start-claude", extra={"PATH": path})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Claude Code 2.1.999, in" in done.stdout
 
 
 def test_a_run_that_mixed_versions_says_so(tmp_path: Path) -> None:

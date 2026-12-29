@@ -98,9 +98,8 @@ def statement(model: str, agents_folder: str, keep: bool) -> str:
         f"It starts {len(cases)} short Claude Code sessions, one after another, on your own "
         f"account, with the model `{model}`. That is up to about {calls} small model calls. A "
         "session whose answer cannot be read is run once more, so at worst it is twice that. "
-        "You need not do anything while it runs. Allow half an hour, by the pace of the "
-        "adapter's other probes, since nobody has timed this one. It stops by itself where "
-        "two sessions in a row fail, as when you reach a usage limit.",
+        "You need not do anything while it runs. Allow half an hour, which is an estimate. It "
+        "stops by itself where two sessions in a row fail, as when you reach a usage limit.",
         "Each session runs in a new scratch folder. An agent there tries to start other "
         'agents, which answer "ok" or start another in their turn, and do nothing else. The '
         "probe reads what happened from Claude Code's own record, not from what a model says.",
