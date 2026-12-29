@@ -30,40 +30,39 @@ value:
         reason: No command is registered for it. pyright starts it in place of the project's interpreter.
   web-frontend:
     covers:
-      # The styles, scripts and markup of product-development's pages.
-      - .pkit/capabilities/product-development/pages/**
-      - .pkit/capabilities/product-development/explorer/**
-      - .pkit/capabilities/product-development/sketching/*.css
-      - .pkit/capabilities/product-development/sketching/*.js
-      - .pkit/capabilities/product-development/sketching/*.html
+      # The styles, scripts and markup of product-development's pages, each beside the
+      # module that reads it.
+      - .pkit/capabilities/product-development/scripts/_lib/**/*.css
+      - .pkit/capabilities/product-development/scripts/_lib/**/*.js
+      - .pkit/capabilities/product-development/scripts/_lib/**/*.html
       # The modules that write its pages' markup, a saved sketch's and those the
-      # sketch check opens among them. Each is named, since they share a folder with
-      # those that only collect.
-      - .pkit/capabilities/product-development/scripts/_lib/compared_models.py
-      - .pkit/capabilities/product-development/scripts/_lib/comparison_board.py
-      - .pkit/capabilities/product-development/scripts/_lib/comparison_table.py
-      - .pkit/capabilities/product-development/scripts/_lib/comparison_views.py
-      - .pkit/capabilities/product-development/scripts/_lib/control_section.py
-      - .pkit/capabilities/product-development/scripts/_lib/explorer_frames.py
-      - .pkit/capabilities/product-development/scripts/_lib/explorer_page.py
-      - .pkit/capabilities/product-development/scripts/_lib/kept_view_page.py
-      - .pkit/capabilities/product-development/scripts/_lib/known_at_model.py
-      - .pkit/capabilities/product-development/scripts/_lib/model_section.py
-      - .pkit/capabilities/product-development/scripts/_lib/models_beside.py
-      - .pkit/capabilities/product-development/scripts/_lib/of_no_compared_model.py
-      - .pkit/capabilities/product-development/scripts/_lib/page_base.py
-      - .pkit/capabilities/product-development/scripts/_lib/page_text.py
-      - .pkit/capabilities/product-development/scripts/_lib/picture_card.py
-      - .pkit/capabilities/product-development/scripts/_lib/picture_frame.py
-      - .pkit/capabilities/product-development/scripts/_lib/picture_numbers.py
-      - .pkit/capabilities/product-development/scripts/_lib/picture_purposes.py
-      - .pkit/capabilities/product-development/scripts/_lib/pictures_page.py
-      - .pkit/capabilities/product-development/scripts/_lib/place_pictures.py
-      - .pkit/capabilities/product-development/scripts/_lib/place_section.py
-      - .pkit/capabilities/product-development/scripts/_lib/places_page.py
-      - .pkit/capabilities/product-development/scripts/_lib/sketch_alone.py
-      - .pkit/capabilities/product-development/scripts/_lib/sketch_beside.py
-      - .pkit/capabilities/product-development/scripts/_lib/sketch_page.py
-      - .pkit/capabilities/product-development/scripts/_lib/sketch_planted.py
-      - .pkit/capabilities/product-development/scripts/_lib/statement_markup.py
-      - .pkit/capabilities/product-development/scripts/_lib/thing_markup.py
+      # sketch check opens among them. Each is named, since most folders hold modules
+      # that write none, too.
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/compared_models.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/comparison_board.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/comparison_table.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/comparison_views.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/control_section.py
+      - .pkit/capabilities/product-development/scripts/_lib/application/explorer/explorer_frames.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/explorer/explorer_page.py
+      - .pkit/capabilities/product-development/scripts/_lib/sketches/kept_views/kept_view_page.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/known_at_model.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/model_section.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/models_beside.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/of_no_compared_model.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/base/page_base.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/base/page_text.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/pictures/picture_card.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/blocks/picture_frame.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/blocks/picture_numbers.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/pictures/picture_purposes.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/pictures/pictures_page.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/place_pictures.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/place_section.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/places_page.py
+      - .pkit/capabilities/product-development/scripts/_lib/sketches/opening/sketch_alone.py
+      - .pkit/capabilities/product-development/scripts/_lib/sketches/opening/sketch_beside.py
+      - .pkit/capabilities/product-development/scripts/_lib/sketches/saving/sketch_page.py
+      - .pkit/capabilities/product-development/scripts/_lib/sketches/opening/sketch_planted.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/blocks/statement_markup.py
+      - .pkit/capabilities/product-development/scripts/_lib/pages/places/thing_markup.py

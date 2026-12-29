@@ -211,8 +211,9 @@ def test_the_agents_get_the_frontend_s_page_for_a_page_s_files_and_not_for_a_col
         capabilities=("project-management", "software-engineering"), prepare=commit_install
     )
     adopter.commit("declare", {KINDS_FILE: OWN_DECLARATION.read_text(encoding="utf-8")})
-    of_a_page = [f"{PRODUCT}/explorer/page.css", f"{PRODUCT}/scripts/_lib/places_page.py"]
-    collects = f"{PRODUCT}/scripts/_lib/explorer_document.py"
+    library = f"{PRODUCT}/scripts/_lib"
+    of_a_page = [f"{library}/pages/explorer/page.css", f"{library}/pages/places/places_page.py"]
+    collects = f"{library}/application/explorer/explorer_document.py"
     bound = binding(answer(adopter, "--commit", "HEAD", *of_a_page, collects))
     frontend_page = (f"{GENERAL}.{FRONTEND}", 2)
     assert [path for path, pages in bound.items() if frontend_page in pages] == of_a_page

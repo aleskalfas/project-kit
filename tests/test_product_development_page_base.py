@@ -1,13 +1,12 @@
-"""The base product-development's pages for a person stand on (`_lib/page_base.py`, ADR-128): its
+"""The base product-development's pages for a person stand on (`page_base.py`, ADR-128): its
 outer page in two kinds, each under its own policy and with every shared look; that each look
 stays in its block or its page (point 5), and each block is written only where it is made (point 4);
 that the sketch explorer stands on it as the page that works, its scripts filling the templates the
 base puts there (point 3); that a page only draws, from what its command gave it (ADR-129 point 3);
 and that all three pages work on a phone (point 6).
 
-A style is held to point 5 once it stands in `pages/`, and so is each style a command makes: moving
-a page's own style there is all it takes to have it held too. The explorer's own stands beside its
-scripts and is held as well. The last tests need a browser."""
+Each style in `pages/` of the shared code is held to point 5, and so is each style a command makes.
+The last tests need a browser."""
 
 from __future__ import annotations
 
@@ -20,7 +19,7 @@ from typing import Any
 import pytest
 
 from tests import product_development_world as pd
-from tests.in_process import load
+from tests.product_development_library import LIB, load_named
 from tests.product_development_pages import (
     EXPLORED,
     PRESSED,
@@ -35,21 +34,23 @@ from tests.test_product_development_browser import shared_browser_in
 from tests.test_product_development_explore import goes
 from tests.test_product_development_sketch_page_sizes import Shown
 
-page_base, sketch_page, stylesheet, view_names, markup = load(
-    "product-development", "page_base", "sketch_page", "stylesheet", "sketch_view_names", "markup"
+page_base, sketch_page, stylesheet, view_names, markup = load_named(
+    "page_base", "sketch_page", "stylesheet", "sketch_view_names", "markup"
 )
 
-FOLDER = pd.CAPABILITY / "pages"
+FOLDER = LIB / "pages"
 BLOCKS = {_file.stem: _file for _file in sorted((FOLDER / "blocks").glob("*.css"))}
 #: Each style the base puts into every page, by what its names begin with.
-SHARED = {"base": FOLDER / "base.css"} | {
+SHARED = {"base": FOLDER / "base/base.css"} | {
     module.replace("_", "-"): file for module, file in BLOCKS.items()
 }
-#: Each page's own style that has moved, by what its names begin with.
-OWN = {file.stem: file for file in sorted(FOLDER.glob("*.css")) if file.stem != "base"}
-#: The page that works, whose own style stands beside its scripts.
-EXPLORER = {"explorer": pd.CAPABILITY / "explorer/page.css"}
-CODES = {**SHARED, **OWN, **EXPLORER}
+#: Each page's own style, by what its names begin with, which is the name of the page's folder.
+OWN = {
+    file.parent.name: file
+    for file in sorted(FOLDER.glob("*/*.css"))
+    if file.parent.name not in ("base", "blocks")
+}
+CODES = {**SHARED, **OWN}
 PAGES = ("pictures", "places")
 
 _NAME = re.compile(r"[.#](-?[A-Za-z_][\w-]*)")
@@ -173,7 +174,7 @@ def test_a_page_that_works_is_held_as_the_saved_sketches_that_play_in_it_are() -
 def test_the_explorer_comes_from_the_base_as_a_page_that_works(explored: str) -> None:
     assert policy(explored) == policy(page_base.works("", "", "", ""))
     assert head(explored).tags[0].get("content") == sketch_page.POLICY
-    held = "".join(_read(file) for file in (*SHARED.values(), *EXPLORER.values()))
+    held = "".join(_read(file) for file in (*SHARED.values(), OWN["explorer"]))
     assert looks(explored).lstrip("\n") == held
 
 
@@ -189,7 +190,7 @@ def templates(page: str) -> dict[str, Any]:
 def test_the_explorers_scripts_ask_for_each_block_the_base_holds_empty_and_for_no_other(
     explored: str,
 ) -> None:
-    scripts = "".join(_read(file) for file in sorted((pd.CAPABILITY / "explorer").glob("?-*.js")))
+    scripts = "".join(_read(file) for file in sorted((FOLDER / "explorer").glob("?-*.js")))
     asked = set(re.findall(r"\b(?:block|listing)\('([\w-]+)'", scripts))
     assert asked and asked == templates(explored).keys()
 
@@ -438,7 +439,7 @@ def test_a_block_whose_place_is_given_nothing_is_an_error(shared: Any, given: st
     asks = f"""
 try {{ block('note', {given}); }} catch (error) {{ document.body.dataset.said = error.message; }}
 """
-    script = _read(pd.CAPABILITY / "explorer/1-dom.js") + asks
+    script = _read(FOLDER / "explorer/1-dom.js") + asks
     page = shared.open(page_base.works("Bicycles", "", script, ""))
     assert page.ask("() => document.body.dataset.said") == "the block note is given no words"
 

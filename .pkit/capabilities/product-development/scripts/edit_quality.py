@@ -17,8 +17,10 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import editing, ids, kinds, resting, running
-from _lib.acting import Context
+from _lib.application import running
+from _lib.common import ids
+from _lib.records import editing, kinds, resting
+from _lib.records.acting import Context
 
 
 def parser() -> argparse.ArgumentParser:

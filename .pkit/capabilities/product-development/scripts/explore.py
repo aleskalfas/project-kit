@@ -20,9 +20,13 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import explorer_document, explorer_page, person_page, record_lines, running
-from _lib.acting import Context
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.application.explorer import explorer_document
+from _lib.application.status import record_lines
+from _lib.common.writes import Refused
+from _lib.pages import person_page
+from _lib.pages.explorer import explorer_page
+from _lib.records.acting import Context
 
 #: The folder of the pages, a file for each product, relative to the project root.
 WORKSPACE = ".agent-workspace/product-development/explorer"

@@ -42,28 +42,25 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import Any
 
-from _lib import (
-    acting,
+from _lib.application import running
+from _lib.common import ids
+from _lib.common.plain_text import one_line
+from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.common.writes import Refused
+from _lib.pictures import field_pictures, picture_acts, project_picture_lines, project_pictures
+from _lib.pictures.looking import picture_description
+from _lib.pictures.picture_acts import Acted, quoted
+from _lib.real_use.models import (
     field_model_waiting,
     field_model_writes,
     field_models,
-    field_pictures,
-    ids,
-    picture_acts,
-    picture_description,
     picture_models,
-    project_picture_lines,
-    project_pictures,
-    running,
-    uncommitted,
 )
-from _lib.acting import Context
-from _lib.field_models import FieldModels
-from _lib.picture_acts import Acted, quoted
-from _lib.picture_models import Shows
-from _lib.plain_text import one_line
-from _lib.reading import as_list, as_mapping, as_text
-from _lib.writes import Refused
+from _lib.real_use.models.field_models import FieldModels
+from _lib.real_use.models.picture_models import Shows
+from _lib.real_use.places import uncommitted
+from _lib.records import acting
+from _lib.records.acting import Context
 
 #: What the person's yes says, and what it does not.
 YES_SAYS = "Your yes says which models each picture shows, and takes no picture into the project."

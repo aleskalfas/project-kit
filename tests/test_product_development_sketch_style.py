@@ -13,9 +13,10 @@ from typing import Any
 import pytest
 
 from tests import product_development_world as pd
+from tests.product_development_library import LIB
 from tests.product_development_world import DECIDED, PERSON, PRODUCT, World, kept, ok, snapshot
 
-SKETCHING = pd.CAPABILITY / "sketching"
+SKETCHES = LIB / "sketches"
 WORDS = f"{pd.FOLDER}/{PRODUCT}--sketch-style.md"
 DRAWING = f"{pd.FOLDER}/{PRODUCT}--sketch-style.html"
 SCREEN = f"{PRODUCT}--el-001-booking-screen"
@@ -83,8 +84,8 @@ def test_the_first_request_writes_the_style_the_capability_ships(here: World) ->
     said = ok(here, "sketch_request_new", *asking(), DECIDED)
 
     assert WORDS in said and DRAWING in said
-    assert words_of(here) == (SKETCHING / "default-style.md").read_text(encoding="utf-8")
-    assert (here.root / DRAWING).read_bytes() == (SKETCHING / "default-style.html").read_bytes()
+    assert words_of(here) == (SKETCHES / "default-style.md").read_text(encoding="utf-8")
+    assert (here.root / DRAWING).read_bytes() == (SKETCHES / "default-style.html").read_bytes()
     [written] = history(here)
     assert written["by"] == PERSON and written["at"].startswith("2026-12-11T09:00:")
 
@@ -120,7 +121,7 @@ def test_a_section_is_changed_only_on_the_persons_yes_to_its_words(here: World) 
     assert "section" not in first
     assert (second["section"], second["by"]) == ("Lines", PERSON)
     assert second["at"] > first["at"]
-    assert (here.root / DRAWING).read_bytes() == (SKETCHING / "default-style.html").read_bytes()
+    assert (here.root / DRAWING).read_bytes() == (SKETCHES / "default-style.html").read_bytes()
 
 
 def test_the_last_section_is_changed_whole_too(here: World) -> None:
@@ -193,7 +194,7 @@ def test_a_reference_drawing_written_again_is_said(
     assert DRAWING in said
     if command != "sketch_style_change":
         assert WORDS not in said and words_of(here) == words
-    assert (here.root / DRAWING).read_bytes() == (SKETCHING / "default-style.html").read_bytes()
+    assert (here.root / DRAWING).read_bytes() == (SKETCHES / "default-style.html").read_bytes()
 
 
 def test_a_style_whose_drawing_stands_says_nothing_of_it(here: World) -> None:
@@ -218,7 +219,7 @@ def test_a_start_keeps_the_fingerprint_of_the_style_it_was_given(here: World) ->
     changed = start(here)["style"]
     assert changed != first
 
-    back = (SKETCHING / "default-style.md").read_text(encoding="utf-8")
+    back = (SKETCHES / "default-style.md").read_text(encoding="utf-8")
     lines = back[back.index("## Lines") + len("## Lines") : back.index("## Shading")].strip()
     ok(here, "sketch_style_change", *change(words=lines), DECIDED)
     assert start(here)["style"] == first, "who and when are no part of the style"

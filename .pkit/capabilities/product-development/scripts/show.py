@@ -45,39 +45,26 @@ import sys
 from collections.abc import Sequence
 from datetime import date
 
-from _lib import (
-    confirmation,
-    element_lines,
-    field_comparison,
-    field_model_lines,
-    field_models,
-    field_picture_lines,
-    field_place_lines,
-    field_places,
-    fingerprint,
-    ids,
-    kept_pictures,
-    kept_view_lines,
-    kinds,
-    layout,
-    looks,
-    model,
-    notes,
-    project_picture_lines,
-    record_lines,
-    running,
-    shaping_lines,
-    sketch_lines,
-    sketch_request_lines,
-    support,
-    uses,
-    waiting_descriptions,
-)
-from _lib.acting import Context
-from _lib.model import Holdings, Record
-from _lib.reading import as_list, as_mapping, as_text
-from _lib.words import Words
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.application.second_look import waiting_descriptions
+from _lib.application.status import looks, record_lines
+from _lib.common import ids, layout, model
+from _lib.common.model import Holdings, Record
+from _lib.common.reading import as_list, as_mapping, as_text
+from _lib.common.writes import Refused
+from _lib.pictures import project_picture_lines
+from _lib.real_use import field_picture_lines, kept_pictures
+from _lib.real_use.models import field_comparison, field_model_lines, field_models
+from _lib.real_use.places import field_place_lines, field_places
+from _lib.records import confirmation, fingerprint, kinds, support, uses
+from _lib.records.acting import Context
+from _lib.records.elements import element_lines
+from _lib.records.shaping import shaping_lines
+from _lib.records.words import Words
+from _lib.research import notes
+from _lib.sketches import sketch_lines
+from _lib.sketches.kept_views import kept_view_lines
+from _lib.sketches.requests import sketch_request_lines
 
 #: How a verdict that does not count reads, by how its fingerprint stands.
 _NOT_COUNTING = {

@@ -1,6 +1,6 @@
 """product-development's picture viewer (DEC-010 point 4): its definition's one tool, the closed
-form its answer is held to (`_lib/picture_description.py`), and each way a look gives no description
-(`_lib/picture_viewer.py`), told in words that hold none of the viewer's. No test starts an agent:
+form its answer is held to (`picture_description.py`), and each way a look gives no description
+(`picture_viewer.py`), told in words that hold none of the viewer's. No test starts an agent:
 the looking run is answered by a stand-in (`tests/product_development_viewer.py`). The
 smaller copy of a large picture is made by the imaging library's own process."""
 

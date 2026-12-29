@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pictures-yes.schema.json",
   "title": "The person's yes to pictures — product-development capability",
-  "description": "Formal shape of `<location>/products/<product>/<exploration>.pictures-yes.yaml` (product-development DEC-010 point 5): for which parts of an exploration the researcher may have pictures looked at, and how many each may keep, on the person's yes. Until a yes to a part stands here, no look runs for it. A part may look at a number of pictures for each it may keep, which the capability's `pictures/limits.yaml` holds. `pkit product research allow-pictures` writes it, and a later yes to a part replaces the earlier one, which the file keeps. That the file's name repeats the exploration's id is the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
+  "description": "Formal shape of `<location>/products/<product>/<exploration>.pictures-yes.yaml` (product-development DEC-010 point 5): for which parts of an exploration the researcher may have pictures looked at, and how many each may keep, on the person's yes. Until a yes to a part stands here, no look runs for it. A part may look at a number of pictures for each it may keep, which the capability's `scripts/_lib/pictures/limits.yaml` holds. `pkit product research allow-pictures` writes it, and a later yes to a part replaces the earlier one, which the file keeps. That the file's name repeats the exploration's id is the capability's check's to hold. Document-shaped schema: the file IS the resource. Companion per COR-018.",
   "type": "object",
   "required": [
     "pkit_schema",

@@ -1,4 +1,4 @@
-"""product-development's making of a picture anew from its pixels alone (`_lib/redrawing.py` and the
+"""product-development's making of a picture anew from its pixels alone (`redrawing.py` and the
 program it starts, `pictures/redraw.py`, DEC-010 point 3): what of a file is left behind, what is
 read of its fields first, which files are refused, and what a process that stops, hangs or lies
 does. Each file a test hands over is made here, and holds a planted word wherever its kind may.
@@ -24,12 +24,13 @@ import pytest
 from PIL import Image, ImageCms
 from PIL.PngImagePlugin import PngInfo
 
-from tests.in_process import CAPABILITIES, REPO, load
+from tests.in_process import CAPABILITIES, REPO
+from tests.product_development_library import load_named
 from tests.product_development_site import imaging_library
 
 __all__ = ["imaging_library"]
 
-redrawing, picture_limits = load("product-development", "redrawing", "picture_limits")
+redrawing, picture_limits = load_named("redrawing", "picture_limits")
 
 PROGRAM = CAPABILITIES / "product-development" / "pictures" / "redraw.py"
 LIMITS = picture_limits.read()

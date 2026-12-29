@@ -22,9 +22,13 @@ import sys
 from dataclasses import replace
 from datetime import date, datetime
 
-from _lib import acting, layout, numbering, recording, running, shaping_writes, sketch_style, writes
-from _lib.acting import Context
-from _lib.shaping_writes import quoted
+from _lib.application import running
+from _lib.common import layout, numbering, writes
+from _lib.records import acting, recording
+from _lib.records.acting import Context
+from _lib.records.shaping import shaping_writes
+from _lib.records.shaping.shaping_writes import quoted
+from _lib.sketches import sketch_style
 
 
 def parser() -> argparse.ArgumentParser:

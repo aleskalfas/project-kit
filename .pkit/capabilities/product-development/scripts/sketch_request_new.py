@@ -36,24 +36,21 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any
 
-from _lib import (
-    acting,
-    kept_views,
-    kinds,
-    numbering,
-    recording,
-    running,
+from _lib.application import running
+from _lib.common import numbering, writes
+from _lib.common.model import Holdings
+from _lib.records import acting, kinds, recording
+from _lib.records.acting import Context
+from _lib.records.shaping.shaping_writes import quoted
+from _lib.sketches import sketch_style
+from _lib.sketches.kept_views import kept_views
+from _lib.sketches.requests import (
     sketch_anew_writes,
     sketch_field_pictures,
     sketch_request_asking,
     sketch_request_writes,
-    sketch_style,
-    writes,
 )
-from _lib import sketch_requests as requests
-from _lib.acting import Context
-from _lib.model import Holdings
-from _lib.shaping_writes import quoted
+from _lib.sketches.requests import sketch_requests as requests
 
 
 def parser() -> argparse.ArgumentParser:

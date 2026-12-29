@@ -16,7 +16,8 @@ from click.testing import CliRunner
 
 from project_kit.cli import main
 from tests.adopter_repo import MakeAdopterRepo
-from tests.in_process import load, run_main
+from tests.in_process import run_main
+from tests.product_development_library import load_named
 from tests.product_development_world import (
     CONFIG,
     DAY,
@@ -31,7 +32,7 @@ from tests.product_development_world import (
     write,
 )
 
-(check_script,) = load("product-development", "check.py")
+(check_script,) = load_named("check.py")
 
 FIRST = "habits-lab--pri-001"
 FIRST_FILE = f"{PRINCIPLES}/{FIRST}.yaml"

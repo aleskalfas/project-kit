@@ -32,21 +32,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from _lib import (
-    acting,
-    field_pictures,
-    ids,
-    kept_pictures,
-    notes,
-    picture_acts,
-    report_pictures,
-    running,
-    second_looks,
-    waiting_descriptions,
-)
-from _lib.acting import Context
-from _lib.picture_acts import Acted, quoted
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.application.second_look import second_looks, waiting_descriptions
+from _lib.common import ids
+from _lib.common.writes import Refused
+from _lib.pictures import field_pictures, picture_acts, report_pictures
+from _lib.pictures.picture_acts import Acted, quoted
+from _lib.real_use import kept_pictures
+from _lib.records import acting
+from _lib.records.acting import Context
+from _lib.research import notes
 
 
 def parser() -> argparse.ArgumentParser:

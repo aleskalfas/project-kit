@@ -18,20 +18,14 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import (
-    acting,
-    ids,
-    kinds,
-    recording,
-    running,
-    shaping,
-    shaping_writes,
-    sketch_drawable,
-    sketch_request_asking,
-)
-from _lib import sketch_requests as requests
-from _lib.acting import Context
-from _lib.shaping_writes import quoted
+from _lib.application import running
+from _lib.common import ids
+from _lib.records import acting, kinds, recording
+from _lib.records.acting import Context
+from _lib.records.shaping import shaping, shaping_writes
+from _lib.records.shaping.shaping_writes import quoted
+from _lib.sketches.requests import sketch_drawable, sketch_request_asking
+from _lib.sketches.requests import sketch_requests as requests
 
 
 def parser() -> argparse.ArgumentParser:

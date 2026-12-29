@@ -31,22 +31,21 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import (
-    acting,
-    ids,
-    kept_pictures,
-    recording,
-    running,
+from _lib.application import running
+from _lib.common import ids
+from _lib.common.writes import Refused
+from _lib.real_use import kept_pictures
+from _lib.records import acting, recording
+from _lib.records.acting import Context
+from _lib.sketches import sketch_style
+from _lib.sketches.requests import (
     sketch_anew_writes,
     sketch_drawable,
     sketch_request_asking,
     sketch_request_writes,
     sketch_start_pictures,
-    sketch_style,
 )
-from _lib import sketch_requests as requests
-from _lib.acting import Context
-from _lib.writes import Refused
+from _lib.sketches.requests import sketch_requests as requests
 
 
 def parser() -> argparse.ArgumentParser:

@@ -23,9 +23,11 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any
 
-from _lib import acting, element_writes, elements, kinds, running
-from _lib.acting import Context
-from _lib.shaping_writes import quoted
+from _lib.application import running
+from _lib.records import acting, kinds
+from _lib.records.acting import Context
+from _lib.records.elements import element_writes, elements
+from _lib.records.shaping.shaping_writes import quoted
 
 
 def parser() -> argparse.ArgumentParser:

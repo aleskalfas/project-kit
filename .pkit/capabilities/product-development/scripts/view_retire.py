@@ -19,10 +19,13 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import acting, ids, kinds, recording, running, view_writes
-from _lib.acting import Context
-from _lib.kept_views import View
-from _lib.shaping_writes import quoted
+from _lib.application import running
+from _lib.common import ids
+from _lib.records import acting, kinds, recording
+from _lib.records.acting import Context
+from _lib.records.shaping.shaping_writes import quoted
+from _lib.sketches.kept_views import view_writes
+from _lib.sketches.kept_views.kept_views import View
 
 
 def parser() -> argparse.ArgumentParser:

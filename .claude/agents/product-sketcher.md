@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:4bb0d123f86f65a3bdab79b504ef82491b4f3c56d906881fa2a23568bf7365bf
+# pkit-digest: sha256:1d51747e3cbd51d1a37f44d9b500124ff293f2d57749264ec1ca933354b4be99
 # pkit-tool-access: tools: ["Read", "Glob", "Grep", "Write", "Bash"]
 # pkit-overlay: {}
 name: product-sketcher
@@ -28,7 +28,7 @@ tools: [Read, Glob, Grep, Write, Bash]
 reads:
   paths:
     - .pkit/capabilities/product-development/README.md
-    - .pkit/capabilities/product-development/sketching/limits.yaml
+    - .pkit/capabilities/product-development/scripts/_lib/sketches/checks/limits.yaml
     - .pkit/capabilities/product-development/schemas/sketch-hand-back.yaml
   records: []
   patterns: []
@@ -59,7 +59,7 @@ You own **no** paths. `pkit product sketch add` writes the sketch, and its write
 ## Key documents to read
 
 - `.pkit/capabilities/product-development/README.md`, its section "A sketch's page", down to and with "The page, opened": the markup, how a view is made so that it can be placed, what the check finds, and what your hand-back holds. Search for the heading and read from there; the rest of that file is not for you.
-- `.pkit/capabilities/product-development/sketching/limits.yaml`: how small lettering may stand, and how far a drawing may be scaled.
+- `.pkit/capabilities/product-development/scripts/_lib/sketches/checks/limits.yaml`: how small lettering may stand, and how far a drawing may be scaled.
 - `.pkit/capabilities/product-development/schemas/sketch-hand-back.yaml`: an example of the hand-back.
 
 ## How you work

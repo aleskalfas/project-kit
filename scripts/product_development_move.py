@@ -79,7 +79,7 @@ class Folders:
         return list(dict.fromkeys(folder.split("/")[0] for folder in self.holds))
 
 
-def read(path: Path = LIST) -> Folders:
+def read(path: Path) -> Folders:
     """The list at `path`."""
     data = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
     folders = data["folders"]
@@ -304,7 +304,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     root = parser.parse_args(argv).root.resolve()
     try:
-        moved = move(root, read())
+        moved = move(root, read(LIST))
     except Unfit as exc:
         print(f"nothing was moved: {exc}", file=sys.stderr)
         return 1

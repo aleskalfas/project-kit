@@ -29,18 +29,14 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import (
-    acting,
-    field_pictures,
-    field_places,
-    ids,
-    person_page,
-    picture_acts,
-    project_pictures,
-    running,
-)
-from _lib.acting import Context
-from _lib.picture_acts import Acted, quoted
+from _lib.application import running
+from _lib.common import ids
+from _lib.pages import person_page
+from _lib.pictures import field_pictures, picture_acts, project_pictures
+from _lib.pictures.picture_acts import Acted, quoted
+from _lib.real_use.places import field_places
+from _lib.records import acting
+from _lib.records.acting import Context
 
 
 def parser() -> argparse.ArgumentParser:

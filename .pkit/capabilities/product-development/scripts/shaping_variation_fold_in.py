@@ -22,21 +22,14 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import (
-    acting,
-    ids,
-    kinds,
-    looks,
-    recording,
-    resting,
-    running,
-    shaping,
-    shaping_writes,
-    writes,
-)
-from _lib.acting import Context
-from _lib.model import Holdings, Record
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.application.status import looks
+from _lib.common import ids, writes
+from _lib.common.model import Holdings, Record
+from _lib.common.writes import Refused
+from _lib.records import acting, kinds, recording, resting
+from _lib.records.acting import Context
+from _lib.records.shaping import shaping, shaping_writes
 
 
 def parser() -> argparse.ArgumentParser:

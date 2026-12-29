@@ -368,7 +368,6 @@ stay:
 
 # The documents that name a module or a file by its path, each path written anew by the move.
 name-files:
-  - .claude/agents/product-sketcher.md
   - .pkit/capabilities/product-development/README.md
   - .pkit/capabilities/product-development/agents/product-sketcher.md
   - .pkit/capabilities/product-development/package.yaml

@@ -1,4 +1,4 @@
-"""product-development's fetching of one file from a public site (`_lib/fetching.py`, DEC-010 point
+"""product-development's fetching of one file from a public site (`fetching.py`, DEC-010 point
 3): each address it refuses, where the connection goes, what it counts, how it behaves as a guest,
 and how it tells a network that is out of reach. The sites are the test's own
 (`product_development_site`)."""
@@ -15,12 +15,12 @@ from typing import Any
 
 import pytest
 
-from tests.in_process import load
+from tests.product_development_library import load_named
 from tests.product_development_site import PUBLIC, UNCERTIFIED, Web, certificate, no_proxy, web
 
 __all__ = ["certificate", "web"]
 
-(fetching,) = load("product-development", "fetching")
+(fetching,) = load_named("fetching")
 
 FILE = "https://cafe.example/lever.txt"
 

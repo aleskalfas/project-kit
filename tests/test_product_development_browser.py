@@ -1,4 +1,4 @@
-"""product-development's browser (`_lib/browser.py`, DEC-009 points 1, 2, 3, 7 and 8): which one it
+"""product-development's browser (`browser.py`, DEC-009 points 1, 2, 3, 7 and 8): which one it
 finds, how it starts, bounds and ends one, how it tells what stopped one apart, and what a page
 opened in it may reach.
 
@@ -24,10 +24,10 @@ from typing import Any
 
 import pytest
 
-from tests.in_process import load
 from tests.product_development_browser import VERSION, called, logged, stand_in
+from tests.product_development_library import load_named
 
-browser, browser_folder = load("product-development", "browser", "browser_folder")
+browser, browser_folder = load_named("browser", "browser_folder")
 
 PAGE = "<!doctype html><title>a page</title><p id='words'>Some words</p>"
 

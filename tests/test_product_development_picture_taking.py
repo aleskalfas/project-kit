@@ -1,4 +1,4 @@
-"""product-development's taking of a picture from the page that shows it (`_lib/picture_taking.py`,
+"""product-development's taking of a picture from the page that shows it (`picture_taking.py`,
 DEC-010 point 3), from the page's address and a caption or an address to the picture's pixels: which
 size is taken, what several or none that fit come to, and that one picture's end stops no other. The
 sites are the test's own (`product_development_site`), and the imaging library runs in its own
@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from tests.in_process import load
+from tests.product_development_library import load_named
 from tests.product_development_site import (
     PUBLIC,
     Web,
@@ -29,8 +29,8 @@ __all__ = ["certificate", "imaging_library", "web"]
 
 pytestmark = pytest.mark.process("a picture is taken by the library's own process, whole path held")
 
-taking, fetching, redrawing, picture_limits = load(
-    "product-development", "picture_taking", "fetching", "redrawing", "picture_limits"
+taking, fetching, redrawing, picture_limits = load_named(
+    "picture_taking", "fetching", "redrawing", "picture_limits"
 )
 
 PAGE = "https://cafe.example/machines/old.html"

@@ -26,26 +26,23 @@ import sys
 from datetime import date, datetime
 from typing import Any
 
-from _lib import (
-    acting,
+from _lib.application import running
+from _lib.common import ids
+from _lib.common.model import Record
+from _lib.common.reading import as_list
+from _lib.common.writes import Refused
+from _lib.real_use.places import (
     field_place_commits,
     field_place_namers,
     field_place_waiting,
     field_places,
-    ids,
-    kinds,
-    recording,
-    running,
-    shaping,
-    shaping_writes,
 )
-from _lib.acting import Context
-from _lib.field_places import FieldPlace, UsedThing
-from _lib.model import Record
-from _lib.reading import as_list
-from _lib.recording import Acted
-from _lib.shaping_writes import quoted
-from _lib.writes import Refused
+from _lib.real_use.places.field_places import FieldPlace, UsedThing
+from _lib.records import acting, kinds, recording
+from _lib.records.acting import Context
+from _lib.records.recording import Acted
+from _lib.records.shaping import shaping, shaping_writes
+from _lib.records.shaping.shaping_writes import quoted
 
 
 def parser() -> argparse.ArgumentParser:

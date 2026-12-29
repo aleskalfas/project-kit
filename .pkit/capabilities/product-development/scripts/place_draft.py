@@ -42,21 +42,18 @@ import argparse
 import sys
 from datetime import date, datetime
 
-from _lib import (
-    acting,
-    drafts,
+from _lib.application import running
+from _lib.common import ids, numbering, writes
+from _lib.common.writes import Refused
+from _lib.real_use import drafts
+from _lib.real_use.places import (
     field_place_document,
     field_place_draft_lines,
     field_place_drafts,
     field_place_writes,
-    ids,
-    numbering,
-    recording,
-    running,
-    writes,
 )
-from _lib.acting import Context
-from _lib.writes import Refused
+from _lib.records import acting, recording
+from _lib.records.acting import Context
 
 EXAMPLE = """Example, a first draft of the barista's side of a café of the 1950s:
 

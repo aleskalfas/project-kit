@@ -1,0 +1,15 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  The code the commands share lies in eight folders by what each is for (#4247,
+  ADR-129), and each style, script and list of limits lies beside the code that
+  reads it. So the capability's folders `pages/`, `explorer/` and `sketching/`
+  are gone, and `pictures/` holds `redraw.py` alone. No command behaves
+  differently and no page changes. The help of `research allow-pictures` and
+  `research look-again`, and what the sketcher reads, name the limits by their
+  new paths, `scripts/_lib/pictures/limits.yaml` and
+  `scripts/_lib/sketches/checks/limits.yaml`. A migration removes the files a
+  project that tried a candidate may still hold at their old places. There is
+  nothing for you to do.

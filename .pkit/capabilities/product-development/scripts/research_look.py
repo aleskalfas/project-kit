@@ -54,34 +54,30 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from _lib import (
-    field_picture_lines,
+from _lib.application import running
+from _lib.common import ids, numbering, writes
+from _lib.common.model import Holdings
+from _lib.common.writes import Files, Refused
+from _lib.pictures import (
     field_pictures,
-    ids,
-    look_document,
-    note_document,
-    numbering,
     part_pictures,
     picture_limits,
-    picture_taking,
-    picture_viewer,
     picture_yes,
-    recording,
-    redrawing,
     report_pictures,
-    running,
-    writes,
 )
-from _lib.acting import Context
-from _lib.fetching import Turn
-from _lib.look_document import Again, Look, Wanted
-from _lib.model import Holdings
-from _lib.part_pictures import Ledger, PartPictures
-from _lib.picture_limits import LookLimits
-from _lib.picture_looking import Kept, Looking
-from _lib.picture_taking import NotTaken
-from _lib.site_turns import SiteTurns
-from _lib.writes import Files, Refused
+from _lib.pictures.looking import look_document, picture_viewer
+from _lib.pictures.looking.look_document import Again, Look, Wanted
+from _lib.pictures.looking.picture_looking import Kept, Looking
+from _lib.pictures.part_pictures import Ledger, PartPictures
+from _lib.pictures.picture_limits import LookLimits
+from _lib.pictures.taking import picture_taking, redrawing
+from _lib.pictures.taking.fetching import Turn
+from _lib.pictures.taking.picture_taking import NotTaken
+from _lib.pictures.taking.site_turns import SiteTurns
+from _lib.real_use import field_picture_lines
+from _lib.records import recording
+from _lib.records.acting import Context
+from _lib.research import note_document
 
 
 def parser() -> argparse.ArgumentParser:

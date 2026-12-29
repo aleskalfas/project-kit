@@ -1,0 +1,152 @@
+"""What the check finds broken in a product's list of its field's models, and in which models a
+field picture shows, as errors, whether a command or a hand edit wrote it (product-development
+DEC-002 point 11; DEC-014 points 1 and 2): a source of a tie the product's evidence file does not
+hold; a model a tie, a picture or what is set aside names that the product's list lacks; a tie set
+aside for one its model lacks; a model whose id is another product's; and a number two models, or
+two ties of one model, share, so neither can be told by it. A tie with no source is no shape of the
+list, and the backbone's data validation says so. Each finding's label is listed in the README's
+"The check"."""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+from _lib.common import ids, layout, model
+from _lib.common.findings import ERROR, Finding
+from _lib.common.model import Holdings
+from _lib.pictures import field_pictures
+from _lib.real_use.models import field_models, picture_models
+from _lib.real_use.models.field_models import FieldModels, Model, Tie
+from _lib.research import notes
+
+
+@dataclass(frozen=True)
+class Wrong:
+    """Why a model named is none its product's list holds, in words that name it, with the label of
+    the finding."""
+
+    said: str
+    label: str
+
+
+def wrong(models: FieldModels, product: str, model_id: str) -> Wrong | None:
+    """What is wrong with naming the model `model_id` in what belongs to `product`, whose list is
+    `models`; None where nothing is, and for an id of another form, which its schema refuses."""
+    read = ids.read_model(model_id)
+    if read is None or model_id in models.by_id:
+        return None
+    if read.product != product:
+        said = f"the model `{model_id}`, of the product `{read.product}`: name one of its own"
+        return Wrong(said, "product")
+    return Wrong(f"the model `{model_id}`, which the product's list of models lacks", "refers")
+
+
+def findings(root: Path, held: Holdings) -> list[Finding]:
+    """Every finding of the location's lists of models, and of the models its pictures show."""
+    found: list[Finding] = []
+    for list_id in held.of_kind(ids.FIELD_MODELS_NAMESPACE):
+        named = ids.named(list_id)
+        if named is None or named.product is None:
+            continue
+        evidence = layout.evidence_of(held.location, named.product)
+        unread = model.evidence_slugs(root, evidence) is None
+        models = field_models.of_product(root, held, named.product)
+        found += _Checking(list_id, named.product, models, evidence, unread).findings()
+    return [*found, *_pictures(root, held)]
+
+
+@dataclass(frozen=True)
+class _Checking:
+    """A list of models under the check: its id, its product, and that product's evidence file and
+    whether it cannot be read."""
+
+    id: str
+    product: str
+    models: FieldModels
+    evidence: str
+    unread: bool
+
+    def findings(self) -> Iterator[Finding]:
+        yield from self._numbers()
+        for each in self.models.models:
+            yield from self._model(each)
+            for tie in each.ties:
+                yield from self._tie(each, tie)
+
+    def _found(self, at: str, message: str, label: str) -> Finding:
+        return Finding(ERROR, f"{self.models.rel}#{at}", f"`{self.id}` {message}", label)
+
+    def _numbers(self) -> Iterator[Finding]:
+        """Each model whose number stands before it in the list already, and each whose id is
+        another product's."""
+        seen: set[int] = set()
+        for each in self.models.models:
+            read, at = ids.read_model(each.id), f"{each.at}/{field_models.ID}"
+            if read is None:
+                continue
+            if read.product != self.product:
+                message = f"holds the model `{each.id}`, of the product `{read.product}`"
+                yield self._found(at, message, "product")
+            elif read.number in seen:
+                message = f"holds two models numbered {read.number}: give the later a new number"
+                yield self._found(at, message, "number")
+            seen.add(read.number)
+
+    def _model(self, each: Model) -> Iterator[Finding]:
+        aside = each.set_aside
+        if aside is not None and aside.replaced_by is not None:
+            says = f"sets aside `{each.id}` for"
+            at = f"{aside.at}/{field_models.REPLACED_BY}"
+            yield from self._named(aside.replaced_by, at, says)
+
+    def _tie(self, each: Model, tie: Tie) -> Iterator[Finding]:
+        says = f"in the tie {tie.number} of `{each.id}`,"
+        yield from self._named(tie.to, f"{tie.at}/{field_models.MODEL}", f"{says} names")
+        for index, source in enumerate(tie.sources):
+            if source.passage is None:
+                why = "cannot be read" if self.unread else "holds no such record"
+                message = (
+                    f"{says} cites `{source.slug}`, and `{self.evidence}` {why}: add the source "
+                    f"with `pkit evidence add`, or take it out"
+                )
+                yield self._found(f"{tie.at}/{field_models.SOURCES}/{index}", message, "study")
+        numbers = Counter(str(other.number) for other in each.ties)
+        if numbers[str(tie.number)] > 1 and tie is not self._first(each, tie.number):
+            message = f"holds two ties numbered {tie.number} of `{each.id}`: number the later anew"
+            yield self._found(f"{tie.at}/{field_models.NUMBER}", message, "number")
+        aside = tie.set_aside
+        if aside is not None and aside.replaced_by is not None and not numbers[aside.replaced_by]:
+            message = f"{says} is set aside for the tie {aside.replaced_by}, which the model lacks"
+            yield self._found(f"{aside.at}/{field_models.REPLACED_BY}", message, "refers")
+
+    def _first(self, each: Model, number: int) -> Tie:
+        return next(tie for tie in each.ties if tie.number == number)
+
+    def _named(self, model_id: str, at: str, says: str) -> Iterator[Finding]:
+        found = wrong(self.models, self.product, model_id)
+        if found is not None:
+            yield self._found(at, f"{says} {found.said}", found.label)
+
+
+def _pictures(root: Path, held: Holdings) -> Iterator[Finding]:
+    """Each model a field picture is said to show that its product's list lacks."""
+    lists: dict[str, FieldModels] = {}
+    for record in held.pictures.values():
+        for index, picture in enumerate(notes.picture_entries(record.data)):
+            read = ids.read_picture(picture.get(field_pictures.ID))
+            if read is None:
+                continue
+            for order, model_id in enumerate(picture_models.named(picture)):
+                if read.product not in lists:
+                    lists[read.product] = field_models.of_product(root, held, read.product)
+                found = wrong(lists[read.product], read.product, model_id)
+                if found is not None:
+                    at = (
+                        f"{record.rel}#/{notes.PICTURES}/{index}/{picture_models.MODELS}/"
+                        f"{picture_models.SHOWS}/{order}/{picture_models.MODEL}"
+                    )
+                    said = f"the picture `{picture[field_pictures.ID]}` shows {found.said}"
+                    yield Finding(ERROR, at, said, found.label)

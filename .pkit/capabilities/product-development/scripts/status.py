@@ -33,27 +33,20 @@ import argparse
 import sys
 from datetime import date
 
-from _lib import (
-    element_lines,
-    field_comparison,
-    field_model_lines,
-    field_models,
-    field_picture_lines,
-    field_place_lines,
-    field_places,
-    ids,
-    looks,
-    picture_models,
-    project_picture_lines,
-    record_lines,
-    running,
-    shaping_lines,
-    sketch_lines,
-    sketch_request_lines,
-)
-from _lib.acting import Context
-from _lib.model import Holdings
-from _lib.phrasing import count
+from _lib.application import running
+from _lib.application.status import looks, record_lines
+from _lib.common import ids
+from _lib.common.model import Holdings
+from _lib.common.phrasing import count
+from _lib.pictures import project_picture_lines
+from _lib.real_use import field_picture_lines
+from _lib.real_use.models import field_comparison, field_model_lines, field_models, picture_models
+from _lib.real_use.places import field_place_lines, field_places
+from _lib.records.acting import Context
+from _lib.records.elements import element_lines
+from _lib.records.shaping import shaping_lines
+from _lib.sketches import sketch_lines
+from _lib.sketches.requests import sketch_request_lines
 
 
 def parser() -> argparse.ArgumentParser:

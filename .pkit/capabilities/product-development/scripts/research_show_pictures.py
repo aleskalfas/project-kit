@@ -31,26 +31,20 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from _lib import (
-    field_places,
-    ids,
-    kept_pictures,
-    layout,
-    model,
-    notes,
-    part_pictures,
-    person_page,
-    picture_unnumbered,
-    pictures_page,
-    record_lines,
-    running,
-    things_at_places,
-    waiting_descriptions,
-)
-from _lib.acting import Context
-from _lib.kept_pictures import Kept
-from _lib.reading import as_list
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.application.second_look import picture_unnumbered, waiting_descriptions
+from _lib.application.status import record_lines
+from _lib.common import ids, layout, model
+from _lib.common.reading import as_list
+from _lib.common.writes import Refused
+from _lib.pages import person_page
+from _lib.pages.pictures import pictures_page
+from _lib.pictures import part_pictures
+from _lib.real_use import kept_pictures
+from _lib.real_use.kept_pictures import Kept
+from _lib.real_use.places import field_places, things_at_places
+from _lib.records.acting import Context
+from _lib.research import notes
 
 
 def parser() -> argparse.ArgumentParser:

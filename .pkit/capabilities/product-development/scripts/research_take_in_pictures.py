@@ -36,12 +36,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from _lib import acting, field_pictures, picture_acts, picture_rights, project_pictures, running
-from _lib.acting import Context
-from _lib.config import Visibility
-from _lib.picture_acts import Acted, quoted
-from _lib.reading import as_list
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.common.config import Visibility
+from _lib.common.reading import as_list
+from _lib.common.writes import Refused
+from _lib.pictures import field_pictures, picture_acts, picture_rights, project_pictures
+from _lib.pictures.picture_acts import Acted, quoted
+from _lib.records import acting
+from _lib.records.acting import Context
 
 
 def parser() -> argparse.ArgumentParser:

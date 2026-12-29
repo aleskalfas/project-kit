@@ -28,30 +28,20 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
-from _lib import (
-    acting,
-    drawing_decided,
-    ids,
-    kept_view_page,
-    layout,
-    model,
-    record_lines,
-    recording,
-    running,
-    sketch_limits,
-    sketch_opened_lines,
-    sketch_opening,
-    sketch_page,
-    sketch_pictures,
-    sketch_saved,
-    sketches,
-    workspace,
-)
-from _lib.acting import Context
-from _lib.phrasing import count
-from _lib.sketch_faults import STOPS
-from _lib.sketch_opening import Opened
-from _lib.writes import Refused
+from _lib.application import running
+from _lib.application.status import record_lines
+from _lib.common import ids, layout, model, workspace
+from _lib.common.phrasing import count
+from _lib.common.writes import Refused
+from _lib.records import acting, recording
+from _lib.records.acting import Context
+from _lib.sketches import drawing_decided, sketches
+from _lib.sketches.checks import sketch_limits
+from _lib.sketches.checks.sketch_faults import STOPS
+from _lib.sketches.kept_views import kept_view_page
+from _lib.sketches.opening import sketch_opened_lines, sketch_opening, sketch_pictures
+from _lib.sketches.opening.sketch_opening import Opened
+from _lib.sketches.saving import sketch_page, sketch_saved
 
 #: The folder of the agent workspace that holds the pictures, relative to the project root.
 WORKSPACE = ".agent-workspace/product-development/pictures"
