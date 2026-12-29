@@ -55,6 +55,9 @@ pkit:
         - ADR-121
         - "COR-084#2"
         - "COR-084#3"
+        - "software-engineering:DEC-013#1"
+        - "software-engineering:DEC-013#2"
+        - "software-engineering:DEC-013#3"
         - "software-engineering:DEC-015#3"
         - "software-engineering:DEC-015#4"
         - "software-engineering:DEC-015#5"

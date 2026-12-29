@@ -542,6 +542,18 @@ TERM-judged-block:
           - COR-055#4
           - COR-055#5
           - COR-057#3
+TERM-kind-of-software:
+  name: kind of software
+  noun-forms: [kinds of software]
+  status: active
+  definition: "class that code falls in by what the code is to those who use it, such as a terminal command or a browser page"
+  pkit:
+    friction:
+      anchors:
+        path:
+          - .pkit/capabilities/software-engineering/schemas/good-practice-kinds.schema.json
+        record:
+          - software-engineering:DEC-013#1
 TERM-kind-of-work:
   name: kind of work
   noun-forms: [kinds of work]
@@ -1421,6 +1433,15 @@ Explained in [VIEW-the-issue-lifecycle](domain-model/030-the-issue-lifecycle.md#
 - **Any other `[block]` finding:** one not written in the judged block's form, `[block] (judged: <the line>)`. Only a judged block may be contested (DEC-091 point 1).
 - **A `[person]` finding:** one that cites an accepted [rule](../core/glossary.md#term-rule--rule) of a rule set. A judged block judges a line of another document, such as a page of good practice, and never a rule (DEC-091 point 1).
 - **An `[advisory]` finding on a blocking line:** one that names nothing on the diff it sees break the line (DEC-091 point 1).
+
+## TERM-kind-of-software — kind of software
+
+**Example:** a repair shop's product holds only a command-line tool, and #1712 adds its first web page. The web page is of another kind of software, so the session that schedules #1712 asks the developer whether to declare that kind first.
+
+**Distinctions:**
+
+- **Kind of work:** what an [issue](#term-issue--issue)'s work is, such as `docs` or `test`. A kind of software follows from the code, never from the issue.
+- **Language:** what the code is written in, such as Python. A command-line tool and a library in one language are of two kinds of software ([software-engineering's DEC-013 point 1](../../../.pkit/capabilities/software-engineering/decisions/DEC-013-pages-by-kind-of-software.md#1-software-engineering-names-the-kinds-and-ships-a-page-for-each)).
 
 ## TERM-kind-of-work — kind of work
 
