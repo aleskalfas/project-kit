@@ -43,7 +43,7 @@ import importlib.util
 import os
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -1029,14 +1029,16 @@ def test_the_listing_lists_a_link_and_nothing_behind_it(tmp_path: Path) -> None:
     assert run.changed(before, run.listing(root)) == ["docs/link"]
 
 
-def test_removing_the_scratch_area_changes_no_mode_outside_it(tmp_path: Path) -> None:
+def test_removing_the_scratch_area_changes_no_mode_outside_it(
+    tmp_path: Path, seal: Callable[[Path, int], None]
+) -> None:
     parent = tmp_path / "parent"
     (parent / "area" / "locked").mkdir(parents=True)
     (parent / "area" / "locked" / "file").write_text("x", encoding="utf-8")
     (parent / "area" / "link").symlink_to(tmp_path / "outside")
     (tmp_path / "outside").write_text("kept", encoding="utf-8")
-    (parent / "area" / "locked").chmod(0o500)
-    (parent / "area").chmod(0o000)
+    seal(parent / "area" / "locked", 0o500)
+    seal(parent / "area", 0o000)
     parent.chmod(0o755)
 
     run._remove(parent / "area")

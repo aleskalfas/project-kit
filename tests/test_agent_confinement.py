@@ -742,7 +742,9 @@ def test_the_copy_refuses_folders_past_its_depth(
     assert _copied(files_to) == ["a", "a/b", "a/b/ok.txt", "answer.json"]
 
 
-def test_the_removal_never_changes_a_links_target(tmp_path: Path) -> None:
+def test_the_removal_never_changes_a_links_target(
+    tmp_path: Path, seal: Callable[[Path, int], None]
+) -> None:
     """A run folder the run sealed is opened up and removed, and a link in it, or in
     place of it, never has its target's mode changed."""
     outside = tmp_path / "outside"
@@ -756,17 +758,14 @@ def test_the_removal_never_changes_a_links_target(tmp_path: Path) -> None:
     (folder / "elsewhere").symlink_to(outside)
     linked = tmp_path / "linked-run"
     linked.symlink_to(outside)
-    (folder / "sealed").chmod(0o500)
-    (folder / "locked").chmod(0)
-    outside.chmod(0o500)
-    try:
-        agent_confinement.remove_tree(folder)
-        agent_confinement._make_folders_writable(linked)
-        assert not folder.exists()
-        assert stat.S_IMODE(outside.stat().st_mode) == 0o500
-        assert (outside / "keep").read_text(encoding="utf-8") == "the person's"
-    finally:
-        outside.chmod(0o700)
+    seal(folder / "sealed", 0o500)
+    seal(folder / "locked", 0)
+    seal(outside, 0o500)
+    agent_confinement.remove_tree(folder)
+    agent_confinement._make_folders_writable(linked)
+    assert not folder.exists()
+    assert stat.S_IMODE(outside.stat().st_mode) == 0o500
+    assert (outside / "keep").read_text(encoding="utf-8") == "the person's"
 
 
 @pytest.mark.parametrize(
@@ -879,16 +878,25 @@ def _named(system: FakeSystem, pid: int, asking: rp.Reader | None = None) -> str
     return named.name
 
 
-def _left(root: Path, folder: str, name: str | None) -> Path:
+#: `left(root, folder, name)`, what the fixture of that name gives.
+Left = Callable[[Path, str, str | None], Path]
+
+
+@pytest.fixture
+def left(seal: Callable[[Path, int], None]) -> Left:
     """A run's folder a killed run left in `root`, its clone sealed as a run that took
     away the write removing needs leaves it, holding `name` in its process file, and
     no file where `name` is None."""
-    left = root / folder
-    (left / "clone" / "sealed").mkdir(parents=True)
-    (left / "clone").chmod(0o500)
-    if name is not None:
-        (left / agent_confinement.PROCESS_FILE).write_text(f"{name}\n", encoding="utf-8")
-    return left
+
+    def leave(root: Path, folder: str, name: str | None) -> Path:
+        run = root / folder
+        (run / "clone" / "sealed").mkdir(parents=True)
+        seal(run / "clone", 0o500)
+        if name is not None:
+            (run / agent_confinement.PROCESS_FILE).write_text(f"{name}\n", encoding="utf-8")
+        return run
+
+    return leave
 
 
 @pytest.mark.parametrize(
@@ -900,17 +908,17 @@ def _left(root: Path, folder: str, name: str | None) -> Path:
     ],
 )
 def test_a_left_run_folder_is_removed_only_where_its_process_reads_as_ended(
-    tmp_path: Path, now: dict[int, rp.Entry], removed: bool
+    tmp_path: Path, left: Left, now: dict[int, rp.Entry], removed: bool
 ) -> None:
     system = FakeSystem(entries={42: rp.Entry(True, "100.0")})
-    left = _left(tmp_path, "run-left", _named(system, 42))
-    elsewhere = _left(tmp_path / "elsewhere", "run-linked", _named(system, 42))
+    folder = left(tmp_path, "run-left", _named(system, 42))
+    elsewhere = left(tmp_path / "elsewhere", "run-linked", _named(system, 42))
     (tmp_path / "run-link").symlink_to(elsewhere)
     system.entries = now
 
     agent_confinement.remove_stale(tmp_path, _asking(system), system)
 
-    assert left.exists() is not removed
+    assert folder.exists() is not removed
     assert elsewhere.is_dir()  # a link is not followed, whatever its folder names
 
 
@@ -934,25 +942,25 @@ def _with_its_own_space_unread(system: FakeSystem) -> rp.Reader:
     ],
 )
 def test_a_left_run_folder_is_kept_where_the_backbone_cannot_tell(
-    tmp_path: Path, asking: Callable[[FakeSystem], rp.Reader]
+    tmp_path: Path, left: Left, asking: Callable[[FakeSystem], rp.Reader]
 ) -> None:
     system = FakeSystem(entries={42: rp.Entry(True, "100.0")})
     name = _named(system, 42)
-    left = _left(tmp_path, "run-left", name)
+    folder = left(tmp_path, "run-left", name)
     system.entries.clear()  # ended, as a reader that could see it would read it
     reading = asking(system)
     assert rp.read([name], reading, system)[0].state == rp.CANNOT_TELL
 
     agent_confinement.remove_stale(tmp_path, reading, system)
 
-    assert left.is_dir()
+    assert folder.is_dir()
 
 
-def test_a_left_run_folder_an_earlier_release_wrote_is_kept(tmp_path: Path) -> None:
+def test_a_left_run_folder_an_earlier_release_wrote_is_kept(tmp_path: Path, left: Left) -> None:
     system = FakeSystem()  # no process holds the id the earlier record names
-    by_pid = _left(tmp_path, "run-43-killed", None)
+    by_pid = left(tmp_path, "run-43-killed", None)
     (by_pid / "pid").write_text("43\n", encoding="utf-8")
-    _left(tmp_path, "run-43-unwritten", None)  # killed before its pid file
+    left(tmp_path, "run-43-unwritten", None)  # killed before its pid file
     (tmp_path / "notes").mkdir()  # no run's
     (answer,) = rp.read([None], _asking(system), system)
     assert answer.state == rp.CANNOT_TELL
@@ -967,7 +975,7 @@ def test_a_left_run_folder_an_earlier_release_wrote_is_kept(tmp_path: Path) -> N
 
 
 def test_a_confined_run_names_its_process_and_first_removes_a_clone_whose_process_ended(
-    project: _Project, monkeypatch: pytest.MonkeyPatch
+    project: _Project, left: Left, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _git(project.root, "remote", "add", "origin", f"https://{REPOSITORY}")
     system = FakeSystem(
@@ -980,8 +988,8 @@ def test_a_confined_run_names_its_process_and_first_removes_a_clone_whose_proces
     monkeypatch.setattr(rp, "this_system", lambda: system)
     asking = agent_confinement.reader(project.root, system)
     project.run_root.mkdir(parents=True, mode=0o700)
-    _left(project.run_root, "run-ended", _named(system, 43, asking))
-    _left(project.run_root, "run-running", _named(system, 42, asking))
+    left(project.run_root, "run-ended", _named(system, 43, asking))
+    left(project.run_root, "run-running", _named(system, 42, asking))
     del system.entries[43]
     seen = project.record.with_name("process")
     monkeypatch.setenv(

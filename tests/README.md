@@ -304,6 +304,41 @@ the `process` mark with why. What its tests share is built once ("Built once,
 copied for each test", below). A test that stays slow says why in a comment above
 it.
 
+## What a run leaves on the disk
+
+**A run that passed leaves nothing, and a failing one its failed tests' files**
+(#4249). Each run has a numbered folder, `pytest-<N>`, in
+`pytest-of-<your user>` below the system's temporary folder: `$TMPDIR` on a Mac,
+`/tmp` on Linux where `TMPDIR` is unset. `pytest-current` there links to the
+newest.
+
+- **While a run goes on,** each test's `tmp_path` is removed as the test passes,
+  after its other fixtures are torn down. An empty folder holds its place, so no later
+  test of the run is given the same path. What a fixture of a wider scope made, what a
+  test wrote beside its folder, and the adopter templates stay until the run ends.
+- **A failing run** keeps the `tmp_path` of each test that failed, in its
+  setting-up or its own call, what its wider fixtures made, and what any test wrote
+  beside its folder, but no adopter template. A test that was skipped or failed as
+  expected keeps nothing, and one that fails only in its tearing-down loses its
+  folder. pytest keeps the last three failing runs (`pyproject.toml`), and the last two
+  once a later run passed, whose own number counts as the third.
+- **To keep every test's files,** as to look into one that passed, run
+  `uv run pytest -o tmp_path_retention_policy=all tests/test_<module>.py`. Under
+  `--basetemp DIR` the run's files lie in DIR, and what is left there stays.
+- **A run stopped by Ctrl-C or killed** leaves its folder, whatever failed in it,
+  and the next run removes it as it ends itself, with each `garbage-…` folder a
+  removal cut short left (`tests/leftovers.py`). A run holds a lock on its folder
+  while any of its processes runs, so no other run removes it. A run given
+  `--basetemp` clears nothing.
+- **A folder without that lock's file,** such as another project's or one made
+  before #4249, waits for pytest. pytest keeps the three newest folders, and a
+  killed run's folder for at least three days.
+
+**To clear them by hand,** once no test runs on the computer, make every folder
+writable and remove the lot. A plain `rm` stops at a folder a killed test left
+sealed:
+`chmod -R u+rwX "${TMPDIR:-/tmp}/pytest-of-$USER" && rm -rf "${TMPDIR:-/tmp}/pytest-of-$USER"`.
+
 ## Type checking
 
 **The tests are type-checked in pyright's standard mode and gated outright**
@@ -500,6 +535,12 @@ message naming this section, and no test reaches the developer's signing agent. 
 test that sets `GIT_CONFIG_GLOBAL` itself, or runs git with an environment of its
 own, is outside the guard; turn signing off in its repositories all the same.
 `tests/test_adopter_repo.py` pins the guard and the helpers.
+
+## A folder a test seals
+
+**A test that takes away its owner's use of a folder asks the fixture `seal`**:
+`seal(folder, 0o500)` in place of `folder.chmod(0o500)`. It gives the use back
+as the test ends, whatever its outcome, so the folder can be removed.
 
 ## Fixtures bound to a schema
 
