@@ -2,8 +2,8 @@
 
 A tree is a linked working tree of the clone, made detached at the tip, the default
 branch's commit at the host, so whoever builds in it cuts the Task's branch there. It
-lies in `.pkit-local/trees/` (`local_folder`), or where `--path` names, and the clone's
-cleanup covers it as it covers every linked tree.
+lies in `.pkit-local/trees/` (`local_folder`), inside the project's folder, where the
+clone's cleanup covers it unasked, or where `--path` names.
 
 - :func:`place` decides where the tree goes, or refuses, and changes nothing.
 - :func:`add` clears what is due, whose failure is only said, fetches the tip, and makes

@@ -91,6 +91,23 @@ def test_from_a_linked_tree_it_goes_in_the_main_checkout(
     assert not (host.trees() / "412" / ".pkit-local").exists()
 
 
+def test_a_git_folder_apart_from_its_checkout_is_followed_back_from_a_tree_inside(
+    host: Host, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host.clone.git("init", "-q", "--separate-git-dir", str(tmp_path / "apart"))
+    assert _add("412").exit_code == 0
+    monkeypatch.chdir(host.trees() / "412")
+    assert _add("413").exit_code == 0
+    assert (host.trees() / "413" / "README.md").is_file()
+
+    outside = tmp_path / "outside"
+    host.clone.git("worktree", "add", "-q", "--detach", str(outside))
+    monkeypatch.chdir(outside)
+    asked = _add("414")
+    assert asked.exit_code == 1
+    assert "--path" in asked.stderr
+
+
 def test_the_tip_is_the_branch_the_local_one_tracks_on_a_remote_of_any_name(host: Host) -> None:
     host.clone.git("remote", "rename", "origin", "upstream")
     assert _add("412").exit_code == 0

@@ -18,6 +18,7 @@ import stat
 from collections.abc import Callable
 from pathlib import Path
 
+from project_kit import project_folder
 from project_kit import workspace_usage as usage
 
 LOCAL_DIR = ".pkit-local"
@@ -33,17 +34,14 @@ IGNORE_TEXT = (
 
 
 def main_checkout(root: Path, common: Path) -> Path | None:
-    """The main checkout of the clone whose common git directory is `common`, read from
-    `root`, one of its checkouts. None where there is none to find: around a bare
-    repository, or from a linked tree of a clone whose git folder lies apart from its
-    checkout."""
-    own = usage.git(root, "rev-parse", "--path-format=absolute", "--git-dir")
-    if own.returncode == 0 and Path(own.stdout.strip()).resolve() == common:
-        return usage.checkout_of(root)
-    bare = usage.git(common, "rev-parse", "--is-bare-repository")
-    if common.name != ".git" or bare.stdout.strip() != "false":
+    """The main checkout of the clone whose common git directory is `common`, found from
+    `root`, one of its checkouts, as the cleanup finds it. None where there is none to
+    find: around a bare repository, or where the git folder lies apart from its checkout
+    and `root` lies outside both."""
+    main = usage.main_checkout(common, [root])
+    if main == common or main not in project_folder.of_clone(common, main):
         return None
-    return common.parent
+    return main
 
 
 def trees(main: Path) -> Path:
