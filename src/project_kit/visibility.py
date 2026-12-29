@@ -79,6 +79,9 @@ _BACKBONE_RUNTIME_IGNORE: tuple[str, ...] = (
     # Backbone: the folder of the migration runner's `pkit`, which lives only
     # while a set of migrations runs (ADR-065 point 14, `migrations.RUNNER_PARENT`).
     ".pkit/.migration-runner/",
+    # Backbone: the folder of the `pkit`s an agents deploy and an agent run ask through,
+    # each for as long as it runs (ADR-124 point 1, `agents_pkit.PARENT`).
+    ".pkit/.agents-pkit/",
     # Permissions surface (piggybacks this seam — no package.yaml of its own).
     ".pkit/permissions/project/diagnose.yaml",
     ".pkit/permissions/project/diagnose-log.jsonl",
@@ -97,9 +100,11 @@ _BACKBONE_RUNTIME_IGNORE: tuple[str, ...] = (
 # reads `park`. The permissions surface lets its diagnose marker and log go, since the
 # log may carry a token and the marker's time to live has ended in a worktree left long
 # enough to remove; the migration runner's folder is removed on every exit, and one a
-# killed run left behind is never reused.
+# killed run left behind is never reused. The folder of the agents' `pkit`s holds only
+# scripts the backbone makes again for each deploy and run.
 _BACKBONE_CLEANUP: dict[str, str] = {
     ".pkit/.migration-runner/": "go",
+    ".pkit/.agents-pkit/": "go",
     ".pkit/permissions/project/diagnose.yaml": "go",
     ".pkit/permissions/project/diagnose-log.jsonl": "go",
 }

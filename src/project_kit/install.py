@@ -16,7 +16,7 @@ import stat
 import subprocess
 import sysconfig
 from collections.abc import Iterable, Mapping, Sequence
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass
 from enum import StrEnum
 from importlib.resources import as_file, files
@@ -25,7 +25,7 @@ from typing import Any
 
 import click
 
-from project_kit import project_config, session_guard, treecopy, workspace
+from project_kit import agents_pkit, project_config, session_guard, treecopy, workspace
 from project_kit.lifecycle_ownership import OWNERSHIP_MODULE
 from project_kit.router import (
     DISTRIBUTION_GIT_URL,
@@ -1303,7 +1303,15 @@ def _run_adapter_primitive(script: Path, ctx: InstallContext, *args: str) -> Non
     # partial failure. We surface the failure cleanly via a
     # ClickException so the operator sees `Error: ...` instead of a
     # Python traceback, but the script's own output stays intact.
-    result = subprocess.run([str(script), *args], cwd=ctx.target_root)
+    # The agents deploy alone is handed an environment, and only where a definition names
+    # an agent category (ADR-124 point 1).
+    handing = (
+        agents_pkit.deploy_environment(ctx.target_root, script.parent.name)
+        if script.name == AGENT_DEPLOY_PRIMITIVE
+        else nullcontext()
+    )
+    with handing as env:
+        result = subprocess.run([str(script), *args], cwd=ctx.target_root, env=env)
     if result.returncode != 0:
         rel = script.relative_to(ctx.target_root)
         raise click.ClickException(

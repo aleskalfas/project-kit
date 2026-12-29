@@ -7,6 +7,7 @@
 
 **/__pycache__/
 .migration-runner/
+.agents-pkit/
 permissions/project/diagnose.yaml
 permissions/project/diagnose-log.jsonl
 permissions/project/sandbox-provenance.yaml

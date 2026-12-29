@@ -48,6 +48,7 @@ from click.testing import CliRunner
 from project_kit import (
     agent_confinement,
     agent_runs,
+    agents_pkit,
     backbone_folders,
     carried_rules,
     permissions,
@@ -58,7 +59,8 @@ from project_kit.agent_confinement import names_git
 from project_kit.agent_runs import Request, run_agent
 from project_kit.cli import main
 from project_kit.install import find_source_kit
-from tests.adopter_repo import MakeAdopterRepo
+from tests import agent_point_world as world
+from tests.adopter_repo import AdopterRepo, MakeAdopterRepo
 from tests.fake_processes import FakeSystem
 from tests.test_agent_runs import _drop_claude_code_runner, _register
 
@@ -331,6 +333,38 @@ def test_the_calls_the_harness_refused_reach_the_document(
     monkeypatch.setenv("STUB_ANSWER", json.dumps({"refused_calls": calls, "start_report": {}}))
     run = run_agent(project.root, _confined(project))
     assert run.as_json()["refused_calls"] == calls
+
+
+def test_a_confined_run_of_an_agent_that_names_a_category_reaches_this_backbone(
+    project: _Project, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The definition is the pinned commit's, and the `pkit` the runner asks lies in the
+    project, so the check finds the clone as it was (ADR-124 point 1)."""
+    repo = AdopterRepo(project.root, source_kit=find_source_kit())
+    world.definer(repo)
+    world.write_guide(repo, f"[Agent(<{world.CATEGORY}>)]")
+    world.measured(repo, "stub-harness")
+    commit = _commit(project.root, "a guide that names a category")
+    world.write_guide(repo, "[Read]")
+    monkeypatch.setenv("PKIT_NO_CANDIDATES", "1")
+    monkeypatch.setenv("SEEN", str(tmp_path / "seen.json"))
+    monkeypatch.setenv(
+        "STUB_DO",
+        "import shutil, subprocess\n"
+        "ask = ['pkit', 'agents', 'candidates', 'product.sketcher', '--json']\n"
+        "said = subprocess.run(ask, capture_output=True, text=True).stdout\n"
+        "held = os.environ.get('PKIT_NO_CANDIDATES')\n"
+        "Path(os.environ['SEEN']).write_text(json.dumps([shutil.which('pkit'), held, said]))\n",
+    )
+    run = run_agent(project.root, _confined(project, agent="product-guide", commit=commit))
+    assert (run.ending, run.diagnostics) == (agent_runs.FINISHED, "")
+    assert run.check is not None and run.check.verdict == agent_confinement.CLEAN
+    pkit, held, said = json.loads((tmp_path / "seen.json").read_text(encoding="utf-8"))
+    assert Path(pkit).parents[1] == project.root / agents_pkit.PARENT
+    assert held is None
+    names = [each["name"] for each in json.loads(said)["candidates"]]
+    assert names == ["product-sketcher"]
+    assert list((project.root / agents_pkit.PARENT).iterdir()) == []
 
 
 def test_a_provisioning_failure_is_a_warning_not_a_refusal(
