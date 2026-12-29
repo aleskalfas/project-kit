@@ -69,7 +69,7 @@ pkit:
 
 **Assumptions:**
 
-- A fresh clone holds what the [project](../../../glossary.md#term-project--project) committed, and none of what each clone regenerates. That is the deployed [skills](../../../glossary.md#term-skill--skill) and [agent definitions](../../../glossary.md#term-agent-definition--agent-definition), the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace), the folder `.pkit-local/` and each [query command](../../../glossary.md#term-query-command--query-command)'s environment ([ADR-065 point 11](../../../../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#11-each-writer-of-a-project-owned-path-is-named-and-each-owner-of-derivable-state)).
+- A fresh clone holds what the [project](../../../glossary.md#term-project--project) committed, and none of what each clone regenerates. That is the deployed [skills](../../../glossary.md#term-skill--skill) and [agent definitions](../../../glossary.md#term-agent-definition--agent-definition), the [agent workspace](../../../glossary.md#term-agent-workspace--agent-workspace), the folder `.pkit-local/` and each [query command](../../../glossary.md#term-query-command--query-command)'s environment ([ADR-065 point 11](../../../../../architecture/decisions/ADR-065-upgrade-runs-the-transition.md#11-each-writer-of-a-project-owned-path-is-named-and-each-owner-of-derivable-state) and [ADR-127 point 4](../../../../../architecture/decisions/ADR-127-cleanup-and-trees.md#4-pkit-workspace-add-name)).
 
 **Trigger:** The operator clones the [project](../../../glossary.md#term-project--project)'s repository on a machine, or opens a clone whose regenerated state is missing.
 
