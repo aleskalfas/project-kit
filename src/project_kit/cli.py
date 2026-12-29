@@ -24,6 +24,7 @@ import click
 # What every start runs in: the root group, how output renders, and where the
 # project is. The modules that run the commands load when a command uses them.
 from project_kit import __version__, cli_render, router
+from project_kit.delegation.commands import delegation
 from project_kit.dispatcher import CapabilityDispatchGroup
 from project_kit.install import (
     InitTargetReason,
@@ -723,6 +724,16 @@ def _stops_on_signal() -> Generator[None]:
     help="The effort level the agent reasons at. Unset: the agent's own, else the harness default.",
 )
 @click.option(
+    "--lock",
+    "lock",
+    type=click.IntRange(min=3),
+    default=None,
+    metavar="DESCRIPTOR",
+    help="The lock of the caller's entry in the register of the clone's runs: the number of an "
+    "open file descriptor this command inherits, on a regular file. The command holds the lock "
+    "until it ends, and passes it to nothing it starts.",
+)
+@click.option(
     "--json", "as_json", is_flag=True, default=False, help="Emit the stable JSON document."
 )
 def agents_run(
@@ -741,6 +752,7 @@ def agents_run(
     clone_head: str | None,
     limit_seconds: int,
     effort: str | None,
+    lock: int | None,
     as_json: bool,
 ) -> None:
     """Run AGENT once, which nobody can answer during its run, on the brief read
@@ -773,6 +785,11 @@ def agents_run(
       checked (ADR-066 points 6 and 7). The brief's markers
       {{pkit:working-copy}}, {{pkit:workspace}}, {{pkit:temp}} and
       {{pkit:commit}} are replaced with the run's values.
+
+    With --lock, in either form, the command holds the lock its caller passes
+    until it ends, so a later command can tell that the run goes on where it
+    cannot see the process (ADR-125 point 1). A lock on no regular file, or one
+    that cannot be held, refuses the run.
 
     \b
     With --json, one line of JSON, keys sorted: `schema_version` (1), `agent`,
@@ -828,6 +845,7 @@ def agents_run(
         files_to=None if files_to is None else files_to.resolve(),
         local_settings_from=target_root if local_settings else None,
         review=review,
+        lock=lock,
     )
     problem = request.problem(target_root)
     if problem is not None:
@@ -1055,6 +1073,9 @@ def config_set(key: str, value: str, yes: bool) -> None:
     target_root = find_target_root()
     if target_root is None:
         raise click.ClickException("not in a project tree.")
+    refusal = project_config.delegation_refusal(key)
+    if refusal is not None:
+        raise project_config.ConsentRefused(refusal)
     try:
         schema = project_config.load_config_schema(target_root)
     except backbone_schemas.BackboneSchemaMissing as exc:
@@ -1282,6 +1303,9 @@ def _settled_base(
     return found
 
 
+main.add_command(delegation)
+
+
 @main.group("workspace")
 def workspace() -> None:
     """The agent workspace, `.agent-workspace/` at each checkout's root, where
@@ -1366,7 +1390,7 @@ def workspace_usage_command(as_json: bool) -> None:
 
     Each worktree with its branch, the branch's state, its size, its age, whether
     its work merged and what keeps it; each workspace entry; each parked copy; the
-    total against `cleanup.space-limit`; which kinds the project consents to and
+    total against `cleanup.space-limit`; which kinds are on for the project and
     whether this clone armed or stopped them; when the last unattended run was.
     Exit 0.
     """
@@ -1425,7 +1449,7 @@ def _clean_items(tokens: tuple[str, ...]) -> tuple[list[str], dict[str, list[str
     "--unattended",
     is_flag=True,
     default=False,
-    help="Remove what the project's standing consents cover, with no question.",
+    help="Remove what the kinds that are on for the project cover, with no question.",
 )
 @click.option(
     "--delete-branch",
@@ -1444,8 +1468,11 @@ def workspace_clean_command(
     named as the latest listing (within 24 hours) named it, every keep holding
     save those named after it with `--set-aside`; a worktree is parked in git
     first, and its branch is kept unless `--delete-branch` names it. With
-    `--unattended`, take no item and remove what `cleanup.standing-consents`
-    covers, as the default branch on the shared remote holds it; it never fails.
+    `--unattended`, take no item and remove what the kinds that are on cover, by
+    `cleanup.standing-consents` as the default branch on the shared remote holds
+    it: finished and untouched worktrees unless it turns them off. Past the size
+    limit, `cleanup.space-limit` as that branch holds it, worktrees go sooner, the
+    folders a tool rebuilds first. It never fails.
     Exit 0; 1 when a named call is refused or an item is kept; 2 on a usage error.
     """
     import json
@@ -1771,11 +1798,12 @@ def recorded_process() -> None:
     """Whether a process a part of the methodology recorded still runs, read in one
     place (ADR-103).
 
-    Each command reads a JSON request on standard input. `read` answers whether
-    each named process is running, ended, or whether pkit cannot tell, and
-    `compare` whether two names name one process. A name is the one `pkit harness
-    session` gives, stored and passed whole. Reference: `.pkit/cli/README.md`,
-    "Recorded-process commands".
+    `read` and `compare` each read a JSON request on standard input. `read`
+    answers whether each named process is running, ended, or whether pkit cannot
+    tell, and `compare` whether two names name one process. A name is the one
+    `pkit harness session` gives, stored and passed whole. `boot` gives the boot
+    this command runs in, for a record that stays in the clone. Reference:
+    `.pkit/cli/README.md`, "Recorded-process commands".
     """
 
 
@@ -1852,6 +1880,32 @@ def recorded_process_compare(as_json: bool) -> None:
     for pair in document["pairs"]:
         left, right = pair["names"]
         click.echo(f"{pair['answer']}: {left} and {right} ({pair['why']})")
+
+
+@recorded_process.command("boot")
+@click.option(
+    "--json", "as_json", is_flag=True, default=False, help="Write the document as one line of JSON."
+)
+def recorded_process_boot(as_json: bool) -> None:
+    """Give the boot of the system this command runs in.
+
+    Reads the same inside the harness's sandbox and outside it. A record that
+    stays in the clone keeps it whole, and a later command compares it with its
+    own (ADR-125 point 2). It is no part of a process's name, and goes on no
+    tracker. Exit 0 whenever it answered, the document saying why where the boot
+    could not be read.
+    """
+    import json
+
+    from project_kit import recorded_processes, system_boot
+
+    boot = system_boot.read(recorded_processes.this_system())
+    if as_json:
+        click.echo(json.dumps(boot.document(), sort_keys=True))
+    elif boot.value is None:
+        click.echo(f"The boot could not be read: {boot.why}.")
+    else:
+        click.echo(boot.value)
 
 
 @main.group("pull-request")
@@ -2936,7 +2990,7 @@ def _friction_consent_options(command: Callable[..., None]) -> Callable[..., Non
 
 
 def _friction_write(
-    plan_of: Callable[[Path, bool], friction_write.Plan],
+    plan_of: Callable[[Path], friction_write.Plan],
     yes: bool,
     dry_run: bool,
     rerun: list[str],
@@ -2954,7 +3008,7 @@ def _friction_write(
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     can_ask = not yes and not dry_run and friction_write.interactive()
-    plan = plan_of(target_root, can_ask)
+    plan = plan_of(target_root)
     friction_write.apply(
         plan, yes=yes, dry_run=dry_run, can_ask=can_ask, rerun=rerun, writes_answer=writes_answer
     )
@@ -2981,8 +3035,16 @@ def _friction_write(
     "keep",
     metavar="ANCHOR",
     multiple=True,
-    help="Keep the deferral of ANCHOR (`kind:value`, or a value only one deferral has). "
-    "Repeatable. A deferral not kept is removed; a terminal is asked about each.",
+    help="Keep the deferral of ANCHOR (`kind:value`, or a value only one deferral has), as "
+    "every live deferral is kept without it. Repeatable.",
+)
+@click.option(
+    "--settled",
+    "settled",
+    metavar="ANCHOR",
+    multiple=True,
+    help="Leave out the deferral of ANCHOR (named as for --keep): what it said is out of date "
+    "no longer is, or another deferral still says it. Repeatable.",
 )
 @_friction_consent_options
 def friction_revalidate_command(
@@ -2990,6 +3052,7 @@ def friction_revalidate_command(
     outcome: str,
     because: str | None,
     keep: tuple[str, ...],
+    settled: tuple[str, ...],
     yes: bool,
     dry_run: bool,
 ) -> None:
@@ -2998,25 +3061,26 @@ def friction_revalidate_command(
 
     It writes into an answer file of this change's own, which names every other
     answer file on ARTEFACT in `read` (COR-062 points 1 and 4). An ARTEFACT whose
-    block still holds answers is refused, naming the move. Re-states the deferrals
-    kept — each named with --keep or confirmed at the prompt — and drops the
-    rest (point 4). ARTEFACT is a location (`path`, or `path#id` for a
-    collection entry) or an id.
+    block still holds answers is refused, naming the move. Keeps every live
+    deferral in the same words, but each named with --settled (COR-085). ARTEFACT
+    is a location (`path`, or `path#id` for a collection entry) or an id.
     """
     rerun = ["pkit", "friction", "revalidate", artefact, "--outcome", outcome]
     if because is not None:
         rerun += ["--because", because]
     for anchor in keep:
         rerun += ["--keep", anchor]
+    for anchor in settled:
+        rerun += ["--settled", anchor]
 
-    def plan_of(target_root: Path, can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_revalidate(
             target_root,
             artefact,
             outcome=outcome,
             because=because,
             keep=keep,
-            confirm_keep=friction_write.ask_keep if can_ask else None,
+            settled=settled,
         )
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=True)
@@ -3047,7 +3111,7 @@ def friction_defer_command(
     """
     rerun = ["pkit", "friction", "defer", artefact, "--anchor", anchor, "--reason", reason]
 
-    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_defer(target_root, artefact, anchor=anchor, reason=reason)
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=True)
@@ -3104,7 +3168,7 @@ def friction_revisit_command(
         reason,
     ]
 
-    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_revisit(
             target_root, artefact, target=target, outcome=outcome, reason=reason
         )
@@ -3125,7 +3189,7 @@ def friction_record_status_command(artefact: str, yes: bool, dry_run: bool) -> N
     """
     rerun = ["pkit", "friction", "record-status", artefact]
 
-    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_record_status(target_root, artefact)
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=False)

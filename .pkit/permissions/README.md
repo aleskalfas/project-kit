@@ -49,6 +49,10 @@ pkit:
         - "ADR-122#1"
         - COR-078
         - ADR-121
+        - "COR-084#2"
+        - "ADR-127#1"
+        - "ADR-127#2"
+        - "ADR-127#3"
       artefact:
         - .pkit/cli/README.md#surface
         - .pkit/cli/README.md#agents-rules-capabilitycommand---agent-agent---json
@@ -56,7 +60,7 @@ pkit:
         - .pkit/cli/README.md#init
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#workspace-remove-path---dry-run
-        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---json
+        - .pkit/cli/README.md#agents-run-agent---folder-dir---local-settings----clone-at-sha---clone-remote-name---clone-url-url---clone-default-branch---clone-branch-branch---clone-head-ref-ref---clone-head-sha----commit-sha---rules-of-capabilitycommand---files-to-dir---limit-seconds---effort-level---lock-descriptor---json
         - .pkit/cli/README.md#schemas-validate-path
         - .pkit/cli/README.md#standard-flags
         - .pkit/adapters/claude-code/README.md#live-permission-enforcement-permission-hookpy
@@ -410,11 +414,13 @@ Every checkout of a project has one agent workspace: `.agent-workspace/` at its 
   - **An existing file with more than one link is not inside either.**
 - **No shell command is the workspace's.** A redirect, a here-document or an `rm` into the folder is judged like any other shell write, the leading-`cd` strip included ("Compound commands" above). A remainder with a redirect into the folder still abstains. Write intermediate files with the file tools.
 - **Files leave through `pkit workspace remove`, never through `rm`.** The command tests each path after the shell expanded it, and removes nothing unless every path lies inside the folder ([the CLI README, `workspace remove`](../cli/README.md#workspace-remove-path---dry-run)). The permission model decides it as it decides any `pkit` command, so the workspace privilege does not cover it. Agents remove what they wrote through it, and what others wrote only through `pkit workspace clean`.
-  - Through `pkit workspace clean`, agents remove only the items the operator names at the time, or what an unattended run on the project's standing consent removes.
-  - That command also removes finished worktrees, worktrees untouched for 14 days and entries untouched for 14 days. It parks a worktree's uncommitted changes, and the runtime files its components declare to park, first, which `pkit workspace restore` brings back. What else it removes is gone for good. It is no security boundary ([the CLI README, "Workspace commands"](../cli/README.md#workspace-commands)).
+  - Through `pkit workspace clean`, agents remove only the items the operator names at the time. An unattended run removes only the kinds that are on for the project.
+  - That command also removes finished worktrees, worktrees untouched for 7 days, or sooner past the project's size limit, and entries untouched for 14 days. An unattended run takes the worktrees unless the project turns that off. It takes the entries only where the project turns that on.
+  - Before a worktree goes, the command parks its uncommitted changes and the runtime files its components declare to park. It parks an unfinished worktree's own workspace too. `pkit workspace restore` brings all of it back.
+  - What else it removes is gone for good, such as a finished worktree's workspace and a throwaway repository in any worktree's. So keep nothing in the workspace that must outlive the change. The command is no security boundary ([the CLI README, "Workspace commands"](../cli/README.md#workspace-commands)).
   - A folder entry with `.pkit-keep` at its top is never removed for its age unless the operator's word sets its marker aside by name.
 - **Removing without asking:** under the rule on destructive operations in `.pkit/rules/core.md`, removing what an agent made itself needs no confirmation, where a check shows nothing is lost. One such removal is of the agent's own intermediate file, by its path. Another is of the worktree of a branch whose tip a merge into the default branch took. That worktree holds its own workspace, so the agent removes the worktree without asking only once the workspace holds nothing others wrote.
-  - An unattended run of `pkit workspace clean` on a standing consent the default branch holds needs no confirmation either (COR-078). That holds for the kinds it consents to, and for nothing a caller names. A run on the operator's word removes only the items that word names.
+  - An unattended run of `pkit workspace clean` needs no confirmation either. That holds for the kinds that are on at the default branch ([COR-084](../decisions/core/COR-084-one-place-and-cleanup.md) point 2), and for nothing a caller names. A run on the operator's word removes only the items that word names.
 - **A capability's lasting state lies under its own name.** The folder is shared by every agent working in the checkout. A capability keeps state that must last under a direct child named after itself, as project-management keeps its drift queue. The removal command refuses any path at or under such a child.
 - **Realized by the hook, never as a session-wide rule.** The projection reports a `workspace` grant as `runtime`, never as a native allow. An adapter whose harness does not already approve the folder emits the narrowest path-scoped rule its harness offers, and one whose harness does emits nothing.
 - **In Claude Code:** [the Claude Code adapter's README, "The agent workspace"](../adapters/claude-code/README.md#the-agent-workspace), says which of the two Claude Code does. It also says that the adapter's enforcement declaration names the dimension `path-scoped-allow`.

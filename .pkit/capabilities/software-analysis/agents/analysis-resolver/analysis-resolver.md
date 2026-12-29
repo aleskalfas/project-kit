@@ -11,6 +11,7 @@ reads:
     - COR-026
     - COR-049
     - COR-050
+    - COR-085
   paths:
     - .pkit/capabilities/software-analysis/decisions/DEC-001-software-analysis-discipline.md
     - .pkit/capabilities/software-analysis/decisions/DEC-002-analysis-requirements.md
@@ -72,7 +73,7 @@ Your one result in a session, in the workspace, under `.agent-workspace/analysis
 
 ## Commands for the person
 
-The only commands that write, and the proposal lists them for the person; you run none. Who else may run a friction writer among them is set out above; the record stamp and the defect reference stay the person's. Where `pkit analysis propose` gives an artefact's commands (its `answer`), copy them word for word. Your drafted words replace your placeholders — `<why it still holds against this change>`, `<why it is still wanted>`, the gap and what fills it, and the ids of the artefacts each gap affects, every regression and gap found among them; the person's placeholders — `<the defect reference>`, `<your name>` — stay for them to fill. No command carries `--yes` or `--dry-run`: the friction writers each ask once, and the record stamp has no prompt and writes what its command line says. A revalidation keeps only the deferrals named with `--keep <kind:value>` and removes the rest (COR-050 point 4), so each deferral you propose keeping is named there.
+The only commands that write, and the proposal lists them for the person; you run none. Who else may run a friction writer among them is set out above; the record stamp and the defect reference stay the person's. Where `pkit analysis propose` gives an artefact's commands (its `answer`), copy them word for word. Your drafted words replace your placeholders — `<why it still holds against this change>`, `<why it is still wanted>`, the gap and what fills it, and the ids of the artefacts each gap affects, every regression and gap found among them; the person's placeholders — `<the defect reference>`, `<your name>` — stay for them to fill. No command carries `--yes` or `--dry-run`: the friction writers each ask once, and the record stamp has no prompt and writes what its command line says. A revalidation keeps every deferral but those named with `--settled <kind:value>` (COR-085 point 1). So name there each deferral you propose to remove, because what it says is mended.
 
 ```sh
 # holds — read, leaning to holds, and confirmed by reading the diff

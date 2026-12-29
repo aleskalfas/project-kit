@@ -354,8 +354,7 @@ def _parts(checks: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         {**_job(name="decide the form"), "steps": part_steps},
         {**_job(name="the remainder"), "steps": part_steps},
-        {**_job(name="slice 1 of 2"), "steps": part_steps},
-        {**_job(name="slice 2 of 2"), "steps": part_steps},
+        *({**_job(name=f"slice {i} of 3"), "steps": part_steps} for i in (1, 2, 3)),
         checks,
     ]
 

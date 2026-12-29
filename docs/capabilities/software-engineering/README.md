@@ -25,6 +25,7 @@ pkit:
         - "software-engineering:DEC-019"
         - "software-engineering:DEC-020"
         - "software-engineering:DEC-021"
+        - "software-engineering:DEC-022"
         - "software-engineering-python:DEC-001"
         - "project-management:DEC-027"
         - "project-management:DEC-028"
@@ -41,6 +42,7 @@ pkit:
         - COR-050
         - COR-064
         - COR-070
+        - COR-072
         - ADR-052
       artefact:
         - ACT-developer
@@ -79,7 +81,7 @@ pkit:
         - .pkit/agents/README.md#diagnosing--repairing-the-overlay
         - .pkit/agents/README.md#pkit-agents
         - .pkit/cli/README.md#sync
-        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run
+        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run
         - .pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run
         - .pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run
         - .pkit/capabilities/project-management/README.md#opening-and-editing-a-pr--open-pr--edit-pr
@@ -399,7 +401,9 @@ Decide each in these steps:
 3. **Write each one you accept,** yourself or through an agent you direct. A revalidation is written with `pkit friction revalidate`, as [the second fence above](#what-software-engineering-does-instead) shows. The CLI reference gives the writers of a deferral ([“friction defer”](../../../.pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run)) and of a revisit entry ([“friction revisit”](../../../.pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run)). A reason for having no anchors goes in the document's own front matter, as the same fence shows.
 4. **Say who decided each.** The `docs-reviewer` checks each such answer against what it answers, and blocks on one that does not hold. It cannot tell who decided one, so it names each in an `[advisory]` finding ([the reference](../../../.pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers)). Say in the pull request who decided it.
 
-Your default branch's configuration may name a delegate, `friction.delegate`. That agent then decides in your place each such answer another agent drafted, where a reviewer checks these answers. It may refer any of them to you, and you are told afterwards what it decided (COR-064). Never name the `docs-reviewer`, which checks these answers.
+Your default branch's delegation setting may name a delegate. That agent then decides in your place each such answer another agent drafted, on a document whose level is `answer` or higher. It does so only where a reviewer checks these answers.
+
+It may refer any of them to you, and you are told afterwards what it decided (COR-064, COR-072). Never name the `docs-reviewer`, which checks these answers.
 
 ## Have the change reviewed, and land it
 
@@ -421,9 +425,15 @@ pkit project-management land-work 12
   - **Where the agent holds that no reasonable user would meet the case,** it contests the block with its reason, and you rule.
   - **A case that goes wrong and does not block** is listed as `[advisory]`, with the reason.
 - **Your tests are reviewed,** as software-engineering DEC-006 point 8 says. The `code-reviewer` blocks on a criterion with no test that runs it as a user would. It also blocks on a test that replaces your own code with a stand-in, or on no reported run of the tests at the base. So does a change to code with neither a test nor a reason that holds.
+- **A change to a web page says whether the page was looked at** (software-engineering DEC-022). Say your change moves the "Save" button on a page. The pull request says one of these, and the `code-reviewer` blocks one that says none:
+  - the page was looked at in a real browser
+  - "pictures only, nothing pressed", and why
+  - the page was not looked at, and why
+- **Look at the page yourself for now.** The capability has no command that opens a page yet. So the software-engineer reports each page as not looked at, and the merge does not wait for a look.
 - **What the `docs-reviewer` blocks on.** It reads the answers from the change check's own list, never from the author's account ([the reference](../../../.pkit/capabilities/software-engineering/README.md#the-reviewer-of-a-changes-answers)). Among its `[block]` findings are these:
   - a reason why a document is still accurate that does not hold against the change
   - a deferral whose reason does not hold, or that names no open follow-up issue
+  - a deferral the change drops, while the document is still out of date in what the deferral said
   - a document updated in the change with no sentence on what changed, or with one that does not match the diff
   - a revisit of a target that does not hold against what the change modified
 - **Write the sentences.** The pull request's description holds one for each document the change updated, under `## What changed in each updated document`. Write each as an item of the form ``- `path`: sentence``, which the reviewer reads.

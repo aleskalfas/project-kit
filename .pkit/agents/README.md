@@ -58,9 +58,12 @@ pkit:
         - COR-062
         - COR-064
         - COR-068
+        - COR-072
         - COR-073
         - COR-074
         - COR-075
+        - "COR-085#1"
+        - "COR-085#3"
         - ADR-051
         - ADR-052
         - "ADR-065#11"
@@ -69,6 +72,7 @@ pkit:
         - ADR-087
         - ADR-088
         - ADR-110
+        - ADR-126
       artefact:
         - .pkit/agents/hooks.md#
         - .pkit/agents/storyboards.md#
@@ -273,6 +277,8 @@ Any other answer is a person's decision, and so is a reason for having no anchor
 - **An agent making a change** may run `pkit friction revalidate`, `pkit friction defer` and `pkit friction revisit` for answers its own change owes: those the change check (`pkit friction check`) asks of it. It asks nobody first. Its body names the commands it may run and what this item asks of it (COR-013).
   - **The reviewer.** A reviewer other than this agent, one the project chooses, checks every `unchanged` and `deferred` reason among those answers against the change. It checks them from the change check's own list, and blocks the merge when one does not hold. The reviewer also checks that each target the change revisited by changing it meets the change to the source (COR-050 point 16).
   - **Deferrals.** Each deferral, and each `deferred` revisit entry, the agent writes names an open follow-up in its reason.
+  - **Deferrals already there.** The commands keep every live deferral on the artefact ([COR-085](../decisions/core/COR-085-deferrals-kept-by-default.md) point 1), so the agent need say nothing of one it knows nothing about. It names one settled to `pkit friction revalidate`, where the artefact is no longer out of date in what the deferral said. Another deferral there that still says so settles it too.
+  - **Deferrals the change drops.** The change check lists each, however it went. The reviewer blocks the merge where one is not settled (COR-085 point 3).
   - **The change check's list.** It states its question once: these documents rely on something the change modifies, and each answer says whether the document is still true. One flag marks a revalidation that replaces revalidations answered apart, and the reviewer checks that its reason judges their combined state (COR-062 point 7). Each line of the list names:
     - the document
     - the anchors the change modified that it relies on
@@ -284,7 +290,7 @@ Any other answer is a person's decision, and so is a reason for having no anchor
   - **A session without an agent body.** A session the person works in without an agent body follows the core rules, "Answers on artefacts".
 - **An agent whose task is the answer itself,** resolving friction that no change of its own raised, runs a writer only when all four hold:
   1. **Its body, or a skill its body hands the work to, names the writers it may run and these conditions.** `owns` covers no command's write (COR-013).
-  2. **It can ask the person, or the delegate decided.** The decision is the person's, or the delegate's where the default branch's configuration names one (COR-064 point 2). So the agent runs a writer only in the first two cases below, and the last two say how it tells whether it can ask:
+  2. **It can ask the person, or the delegate decided.** The decision is the person's, or the delegate's where the delegation setting hands it the answer (COR-064 point 2, COR-072). So the agent runs a writer only in the first two cases below, and the last two say how it tells whether it can ask:
      - in a session where its question reaches the person and the answer comes from them
      - once the delegate decided the answer
      - **Telling whether it can ask.** It tells from the question itself, never from the wording of its task. With no tool for asking, or when the question fails, is refused or goes unanswered, it cannot ask. Then, unless the delegate decided the answer, it returns the commands and runs none.
@@ -292,7 +298,8 @@ Any other answer is a person's decision, and so is a reason for having no anchor
   3. **The person, or the delegate, was shown every word before it is written.** That is the artefact, the outcome, and the justification or reason exactly as the command will write it. Several answers may be shown together and accepted together, and whoever decides may refuse any. A reworded answer is shown to the person again, but for a rewording the delegate made itself, whose words are written as it gave them.
   4. **It is not a reviewer.** An agent that judges work writes nothing on what it judges ("Reviewers" above), so a reviewer runs no writer.
 - **An agent named as the delegate** decides, in a person's place, the answers no change owes (COR-064 point 1). The paragraph after this list names them. Its body says when it decides as the delegate (COR-013).
-  - **Where.** Only where the default branch's configuration names it, and under its definition as the default branch holds it.
+  - **Where.** Only where the project's delegation setting hands it the answer (COR-072), and under its definition as the default branch holds it. It asks `pkit delegation levels` with the artefact's file, and never reads the configuration itself.
+  - **After the words.** Before it decides anything, it runs `pkit delegation words`. Where that says the run decides nothing, it gives the person the words, and decides nothing in that session.
   - **Whose drafts.** Only an answer another agent drafted. Never one of these:
     - one it proposed
     - one its own change found unasked
@@ -649,7 +656,7 @@ Beside the deploy:
 
 The project, an installed capability and core may each ship a definition of one name. At most one of them is the agent of that name (COR-013 point 8).
 
-One picker decides which, `.pkit/agents/definition_source.py`, and every part that deploys, runs, checks or names an agent asks it. They are the deploy, the agent runner, `pkit agents`, `pkit refs validate`, `pkit new agent` and `pkit new storyboard` without `--namespace`. So are `pkit status`, the delegate's check and the capabilities' collision checks. The picker learns the installed capabilities, their skips and the project's choices from the lifecycle's reader of capability records, `.pkit/lifecycle/capability_records.py`.
+One picker decides which, `.pkit/agents/definition_source.py`, and every part that deploys, runs, checks or names an agent asks it. They are the deploy, the agent runner, `pkit agents`, `pkit refs validate`, `pkit new agent` and `pkit new storyboard` without `--namespace`. So are `pkit status`, the reading and the check of the delegation setting's roles, and the capabilities' collision checks. The picker learns the installed capabilities, their skips and the project's choices from the lifecycle's reader of capability records, `.pkit/lifecycle/capability_records.py`.
 
 **A definition** is its place and its name. A place ships it as the canonical file alone, `<name>.md`, or in a folder, `<name>/<name>.md` (COR-015). A folder without its canonical file ships none.
 

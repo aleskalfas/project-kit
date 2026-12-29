@@ -1,0 +1,21 @@
+component: backbone
+kind: major
+custom:
+  category: Added
+body: >
+  The backbone reads the delegation setting (COR-072, COR-082; ADR-126; #3417).
+  One block of `.pkit/project/config.yaml`, `delegation`, says how much agents
+  decide in your place, for the project and for areas of its files: `ask`,
+  `answer` or `land`. It counts as the default branch's tip holds it, and any
+  fault in it reads `ask`. At `answer`, the delegate you name decides the
+  answers no change owes. No merge is handed on yet: `land`, the stops and the
+  rest of the block are read and checked, and wait for later work.
+  `pkit delegation levels` says who decides, for files or for a change, and
+  `pkit delegation words` shows the setting's words once in each clone
+  before anything is decided in your place. `pkit validate` checks the block.
+  `pkit config set` refuses it, since only you write it, in a change you
+  authorise. `friction.delegate` no longer names the delegate, and validation
+  fails it while it stands. The migration `3.0.0/002-move-delegate-name` moves
+  the name into the setting at `answer`, which hands on what it did, or says
+  what to move by hand. Review the change that carries your upgrade: until it
+  merges, nobody decides as the delegate.

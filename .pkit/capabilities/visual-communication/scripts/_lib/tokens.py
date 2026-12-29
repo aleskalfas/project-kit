@@ -78,8 +78,8 @@ format may add:
   hold `$extensions`. One that names its kind in the capability's extension key,
   `{"kind": "value"}` or `{"kind": "size"}`, is an axis of the brand's own (DEC-004 point
   2): its contexts are its modes, two or more, its default one of them. Only a brand that
-  builds on no other declares one, and none takes a shared axis's name (`own-axis-name`),
-  so a new shared axis breaks such a brand (DEC-004 point 5).
+  builds on no other declares one, and its name takes the prefix `own-`, which no shared
+  axis's name takes (`own-axis-name`), so a new shared axis meets none (DEC-057).
 - *Fonts* lie in the capability's extension key, `pkit.visual-communication`, on a
   `fontFamily` token: `files` maps each family to its file in the brand's version folder,
   or to `{"hash": "sha256:<hex>"}` for a file in the location's `fonts/`; `measure` says
@@ -221,7 +221,18 @@ from _lib.env import MissingFont, UnvaluedRole
 from _lib.files import FileError, read_bound
 from _lib.findings import ATTENTION, FACT, FAILS, Finding
 from _lib.libraries import FOUNDATIONS, LibraryError, read_library
-from _lib.names import COMPONENT, ORDER, PRIVATE, is_name, is_segment, is_token_path, quoted
+from _lib.names import (
+    COMPONENT,
+    ORDER,
+    OWN,
+    PRIVATE,
+    is_name,
+    is_segment,
+    is_token_path,
+    quoted,
+    starts_with_own,
+    takes_own_prefix,
+)
 from _lib.outlines import CLOSE_IT, SIGN_OUTLINE, Outline, read_outline
 from _lib.reading import ReadError, read_json, read_yaml
 
@@ -765,6 +776,14 @@ def _read_axes(raw: Any, problems: _Problems) -> dict[str, Axis]:
             problems.add(
                 "axis-shape",
                 f"the axis `{name}` is not a name with its kind, modes and default",
+                where,
+            )
+            continue
+        if starts_with_own(name):
+            problems.add(
+                "axis-shape",
+                f"the axis `{name}` starts with the word `{OWN}`, which only an axis of a brand's "
+                f"own does: rename the shared axis",
                 where,
             )
             continue
@@ -1444,6 +1463,15 @@ class StepGiven:
     version: str
 
 
+@dataclass(frozen=True)
+class GivenIn:
+    """A token a role's value rests on in one combination: its path, and the brand version
+    whose files give it there (`version`, its label)."""
+
+    version: str
+    path: str
+
+
 class _Problem(Exception):
     """A token that cannot be resolved; `shown` is its file as findings name it."""
 
@@ -1636,6 +1664,23 @@ class Brand:
         except _Problem:
             return None
         return StepGiven(token.owner, word, number.shown, field, number.owner)
+
+    def behind(self, token_path: str, combination: Mapping[str, str]) -> tuple[GivenIn, ...]:
+        """The tokens the value of the role at `token_path` rests on in `combination` (an axis
+        left out takes its default), as the merge leaves them there: the role's own, then each
+        its value aliases in turn. A default no brand writes is followed and left out. Empty
+        where the role has no value there. Raises keys.BadKey for a combination the axes do
+        not hold."""
+        view = self._views[keys.key_of(combination, self.axes)]
+        token = view.roles.get(token_path)
+        found: list[GivenIn] = []
+        seen: set[tuple[str, str]] = set()
+        while token is not None:
+            if token.owner:
+                found.append(GivenIn(token.owner, token.path))
+            aliases = _alias_of(token.value) is not None
+            token = _followed(self.scope, token, view, seen) if aliases else None
+        return tuple(found)
 
     def picture_of(self, given: GivenPicture, named: str = "") -> pictures.Judged:
         """The file `given` names, read from the `pictures/` of the brand version that holds
@@ -2379,9 +2424,9 @@ class _BrandReader:
     ) -> Axis | None:
         """The axis of the brand's own the modifier `name` declares, of `kind` (DEC-004 point
         2): its modes are its contexts, in their order, two or more, and its default one of
-        them. A brand built on another adds none (point 6), and no axis of a brand's own
-        takes a shared axis's name, which a new shared axis may come to take (point 5).
-        None where it does not hold, a finding."""
+        them. A brand built on another adds none (point 6). Its name takes the prefix `own-`,
+        so it meets no shared axis (DEC-057 point 1). None where it does not hold, a
+        finding."""
         if base is not None:
             self._fail(
                 "base-axis",
@@ -2392,21 +2437,26 @@ class _BrandReader:
                 f"{where}.$extensions",
             )
             return None
-        if name in self.scope.axes:
-            self._fail(
-                "own-axis-name",
-                f"the modifier `{name}` declares an axis of the brand's own by the name of a "
-                f"shared axis: rename the brand's axis, or leave out `{EXTENSION}` to vary the "
-                f"shared one",
-                rel,
-                f"{where}.$extensions",
-            )
-            return None
         if not is_name(name):
             self._fail(
                 "own-axis",
                 f"the axis `{name}` of the brand's own is not a name of lower-case words of "
                 f"letters and digits joined by hyphens",
+                rel,
+                where,
+            )
+            return None
+        if not takes_own_prefix(name):
+            renamed = f"`{OWN}-` and a word or more" if name == OWN else f"`{OWN}-{name}`"
+            vary = (
+                f", or leave out its `{EXTENSION}` to vary the shared axis of that name"
+                if name in self.scope.axes
+                else ""
+            )
+            self._fail(
+                "own-axis-name",
+                f"the axis `{name}` of the brand's own does not take the prefix `{OWN}-`, which "
+                f"keeps it from meeting a shared axis: rename it {renamed}{vary}",
                 rel,
                 where,
             )

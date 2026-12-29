@@ -10,8 +10,5 @@ body: >
   and COR-081 is refined in place. Core rule 8 (`backbone:RS-OPS-008`) says
   that an unattended run of `pkit workspace clean` needs no confirmation for
   the kinds that are on at the default branch. The set `OPS` moves to 9.3.0, a
-  minor since the rule is relaxed, and its budget stands. The commands do not
-  change yet: until the build ships, a kind is on only where
-  `cleanup.standing-consents` says `true`, and the size limit only warns. No
-  migration: `.pkit/rules/core.md` keeps its path and arrives by sync as
-  before.
+  minor since the rule is relaxed, and its budget stands. No migration:
+  `.pkit/rules/core.md` keeps its path and arrives by sync as before.

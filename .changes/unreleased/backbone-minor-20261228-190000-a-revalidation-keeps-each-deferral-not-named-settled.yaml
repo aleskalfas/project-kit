@@ -1,0 +1,19 @@
+component: backbone
+kind: minor
+custom:
+  category: Changed
+body: >
+  A revalidation keeps the notes that a document is out of date, and the change
+  check shows each one a change drops (COR-085, #4219). `pkit friction
+  revalidate` now keeps every live deferral in the same words. Before, it
+  removed each one you did not name with `--keep`. Where you relied on that to
+  remove one, name it: `--settled <anchor>` leaves out a deferral whose words
+  are no longer true. `--keep` stays and changes nothing, and a terminal is no
+  longer asked about each deferral. Two deferrals of one anchor made on two
+  branches are kept in one entry that holds both reasons, and `defer` and
+  `revisit` drop none either. The command names a deferral it cannot keep, whose
+  anchor the document no longer declares. `pkit friction check` lists, under
+  "Deferrals dropped in this change", each deferral live at the base whose words
+  the head no longer holds, with those words and how it went, and fails nothing
+  on it. `--json` gives them in the new key `dropped`. `pkit friction explain`
+  shows a deferral's clearing command with `--settled`.
