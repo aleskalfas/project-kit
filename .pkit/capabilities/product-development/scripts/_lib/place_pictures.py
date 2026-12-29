@@ -117,9 +117,10 @@ def whole(picture: Placed, shown: Shown, what: str, whose: str = "") -> str:
     )
 
 
-def card(picture: Placed) -> str:
+def card(picture: Placed, unnumbered: str) -> str:
     """The card of the picture, with the way back to each used thing it shows: from the line of what
-    the agent named, or, where no line names it, from a list of its own."""
+    the agent named, or, where no line names it, from a list of its own. What is `unnumbered` says
+    why it has no numbers, empty where nothing is to be said."""
     kept = picture.kept
     things = _things(picture, kept) if kept is not None else []
     told = [
@@ -133,6 +134,7 @@ def card(picture: Placed) -> str:
         capital(picture.title),
         page_base.facts(told),
         level=3,
+        unnumbered=unnumbered,
         under=_whence(picture),
     )
 

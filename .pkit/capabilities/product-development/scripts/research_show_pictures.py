@@ -41,6 +41,7 @@ from _lib import (
     notes,
     part_pictures,
     person_page,
+    picture_unnumbered,
     pictures_page,
     record_lines,
     things_at_places,
@@ -88,7 +89,10 @@ def run(args: argparse.Namespace, ctx: Context) -> None:
     product = named.product if named is not None and named.product else ""
     places = field_places.of_product(ctx.root, found.held, product)
     at_places = things_at_places.by_picture(places)
-    page = pictures_page.of(note.data, kept, _pages(ctx.root, note), at_places, folder)
+    unnumbered = picture_unnumbered.why(
+        found.held, {ids.picture_id(report_id, each.code): each for each in kept}
+    )
+    page = pictures_page.of(note.data, kept, _pages(ctx.root, note), at_places, unnumbered, folder)
     rel = person_page.write(ctx.root, folder, report_id, page)
     _say(ctx, report_id, rel, kept)
     person_page.hand_over(ctx, rel, opens=not args.no_open)
