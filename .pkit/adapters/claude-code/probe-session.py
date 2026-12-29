@@ -12,8 +12,8 @@ that:
 - a process's name, as the backbone gives it, tells a process that goes on from one that ended,
   from another that took its id, and from one in another process space, and two processes that
   read one process give one name;
-- a command can show that the process declared is its session's by more than its id, by the
-  draft in `_session_probe_processes.py` (ADR-125 point 3).
+- the backbone gives the session's process where a command shows it to be the session's by more
+  than its id, and gives none in another process space (ADR-125 point 3).
 
 The third item, a lock released when its holder is killed, is `probe-run-lock.py`'s, which
 `--run-lock` runs in the session this probe starts.
@@ -73,10 +73,8 @@ from _probe_places import (
 from _session_probe_names import judge_names
 from _session_probe_processes import (
     PROCESS_ENV,
-    PROGRAM_ENV,
     ancestors,
     compared,
-    descent,
     name_of,
     session_document,
     state_of,
@@ -105,7 +103,6 @@ def reading(place: str, pkit: list[str]) -> dict[str, Any]:
     document = session_document(pkit)
     value = os.environ.get(PROCESS_ENV, "")
     declared = int(value) if value.isdigit() else None
-    shown, shown_why = descent(declared, os.environ.get(PROGRAM_ENV))
     own, own_why = name_of(pkit, os.getpid())
     return {
         "place": place,
@@ -117,8 +114,6 @@ def reading(place: str, pkit: list[str]) -> dict[str, Any]:
         "declared": declared,
         "process": document["process"],
         "process_why": document["process_why"],
-        "shown": shown,
-        "shown_why": shown_why,
         "own": own,
         "own_why": own_why,
         "id": uuid.uuid4().hex,
@@ -386,14 +381,16 @@ def judge(places: dict[str, dict[str, Any] | None], seen: dict[str, Any]) -> lis
         add(says, same and same[0] == "one", same[1] if same else session["process_why"])
     for place, reader in ((SESSION, session), (HELPER, helper)):
         if one_space:
-            says = f"from the {place}, the declared process is shown to be the session's"
+            says = f"from the {place}, the backbone shows the declared process to be the session's"
         else:
-            says = f"from the {place}, no process is taken for the session's, in another space"
-        if reader is None or reader["shown"] is None:
-            add(says, None, reader["shown_why"] if reader else "no reading")
-            continue
-        named = "names it" if reader["process"] else "gives it no name"
-        add(says, reader["shown"] == one_space, f"{reader['shown_why']}; the backbone {named}")
+            says = f"from the {place}, the backbone takes no process for the session's"
+        if reader is None:
+            add(says, None, "no reading")
+        elif reader["own"] is None:  # it names no process there, so giving none shows nothing
+            add(says, None, reader["own_why"])
+        else:
+            what = reader["process_why"] or "it gives the process's name"
+            add(says, (reader["process"] is not None) == one_space, what)
     return facts
 
 

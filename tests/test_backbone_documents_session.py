@@ -21,7 +21,7 @@ from project_kit import harness_session as hs
 from project_kit import recorded_processes as rp
 from tests.backbone_documents import JSON_OPTION, document_of, invoke
 from tests.document_contracts import Contract, Form, check
-from tests.fake_processes import FakeSystem, project
+from tests.fake_processes import HARNESS, FakeSystem, in_session, project
 
 _STATES = frozenset({rp.RUNNING, rp.ENDED, rp.CANNOT_TELL})
 _READINGS = frozenset({rp.BY_START_TIME, rp.BY_ID_ALONE, rp.BY_EARLIER_BOOT})
@@ -116,7 +116,7 @@ BOOT = Contract(
 #: A declaration of a session, as an adapter of the test's own ships it.
 DECLARED = (
     "schema_version: 1\n"
-    "process:\n  variable: H_PID\n"
+    "process:\n  variable: H_PID\n  program_variable: H_PROGRAM\n"
     "messaging:\n  variable: H_SOCKET\n  reply_prefix: 'uds:'\n"
     "  names_process: '/tmp/socks/(?P<pid>[1-9][0-9]*)\\.sock'\n"
     "id_alone_platforms: [darwin]\n"
@@ -141,11 +141,13 @@ def _session(*replies: str) -> dict[str, Any]:
 def test_the_harness_session_document_holds_its_contract(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    system = FakeSystem(entries={42: rp.Entry(True, "100.0")}, signals={42: rp.FOUND})
+    system = in_session(42)
     root = _in_project(tmp_path / "found", monkeypatch, system, DECLARED)
     monkeypatch.setenv("H_PID", "42")
+    monkeypatch.setenv("H_PROGRAM", HARNESS)
     monkeypatch.setenv("H_SOCKET", "/tmp/socks/42.sock")
     documents = [_session("uds:/tmp/socks/7.sock", "/tmp/socks/7.sock")]
+    assert documents[0]["process"] is not None
     monkeypatch.setenv("H_SOCKET", "/Users/someone/42.sock")
     documents.append(_session())
     hidden = FakeSystem(entries={42: rp.Entry(True, "100.0")})

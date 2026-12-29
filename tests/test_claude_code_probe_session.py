@@ -31,11 +31,9 @@ SESSION_VARIABLES = ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_CODE_EXECPATH", "AI_AGE
 
 HARNESS = f"""#!{sys.executable}
 import json, os, re, subprocess, sys
-sys.path.insert(0, {str(ADAPTER)!r})
-sys.dont_write_bytecode = True
-from _session_probe_processes import program_of
+from project_kit.recorded_processes import this_system
 os.environ.update(CLAUDECODE="1", CLAUDE_PID=str(os.getpid()), AI_AGENT="stand-in")
-os.environ["CLAUDE_CODE_EXECPATH"] = program_of(os.getpid())
+os.environ["CLAUDE_CODE_EXECPATH"] = this_system().program(os.getpid())
 background = []
 for line in sys.stdin:
     for command in re.findall("`([^`]*probe-[^`]*)`", line):
@@ -173,8 +171,8 @@ def _judged(spaces: str, **changed: dict[str, Any]) -> dict[str, str]:
             "declared": 40 if in_session else None,
             "process": "a name" if in_session and one else None,
             "process_why": None,
-            "shown": in_session and one,
-            "shown_why": "",
+            "own": "its own name",
+            "own_why": None,
         }
 
     other = {"state": "running" if one else "cannot-tell", "why": ""}
@@ -224,8 +222,8 @@ def test_every_fact_passes_where_every_reading_holds(spaces: str) -> None:
         ("one", {"seen": {"alive": ["ended", ""]}}),
         ("one", {"seen": {"end": ["running", ""]}}),
         ("one", {"seen": {"same": ["two", ""]}}),
-        ("one", {"helper": {"shown": False}}),
-        ("two", {"session": {"shown": True}}),
+        ("one", {"helper": {"process": None}}),
+        ("two", {"session": {"process": "a name"}}),
         ("two", {"seen": {"other": {"state": "ended", "why": ""}}}),
         ("two", {"seen": {"from_session": {"state": "ended", "why": ""}}}),
     ],
@@ -243,7 +241,7 @@ def test_a_reading_that_shows_otherwise_fails_its_fact_alone(
         {"helper": {"in_session": False}},
         {"seen": {"end": None}},
         {"seen": {"from_session": None}},
-        {"session": {"shown": None}},
+        {"session": {"process": None, "own": None}},
     ],
 )
 def test_what_was_not_read_from_its_place_never_passes(changed: dict[str, Any]) -> None:

@@ -1717,11 +1717,13 @@ def harness_session_command(replies: tuple[str, ...], as_json: bool) -> None:
     """The harness session whose shell runs this command, as the adapter declares it.
 
     Reads the one registered adapter's `session.yaml` as data (ADR-100 point 9),
-    and gives the session's process by the name the backbone gives it, only once a
-    null signal finds it in this command's process space, and its messaging
-    address only where it names that process (ADR-103 point 5). Each `--reply`
-    is brought into the address's form. Read-only; exit 0 whenever it read, the
-    document saying what it found.
+    and gives the session's process by the name the backbone gives it, only where
+    this command descends from it, it runs the program the harness names and it
+    is not the first of this command's process space (ADR-125 point 3). Its
+    messaging address is given only where it names that process, once a null
+    signal finds it here (ADR-103 point 5). Each `--reply` is brought into the
+    address's form. Read-only; exit 0 whenever it read, the document saying what
+    it found.
     """
     import json
     import os
