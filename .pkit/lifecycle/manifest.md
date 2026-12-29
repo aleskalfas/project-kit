@@ -834,12 +834,14 @@ remove:                 # optional, union / additive: removal overrides, each wi
   - A `single` point has one answer and takes no removal.
   - A removal that matches no entry is reported as information.
 - **Entries have ids.** A `union` or `additive` point's value is a list of entries. Each entry is a string, its own id, or a mapping carrying a string `id`, and no id comes twice in one filler. The point's companion schema describes the whole list. The ids are the backbone's requirement on top of it, since merging is by id.
-- **Errors the project can fix.** Each of these is a validation error whatever the point's inert policy (COR-052 point 2), and such a file answers nothing. An agent point reads more of it ("A point whose entries are candidate agents", below):
+- **Errors the project can fix.** Each of these is a validation error whatever the point's inert policy (COR-052 point 2), and such a file answers nothing:
   - a file that does not parse
   - a malformed envelope
   - a file targeting another version of the point
   - a value the point's schema refuses
   - a `remove` on a `single` point
+
+  An agent point judges such a file by rules of its own ("A point whose entries are candidate agents", below).
 - **Inert, not wrong.** A filler whose point no active provider defines has its envelope checked and its value left alone, and is reported as inert. A file under the prefix whose path names no point is warned.
 - **The same envelope from a command.** A command filler prints this envelope as one JSON document, without `remove` ("How a data point resolves").
 - **Editor support.** The authoring command that creates a filler file stamps the editor directive at the backbone schema's path. None ships yet. A directive written by hand is a YAML comment, not a key.
@@ -1140,12 +1142,12 @@ connections:
   - it targets another version of the point, whatever version its filler declares
   - it vouches for a place its filler may not vouch for
   - the place ships no agent of the name
-- **The project's file.** It overrides an entry by giving one of the same `id`, and `remove` suppresses a name:
-  - **Suppressions bind at any version** the file targets, so a point that moves on never lets a dropped candidate back. A name the file both gives and suppresses is no candidate.
-  - **An entry of the file that is no candidate still holds its name,** so no other filler's entry answers in its place.
-  - **A file that cannot be read blocks every candidate,** since what it suppresses is unknown. Such a file does not parse, has a malformed envelope, or gives a `value` that is no list. The point does not resolve, and its `outcome` is `project-file-unreadable`.
+- **The project filler.** It overrides an entry by giving one of the same `id`, and its `remove` suppresses a name:
+  - **Suppressions bind at any version** the project filler targets, so a point that moves on never lets a dropped candidate back. A name it both gives and suppresses is no candidate.
+  - **An entry of the project filler that is no candidate still holds its name,** so no other filler's entry answers in its place.
+  - **A project filler that cannot be read blocks every candidate,** since what it suppresses is unknown. Such a filler does not parse, has a malformed envelope, or gives a `value` that is no list. The point does not resolve, and its `outcome` is `project-file-unreadable`.
   - **A suppression of a name no filler gives** is a warning, since it may be a misspelling. An inert filler's names count as given.
-- **Who gives a name.** The point reports each name's *givers*: each capability filler that names it, an inert one included, and the default, which counts as its definer. A capability's entry replaces the default's with no collision, so a name both give has two givers. A name with several is settled only by the project's file giving it. An unselected provider's contribution is not delivered, so it gives none.
+- **Who gives a name.** The point reports each name's *givers*: each capability filler that names it, an inert one included, and the default, which counts as its definer. A capability's entry replaces the default's with no collision, so a name both give has two givers. A name with several is settled only by the project filler giving it. An unselected provider's contribution is not delivered, so it gives none.
 - **Reading it.** `pkit agents candidates <category>` answers for a category, and `pkit connections resolve` carries the same facts of the point as `agent_point` ([the CLI README, "agents candidates"](../cli/README.md#agents-candidates-category---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 - **Raising the version.** The description and the schema state the promise. A change to it that a kept candidate could break raises the point's version, in words or in schema. Each filler then drops out until it declares the new version.
 

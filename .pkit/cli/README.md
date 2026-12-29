@@ -342,6 +342,7 @@ pkit:
         - .pkit/lifecycle/upgrade-flow.md#per-component-upgrade
         - .pkit/lifecycle/manifest.md#a-data-points-question
         - .pkit/lifecycle/manifest.md#a-command-a-data-points-entry-names
+        - .pkit/lifecycle/manifest.md#a-point-whose-entries-are-candidate-agents
         - .pkit/lifecycle/manifest.md#where-a-capabilitys-manifest-lives
         - .pkit/lifecycle/manifest.md#per-component-manifest-one-per-installed-component
         - .pkit/lifecycle/README.md#the-downgrade-guard-on-capability-refresh
