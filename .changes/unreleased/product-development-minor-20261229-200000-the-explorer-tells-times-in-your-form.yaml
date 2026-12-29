@@ -1,0 +1,15 @@
+component: product-development
+kind: minor
+custom:
+  category: Changed
+body: >
+  The sketch explorer tells each day and time in the form of your own language
+  and region, on your own clock, and each time names that clock's zone (#4236).
+  Say a café's sketch of its espresso machine was saved at 14:30 in Prague: a
+  reader in London, who was shown 14:30 with nothing to say whose time that was,
+  now sees 13:30 and the zone. The history is parted into days by your clock
+  too. Where a file changed by hand gives a time with no zone, the page shows
+  the hour as written and says that no time zone is given. The capability's
+  README now names the browsers its pages support: Chrome, Edge and others on
+  Chrome's engine from version 105, Firefox from 121 and Safari from 15.5. Build
+  a page again to see it so.

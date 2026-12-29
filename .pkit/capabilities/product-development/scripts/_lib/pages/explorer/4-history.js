@@ -36,7 +36,7 @@ const shownOf = event => [event.changes && changes(event.changes), event.what ==
 /* a sketch is asked for and drawn to answer its question, or again to change something, and all else is done for the reason given */
 const purposes = { asked: 'to answer', drawn: 'to answer', 'asked-again': 'to change' };
 const whyOf = event => event.why && h('div', { class: 'explorer-why' }, note(`${capital(purposes[event.what] || 'why')}: ${event.why}`));
-const whoOf = event => note([event.at?.slice(11, 16), event.by && `by ${event.by}`].filter(Boolean).join(' · '));
+const whoOf = event => note([time(event.at), event.by && `by ${event.by}`].filter(Boolean).join(' · '));
 function entry(event) {
   const [happens, to] = sayingOf(event);
   return h('li', { class: 'explorer-event' }, thing(to, { before: `${happens}: ` }, event.words && note(`“${event.words}”`), whoOf(event), whyOf(event)), shownOf(event));
