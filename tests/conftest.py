@@ -21,7 +21,7 @@ from project_kit import (
     run_cache,
     session_guard,
 )
-from tests import in_process, slices
+from tests import in_process, leftovers, slices
 from tests.adopter_repo import (
     AdopterRepo,
     AdopterTemplates,
@@ -47,6 +47,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     slices.configure(config)
+    leftovers.configure(config)
     # A capability reads the acting account through the backbone's account commands
     # (ADR-094 point 1), which each test answers in its own process.
     in_process.answer_accounts_everywhere()
@@ -361,6 +362,24 @@ def at_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def seal(tmp_path: Path) -> Iterator[Callable[[Path, int], None]]:
+    """`seal(folder, mode)` sets a folder of the test's own to a mode that keeps its owner
+    from emptying or opening it, and gives the owner full use back as the test ends,
+    whatever its outcome, before `tmp_path` is removed: a folder left sealed cannot be
+    (`tests/README.md`, "What a run leaves on the disk")."""
+    sealed: list[Path] = []
+
+    def set_mode(folder: Path, mode: int) -> None:
+        sealed.append(folder)
+        folder.chmod(mode)
+
+    yield set_mode
+    for folder in reversed(sealed):
+        if folder.exists():
+            folder.chmod(0o700)
+
+
+@pytest.fixture
 def answers_in_files(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each write and commit of an adopter repository takes the answers out of the blocks
     of the artefacts it writes into answer files, as a change writes them (COR-062 point 1;
@@ -397,7 +416,7 @@ def adopter_templates(
     base = tmp_path_factory.getbasetemp()
     session = base.parent if os.environ.get("PYTEST_XDIST_WORKER") else base
     environment = {k: v for k, v in os.environ.items() if k not in RUN_VARIABLES}
-    return AdopterTemplates(session / "adopter-templates", environment)
+    return AdopterTemplates(session / leftovers.TEMPLATES, environment)
 
 
 @pytest.fixture

@@ -345,6 +345,10 @@ extraPaths = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+# A test that passed leaves no temporary files behind (tests/README.md, "What a run
+# leaves on the disk"); `tests/leftovers.py` clears what these two do not.
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 3
 # `scripts/check.sh` runs the suite in parallel workers, then the `serial` tests
 # on their own, in one process (tests/README.md, "Running the suite").
 markers = [
