@@ -1,0 +1,13 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  A field picture shown large without numbers says why, in one line under it
+  (#4235), on the page of a report's pictures and on the page of field places.
+  Say a report on old espresso machines kept a picture before the agent gave
+  places: the line reads "No numbers yet: this picture was looked at before they
+  existed", and says whether a second look can add them. Where none may be
+  taken, it says why, and names the place or the sketch request that builds on
+  the first look in your words, not by an id. Where the agent has looked since
+  and could point at nothing, it says that. Build a page again to see it.
