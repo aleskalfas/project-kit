@@ -1,0 +1,14 @@
+component: software-engineering
+kind: minor
+custom:
+  category: Changed
+body: >
+  The review gate gets stricter: the `code-reviewer` blocks a change to what a
+  person sees on a web page whose description does not say whether the page was
+  looked at (DEC-022, DEC-006 point 8). The description says one of three things:
+  looked at in a real browser; pictures only, nothing pressed, and why; or not
+  looked at, and why. No merge waits for the look, so each of the three is enough.
+  The `software-engineer` reports which it is. No command opens a page yet, so
+  until one ships it reports "not looked at", with "no command yet" as the reason.
+  A page of good practice may now also ask questions, which a piece's short design
+  answers (DEC-007 point 1, DEC-022 point 8). No shipped page asks one yet.
