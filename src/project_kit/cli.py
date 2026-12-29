@@ -1425,7 +1425,9 @@ def workspace_clean_command(
     first, and its branch is kept unless `--delete-branch` names it. With
     `--unattended`, take no item and remove what the kinds that are on cover, by
     `cleanup.standing-consents` as the default branch on the shared remote holds
-    it: finished and untouched worktrees unless it turns them off. It never fails.
+    it: finished and untouched worktrees unless it turns them off. Past the size
+    limit, `cleanup.space-limit` as that branch holds it, worktrees go sooner, the
+    folders a tool rebuilds first. It never fails.
     Exit 0; 1 when a named call is refused or an item is kept; 2 on a usage error.
     """
     import json

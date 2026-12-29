@@ -1,13 +1,14 @@
 """The clone's cleanup: `pkit workspace clean`, `pause` and `resume` (ADR-121 points 5
-to 9 and 12; ADR-127 points 1 and 2; COR-078; COR-084).
+to 9 and 12; ADR-127 points 1 to 3; COR-078; COR-084).
 
 Three kinds of removal, each on or off apart in the project's configuration
 (`cleanup.standing-consents`): finished worktrees, worktrees untouched for 7 days, and
-workspace entries untouched for 14 days. The cleanup removes by two routes:
+workspace entries untouched for 14 days. Past the project's size limit, worktrees go
+sooner (`size_removal`). The cleanup removes by two routes:
 
 - **unattended** (`run_unattended`), of the kinds that are on as the default branch on
   the shared remote says (`standing_consents`), and only once the clone has shown the
-  kind's words and a landing has followed (point 8). It takes no list, bound or
+  kind's words and a landing has followed (`cleanup_words`). It takes no list, bound or
   confirmation from its call, judges no new item past 60 seconds, and never fails its
   caller (point 9);
 - **on the person's word** (`run_named`), for the items a call names one by one, each
@@ -37,105 +38,47 @@ from pathlib import Path
 from typing import Any, cast
 
 from project_kit import default_branch as db
-from project_kit import merged_heads, project_folder, session_guard, workspace_remove
+from project_kit import (
+    merged_heads,
+    project_folder,
+    session_guard,
+    space_limit,
+    workspace_remove,
+)
 from project_kit import workspace_usage as usage
 from project_kit import worktree_parking as parking
 from project_kit import worktree_removal as removal
+from project_kit.cleanup_words import MARK, arm, read_mark, write_mark
 from project_kit.clone_files import read_json, write_json
-from project_kit.project_config import read_config
-from project_kit.standing_consents import FINISHED, KINDS, OLD, UNTOUCHED, Consents, read_consents
+from project_kit.rebuilt_folders import Cleared
+from project_kit.size_removal import SizeStep
+from project_kit.standing_consents import FINISHED, KINDS, OLD, UNTOUCHED, read_consents
 from project_kit.worktree_removal import Removed
-
-#: The version of the words each clone shows; a change to them shows them again.
-WORDS_VERSION = 2
 
 #: The bounds of a run and of a lander's wait (point 9), a listing's life (point 5)
 #: and a lock's (point 9).
 RUN_SECONDS = 60
+#: How long a run that has not judged every worktree goes on by age alone, before what the
+#: last hour measured may stand for the rest and worktrees go by size. The more a run
+#: judged itself, the less it takes on an earlier measure, and size needs time to act.
+AGE_ALONE_SECONDS = 30
 LANDER_SECONDS = 5 * 60
 LISTING_SECONDS = 24 * 3600
 LOCK_SECONDS = 3600
 
-#: The size limit where the project sets none (COR-078 point 10).
-DEFAULT_LIMIT = "5GB"
-
 #: The files the cleanup keeps in the common git directory (point 6).
-MARK = "pkit-consents.json"
 LOG = "pkit-cleanup.log"
 LOCK = "pkit-cleanup.lock"
 PLACE = "pkit-cleanup-place.json"
 LISTING = "pkit-listing.json"
 USAGE = "pkit-usage.json"
 
-#: The version of the files above that carry one.
-MARK_VERSION = 1
+#: The version of the measurement's file, and of the documents printed.
 USAGE_VERSION = 1
 
 #: How many items the warning shows (point 12).
 SAFE_SHOWN = 10
 HELD_SHOWN = 5
-
-
-# ---- the words (point 8) -----------------------------------------------------------------
-
-_PLACE = (
-    "It is on unless the project turns it off, and takes only worktrees inside the "
-    "project's folder; where its entry says `true`, it takes those elsewhere too."
-)
-_KEPT = (
-    "Its branch is kept. It stays while something keeps it: a running program, uncommitted "
-    "work past 100 MB, ignored files no tool rebuilds, lasting state, a lock, an operation "
-    "in progress, commits nothing else reaches, or a repository or worktree inside it that "
-    "holds work kept nowhere else."
-)
-_PARKED = (
-    "Before a worktree goes, its uncommitted and staged work, and the runtime files its "
-    "components declare to park, are parked in git for 90 days; `pkit workspace restore "
-    "<name>` brings it back."
-)
-_LOST = (
-    "Not saved, and lost for good: a throwaway repository in its agent workspace, its caches "
-    "and rebuildable folders, the runtime files its components declare to go, its empty "
-    "folders, its own references, its HEAD's history and its file times, and a parked copy's "
-    "changes once its 90 days end."
-)
-_STOP = (
-    "Keep a worktree with git's lock (`git worktree lock`). Stop this kind in this clone "
-    "at once with `pkit workspace pause {kind}`; turn it off for the project by setting "
-    "`cleanup.standing-consents.{kind}` to false in a change the person authorises."
-)
-
-WORDS: dict[str, str] = {
-    FINISHED: (
-        "Finished worktrees: each linked worktree whose work merged, as the backbone recorded "
-        "or git shows, is removed with its landing, or at the first landing after it is no "
-        "longer in use. It waits two hours where a file of its agent workspace changed after "
-        "the merge, or, where no merge is recorded, where anything in it changed. A worktree "
-        "on no branch in its agent workspace goes too, parked, where nothing keeps it. "
-        f"{_PLACE} {_KEPT} {_PARKED} Its agent workspace's scratch files are not saved. "
-        f"{_LOST} {_STOP}"
-    ),
-    UNTOUCHED: (
-        "Untouched worktrees: after each landing, each linked worktree nothing in which "
-        f"changed for 7 days is removed, finished or not. {_PLACE} {_KEPT} {_PARKED} An "
-        "unfinished worktree's agent workspace is parked with it, and counts towards the 100 "
-        f"MB; a finished one's is not saved. {_LOST} {_STOP}"
-    ),
-    OLD: (
-        "Old workspace entries: after each landing, each entry of an agent workspace "
-        "nothing in which changed for 14 days is deleted for good, an agent's proposal "
-        "awaiting a person among them, unless it is a capability's lasting state or a "
-        "folder holding a `.pkit-keep` file at its top. It is on only where its entry says "
-        "`true`. Keep an entry by putting it in a folder that holds `.pkit-keep`. Stop this "
-        "kind in this clone at once with `pkit workspace pause old-workspace-entries`; turn "
-        "it off for the project by setting `cleanup.standing-consents.old-workspace-entries` "
-        "to false in a change the person authorises."
-    ),
-}
-
-
-def words(kind: str) -> str:
-    return WORDS[kind].replace("{kind}", kind)
 
 
 # ---- small helpers -----------------------------------------------------------------------
@@ -150,64 +93,6 @@ def writable(folder: Path) -> str | None:
     except OSError as exc:
         return f"{folder} cannot be written from here: {exc.strerror or exc}"
     return None
-
-
-def space_limit(root: Path) -> tuple[int, str]:
-    """The size limit, read from the working tree's configuration as any key is; a
-    fault reads as the default (COR-078 point 10)."""
-    block = read_config(root).get("cleanup")
-    raw = cast(Mapping[str, Any], block).get("space-limit") if isinstance(block, Mapping) else None
-    parsed = usage.parse_size(raw)
-    if parsed is None:
-        return cast(int, usage.parse_size(DEFAULT_LIMIT)), DEFAULT_LIMIT
-    return parsed, str(raw)
-
-
-# ---- the mark and the refusals (point 8) ---------------------------------------------------
-
-
-@dataclass
-class Mark:
-    """The clone's mark: for each kind, the words shown, the default branch's commit
-    the run read when it showed them, and whether a refusal stops it."""
-
-    kinds: dict[str, dict[str, Any]] = field(default_factory=lambda: {})
-
-    def entry(self, kind: str) -> dict[str, Any]:
-        return self.kinds.setdefault(kind, {})
-
-
-def read_mark(common: Path) -> Mark | str:
-    """The mark, or why it cannot be read. A version it does not know is never read."""
-    path = common / MARK
-    if not path.exists():
-        return Mark()
-    try:
-        document = read_json(path)
-    except (OSError, ValueError) as exc:
-        return f"the mark {path} cannot be read: {exc}"
-    if not isinstance(document, dict):
-        return f"the mark {path} is not a mapping"
-    found = cast(dict[str, Any], document)
-    if found.get("schema_version") != MARK_VERSION:
-        return (
-            f"the mark {path} carries schema_version {found.get('schema_version')!r}, which "
-            "this backbone does not know; it is left as it is"
-        )
-    kinds = found.get("kinds")
-    if not isinstance(kinds, dict):
-        return f"the mark {path} holds no kinds"
-    return Mark(
-        {
-            k: dict(cast(dict[str, Any], v))
-            for k, v in cast(dict[str, Any], kinds).items()
-            if isinstance(v, dict)
-        }
-    )
-
-
-def write_mark(common: Path, mark: Mark) -> None:
-    write_json(common / MARK, {"schema_version": MARK_VERSION, "kinds": mark.kinds})
 
 
 def pause(start: Path, kinds: Sequence[str]) -> list[str]:
@@ -383,6 +268,7 @@ class Run:
     """What an unattended run did and says."""
 
     removed_worktrees: list[Removed] = field(default_factory=lambda: [])
+    cleared: list[Cleared] = field(default_factory=lambda: [])
     removed_entries: list[Removed] = field(default_factory=lambda: [])
     removed_parked: list[str] = field(default_factory=lambda: [])
     kept: list[Removed] = field(default_factory=lambda: [])
@@ -407,6 +293,13 @@ class Run:
             f"({usage.human(sum(r.size for r in self.removed_entries))})",
         ]
         line = f"cleanup: {parts[0]} and {parts[1]}"
+        if self.cleared:
+            count = len(self.cleared)
+            line += (
+                f"; past the size limit, deleted rebuilt folders of {count} "
+                f"worktree{'s' if count != 1 else ''} "
+                f"({usage.human(sum(c.size for c in self.cleared))})"
+            )
         if self.kept:
             shown = ", ".join(f"{k.why}: {k.item}" for k in self.kept[:3])
             more = f" and {len(self.kept) - 3} more" if len(self.kept) > 3 else ""
@@ -424,6 +317,7 @@ class Run:
             "consents": self.consents,
             "armed": self.armed,
             "removed": [r.__dict__ for r in self.removed_worktrees + self.removed_entries],
+            "cleared": [c.as_json() for c in self.cleared],
             "removed_parked": self.removed_parked,
             "kept": [r.__dict__ for r in self.kept],
             "half_removed": self.half_removed,
@@ -482,6 +376,7 @@ def run_unattended(
                     {"item": r.item, "size": r.size, "parked": r.parked}
                     for r in run.removed_worktrees + run.removed_entries
                 ],
+                "cleared": [{"item": c.item, "size": c.size} for c in run.cleared],
                 "removed_parked": run.removed_parked,
                 "listing": LISTING,
             },
@@ -494,46 +389,6 @@ def run_unattended(
     return run
 
 
-def _arm(run: Run, common: Path, consents: Consents) -> frozenset[str]:
-    """The kinds this run may remove: on, shown in this clone at its words,
-    and the default branch read at another commit since (point 8)."""
-    run.consents = sorted(consents.kinds)
-    if consents.problem is not None:
-        run.said.append(f"no standing consent is read: {consents.problem}")
-    if not consents.kinds:
-        return frozenset()
-    mark = read_mark(common)
-    if isinstance(mark, str):
-        run.said.append(f"no consent is acted on: {mark}")
-        return frozenset()
-    armed: set[str] = set()
-    changed = False
-    for kind in sorted(consents.kinds):
-        entry = mark.entry(kind)
-        if entry.get("refused"):
-            run.said.append(f"{kind} is stopped in this clone (`pkit workspace resume {kind}`)")
-            continue
-        if entry.get("words") != WORDS_VERSION:
-            entry["words"] = WORDS_VERSION
-            entry["commit"] = consents.commit
-            run.words.append(words(kind))
-            changed = True
-            continue
-        if entry.get("commit") == consents.commit:
-            run.said.append(f"{kind} waits for the next landing after its words were shown")
-            continue
-        armed.add(kind)
-    if changed:
-        try:
-            write_mark(common, mark)
-        except OSError as exc:
-            run.said.append(f"the mark could not be written ({exc}), so nothing is removed")
-            run.words.clear()
-            return frozenset()
-    run.armed = sorted(armed)
-    return frozenset(armed)
-
-
 def _unattended(
     run: Run,
     root: Path,
@@ -544,7 +399,11 @@ def _unattended(
     clock: Callable[[], float],
 ) -> None:
     consents = read_consents(root)
-    armed = _arm(run, common, consents)
+    arming = arm(common, consents)
+    armed = arming.armed
+    run.consents, run.armed = sorted(consents.kinds), sorted(armed)
+    run.words += arming.words
+    run.said += arming.said
     branch = db.resolve(root, standing=True)
     reading = usage.prepare(
         root,
@@ -565,12 +424,37 @@ def _unattended(
     half = removal.half_removed(common)
     if half is not None:
         run.half_removed.append(half)
+
+    def covers(tree: usage.Worktree) -> frozenset[str]:
+        inside = project_folder.holds(folders, tree.path)
+        return consents.reaching(worktree_kinds, inside=inside)
+
+    by_size: SizeStep | None = None
+    limit = consents.limit
+    if UNTOUCHED in armed and isinstance(limit, str):
+        run.said.append(f"nothing goes by size: at the default branch, {limit}")
+    elif UNTOUCHED in armed and not isinstance(limit, str):
+        by_size = SizeStep(
+            reading,
+            judge,
+            [
+                tree
+                for tree in reading.worktrees
+                if tree.exists and tree.name != half and UNTOUCHED in covers(tree)
+            ],
+            limit,
+            recorded=read_usage(common) or {},
+            clearance=passage,
+            late=late,
+        )
     order = sorted(reading.worktrees, key=_cheap_latest)
     after = _place(common)
     if after is not None and any(t.name == after for t in order):
         index = next(i for i, t in enumerate(order) if t.name == after) + 1
         order = order[index:] + order[:index]
     for tree in order:
+        if by_size is not None and clock() - began >= AGE_ALONE_SECONDS:
+            _by_size(run, by_size)
         if late():
             break
         judge.worktree(tree)
@@ -578,8 +462,7 @@ def _unattended(
         gone = removal.gone(run.removed_worktrees)
         if tree.name == half or not tree.exists or tree.name in gone:
             continue
-        inside = project_folder.holds(folders, tree.path)
-        kind = _covered(tree, consents.reaching(worktree_kinds, inside=inside), moment)
+        kind = _covered(tree, covers(tree), moment)
         if kind is None:
             continue
         if tree.keeps:
@@ -591,6 +474,11 @@ def _unattended(
         for outcome in removal.remove_with_inner(reading, tree, passage):
             outcome.kind = kind
             (run.removed_worktrees if outcome.removed else run.kept).append(outcome)
+    if by_size is not None:
+        _by_size(run, by_size)
+        unmeasured = by_size.unmeasured()
+        if unmeasured is not None:
+            run.said.append(unmeasured)
     judge.main()
     if OLD in armed:
         for entry in _candidate_entries(reading, run):
@@ -601,10 +489,26 @@ def _unattended(
                 if removed.removed:
                     run.removed_entries.append(removed)
     measure(reading, run.removed_worktrees, run.removed_entries)
-    run.warning = warning(root, common)
+    run.warning += warning(root, common)
     if run.warning:
         # The warning is a listing the person may name items from (point 5).
         record_listing(reading)
+
+
+def _by_size(run: Run, step: SizeStep) -> None:
+    """Take what goes by size into the run, once the step may act."""
+    did = step.run(removal.gone(run.removed_worktrees))
+    if did is None:
+        return
+    run.cleared += did.cleared
+    run.said += [f"{cleared.item}: {cleared.why}" for cleared in did.cleared if cleared.why]
+    if did.removed:
+        sooner = ", ".join(removed.item for removed in did.removed)
+        run.said.append(f"went sooner, past the size limit of {step.limit.written}: {sooner}")
+    run.warning += did.warning
+    for outcome in [*did.removed, *did.kept]:
+        outcome.kind = UNTOUCHED
+        (run.removed_worktrees if outcome.removed else run.kept).append(outcome)
 
 
 def _covered(tree: usage.Worktree, kinds: frozenset[str], now: float) -> str | None:
@@ -720,6 +624,7 @@ def _line_document(tree: usage.Worktree, now: float) -> dict[str, Any]:
         "state": _state_token(tree.state),
         "safe": not tree.keeps,
         "keeps": sorted(tree.keep_kinds()),
+        "latest": tree.latest,
     }
 
 
@@ -777,8 +682,8 @@ def warning(root: Path, common: Path) -> list[str]:
     document = read_usage(common)
     if document is None:
         return []
-    limit, written = space_limit(root)
-    return warning_lines(document, limit, written)
+    limit = space_limit.in_working_tree(root)
+    return warning_lines(document, limit.size, limit.written)
 
 
 def warning_lines(document: Mapping[str, Any], limit: int, written: str) -> list[str]:
