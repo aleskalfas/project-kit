@@ -52,6 +52,7 @@ pkit:
         - ADR-086
         - ADR-087
         - "ADR-100#9"
+        - "ADR-100#12"
         - "ADR-103#4"
         - "ADR-103#5"
         - ADR-102
@@ -65,6 +66,7 @@ pkit:
         - ADR-123
         - "ADR-125#1"
         - "ADR-125#2"
+        - "ADR-125#3"
       artefact:
         - .pkit/adapters/claude-code/README.md
         - .pkit/adapters/claude-code/README.md#what-this-adapter-ships
@@ -168,6 +170,7 @@ Beside its scripts, an adapter states what its harness does in declarations, fil
 - **Its support declaration,** `harness-support.yaml`: how far its harness meets each harness requirement the core declares ("Harness requirements" below). It detects, and never drives what a command does ([COR-047](../decisions/core/COR-047-harness-requirement-declaration.md)).
 - **Its enforcement declaration,** `permission-enforcement.yaml`: where its harness enforces each dimension of the permission model ([COR-028](../decisions/core/COR-028-permission-model-realization.md) point 3).
   - **Its form:** no schema shapes it, so it follows the Claude Code adapter's file. Under `dimensions`, each dimension names its `layer` and its `enforcement`, which is `native`, `runtime` or `none`.
+  - **What still passes the sandbox:** `members-not-mended` names what runs outside the sandbox and rests on what a sandboxed command can write. Each entry holds `what` it is, the records it is `decided-by`, and what `reaches` past the protection through it. People read it, and no command does.
   - **Who reads it:** `pkit permissions diff` reads the declaration of each adapter the backbone manifest registers, in that adapter's folder, and names each dimension one declares enforced `none`. Where more than one adapter is registered, it names each such dimension under its adapter's name. It names a registered adapter that has no declaration, or one that declares no dimension, as declaring nothing, never as enforcing every dimension.
 - **Its declaration of tool access,** `tool-access.json`: its harness's terms for an agent's tool access. An adapter that deploys agents declares it ("The declaration of tool access" below).
 - **Its declaration of a session,** `session.yaml`: how a command finds its session, with that session's process and address ("The declaration of a session" below).
@@ -214,6 +217,8 @@ Its keys:
 
 - `schema_version`: `1`. The backbone refuses a version it does not read, and a key it does not know.
 - `process.variable`: the environment variable that holds the id of the session's process, in a command the session's shell runs. That process ends when the session ends. A command whose environment does not set the variable runs in no session.
+- `process.program_variable`, left out where the harness names no such program: the environment variable that holds the path of the program that process runs. In a sandbox's own process space, the id may be another process's. So the backbone takes a process for the session's only where it runs this program and the command descends from it.
+  - **Left out:** a command still finds its session, and the backbone gives no process for it, since nothing but the id would tell it.
 - `messaging`, left out where the harness gives no messaging between sessions:
   - `variable`: the environment variable that holds the session's messaging address. The harness delivers messages to the session at that address.
   - `reply_prefix`: what a message's reply address carries before that address. So the backbone brings both into one form.
@@ -227,7 +232,7 @@ How it is read:
   - no registered adapter ships one
   - more than one does
   - the declaration cannot be read
-- **What a command gets from it.** `pkit harness session` gives the session's process and its address, each only where its checks pass ([the CLI reference](../cli/README.md#harness-session---reply-address---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
+- **What a command gets from it.** `pkit harness session` says whether a session runs the command. It gives the session's process and its address, each only where its checks pass ([the CLI reference](../cli/README.md#harness-session---reply-address---json) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->).
 - **A guard, not a boundary.** The declaration lies in the checkout, which a sandboxed command can write. Rewritten, it could name another process as the session's, or a platform never measured. So it loosens a guard.
 
 What the Claude Code adapter declares, and what it was measured on, are in [its README](claude-code/README.md#the-declaration-of-a-session-sessionyaml).
@@ -263,7 +268,6 @@ A command that starts an agent nobody can answer during its run never calls a ha
 - **Run once for each run.** Each call starts one agent, so a runner is not idempotent. The backbone runs it under the agent-run policy that the manifest schema states, with no arguments and the request on standard input.
 - **Where it runs:** from the project's root. A confined run's runner, and a run's in a reviewer's clone, is the one its clone registers, run from the clone's root. Where an unconfined run's folder is a project's root, its runner is the one that project registers, run from that folder. So a run in a clone at a commit gets the runner that commit registers.
 - **Without the lock of the run command's caller.** The command that asks for a run may pass the backbone's run command a lock. The run command holds the lock until the command ends ([the CLI reference, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). No key of the request names the lock, and the runner does not inherit it. So a runner or a harness that outlives the run command holds no lock.
-  - **Until the register of a clone's runs is built,** no `pkit` command passes a lock or keeps the boot that `pkit recorded-process boot` gives.
 - **One runner for a project.** Where no registered adapter registers one, the run is refused, and the command that asked starts no agent and says why. Where more than one does, the run is refused too, until a record says how a project names its harness.
 
 **The request** is one JSON document on standard input: `schema_version` (`1`), `agent`, `brief`, `limit_seconds` and `effort`, a level or `null`. A runner refuses a request with any other key, rather than run it without that key. So a runner that does not know the confined form refuses it.
@@ -420,7 +424,7 @@ The methodology depends on properties of the harness that hosts it, which it can
 
 **The permission dimensions stay apart.** Where an adapter's harness enforces each dimension of the permission model is its enforcement declaration's, the permission domain's case of COR-047's rule (COR-028 point 3). The support declaration does not repeat it ([the Claude Code adapter's README, "`permission-enforcement.yaml`"](claude-code/README.md#permission-enforcementyaml)).
 
-**Status.** The core declares twelve requirements:
+**Status.** The core declares thirteen requirements:
 
 - `delegated-result-complete`: a delegated helper's full result reaches the agent that delegated to it.
 - `unattended-confined-run`: a process can start an agent unattended, confined for that one run. A drift command's confined run depends on it.
@@ -430,9 +434,10 @@ The methodology depends on properties of the harness that hosts it, which it can
 - `helper-withheld-tools`: a helper withheld named tools has none of them. It is observed only inside a session.
 - `ask-reaches-person`: an ask the harness puts to a person reaches a person who can answer it. It is observed only inside a session, where the answer arrives, and only where the harness tells the session who gave the answer. Until it does, even a pass there would resolve the requirement `indeterminate` (COR-047 point 4).
 - `session-messaging-address`: a session reads its own messaging address, which its messages carry as the address to reply to. No other session holds it while the session's process runs. project-management's check of a message between seats depends on it. It is observed inside a session.
+- `command-tells-its-session`: a command that a session's own shell runs, or a helper's, can tell its session and name the session's process. That process ends when the session ends. The count of the runs an agent starts in a clone rests on it ([ADR-100](../../tech-docs/architecture/decisions/ADR-100-runs-in-seat-clone.md) point 12). It is observed inside a session.
 - `agent-holds-instructions`: a running agent holds the whole of its deployed instructions from its start, however its harness starts it from a deployed definition. The statement of what the overlay names for the agent reaches it only so ([COR-075](../decisions/core/COR-075-agent-told-overlay.md) point 3). It is observed from outside a session, in what the harness records of the instructions it gave a run.
 - `session-agent-start-narrowed`: a whole session's agent granted the tool that starts an agent, narrowed to named agents, starts no agent outside those names. A grant reaches the agent a project chose among a connection point's candidates only where the harness enforces that narrowing ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md) point 6). It is observed from outside a session.
 - `helper-start-narrowed`: a helper granted that tool so narrowed starts no agent outside those names, or starts none at all. It is observed only inside a session.
 - `started-agent-is-deployed`: an agent started by a name runs the copy the deploy wrote under that name. It runs no other text the harness holds of that name. That holds too for the agents a started agent starts in turn. It is observed after a run, in what the harness records of the instructions it gave that run.
 
-The Claude Code adapter answers the first five, the seventh, the eighth and the ninth. It leaves `helper-withheld-tools` and the last three unanswered until Claude Code is measured against them, so the report resolves each `indeterminate`.
+The Claude Code adapter answers the first five, and the seventh to the tenth. It leaves `helper-withheld-tools` and the last three unanswered until Claude Code is measured against them, so the report resolves each `indeterminate`.
