@@ -80,6 +80,8 @@ pkit:
         - "project-management:DEC-106"
         - "project-management:DEC-107"
         - "project-management:DEC-108"
+        - "project-management:DEC-109#3"
+        - "project-management:DEC-109#4"
       artefact:
         - RS-SWE-001
         - RS-SWE-002

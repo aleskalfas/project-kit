@@ -37,6 +37,7 @@ pkit:
         - project-management:DEC-091#2
         - project-management:DEC-091#3
         - project-management:DEC-091#5
+        - project-management:DEC-109#3
         - software-engineering:DEC-009#2
         - software-engineering:DEC-009#3
         - software-engineering:DEC-013#11
