@@ -114,15 +114,15 @@ def read_backbone(target_root: Path, source_kit: Path, registry: Registry) -> Pa
 
     if registry.unread is not None:
         return Part(None, (registry.unread,))
-    manifest = registry.manifest
-    if manifest is None or not manifest.backbone_version:
-        standing = Standing.NO_MANIFEST if manifest is None else Standing.NO_VERSION
-        return Part(Backbone("", standing))
     # No transition runs in the methodology's source repository (ADR-065 point 3). Nor is
     # a pin read there: the router runs the checkout's own code before any pin (ADR-039).
     transitions = not is_self_host(target_root, source_kit)
-    shipped = _shipped_version(source_kit)
     pin = _pin(target_root) if transitions else Part[str](None)
+    manifest = registry.manifest
+    if manifest is None or not manifest.backbone_version:
+        standing = Standing.NO_MANIFEST if manifest is None else Standing.NO_VERSION
+        return Part(Backbone("", standing, pin=pin.value), pin.untold)
+    shipped = _shipped_version(source_kit)
     incomplete = transitions and manifest.transition_incomplete
     standing, untold = _standing(manifest.backbone_version, shipped, pin, incomplete)
     return Part(

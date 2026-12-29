@@ -134,21 +134,20 @@ def _backbone_lines(part: Part[Backbone], latest: LatestRelease | None) -> list[
     backbone = part.value
     if backbone is None:
         return [f"{label} {_COULD_NOT_TELL}: {printable(said)}" for said in part.untold]
+    untold = [f"  {'':<22} {_COULD_NOT_TELL}: {printable(said)}" for said in part.untold]
     if backbone.standing is Standing.NO_MANIFEST:
-        return [f"{label} unknown (no manifest — `pkit upgrade` writes it at its version)"]
+        return [f"{label} unknown (no manifest — `pkit upgrade` writes it at its version)", *untold]
     if backbone.standing is Standing.NO_VERSION:
         return [
-            f"{label} unknown (`backbone_version` is empty — `pkit upgrade` records its version)"
+            f"{label} unknown (`backbone_version` is empty — `pkit upgrade` records its version)",
+            *untold,
         ]
     if backbone.standing is Standing.UNTOLD:
         why = "; ".join(printable(said) for said in part.untold)
         return [
             f"{label} {backbone.recorded}   ({_COULD_NOT_TELL} whether it is up to date: {why})"
         ]
-    return [
-        f"{label} {backbone.recorded}   ({_standing_gloss(backbone, latest)})",
-        *(f"  {'':<22} {_COULD_NOT_TELL}: {printable(said)}" for said in part.untold),
-    ]
+    return [f"{label} {backbone.recorded}   ({_standing_gloss(backbone, latest)})", *untold]
 
 
 def _standing_gloss(backbone: Backbone, latest: LatestRelease | None) -> str:

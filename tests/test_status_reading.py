@@ -237,6 +237,43 @@ def test_a_pin_that_does_not_read_is_no_pin_left_out(
     assert ".pkit/version-pin" in told
 
 
+@pytest.fixture(params=["no manifest", "an empty version"])
+def unrecorded(repo: AdopterRepo, request: pytest.FixtureRequest) -> AdopterRepo:
+    """A project that records no version."""
+    manifest = repo.root / MANIFEST
+    if request.param == "no manifest":
+        manifest.unlink()
+    else:
+        text = re.sub(r"backbone_version:.*", 'backbone_version: ""', manifest.read_text())
+        manifest.write_text(text, encoding="utf-8")
+    return repo
+
+
+def test_a_project_that_records_no_version_still_tells_its_pin(unrecorded: AdopterRepo) -> None:
+    router.write_version_pin(unrecorded.root, "9.9.9")
+
+    document = _document()
+
+    assert (document["version"], document["pin"]) == (None, "9.9.9")
+    assert _told_of(document, PartName.VERSION) == []
+
+
+def test_a_pin_that_does_not_read_is_said_where_no_version_is_recorded(
+    unrecorded: AdopterRepo, unreadable: Callable[[Path], None]
+) -> None:
+    router.write_version_pin(unrecorded.root, "9.9.9")
+    unreadable(router.pin_file_path(unrecorded.root))
+
+    head = _text().split("Agent workspace:", 1)[0]
+    assert "Backbone version:      unknown (" in head
+    assert f"{TELL}: .pkit/version-pin does not read" in head
+
+    document = _document()
+    assert document["pin"] is None
+    (told,) = _told_of(document, PartName.VERSION)
+    assert ".pkit/version-pin" in told
+
+
 def test_a_repository_git_does_not_read_is_not_said_to_be_none(repo: AdopterRepo) -> None:
     (repo.root / ".git" / "HEAD").write_text("nothing git reads\n", encoding="utf-8")
 
