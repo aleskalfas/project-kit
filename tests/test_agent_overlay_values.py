@@ -327,6 +327,42 @@ def test_a_copy_recording_no_mapping_is_out_of_date_where_its_definition_names_o
     assert not reader.out_of_date(None, {"owns": ["literal"]}, overlay, "x")
 
 
+# --- the placeholders of a tool access (ADR-124 point 3) ---------------------------------
+
+
+def _access(front: str) -> Any:
+    tools = _load(REPO / ".pkit" / "agents" / "tool_access.py", "test_tool_access")
+    return tools.tool_access(f"---\nname: a\n{front}---\n")
+
+
+def test_a_tool_access_answers_each_entry_that_is_a_placeholder_whole() -> None:
+    """In the order written, with the form it stands in and whether its tool starts an
+    agent. One that is part of an argument is read as a name, so it is none."""
+    written = "[Read, Agent(worker), Agent(<p.sketcher>), Bash(<p.shell>), 'Agent(<p.x>, a)']"
+    found = reader.access_placeholders(_access(f"tools: {written}\n"), {"Agent"})
+    assert [(str(f.entry), f.category, f.form, f.starts_agent) for f in found] == [
+        ("Agent(<p.sketcher>)", "p.sketcher", "tools", True),
+        ("Bash(<p.shell>)", "p.shell", "tools", False),
+    ]
+    [withheld] = reader.access_placeholders(_access("withheld: [Agent(<p.x>)]\n"), {"Agent"})
+    assert (withheld.form, withheld.starts_agent) == ("withheld", True)
+    assert reader.access_placeholders(_access(""), {"Agent"}) == ()
+
+
+def test_the_stated_mapping_holds_an_agent_category_undefined_or_not() -> None:
+    """After the categories the fields name, each once, with the value the overlay gives
+    the agent; undefined, it is stated as None and refuses nothing."""
+    overlay = reader.read("docs: [d/]\np.sketcher: [quick]\noverrides:\n  b:\n    p.sketcher: []\n")
+    front = {"reads": {"paths": ["<docs>"]}}
+    named = ("p.sketcher", "p.painter", "docs")
+    assert reader.stated_mapping_with(front, overlay, "a", named) == {
+        "docs": ("d/",),
+        "p.sketcher": ("quick",),
+        "p.painter": None,
+    }
+    assert reader.stated_mapping_with({}, overlay, "b", ("p.sketcher",)) == {"p.sketcher": ()}
+
+
 # --- the rule for comparing paths ------------------------------------------------------
 
 

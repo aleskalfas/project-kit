@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "tool-access.schema.json",
   "title": "Tool access",
-  "description": "Formal shape of an adapter's declaration of tool access, `.pkit/adapters/<name>/tool-access.json` (ADR-086 point 4): its harness's key for each form of an agent's tool access, the forms a tool's name may take, its built-in tools, and the withheld entries it was measured to withhold. The agents area's reader, `.pkit/agents/tool_access.py`, reads it and makes the adapter's refusals against it, refusing a version or a key it does not know. tool-access.yaml beside this file documents the fields, and is the declaration at its emptiest. Companion per COR-018 / the .pkit/schemas/ area conventions.",
+  "description": "Formal shape of an adapter's declaration of tool access, `.pkit/adapters/<name>/tool-access.json` (ADR-086 point 4): its harness's key for each form of an agent's tool access, the forms a tool's name may take, its built-in tools, the withheld entries it was measured to withhold and, from version 2 on, its tools that start an agent (ADR-124 point 4). The agents area's reader, `.pkit/agents/tool_access.py`, reads it and makes the adapter's refusals against it, refusing a version or a key it does not know. tool-access.yaml beside this file documents the fields, and is the declaration at its emptiest. Companion per COR-018 / the .pkit/schemas/ area conventions.",
   "type": "object",
   "required": [
     "schema_version",
@@ -20,7 +20,11 @@
     },
     "schema_version": {
       "type": "integer",
-      "const": 1
+      "enum": [
+        1,
+        2
+      ],
+      "description": "Version 2 adds `agent_starting_tools`. Version 1 says nothing of the tools that start an agent, and stays read."
     },
     "harness": {
       "type": "string",
@@ -67,6 +71,13 @@
       "items": {
         "$ref": "#/$defs/shape"
       }
+    },
+    "agent_starting_tools": {
+      "type": "array",
+      "description": "The tools of the harness that start an agent, each once its harness was measured for it, whatever the measurement found. A tool not measured stays unnamed. Each is one of `known_tools`, in a form of `name_forms` that takes an argument.",
+      "items": {
+        "$ref": "#/$defs/starting_tool"
+      }
     }
   },
   "$defs": {
@@ -100,6 +111,78 @@
           "description": "The shape in words, which a refusal names."
         }
       }
+    },
+    "starting_tool": {
+      "type": "object",
+      "description": "A tool that starts an agent, and what was measured of an argument that names agents. `false` always means measured, and does not hold.",
+      "required": [
+        "tool",
+        "one_name_narrows",
+        "several_names_narrow",
+        "several_names_separators"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "description": "The tool's name, once in the list."
+        },
+        "one_name_narrows": {
+          "type": "boolean",
+          "description": "Whether an argument naming one agent was measured to narrow the tool to that agent."
+        },
+        "several_names_narrow": {
+          "type": "boolean",
+          "description": "Whether an argument naming several agents was measured to narrow the tool to them."
+        },
+        "several_names_separators": {
+          "type": "array",
+          "description": "Each text measured to stand between two names of one argument, such as `, `, the one a deploy writes first. None where several names do not narrow the tool.",
+          "items": {
+            "type": "string",
+            "pattern": "[^\\w.:/@<>-]"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "several_names_narrow": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "several_names_separators": {
+            "minItems": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "several_names_separators": {
+            "maxItems": 0
+          }
+        }
+      }
     }
+  },
+  "if": {
+    "properties": {
+      "schema_version": {
+        "const": 1
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "agent_starting_tools": false
+    }
+  },
+  "else": {
+    "required": [
+      "agent_starting_tools"
+    ]
   }
 }

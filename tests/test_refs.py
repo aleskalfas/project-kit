@@ -41,6 +41,8 @@ def kit_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # the picker of an agent's definition with the reader of the records (ADR-087).
     shutil.copy2(READER, tmp_path / ".pkit" / "agents" / READER.name)
     stage_picker(tmp_path / ".pkit")
+    # The one test of a deploy's refusal (ADR-124 point 2).
+    shutil.copy2(READER.with_name("agent_categories.py"), tmp_path / ".pkit" / "agents")
     # The ownership module, whose rule the check of owners compares paths by
     # (ADR-110 point 1).
     (tmp_path / ".pkit" / "lifecycle").mkdir(exist_ok=True)
@@ -1657,11 +1659,11 @@ def test_an_adapter_that_deploys_no_agents_owes_no_declaration(kit_target: Path)
 def test_a_declaration_the_reader_cannot_read_is_an_error(kit_target: Path) -> None:
     _adapters(kit_target, ("claude-code", "deploy"))
     (kit_target / ".pkit" / "adapters" / "claude-code" / "tool-access.json").write_text(
-        '{"schema_version": 2}', encoding="utf-8"
+        '{"schema_version": 3}', encoding="utf-8"
     )
     found = _access_findings(kit_target, "withheld: [Wrokflow]\n")
     assert [i.location for i in found] == [".pkit/adapters/claude-code/tool-access.json"]
-    assert "its declaration of tool access cannot be read: its schema version is 2" in (
+    assert "its declaration of tool access cannot be read: its schema version is 3" in (
         found[0].diagnosis
     )
 
@@ -1719,10 +1721,63 @@ def test_a_reader_that_reads_no_declaration_is_an_error_where_an_adapter_deploys
     _adapters(kit_target, ("claude-code", "deploy"))
     reader = kit_target / ".pkit" / "agents" / "tool_access.py"
     text = reader.read_text(encoding="utf-8")
-    reader.write_text(text.replace("def read_declaration(", "def _read_declaration("), "utf-8")
+    reader.write_text(
+        text.replace("def adapter_declaration(", "def _adapter_declaration("), "utf-8"
+    )
     found = _access_findings(kit_target)
     assert [i.location for i in found] == [".pkit/agents/tool_access.py"]
-    assert "has no read_declaration, which this command calls" in found[0].diagnosis
+    assert "has no adapter_declaration, which this command calls" in found[0].diagnosis
+
+
+def _measured(root: Path, adapter: str, *, several: bool) -> None:
+    """The adapter's declaration at version 2: `Agent` measured to be narrowed to one agent,
+    and to several where *several* is set."""
+    path = root / ".pkit" / "adapters" / adapter / "tool-access.json"
+    agent = {
+        "tool": "Agent",
+        "one_name_narrows": True,
+        "several_names_narrow": several,
+        "several_names_separators": [", "] if several else [],
+    }
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document.update(schema_version=2, agent_starting_tools=[agent])
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+
+def test_each_adapters_own_measurement_decides_a_grant_that_names_agents(
+    kit_target: Path,
+) -> None:
+    """One adapter measured to narrow the tool to several agents, and one to one alone."""
+    _adapters(kit_target, ("claude-code", "deploy"), ("other", "runner"))
+    _measured(kit_target, "claude-code", several=True)
+    _measured(kit_target, "other", several=False)
+    assert _access_findings(kit_target, "tools: [Agent(b), Agent(<p.c>)]\n") == []
+    [found] = _access_findings(kit_target, "tools: ['Agent(b, c)']\n")
+    assert found.diagnosis.startswith("the other adapter refuses its tool access, since ")
+    assert "measured not to narrow `Agent` to several agents" in found.diagnosis
+    withheld = _access_findings(kit_target, "withheld: [Agent(<p.c>)]\n")
+    assert len(withheld) == 2
+    assert all("a withheld list never names one" in i.diagnosis for i in withheld)
+
+
+def test_a_definitions_other_faults_are_no_finding_on_its_tool_access(kit_target: Path) -> None:
+    """The one test of a deploy's refusal names them too, and other checks report them. What
+    it cannot tell past the tool access, as where the overlay does not read, hides none."""
+    _adapters(kit_target, ("claude-code", "deploy"))
+    assert _access_findings(kit_target, "owns: [<undefined>]\n") == []
+    overlay = kit_target / ".pkit" / "agents" / "project" / "overlay.yaml"
+    overlay.write_text("a: [\n", encoding="utf-8")
+    assert _access_findings(kit_target, "owns: [<undefined>]\n") == []
+    [found] = _access_findings(kit_target, "owns: [<undefined>]\nwithheld: [Wrokflow]\n")
+    assert "Wrokflow" in found.diagnosis
+
+
+def test_a_tree_without_the_test_of_a_deploys_refusal_is_an_error(kit_target: Path) -> None:
+    _adapters(kit_target, ("claude-code", "deploy"))
+    (kit_target / ".pkit" / "agents" / "agent_categories.py").unlink()
+    found = _access_findings(kit_target)
+    assert [i.location for i in found] == [".pkit/agents/agent_categories.py"]
+    assert "pkit sync" in found[0].diagnosis
 
 
 # --- a backbone manifest that does not parse (#3008) ------------------------------------------
