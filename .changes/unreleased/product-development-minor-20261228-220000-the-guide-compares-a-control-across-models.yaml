@@ -1,0 +1,21 @@
+component: product-development
+kind: minor
+custom:
+  category: Added
+body: >
+  The guide compares one control across the models of a field with a person
+  (#4210, DEC-014). Say the reports on old espresso machines tell of the Gaggia
+  Classica and the Faema E61, and the person says "let us compare how they
+  pressed the water". The guide lists the models first, each tie with its
+  passage, and asks which to compare. Then each statement gains the model its
+  source names, and the control is drafted by its pieces, a lever on one and a
+  switch on the other. Then it asks of each picture which model it shows, and
+  says how it knows. It sends the page, and on the person's yes gives what is
+  still missing of one model to research. It asks one thing at a time, in plain
+  words, and drafts nothing while a draft waits for an answer. The skill has
+  these steps in a file of their own, `field-models.md`. The researcher now
+  names the exact model of each finding, as its source does, and says what each
+  piece of a thing did. `research state-models` also says where the record of
+  pictures names a model no commit holds yet. `models draft` refuses a group
+  that is one of a type, and models that are each one of the other. The next
+  `pkit sync` deploys both agents.

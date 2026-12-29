@@ -22,9 +22,9 @@ one's place.
 Refused, keeping no draft: a document of another form, and a tie that names no source; a product the
 location does not hold; a model named that the list lacks or that is set aside, and one written of
 once set aside; a name two models would then have, and two ties of one model that say the same; a
-tie that says what cannot be, as of a model to itself, or that something but a device was built into
-another; and whatever would leave the check with an error, such as a source the product's evidence
-file does not hold.
+tie that says what cannot be, as of a model to itself, that something but a device was built into
+another, that a group is one of a type, or that two are each one of the other; and whatever would
+leave the check with an error, such as a source the product's evidence file does not hold.
 
 Exit codes:
   0  shown, or nothing in it would change

@@ -306,7 +306,8 @@ def _refuse_new_faults(before: FieldModels, after: FieldModels) -> None:
 
 def _faults(models: FieldModels) -> list[str]:
     """Each tie in use that says what cannot be: of a model to itself, that something but a device
-    was built into others, or that anything is one of one single thing."""
+    was built into others, that anything is one of one single thing, that a group is one of a type,
+    or that a model is one of what is itself one of it."""
     found: list[str] = []
     for each in models.models:
         here = models.read_as(each.id)
@@ -328,6 +329,38 @@ def _faults(models: FieldModels) -> list[str]:
                     f"{said} says that it is one of `{there.id}`, which is one single thing: the "
                     f"single thing holds the tie, and names what it is one of"
                 )
+            elif tie.tie == field_models.IS_ONE_OF:
+                if here.kind == "group" and there.kind == "type":
+                    found.append(
+                        f"{said} says that `{here.id}`, a group of types, is one of `{there.id}`, "
+                        f"which is one type: the type holds the tie, and names the group"
+                    )
+                elif here.id in _is_one_of(models, there):
+                    found.append(
+                        f"{said} says that it is one of `{there.id}`, which is itself one of "
+                        f"`{here.id}`: only one of them can be, so leave out a tie or set it aside"
+                    )
+    return found
+
+
+def _is_one_of(models: FieldModels, model: Model) -> set[str]:
+    """The ids of all that `model` is one of, over however many ties, each read as what takes its
+    place."""
+    larger: dict[str, set[str]] = {}
+    for each in models.models:
+        here = models.read_as(each.id)
+        if here is None:
+            continue
+        for tie in each.ties:
+            there = models.read_as(tie.to)
+            if tie.tie == field_models.IS_ONE_OF and tie.set_aside is None and there is not None:
+                larger.setdefault(here.id, set()).add(there.id)
+    found: set[str] = set()
+    following = [model.id]
+    while following:
+        more = larger.get(following.pop(), set()) - found
+        found |= more
+        following += more
     return found
 
 
