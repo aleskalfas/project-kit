@@ -8,8 +8,7 @@ indexes of the run's own, never the worktree's:
   changes, and no runtime file;
 - the *parked commit*, which holds the worktree's files as `git add --all` would stage
   them, and, added by force past the ignore rules, the runtime files its tier declares
-  to park, and an unfinished worktree's agent workspace, its nested repositories and
-  rebuilt folders left out.
+  to park, and an unfinished worktree's agent workspace (`parked_workspace`).
 
 Each has as its parent the commit the worktree stood on, where it has one, and the
 parked commit has the index commit as its second parent. The parked commit's message
@@ -33,6 +32,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from project_kit import parked_workspace
 from project_kit import workspace_usage as usage
 
 
@@ -78,7 +78,7 @@ def trees(tree: usage.Worktree, runtime: Sequence[str]) -> Trees:
         if paths:
             _add(tree.path, second, ["add", "--force", "--", *paths])
         if tree.parks_workspace:
-            _add_files(tree.path, second, usage.workspace_files(tree))
+            _add_files(tree.path, second, parked_workspace.files_now(tree.path))
         parked_tree = _write_tree(tree.path, second)
     return Trees(index_tree, parked_tree)
 

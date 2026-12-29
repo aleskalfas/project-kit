@@ -53,6 +53,11 @@ class Consents:
     problem: str | None
     given: frozenset[str] = frozenset()
 
+    def reaching(self, kinds: frozenset[str], *, inside: bool) -> frozenset[str]:
+        """Those of `kinds` that reach a worktree: each where it lies `inside` the project's
+        folder, and elsewhere only one an entry says `true` for (COR-084 point 2)."""
+        return kinds if inside else kinds & self.given
+
 
 def read_consents(root: Path) -> Consents:
     """The kinds that are on at the tip of the default branch's remote-tracking reference;

@@ -109,12 +109,18 @@ pkit:
         - src/project_kit/backbone_schemas.py
         - src/project_kit/artefact_parts.py
         - src/project_kit/workspace_usage.py
+        - src/project_kit/workspace_walk.py
+        - src/project_kit/recent_change.py
+        - src/project_kit/inner_checkouts.py
+        - src/project_kit/parked_workspace.py
         - src/project_kit/workspace_cleanup.py
         - src/project_kit/clone_files.py
         - src/project_kit/workspace_statistics.py
         - src/project_kit/standing_consents.py
+        - src/project_kit/project_folder.py
         - src/project_kit/nested_repository.py
         - src/project_kit/worktree_parking.py
+        - src/project_kit/worktree_removal.py
         - src/project_kit/merged_heads.py
         - src/project_kit/delegation/**
         - .pkit/migrations/backbone/2.0.0/001-sync-force-ignored.sh

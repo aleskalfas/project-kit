@@ -14,6 +14,7 @@ from typing import Any
 
 from project_kit import workspace_cleanup as cleanup
 from project_kit import workspace_usage as usage
+from project_kit import worktree_removal as removal
 
 
 def usage_lines(reading: usage.Reading, root: Path) -> list[str]:
@@ -112,7 +113,7 @@ def consent_lines(root: Path, common: Path) -> list[str]:
         out.append(f"Last unattended run: {days} days ago.")
         if days >= 14:
             out.append("None ran in the last 14 days; run `pkit workspace clean --unattended`.")
-    half = cleanup.half_removed(common)
+    half = removal.half_removed(common)
     if half is not None:
         out.append(f"Half-removed: {half}; name it to finish its removal.")
     out.append(
