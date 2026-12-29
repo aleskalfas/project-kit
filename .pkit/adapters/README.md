@@ -203,7 +203,7 @@ Its fields:
 - `name_forms`: the forms a tool's name may take. An entry whose name takes none of them is refused. So is an entry narrowed by an argument, where its form takes none.
 - `known_tools`: the harness's built-in tools, by name. A withheld name outside them is refused, since it would withhold nothing.
 - `withheld_admits`: the withheld entries the harness was measured to withhold, which may be none. A withheld entry outside them is refused.
-- `agent_starting_tools`, in version 2: the harness's tools that start an agent ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md) point 5). A tool is named once its harness was measured for it, whatever the measurement found, and never before. Each is one of `known_tools`, in a form that takes an argument, and gives these keys:
+- `agent_starting_tools`: in version 2, the harness's tools that start an agent ([COR-079](../decisions/core/COR-079-agent-grant-from-point.md) point 5). A tool is named once its harness was measured for it, whatever the measurement found, and never before. Each is one of `known_tools`, in a form that takes an argument, and gives these keys:
   - `tool`: its name.
   - `one_name_narrows`: whether an argument that names one agent was measured to narrow the tool to that agent. `false` always means measured, and does not hold.
   - `several_names_narrow`: the same for an argument that names several.
@@ -287,7 +287,7 @@ A command that starts an agent nobody can answer during its run never calls a ha
 - **Without the lock of the run command's caller.** The command that asks for a run may pass the backbone's run command a lock. The run command holds the lock until the command ends ([the CLI reference, "Agent runs"](../cli/README.md#agent-runs) <!-- unanchored: points the reader on to a page that anchors this one, so an anchor back would make a cycle -->). No key of the request names the lock, and the runner does not inherit it. So a runner or a harness that outlives the run command holds no lock.
   - **Until the register of a clone's runs is built,** no `pkit` command passes a lock or keeps the boot that `pkit recorded-process boot` gives.
 - **What it is handed where its agent's grant names an agent category:** the same as the agents' deploy, for as long as the run ("Primitives the lifecycle calls" above). The run command asks this of the definition the run would start, in the tree the run reads. Every form of a run takes it alike, a looking one included. Any other run starts with the caller's environment as it is.
-  - **The folder of the `pkit`** is named `pkit-agents-run-…`, and lies in the project the command runs in, never in a run's clone.
+  - **The folder of the `pkit`** is named `pkit-agents-run-…`, and lies in `.pkit/.agents-pkit/` of the project the command runs in, or else in the temporary folder, and never in a run's clone.
   - **A warning** stands in the run's `diagnostics`, and the run goes on.
 - **One runner for a project.** Where no registered adapter registers one, the run is refused, and the command that asked starts no agent and says why. Where more than one does, the run is refused too, until a record says how a project names its harness.
 
