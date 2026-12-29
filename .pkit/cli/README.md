@@ -13,6 +13,8 @@ pkit:
         - src/project_kit/router.py
         - src/project_kit/cli_render.py
         - src/project_kit/agent_runs.py
+        - src/project_kit/agent_run_bounds.py
+        - src/project_kit/agents_pkit.py
         - src/project_kit/run_lock.py
         - src/project_kit/agent_confinement.py
         - src/project_kit/looking_runs.py
