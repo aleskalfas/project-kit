@@ -1,5 +1,5 @@
 """product-development's reading of the pictures a page shows, from its markup alone
-(`_lib/page_pictures.py`, DEC-010 point 3): the addresses of each, the largest first, the words that
+(`page_pictures.py`, DEC-010 point 3): the addresses of each, the largest first, the words that
 stand with it, and which of them fit a caption or an address."""
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 """The sentences product-development reads out of a report's findings to show which cite a page
-(`_lib/sentences.py`): where one ends, and the citations taken out of it."""
+(`sentences.py`): where one ends, and the citations taken out of it."""
 
 from __future__ import annotations
 

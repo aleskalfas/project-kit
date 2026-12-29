@@ -1,4 +1,4 @@
-"""product-development's fetching of one file from a public site (`_lib/fetching.py`, DEC-010 point
+"""product-development's fetching of one file from a public site (`fetching.py`, DEC-010 point
 3): each address it refuses, where the connection goes, what it counts, how it behaves as a guest,
 and how it tells a network that is out of reach. The sites are the test's own
 (`product_development_site`)."""

@@ -16,10 +16,10 @@ from typing import Any
 import pytest
 
 from tests import product_development_world as pd
+from tests.product_development_library import LIB
 from tests.product_development_world import DECIDED, World, ok, set_up_once, snapshot
 
 PRODUCT = "bike-repair"
-SHIPPED = pd.CAPABILITY / "sketching"
 SKETCHES = ".agent-workspace/product-development/sketches"
 FOLDER = f"{SKETCHES}/booking"
 REQUEST = f"{PRODUCT}--rq-001-booking"
@@ -870,7 +870,7 @@ SHOWN = [
     ("roof-wheel", 1),
     ("van-name", 1),
 ]
-REFERENCE = (SHIPPED / "default-style.html").read_text(encoding="utf-8")
+REFERENCE = (LIB / "sketches/default-style.html").read_text(encoding="utf-8")
 CODES = sorted(set(re.findall(r'data-view="([^"]+)"', REFERENCE)))
 TOLD = "\n".join(
     [
@@ -1024,8 +1024,8 @@ def test_a_page_is_put_together_with_the_policy_first_and_the_words_last(here: W
     assert whole[: whole.index("<meta")].rstrip().endswith("<head>")
     assert policy < whole.index("<style>") and whole.count("Content-Security-Policy") == 1
     held = whole.index("data-outline-words")
-    style = (SHIPPED / "page.css").read_text(encoding="utf-8")
-    script = (SHIPPED / "page.js").read_text(encoding="utf-8")
+    style = (LIB / "sketches/saving/page.css").read_text(encoding="utf-8")
+    script = (LIB / "sketches/saving/page.js").read_text(encoding="utf-8")
     assert whole.index("const said") < held < whole.index(style) < whole.index(script)
     assert whole.rstrip().endswith("</body>\n</html>")
     [kept] = re.findall(r"data-outline-words>(.*?)</script>", whole)
@@ -1051,7 +1051,8 @@ def test_the_words_put_in_are_those_the_latest_start_brought(here: World) -> Non
 
 
 def test_each_limit_gives_way_by_the_allowance_beside_it() -> None:
-    shipped = pd.YAML(typ="safe").load((SHIPPED / "limits.yaml").read_text(encoding="utf-8"))
+    text = (LIB / "sketches/checks/limits.yaml").read_text(encoding="utf-8")
+    shipped = pd.YAML(typ="safe").load(text)
     limits = pd.LIB["sketch_limits"].read()
     for limit, given in ((limits.lettering, "lettering"), (limits.view_size, "view-size")):
         least, by = shipped[given]["at-least"], shipped[given]["allowance"]

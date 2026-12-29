@@ -17,10 +17,11 @@ from typing import Any
 import pytest
 
 from tests import product_development_world as pd
+from tests.product_development_library import LIB
 from tests.test_visual_communication_viewing_browser import found_browser, real_browser
 
-SKETCHING = pd.CAPABILITY / "sketching"
-REFERENCE = (SKETCHING / "default-style.html").read_text(encoding="utf-8")
+SKETCHES = LIB / "sketches"
+REFERENCE = (SKETCHES / "default-style.html").read_text(encoding="utf-8")
 
 #: How long a browser may take over one page, in seconds.
 PATIENCE = 60
@@ -434,7 +435,7 @@ def test_the_references_lettering_reads_at_the_size_it_stands(opens: Opens) -> N
 
 
 def limits() -> Any:
-    return pd.YAML(typ="safe").load((SKETCHING / "limits.yaml").read_text(encoding="utf-8"))
+    return pd.YAML(typ="safe").load((SKETCHES / "checks/limits.yaml").read_text(encoding="utf-8"))
 
 
 #: The tags that never have a closing one.

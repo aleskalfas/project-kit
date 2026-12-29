@@ -1,4 +1,4 @@
-"""product-development's making of a picture anew from its pixels alone (`_lib/redrawing.py` and the
+"""product-development's making of a picture anew from its pixels alone (`redrawing.py` and the
 program it starts, `pictures/redraw.py`, DEC-010 point 3): what of a file is left behind, what is
 read of its fields first, which files are refused, and what a process that stops, hangs or lies
 does. Each file a test hands over is made here, and holds a planted word wherever its kind may.

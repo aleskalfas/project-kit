@@ -1,4 +1,4 @@
-"""product-development's taking of a picture from the page that shows it (`_lib/picture_taking.py`,
+"""product-development's taking of a picture from the page that shows it (`picture_taking.py`,
 DEC-010 point 3), from the page's address and a caption or an address to the picture's pixels: which
 size is taken, what several or none that fit come to, and that one picture's end stops no other. The
 sites are the test's own (`product_development_site`), and the imaging library runs in its own

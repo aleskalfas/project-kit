@@ -1,4 +1,4 @@
-"""product-development's browser (`_lib/browser.py`, DEC-009 points 1, 2, 3, 7 and 8): which one it
+"""product-development's browser (`browser.py`, DEC-009 points 1, 2, 3, 7 and 8): which one it
 finds, how it starts, bounds and ends one, how it tells what stopped one apart, and what a page
 opened in it may reach.
 
