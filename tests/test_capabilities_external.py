@@ -18,7 +18,7 @@ import pytest
 from click.testing import CliRunner, Result
 
 from project_kit import capabilities as caps
-from project_kit import capability_fetch, install, router, status, sync, upgrade
+from project_kit import capability_fetch, install, router, status, status_reading, sync, upgrade
 from project_kit import cli as cli_mod
 from project_kit.cli import main
 from project_kit.manifest import (
@@ -78,7 +78,7 @@ def kit(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatc
     stage_picker(source)
     monkeypatch.setattr(cli_mod, "find_source_kit", lambda: source)
     monkeypatch.setattr(install, "find_source_kit", lambda: source)
-    monkeypatch.setattr(status, "find_source_kit", lambda: source)
+    monkeypatch.setattr(status_reading, "find_source_kit", lambda: source)
     return source
 
 

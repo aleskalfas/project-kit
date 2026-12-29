@@ -5173,9 +5173,16 @@ def init(dry_run: bool, here: bool, yes: bool, root: Path | None, refuse_proposa
 
 
 @main.command()
-def status() -> None:
-    """Show how project-kit is wired in this project (read-only)."""
-    report_status()
+@click.option("--json", "as_json", is_flag=True, default=False, help="Write a JSON document.")
+@click.option(
+    "--check-release", is_flag=True, default=False, help="Also look up the latest release."
+)
+def status(as_json: bool, check_release: bool) -> None:
+    """Show how project-kit is wired in this project (read-only).
+
+    A part that cannot be read says "could not tell", with the reason.
+    """
+    report_status(as_json=as_json, check_release=check_release)
 
 
 @main.group("report", invoke_without_command=True)
