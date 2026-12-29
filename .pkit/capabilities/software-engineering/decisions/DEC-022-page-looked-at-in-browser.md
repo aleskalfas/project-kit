@@ -1,7 +1,7 @@
 ---
 id: DEC-022
 title: A web page is looked at in a real browser before a person sees it
-status: proposed
+status: accepted
 date: 2026-12-28
 author: Aleš Kalfas <kalfas.ales@gmail.com>
 ---
