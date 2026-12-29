@@ -39,6 +39,9 @@ except ImportError:  # pragma: no cover — ruamel is in the kit's pyproject
 # second harness ships agent deployment.
 AGENTS_DEPLOY_SUBDIR = (".claude", "agents")
 
+# That adapter's own folder, under the repo root.
+ADAPTER_SUBDIR = (".pkit", "adapters", "claude-code")
+
 
 def agent_deploy_path(repo_root: Path, name: str) -> Path:
     """Path where agent `name` is expected to be deployed under `repo_root`."""
