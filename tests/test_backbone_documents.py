@@ -54,6 +54,7 @@ from project_kit.validators import Finding, Severity
 from tests import test_answer_files as answer_tests
 from tests import test_backbone_documents_account as account_documents
 from tests import test_backbone_documents_components as component_documents
+from tests import test_backbone_documents_delegation as delegation_documents
 from tests import test_backbone_documents_process as process_documents
 from tests import test_backbone_documents_pull_request as pull_request_documents
 from tests import test_backbone_documents_session as session_documents
@@ -2711,6 +2712,7 @@ _MODULES: tuple[Mapping[str, tuple[Contract, ...]], ...] = (
     component_documents.CONTRACTS,
     session_documents.CONTRACTS,
     workspace_documents.CONTRACTS,
+    delegation_documents.CONTRACTS,
 )
 
 #: The contracts of each backbone command that prints a document for a program, by the

@@ -788,7 +788,7 @@ class _Walk:
 # --- the check -------------------------------------------------------------------------
 
 
-def _landing_tree(root: Path, tip: str, head: str) -> str:
+def landing_tree(root: Path, tip: str, head: str) -> str:
     """The tree git's merge of the head into the tip gives: the head's own where it
     descends from the tip. A conflict gives no answer, and the fix is to merge the base."""
     if contributions.is_ancestor(root, tip, head):
@@ -861,9 +861,9 @@ def _check(
     """`check`, each tree it reads at a commit left to `trees` to close."""
     named, head, base = _head_and_base(root, base_ref, head_rev)
     assert base.tip is not None and base.fork is not None  # `_head_and_base` refuses without
-    landing_tree = _landing_tree(root, base.tip, head)
+    landed_tree = landing_tree(root, base.tip, head)
     at_tip = trees.enter_context(CommitTree(root, base.tip))
-    at_landing = trees.enter_context(CommitTree(root, landing_tree))
+    at_landing = trees.enter_context(CommitTree(root, landed_tree))
     tip_adrs, _tip_unread = numbering.adr_folder_at(root, at_tip)
     landing_adrs, overlay_unread = numbering.adr_folder_at(root, at_landing)
     adrs = (tip_adrs, landing_adrs)
@@ -900,7 +900,7 @@ def _check(
         named=named,
         base=base,
         head=head,
-        landing_tree=landing_tree,
+        landing_tree=landed_tree,
         declared_branch=declared_branch,
         is_default=is_default,
         key=key,

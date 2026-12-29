@@ -515,11 +515,13 @@ TERM-delegate:
     friction:
       anchors:
         path:
-          - src/project_kit/config_validate.py
+          - src/project_kit/delegation/**
         record:
           - COR-064#1
           - COR-064#2
           - COR-064#3
+          - COR-072#8
+          - COR-072#10
 TERM-dependency-gate:
   name: dependency gate
   noun-forms: [dependency gates]
@@ -2379,7 +2381,7 @@ Explained in [VIEW-artefacts-and-friction](domain-model/070-artefacts-and-fricti
 
 ## TERM-delegate — delegate
 
-**Example:** A person names an agent under `friction.delegate`. That agent then decides an [answer](#term-answer--answer) another agent drafted for [debt](#term-debt--debt), and the person is told afterwards, as information.
+**Example:** A person names an agent as the delegate in the `delegation` setting, at the level `answer`. That agent then decides an [answer](#term-answer--answer) another agent drafted for [debt](#term-debt--debt), and the person is told afterwards, as information.
 
 **Distinctions:**
 

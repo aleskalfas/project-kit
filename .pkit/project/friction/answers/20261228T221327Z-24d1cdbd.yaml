@@ -1,0 +1,30 @@
+answers:
+  - artefact: docs/capabilities/project-management/README.md
+    read:
+      - 20261207T224803Z-ee1acad7.yaml
+      - 20261211T082131Z-9bb9860f.yaml
+      - 20261211T141346Z-b26e370c.yaml
+      - 20261211T153617Z-949f0265.yaml
+      - 20261211T222517Z-5e8cfec6.yaml
+      - 20261213T013617Z-28b48e45.yaml
+      - 20261213T014824Z-e091e7a9.yaml
+      - 20261214T225400Z-d4be07a3.yaml
+      - 20261214T225917Z-90d140ae.yaml
+      - 20261214T231309Z-f4a2a961.yaml
+      - 20261215T002825Z-67146d36.yaml
+      - 20261215T121019Z-03d9c454.yaml
+      - 20261225T140032Z-80d48a43.yaml
+      - 20261225T143912Z-15132421.yaml
+      - 20261225T154045Z-cd0c1979.yaml
+      - 20261226T130103Z-ff6515ac.yaml
+      - 20261226T213138Z-b405f80a.yaml
+      - 20261226T233956Z-2fd63043.yaml
+      - 20261227T003353Z-16ecb2c5.yaml
+      - 20261227T011431Z-2eead1e0.yaml
+      - 20261227T131415Z-f839b09e.yaml
+      - 20261227T202626Z-69476463.yaml
+      - 20261228T025713Z-8aa3894b.yaml
+    revalidated:
+      at: 2026-12-28T22:13:27Z
+      outcome: unchanged
+      unchanged-because: The guide says nothing of worktrees, their clean-up or a consent to it. This change alters project-management's README only where it says which kinds of removal a landing's cleanup takes (#4201), and the setup steps the guide links to are the same.
