@@ -52,7 +52,7 @@ from project_kit.cli import main
 from project_kit.config_at_commit import KeyAtCommit
 from project_kit.friction_dropped import DroppedDeferral, Gone
 from project_kit.validators import Finding, Severity
-from tests import test_agent_points as agent_point_tests
+from tests import agent_point_world
 from tests import test_answer_files as answer_tests
 from tests import test_backbone_documents_account as account_documents
 from tests import test_backbone_documents_components as component_documents
@@ -754,7 +754,7 @@ AGENT_CANDIDATES = Contract(
 def test_the_agent_candidates_document_holds_its_contract(make_adopter_repo: Any) -> None:
     repo = make_adopter_repo()
     undeclared = document_of(invoke("agents", "candidates", "product.sketcher", JSON_OPTION))
-    agent_point_tests.stage_every_key(repo)
+    agent_point_world.stage_every_key(repo)
     printed = document_of(invoke("agents", "candidates", "product.sketcher", JSON_OPTION))
     check(
         AGENT_CANDIDATES,
