@@ -128,3 +128,63 @@ def test_the_old_styles_of_the_page_of_field_places_are_removed_where_they_are_t
             "limits.yaml",
             *(old if theirs else ()),
         }
+
+
+def test_each_old_place_of_the_shared_code_is_emptied_where_the_new_one_holds_it(
+    tmp_path: Path,
+) -> None:
+    """A project that tried a candidate, where the flat files stand beside the new folders."""
+    capability = tmp_path / ".pkit/capabilities/product-development"
+    new = {
+        "scripts/_lib/common/ids.py",
+        "scripts/_lib/sketches/sketches.py",
+        "scripts/_lib/sketches/checks/limits.yaml",
+        "scripts/_lib/pictures/limits.yaml",
+        "scripts/_lib/pages/base/base.css",
+        "scripts/_lib/pages/blocks/picture_frame.css",
+        "scripts/_lib/pages/explorer/page.css",
+        "scripts/_lib/application/explorer/relay.js",
+    }
+    old = {
+        "scripts/_lib/ids.py",
+        "scripts/_lib/sketches.py",
+        "sketching/limits.yaml",
+        "pictures/limits.yaml",
+        "pages/base.css",
+        "pages/blocks/picture_frame.css",
+        "explorer/page.css",
+        "explorer/relay.js",
+    }
+    stays = {
+        "scripts/_lib/__init__.py",
+        "scripts/_lib/backbone.py",
+        "pictures/redraw.py",
+        "scripts/_lib/model.py",  # Its new place does not hold it.
+        "sketching/page.css",  # Nor this one's, though another page's is there.
+        "scripts/_lib/theirs.py",
+    }
+    for rel in new | old | stays:
+        (capability / rel).parent.mkdir(parents=True, exist_ok=True)
+        (capability / rel).write_text("", encoding="utf-8")
+
+    for _ in range(2):
+        upgraded(tmp_path, "0.2.0/006-the-shared-code-in-folders.sh")
+
+        held = {
+            each.relative_to(capability).as_posix()
+            for each in capability.rglob("*")
+            if each.is_file()
+        }
+        assert held == new | stays
+        folders = {each.name for each in capability.iterdir()}
+        assert folders == {"scripts", "pictures", "sketching"}
+
+
+def test_a_project_with_none_of_the_old_places_is_left_as_it_is(tmp_path: Path) -> None:
+    capability = tmp_path / ".pkit/capabilities/product-development"
+    (capability / "scripts/_lib/common").mkdir(parents=True)
+    (capability / "scripts/_lib/common/ids.py").write_text("", encoding="utf-8")
+
+    upgraded(tmp_path, "0.2.0/006-the-shared-code-in-folders.sh")
+
+    assert [each.name for each in capability.rglob("*.py")] == ["ids.py"]
