@@ -3,7 +3,9 @@ DEC-023 point 1): a piece names the modes of an axis of its brand's own as it na
 one, and a mode its brand lacks fails, after a brand switch too; a size axis of its own
 draws a scene for each of its modes; the HTML page gives a value axis of its own, which no
 reader's signal names, a file of its own; the CSS and JSON code writers write it as they
-write a shared one; and adding an axis with a default changes no key that existed.
+write a shared one; adding an axis with a default changes no key that existed; and a brand
+released with an axis that lacks the prefix is replaced by a version that renames it
+(DEC-057 point 5).
 
 Each project is the drawing project of the pipeline's tests, the figure `flow` in the test
 brand on the foundations' release 1.0.0, its copy of the test brand given an axis of its
@@ -20,23 +22,27 @@ from typing import Any
 import pytest
 
 from tests import test_visual_communication_pipeline as drawing
-from tests.in_process import load
+from tests.in_process import load, run_main
+from tests.test_visual_communication_meant_overlaps import release
 from tests.test_visual_communication_pipeline import (
     drawing_project,
+    every_file,
     list_drawing_libraries,
     project_of,
 )
+from tests.test_visual_communication_stage_font import committed
 from tests.visual_communication_project import (
     RELEASED_FOUNDATIONS,
     TEST_BRAND,
     WINTER_ACCENT,
+    copy_library,
     giving_own_axis,
     importable,
     place,
     write_piece,
 )
 
-pl, tokens, keys, values, exports, css, json_writer, html = load(
+pl, tokens, keys, values, exports, css, json_writer, html, checks, release_script = load(
     "visual-communication",
     "pipeline",
     "tokens",
@@ -46,6 +52,8 @@ pl, tokens, keys, values, exports, css, json_writer, html = load(
     "plugins.css",
     "plugins.json",
     "plugins.html",
+    "checks",
+    "release.py",
 )
 
 PIECE = "flow"
@@ -58,8 +66,8 @@ SCHEMES = {"colour-scheme": ["light", "dark"]}
 OWN = {"value": ("own-season", ["summer", "winter"]), "size": ("own-density", ["roomy", "compact"])}
 
 
-def brand_folder(root: Path, name: str = "test-brand") -> Path:
-    return root / "visual" / "libraries" / place(name) / "1.0.0"
+def brand_folder(root: Path, name: str = "test-brand", version: str = "1.0.0") -> Path:
+    return root / "visual" / "libraries" / place(name) / version
 
 
 def own_project(tmp_path: Path, kind: str, modes: Mapping[str, list[str]]) -> Any:
@@ -158,6 +166,50 @@ def test_an_axis_of_its_own_fails_after_a_switch_to_a_brand_that_lacks_it(tmp_pa
     )
     with pytest.raises(drawing.pl.Refused, match="`own-season` is not an axis"):
         project_of(root)
+
+
+# --- a brand released with an axis that lacks the prefix (DEC-057 point 5) ----------------------
+
+
+def test_a_released_brand_whose_axis_lacks_the_prefix_is_replaced_by_a_version_that_renames_it(
+    tmp_path: Path,
+) -> None:
+    """The brand's 1.0.0 was released with an axis `season`, as only a release candidate let
+    it be. Its 2.0.0 names the axis `own-season`, and the piece, a draft, locks it. The
+    release of 2.0.0 is refused while the project holds 1.0.0, which it cannot be compared
+    with, and passes once the folder of 1.0.0 and its entry in the list are gone."""
+    lock = {**drawing.LOCK, "test-brand": "2.0.0"}
+    modes = {"own-season": ["summer", "winter"]}
+    root = drawing_project(tmp_path, picture=False, modes=modes, lock=lock)
+    old = giving_own_axis(brand_folder(root), "season")
+    new = giving_own_axis(copy_library(root, TEST_BRAND, "test-brand", "2.0.0"))
+    library = new / "library.yaml"
+    text = library.read_text(encoding="utf-8")
+    library.write_text(text.replace("version: 1.0.0", "version: 2.0.0"), encoding="utf-8")
+    list_drawing_libraries(root)
+    release(root, "test-brand", "1.0.0")
+    committed(root)
+    before = every_file(root / "visual")
+
+    beside_the_old = run_main(release_script, "test-brand", cwd=root)
+
+    assert beside_the_old.returncode == 1
+    assert "cannot be compared with its previous release, `test-brand@1.0.0`" in (
+        beside_the_old.stderr
+    )
+    assert "rename it `own-season`" in beside_the_old.stderr
+    assert every_file(root / "visual") == before
+
+    shutil.rmtree(old)
+    list_drawing_libraries(root)
+    alone = run_main(release_script, "test-brand", cwd=root)
+
+    assert alone.returncode == 0, alone.stderr
+    assert "is the library's first release, so it is compared with none" in alone.stdout
+    held = checks.Held(root, "visual")
+    assert held.released("test-brand", held.versions("test-brand")[0])
+    assert [finding for finding, level in checks.check(root).judged if level == "fails"] == []
+    assert project_of(root).keys == ["default", "own-season.winter"]
 
 
 # --- the HTML page and the code writers ---------------------------------------------------------

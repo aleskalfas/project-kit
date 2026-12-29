@@ -46,7 +46,7 @@ The release's comparison reads a new shared axis of the foundations, with its de
 ### 5. A brand made before the first final release is renamed by hand
 
 - **What its owner renames:** the axis in the brand's Resolver document, in each brand built on it that varies the axis, in each piece that names its modes, and in code that reads it. Exports and written code that carry the old key are made again.
-- **A version of the brand already released** stays as it was (DEC-003 point 6). Its content comes over as a new version, under a number not yet released, with the axis renamed. A piece locked to the old one comes over as a draft, or as a copy where it is final (DEC-003 point 8).
+- **A version of the brand already released** stays as it was (DEC-003 point 6). Its content comes over as a new version, with the axis renamed. A piece locked to the old one moves to the new one as a draft, and a final piece gives way to a copy of it, its own folder removed (DEC-003 point 8). Then no lock names the old version, and its owner removes it (DEC-003 point 4) before releasing the new one, since a release cannot compare with a version the check refuses. A released version of a brand built on it goes the same way where it can no longer be read.
 - **No migration is owed,** since no final release accepted what this refuses. Where a final release that lets a brand hold axes of its own comes before this is built, this record is reconsidered.
 
 ## Rationale
