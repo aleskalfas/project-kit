@@ -12,7 +12,7 @@ Each artefact covered ends in one of four outcomes, and each is recorded on the 
 
 **A regression is never answered by rewriting the artefact to match the code.** When you cannot tell whether the change was meant — stale, or regressed — a person who knows the intent decides before anything is recorded.
 
-Friction you choose not to resolve yet is not an outcome: it is a deferral of the anchor with its reason, as the same section says. It stays in the debt listing until someone revalidates.
+Friction you choose not to resolve yet is not an outcome: it is a deferral of the anchor with its reason, as the same section says. It stays in the debt listing until a revalidation names it settled.
 
 ## 3. Choose the slug
 

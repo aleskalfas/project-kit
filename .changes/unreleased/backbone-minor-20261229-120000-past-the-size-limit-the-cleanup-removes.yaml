@@ -1,0 +1,20 @@
+component: backbone
+kind: minor
+custom:
+  category: Changed
+body: >
+  Past `cleanup.space-limit` (5 GB where you set none) the clone's unattended
+  cleanup now removes, where it only warned (COR-084, ADR-127). While
+  `untouched-worktrees` is on, a run past the limit first deletes the folders
+  a tool rebuilds, such as caches and Python environments, from each worktree
+  untouched for a day, save one locked or in use, and the worktree's age goes
+  on. If that is not enough, it removes unfinished worktrees untouched for a
+  day, their uncommitted work parked for 90 days, the longest untouched first,
+  until the clone is under the limit. Where all of them would not bring it
+  there, none goes, and the run warns. The limit that removes is the one your
+  default branch holds, and one there that is not a size removes nothing by
+  size. Set a higher one there if 5 GB is too low for your project. The words
+  of `untouched-worktrees` now state the limit, so each clone shows them once
+  more and waits for the next landing, and again whenever the limit is
+  lowered. The document of `pkit workspace clean --unattended --json` gains
+  `cleared`. No migration.

@@ -80,7 +80,7 @@
       "uniqueItems": true
     },
     "rebuilt": {
-      "description": "Folders a tool rebuilds, which the clone's cleanup lets go with a worktree it removes (ADR-009 point 7, refinement per ADR-121): each by a folder's name, wherever in a worktree it lies, and the only files it may hold, as file-name globs. A folder holding any other file is not taken as rebuilt. Renders no ignore line.",
+      "description": "Folders a tool rebuilds, which the clone's cleanup lets go with a worktree it removes (ADR-009 point 7, refinement per ADR-121), and past the size limit deletes from a worktree that stays (ADR-127 point 3): each by a folder's name, wherever in a worktree it lies, and the only files it may hold, as file-name globs. A folder holding any other file is not taken as rebuilt. Renders no ignore line.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/rebuilt-folder"

@@ -16,9 +16,11 @@ from typing import Any
 
 import pytest
 
+from project_kit import merged_heads
 from project_kit import workspace_cleanup as cleanup
 from project_kit import workspace_usage as usage
 from project_kit import worktree_parking as parking
+from project_kit.rebuilt_folders import Cleared
 from tests.adopter_repo import GitRepo
 from tests.backbone_documents import JSON_OPTION, document_of, invoke
 from tests.document_contracts import Contract, Form, check
@@ -99,6 +101,10 @@ _STATISTICS = {
     "worktrees[].untouched": "bool",
     "worktrees[].keeps": "list",
     "worktrees[].keeps[]": "object",
+    "worktrees[].takes": "list",
+    "worktrees[].takes[]": "str",
+    "worktrees[].repositories": "list",
+    "worktrees[].repositories[]": "str",
     "entries": "list",
     "entries[]": "object",
     "entries[].item": "str",
@@ -156,6 +162,11 @@ CLEAN = Contract(
                 "armed[]": "str",
                 "removed": "list",
                 "removed[]": "object",
+                "cleared": "list",
+                "cleared[]": "object",
+                "cleared[].item": "str",
+                "cleared[].size": "int",
+                "cleared[].why": "str",
                 "removed_parked": "list",
                 "removed_parked[]": "str",
                 "kept": "list",
@@ -213,6 +224,7 @@ def _parked(clone: GitRepo, name: str) -> GitRepo:
 
 def _busy_clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitRepo:
     """A clone whose listing shows a worktree kept with the files that keep it, a
+    finished one with a repository and a worktree in its workspace that go with it, a
     workspace entry kept and one not, and a parked copy; the test runs in it."""
     clone = _clone(tmp_path)
     tree = _worktree(clone, "wt-kept", "feat/kept")
@@ -220,6 +232,12 @@ def _busy_clone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitRepo:
     tree.write({"secret.env": "TOKEN=1\n", ".agent-workspace/notes.txt": "n\n"})
     clone.write({".agent-workspace/old.txt": "x\n", ".agent-workspace/kept/.pkit-keep": ""})
     _parked(clone, "wt-parked")
+    done = _worktree(clone, "wt-done", "feat/done")
+    GitRepo.init(done.root / ".agent-workspace" / "scratch")
+    review = done.root / ".agent-workspace" / "wt-review"
+    clone.git("worktree", "add", "-q", "--detach", str(review))
+    assert merged_heads.record(clone.root, "feat/done", done.head()) is None
+    monkeypatch.setattr(usage, "ACTIVE_SECONDS", 0)
     monkeypatch.chdir(clone.root)
     return clone
 
@@ -243,6 +261,7 @@ def _run() -> dict[str, Any]:
     return cleanup.Run(
         removed_worktrees=[gone],
         removed_entries=[cleanup.Removed("entry:./old.txt", True, size=2)],
+        cleared=[Cleared("wt-full", 5, "cache could not be deleted: permission denied")],
         removed_parked=["parked:wt-old@1"],
         kept=[kept],
         said=["stopped finished-worktrees in this clone"],

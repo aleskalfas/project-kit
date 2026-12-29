@@ -1,0 +1,13 @@
+component: visual-communication
+kind: patch
+custom:
+  category: Changed
+body: >
+  A brand can keep a size's width on purpose without a standing warning
+  (#3609). `pkit visual check` asked for attention with `size-width` wherever a
+  piece's top was as wide at a size as at the default, even where the brand
+  gave that width at that size. It now asks only where the brand does not state
+  the width there. A brand whose slides stay 1,280 px wide on a projector, for
+  example, gives `size.slide` 1,280 px in its projector's token file, and its
+  decks draw no warning. A brand that gives the projector no width still draws
+  it, and the fix names this way out.

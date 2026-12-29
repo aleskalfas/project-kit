@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://project-kit/capabilities/project-management/fixer-answer.schema.json",
   "title": "Fixer answer — what a fixer proposes for one artefact, under pkit::work-tracking:fixers version 1",
-  "description": "The answer a fixer writes as `<artefact>/answer.json` in its workspace, one object for each artefact it proposes an answer for (project-management:DEC-056 points 3 and 6). Every field is present. The drift command reads an answer only where it passes this schema, builds each writer's command from its fields, and never runs a string a fixer wrote. What the schema cannot hold, the command checks: the artefact is the one its result line names, and the diff's file lies in the artefact's own folder. Every text is one line with no control character, no line or paragraph separator, and no bidirectional or zero-width formatting character, so none of those hides words from the person who reads it. The fixers point's version covers this schema with the rest of the run's contract, so it rises only on a change that breaks a fixer which conforms.",
+  "description": "The answer a fixer writes as `<artefact>/answer.json` in its workspace, one object for each artefact it proposes an answer for (project-management:DEC-056 points 3 and 6). Every field but `settled` is present. The drift command reads an answer only where it passes this schema, builds each writer's command from its fields, and never runs a string a fixer wrote. What the schema cannot hold, the command checks: the artefact is the one its result line names, and the diff's file lies in the artefact's own folder. Every text is one line with no control character, no line or paragraph separator, and no bidirectional or zero-width formatting character, so none of those hides words from the person who reads it. The fixers point's version covers this schema with the rest of the run's contract, so it rises only on a change that breaks a fixer which conforms.",
   "type": "object",
   "additionalProperties": false,
   "required": ["artefact", "outcome", "justification", "sentence", "keep", "diff", "first"],
@@ -27,7 +27,7 @@
       "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/line" }]
     },
     "keep": {
-      "description": "Each deferral of the artefact the fixer proposes keeping, as `kind:value`. A revalidation removes every deferral it does not keep (COR-050 point 4). An empty list keeps none.",
+      "description": "Each deferral of the artefact the fixer proposes keeping, as `kind:value`. A revalidation keeps every deferral `settled` does not name (COR-085 point 1), so an empty list removes none.",
       "type": "array",
       "uniqueItems": true,
       "items": {
@@ -50,6 +50,14 @@
       "description": "What the person does before the answer is recorded, in words, one step each, such as reporting a defect. Applying the diff is not one: it goes with the answer. An empty list where nothing comes first.",
       "type": "array",
       "items": { "$ref": "#/$defs/line" }
+    },
+    "settled": {
+      "description": "Each deferral of the artefact the fixer proposes to remove because what it says is mended, as `kind:value` (COR-085 point 1). It may be left out, which removes none.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "allOf": [{ "$ref": "#/$defs/line" }, { "pattern": "^[a-z][a-z0-9-]*:\\S" }]
+      }
     }
   },
   "allOf": [
