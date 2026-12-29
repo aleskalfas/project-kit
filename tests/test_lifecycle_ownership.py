@@ -915,3 +915,33 @@ def test_the_source_discriminator_agrees_with_syncs_own_decision(
     (source / ".pkit" / "decisions").mkdir()  # a source tree carries its decisions
     for root in (adopter, source, REPO):
         assert own.is_methodology_source(root) is sync_self_hosts(root), root
+
+
+# --- the manifest, read once --------------------------------------------------
+
+
+def test_the_manifest_is_parsed_once_for_many_paths_and_again_once_it_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A command asks about hundreds of files in one run, and may register a capability
+    between two questions: the manifest is parsed again only where its text changed
+    (#4287)."""
+    module = _load()
+    parse = module._load_yaml
+    parsed: list[str] = []
+
+    def counted(text: str):
+        parsed.append(text)
+        return parse(text)
+
+    monkeypatch.setattr(module, "_load_yaml", counted)
+    root = _project(tmp_path, capabilities={"widgets": "kit-shipped"})
+    paths = [f".pkit/capabilities/widgets/decisions/DEC-{n:03}.md" for n in range(20)]
+    assert all(module.is_synced_copy(root, path) for path in paths)
+    assert len(parsed) == 1
+
+    manifest = root / ".pkit" / "manifest.yaml"
+    changed = manifest.read_text(encoding="utf-8").replace("kit-shipped", "incubated-in-repo")
+    manifest.write_text(changed, encoding="utf-8")
+    assert not any(module.is_synced_copy(root, path) for path in paths)
+    assert len(parsed) == 2

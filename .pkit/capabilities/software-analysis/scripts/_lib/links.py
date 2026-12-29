@@ -250,10 +250,10 @@ class Term:
     other_senses: tuple[str, ...] = ()
     entry_name: str | None = None  # the name its entry gives it, where it is mentioned by another
 
-    @property
+    @functools.cached_property
     def anchor(self) -> str:
         """The slug of its entry's heading, `<id> — <name>`, by the name its entry gives it
-        (COR-050 point 2)."""
+        (COR-050 point 2): made once, since every document's links ask for it."""
         return forms.heading_slug(f"{self.id} — {self.entry_name or self.name}")
 
     def target(self, from_path: str) -> str:
@@ -444,10 +444,10 @@ class _Found:
 class Cites:
     """What the citations of one analysis resolve against (DEC-001 point 13): what the
     lookup answered, by what it was asked, and the analysis's component, whose decisions a
-    bare `DEC-NNN` names. `asked` gathers what the citations ask, so a first pass with no
-    answers says what to look up."""
+    bare `DEC-NNN` names. With no answers yet, `lookups` is `None`: a first pass then only
+    gathers in `asked` what the citations ask, and compares no link (`section`)."""
 
-    lookups: Mapping[str, citations.Found]
+    lookups: Mapping[str, citations.Found] | None
     component: str | None
     asked: set[str] = dataclasses.field(default_factory=set)
 
@@ -514,20 +514,22 @@ def _char(ch: str, *, first: bool) -> str:
     return re.escape(ch)
 
 
+@functools.cache
 def _strip(
     text: str,
-    hide: Collection[int],
+    hide: frozenset[int],
     *,
     terms: bool = True,
     cited: bool = False,
     ids: bool = False,
-) -> tuple[str, list[_Found]]:
+) -> tuple[str, tuple[_Found, ...]]:
     """`text` with each link the command writes outside code and comments unwritten, its
     text kept, and each such link, by where its text lies in what is left; the lines
     `hide` gives are kept as written. With `terms`, a link to a glossary entry is the
     command's; with `cited`, a link of a citation (`citations.is_cited_link`); with `ids`,
     a link of an id (`id_links.is_held`). A link whose text is an id is never a link to a
-    term."""
+    term. Read once for each text, which the pass that asks the lookup and the pass that
+    compares the links both read."""
     hidden = _hidden_lines(text, hide)
     code = [
         (m.start(), m.end())
@@ -552,7 +554,7 @@ def _strip(
         length += len(words)
         at = match.end()
     out.append(text[at:])
-    return "".join(out), found
+    return "".join(out), tuple(found)
 
 
 def _kind(words: str, target: str, *, terms: bool, cited: bool, ids: bool) -> str | None:
@@ -617,21 +619,31 @@ def _masked(text: str, spans: Sequence[tuple[int, int]]) -> str:
     return "".join(chars)
 
 
-def _skipped(
-    text: str, hide: Collection[int], *, labels: bool = True
-) -> tuple[list[tuple[int, int]], list[int]]:
-    """The spans of `text` no mention is read in, and where each escape ends. A mention of
-    an id is read in a bold label, so `labels` false leaves labels out of the spans
-    (DEC-001 point 14)."""
-    hidden = _hidden_lines(text, hide)
-    masked = _masked(text, hidden)
-    spans = list(hidden)
-    for pattern in _INLINE:
-        spans += [(m.start(), m.end()) for m in pattern.finditer(masked)]
-    if labels:
-        spans += [(m.start(1), m.end(1)) for m in _LABEL.finditer(masked)]
-    escapes = [m.end() for m in _ESCAPE.finditer(masked)]
-    return spans, escapes
+@dataclass(frozen=True)
+class _Skips:
+    """What of one text is read for no mention: the spans of its whole `lines`
+    (`_hidden_lines`); the `spans` no mention of an id is read in, those lines and each
+    run `_INLINE` hides; and the `labelled` spans no mention of a term and no citation is
+    read in, those and the bold labels, in which an id is read (DEC-001 point 14). Beside
+    them, where each of its `escapes` ends."""
+
+    lines: tuple[tuple[int, int], ...]
+    spans: tuple[tuple[int, int], ...]
+    labelled: tuple[tuple[int, int], ...]
+    escapes: tuple[int, ...]
+
+
+@functools.cache
+def _skips(text: str, hide: frozenset[int]) -> _Skips:
+    """What of `text` is read for no mention, the lines `hide` gives, counted from 0, among
+    it: read once for each text, since the terms, the citations and the ids all ask."""
+    lines = tuple(_hidden_lines(text, hide))
+    masked = _masked(text, lines)
+    runs = [(m.start(), m.end()) for pattern in _INLINE for m in pattern.finditer(masked)]
+    labels = [(m.start(1), m.end(1)) for m in _LABEL.finditer(masked)]
+    spans = (*lines, *runs)
+    escapes = tuple(m.end() for m in _ESCAPE.finditer(masked))
+    return _Skips(lines, spans, (*spans, *labels), escapes)
 
 
 def _overlaps(start: int, end: int, spans: Iterable[tuple[int, int]]) -> bool:
@@ -648,13 +660,9 @@ class _Mention:
 def _chosen(
     text: str,
     vocabulary: Vocabulary,
-    hide: Collection[int],
-    skip: Sequence[tuple[int, int]] = (),
-) -> tuple[list[_Mention], list[int]]:
-    """The mentions in `text`, the longest first, and where each escape ends; none in a
-    span of `skip`, each a citation (DEC-001 point 13) or a mention of an id (point 14)."""
-    skipped, escapes = _skipped(text, hide)
-    skipped += list(skip)
+    skipped: Sequence[tuple[int, int]],
+) -> list[_Mention]:
+    """The mentions in `text`, the longest first, none in a span of `skipped`."""
     blocked: dict[str, list[tuple[int, int]]] = {}
     for term in vocabulary.terms:
         for phrase in term.other_senses:
@@ -683,7 +691,7 @@ def _chosen(
         if candidate.start >= reached:
             chosen.append(candidate)
             reached = candidate.end
-    return chosen, escapes
+    return chosen
 
 
 def _wanted(
@@ -691,20 +699,22 @@ def _wanted(
     own: str | None,
     vocabulary: Vocabulary,
     path: str,
-    hide: Collection[int],
+    skips: _Skips,
     plain: Sequence[tuple[int, int]] = (),
     skip: Sequence[tuple[int, int]] = (),
 ) -> list[_Wanted]:
     """The links the command writes in one section's `text`: the first mention of each term
     that is not the section's own, no escape marks, and lies outside each span of `plain`,
-    text that stays plain. No mention lies in a span of `skip`, each a citation or a
-    mention of an id."""
-    mentions, escapes = _chosen(text, vocabulary, hide, skip)
+    text that stays plain. No mention lies in what `skips` gives, nor in a span of `skip`,
+    each a citation (DEC-001 point 13) or a mention of an id (point 14)."""
+    mentions = _chosen(text, vocabulary, (*skips.labelled, *skip))
     linked: set[str] = set()
     wanted: list[_Wanted] = []
     for mention in mentions:
         if any(
-            text[end : mention.start].strip(" \t") == "" for end in escapes if end <= mention.start
+            text[end : mention.start].strip(" \t") == ""
+            for end in skips.escapes
+            if end <= mention.start
         ):
             continue
         if _overlaps(mention.start, mention.end, plain):
@@ -769,30 +779,34 @@ def section(
     of `cuts`, counted from 0, opens a new section of the citations. With `ids`, the first
     mention of each artefact by its id takes its link (DEC-001 point 14). A citation and a
     mention of an id hold no mention of a term. Without one of them, the links of its kind
-    are the writer's, left as written."""
+    are the writer's, left as written. Where `cites` has no answers yet, what the citations
+    ask is gathered, and the text comes back as given, with no departure."""
+    hidden = frozenset(hide)
     plain, found = _strip(
         text,
-        hide,
+        hidden,
         terms=vocabulary is not None,
         cited=cites is not None,
         ids=ids is not None,
     )
+    skips = _skips(plain, hidden)
     placed = citations.Placed((), (), ())
     if cites is not None:
-        skipped, _escapes = _skipped(plain, hide)
-        hidden = _hidden_lines(plain, hide)
-        cites.asked.update(citations.keys(citations.found(plain, skipped, cites.component)))
+        if cites.lookups is None:
+            cited = citations.found(plain, skips.labelled, cites.component)
+            cites.asked.update(citations.keys(cited))
+            return text, []
         starts = [0, *(m.end() for m in re.finditer("\n", plain))]
         opens = [starts[k] for k in sorted(cuts) if 0 < k < len(starts)]
         placed = citations.placed(
-            plain, skipped, hidden, cites.component, cites.lookups, path, opens
+            plain, skips.labelled, skips.lines, cites.component, cites.lookups, path, opens
         )
-    by_id = id_links.mentions(plain, _skipped(plain, hide, labels=False)[0])
+    by_id = id_links.mentions(plain, skips.spans)
     terms: list[_Wanted] = []
     if vocabulary is not None:
         still = quiet(plain) if quiet is not None else ()
         skip = [*placed.spans, *((m.start, m.end) for m in by_id)]
-        terms = _wanted(plain, own, vocabulary, path, hide, still, skip)
+        terms = _wanted(plain, own, vocabulary, path, skips, still, skip)
     of_ids: list[id_links.Wanted] = []
     if ids is not None:
         quiet_ids = ids.quiet(plain) if ids.quiet is not None else ()
@@ -1201,7 +1215,7 @@ def terms_linked(text: str, path: str, vocabulary: Vocabulary) -> frozenset[str]
     text is an id, a term's included, is no use of a term (DEC-001 point 14)."""
     targets = {term.target(path): term.id for term in vocabulary.terms}
     lines = text.split("\n")
-    _plain, found = _strip("\n".join(lines[body_start(lines) :]), ())
+    _plain, found = _strip("\n".join(lines[body_start(lines) :]), frozenset())
     return frozenset(targets[f.target] for f in found if f.target in targets)
 
 
@@ -1530,13 +1544,13 @@ def plan(
     where `kinds` is `None`. Each view's closing section is written from the documents as
     the command writes them, and kept as written where `kinds` is `None`. `read` gives
     each file's text by its path, LF line ends, `None` where it cannot be read, which is
-    left out. `asked`, where given, gathers what the citations ask the lookup, so a pass
-    with no `lookups` says what to look up."""
+    left out. With no `lookups`, no link is written or compared: the pass only gathers in
+    `asked`, where given, what the citations ask the lookup."""
     found: list[Linked] = []
     for folder in listing.kept():
         domain = keeps_domain_model(analysis, folder)
         words = vocabulary(analysis, listing, folder) if domain else None
-        cites = Cites(lookups or {}, component(listing, folder))
+        cites = Cites(lookups, component(listing, folder))
         named = id_links.named(analysis, listing, folder)
         entries = [
             t for t in analysis.of_kind(TERM) if t.folder == folder and not t.withdrawn and t.id
@@ -1569,10 +1583,12 @@ def _views(
 ) -> list[Linked]:
     """Each view in force of the analysis in `folder` whose text `read` gives, with its
     links as the command writes them, and its closing section written from `documents`,
-    as the command writes their links; kept as written where `kinds` is `None`."""
+    as the command writes their links; kept as written where `kinds` is `None`, and where
+    `cites` has no answers yet, since no citation is read in it."""
+    closes = kinds is not None and cites.lookups is not None
     used = {
         str(artefact.id): terms_linked(linked.linked, artefact.path, words)
-        for artefact, linked in documents
+        for artefact, linked in (documents if closes else ())
     }
     listed = listed_in_closing(analysis, folder)
     shown_as = {name: kind.shown_as or name for name, kind in (kinds or {}).items()}
@@ -1586,9 +1602,7 @@ def _views(
         explained = _explained(artefact)
         headings = {term_id: views.heading(analysis, term_id) for term_id in explained}
         closed = (
-            closing(artefact.path, explained, headings, listed, used, shown_as)
-            if kinds is not None
-            else None
+            closing(artefact.path, explained, headings, listed, used, shown_as) if closes else None
         )
         found.append(view(artefact, text, words, cites, closed, named))
     return found
