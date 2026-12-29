@@ -2943,7 +2943,7 @@ def _friction_consent_options(command: Callable[..., None]) -> Callable[..., Non
 
 
 def _friction_write(
-    plan_of: Callable[[Path, bool], friction_write.Plan],
+    plan_of: Callable[[Path], friction_write.Plan],
     yes: bool,
     dry_run: bool,
     rerun: list[str],
@@ -2961,7 +2961,7 @@ def _friction_write(
     if target_root is None:
         raise click.ClickException("not in a project tree.")
     can_ask = not yes and not dry_run and friction_write.interactive()
-    plan = plan_of(target_root, can_ask)
+    plan = plan_of(target_root)
     friction_write.apply(
         plan, yes=yes, dry_run=dry_run, can_ask=can_ask, rerun=rerun, writes_answer=writes_answer
     )
@@ -2988,8 +2988,16 @@ def _friction_write(
     "keep",
     metavar="ANCHOR",
     multiple=True,
-    help="Keep the deferral of ANCHOR (`kind:value`, or a value only one deferral has). "
-    "Repeatable. A deferral not kept is removed; a terminal is asked about each.",
+    help="Keep the deferral of ANCHOR (`kind:value`, or a value only one deferral has), as "
+    "every live deferral is kept without it. Repeatable.",
+)
+@click.option(
+    "--settled",
+    "settled",
+    metavar="ANCHOR",
+    multiple=True,
+    help="Leave out the deferral of ANCHOR (named as for --keep): what it said is out of date "
+    "no longer is, or another deferral still says it. Repeatable.",
 )
 @_friction_consent_options
 def friction_revalidate_command(
@@ -2997,6 +3005,7 @@ def friction_revalidate_command(
     outcome: str,
     because: str | None,
     keep: tuple[str, ...],
+    settled: tuple[str, ...],
     yes: bool,
     dry_run: bool,
 ) -> None:
@@ -3005,25 +3014,26 @@ def friction_revalidate_command(
 
     It writes into an answer file of this change's own, which names every other
     answer file on ARTEFACT in `read` (COR-062 points 1 and 4). An ARTEFACT whose
-    block still holds answers is refused, naming the move. Re-states the deferrals
-    kept — each named with --keep or confirmed at the prompt — and drops the
-    rest (point 4). ARTEFACT is a location (`path`, or `path#id` for a
-    collection entry) or an id.
+    block still holds answers is refused, naming the move. Keeps every live
+    deferral in the same words, but each named with --settled (COR-085). ARTEFACT
+    is a location (`path`, or `path#id` for a collection entry) or an id.
     """
     rerun = ["pkit", "friction", "revalidate", artefact, "--outcome", outcome]
     if because is not None:
         rerun += ["--because", because]
     for anchor in keep:
         rerun += ["--keep", anchor]
+    for anchor in settled:
+        rerun += ["--settled", anchor]
 
-    def plan_of(target_root: Path, can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_revalidate(
             target_root,
             artefact,
             outcome=outcome,
             because=because,
             keep=keep,
-            confirm_keep=friction_write.ask_keep if can_ask else None,
+            settled=settled,
         )
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=True)
@@ -3054,7 +3064,7 @@ def friction_defer_command(
     """
     rerun = ["pkit", "friction", "defer", artefact, "--anchor", anchor, "--reason", reason]
 
-    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_defer(target_root, artefact, anchor=anchor, reason=reason)
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=True)
@@ -3111,7 +3121,7 @@ def friction_revisit_command(
         reason,
     ]
 
-    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_revisit(
             target_root, artefact, target=target, outcome=outcome, reason=reason
         )
@@ -3132,7 +3142,7 @@ def friction_record_status_command(artefact: str, yes: bool, dry_run: bool) -> N
     """
     rerun = ["pkit", "friction", "record-status", artefact]
 
-    def plan_of(target_root: Path, _can_ask: bool) -> friction_write.Plan:
+    def plan_of(target_root: Path) -> friction_write.Plan:
         return friction_write.plan_record_status(target_root, artefact)
 
     _friction_write(plan_of, yes, dry_run, rerun, writes_answer=False)

@@ -311,14 +311,16 @@ def prune(queue: Path, index: Mapping[str, Any]) -> list[str]:
 def writer_argv(name: str, fields: Mapping[str, Any], because: str | None = None) -> list[str]:
     """The writer that records the answer, built from its fields: `pkit friction
     revalidate`, with the outcome, the justification of an `unchanged` answer (the
-    person's words where given), each deferral it keeps, and `--yes`, since the
-    person accepted it word for word. The artefact comes after `--`, so no name is
-    read as an option."""
+    person's words where given), each deferral it names kept, each it names
+    settled, and `--yes`, since the person accepted it word for word. The artefact
+    comes after `--`, so no name is read as an option."""
     argv = ["pkit", "friction", "revalidate", "--outcome", str(fields["outcome"])]
     if fields["outcome"] == "unchanged":
         argv += ["--because", because if because is not None else str(fields["justification"])]
     for anchor in fields.get("keep") or []:
         argv += ["--keep", str(anchor)]
+    for anchor in fields.get("settled") or []:
+        argv += ["--settled", str(anchor)]
     return [*argv, "--yes", "--", name]
 
 

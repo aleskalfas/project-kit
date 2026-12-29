@@ -199,6 +199,11 @@ that counts at head and that the change asks an answer of, or whose content it
 changes, as unchanged. Each mark at head carries the one judgement's reasons it
 fails, where it does (`friction_marks`).
 
+**What it lists of the deferrals the change drops** (COR-085 point 2;
+`friction_dropped`): each that is live at the base and whose words no live deferral of
+its anchor holds at head, with how it went, for the reviewer of the change's answers. It
+is told from the two states, and fails nothing.
+
 **Modes** (point 12): `warning` reports and exits 0; `enforcing` exits 1 on
 friction, dead anchors, unresolved kinds, a resolver's missing answer, bumps,
 targets not revisited and answer files written against COR-062
@@ -240,7 +245,7 @@ import heapq
 import json
 import os
 import re
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from fnmatch import fnmatchcase
@@ -278,6 +283,7 @@ from project_kit.answer_files import (
 )
 from project_kit.artefact_parts import AnchoredPart, PartState, anchored_part, whole_target
 from project_kit.backbone_schemas import CONTAINER_KEY
+from project_kit.deferral_reasons import as_it_was
 from project_kit.friction_discovery import (
     CORE_ANCHOR_KINDS,
     NOTHING_SET_ASIDE,
@@ -308,6 +314,13 @@ from project_kit.friction_discovery import (
     registered_anchor_kinds,
     standing_aside,
     unresolved_kind_reason,
+)
+from project_kit.friction_dropped import (
+    DROPPED_QUESTION,
+    Across,
+    DroppedDeferral,
+    dropped_deferrals,
+    dropped_lines,
 )
 from project_kit.friction_git import (
     SHORT,
@@ -761,6 +774,9 @@ class ChangeCheck:
     apart_at_tip: tuple[ApartAtTip, ...] = ()
     # The marks listed for the reviewer of marks (COR-050 point 1): reported, never failed.
     marks: tuple[ListedMark, ...] = ()
+    # The deferrals live at the base that the change drops (COR-085 point 2): reported, never
+    # failed.
+    dropped: tuple[DroppedDeferral, ...] = ()
 
     def count(self, kind: FindingKind) -> int:
         return sum(1 for f in self.findings if f.kind is kind)
@@ -3041,7 +3057,8 @@ def _written_file_answers(
       diff's questions.
     - A **deferral** that replaces deferrals of its anchor it read keeps their point
       (COR-062 point 6): listed `edited` where its reason is new, else not at all,
-      as a kept entry. Any other is introduced: flagged `put_back` where it puts
+      as a kept entry, one holding the reasons of two made apart included (COR-085
+      point 1). Any other is introduced: flagged `put_back` where it puts
       back an anchor and a reason carried before, `written-back` where it then
       covers nothing. Of an anchor's deferrals introduced, the first is asked for
       where it answered a question.
@@ -3054,7 +3071,8 @@ def _written_file_answers(
 
     Each answer names the anchors the diff from the base changed that it is about
     (`changed`, read from `judged`): a revalidation every one, a deferral its own
-    anchor where it is one. What the change removed is not listed.
+    anchor where it is one. What the change removed is not listed here: each deferral
+    it drops is in a list of its own (`friction_dropped`).
     """
     changed = judged.changed
     new = before is None
@@ -3146,7 +3164,7 @@ def _written_file_answers(
                 continue
             inherited = reading.judged.inherited(entry, deferral)
             if inherited:
-                if deferral.reason not in {earlier.reason for _e, earlier in inherited}:
+                if not as_it_was(deferral.reason, [earlier.reason for _e, earlier in inherited]):
                     listed.append(
                         answer(
                             Answer.DEFERRED.value,
@@ -3379,6 +3397,26 @@ class _ChangeAnswers:
         """The reading of the artefact's answers: the answer files at head, against its
         answers at the base (`_FileReading`)."""
         return _FileReading(artefact, before, self, self.behind)
+
+    def across(self, pairing: Pairing) -> Iterator[Across]:
+        """Each artefact of the base with its answers there and at head, where its history
+        goes on (`_same_file`): what the deferrals the change drops are told from. Left out
+        are one received by sync, whose answers are its source's (COR-062 point 9), and one
+        whose file does not read at head, which the check names as unreadable."""
+        paired = {id(b): pairing.head[index] for index, b in pairing.counterparts.items()}
+        unreadable = {
+            self.diff.renamed_from.get(u.path, u.path) for u in self.head_side.discovery.unreadable
+        }
+        for before in pairing.base:
+            if before.received:
+                continue
+            base = self.base_answers(before)
+            after = paired.get(id(before))
+            if not base.deferrals or (after is None and before.path in unreadable):
+                continue
+            goes_on = after is not None and _same_file(after, before, self.diff)
+            head = self.head_answers(after) if after is not None and goes_on else _NO_ANSWERS
+            yield Across(before, base, after, goes_on, head)
 
     # --- what the change does wrong ---------------------------------------------------
 
@@ -3894,6 +3932,7 @@ def _change_check(
             findings.extend(change.findings(artefact, before))
         if change.active:
             findings.extend(change.file_findings())
+        dropped = dropped_deferrals(change.across(pairing), change.changed.gone)
     finally:
         behind.close()
     for unreadable in sorted(head_discovery.unreadable, key=lambda u: u.path):
@@ -3922,6 +3961,7 @@ def _change_check(
         moved=tuple(moved_out),
         apart_at_tip=tuple(apart),
         marks=_listed_marks(pairing, asked, head),
+        dropped=dropped,
     )
 
 
@@ -4119,6 +4159,7 @@ def render_json(result: ChangeCheck) -> str:
         "moved": [answer.as_json() for answer in result.moved],
         "answered_apart_at_tip": [apart.as_json() for apart in result.apart_at_tip],
         "marks": [mark.as_json() for mark in result.marks],
+        "dropped": [deferral.as_json() for deferral in result.dropped],
         "unreadable": list(result.unreadable),
         "history": (
             None if result.shallow is None else {"shallow": result.shallow, "cut": list(result.cut)}
@@ -4192,9 +4233,9 @@ _MODE_GLOSS = {
 
 def render_human(result: ChangeCheck) -> str:
     """The read view: header, findings grouped by artefact upstream first, result, legend,
-    then the answers the change wrote, word for word, and last the marks it lists for the
-    reviewer of marks — what the repository wrote shown with any character a terminal
-    would act on escaped (`printable`)."""
+    then the answers the change wrote and the deferrals it drops, word for word, and last
+    the marks it lists for the reviewer of marks — what the repository wrote shown with any
+    character a terminal would act on escaped (`printable`)."""
     title = cli_render.style("title", "Friction change check")
     if result.dormant:
         return "\n".join([f"{title} — dormant", "", *_dormant_lines(result)]) + "\n"
@@ -4243,6 +4284,7 @@ def render_human(result: ChangeCheck) -> str:
             "  pkit validate                the blocks, deferrals and cycles themselves",
             "",
             *_answers_lines(result),
+            *_dropped_lines(result),
             *_marks_lines(result),
         ]
     )
@@ -4313,6 +4355,19 @@ def _answers_lines(result: ChangeCheck) -> list[str]:
             f"(`unreadable` above)"
         )
     return lines
+
+
+def _dropped_lines(result: ChangeCheck) -> list[str]:
+    """The deferrals the change drops (COR-085 point 2), as `friction_dropped` says them.
+    Nothing where the change drops none."""
+    if not result.dropped:
+        return []
+    return [
+        "",
+        cli_render.style("heading", "Deferrals dropped in this change")
+        + cli_render.style("muted", f" — {DROPPED_QUESTION}"),
+        *(f"  {printable(line)}" for line in dropped_lines(result.dropped, _anchor_named)),
+    ]
 
 
 #: What the heading of the marks says once: each says the document carries a point out.

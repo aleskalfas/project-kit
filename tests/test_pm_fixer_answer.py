@@ -33,8 +33,11 @@ PM = REPO / ".pkit" / "capabilities" / "project-management"
 SCHEMA = PM / "schemas" / "fixer-answer.schema.json"
 README = PM / "README.md"
 
-#: The answer's fields, in the order the contract and both fixers list them.
+#: The answer's fields every fixer gives, in the order the contract and both fixers list them.
 FIELDS = ("artefact", "outcome", "justification", "sentence", "keep", "diff", "first")
+
+#: The field a fixer may leave out (COR-085).
+OPTIONAL = "settled"
 
 
 def _validator() -> Draft202012Validator:
@@ -183,7 +186,7 @@ def test_each_fixer_lists_the_schema_s_fields(fixer: str) -> None:
     assert tuple(listed) == FIELDS
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     assert tuple(schema["required"]) == FIELDS
-    assert set(schema["properties"]) == set(FIELDS)
+    assert set(schema["properties"]) == {*FIELDS, OPTIONAL}
 
 
 def test_the_resolver_s_storyboard_example_validates() -> None:
@@ -210,6 +213,11 @@ def _without(base: str, field: str) -> dict[str, Any]:
     answer = _changed(base)
     del answer[field]
     return answer
+
+
+def test_an_answer_may_name_the_deferrals_it_would_remove() -> None:
+    """`settled` is a field no fixer has to give (project-management DEC-056 point 6)."""
+    assert _errors(_changed("holds", settled=["path:src/cli/**"])) == []
 
 
 @pytest.mark.parametrize(
@@ -256,6 +264,8 @@ def _without(base: str, field: str) -> dict[str, Any]:
         pytest.param(_changed("holds", first=[""]), id="an-empty-step"),
         pytest.param(_changed("holds", first=["Do one.\nDo two."]), id="a-step-of-two-lines"),
         pytest.param(_changed("holds", keep="path:a"), id="keep-not-a-list"),
+        pytest.param(_changed("holds", settled=["src/cli/**"]), id="settled-without-its-kind"),
+        pytest.param(_changed("holds", settled="path:a"), id="settled-not-a-list"),
         pytest.param([RESOLVER_ANSWERS["holds"]], id="a-list-of-answers"),
     ],
 )
@@ -271,7 +281,7 @@ def test_the_schema_is_valid_and_its_fields_are_the_contract_s() -> None:
     Draft202012Validator.check_schema(schema)
     assert schema["additionalProperties"] is False
     assert tuple(schema["required"]) == FIELDS
-    assert tuple(schema["properties"]) == FIELDS
+    assert tuple(schema["properties"]) == (*FIELDS, OPTIONAL)
 
 
 def test_the_schema_s_version_is_the_fixers_point_s() -> None:
@@ -292,5 +302,5 @@ def _readme_contract() -> str:
 
 def test_the_readme_names_the_schema_s_fields() -> None:
     answer = _readme_contract().split("- **The answer,**", 1)[1].split("\n  - ", 1)[0]
-    assert tuple(re.findall(r"`([a-z]+)`", answer)) == FIELDS
+    assert tuple(re.findall(r"`([a-z]+)`", answer)) == (*FIELDS, OPTIONAL)
     assert "`schemas/fixer-answer.schema.json`" in answer

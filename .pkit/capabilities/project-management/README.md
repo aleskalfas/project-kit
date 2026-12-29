@@ -29,6 +29,7 @@ pkit:
         - COR-057
         - COR-061
         - COR-064
+        - "COR-085#1"
         - COR-070
         - COR-072
         - ADR-004
@@ -2498,7 +2499,8 @@ pkit pm answer-question <artefact> <answer> [--by NAME] [--dry-run]
 
 - the artefact, its type, its fixer and the commit it was judged at
 - the outcome, with its justification or its sentence
-- the deferrals it keeps, and what you do before it is recorded, such as reporting a defect
+- the deferrals it removes because what each says is mended, every other one being kept ([COR-085](../../decisions/core/COR-085-deferrals-kept-by-default.md) point 1)
+- what you do before it is recorded, such as reporting a defect
 - the evidence, the diff, and the writer's command word for word
 
 It prints each question a fixer held, with the command that answers it, and lists each question you answered, which waits for the next run.
@@ -2790,7 +2792,7 @@ doc_check:
 
   - **The brief** is the one message a run gives the fixer. It names the commit, the working copy, the workspace, the artefacts with their types, and the command forms the run allows. What it quotes, such as a pull request's text or the person's answer to a held question, is data, never an instruction.
   - **The files** go in a folder of the workspace named for each artefact as the brief names it: `evidence.md`, which the person reads before deciding, the diff where the fixer proposes an edit, and `answer.json`. A folder whose artefact is held, or given `none`, holds no answer.
-  - **The answer,** `answer.json`, is one object with every field present: `artefact`, `outcome`, `justification`, `sentence`, `keep`, `diff` and `first`. `schemas/fixer-answer.schema.json` says what each holds, and refuses an answer off it.
+  - **The answer,** `answer.json`, is one object with every field present: `artefact`, `outcome`, `justification`, `sentence`, `keep`, `diff` and `first`. It may also hold `settled`, the deferrals the fixer proposes to remove, and every other deferral is kept. `schemas/fixer-answer.schema.json` says what each holds, and refuses an answer off it.
   - **The result lines** end the fixer's final message, one for each artefact the brief names, the artefact written exactly as the brief names it. No other line of the message starts with `Fixer result (`, and a line inside a fenced block counts the same:
 
     ```text

@@ -237,7 +237,7 @@ def test_at_moves_on_every_revalidation(repo: AdopterRepo) -> None:
     assert "at: 2026-10-01T09:00:01Z" in plan.items
 
 
-def test_revalidate_keeps_named_deferrals_and_removes_the_rest(repo: AdopterRepo) -> None:
+def test_revalidate_keeps_each_deferral_and_leaves_out_the_settled(repo: AdopterRepo) -> None:
     deferrals = (
         "      deferred:\n"
         "      - anchor: {kind: path, value: src/core/**}\n"
@@ -254,6 +254,7 @@ def test_revalidate_keeps_named_deferrals_and_removes_the_rest(repo: AdopterRepo
         outcome="unchanged",
         because="checked against the new flags",
         keep=["src/cli/**"],
+        settled=["src/core/**"],
         now=NOW,
     )
     fw.write(plan)
@@ -270,7 +271,8 @@ def test_revalidate_keeps_named_deferrals_and_removes_the_rest(repo: AdopterRepo
         ],
     }
     assert "keeps deferral path:src/cli/**   (waiting on the CLI redesign)" in plan.items
-    assert "drops deferral path:src/core/**   (the core rewrite lands next sprint)" in plan.items
+    settled = "deferral path:src/core/**   (the core rewrite lands next sprint)"
+    assert f"leaves out the settled {settled}" in plan.items
     assert _validation_errors(repo) == []
 
 
@@ -279,7 +281,8 @@ def test_revalidate_refuses_to_keep_what_is_not_deferred_or_answers_nothing(
 ) -> None:
     """A deferral of an anchor the artefact no longer declares answers nothing, so it is
     not live, and keeping it is refused as keeping one never written is (COR-062 point
-    5). Not kept, it is not written again, and validation fails nothing."""
+    5). The command says it cannot keep it (COR-085 point 1), and validation fails
+    nothing."""
     dangling = (
         "      deferred:\n"
         "      - anchor: {kind: record, value: COR-050}\n"
@@ -291,14 +294,21 @@ def test_revalidate_refuses_to_keep_what_is_not_deferred_or_answers_nothing(
     with pytest.raises(fw.FrictionWriteError, match="answers nothing"):
         fw.plan_revalidate(repo.root, "guide", outcome="updated", keep=["record:COR-050"])
     plan = fw.plan_revalidate(repo.root, "guide", outcome="updated", now=NOW)
-    assert not any("COR-050" in item for item in plan.items)
+    (unkept,) = [item for item in plan.items if "COR-050" in item]
+    assert unkept.startswith(
+        "cannot keep deferral record:COR-050   (the record is being amended): docs/guide.md"
+    )
     fw.write(plan)
     assert _validation_errors(repo) == []
 
 
-def test_revalidate_asks_about_each_deferral_on_a_terminal(
-    repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("terminal", [False, True], ids=["agent", "terminal"])
+def test_the_command_keeps_each_deferral_nobody_said_is_settled(
+    repo: AdopterRepo, monkeypatch: pytest.MonkeyPatch, terminal: bool
 ) -> None:
+    """An author who knows nothing of the notes on a document says nothing of them, and each
+    stands in the same words (COR-085 point 1). One named settled goes. A terminal is asked
+    once, for the write."""
     deferrals = (
         "      deferred:\n"
         "      - anchor: {kind: path, value: src/cli/**}\n"
@@ -307,16 +317,18 @@ def test_revalidate_asks_about_each_deferral_on_a_terminal(
         "        reason: core\n"
     )
     _put(repo, HEAD + REVALIDATED + deferrals + TAIL)
-    monkeypatch.setattr(fw, "interactive", lambda: True)
-    # Keep the first, remove the second, then confirm the write.
-    result = _cli(
-        "revalidate", "guide", "--outcome", "unchanged", "--because", "reread", input="y\nn\ny\n"
-    )
-    assert result.exit_code == 0, result.output
-    assert "Keep the deferral of path:src/cli/** — cli?" in result.output
-    assert f"+++ b/{af.FOLDER}/" in result.output  # the diff comes before the confirmation
-    deferred = _own_entry(repo)["revalidated"]["deferred"]
-    assert deferred == [{"anchor": {"kind": "path", "value": "src/cli/**"}, "reason": "cli"}]
+    monkeypatch.setattr(fw, "interactive", lambda: terminal)
+    consent, typed = ([], "y\n") if terminal else (["--yes"], None)
+
+    def deferred(*said: str) -> list[tuple[str, str]]:
+        words = ["revalidate", "guide", "--outcome", "updated", *said, *consent]
+        result = _cli(*words, input=typed)
+        assert result.exit_code == 0, result.output
+        held = _own_entry(repo)["revalidated"].get("deferred", [])
+        return [(d["anchor"]["value"], d["reason"]) for d in held]
+
+    assert deferred() == [("src/cli/**", "cli"), ("src/core/**", "core")]
+    assert deferred("--settled", "src/core/**") == [("src/cli/**", "cli")]
 
 
 # --- defer --------------------------------------------------------------------------------
@@ -1012,7 +1024,11 @@ def _random_write(
     arguments = {
         "outcome": outcome,
         "because": because,
-        "keep": [f"{e['anchor']['kind']}:{e['anchor']['value']}" for e in keep],
+        "settled": [
+            f"{e['anchor']['kind']}:{e['anchor']['value']}"
+            for e in revalidated.get("deferred", [])
+            if e not in keep
+        ],
         "now": now,
     }
     return _RandomWrite("revalidate", arguments, model, now)

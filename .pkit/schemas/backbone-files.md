@@ -69,7 +69,7 @@ pkit:
         - .pkit/cli/README.md#friction-artefacts---at-rev---json
         - .pkit/cli/README.md#friction-debt---json
         - .pkit/cli/README.md#friction-explain-artefact---json
-        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run
+        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run
         - .pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run
         - .pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run
         - .pkit/cli/README.md#friction-record-status-artefact---yes----dry-run

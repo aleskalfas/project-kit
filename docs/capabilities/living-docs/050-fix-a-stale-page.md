@@ -24,7 +24,7 @@ pkit:
         - .pkit/capabilities/living-docs/agent.md#what-it-never-does
         - .pkit/cli/README.md#friction-explain-artefact---json
         - .pkit/cli/README.md#friction-debt---json
-        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run
+        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run
         - .pkit/cli/README.md#friction-check---base-ref---head-rev---json
         - .pkit/capabilities/project-management/README.md#8-optional-grant-the-fixers-your-capabilities-declare
         - .pkit/capabilities/project-management/README.md#starting-the-fixers--fix-drift
@@ -120,7 +120,7 @@ The answer goes in the pull request that mends the page. For a page your own cha
 - **`unchanged`:** the page still holds, and you say why.
 - **Deferred:** one anchor's change can wait, and your reason names the follow-up that will answer it. The page stays in the debt listing until then.
 
-Below, the page is mended and answered `updated`, and the change check finds nothing left to answer. Commit the answer file the command writes with the page ([the CLI reference, "friction revalidate"](../../../.pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run)):
+Below, the page is mended and answered `updated`, and the change check finds nothing left to answer. Commit the answer file the command writes with the page ([the CLI reference, "friction revalidate"](../../../.pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run)):
 
 ```console
 $ pkit capabilities install living-docs >/dev/null
