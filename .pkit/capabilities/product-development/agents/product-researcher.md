@@ -207,6 +207,13 @@ records:
 
 The command gives the note its id and its day, and finds its folder from the id you name, so your document names none of them.
 
+**Before you save, read your findings again beside your records,** sentence by sentence, since you cannot change what is saved:
+
+- **Its passage says it.** The `excerpt` holds the words for all of the claim: that a leak rusted the spring needs the passage that says rust, not only the one that says water came in.
+- **What you say of a source is so,** such as whose page it is, and which machine it speaks of. Two pages of one site are not two restorers, and two machines are not one.
+
+Mend what does not hold in a new file, as step 8 says of a corrected document, and save that one.
+
 ### 8. Your two commands
 
 Through the shell you run only these, for the id you were given. The first saves, for a principle's id, a factor's or an exploration's. The second looks at pictures, for an exploration's alone, where the person said yes to them (step 5):

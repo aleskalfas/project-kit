@@ -72,16 +72,17 @@ pkit product place write <place>
 Show them the whole of it, in this order:
 
 1. **How much there is,** in a line: "Six steps, five things. For nine parts I found nothing. Three questions stay open."
-2. **How the work ran,** step by step, and then each thing with its parts.
-   - **Under each statement stands its passage,** copied from what the command printed, with the source's name and its page. Where one passage carries several statements, give it whole the first time. After that, give the sentence of it that says this one, word for word.
+2. **The passages, each once,** in the order the work ran, with all that you draw from it right under it. So each statement stands beside its passage, and no passage is read twice on a phone.
+   - **The passage** is whole, copied from what the command printed, with the source's name and its page.
+   - **Under it, each statement in a short line,** with where it goes: "Step 4: they pulled the lever down." and "What the lever was for: it pressed the water through the coffee." One that rests on two passages stands under both.
    - **A passage in another language** stands as it is, followed by a translation you mark as your own: "my translation: …". It stands in the conversation alone. The record keeps the passage as it was quoted.
-   - **What was not found** stands in the open. Name the parts of a thing that nothing says in one line, such as "What showed the effect, and what went wrong: nothing I read says it."
+   - **What was not found** stands in the open, after the passages, in one line for each thing, such as "The lever: nothing I read says what showed the effect, or what went wrong."
 3. **The questions,** each guess marked as one, with whose it is, and each finding that says more than its passage.
 4. **What their yes says,** in the command's words: that each statement follows from its passage, and that each thing is one thing, never that a source is right.
 
 Say once that the passages are a fetching tool's, copied or summed up, and that nobody compared them with their pages.
 
-**Where it is long,** send it as several messages in a row, each a step or a thing or two, and ask at the end. Or offer to write the account and the chief things now, and the rest as a change to the place (step 7), which shows only what is new.
+**Where it is long,** send it as several messages in a row, each a passage or two, and ask at the end. Or offer to write the account and the chief things now, and the rest as a change to the place (step 7), which shows only what is new.
 
 - **"How do you know that?"** Answer with the passage, its page and its day, and say that the page is where they can compare it. Where the statement says more than the passage, say so, and take it back.
 - **They correct something.** Draft again, run `place write` without the flag again, and show what differs. A correction that no passage says is a guess, as step 2 says.

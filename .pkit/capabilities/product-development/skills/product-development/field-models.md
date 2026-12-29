@@ -28,7 +28,7 @@ Models first, then the places, then each control, then the pictures, then the pa
 
 ## 1. The models, and how they belong together
 
-Go through the reports that bear on it, and list each model a source names, in the passage or in its page's title, and each that the caption or the page of a kept picture names, which `pkit product show <report>` gives. A name that only a finding gives is a question, not a model. Each is one of four:
+Go through the reports that bear on it, and list each model a source names, in the passage or in its page's title, and each that the caption or the page of a kept picture names, which `pkit product show <report>` gives. A name that only a finding gives is a question, not a model. One single machine a passage tells of without naming it, such as one its restorer writes about, is a model too, under plain words of yours, such as "the restorer's machine". Each is one of four:
 
 | In the talk | `kind` |
 |---|---|
@@ -130,7 +130,7 @@ questions:
 DRAFT
 ```
 
-Name beside a piece only the pictures that show that piece, as `field-places.md` says in its step 2. Then show the draft and take the one yes, as its step 4 says. Go through it piece by piece, and at each piece model by model: "What the barista moved. On the Gaggia, a long lever, pulled down by hand." Its passage stands under it.
+Name beside a piece only the pictures that show that piece, as `field-places.md` says in its step 2. Then show the draft and take the one yes, as its step 4 says. Each line under a passage names its piece and its model: "What the barista moved, on the Gaggia: a long lever, pulled down by hand." How the pieces worked together comes after the passages, once, as your own words.
 
 ## 4. Which model each picture shows
 
@@ -138,14 +138,14 @@ A picture reaches a control on the page through two things you ask the person: t
 
 1. **Read what is said of each picture:** `pkit product show <report>`. A second look, where they want one (`research.md`, step 8), comes before a place names the picture, since it is refused after.
 2. **Propose the model from a ground the picture has:** its `caption`, the text of its `page`, a maker's `plate` that the agent which looked read on it, or the `person`, who knows it from elsewhere. That the agent recognised a model is a guess. So is what you see yourself.
-3. **Ask picture by picture, in words they can check:** "The one with the long lever: its page's caption says Gaggia Classica. Is that what it shows?" Where several stand on the same ground, ask about them together. Where nothing says it, propose that it stays *not said*.
-4. **Record all their answers in one go,** first without the flag, as "Asking a judgement" says:
+3. **Run the command with all you propose, without the flag, before you ask anything.** It records nothing, and prints its question. Where nothing says which model a picture shows, propose that it stays *not said*:
 
    ```
    pkit product research state-models <report> --shows <code> <model> caption|page|plate|person --not-said <code>
    ```
 
    A picture that shows two models gets `--shows` once for each. A model the list lacks goes into the list first, as step 1 says, and need not be compared. This takes no picture into the project: that stays the second yes of `research.md`, step 9.
+4. **Show what you propose with the command's question, and take one yes,** as "Asking a judgement" says, from its step 4. Go picture by picture, in words they can check: "The one with the long lever: its page's caption says Gaggia Classica. Is that what it shows?" Several on the same ground go together. On their yes, run it again with `--person-decided`. Where they say otherwise of one, run it without the flag again with their answer, and ask that.
 5. **Say where each will stand:** at its piece, beside its model. One of a model they do not compare, or of none that is said, stands at the end of the control.
 
 ## 5. Send or open the page

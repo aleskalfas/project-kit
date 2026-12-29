@@ -1,7 +1,7 @@
 ---
 # managed-by: project-kit (deploy-agents.sh) — do not edit; regenerated on sync
 # pkit-definition: capability:product-development
-# pkit-digest: sha256:763220382842699726f59662818db9e38d5b33ff7e3e8bdfa207280343e19552
+# pkit-digest: sha256:d638703478e504b4db42f3d481cf191a1098f12147a1d152669b8ad1af89f3f3
 # pkit-tool-access: tools: ["WebSearch", "WebFetch", "Bash", "Write"]
 # pkit-overlay: {}
 name: product-researcher
@@ -224,6 +224,13 @@ records:
 ```
 
 The command gives the note its id and its day, and finds its folder from the id you name, so your document names none of them.
+
+**Before you save, read your findings again beside your records,** sentence by sentence, since you cannot change what is saved:
+
+- **Its passage says it.** The `excerpt` holds the words for all of the claim: that a leak rusted the spring needs the passage that says rust, not only the one that says water came in.
+- **What you say of a source is so,** such as whose page it is, and which machine it speaks of. Two pages of one site are not two restorers, and two machines are not one.
+
+Mend what does not hold in a new file, as step 8 says of a corrected document, and save that one.
 
 ### 8. Your two commands
 
