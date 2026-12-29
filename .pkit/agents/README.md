@@ -77,6 +77,7 @@ pkit:
         - ADR-088
         - ADR-110
         - ADR-126
+        - "COR-079#4"
       artefact:
         - .pkit/agents/hooks.md#
         - .pkit/agents/storyboards.md#
@@ -290,7 +291,7 @@ A capability's agent may start an agent the project chose. Its grant then names 
 
 A withheld list that names an agent category is refused for its tool access, since it gives every tool it does not name. [The adapters README, "Primitives the lifecycle calls"](../adapters/README.md#primitives-the-lifecycle-calls), binds every deploy to these causes for a definition's text. One refusal comes before any text is read, and is not among them: that of an agent whose place holds both layouts ("Deploy mechanics" below).
 
-**Before a deploy or a run,** the backbone asks the module whether a definition names an agent category. Only then does it hand the deploy or the runner a `pkit` of its own to ask. The same section says what it hands over, and what happens where it cannot.
+**Before a deploy or a run,** the backbone asks the module whether a definition names an agent category. Only then does it hand the deploy or the runner a `pkit` of its own to ask. The adapters README's "Primitives the lifecycle calls" says what it hands over, and what happens where it cannot.
 
 **What does not use it yet.** The Claude Code adapter's declaration is at version 1, which names no tool as starting an agent. So no grant deployed there reaches an agent through a category.
 

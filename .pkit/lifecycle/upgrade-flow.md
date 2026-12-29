@@ -60,6 +60,7 @@ pkit:
         - "ADR-092#9"
         - "ADR-092#4"
         - "software-engineering:DEC-005#4"
+        - "ADR-124#1"
       artefact:
         - .pkit/lifecycle/manifest.md#backbone-manifest-projectpkitmanifestyaml
         - .pkit/lifecycle/manifest.md#where-a-capabilitys-manifest-lives
