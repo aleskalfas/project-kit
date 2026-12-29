@@ -34,6 +34,7 @@ pkit:
         - "software-engineering:DEC-019"
         - "software-engineering:DEC-020"
         - "software-engineering:DEC-021"
+        - "software-engineering:DEC-022"
         - ADR-113
         - ADR-116
         - "ADR-122#1"
@@ -63,6 +64,7 @@ pkit:
         - "COR-081#1"
         - "COR-081#4"
         - "COR-077#2"
+        - "COR-085#3"
         - ADR-013
         - ADR-052
         - "project-management:DEC-015"
@@ -97,7 +99,7 @@ pkit:
         - .pkit/cli/README.md#capabilities--two-ways-in
         - .pkit/cli/README.md#sync
         - .pkit/cli/README.md#friction-check---base-ref---head-rev---json
-        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run
+        - .pkit/cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run
         - .pkit/cli/README.md#friction-defer-artefact---anchor-anchor---reason-text---yes----dry-run
         - .pkit/cli/README.md#friction-revisit-artefact---target-anchor---outcome-unchangeddeferred---reason-text---yes----dry-run
         - .pkit/cli/README.md#rule-sets-generate
@@ -170,6 +172,7 @@ The conventions corpus is the project's own coding standards, kept where the pro
   - **A structural `[block]` line.** A reviewer blocks on it only by naming the second job or the copies it sees. How the builder may contest such a block is under "How a finding is tagged" below. No change adds work to code already doing several jobs.
   - **The line on a case the task leaves out,** silence is no permission. Code gives no silent wrong result there, and loses nothing of a user's ([software-engineering:DEC-018-what-the-task-leaves-unsaid] point 2). `code-reviewer` blocks on it only by showing the input and what comes out.
   - **A trial line,** one that entered on neither evidence nor its standing, is marked `[advisory]` like any other. Nothing on the page says it is on trial: the issue of the run that judges the line lists it.
+- **Questions.** A page may also ask questions, in a section of their own, which a piece's short design answers ([software-engineering:DEC-007-page-of-good-practice] point 1). A question is no rule, so it has no mark and no name. No page this capability ships asks one yet.
 - **How it reaches the agents.** Through the point of pages, a list of the pages of good practice. One answer gives each agent its pages from that list ("The answer the agents take" below).
 
 **A page for each kind of software.** What code is to those who use it brings practice of its own, which the general page leaves out ([software-engineering:DEC-013-pages-by-kind-of-software]). The capability names these kinds, and ships a page for each. A page reaches the agents only where the project declares its kind, and binds on that kind's files alone ("The kinds a project declares" below):
@@ -343,7 +346,7 @@ The copy leaves some files out ([What a copy of a commit holds](#what-a-copy-of-
 
 The agent writes the answers the change check asks of its change, without asking first (COR-050 point 3). They are owed where the change makes an anchored artefact owe an answer.
 
-- **The writers.** `pkit friction revalidate`, `pkit friction defer` and `pkit friction revisit`, each with `--yes` off a terminal ([the CLI reference](../../cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---yes----dry-run)). It commits what they write with the change, a new answer file among it (COR-062 point 1).
+- **The writers.** `pkit friction revalidate`, `pkit friction defer` and `pkit friction revisit`, each with `--yes` off a terminal ([the CLI reference](../../cli/README.md#friction-revalidate-artefact---outcome-updatedunchanged---because-text---keep-anchor---settled-anchor---yes----dry-run)). It commits what they write with the change, a new answer file among it (COR-062 point 1).
 - **Answers made apart.** Where the check flags one of its revalidations as replacing revalidations answered apart, the revalidation's reason judges their combined state (COR-062 point 7).
 - **What each needs.** Each deferral, and each `deferred` revisit entry, names an open follow-up issue. Each artefact revalidated as `updated` gets one sentence on what changed, in the pull request's description ([project-management's README](../project-management/README.md#the-answers-a-change-wrote-in-its-pull-request-project-managementdec-055-pr-lists-answers)).
 - **On a direct commit** to the default branch, it tells each sentence to the person it works for before the commit. It has the reviewer, where the project chose one, check before it commits. `docs-reviewer` cannot do that yet ("Where no reviewer's check holds the merge" below).
@@ -378,9 +381,15 @@ The foundation comes first where the Tasks of new work would share a choice that
 
 The software grows in pieces of work, each working end to end when it lands, as [software-engineering:DEC-006-development-process] decides. A piece is sized by what a review can judge as a whole. The record is the one source, and what follows only points into it.
 
-- **The short design.** Each piece's description maps its criteria to tests of their real paths, and frames the piece's structure (the record's point 4).
+- **The short design.** Each piece's description maps its criteria to tests of their real paths, and frames the piece's structure (the record's point 4). It also answers each question that a page of good practice binding on the piece's files asks. A question left with no answer is an advisory finding ([software-engineering:DEC-022-page-looked-at-in-browser] point 8).
 - **A test, or a reason.** Each test a change adds for a behaviour it adds or changes fails at the change's base on an assertion of the promised effect. A change to code with no such test gives a reason that holds (the record's points 5 and 6). The loaded rule `software-engineering:RS-SWE-002` asks the same of every session that changes the behaviour of a project's code ("Its operational rules" below).
 - **The review of the tests.** `code-reviewer` reads them against the criteria of the work the change closes, and blocks as the record's point 8 says ("The code-review panel" below).
+- **A look at a web page.** The description of a change to what a person sees on a web page says one of these ([software-engineering:DEC-022-page-looked-at-in-browser] point 6):
+  - looked at in a real browser
+  - pictures only, nothing pressed, and why
+  - not looked at, and why
+- **What the review holds of that look.** `code-reviewer` blocks a description that says none of the three. It only advises where the diff touches no page's HTML, styles or drawing script, nor what a program writes into one. No merge waits for the look, since the second or the third is enough.
+- **No command opens a page yet.** Until the capability ships one, the software-engineer reports a page as not looked at, and "no command yet" is a reason.
 - **What the software-engineer reports.** Its definition says what its hand-off reports of the process.
 - **project-management's roles.** The record names project-management as the holder of its roles only in its point 1. That point maps a piece of work to a Task, and maps its change to a pull request. New work also starts from project-management's foundation (the record's point 9). No check of the base run exists yet, so the builder's report and the reviewer's own run carry it.
 
@@ -442,7 +451,7 @@ The panel is three reviewer agents that judge a pull request at merge time ([sof
 
 | Agent | Remit | Blocks (`CHANGES_REQUESTED`) on | Advises (`APPROVED` with comments) on |
 | --- | --- | --- | --- |
-| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It checks that the change does what its task says (below). It reads the tests against the change's criteria ("The development process" above), and tries the change on input the tests do not hold (below). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A case that worked at the change's base and no longer does, or a break of what the change's description promises. A shown break of what the task says the change does. A break of a `[block]` line of a page of good practice, among the lines it judges ("The point of pages" above). A structural one only as a judged block, naming the job or the copies it sees. A silent wrong result or a loss in a case the task leaves out, also only as a judged block. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. | Style, naming, structure no `[block]` line names, and optional refactors. Each case it tried that went wrong and did not block, with the reason. |
+| `code-reviewer` | The generalist: correctness and logic at its core, the code's general quality and its tests, and the design of its interfaces. It checks that the change does what its task says (below). It reads the tests against the change's criteria ("The development process" above), and tries the change on input the tests do not hold (below). It is the reviewer an operator reaches for to review a pull request. | An objective correctness bug, a break to an existing caller, or a violation of a rule the corpus declares. A case that worked at the change's base and no longer does, or a break of what the change's description promises. A shown break of what the task says the change does. A break of a `[block]` line of a page of good practice, among the lines it judges ("The point of pages" above). A structural one only as a judged block, naming the job or the copies it sees. A silent wrong result or a loss in a case the task leaves out, also only as a judged block. Tests that fail the change as [software-engineering:DEC-006-development-process] point 8 says. A change to what a person sees on a web page, whose description does not say whether the page was looked at (the same point). | Style, naming, structure no `[block]` line names, and optional refactors. Each case it tried that went wrong and did not block, with the reason. |
 | `security-reviewer` | Authentication and authorisation, secrets on a command line or in a log, and dependency hygiene. `shell=True` and command injection, misused cryptography, insecure defaults, and cross-site attacks on a page. | A real, exploitable vulnerability the change owns. A secret on a command line, and a shell or interpreter command built from outside input, block wherever the change owns them. | Hardening, defence in depth, a `shell=True` built from a constant string, and a risk with no reachable path. |
 | `docs-reviewer` | Whether new public surface is documented, and whether the documentation matches the behaviour and can be understood. It also checks the answers the change wrote, its revisits included. It leans on project-management's documentation obligations ([project-management:DEC-015]). | New public surface with no documentation, where a documentation obligation covers it and no `## Doc impact` reason excuses it. A document the diff makes contradict the code. An answer that does not hold. | Clarity, wording, a suggested example, and documentation thin but not wrong. |
 
@@ -507,7 +516,7 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 
 - **Who checks them.** The agent making the change writes them without asking first, and a reviewer other than that agent checks them (COR-050 point 3, [project-management:DEC-055] point 3). Which reviewer is the project's choice.
 - **`docs-reviewer`** checks them wherever it reviews a pull request, as its docs-match-behaviour lens applied to the change's claims about its documents ([software-engineering:DEC-002-code-review-panel] point 1).
-- **What it reads.** The change check's own list, the section "Answers written in this change" of `pkit friction check`, never an account the author wrote.
+- **What it reads.** The lists `pkit friction check` prints under "Answers written in this change" and "Deferrals dropped in this change", never an account the author wrote.
 
 **Revisits.** An installed component may declare a link on the place that holds a document (COR-050 point 16).
 
@@ -520,6 +529,7 @@ A reviewer other than their writer checks the answers a change wrote, and `docs-
 - **An `unchanged` reason** that does not hold against the change.
 - **A revalidation that replaces revalidations answered apart,** but does not hold against what changed since each of them (COR-062 point 7). That holds for its `unchanged` reason, and for an `updated` document.
 - **A deferral** the change writes or rewords, whose reason does not hold, or that names no open follow-up issue.
+- **A deferral the change drops,** where the document is still out of date in what the deferral said. Another deferral there that says so settles it ([COR-085](../../decisions/core/COR-085-deferrals-kept-by-default.md) point 3).
 - **An `updated` document** with no sentence on what changed, or with one that does not match the diff. The sentence lies under the description's `## What changed in each updated document`.
 - **A revisit entry.** For a target that owes an answer, a revisit entry blocks in this case:
   - an entry the change writes with a new reason that does not hold against the change, or a `deferred` one that names no open follow-up
@@ -874,7 +884,7 @@ Wherever software-engineering is installed, every session loads the capability's
 
 ## Citing this capability's decisions
 
-Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]`, `[software-engineering:DEC-012-copy-findings-by-origin]`, `[software-engineering:DEC-013-pages-by-kind-of-software]`, `[software-engineering:DEC-014-design-round-limit]`, `[software-engineering:DEC-015-kinds-declared-by-engineer]`, `[software-engineering:DEC-016-technology-choices]`, `[software-engineering:DEC-018-what-the-task-leaves-unsaid]`, `[software-engineering:DEC-019-code-reviewer-reads-twice]`, `[software-engineering:DEC-020-design-brief]` and `[software-engineering:DEC-021-focus-of-the-code-reviewers-readings]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
+Cite a decision of this capability by its filename stem, in its own content and elsewhere alike. Its decisions are `[software-engineering:DEC-001-producer-agent-and-conventions-seam]`, `[software-engineering:DEC-002-code-review-panel]`, `[software-engineering:DEC-003-purpose]`, `[software-engineering:DEC-004-skeleton-conventions-in-corpus]`, `[software-engineering:DEC-005-floor-of-checks]`, `[software-engineering:DEC-006-development-process]`, `[software-engineering:DEC-007-page-of-good-practice]`, `[software-engineering:DEC-008-senior-engineer-method]`, `[software-engineering:DEC-009-structure-lines-block]`, `[software-engineering:DEC-010-design-before-code]`, `[software-engineering:DEC-011-comments-that-restate-block]`, `[software-engineering:DEC-012-copy-findings-by-origin]`, `[software-engineering:DEC-013-pages-by-kind-of-software]`, `[software-engineering:DEC-014-design-round-limit]`, `[software-engineering:DEC-015-kinds-declared-by-engineer]`, `[software-engineering:DEC-016-technology-choices]`, `[software-engineering:DEC-018-what-the-task-leaves-unsaid]`, `[software-engineering:DEC-019-code-reviewer-reads-twice]`, `[software-engineering:DEC-020-design-brief]`, `[software-engineering:DEC-021-focus-of-the-code-reviewers-readings]` and `[software-engineering:DEC-022-page-looked-at-in-browser]`. Cite its rules as `[software-engineering:RS-SWE-001]` and `[software-engineering:RS-SWE-002]`.
 
 ## Dependencies
 

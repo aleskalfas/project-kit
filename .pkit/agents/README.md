@@ -62,6 +62,8 @@ pkit:
         - COR-073
         - COR-074
         - COR-075
+        - "COR-085#1"
+        - "COR-085#3"
         - ADR-051
         - ADR-052
         - "ADR-065#11"
@@ -275,6 +277,8 @@ Any other answer is a person's decision, and so is a reason for having no anchor
 - **An agent making a change** may run `pkit friction revalidate`, `pkit friction defer` and `pkit friction revisit` for answers its own change owes: those the change check (`pkit friction check`) asks of it. It asks nobody first. Its body names the commands it may run and what this item asks of it (COR-013).
   - **The reviewer.** A reviewer other than this agent, one the project chooses, checks every `unchanged` and `deferred` reason among those answers against the change. It checks them from the change check's own list, and blocks the merge when one does not hold. The reviewer also checks that each target the change revisited by changing it meets the change to the source (COR-050 point 16).
   - **Deferrals.** Each deferral, and each `deferred` revisit entry, the agent writes names an open follow-up in its reason.
+  - **Deferrals already there.** The commands keep every live deferral on the artefact ([COR-085](../decisions/core/COR-085-deferrals-kept-by-default.md) point 1), so the agent need say nothing of one it knows nothing about. It names one settled to `pkit friction revalidate`, where the artefact is no longer out of date in what the deferral said. Another deferral there that still says so settles it too.
+  - **Deferrals the change drops.** The change check lists each, however it went. The reviewer blocks the merge where one is not settled (COR-085 point 3).
   - **The change check's list.** It states its question once: these documents rely on something the change modifies, and each answer says whether the document is still true. One flag marks a revalidation that replaces revalidations answered apart, and the reviewer checks that its reason judges their combined state (COR-062 point 7). Each line of the list names:
     - the document
     - the anchors the change modified that it relies on
