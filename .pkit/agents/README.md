@@ -23,6 +23,7 @@ pkit:
         - .pkit/agents/core/rule-set-reviewer.md
         - .pkit/agents/core/methodology-reviewer.md
         - .pkit/adapters/claude-code/harness-support.yaml
+        - .pkit/adapters/claude-code/tool-access.json
         - .pkit/agents/project/overlay.yaml
         - .pkit/agents/tool_access.py
         - src/project_kit/agent_tool_access.py
@@ -241,6 +242,8 @@ How the tool access is written:
 
 **The validator** reports as an error each definition whose tool access the reader refuses. It makes the refusals of every registered adapter that deploys agents too, and names the adapter. For those it asks the one test of a deploy's refusal ("A grant that names an agent category" below).
 
+Where that test cannot judge the tool access, the validator says so as an error. That is so for a front matter the deploy does not read, such as one whose closing `---` has a blank after it, and for a tree that lacks a module the test needs.
+
 The validator also reports an error for such an adapter with no declaration the reader reads. It does so too for an adapter whose declaration admits a withheld entry that the adapter's support declaration does not answer as achievable.
 
 ### A grant that names an agent category
@@ -249,9 +252,15 @@ A capability's agent may start an agent the project chose. Its grant then names 
 
 `agent_categories.py` is the one check of which agent the entry stands for. It answers the agent's name to write, or none and the first part that failed.
 
-- **Where the entry counts.** It stands in a grant, its whole argument is the category's placeholder, and its tool is one the adapter's declaration names as starting an agent. A placeholder that is part of an argument is read as a name.
+- **Where the entry counts.** It stands in a grant, its whole argument is the category's placeholder, and its tool is one the adapter's declaration names as starting an agent. One entry names one category.
+- **Where it does not.** An argument of such a tool that holds a placeholder beside anything else, a second placeholder included, is read as agents' names. It reaches no category, and the validator reports it as an error that says how to write it. `Agent(<product.sketcher>, <product.painter>)` is written as two entries, `Agent(<product.sketcher>)` and `Agent(<product.painter>)`.
 - **Who may name the category:** an agent of the capability that declares it, and an agent of the project's own.
-- **What the check reads:** the overlay, the adapter's declaration, the picker, the text of the chosen agent's definition, and the document `pkit agents candidates --json` prints for the category. The caller hands over that document, since the module never runs `pkit`.
+- **What the check reads:**
+  - the overlay
+  - the adapter's declaration
+  - the picker's answer
+  - the text of the chosen agent's definition
+  - the document `pkit agents candidates --json` prints for the category, which the caller hands over, since the module never runs `pkit`
 - **An undefined category, or an empty list,** is no failure. The grant reaches no agent through it.
 - **Any other value** is written only where each of these holds, checked in this order:
   1. the value is one agent's name
@@ -268,7 +277,7 @@ A capability's agent may start an agent the project chose. Its grant then names 
   12. where the harness was measured for one name only, the entry would name one
 - **It never refuses the definition that names it.** Where a part fails, or cannot be told, no entry is written, and the definition deploys with the rest of its grant.
 
-**The deploy's refusal, in one test.** The same module says whether a deploy refuses a definition, and for which cause:
+**The deploy's refusal, in one test.** The same module says whether a deploy refuses a definition's text, and for which cause:
 
 - its tool access
 - its front matter
@@ -276,7 +285,7 @@ A capability's agent may start an agent the project chose. Its grant then names 
 - a required category the overlay leaves undefined
 - a write grant that reaches what sync overwrites
 
-A withheld list that names an agent category is refused for its tool access, since it gives every tool it does not name. [The adapters README, "Primitives the lifecycle calls"](../adapters/README.md#primitives-the-lifecycle-calls), binds every deploy to these causes.
+A withheld list that names an agent category is refused for its tool access, since it gives every tool it does not name. [The adapters README, "Primitives the lifecycle calls"](../adapters/README.md#primitives-the-lifecycle-calls), binds every deploy to these causes for a definition's text. One refusal comes before any text is read, and is not among them: that of an agent whose place holds both layouts ("Deploy mechanics" below).
 
 **Before a deploy or a run,** the backbone asks the module whether a definition names an agent category. Only then does it hand the deploy or the runner a `pkit` of its own to ask. The same section says what it hands over, and what happens where it cannot.
 

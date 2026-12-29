@@ -33,6 +33,7 @@ pkit:
         - src/project_kit/refs.py
         - src/project_kit/agent_tool_access.py
         - .pkit/agents/tool_access.py
+        - .pkit/agents/agent_categories.py
         - .pkit/schemas/harness-requirements.yaml
         - .pkit/schemas/harness-support.schema.json
         - .pkit/schemas/tool-access.schema.json
@@ -94,8 +95,8 @@ pkit:
 6. The author writes the adapter's [enforcement declaration](../../../glossary.md#term-enforcement-declaration--enforcement-declaration), `permission-enforcement.yaml`. For each [dimension](../../../glossary.md#term-dimension--dimension) of the [permission model](../../../glossary.md#term-permission-model--permission-model), such as `command-deny` or `network-egress`, it says where the [harness](../../../glossary.md#term-harness--harness) enforces it. It also says whether the harness does so `native`, at `runtime` or `none` ([COR-028 point 3](../../../../../../.pkit/decisions/core/COR-028-permission-model-realization.md#3-unenforceable-intent-is-reported-not-dropped)).
 7. The author writes the adapter's [support declaration](../../../glossary.md#term-support-declaration--support-declaration), `harness-support.yaml`. It grades each [harness requirement](../../../glossary.md#term-harness-requirement--harness-requirement) that `.pkit/schemas/harness-requirements.yaml` lists, such as `delegated-result-complete` ([COR-047 point 2](../../../../../../.pkit/decisions/core/COR-047-harness-requirement-declaration.md#2-each-adapter-declares-its-support-graded-and-may-bound-it-by-harness-version)). Each requirement's entry gives a grade, its `harness_versions` and its evidence. The adapter's README states the same entries in prose.
 14. Where the adapter ships `deploy-agents.sh` or registers a `run-agent` command, the author writes the adapter's `tool-access.json` ([ADR-086 point 4](../../../../../architecture/decisions/ADR-086-tool-access-reader.md#4-the-harnesss-keys-and-names-stay-in-the-adapter)). The file gives the harness's key for each of the `tools:` and `withheld:` lists, the forms a tool's name takes, and the harness's built-in tools. The file also lists the tools the harness was measured to withhold, and lists none before the harness was measured to withhold one.
-    - **Version 2 of the file** also names each tool that starts an agent, once the harness was measured for it. The file then says whether a [grant](../../../glossary.md#term-grant--grant) that names agents narrows the tool to them.
-    - **The adapter's deploy** refuses an agent definition only for a cause that the one test in `.pkit/agents/agent_categories.py` names ([ADR-087 point 4](../../../../../architecture/decisions/ADR-087-agent-definition-picker.md#4-what-the-deploy-writes-and-removes)).
+    - **Version 2 of the file** also names each tool that starts an agent, once the harness was measured for it. The file then says whether a `tools:` entry that names agents narrows the tool to them.
+    - **The adapter's deploy** refuses an agent definition's text only for a cause that the one test in `.pkit/agents/agent_categories.py` names ([ADR-087 point 4](../../../../../architecture/decisions/ADR-087-agent-definition-picker.md#4-what-the-deploy-writes-and-removes)).
 8. The author runs `pkit sync` in the source repository.
 13. At its entry, before it reads anything, [sync](../../../glossary.md#term-sync--sync) checks the repository as step 12 does (REQ-012).
 
