@@ -1,0 +1,7 @@
+component: product-development
+kind: none
+body: >
+  Internal. Modules of the shared code no longer use one that the order of the
+  coming folders puts later, and a command is handed the full check each write
+  is held to as it starts. No file moves, and what each command prints, writes
+  and refuses is as before.
