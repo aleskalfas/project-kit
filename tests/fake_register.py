@@ -2,7 +2,8 @@
 (`_lib/register` of project-management; ADR-100 points 5 to 8, ADR-106, ADR-125).
 
 :class:`Backbone` stands for `pkit`: it names each process by its id, says of each name
-what the test set, and gives a boot and a session. A name it was given no state for runs.
+what the test set, and gives a boot, a session and the default branch, at a commit the
+test's own git reads. A name it was given no state for runs.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 BOOT = "test-boot:1"
+TIP = "c0ffee"
 
 
 @dataclass
@@ -40,6 +42,7 @@ class Backbone:
             ("recorded-process", "boot"): self._boot,
             ("recorded-process", "name"): self._name,
             ("recorded-process", "read"): self._read,
+            ("repository", "base"): self._base,
         }
         document = {"schema_version": 1, **answers[words](request)}
         return subprocess.CompletedProcess(argv, 0, json.dumps(document), "")
@@ -58,6 +61,11 @@ class Backbone:
             "address_why": None,
             "replies": [],
         }
+
+    def _base(self, _request: Any) -> dict[str, Any]:
+        found = {"ref": "origin/main", "resolved": "remote", "problem": None}
+        branch = {**found, "name": "main", "source": "default", "commit": TIP, "unborn": False}
+        return {"default_branch": branch, "base": {**found, "tip": TIP, "fork": TIP}}
 
     def _boot(self, _request: Any) -> dict[str, Any]:
         return {"boot": self.boot, "why": None if self.boot else "it does not read"}
