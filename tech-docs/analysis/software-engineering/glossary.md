@@ -454,7 +454,7 @@ The words of the domain and what each means. A term's id is stable, and its name
 
 ## TERM-short-design — short design
 
-**Example:** the description of a change that adds `report --since` says what the option does and where it goes in the code. It names a test for each of the Task's criteria ([software-engineering DEC-006 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#4-frame-a-short-design-and-one-home-for-each-choice)).
+**Example:** the description of a change that adds `report --since` says what the option does and where it goes in the code. It names a test for each of the Task's criteria. For a new web page, it also says who opens the page and what they must see first ([software-engineering DEC-006 point 4](../../../.pkit/capabilities/software-engineering/decisions/DEC-006-development-process.md#4-frame-a-short-design-and-one-home-for-each-choice)).
 
 **Distinctions:**
 
