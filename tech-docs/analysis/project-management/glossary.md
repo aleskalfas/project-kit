@@ -1325,7 +1325,7 @@ Explained in [VIEW-reviews-and-the-merge](domain-model/040-reviews-and-the-merge
 
 Explained in [VIEW-batch-planning](domain-model/050-batch-planning.md#foundation).
 
-**Example:** the slices of a new product would each choose a web framework. So a first [batch plan](#term-batch-plan--batch-plan) files an [EPIC](#term-epic--epic) and a [Feature](#term-feature--feature), #1900, whose body lists that choice. One [Task](#term-task--task) under #1900 holds the record of it, and the next builds one thin slice end to end. Once #1900 closes, a second batch plan files the slices.
+**Example:** the slices of a new product would each choose a web framework, and they bring its first web pages. So a first [batch plan](#term-batch-plan--batch-plan) files an [EPIC](#term-epic--epic) and a [Feature](#term-feature--feature), #1900, whose body lists that choice. One [Task](#term-task--task) under #1900 records it, the next declares which files are web pages, and the last builds one thin slice end to end. Once #1900 closes, a second batch plan files the slices.
 
 **Distinctions:**
 

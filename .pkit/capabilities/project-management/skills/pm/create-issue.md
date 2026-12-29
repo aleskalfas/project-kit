@@ -97,7 +97,7 @@ A record may leave a point to build later, once something outside the planned wo
 
 ## Intent recognition before invocation
 
-Eight judgments belong to the LLM before invoking the script — these are interpretation, not deterministic:
+Nine judgments belong to the LLM before invoking the script — these are interpretation, not deterministic:
 
 1. **Pick the structural type.** Map the user's natural-language intent to one of `epic|feature|umbrella|task`. Default to Task for code-change intents from Implementer-role callers; default to EPIC or Feature for outcome-shaped intents from PM-role callers (per [project-management:DEC-008-pm-and-implementer-roles]). When ambiguous, ask.
 2. **Pick the parent.** From recent context, prior conversation, or by asking. If the type requires a parent (`parent_ref_optional: false` in `issue-types.yaml`) and none is supplied, the script refuses — pre-empt the refusal by asking up front.
@@ -109,5 +109,6 @@ Eight judgments belong to the LLM before invoking the script — these are inter
    - **Otherwise file it** after that Task: pass `--waits-on` with that Task's number, and say in the new Task's `## Dependencies` section that they share a file. File it so too where you cannot ask the user.
 7. **Say what a Task waits on.** Pass `--waits-on` for each open issue whose work must land before the Task can start, or `--waits-on-nothing` where none must ([project-management:DEC-085-issue-waits] point 6). A Task waits on the issue whose change proposes a record it rests on that is not accepted yet, and on a Task whose branch its own work will build on. Where software-engineering is installed, a change to a main choice of a standing design brief is a Task of its own, which writes the new brief: file it first, and have the piece that needs the change wait on it ([software-engineering:DEC-020-design-brief] points 1 and 6). Where words in the body place the Task after an issue, pass that issue as a wait or reword the body, so no hint is left that no wait names. With the checks on, a wait left out is found late: the Task's change is refused at review or at merge until the wait is recorded (points 8 and 9).
 8. **Claim each deferred build a record names.** Where the issue you file proposes a record that names deferred builds, or a record you draft names them, file or name each claim and its watch issue as "Claiming a record's deferred builds" above says ([project-management:DEC-087-deferred-builds-claimed]).
+9. **Ask about a new kind of software before you file a Task as scheduled.** Filing with `--milestone` schedules the Task. Where software-engineering is installed, and the Task would add the project's first files of a kind its declaration of kinds does not cover, ask first, as [transition-state](transition-state.md), "Ask about a new kind of software", says ([software-engineering:DEC-015-kinds-declared-by-engineer] point 4). A Task filed into Todo is asked about when it is scheduled.
 
 Everything else is the script's job — pass the inferred arguments through and surface the result.
