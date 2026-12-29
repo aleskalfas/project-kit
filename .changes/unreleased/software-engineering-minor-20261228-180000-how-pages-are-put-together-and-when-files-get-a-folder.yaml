@@ -10,5 +10,6 @@ body: >
   project's code. The web frontend's page says how pages are put together: one
   shared base that says nothing of the subject, a component for each kind of
   thing shown, and a page that only chooses and arranges them, with each style
-  outside the base applying to one component and lying beside its code. It binds
-  where a project declares the kind `web-frontend`. No line blocks.
+  outside the base applying to one component, or to how one page arranges them,
+  and lying beside that code. It binds where a project declares the kind
+  `web-frontend`. No line blocks.
